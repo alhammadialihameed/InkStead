@@ -115,6 +115,30 @@ class Exchange internal constructor(
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
         }
     }
+
+    /**
+     * Exports several items in one go (#313, Select's Export), each in its first format (a
+     * notebook or note as PDF, a folder as .zip), and shares the files together.
+     */
+    fun exportAll(items: List<org.inkstead.app.library.LibraryItem>) {
+        val support = support ?: return
+        if (busy != null) return
+        val jobs = items.mapNotNull { item -> ExportFormat.formats(item.kind).firstOrNull()?.let { item.path to it } }
+        if (jobs.isEmpty()) return
+        busy = R.string.ex_exporting
+        scope.launch {
+            val files = runCatching {
+                withContext(Dispatchers.IO) {
+                    val dir = File(context.cacheDir, "export/${System.nanoTime()}").apply { mkdirs() }
+                    jobs.flatMap { (path, format) -> support.export(repository.library, path, format, dir.absolutePath, 300, false).map(::File) }
+                }
+            }
+            busy = null
+            files
+                .onSuccess { shareFiles(context, it) }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.ex_export_failed)) }
+        }
+    }
 }
 
 /** The library's [Exchange] for exports; null without the core API. Imports go through [ImportFlow]. */

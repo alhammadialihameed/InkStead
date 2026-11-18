@@ -103,6 +103,7 @@ private sealed interface FolderDialog {
     data object NewNotebook : FolderDialog
     data class Rename(val item: LibraryItem) : FolderDialog
     data class Move(val item: LibraryItem) : FolderDialog
+    data class MoveMany(val items: List<LibraryItem>) : FolderDialog
 }
 
 /**
@@ -130,6 +131,35 @@ fun trashWithUndo(
         )
         if (result == SnackbarResult.ActionPerformed) {
             runCatching { repository.io { restoreTrash(entry.id) } }
+            repository.changed()
+        }
+    }
+}
+
+/** Select's Delete (#313): the picked items to the trash, "3 items moved to Trash" with Undo. */
+fun trashAllWithUndo(
+    repository: InkRepository,
+    items: List<LibraryItem>,
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+    context: Context,
+    onError: () -> Unit,
+) {
+    if (items.isEmpty()) return
+    scope.launch {
+        val entries = runCatching { repository.io { items.map { trashItem(it.path) } } }.getOrElse {
+            onError()
+            repository.changed()
+            return@launch
+        }
+        repository.changed()
+        val result = snackbar.showSnackbar(
+            message = context.resources.getQuantityString(R.plurals.select_trashed, items.size, items.size),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            runCatching { repository.io { entries.forEach { restoreTrash(it.id) } } }
             repository.changed()
         }
     }
@@ -294,14 +324,28 @@ fun LibraryScreen(
     }
     val fabNew = LocalNewAsFab.current
     val scanNew = org.inkstead.app.scan.LocalScan.current?.takeIf { org.inkstead.app.ui.sync.hasCamera(context) }
-    Box(modifier.fillMaxSize()) {
+    // #313: Select, several items at once.
+    var selection by remember(folder) { mutableStateOf(LibrarySelection()) }
+    val selecting = selection.active
+    androidx.activity.compose.BackHandler(enabled = selecting) { selection = LibrarySelection() }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val compactWidth = WidthClass.of(maxWidth).isCompact
     Column(Modifier.fillMaxSize().testTag("library")) {
-        FolderToolbar(
+        if (selecting) {
+            SelectToolbar(
+                count = selection.picked.size,
+                folderTitle = folderLabel(context, folder),
+                compact = compactWidth,
+                onSelectAll = { selection = selection.copy(picked = items.orEmpty().map { it.path }.toSet()) },
+                onDone = { selection = LibrarySelection() },
+            )
+        } else FolderToolbar(
             folder = folder,
             view = view,
             onFolder = onFolder,
             onView = ::setView,
             onImport = startImport,
+            onSelect = { selection = LibrarySelection(active = true) },
             onNew = { kind ->
                 when (kind) {
                     ItemKind.Folder -> dialog = FolderDialog.NewFolder
@@ -319,7 +363,7 @@ fun LibraryScreen(
         }
         val list = items
         // Flow 11: after the first run, under the library's notebooks.
-        val readyCard: (@Composable () -> Unit)? = if (folder.isEmpty() && settings.readyCard && list != null) {
+        val readyCard: (@Composable () -> Unit)? = if (folder.isEmpty() && settings.readyCard && list != null && !selecting) {
             {
                 val sample = settings.sampleFolder?.let { name -> list.firstOrNull { it.path == name } }
                 LibraryReadyCard(
@@ -336,7 +380,7 @@ fun LibraryScreen(
         val header: @Composable () -> Unit = {
             ListHeader(folder, list?.size ?: 0, view, ::setView)
         }
-        val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty()) {
+        val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty() && !selecting) {
             { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }) }
         } else {
             null
@@ -374,13 +418,13 @@ fun LibraryScreen(
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 150.dp),
-                contentPadding = PaddingValues(start = Spacing.s4, top = Spacing.s4, end = Spacing.s4, bottom = if (fabNew) FabClearance else Spacing.s4),
+                contentPadding = PaddingValues(start = Spacing.s4, top = Spacing.s4, end = Spacing.s4, bottom = if (fabNew || selecting) FabClearance else Spacing.s4),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
                 if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
-                if (pinnedShown.isNotEmpty()) {
+                if (pinnedShown.isNotEmpty() && !selecting) {
                     item(key = "pinnedHeader", span = { GridItemSpan(maxLineSpan) }) { HomeSectionHeader(stringResource(R.string.looks_pinned)) }
                     items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
                         ItemTile(item, actions, onClick = { onOpen(item) }, modifier = Modifier.testTag("pinned-${item.name}"))
@@ -388,13 +432,18 @@ fun LibraryScreen(
                 }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(list, key = { it.path }) { item ->
-                    ItemTile(item, actions, onClick = { onOpen(item) })
+                    ItemTile(
+                        item,
+                        actions,
+                        onClick = { if (selecting) selection = selection.toggle(item.path) else onOpen(item) },
+                        picked = if (selecting) item.path in selection.picked else null,
+                    )
                 }
                 if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
             }
-            else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(bottom = if (fabNew) FabClearance else 0.dp)) {
+            else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(bottom = if (fabNew || selecting) FabClearance else 0.dp)) {
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(Spacing.s4)) { recentStrip() } }
-                if (pinnedShown.isNotEmpty()) {
+                if (pinnedShown.isNotEmpty() && !selecting) {
                     item(key = "pinnedHeader") { SectionLabel(stringResource(R.string.looks_pinned)) }
                     items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
                         ItemRow(item, actions, onClick = { onOpen(item) }, showFolder = true)
@@ -403,8 +452,12 @@ fun LibraryScreen(
                 }
                 item(key = "allHeader") { Box(Modifier.padding(horizontal = Spacing.s4)) { header() } }
                 items(list, key = { it.path }) { item ->
-                    SwipeToTrash(onTrash = { actions.onTrash(item) }) {
-                        ItemRow(item, actions, onClick = { onOpen(item) })
+                    if (selecting) {
+                        ItemRow(item, actions, onClick = { selection = selection.toggle(item.path) }, picked = item.path in selection.picked)
+                    } else {
+                        SwipeToTrash(onTrash = { actions.onTrash(item) }) {
+                            ItemRow(item, actions, onClick = { onOpen(item) })
+                        }
                     }
                     HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
                 }
@@ -414,7 +467,46 @@ fun LibraryScreen(
     }
     // #312: on the phone New is a FAB with the FAB menu, in the iPad's order (P3 A); More opens
     // the full New menu of the toolbar.
-    if (fabNew) {
+    if (selecting) {
+        val picked = items.orEmpty().filter { it.path in selection.picked }
+        val any = picked.isNotEmpty()
+        val allPinned = any && picked.all { it.pinned }
+        val single = picked.singleOrNull()
+        SelectionBar(
+            listOf(
+                SelectAction(R.drawable.ic_folder, stringResource(R.string.select_move), "selectMove", any) { dialog = FolderDialog.MoveMany(picked) },
+                SelectAction(
+                    if (allPinned) R.drawable.ic_star_filled else R.drawable.ic_star,
+                    stringResource(if (allPinned) R.string.select_unpin else R.string.select_pin),
+                    "selectPin",
+                    any && looks != null,
+                ) { picked.filter { it.pinned == allPinned }.forEach { looks?.togglePin(it) } },
+                // A folder's color and symbol, a notebook's cover: one item at a time, as in its menu.
+                SelectAction(
+                    R.drawable.ic_palette,
+                    stringResource(R.string.select_color),
+                    "selectColor",
+                    looks != null && single != null && (single.kind == ItemKind.Folder || single.kind == ItemKind.Notebook),
+                ) {
+                    val item = single ?: return@SelectAction
+                    if (item.kind == ItemKind.Folder) looks?.openColorAndSymbol(item) else looks?.openCover(item)
+                },
+                SelectAction(
+                    R.drawable.ic_share,
+                    stringResource(R.string.select_export),
+                    "selectExport",
+                    exchange != null && picked.any { org.inkstead.app.exchange.ExportFormat.formats(it.kind).isNotEmpty() },
+                ) { exchange?.exportAll(picked) },
+                SelectAction(R.drawable.ic_trash, stringResource(R.string.select_delete), "selectDelete", any, danger = true) {
+                    selection = selection.copy(picked = emptySet())
+                    trashAllWithUndo(repository, picked, snackbar, scope, context, ::showError)
+                },
+            ),
+            compact = compactWidth,
+            modifier = Modifier.align(Alignment.BottomCenter).then(if (compactWidth) Modifier else Modifier.padding(bottom = Spacing.s6)),
+        )
+    }
+    if (fabNew && !selecting) {
         NewFab(
             buildList {
                 add(NewFabItem(R.drawable.ic_notebook, stringResource(R.string.kind_notebook), "new-Notebook") { newNotebook() })
@@ -491,6 +583,15 @@ fun LibraryScreen(
             dialog = null
             mutate { moveItem(d.item.path, target) }
         }
+        is FolderDialog.MoveMany -> MoveDialog(repository, d.items, onDismiss = { dialog = null }) { target ->
+            dialog = null
+            selection = LibrarySelection()
+            scope.launch {
+                runCatching { repository.io { d.items.filter { it.parent != target }.forEach { moveItem(it.path, target) } } }
+                    .onFailure { showError() }
+                repository.changed()
+            }
+        }
     }
 }
 
@@ -553,6 +654,8 @@ private fun FolderToolbar(
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
     /** Counts up when the Notes home's FAB menu asked for this menu (More). */
     menuRequests: Int = 0,
+    /** #313: starts Select. */
+    onSelect: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     var newMenu by remember { mutableStateOf(false) }
@@ -581,8 +684,10 @@ private fun FolderToolbar(
                 IconButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
                     Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
                 }
+                SelectButton(onSelect)
             } else {
                 LayoutSwitch(view.layout) { onView(view.copy(layout = it)) }
+                SelectButton(onSelect)
                 OutlinedButton(
                     onClick = onImport,
                     shape = RoundedCornerShape(12.dp),

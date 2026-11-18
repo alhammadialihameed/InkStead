@@ -265,17 +265,25 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
 /** A tile in the grid view: an icon card with the name and the date below. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ItemTile(
+    item: LibraryItem,
+    actions: ItemActions?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** #313: null when not selecting; otherwise whether this item is picked (a tap toggles it). */
+    picked: Boolean? = null,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val lockedNotebook = isLockedNotebook(item)
     var menu by remember { mutableStateOf(false) }
-    val showMenu by rememberUpdatedState { if (actions != null) menu = true }
+    val menuActions = actions.takeIf { picked == null }
+    val showMenu by rememberUpdatedState { if (menuActions != null) menu = true }
     Column(
         modifier = modifier
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { if (picked != null) onClick() else showMenu() })
             .onSecondaryClick { showMenu() }
-            .itemActions(item, actions)
+            .itemActions(item, menuActions)
             .testTag("item-${item.name}"),
     ) {
         Box {
@@ -284,7 +292,7 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
             Surface(
                 color = folderColors?.first ?: ink.surfaceRaised,
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, folderColors?.second ?: ink.outline),
+                border = if (picked == true) pickedBorder() else BorderStroke(1.dp, folderColors?.second ?: ink.outline),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f)
@@ -333,8 +341,12 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                     }
                 }
             }
-            if (item.pinned) org.inkstead.app.looks.PinBadge(Modifier.align(Alignment.TopStart).padding(Spacing.s2))
-            ItemMenu(item, actions, menu) { menu = false }
+            if (picked != null) {
+                SelectCheck(picked, Modifier.align(Alignment.TopStart).padding(Spacing.s2))
+            } else if (item.pinned) {
+                org.inkstead.app.looks.PinBadge(Modifier.align(Alignment.TopStart).padding(Spacing.s2))
+            }
+            ItemMenu(item, menuActions, menu) { menu = false }
         }
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.s2)) {
             if (item.encrypted) LockBadge(Modifier.padding(top = 3.dp, end = Spacing.s1))
@@ -504,20 +516,23 @@ fun ItemRow(
     modifier: Modifier = Modifier,
     showFolder: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    /** #313: null when not selecting; otherwise whether this item is picked (a tap toggles it). */
+    picked: Boolean? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
-    val showMenu by rememberUpdatedState { if (actions != null) menu = true }
+    val menuActions = actions.takeIf { picked == null }
+    val showMenu by rememberUpdatedState { if (menuActions != null) menu = true }
     Box(modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
+                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { if (picked != null) onClick() else showMenu() })
                 .onSecondaryClick { showMenu() }
-                .itemActions(item, actions)
+                .itemActions(item, menuActions)
                 .heightIn(min = 56.dp)
                 .inkOpenSource(item.path)
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
@@ -529,6 +544,7 @@ fun ItemRow(
                 iconFor(item.kind, item.path),
                 if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
             )
+            if (picked != null) SelectCheck(picked)
             Icon(painterResource(rowIcon), contentDescription = null, tint = rowTint)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -557,7 +573,7 @@ fun ItemRow(
             }
             trailing?.invoke()
         }
-        ItemMenu(item, actions, menu) { menu = false }
+        ItemMenu(item, menuActions, menu) { menu = false }
     }
 }
 
@@ -678,18 +694,36 @@ fun MoveDialog(
     item: LibraryItem,
     onDismiss: () -> Unit,
     onMove: (String) -> Unit,
+) = MoveDialog(repository, listOf(item), onDismiss, onMove)
+
+/** "Move to…" for several items at once (#313): none of them, nor what is inside them, is offered. */
+@Composable
+fun MoveDialog(
+    repository: InkRepository,
+    items: List<LibraryItem>,
+    onDismiss: () -> Unit,
+    onMove: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val item = items.first()
     var folder by remember { mutableStateOf(item.parent) }
     var folders by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     LaunchedEffect(folder) {
         folders = runCatching {
             repository.io { listFolder(folder, SortOrder.Default) }
-        }.getOrDefault(emptyList()).filter { it.kind == ItemKind.Folder && !LibraryPaths.isInside(it.path, item.path) }
+        }.getOrDefault(emptyList()).filter { f -> f.kind == ItemKind.Folder && items.none { LibraryPaths.isInside(f.path, it.path) } }
     }
     InkAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.move_title, isolate(shownName(item)))) },
+        title = {
+            Text(
+                if (items.size == 1) {
+                    stringResource(R.string.move_title, isolate(shownName(item)))
+                } else {
+                    pluralStringResource(R.plurals.select_move_title, items.size, items.size)
+                },
+            )
+        },
         text = {
             Column {
                 Text(
@@ -715,7 +749,7 @@ fun MoveDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onMove(folder) }, enabled = folder != item.parent, modifier = Modifier.testTag("moveHere")) {
+            TextButton(onClick = { onMove(folder) }, enabled = items.any { it.parent != folder }, modifier = Modifier.testTag("moveHere")) {
                 Text(stringResource(R.string.move_here))
             }
         },

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="select_action">تحديد</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="select_move">نقل</string>
+    <string name="select_pin">تثبيت</string>
+    <string name="select_unpin">إلغاء التثبيت</string>
+    <string name="select_color">اللون</string>
+    <string name="select_export">تصدير</string>
+    <string name="select_delete">حذف</string>
+    <string name="select_picked">محدد</string>
+    <string name="select_not_picked">غير محدد</string>
+    <plurals name="select_count">
+        <item quantity="zero">لا شيء محدد</item>
+        <item quantity="one">عنصر واحد محدد</item>
+        <item quantity="two">عنصران محددان</item>
+        <item quantity="few">%d عناصر محددة</item>
+        <item quantity="many">%d عنصرًا محددًا</item>
+        <item quantity="other">%d عنصر محدد</item>
+    </plurals>
+    <plurals name="select_move_title">
+        <item quantity="zero">نقل %d عنصر</item>
+        <item quantity="one">نقل عنصر واحد</item>
+        <item quantity="two">نقل عنصرين</item>
+        <item quantity="few">نقل %d عناصر</item>
+        <item quantity="many">نقل %d عنصرًا</item>
+        <item quantity="other">نقل %d عنصر</item>
+    </plurals>
+    <plurals name="select_trashed">
+        <item quantity="zero">لم يُنقل أي عنصر إلى المهملات</item>
+        <item quantity="one">نُقل عنصر واحد إلى المهملات</item>
+        <item quantity="two">نُقل عنصران إلى المهملات</item>
+        <item quantity="few">نُقلت %d عناصر إلى المهملات</item>
+        <item quantity="many">نُقل %d عنصرًا إلى المهملات</item>
+        <item quantity="other">نُقل %d عنصر إلى المهملات</item>
+    </plurals>
+</resources>

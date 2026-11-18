@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- #313: Select in the library (design f1 "Select"). -->
+<resources>
+    <string name="select_action">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="select_move">Move</string>
+    <string name="select_pin">Pin</string>
+    <string name="select_unpin">Unpin</string>
+    <string name="select_color">Color</string>
+    <string name="select_export">Export</string>
+    <string name="select_delete">Delete</string>
+    <string name="select_picked">Selected</string>
+    <string name="select_not_picked">Not selected</string>
+    <plurals name="select_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="select_move_title">
+        <item quantity="one">Move %d item</item>
+        <item quantity="other">Move %d items</item>
+    </plurals>
+    <plurals name="select_trashed">
+        <item quantity="one">%d item moved to Trash</item>
+        <item quantity="other">%d items moved to Trash</item>
+    </plurals>
+</resources>
