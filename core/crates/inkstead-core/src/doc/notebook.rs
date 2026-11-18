@@ -721,10 +721,12 @@ impl Notebook {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take();
-        if let Some((was, empty)) = replaced {
-            if &was == id && self.live_entry(&empty).is_ok() && self.page_is_empty(&empty) {
-                self.remove_page_for_good(&empty)?;
-            }
+        if let Some((was, empty)) = replaced
+            && &was == id
+            && self.live_entry(&empty).is_ok()
+            && self.page_is_empty(&empty)
+        {
+            self.remove_page_for_good(&empty)?;
         }
         self.save()?;
         self.page_summary(id)
