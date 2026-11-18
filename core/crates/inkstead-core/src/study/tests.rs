@@ -1135,3 +1135,58 @@ mod timer {
 fn lines_now(file: &std::fs::DirEntry) -> String {
     std::fs::read_to_string(file.path()).unwrap()
 }
+
+#[test]
+fn a_typed_card_is_made_in_one_step_and_undo_takes_it_out_again() {
+    // #185, the simple form: Front and Back typed, Add card, and Undo on
+    // the toast.
+    use crate::study::ink::{InkSide, NewInkCard};
+    let (_d, _data, lib) = lib();
+    let deck = "Flashcards/Cell biology.md";
+    let card = |q: &str, a: &str, both: bool| NewInkCard {
+        question: InkSide::Text(q.into()),
+        answer: InkSide::Text(a.into()),
+        deck_file: deck.into(),
+        both_ways: both,
+        include_background: false,
+    };
+    let first = lib
+        .make_ink_card(&card("What does the mitochondrion make?", "ATP", false))
+        .unwrap();
+    assert_eq!(first.deck_file, deck);
+    let after_first = std::fs::read_to_string(lib.root().join(deck)).unwrap();
+    assert!(
+        after_first.ends_with("What does the mitochondrion make?\n?\nATP\n"),
+        "{after_first}"
+    );
+    assert_eq!(lib.study_queue("", 0, NOW).unwrap().cards.len(), 1);
+
+    // Both ways (Advanced) is two cards for one question.
+    let both = lib
+        .make_ink_card(&card("DNA", "Carries the genetic code", true))
+        .unwrap();
+    let cards_in = |lib: &Library| -> u32 {
+        lib.file_cards(deck)
+            .unwrap()
+            .parsed
+            .blocks
+            .iter()
+            .map(|b| b.sides())
+            .sum()
+    };
+    assert_eq!(cards_in(&lib), 3);
+
+    // Undo takes the last card out and leaves the file as it was.
+    assert!(lib.remove_card(deck, &both.block).unwrap());
+    assert_eq!(
+        std::fs::read_to_string(lib.root().join(deck)).unwrap(),
+        after_first
+    );
+    assert_eq!(cards_in(&lib), 1);
+    assert!(!lib.remove_card(deck, &both.block).unwrap());
+    // An empty side is refused, so Add card stays off.
+    assert!(
+        lib.make_ink_card(&card("Only a front", " ", false))
+            .is_err()
+    );
+}

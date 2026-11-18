@@ -246,6 +246,10 @@ export interface InkLibrary {
   rescan(): CloudFolderStatus;
   /** As of the last scan. */
   cloudFolderStatus(): CloudFolderStatus;
+  /** Tells the other devices on the cloud folder who this device is (#176). */
+  setCloudDeviceInfo(name: string, platform: string): void;
+  /** The devices that write to this library, this device first (Settings › Sync and devices). */
+  cloudFolderDevices(): CloudDevice[];
 
   // M8: WebDAV and Nextcloud backups
   backupSettings(): BackupSettings;
@@ -759,6 +763,15 @@ export const openLibraryInCloudFolder: (path: string, appDataDir: string, device
 export const conflictCopyName: (path: string, deviceName: string, atMs: number) => string;
 
 /** M8. A library in a cloud folder. */
+/** A device that writes to this library's cloud folder (#176). name is empty until it said; lastWriteMs 0 when it never wrote. */
+export interface CloudDevice {
+  id: string;
+  name: string;
+  platform: string;
+  lastWriteMs: number;
+  thisDevice: boolean;
+}
+
 export interface CloudFolderStatus {
   /** Items the provider has not brought to this device yet. */
   notLocal: string[];
@@ -3778,6 +3791,8 @@ export interface NewOcclusionCard {
 
 export interface InkLibrary {
   makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard;
+  /** Takes a card that was just made out of its deck file again (Undo on the toast, #185). */
+  removeCard(deckFile: string, block: string): boolean;
   /** 'Flashcards/<notebook title>.md'. */
   defaultDeckFile(notebook: string): string;
   /** Draws a card's pictures again from its strokes ("Update from source"). */

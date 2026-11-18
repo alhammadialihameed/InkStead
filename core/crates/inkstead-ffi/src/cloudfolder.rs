@@ -145,6 +145,31 @@ impl From<MirrorStep> for core::MirrorStep {
     }
 }
 
+/// A device that writes to this library's cloud folder (#176).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CloudDevice {
+    pub id: String,
+    /// Empty until the device wrote its name.
+    pub name: String,
+    /// `ipados`, `ios`, `android`, `harmonyos`; empty when unknown.
+    pub platform: String,
+    /// When it last wrote to the library, Unix ms; 0 when never.
+    pub last_write_ms: i64,
+    pub this_device: bool,
+}
+
+impl From<core::CloudDevice> for CloudDevice {
+    fn from(d: core::CloudDevice) -> Self {
+        CloudDevice {
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            last_write_ms: d.last_write_ms,
+            this_device: d.this_device,
+        }
+    }
+}
+
 #[uniffi::export]
 impl InkLibrary {
     /// True when the library was opened in cloud folder mode.
@@ -161,6 +186,27 @@ impl InkLibrary {
     /// The status as of the last scan.
     pub fn cloud_folder_status(&self) -> CloudFolderStatus {
         self.inner.cloud_folder_status().into()
+    }
+
+    /// Tells the other devices on the cloud folder who this device is
+    /// (name and platform); call it when the library opens.
+    pub fn set_cloud_device_info(
+        &self,
+        name: String,
+        platform: String,
+    ) -> Result<(), InksteadError> {
+        Ok(self.inner.set_cloud_device_info(&name, &platform)?)
+    }
+
+    /// The devices that write to this library, this device first, then the
+    /// most recent (Settings › Sync and devices).
+    pub fn cloud_folder_devices(&self) -> Result<Vec<CloudDevice>, InksteadError> {
+        Ok(self
+            .inner
+            .cloud_folder_devices()?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 
     /// Plans a mirror run from a listing of the picked folder.

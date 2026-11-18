@@ -1014,6 +1014,13 @@ impl InkLibrary {
         self.with(|lib| lib.make_ink_card(&c).map(Into::into).map_err(to_js_error))
     }
 
+    /// Takes a card that was just made out of its deck file again (Undo on
+    /// the "Added to …" toast). False when it is gone already.
+    #[napi]
+    pub fn remove_card(&self, deck_file: String, block: String) -> Result<bool> {
+        self.with(|lib| lib.remove_card(&deck_file, &block).map_err(to_js_error))
+    }
+
     #[napi]
     pub fn default_deck_file(&self, notebook: String) -> Result<String> {
         self.with(|lib| lib.default_deck_file(&notebook).map_err(to_js_error))

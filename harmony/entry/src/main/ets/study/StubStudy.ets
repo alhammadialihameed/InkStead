@@ -420,6 +420,17 @@ export class StubStudy {
     return made;
   }
 
+  /** Undo on the "Added to …" toast (#185): the card made last goes again. */
+  removeCard(deckFile: string, block: string): boolean {
+    const i = this.cards.findIndex((c: StudyCard) => c.id === block);
+    if (i < 0) {
+      return false;
+    }
+    this.cards.splice(i, 1);
+    this.pageMarks = this.pageMarks.filter((m: PageCardMark) => m.block !== block);
+    return true;
+  }
+
   defaultDeckFile(notebook: string): string {
     const leaf = notebook.substring(notebook.lastIndexOf('/') + 1).replace(/\.ink$/, '');
     return `Flashcards/${leaf.length > 0 ? leaf : 'Cards'}.md`;

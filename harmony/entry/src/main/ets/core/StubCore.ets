@@ -23,6 +23,7 @@ import {
   ChangeKind,
   CloudAuthRequest,
   ImportOptions,
+  CloudDevice,
   CloudFolderStatus,
   CloudProvider,
   CoreBytes,
@@ -3077,6 +3078,8 @@ function stubSearchResults(hits: SearchHit[]): SearchResults {
 }
 
 export class StubLibrary implements InkLibrary, CanvasLibrary {
+  private cloudDeviceName: string = '';
+  private cloudDevicePlatform: string = 'harmonyos';
   // Finger modifiers (PEN-31) and fill gap closing (PEN-32), kept in memory.
   private fingers: FingerModifiers = {
     enabled: true,
@@ -3896,6 +3899,20 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   cloudFolderStatus(): CloudFolderStatus {
     const s: CloudFolderStatus = { notLocal: [], waiting: [] };
     return s;
+  }
+
+  /** The stub has no cloud folder: it knows only itself. */
+  setCloudDeviceInfo(name: string, platform: string): void {
+    this.cloudDeviceName = name;
+    this.cloudDevicePlatform = platform;
+  }
+
+  cloudFolderDevices(): CloudDevice[] {
+    const me: CloudDevice = {
+      id: 'd-stub', name: this.cloudDeviceName, platform: this.cloudDevicePlatform, lastWriteMs: Date.now(),
+      thisDevice: true
+    };
+    return [me];
   }
 
   // M8: WebDAV and Nextcloud backups. Errors carry the core's "sync: " prefix, as the core's do.
@@ -5047,6 +5064,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard {
     return this.studyStub.makeInkCard(card, questionPng, answerPng);
+  }
+
+  removeCard(deckFile: string, block: string): boolean {
+    return this.studyStub.removeCard(deckFile, block);
   }
 
   defaultDeckFile(notebook: string): string {

@@ -504,6 +504,41 @@ impl Library {
         Ok((a.id.clone(), b.lines.start))
     }
 
+    /// Takes a card that was just made out of its deck file again (Undo
+    /// on the "Added to …" toast): its block and the blank line before it.
+    /// False when the deck file has no such card any more.
+    pub fn remove_card(&self, deck_file: &str, block: &str) -> Result<bool> {
+        let rel = paths::normalize(deck_file)?;
+        let cards = self.file_cards(&rel)?;
+        let Some(range) = cards
+            .parsed
+            .blocks
+            .iter()
+            .zip(&cards.ids)
+            .find(|(_, id)| id.id == block)
+            .map(|(b, _)| b.range.clone())
+        else {
+            return Ok(false);
+        };
+        self.edit_text(&rel, |text| {
+            let (start, end) = (range.start.min(text.len()), range.end.min(text.len()));
+            let before = text[..start].trim_end_matches('\n');
+            let after = text[end..].trim_start_matches('\n');
+            let mut t = before.to_owned();
+            if !after.is_empty() {
+                if !t.is_empty() {
+                    t.push_str("\n\n");
+                }
+                t.push_str(after);
+            }
+            if !t.is_empty() && !t.ends_with('\n') {
+                t.push('\n');
+            }
+            Some(t)
+        })?;
+        Ok(true)
+    }
+
     fn deck_note(&self, deck_file: &str) -> Result<(Note, Option<std::sync::Arc<Note>>)> {
         let id = self
             .item_id(deck_file)
