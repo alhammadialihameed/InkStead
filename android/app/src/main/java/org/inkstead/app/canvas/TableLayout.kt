@@ -77,7 +77,28 @@ class TableLayout private constructor(
 
     fun text(row: Int, col: Int): String = cells[key(row, col)]?.md.orEmpty()
 
+    /** The row and column of the cell `row:col`; null when the table has no such cell. */
+    fun indexOf(cell: String?): Pair<Int, Int>? {
+        val parts = cell?.split(':') ?: return null
+        val r = rows.indexOfFirst { it.id == parts[0] }
+        val c = cols.indexOfFirst { it.first == parts.getOrNull(1) }
+        return if (r < 0 || c < 0) null else r to c
+    }
+
     companion object {
+        /**
+         * The cell a row or column action leaves you in (Table T2, #173), before it is kept inside
+         * the table: the new row or column, the moved one, or the same place after a delete. As on
+         * the iPad.
+         */
+        fun cellAfter(op: String, row: Int, col: Int, to: Int = 0): Pair<Int, Int> = when (op) {
+            "insertRow" -> row + 1 to col
+            "insertCol" -> row to col + 1
+            "moveRow" -> to to col
+            "moveCol" -> row to to
+            else -> row to col
+        }
+
         fun of(o: CanvasObject): TableLayout = parse(Json.obj(o.json))
 
         fun parse(m: Map<String, Any?>): TableLayout {

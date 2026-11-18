@@ -219,6 +219,60 @@ class CanvasControllerTest {
     }
 
     @Test
+    fun aRowOrColumnActionKeepsTypingInTheCellItLeavesYouIn() {
+        // Table T2 (#173): the bar's actions keep the cell open, in the new or neighbouring cell.
+        val t = canvas.addTable(80f, 300f, 3, 2, rtl = false)!!
+        fun layout() = TableLayout.of(editor.scene.objectOf(t.id)!!)
+        fun at() = layout().indexOf(canvas.state.editing?.cell)
+        canvas.startEditing(t.id, layout().key(1, 0))
+        canvas.editText(t.id, layout().key(1, 0), "", "Hi")
+        canvas.tableAction(canvas.state.editing!!, "insertRow", 2)
+        assertEquals(4, layout().rows.size)
+        assertEquals("typing did not go on in the new row", 2 to 0, at())
+        assertEquals("", canvas.objectText(t.id, canvas.state.editing!!.cell))
+        canvas.tableAction(canvas.state.editing!!, "insertCol", 1)
+        assertEquals(3, layout().cols.size)
+        assertEquals(2 to 1, at())
+        canvas.tableAction(canvas.state.editing!!, "moveRow", 2, 1)
+        assertEquals(1 to 1, at())
+        // Deleting the last row keeps typing in the row that is now last; nothing closes.
+        canvas.startEditing(t.id, layout().key(3, 2))
+        canvas.tableAction(canvas.state.editing!!, "deleteRow", 3)
+        assertEquals(3, layout().rows.size)
+        assertEquals(2 to 2, at())
+        canvas.tableAction(canvas.state.editing!!, "deleteCol", 2)
+        assertEquals(2 to 1, at())
+        assertEquals(t.id, canvas.state.editing?.objectId)
+        assertEquals(2 to 0, TableLayout.cellAfter("insertRow", 1, 0))
+        assertEquals(1 to 3, TableLayout.cellAfter("moveCol", 1, 0, 3))
+    }
+
+    @Test
+    fun tabMovesToTheNextCellAndAddsARowAtTheEnd() {
+        // Table T4: Tab, Shift+Tab, and Tab in the last cell adds a row.
+        val t = canvas.addTable(80f, 300f, 2, 2, rtl = false)!!
+        fun layout() = TableLayout.of(editor.scene.objectOf(t.id)!!)
+        fun at() = layout().indexOf(canvas.state.editing?.cell)
+        canvas.startEditing(t.id, layout().key(0, 0))
+        assertTrue(canvas.tableTab(canvas.state.editing!!, back = false))
+        assertEquals(0 to 1, at())
+        canvas.tableTab(canvas.state.editing!!, back = false)
+        assertEquals("Tab does not go on to the next row", 1 to 0, at())
+        canvas.tableTab(canvas.state.editing!!, back = true)
+        assertEquals(0 to 1, at())
+        canvas.startEditing(t.id, layout().key(1, 1))
+        canvas.tableTab(canvas.state.editing!!, back = false)
+        assertEquals(3, layout().rows.size)
+        assertEquals(2 to 0, at())
+        // Shift+Tab in the first cell stays there.
+        canvas.startEditing(t.id, layout().key(0, 0))
+        canvas.tableTab(canvas.state.editing!!, back = true)
+        assertEquals(0 to 0, at())
+        // Not a cell: Tab is left to the field.
+        assertFalse(canvas.tableTab(TextTarget(t.id, null), back = false))
+    }
+
+    @Test
     fun theShapeToolDrawsPanelShapesAndConnectors() {
         editor.selectTool(EditorTool.Shapes)
         canvas.setShapeKind("rectangle")
