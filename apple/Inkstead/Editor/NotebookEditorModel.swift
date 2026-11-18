@@ -266,6 +266,9 @@ final class NotebookEditorModel {
     @ObservationIgnored var audioMoments: [InkPageMoment] = []
     @ObservationIgnored var audioMomentsRec: String?
     @ObservationIgnored var replayLink: CADisplayLink?
+    /// Replay strokes (flow 2 `e2-replay`): nil when not replaying.
+    var strokeReplay: StrokeReplayState?
+    @ObservationIgnored var strokeReplayLink: CADisplayLink?
     @ObservationIgnored var lastReplayKey: String?
     /// M5 search: the words to box on one page (NotebookEditorModel+Search.swift).
     @ObservationIgnored var searchBoxes: (pageID: String, boxes: [CGRect])?
@@ -587,6 +590,8 @@ final class NotebookEditorModel {
 
     private func open(index: Int) throws {
         guard !pages.isEmpty else { return }
+        // Another page ends a replay of this one.
+        if strokeReplay != nil { stopStrokeReplay() }
         canvas?.endTextEditing()
         Perf.measure("page: save") { saveNow() }
         // Leaving an endless page trims it back to its ink.

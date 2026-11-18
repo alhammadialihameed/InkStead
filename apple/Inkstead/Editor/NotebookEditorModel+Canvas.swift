@@ -1404,7 +1404,8 @@ extension NotebookEditorModel {
 // MARK: - Canvas delegate, M4 part
 
 extension NotebookEditorModel {
-    var canvasReadOnly: Bool { isReadOnly }
+    /// Read mode, and Replay strokes: tools are off while it plays (`e2-replay`).
+    var canvasReadOnly: Bool { isReadOnly || strokeReplay != nil }
     var activePenStyle: InkPenStyle { activePenStyleValue }
     var mirrorAxis: InkMirror? { mirror }
     var rulerPose: InkRulerPose? { ruler }

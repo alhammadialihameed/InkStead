@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="replay_strokes">إعادة عرض الخطوط</string>
+    <string name="replay_pause">إيقاف مؤقت</string>
+    <string name="replay_play">تشغيل</string>
+    <string name="replay_timeline">المخطط الزمني</string>
+    <string name="replay_speed">السرعة</string>
+    <string name="replay_nothing">لا شيء مكتوب في هذه الصفحة بعد</string>
+</resources>

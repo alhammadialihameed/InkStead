@@ -220,6 +220,11 @@ export struct PageCanvas {
   @Prop replayActive: boolean = false;
   @Prop replayRec: string = '';
   @Prop replayMs: number = 0;
+  /** Replay strokes (flow 2 `e2-replay`): the strokes not reached yet, hidden while it is on. */
+  @Prop strokeReplayOn: boolean = false;
+  @Prop @Watch('onStrokeReplay') strokeReplayHidden: string[] = [];
+  /** Where the pen is during Replay strokes: [x, y] in page pt, or []. */
+  @Prop @Watch('redrawPeers') replayDot: number[] = [];
   @Prop replaySettings: ReplaySettings = { mode: 'follow', followPage: true, futureOpacity: 0.2, highlightMs: 3000,
     showUntimestamped: true };
   /** Timestamped strokes, shown with a dotted underline while the panel is open (AUD-02). */
@@ -1309,6 +1314,18 @@ export struct PageCanvas {
     }
     this.applyFollow();
     this.drawAuthors(ctx);
+    if (this.replayDot.length === 2) {
+      ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+      const k = 1 / this.viewScale;
+      ctx.fillStyle = this.c().accent;
+      ctx.beginPath();
+      ctx.arc(this.replayDot[0], this.replayDot[1], 5 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2 * k;
+      ctx.stroke();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
     const peers = CollabCenter.peers().filter((p: Peer) => p.page === this.shownPageId);
     if (peers.length === 0) {
       return;
@@ -1426,11 +1443,22 @@ export struct PageCanvas {
         env.replay = new Map<string, ItemReplay>();
       }
     }
+    if (this.strokeReplayOn) {
+      const hidden = new Map<string, ItemReplay>();
+      for (const id of this.strokeReplayHidden) {
+        hidden.set(id, { id: id, visible: false, opacity: 1, highlight: 0, outline: false, points: null });
+      }
+      env.replay = hidden;
+    }
     env.stamped = new Set<string>(this.stampedIds);
     env.drawImage = (ctx: CanvasRenderingContext2D, src: string, x: number, y: number, w: number, h: number,
       crop: number[]): boolean => this.drawImage(ctx, src, x, y, w, h, crop);
     env.unknownLabel = this.unknownLabel;
     return env;
+  }
+
+  onStrokeReplay(): void {
+    this.redrawDry();
   }
 
   private redrawDry(): void {

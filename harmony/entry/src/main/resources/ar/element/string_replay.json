@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "replay_strokes",
+      "value": "إعادة عرض الخطوط"
+    },
+    {
+      "name": "replay_pause",
+      "value": "إيقاف مؤقت"
+    },
+    {
+      "name": "replay_play",
+      "value": "تشغيل"
+    },
+    {
+      "name": "replay_timeline",
+      "value": "المخطط الزمني"
+    },
+    {
+      "name": "replay_speed",
+      "value": "السرعة"
+    },
+    {
+      "name": "replay_nothing",
+      "value": "لا شيء مكتوب في هذه الصفحة بعد"
+    }
+  ]
+}

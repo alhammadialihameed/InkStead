@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { HandwritingHeading, InkNotebook, InkPoint, PagePaper, PageSummary, StrokeStyle } from 'libinkstead_ohos.so';
+import { HandwritingHeading, InkNotebook, InkPoint, PagePaper, PageSummary, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
 import { OutlineItem } from '../main/ets/canvas/CanvasApi';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { PagePaint } from '../main/ets/editor/DarkPages';
 import { chosenInOrder, groupPages } from '../main/ets/editor/EditorFlow2';
+import { LONGEST_PAUSE, ReplayItem, StrokeReplayTimeline, writtenMs } from '../main/ets/editor/StrokeReplay';
 import { EditorController } from '../main/ets/editor/EditorController';
 import {
   arkColor,
@@ -199,6 +200,25 @@ export default function paperTest() {
       controller.deletePages(copies);
       expect(controller.pages.map((p: PageSummary) => p.id).join()).assertEqual(ids.join());
       expect(controller.deletedPages.length).assertEqual(2);
+    });
+
+    // #278, `e2-replay`: written order from the ULID time, short pauses, the dot along the stroke.
+    it('replayStrokesInWrittenOrder', 0, () => {
+      expect(writtenMs('s-01ARZ3NDEKTSV4RRFFQ69G5FAV')).assertEqual(1469922850259);
+      expect(writtenMs('s-1')).assertEqual(-1);
+      const style: StrokeStyle = { tool: 'ballpoint', color: '#000000FF', width: 2 };
+      const make = (id: string, x: number): StrokeView => ({
+        id: id, style: style, bbox: { x: x, y: 0, width: 100, height: 2 },
+        outline: [x, 0, x + 100, 0, x + 100, 2, x, 2], opacity: 1, layer: '', z: '', fillOutline: []
+      });
+      const first = make('s-01ARZ3NDEKTSV4RRFFQ69G5FAV', 0);
+      const later = make('s-01ARZ3NQ73TSV4RRFFQ69G5FAV', 200);
+      const t = new StrokeReplayTimeline([later, first]);
+      expect(t.items.map((i: ReplayItem) => i.id).join()).assertEqual([first.id, later.id].join());
+      expect(t.items[1].start - t.items[0].end).assertClose(LONGEST_PAUSE, 1e-9);
+      expect(t.hidden(0).join()).assertEqual(later.id);
+      expect(t.hidden(t.total()).length).assertEqual(0);
+      expect(t.dot(t.items[0].end)[0]).assertEqual(100);
     });
 
     it('restoringTheLastPageDropsItsEmptyStandIn', 0, () => {
