@@ -306,10 +306,10 @@ def index_page(elements, tokens, stamp) -> str:
 def render_all(stamp: str | None) -> dict[str, str]:
     tokens = m.load_tokens()
     elements = m.load_elements()
-    tcss = theme_css(tokens, elements)
-    pages = {"index.html": index_page(elements, tokens, stamp).replace("</style>", tcss + "</style>", 1)}
+    pages = {"index.html": index_page(elements, tokens, stamp)}
     for e in elements:
-        pages[f"{e['id']}.html"] = element_page(e, tokens, stamp).replace("</style>", tcss + "</style>", 1)
+        # Each page carries only its own element tokens, per theme.
+        pages[f"{e['id']}.html"] = element_page(e, tokens, stamp).replace("</style>", theme_css(tokens, [e]) + "</style>", 1)
     return pages
 
 
