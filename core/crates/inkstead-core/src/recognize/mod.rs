@@ -12,6 +12,7 @@
 pub mod files;
 pub mod layout;
 pub mod ocr;
+pub mod passes;
 pub mod raster;
 
 #[cfg(test)]
@@ -175,12 +176,58 @@ pub fn recognizable(stroke: &Stroke, ignore_marks: bool) -> bool {
 /// Recognition in two steps, for engines that answer later (a promise in
 /// ArkTS): [`Prepared::new`] makes the engine's input, [`Prepared::finish`]
 /// turns its words into the result.
+///
+/// Ink written over earlier ink is read in a pass of its own (#248, see
+/// [`passes`]): ask the engine once per pass ([`Prepared::passes`],
+/// [`Prepared::pass_image`], [`Prepared::pass_traces`]) and give every
+/// pass's words to [`Prepared::finish_passes`]. [`Prepared::image`],
+/// [`Prepared::traces`] and [`Prepared::finish`] read everything in one go.
 pub struct Prepared {
     kept: Vec<Stroke>,
     langs: Vec<String>,
     ink_hash: String,
     raster: Option<raster::Raster>,
     traces: Vec<InkTrace>,
+    /// The passes when there is more than one: their strokes (indexes into
+    /// `kept`) and input.
+    split: Vec<Pass>,
+}
+
+struct Pass {
+    strokes: Vec<usize>,
+    raster: Option<raster::Raster>,
+    traces: Vec<InkTrace>,
+}
+
+fn input_of(strokes: &[&Stroke], input: InputKind) -> (Option<raster::Raster>, Vec<InkTrace>) {
+    match input {
+        InputKind::Image => (raster::rasterize(strokes), Vec::new()),
+        InputKind::Ink => (None, strokes.iter().map(|s| trace(s)).collect()),
+    }
+}
+
+/// Words of one pass: boxes mapped to the page, strokes assigned, lines
+/// numbered from 0 in reading order.
+fn read_pass(
+    raster: Option<&raster::Raster>,
+    strokes: &[&Stroke],
+    mut words: Vec<EngineWord>,
+) -> Vec<Word> {
+    if let Some(raster) = raster {
+        // Lines are found in the picture, where tilted writing has been
+        // turned level; on the page its boxes would step down.
+        if words.iter().all(|w| w.line.is_none() && w.bbox.is_some()) {
+            let boxes: Vec<[f64; 4]> = words.iter().filter_map(|w| w.bbox).collect();
+            for (w, n) in words.iter_mut().zip(layout::line_numbers(&boxes)) {
+                w.line = Some(n);
+            }
+        }
+        for w in &mut words {
+            w.bbox = w.bbox.map(|b| raster.page_box(b));
+        }
+    }
+    let keep_lines = !words.is_empty() && words.iter().all(|w| w.line.is_some());
+    layout::place(words, strokes, keep_lines)
 }
 
 impl Prepared {
@@ -195,9 +242,23 @@ impl Prepared {
             .collect();
         let refs: Vec<&Stroke> = kept.iter().collect();
         let ink_hash = files::ink_hash(&refs);
-        let (raster, traces) = match input {
-            InputKind::Image => (raster::rasterize(&refs), Vec::new()),
-            InputKind::Ink => (None, kept.iter().map(trace).collect()),
+        let (raster, traces) = input_of(&refs, input);
+        let groups = passes::passes(&refs);
+        let split = if groups.len() > 1 {
+            groups
+                .into_iter()
+                .map(|g| {
+                    let part: Vec<&Stroke> = g.iter().map(|&i| refs[i]).collect();
+                    let (raster, traces) = input_of(&part, input);
+                    Pass {
+                        strokes: g,
+                        raster,
+                        traces,
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
         };
         Prepared {
             kept,
@@ -205,6 +266,7 @@ impl Prepared {
             ink_hash,
             raster,
             traces,
+            split,
         }
     }
 
@@ -225,27 +287,62 @@ impl Prepared {
 
     /// The result from the words `engine` found in the input. Boxes are in
     /// the input's coordinates: image pixels or page pt.
-    pub fn finish(&self, engine: &EngineInfo, mut words: Vec<EngineWord>) -> TextFile {
+    pub fn finish(&self, engine: &EngineInfo, words: Vec<EngineWord>) -> TextFile {
         let mut file = TextFile::new(engine, &self.langs, self.ink_hash.clone());
         if self.is_empty() {
             return file;
         }
-        if let Some(raster) = &self.raster {
-            // Lines are found in the picture, where tilted writing has been
-            // turned level; on the page its boxes would step down.
-            if words.iter().all(|w| w.line.is_none() && w.bbox.is_some()) {
-                let boxes: Vec<[f64; 4]> = words.iter().filter_map(|w| w.bbox).collect();
-                for (w, n) in words.iter_mut().zip(layout::line_numbers(&boxes)) {
-                    w.line = Some(n);
-                }
-            }
-            for w in &mut words {
-                w.bbox = w.bbox.map(|b| raster.page_box(b));
-            }
-        }
-        let keep_lines = !words.is_empty() && words.iter().all(|w| w.line.is_some());
         let refs: Vec<&Stroke> = self.kept.iter().collect();
-        file.words = layout::place(words, &refs, keep_lines);
+        file.words = read_pass(self.raster.as_ref(), &refs, words);
+        file
+    }
+
+    /// How many times to ask the engine: one, unless ink is written over
+    /// earlier ink.
+    pub fn passes(&self) -> usize {
+        self.split.len().max(1)
+    }
+
+    /// The picture of pass `n` for an image engine.
+    pub fn pass_image(&self, n: usize) -> Option<&GrayImage> {
+        match self.split.get(n) {
+            Some(p) => p.raster.as_ref().map(|r| &r.image),
+            None if n == 0 => self.image(),
+            None => None,
+        }
+    }
+
+    /// The strokes of pass `n` for an ink engine.
+    pub fn pass_traces(&self, n: usize) -> &[InkTrace] {
+        match self.split.get(n) {
+            Some(p) => &p.traces,
+            None if n == 0 => self.traces(),
+            None => &[],
+        }
+    }
+
+    /// The result from the words `engine` found in each pass, in the order
+    /// of [`Prepared::passes`]. Each pass keeps its own lines, so a sum
+    /// written over a word is a line of its own.
+    pub fn finish_passes(&self, engine: &EngineInfo, words: Vec<Vec<EngineWord>>) -> TextFile {
+        if self.split.is_empty() {
+            return self.finish(engine, words.into_iter().flatten().collect());
+        }
+        let mut file = TextFile::new(engine, &self.langs, self.ink_hash.clone());
+        let mut all = Vec::new();
+        let mut next_line = 0;
+        for (pass, found) in self.split.iter().zip(words) {
+            let refs: Vec<&Stroke> = pass.strokes.iter().map(|&i| &self.kept[i]).collect();
+            let mut placed = read_pass(pass.raster.as_ref(), &refs, found);
+            let lines = placed.iter().map(|w| w.line + 1).max().unwrap_or(0);
+            for w in &mut placed {
+                w.line += next_line;
+            }
+            next_line += lines;
+            all.extend(placed);
+        }
+        layout::order(&mut all, true);
+        file.words = all;
         file
     }
 }
@@ -268,14 +365,19 @@ pub fn recognize_strokes(
         context: options.context.as_deref(),
         printed: false,
     };
-    let input = match prepared.image() {
-        Some(img) => Input::Image(img),
-        None => Input::Ink(prepared.traces()),
-    };
-    let words = engine
-        .recognize(input, &request)
-        .map_err(|e| Error::InvalidArgument(format!("recognizer {}: {e}", info.id)))?;
-    Ok(prepared.finish(&info, words))
+    let mut found = Vec::with_capacity(prepared.passes());
+    for n in 0..prepared.passes() {
+        let input = match prepared.pass_image(n) {
+            Some(img) => Input::Image(img),
+            None => Input::Ink(prepared.pass_traces(n)),
+        };
+        found.push(
+            engine
+                .recognize(input, &request)
+                .map_err(|e| Error::InvalidArgument(format!("recognizer {}: {e}", info.id)))?,
+        );
+    }
+    Ok(prepared.finish_passes(&info, found))
 }
 
 fn trace(stroke: &Stroke) -> InkTrace {

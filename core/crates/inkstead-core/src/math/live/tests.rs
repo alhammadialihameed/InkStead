@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
 use super::*;
+use crate::ink::Stroke;
 use crate::math::MathSettings;
+use crate::math::tests_ink::write;
+use crate::recognize::layout::stroke_words;
+use crate::recognize::{
+    EngineInfo, EngineWord, Input, InputKind, RecognizeOptions, Request, TextRecognizer,
+    recognize_strokes,
+};
 
 fn page(lines: &[&str]) -> LivePage {
     page_with(lines, &MathSettings::default())
@@ -560,4 +568,143 @@ fn handwritten_times_signs() {
     assert_eq!(answer(&p, 0), "2,2");
     let p = compute(&handwritten(&[("2.2=", 0.0, 0)]), &MathSettings::default());
     assert_eq!(answer(&p, 0), "2.2");
+}
+
+/// An ink engine that reads like a real one: it finds words by where the
+/// strokes are, and reads each word's glyphs left to right. Ink written on
+/// top of other ink becomes one word that mixes both.
+struct OverlapReader {
+    /// The glyph (number, character) each stroke belongs to, by its first
+    /// point in 1/100 pt.
+    glyphs: HashMap<(i64, i64), (usize, char)>,
+}
+
+fn point_key(x: f64, y: f64) -> (i64, i64) {
+    ((x * 100.0).round() as i64, (y * 100.0).round() as i64)
+}
+
+impl OverlapReader {
+    fn new(glyphs: &[(char, Vec<Stroke>)]) -> Self {
+        let mut map = HashMap::new();
+        for (n, (c, strokes)) in glyphs.iter().enumerate() {
+            for s in strokes {
+                map.insert(point_key(s.points[0].x_pt(), s.points[0].y_pt()), (n, *c));
+            }
+        }
+        OverlapReader { glyphs: map }
+    }
+}
+
+impl TextRecognizer for OverlapReader {
+    fn info(&self) -> EngineInfo {
+        EngineInfo {
+            id: "test-overlap".into(),
+            version: "1".into(),
+            input: InputKind::Ink,
+        }
+    }
+
+    fn languages(&self) -> Vec<String> {
+        vec!["en".into()]
+    }
+
+    fn recognize(&self, input: Input<'_>, _: &Request<'_>) -> Result<Vec<EngineWord>, String> {
+        let Input::Ink(traces) = input else {
+            return Err("expected ink".into());
+        };
+        let boxes: Vec<[f64; 4]> = traces
+            .iter()
+            .map(|t| {
+                t.points
+                    .iter()
+                    .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, &(x, y, _)| {
+                        // The ink as seen, 1 pt around the points.
+                        [
+                            b[0].min(x - 1.0),
+                            b[1].min(y - 1.0),
+                            b[2].max(x + 1.0),
+                            b[3].max(y + 1.0),
+                        ]
+                    })
+            })
+            .collect();
+        Ok(stroke_words(&boxes, false)
+            .into_iter()
+            .map(|word| {
+                // Each glyph once, at the left edge of its strokes.
+                let mut glyphs: BTreeMap<usize, (f64, char)> = BTreeMap::new();
+                for i in word {
+                    let (x, y, _) = traces[i].points[0];
+                    let (n, c) = self.glyphs[&point_key(x, y)];
+                    let left = glyphs.get(&n).map_or(f64::MAX, |g| g.0).min(boxes[i][0]);
+                    glyphs.insert(n, (left, c));
+                }
+                let mut ordered: Vec<(f64, char)> = glyphs.into_values().collect();
+                ordered.sort_by(|a, b| a.0.total_cmp(&b.0));
+                EngineWord {
+                    text: ordered.into_iter().map(|g| g.1).collect(),
+                    alt: Vec::new(),
+                    conf: 0.9,
+                    bbox: None,
+                    line: None,
+                }
+            })
+            .collect())
+    }
+}
+
+/// `text` written from (x, y) at `created`, one entry per glyph. A `w` is
+/// a scribble: part of a drawing.
+fn written(text: &str, x: f64, y: f64, created: i64) -> Vec<(char, Vec<Stroke>)> {
+    text.chars()
+        .enumerate()
+        .map(|(i, c)| {
+            let gx = x + i as f64 * 15.0;
+            let mut strokes = if c == 'w' {
+                write("x", gx, y, 1.0)
+                    .into_iter()
+                    .chain(write("-", gx, y - 5.0, 1.0))
+                    .collect()
+            } else {
+                write(&c.to_string(), gx, y, 1.0)
+            };
+            for (k, s) in strokes.iter_mut().enumerate() {
+                s.created = created + i as i64 * 400 + k as i64 * 150;
+            }
+            (c, strokes)
+        })
+        .collect()
+}
+
+fn read_live(glyphs: &[(char, Vec<Stroke>)]) -> LivePage {
+    let strokes: Vec<Stroke> = glyphs.iter().flat_map(|g| g.1.clone()).collect();
+    let engine = OverlapReader::new(glyphs);
+    let file = recognize_strokes(&strokes, &engine, &RecognizeOptions::default()).unwrap();
+    compute(&lines_from_text(&file), &MathSettings::default())
+}
+
+#[test]
+fn a_sum_written_over_a_drawing_is_read_on_its_own() {
+    // T7 (#248): a drawing first, then a minute later `12+30=` written
+    // partly over it.
+    let t0 = 1_761_390_000_000;
+    let mut page = written("wwwww", 100.0, 100.0, t0);
+    page.extend(written("12+30=", 130.0, 104.0, t0 + 60_000));
+    let live = read_live(&page);
+    let sums: Vec<&LiveLine> = live.answers().collect();
+    assert_eq!(sums.len(), 1, "{live:?}");
+    assert_eq!(sums[0].answer, "42");
+}
+
+#[test]
+fn a_sum_written_beside_earlier_ink_stays_on_its_line() {
+    // Writing next to earlier ink is not written over it: `2+3` and,
+    // later, `=` after it still read as one line.
+    let t0 = 1_761_390_000_000;
+    let mut page = written("2+3", 100.0, 100.0, t0);
+    page.extend(written("=", 145.0, 100.0, t0 + 60_000));
+    let live = read_live(&page);
+    let sums: Vec<&LiveLine> = live.answers().collect();
+    assert_eq!(sums.len(), 1, "{live:?}");
+    assert_eq!(sums[0].answer, "5");
 }
