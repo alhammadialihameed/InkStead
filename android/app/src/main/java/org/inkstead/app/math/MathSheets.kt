@@ -61,6 +61,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.IntSize
@@ -134,6 +136,14 @@ object MathActions {
             "graph" -> R.string.math_edit_graph to { screen.math = MathRequest.Graph(id) }
             else -> null
         }
+    }
+
+    /** "Back to handwriting" for one selected formula read from strokes still on the page (Formula T6). */
+    fun backToInkForSelection(screen: CanvasScreenState, sel: Selection): (() -> Unit)? {
+        if (sel.ids.isNotEmpty()) return null
+        val id = sel.objects.singleOrNull() ?: return null
+        if (screen.canvas.formulaStrokes(id).isEmpty()) return null
+        return { screen.canvas.formulaBackToInk(id) }
     }
 
     /** A graph with [exprs] in the middle of the view, then the graph sheet on it. */
@@ -284,6 +294,28 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
                 } else if (parseFailure != null) {
                     Text(failureText(parseFailure.code, parseFailure.detail), style = MaterialTheme.typography.bodySmall, color = ink.danger)
                 }
+            }
+        }
+        // The handwriting it is read from, in the theme's ink on the sheet (T3, #171).
+        val strokes = remember(request) {
+            val scene = screen.canvas.editor.scene
+            when (request) {
+                is MathRequest.Strokes -> request.ids.mapNotNull { scene[it] }
+                is MathRequest.Formula -> screen.canvas.formulaStrokes(request.id).mapNotNull { scene[it] }
+                else -> emptyList()
+            }
+        }
+        MathHandwriting.size(MathHandwriting.bounds(strokes), 320f)?.let { (w, h) ->
+            val inkArgb = ink.onSurface.toArgb()
+            val description = stringResource(R.string.math_handwriting_preview)
+            Canvas(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(w.dp, h.dp)
+                    .testTag("mathHandwriting")
+                    .semantics { contentDescription = description },
+            ) {
+                drawIntoCanvas { MathHandwriting.draw(it.nativeCanvas, strokes, size.width, size.height, 4.dp.toPx(), inkArgb, null) }
             }
         }
         val others = recognition?.candidates.orEmpty().filter { it.latex != formula }.take(2)

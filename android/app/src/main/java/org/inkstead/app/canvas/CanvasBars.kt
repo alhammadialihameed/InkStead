@@ -81,6 +81,8 @@ class SelectionActions(
     val onMath: (() -> Unit)? = null,
     /** Edit formula or Edit graph, with its label, when one such object is selected. */
     val editMath: Pair<Int, () -> Unit>? = null,
+    /** "Back to handwriting" for one selected formula whose strokes are still on the page (Formula T6). */
+    val backToInk: (() -> Unit)? = null,
     /** "Make flashcard" from the lasso (LRN-06); null without the study core. */
     val onFlashcard: (() -> Unit)? = null,
     /** "Occlusion card" from the lasso (LRN-07). */
@@ -214,6 +216,7 @@ private fun MoreActions(
         add(R.string.cv_arrange to { sub = "arrange" })
         actions.onEditText?.let { add(R.string.cv_edit_text to it) }
         actions.editMath?.let { (label, edit) -> add(label to edit) }
+        actions.backToInk?.let { add(R.string.math_back_to_handwriting to it) }
         canvas.selectedImage()?.let { image ->
             actions.onCrop?.let { crop -> add(R.string.cv_crop to { crop(image.id) }) }
             add(R.string.cv_rotate_90 to { canvas.rotateSelection(90f) })

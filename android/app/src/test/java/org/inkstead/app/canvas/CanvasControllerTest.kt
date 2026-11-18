@@ -272,6 +272,58 @@ class CanvasControllerTest {
         assertFalse(canvas.tableTab(TextTarget(t.id, null), back = false))
     }
 
+    /** Two strokes read as a formula, placed under them as the math sheet does. */
+    private fun formulaFromStrokes(): Pair<String, List<String>> {
+        editor.commitStroke(line(400f))
+        editor.commitStroke(line(420f))
+        val strokes = editor.scene.strokes().takeLast(2).map { it.id }
+        val json = org.inkstead.app.ink.Json.write(
+            linkedMapOf("type" to "math", "x" to 100, "y" to 430, "w" to 80, "h" to 24, "rot" to 0, "latex" to "x+1", "fromStrokes" to strokes),
+        )
+        val formula = canvas.addObjectJson(json)!!
+        return formula.id to strokes
+    }
+
+    @Test
+    fun aFormulaGoesBackToItsHandwriting() {
+        // Formula T6: the formula goes, the strokes it was read from stay and are selected.
+        val (formula, strokes) = formulaFromStrokes()
+        assertEquals(strokes, canvas.formulaStrokes(formula))
+        assertTrue(canvas.formulaBackToInk(formula))
+        assertNull("the formula is still on the page", editor.scene.objectOf(formula))
+        strokes.forEach { assertNotNull("the stroke $it went", editor.scene[it]) }
+        assertEquals(strokes.toSet(), editor.state.selection?.ids?.toSet())
+        // One undo brings the formula back.
+        editor.undo()
+        assertNotNull(editor.scene.objectOf(formula))
+    }
+
+    @Test
+    fun aFormulaWithoutItsStrokesHasNothingToGoBackTo() {
+        val (formula, strokes) = formulaFromStrokes()
+        // The strokes were erased since: nothing to go back to, and the formula stays.
+        editor.select(org.inkstead.app.ink.CanvasSelection(strokes, emptyList()))
+        editor.deleteSelection()
+        assertTrue(canvas.formulaStrokes(formula).isEmpty())
+        assertFalse(canvas.formulaBackToInk(formula))
+        assertNotNull(editor.scene.objectOf(formula))
+        // A typed formula has none either.
+        val typed = canvas.addObjectJson(org.inkstead.app.ink.Json.write(linkedMapOf("type" to "math", "x" to 100, "y" to 600, "w" to 80, "h" to 24, "rot" to 0, "latex" to "2")))!!
+        assertTrue(canvas.formulaStrokes(typed.id).isEmpty())
+    }
+
+    @Test
+    fun theHandwritingPreviewKeepsItsProportions() {
+        // Formula T3: the preview is at most 96 dp tall and keeps the strokes' shape.
+        val (w, h) = org.inkstead.app.math.MathHandwriting.size(InkRect(200f, 300f, 100f, 30f), 320f)!!
+        assertEquals(158f, w, 0.5f)
+        assertEquals(53f, h, 0.5f)
+        val (tw, th) = org.inkstead.app.math.MathHandwriting.size(InkRect(0f, 0f, 400f, 400f), 320f)!!
+        assertEquals(org.inkstead.app.math.MathHandwriting.MAX_HEIGHT, th, 0.5f)
+        assertEquals(th, tw, 0.5f)
+        assertNull(org.inkstead.app.math.MathHandwriting.size(null, 320f))
+    }
+
     @Test
     fun theShapeToolDrawsPanelShapesAndConnectors() {
         editor.selectTool(EditorTool.Shapes)
