@@ -427,6 +427,72 @@ class CanvasControllerTest {
         assertEquals(before, editor.scene.strokes().size)
     }
 
+    /** A loop with the laser, around (200, 200). */
+    private fun laserLoop(): Overlay {
+        gestures.down(EditorTool.Laser, 260f, 200f, 0)
+        var last = Overlay.Empty
+        for (k in 1..36) {
+            val a = 2 * Math.PI * k / 36
+            last = gestures.move(200f + 60f * kotlin.math.cos(a).toFloat(), 200f + 60f * kotlin.math.sin(a).toFloat(), k * 10L)
+        }
+        return last
+    }
+
+    @Test
+    fun aLaserLoopStaysOpenInside() {
+        // Laser T2: the trail is a line, never a filled shape.
+        val overlay = laserLoop()
+        val lines = overlay.items.filterIsInstance<OverlayItem.Line>()
+        assertTrue(lines.size > 30)
+        assertTrue("a trail segment is closed or filled", lines.all { !it.closed && it.fillArgb == 0 })
+        assertTrue("the trail was filled", overlay.items.none { it is OverlayItem.Fill })
+        assertEquals(1, overlay.items.count { it is OverlayItem.Dot })
+        gestures.up(260f, 200f, 400)
+    }
+
+    @Test
+    fun theLaserDotModeDrawsOnlyTheDot() {
+        // Laser T3.
+        canvas.setPrefs(canvas.state.prefs.copy(laserTrail = false))
+        val overlay = laserLoop()
+        assertTrue("dot mode drew a trail", overlay.items.none { it is OverlayItem.Line })
+        val dot = overlay.items.single() as OverlayItem.Dot
+        assertEquals(260f, dot.x, 0.01f)
+        assertEquals(200f, dot.y, 0.01f)
+        gestures.up(260f, 200f, 400)
+    }
+
+    @Test
+    fun aHoverMovesTheLaserDot() {
+        // Laser T5: the dot follows the hovering pen and leaves nothing.
+        val before = editor.scene.strokes().size
+        val first = gestures.laserHover(40f, 60f, 0).items.single() as OverlayItem.Dot
+        assertEquals(40f, first.x, 0.01f)
+        assertEquals(60f, first.y, 0.01f)
+        val next = gestures.laserHover(120f, 90f, 16).items.single() as OverlayItem.Dot
+        assertEquals(120f, next.x, 0.01f)
+        assertEquals(90f, next.y, 0.01f)
+        // While the pen draws, the trail has the dot.
+        gestures.down(EditorTool.Laser, 100f, 100f, 20)
+        assertTrue(gestures.laserHover(120f, 90f, 30).isEmpty)
+        gestures.up(100f, 100f, 40)
+        assertTrue(gestures.laserHover(120f, 90f, 10_000).items.isNotEmpty())
+        assertEquals(before, editor.scene.strokes().size)
+    }
+
+    @Test
+    fun aDarkPageUsesALighterLaserTint() {
+        // Laser T7.
+        assertEquals(0xFFD62828.toInt(), LaserLook.tint(0xFFD62828.toInt(), darkPage = false))
+        assertEquals(0xFFEA9393.toInt(), LaserLook.tint(0xFFD62828.toInt(), darkPage = true))
+        assertTrue(LaserLook.isDark(0xFF1E2326.toInt()))
+        assertFalse(LaserLook.isDark(0xFFFFFFFF.toInt()))
+        canvas.setPrefs(canvas.state.prefs.copy(laserColor = "#D62828FF"))
+        gestures.darkPage = true
+        val dot = gestures.laserHover(10f, 10f, 0).items.single() as OverlayItem.Dot
+        assertEquals(0xFFEA9393.toInt(), dot.argb)
+    }
+
     @Test
     fun insertSpacePushesInkDown() {
         editor.commitStroke(line(500f))

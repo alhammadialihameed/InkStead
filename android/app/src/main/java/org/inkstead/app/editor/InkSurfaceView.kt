@@ -34,6 +34,7 @@ import org.inkstead.app.canvas.CancelledPointer
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.canvas.CanvasGestures
 import org.inkstead.app.canvas.HoverPreview
+import org.inkstead.app.canvas.LaserLook
 import org.inkstead.app.canvas.SelectionDrag
 import org.inkstead.app.canvas.ShapeSnapHaptic
 import org.inkstead.app.canvas.Overlay
@@ -319,7 +320,7 @@ class InkSurfaceView(
         if (canvasController === canvas) return
         canvasController?.removeListener(canvasListener)
         canvasController = canvas
-        gestures = canvas?.let { CanvasGestures(it).apply { accent = colors.accent } }
+        gestures = canvas?.let { CanvasGestures(it).apply { accent = colors.accent; darkPage = LaserLook.isDark(colors.page) } }
         images?.shutdown()
         images = canvas?.let { cc ->
             ImageCache(
@@ -357,6 +358,7 @@ class InkSurfaceView(
     fun setColors(colors: CanvasColors) {
         if (colors == this.colors) return
         this.colors = colors
+        gestures?.darkPage = LaserLook.isDark(colors.page)
         rebuildDry(force = true)
     }
 
@@ -875,7 +877,15 @@ class InkSurfaceView(
                 if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x), pageY(e.y), presenceTool(c.state.tool))
                 val cc = canvasController
                 val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
-                if (showTip && penPointerId == NO_POINTER) {
+                val g = gestures
+                if (c.state.tool == EditorTool.Laser && g != null && penPointerId == NO_POINTER) {
+                    // The laser's dot follows the hovering pen (Laser T5).
+                    val dot = g.laserHover(pageX(e.x), pageY(e.y), e.eventTime)
+                    if (!dot.isEmpty) {
+                        hover = dot
+                        renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
+                    }
+                } else if (showTip && penPointerId == NO_POINTER) {
                     val style = c.state.penStyle
                     // A tilted pencil shows the wider line the tilt will give (Pencil T4).
                     val altitude = if (hasTilt(e)) StrokeInput.altitudeAzimuth(e.getAxisValue(MotionEvent.AXIS_TILT), e.orientation).first else StrokeInput.UNKNOWN

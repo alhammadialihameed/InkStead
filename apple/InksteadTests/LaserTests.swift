@@ -56,4 +56,26 @@ final class LaserTests: XCTestCase {
         XCTAssertEqual(alpha(CGPoint(x: 60, y: 60)), 0, "the trail is drawn although it is off")
         XCTAssertNil(LaserLook.paths(points: [CGPoint(x: 1, y: 1)], trail: true, dot: false, width: 4).dot)
     }
+
+    /// T5: the dot follows the hovering pen; no trail, and nothing once the pen leaves.
+    func testAHoverMovesTheDot() throws {
+        let first = try XCTUnwrap(LaserLook.hoverDot(at: CGPoint(x: 40, y: 60), width: 4))
+        XCTAssertEqual(first.boundingBox.midX, 40, accuracy: 0.01)
+        XCTAssertEqual(first.boundingBox.midY, 60, accuracy: 0.01)
+        let next = try XCTUnwrap(LaserLook.hoverDot(at: CGPoint(x: 120, y: 90), width: 4))
+        XCTAssertEqual(next.boundingBox.midX, 120, accuracy: 0.01)
+        XCTAssertEqual(next.boundingBox.midY, 90, accuracy: 0.01)
+        XCTAssertNil(LaserLook.hoverDot(at: nil, width: 4))
+    }
+
+    /// T7: on a dark page the laser is a lighter tint of its color; on a light page the color itself.
+    func testADarkPageUsesALighterTint() throws {
+        let red = CGColor(srgbRed: 0.84, green: 0.16, blue: 0.16, alpha: 1)
+        XCTAssertEqual(LaserLook.tint(red, darkPage: false), red)
+        let light = try XCTUnwrap(LaserLook.tint(red, darkPage: true).components)
+        XCTAssertEqual(light[0], 0.92, accuracy: 0.01)
+        XCTAssertEqual(light[1], 0.58, accuracy: 0.01)
+        XCTAssertEqual(light[2], 0.58, accuracy: 0.01)
+        XCTAssertEqual(light[3], 1, accuracy: 0.01)
+    }
 }

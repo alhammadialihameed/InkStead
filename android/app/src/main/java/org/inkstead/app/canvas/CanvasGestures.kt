@@ -124,11 +124,25 @@ class CanvasGestures(private val canvas: CanvasController) {
     /** The preview again, after [shapeBehavior] changed while the pen is down. */
     fun refresh(nowMs: Long): Overlay = if (tool == null) Overlay.Empty else preview(nowMs)
 
+    /** The page under the laser is dark: it draws in a lighter tint (Laser T7). */
+    var darkPage = false
+
+    private val laserColor: Int get() = LaserLook.tint(InkColor.toArgb(canvas.state.prefs.laserColor), darkPage)
+
+    /**
+     * The dot under a hovering pen at ([x], [y]), without a trail (Laser T5): a preview, never a
+     * mark. Empty while the laser draws or its trail still fades.
+     */
+    fun laserHover(x: Float, y: Float, nowMs: Long): Overlay {
+        if (tool != null || !laser.isEmpty(nowMs)) return Overlay.Empty
+        return Overlay(listOf(OverlayItem.Dot(x, y, LASER_DOT_PX, laserColor, glow = true)))
+    }
+
     /** The laser keeps fading after pen-up; the view asks for frames until this is empty. */
     fun laserOverlay(nowMs: Long): Overlay {
         val visible = laser.visible(nowMs)
         if (visible.isEmpty()) return Overlay.Empty
-        val color = InkColor.toArgb(canvas.state.prefs.laserColor)
+        val color = laserColor
         val items = ArrayList<OverlayItem>()
         var prev: LaserTrail.Point? = null
         for ((p, alpha) in visible) {

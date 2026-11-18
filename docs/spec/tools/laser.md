@@ -37,10 +37,10 @@ Designs: `e2-laser` (tablets, per platform); on phones the laser is in More tool
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 marks nothing | | | `CanvasControllerTest.theLaserLeavesNothingOnThePage` | Apple: after a laser loop the page has no new stroke and undo is disabled |
-| T2 thin trail that fades | | `LaserTests.testTheTrailIsALineNotAFilledShape`, `testALoopStaysOpenInside` | `CanvasHelpersTest.laserFades` | Android: a loop stays open inside (same as Apple) |
-| T3 dot | | `LaserTests.testOnlyTheDotIsFilled` | | Android: dot mode draws only the dot |
+| T1 marks nothing | | `LaserUITests.testALaserLoopLeavesNothingOnThePage` | `CanvasControllerTest.theLaserLeavesNothingOnThePage` | |
+| T2 thin trail that fades | | `LaserTests.testTheTrailIsALineNotAFilledShape`, `testALoopStaysOpenInside` | `CanvasHelpersTest.laserFades`, `CanvasControllerTest.aLaserLoopStaysOpenInside` | |
+| T3 dot | | `LaserTests.testOnlyTheDotIsFilled` | `CanvasControllerTest.theLaserDotModeDrawsOnlyTheDot` | |
 | T4 latency | | | | with pen.md T1 |
-| T5 hover | | | | Apple and Android: a hover event moves the dot |
+| T5 hover | | `LaserTests.testAHoverMovesTheDot` | `CanvasControllerTest.aHoverMovesTheLaserDot` | a hovering Pencil and stylus on a device (the simulators have no hover) |
 | T6 others see it | `collab` awareness tests | | | two simulators on one page: the second shows the pointer (Phase 4, flow 7) |
-| T7 dark page | | | | Apple and Android: the dark-page color is the lighter tint |
+| T7 dark page | | `LaserTests.testADarkPageUsesALighterTint` | `CanvasControllerTest.aDarkPageUsesALighterLaserTint` | |
