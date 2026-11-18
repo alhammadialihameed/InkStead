@@ -62,8 +62,24 @@ object PageDescription {
 }
 
 /** A text box or an image on an ink page as its own element (UI-20 item 8). */
-data class PageObjectA11y(val isImage: Boolean, val text: String) {
+data class PageObjectA11y(val isImage: Boolean, val text: String, val tapeId: String? = null, val open: Boolean = false) {
+    /** A tape strip (PEN-22): a button whose state says covered or revealed; its text is never read. */
+    val isTape: Boolean get() = tapeId != null
+
     companion object {
+        /** A tape strip, [open] or covered. */
+        fun tape(id: String, open: Boolean) = PageObjectA11y(isImage = false, text = "", tapeId = id, open = open)
+
+        /**
+         * The touch area of an element of [top] to [bottom] (screen px): at least [minPx] tall,
+         * around its middle, so a thin strip of tape is easy to reach (Tape: 48 dp).
+         */
+        fun touchSpan(top: Int, bottom: Int, minPx: Int): Pair<Int, Int> {
+            val grow = minPx - (bottom - top)
+            if (grow <= 0) return top to bottom
+            return top - grow / 2 to bottom + (grow - grow / 2)
+        }
+
         /** Text boxes read their text, images their alt text; other objects stay part of the page. */
         fun of(kind: ObjectKind, json: String): PageObjectA11y? {
             val fields = Json.obj(json)

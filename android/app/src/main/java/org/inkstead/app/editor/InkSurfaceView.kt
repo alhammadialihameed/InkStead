@@ -189,7 +189,11 @@ class InkSurfaceView(
         private set
     private var gestures: CanvasGestures? = null
     private var images: ImageCache? = null
-    private val canvasListener: (org.inkstead.app.canvas.CanvasState) -> Unit = { rebuildDry(force = true) }
+    private val canvasListener: (org.inkstead.app.canvas.CanvasState) -> Unit = {
+        rebuildDry(force = true)
+        // Tape opened or closed: TalkBack's state follows.
+        controller?.let { c -> describeObjects(c) }
+    }
 
     /**
      * A transform that the view does not change, for the zoom window (PEN-26): the page area
@@ -671,7 +675,10 @@ class InkSurfaceView(
     override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = nodeProvider
 
     private fun describeObjects(c: EditorController) {
-        val items = c.scene.objects().mapNotNull { o -> PageObjectA11y.of(o.kind, o.json)?.let { o.visualBounds to it } }
+        val open = canvasController?.state?.openTape.orEmpty()
+        val tapes = c.scene.strokes().filter { it.style.tool == org.inkstead.app.ink.PenTool.Tape }
+            .map { it.bbox to PageObjectA11y.tape(it.id, it.id in open) }
+        val items = c.scene.objects().mapNotNull { o -> PageObjectA11y.of(o.kind, o.json)?.let { o.visualBounds to it } } + tapes
         val order = PageObjectA11y.readingOrder(items.map { it.first }, layoutDirection == LAYOUT_DIRECTION_RTL)
         val next = order.map { items[it] }
         if (next != pageObjects) {
@@ -727,8 +734,13 @@ class InkSurfaceView(
             val info = AccessibilityNodeInfo.obtain(view, virtualViewId)
             info.setParent(view)
             info.packageName = context.packageName
-            info.className = if (item.isImage) "android.widget.ImageView" else "android.widget.TextView"
+            info.className = when {
+                item.isTape -> "android.widget.Button"
+                item.isImage -> "android.widget.ImageView"
+                else -> "android.widget.TextView"
+            }
             info.contentDescription = when {
+                item.isTape -> context.getString(R.string.cv_tool_tape)
                 !item.isImage -> context.getString(R.string.a11y_text_box, item.text)
                 item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
                 else -> context.getString(R.string.a11y_image, item.text)
@@ -737,6 +749,20 @@ class InkSurfaceView(
                 transform.toScreenX(rect.x).toInt(), transform.toScreenY(rect.y).toInt(),
                 transform.toScreenX(rect.right).toInt(), transform.toScreenY(rect.bottom).toInt(),
             )
+            if (item.isTape) {
+                // Covered or revealed for TalkBack; a tap reveals or covers it; 48 dp even for a thin strip.
+                val (top, bottom) = PageObjectA11y.touchSpan(local.top, local.bottom, (48 * density).toInt())
+                local.top = top
+                local.bottom = bottom
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    info.stateDescription = context.getString(if (item.open) R.string.a11y_tape_revealed else R.string.a11y_tape_covered)
+                } else {
+                    info.contentDescription = context.getString(R.string.cv_tool_tape) + ", " +
+                        context.getString(if (item.open) R.string.a11y_tape_revealed else R.string.a11y_tape_covered)
+                }
+                info.isClickable = true
+                info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+            }
             val shown = local.intersect(0, 0, width, height)
             info.isVisibleToUser = shown
             val origin = IntArray(2).also { getLocationOnScreen(it) }
@@ -764,6 +790,11 @@ class InkSurfaceView(
                 AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> {
                     if (focusedObject == virtualViewId) focusedObject = NO_OBJECT
                     sendObjectEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
+                    true
+                }
+                AccessibilityNodeInfo.ACTION_CLICK -> {
+                    val id = pageObjects[virtualViewId].second.tapeId ?: return false
+                    canvasController?.toggleTape(id) ?: return false
                     true
                 }
                 else -> false

@@ -281,11 +281,7 @@ class CanvasGestures(private val canvas: CanvasController) {
         }
         val p = canvas.state.prefs
         val (ex, ey) = if (p.tapeStraight) tapeEnd() else x1 to y1
-        val pts = if (p.tapeStraight) {
-            listOf(points.first(), InkPoint(ex, ey, 0.5f, Float.NaN, Float.NaN, points.last().tMs))
-        } else {
-            points.toList()
-        }
+        val pts = tapeStrip(points, p.tapeStraight, ex, ey)
         val page = editor.canvasPage ?: return
         if (editor.refuseLocked()) return
         val style = PenStyle(PenTool.Tape, p.tapeColor, p.tapeWidth, pattern = p.tapePattern)
@@ -503,6 +499,17 @@ class CanvasGestures(private val canvas: CanvasController) {
         Math.toDegrees(atan2((f[1].second - f[0].second).toDouble(), (f[1].first - f[0].first).toDouble())).toFloat()
 
     companion object {
+        /**
+         * The points a tape strip keeps (Tape T5): a straight strip only where the pen went down
+         * and its end ([ex], [ey]); freehand every point.
+         */
+        fun tapeStrip(points: List<InkPoint>, straight: Boolean, ex: Float, ey: Float): List<InkPoint> =
+            if (straight && points.isNotEmpty()) {
+                listOf(points.first(), InkPoint(ex, ey, 0.5f, Float.NaN, Float.NaN, points.last().tMs))
+            } else {
+                points.toList()
+            }
+
         val OWN_TOOLS = setOf(EditorTool.Shapes, EditorTool.Tape, EditorTool.Laser, EditorTool.Measure, EditorTool.Space, EditorTool.Text)
 
         /** Panel shapes that run from where the pen went down to where it is; a held finger leaves them alone. */
