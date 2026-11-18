@@ -117,8 +117,19 @@ class ElementError(Exception):
 
 
 def load_tokens() -> dict[str, dict[str, g.Rgba]]:
+    """Theme colors per theme, plus the stored pen palette (ink.json), which is the same in every theme.
+
+    Element tokens may point to an `ink-*` or `hl-*` color only for something that shows a stored color: a pen
+    swatch, a tag's dot. Such a part is decoration; its ring or edge carries the contrast.
+    """
     model = g.load_model(ROOT)
-    return {t: dict(model.themes[t]) for t in THEMES}
+    out = {}
+    for t in THEMES:
+        colors = dict(model.themes[t])
+        for name, color in model.ink:
+            colors.setdefault(name, color)
+        out[t] = colors
+    return out
 
 
 def element_files() -> list[Path]:
