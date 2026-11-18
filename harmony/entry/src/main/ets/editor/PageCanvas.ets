@@ -198,8 +198,8 @@ export struct PageCanvas {
   /** Any touch on the page; the editor closes open tool panels. */
   onPointerDown: () => void = () => {
   };
-  /** Open the text editor for a text box or table, with its rectangle in view vp. */
-  onOpenObject: (o: CanvasObject, view: Rect) => void = () => {
+  /** Open the text editor for a text box or a table at `cell`, with its rectangle in view vp. */
+  onOpenObject: (o: CanvasObject, view: Rect, cell: string) => void = () => {
   };
   onFollowLink: (target: string) => void = () => {
   };
@@ -377,7 +377,8 @@ export struct PageCanvas {
       const input = new CanvasInput(c, this.settings);
       input.onToast = (key: CanvasToast, arg: string) => this.showToast(key, arg);
       input.onSelection = () => this.selectionChanged();
-      input.onOpenObject = (o: CanvasObject) => this.onOpenObject(o, this.viewRectOf(objectRect(o)));
+      input.onOpenObject = (o: CanvasObject, cell: string) =>
+        this.onOpenObject(o, this.viewRectOf(objectRect(o)), cell);
       input.onFollowLink = (target: string) => this.onFollowLink(target);
       input.onRedrawDry = () => this.redrawDry();
       input.onEmptyTap = (x: number, y: number) => {
@@ -3213,7 +3214,7 @@ export struct PageCanvas {
     } else if (kind === 'text') {
       const o = c.canvas.addObject(newTextBox(at[0], at[1]));
       if (o !== undefined) {
-        this.onOpenObject(o, this.viewRectOf(objectRect(o)));
+        this.onOpenObject(o, this.viewRectOf(objectRect(o)), '');
       }
     } else if (kind === 'table') {
       c.canvas.addObject(newTable(3, 3, at[0], at[1], AppSettings.isRtl()));

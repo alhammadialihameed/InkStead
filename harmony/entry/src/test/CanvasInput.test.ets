@@ -11,7 +11,8 @@ import {
   newTextBox,
   strokeMatches
 } from '../main/ets/canvas/CanvasInput';
-import { checkboxOf, parseJson } from '../main/ets/canvas/CanvasObjects';
+import { cellAfterTableOp, checkboxOf, parseJson, tableCellAt } from '../main/ets/canvas/CanvasObjects';
+import { newTable } from '../main/ets/canvas/Inserts';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { alongRuler, MM_PT } from '../main/ets/canvas/ToolsMath';
@@ -206,7 +207,7 @@ export default function canvasInputTest() {
       const input = new CanvasInput(host, new ToolSettings());
       input.tool = 'text';
       let opened = '';
-      input.onOpenObject = (o: CanvasObject) => {
+      input.onOpenObject = (o: CanvasObject, cell: string) => {
         opened = o.id;
       };
       input.down(pt(100, 300, 0), 1000);
@@ -383,7 +384,7 @@ export default function canvasInputTest() {
       const input = new CanvasInput(host, new ToolSettings());
       input.tool = 'ballpoint';
       let opened = '';
-      input.onOpenObject = (o: CanvasObject) => {
+      input.onOpenObject = (o: CanvasObject, cell: string) => {
         opened = o.id;
       };
       expect(input.hasTapTarget(110, 105)).assertTrue();
@@ -397,13 +398,44 @@ export default function canvasInputTest() {
       expect(host.strokes.length).assertEqual(0);
     });
 
+    it('aFingerTapOnATableOpensTheCellTapped', 0, () => {
+      // #173: a finger alone edits a table: the tap opens the cell under it, which is a real cell.
+      const host = new TestHost(false);
+      const table = host.canvas.addObject(newTable(3, 3, 100, 200, false));
+      expect(table === undefined).assertFalse();
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'ballpoint';
+      let openedCell = '';
+      input.onOpenObject = (o: CanvasObject, cell: string) => {
+        openedCell = cell;
+      };
+      // The cells are 96 by 28 pt: the middle of the second row, second column.
+      expect(input.fingerTap(100 + 96 * 1.5, 200 + 28 * 1.5)).assertTrue();
+      expect(openedCell).assertEqual('r2:c2');
+      // Typing goes into that cell, which the table shows.
+      host.canvas.editText(table?.id ?? '-', openedCell, 0, 0, 'Hi');
+      const fresh = host.canvas.objectById(table?.id ?? '-');
+      expect(fresh === undefined).assertFalse();
+      expect(host.canvas.objectText(table?.id ?? '-', 'r2:c2')).assertEqual('Hi');
+      // A point on no cell opens the first one.
+      expect(tableCellAt(fresh as CanvasObject, 0, 0)).assertEqual('r1:c1');
+    });
+
+    it('theTableBarKeepsEditingInTheNewRowOrColumn', 0, () => {
+      // #173, as on iPad: Row below and Column after go on in the new one; a delete stays in place.
+      expect(cellAfterTableOp('insertRow', 1, 1, 4, 3).join(',')).assertEqual('2,1');
+      expect(cellAfterTableOp('insertCol', 1, 1, 3, 4).join(',')).assertEqual('1,2');
+      expect(cellAfterTableOp('deleteRow', 2, 1, 2, 3).join(',')).assertEqual('1,1');
+      expect(cellAfterTableOp('deleteCol', 0, 2, 3, 2).join(',')).assertEqual('0,1');
+    });
+
     it('inReadModeAFingerTapNeitherEditsNorSelects', 0, () => {
       const host = new TestHost(false);
       host.canvas.addObject(newTextBox(100, 100));
       host.canvas.readMode = true;
       const input = new CanvasInput(host, new ToolSettings());
       let opened = false;
-      input.onOpenObject = (o: CanvasObject) => {
+      input.onOpenObject = (o: CanvasObject, cell: string) => {
         opened = true;
       };
       input.fingerTap(110, 105);

@@ -37,7 +37,7 @@ import {
   OutlineItem, PageSummaryM4, Sticker, StickerPack
 } from '../canvas/CanvasApi';
 import { CanvasHandle } from '../canvas/CanvasHandle';
-import { jStr, parseJson } from '../canvas/CanvasObjects';
+import { jStr, parseJson, tableCellAt } from '../canvas/CanvasObjects';
 import { CanvasIcons } from '../canvas/CanvasIcons';
 import { copyText, openWebUrl, pickPhoto, PickedImage, savePdf } from '../canvas/EditorKits';
 import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, newSticker, newTable, newTextWith, placeAt,
@@ -1288,7 +1288,7 @@ export struct NotebookEditor {
                 },
                 onStateChanged: () => this.syncState(),
                 onPointerDown: () => this.closePanels(),
-                onOpenObject: (o: CanvasObject, view: Rect) => this.openObject(o, view),
+                onOpenObject: (o: CanvasObject, view: Rect, cell: string) => this.openObject(o, view, cell),
                 onFollowLink: (target: string) => this.followLink(target),
                 onSelectionAction: (action: string) => this.selectionAction(action),
                 onAudioTap: (x: number, y: number) => this.onAudioTap(x, y),
@@ -4135,9 +4135,10 @@ export struct NotebookEditor {
 
   // Text boxes
 
-  private openObject(o: CanvasObject, view: Rect): void {
+  /** A text box, or a table at the cell tapped (#173: '0:0' was no cell, so typing went nowhere). */
+  private openObject(o: CanvasObject, view: Rect, cell: string): void {
     this.editingId = o.id;
-    this.editCell = o.kind === 'table' ? '0:0' : '';
+    this.editCell = o.kind !== 'table' ? '' : (cell.length > 0 ? cell : tableCellAt(o, o.x, o.y));
     this.editX = view.x;
     this.editY = view.y;
     this.editW = Math.max(160, view.width);

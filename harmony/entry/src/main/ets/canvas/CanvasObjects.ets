@@ -202,6 +202,35 @@ export class TableModel {
   }
 }
 
+/**
+ * The key of the table cell under a page point, for a tap that opens the table (#173): the cell
+ * tapped, the first cell when the point is on no cell, '' for a table without cells.
+ */
+export function tableCellAt(o: CanvasObject, x: number, y: number): string {
+  const t = tableOf(parseJson(o.json));
+  if (t.rows.length === 0 || t.cols.length === 0) {
+    return '';
+  }
+  const at = t.cellAt(x - o.x, y - o.y);
+  return at === undefined ? t.cellKey(0, 0) : t.cellKey(at[0], at[1]);
+}
+
+/**
+ * The cell editing goes on in after a row or column action from the table bar (#173), as on
+ * iPad and Android: the new row or column, otherwise the same place, kept inside the table.
+ * `op` is the core's table edit, `rows` and `cols` the table's size after it.
+ */
+export function cellAfterTableOp(op: string, row: number, col: number, rows: number, cols: number): number[] {
+  let r = row;
+  let c = col;
+  if (op === 'insertRow') {
+    r = row + 1;
+  } else if (op === 'insertCol') {
+    c = col + 1;
+  }
+  return [Math.max(0, Math.min(r, rows - 1)), Math.max(0, Math.min(c, cols - 1))];
+}
+
 export function tableOf(o: Json): TableModel {
   const t = new TableModel();
   for (const c of jArr(o, 'cols')) {
