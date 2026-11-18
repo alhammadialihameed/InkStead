@@ -194,6 +194,46 @@ final class DrawingUITests: XCTestCase {
         XCTAssertEqual(pageCount(pageNumber.label), count)
     }
 
+    /// #278, `e2-replay`: More › Replay strokes swaps the tray for the replay bar: play and pause,
+    /// the timeline, the speed (1× to 8×) and close, each 44 pt.
+    @MainActor
+    func testReplayStrokesBar() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        if !isPad {
+            app.tabBars.buttons["Notes"].tap()
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 10))
+
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        let row = app.buttons["editor.replay"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no Replay strokes in More")
+        row.tap()
+        let speed = app.buttons["replay.speed"].firstMatch
+        XCTAssertTrue(speed.waitForExistence(timeout: 5), "the replay bar did not open")
+        for id in ["replay.play", "replay.speed", "replay.close"] {
+            let frame = app.buttons[id].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.01, "\(id) is \(frame.size)")
+        }
+        XCTAssertFalse(app.buttons["tool.ballpoint"].exists, "the tray is still there")
+        XCTAssertEqual(speed.value as? String, "1×")
+        speed.tap()
+        XCTAssertEqual(speed.value as? String, "2×")
+        let play = app.buttons["replay.play"]
+        let before = play.label
+        play.tap()
+        XCTAssertNotEqual(play.label, before, "Play/Pause did not switch")
+        app.buttons["replay.close"].tap()
+        XCTAssertFalse(speed.waitForExistence(timeout: 2), "Close did not end the replay")
+    }
+
     /// PAG-08: a deleted page waits under Deleted pages at the end of the
     /// Pages panel, and Restore puts it back in its place (#274).
     @MainActor

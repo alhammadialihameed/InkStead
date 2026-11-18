@@ -420,7 +420,7 @@ struct NotebookEditorView: View {
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
             // M9: the toolbar docked at the top or on a side.
-            if !model.isReadOnly, placement != .floating {
+            if !model.isReadOnly, model.strokeReplay == nil, placement != .floating {
                 ToolTray(model: model, placement: placement)
                     .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
                     .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
@@ -471,7 +471,12 @@ struct NotebookEditorView: View {
                         ))
                         .padding(.horizontal, Tokens.Spacing.s4)
                 }
-                if model.isReadOnly {
+                if model.strokeReplay != nil {
+                    // The replay bar takes the tray's place (`e2-replay`, `e2-phone-replay`).
+                    StrokeReplayBar(model: model, compact: isCompact)
+                        .padding(.horizontal, isCompact ? Tokens.Spacing.s3 : 0)
+                        .transition(.inkSlide(.bottom, Tokens.Motion.bar))
+                } else if model.isReadOnly {
                     ReadModeBar(model: model)
                 } else if isCompact {
                     PhoneToolBar(model: model)
@@ -938,6 +943,9 @@ private struct EditorTitleBar: View {
                                     kind: .action(model.toggleTranscript)))
             }
         }
+        // Between Recordings and Read mode, as `e2-more` has it.
+        work.append(MoreRow(id: "editor.replay", title: Text("Replay strokes"), symbol: "play.circle",
+                            kind: .action(model.startStrokeReplay)))
         if model.hasCanvas {
             work.append(MoreRow(id: "editor.readMode", title: model.readMode ? Text("Leave read mode") : Text("Read mode"), symbol: "book",
                                 kind: .action { model.setReadMode(!model.readMode) }))

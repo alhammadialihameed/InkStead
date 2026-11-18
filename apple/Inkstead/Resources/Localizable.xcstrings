@@ -8764,6 +8764,23 @@
         }
       }
     },
+    "Nothing written on this page yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء مكتوب في هذه الصفحة بعد"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er staat nog niets op deze pagina"
+          }
+        }
+      }
+    },
     "Now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9841,6 +9858,23 @@
         }
       }
     },
+    "Pause" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف مؤقت"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeren"
+          }
+        }
+      }
+    },
     "Pen box" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10020,6 +10054,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المنصة"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspelen"
           }
         }
       }
@@ -10797,6 +10848,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أُعيدت التسمية"
+          }
+        }
+      }
+    },
+    "Replay strokes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة عرض الخطوط"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pennenstreken afspelen"
           }
         }
       }
@@ -14198,6 +14266,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ضيّق"
+          }
+        }
+      }
+    },
+    "Timeline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المخطط الزمني"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tijdlijn"
           }
         }
       }
