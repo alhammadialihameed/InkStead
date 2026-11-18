@@ -323,6 +323,12 @@ impl InkLibrary {
     }
 }
 
+fn notebook_id(id: &str) -> Result<core::NotebookId, InksteadError> {
+    core::NotebookId::parse(id).map_err(|e| InksteadError::InvalidArgument {
+        detail: e.to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -456,10 +462,4 @@ mod tests {
         ));
         assert!(new_device_id().starts_with("d-"));
     }
-}
-
-fn notebook_id(id: &str) -> Result<core::NotebookId, InksteadError> {
-    core::NotebookId::parse(id).map_err(|e| InksteadError::InvalidArgument {
-        detail: e.to_string(),
-    })
 }

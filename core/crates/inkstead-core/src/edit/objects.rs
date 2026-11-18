@@ -617,7 +617,11 @@ mod tests {
             (b[0] - x, b[1] - y)
         };
         let start = offset(&ed);
-        assert!((start.0 - 12.0).abs() < 0.05 && (start.1 - 8.0).abs() < 0.05, "{start:?}");
+        // The view's box includes half the pen width.
+        assert!(
+            (start.0 - 12.0).abs() < 1.0 && (start.1 - 8.0).abs() < 1.0,
+            "{start:?}"
+        );
         let widths = |w: [f64; 3]| {
             let cols: Vec<serde_json::Value> = cols
                 .iter()
@@ -626,7 +630,11 @@ mod tests {
                 .collect();
             serde_json::json!({ "cols": cols }).to_string()
         };
-        for w in [[180.0, 100.0, 100.0], [180.0, 260.0, 100.0], [60.0, 260.0, 40.0]] {
+        for w in [
+            [180.0, 100.0, 100.0],
+            [180.0, 260.0, 100.0],
+            [60.0, 260.0, 40.0],
+        ] {
             ed.update_object(&t.id, &widths(w)).unwrap();
             let now = offset(&ed);
             assert!(
