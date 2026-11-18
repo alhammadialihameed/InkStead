@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="home_search">ابحث في الملاحظات</string>
+    <string name="home_synced">متزامن</string>
+    <string name="home_continue">متابعة</string>
+    <string name="home_continue_open">تابع في %1$s</string>
+    <string name="home_new_note">ملاحظة</string>
+    <string name="home_new_recording">تسجيل</string>
+    <string name="home_new_scan">مسح مستند</string>
+    <string name="home_new_more">المزيد</string>
+    <string name="home_new_close">إغلاق قائمة جديد</string>
+</resources>

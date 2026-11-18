@@ -139,6 +139,16 @@ fun trashWithUndo(
  * A library folder (ORG-01, 03, 04): breadcrumb, sort, grid or list, Import and New, and a
  * context menu on every item. "" is All notes.
  */
+
+/**
+ * A New picked outside the library screen: the FAB menu of the phone's Notes home (#255) goes to
+ * All notes, whose screen makes it there, with its usual dialogs ("Notebook", "Note",
+ * "Whiteboard"), or opens its New menu ("Menu").
+ */
+object LibraryNewRequest {
+    var pending by mutableStateOf<String?>(null)
+}
+
 @Composable
 fun LibraryScreen(
     repository: InkRepository,
@@ -267,6 +277,20 @@ fun LibraryScreen(
 
     val canvasNew = org.inkstead.app.canvas.rememberNewCanvas()
     val whiteboardTitle = stringResource(R.string.cv_whiteboard_default_title)
+    var menuRequests by remember { mutableStateOf(0) }
+    if (folder.isEmpty()) {
+        val request = LibraryNewRequest.pending
+        LaunchedEffect(request) {
+            if (request == null) return@LaunchedEffect
+            LibraryNewRequest.pending = null
+            when (request) {
+                "Notebook" -> newNotebook()
+                "Note" -> dialog = FolderDialog.NewNote
+                "Whiteboard" -> canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.Whiteboard, folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
+                else -> menuRequests++
+            }
+        }
+    }
     Column(modifier.fillMaxSize().testTag("library")) {
         FolderToolbar(
             folder = folder,
@@ -282,6 +306,7 @@ fun LibraryScreen(
                 }
             },
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
+            menuRequests = menuRequests,
         )
         HorizontalDivider(color = LocalInkColors.current.outline)
         // M8: shared items shown in this folder (docs/collaboration.md 2.1).
@@ -501,9 +526,12 @@ private fun FolderToolbar(
     onImport: () -> Unit,
     onNew: (ItemKind) -> Unit,
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
+    /** Counts up when the Notes home's FAB menu asked for this menu (More). */
+    menuRequests: Int = 0,
 ) {
     val ink = LocalInkColors.current
     var newMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(menuRequests) { if (menuRequests > 0) newMenu = true }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On phones Import and New lose their labels and grid or list is one button, so the
         // breadcrumb keeps some room.

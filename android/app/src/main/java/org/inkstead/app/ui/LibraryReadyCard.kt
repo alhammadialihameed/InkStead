@@ -84,7 +84,12 @@ fun LibraryReadyCard(
                                 BrandMark(Modifier.height(40.dp).width(34.dp))
                                 Words(place, line, Modifier.weight(1f))
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) { Buttons(sample, onOpenSample, onNewNotebook) }
+                            // A button that does not fit beside the other goes under it, so a
+                            // label never breaks inside a word ("New / note / book", #255).
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                            ) { Buttons(sample, onOpenSample, onNewNotebook) }
                         }
                     }
                     IconButton(onClick = onHide, modifier = Modifier.padding(start = Spacing.s2).testTag("libraryReadyHide")) {
@@ -130,7 +135,7 @@ private fun Buttons(sample: LibraryItem?, onOpenSample: (LibraryItem) -> Unit, o
             border = BorderStroke(1.dp, ink.outline),
             colors = ButtonDefaults.outlinedButtonColors(containerColor = ink.surfaceRaised, contentColor = ink.onSurface),
             modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyOpen"),
-        ) { Text(stringResource(R.string.ready_open_sample), fontWeight = FontWeight.SemiBold) }
+        ) { Text(stringResource(R.string.ready_open_sample), fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
     Button(
         onClick = onNewNotebook,
@@ -139,6 +144,6 @@ private fun Buttons(sample: LibraryItem?, onOpenSample: (LibraryItem) -> Unit, o
         modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyNew"),
     ) {
         Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.new_notebook), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
+        Text(stringResource(R.string.new_notebook), fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = Spacing.s2))
     }
 }

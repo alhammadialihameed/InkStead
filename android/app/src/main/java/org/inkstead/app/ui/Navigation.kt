@@ -10,6 +10,9 @@ package org.inkstead.app.ui
 
 /** A place in the sidebar, shown in the content area. */
 sealed interface Place {
+    /** The phone's Notes home (#255): search, Continue, the places and the folders. */
+    data object Home : Place
+
     /** A library folder; "" is All notes. */
     data class Folder(val path: String) : Place
     data class Tag(val tag: String) : Place
@@ -26,6 +29,7 @@ sealed interface Place {
     data class Knowledge(val view: String) : Place
 
     fun encode(): String = when (this) {
+        Home -> "home"
         is Folder -> "folder:$path"
         is Tag -> "tag:$tag"
         Search -> "search"
@@ -48,6 +52,7 @@ sealed interface Place {
             value.startsWith("tag:") -> Tag(value.removePrefix("tag:"))
             value.startsWith("kb:") -> Knowledge(value.removePrefix("kb:"))
             else -> when (value) {
+                "home" -> Home
                 "search" -> Search
                 "recent" -> Recent
                 "pinned" -> Pinned

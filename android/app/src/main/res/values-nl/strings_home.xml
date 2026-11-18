@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="home_search">Zoek in notities</string>
+    <string name="home_synced">Gesynchroniseerd</string>
+    <string name="home_continue">Verder</string>
+    <string name="home_continue_open">Verder in %1$s</string>
+    <string name="home_new_note">Notitie</string>
+    <string name="home_new_recording">Opname</string>
+    <string name="home_new_scan">Document scannen</string>
+    <string name="home_new_more">Meer</string>
+    <string name="home_new_close">Menu Nieuw sluiten</string>
+</resources>

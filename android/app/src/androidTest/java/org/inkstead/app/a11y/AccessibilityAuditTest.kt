@@ -175,8 +175,16 @@ class AccessibilityAuditTest {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale = 2f),
             ) { InksteadTheme { AppFrame(if (phoneWidth) AppLayout.BottomBar else AppLayout.Sidebar) { version } } }
         }
+        val problems = mutableListOf<String>()
+        // A phone opens on the Notes home (#255); its All notes row shows the library.
+        if (phoneWidth) {
+            waitForTag("notesHome")
+            problems += audit("Notes home at 200 %")
+            compose.onNodeWithTag("home-allNotes").performScrollTo().performClick()
+        }
         waitForTag("library")
-        assertClean(audit("library at 200 %"))
+        problems += audit("library at 200 %")
+        assertClean(problems)
     }
 
     /**
