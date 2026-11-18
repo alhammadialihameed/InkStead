@@ -493,13 +493,13 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             val pending = screen.eraseAll
             InkAlertDialog(
                 onDismissRequest = { screen.dialog = CanvasDialog.None },
-                title = { Text(stringResource(R.string.cv_erase_all_kind)) },
+                title = { Text(stringResource(if (pending?.first?.isActive != false) R.string.cv_erase_all_kind else R.string.cv_clear_page)) },
                 text = { Text(context.resources.getQuantityString(R.plurals.cv_erase_all_confirm, pending?.second ?: 0, pending?.second ?: 0)) },
                 confirmButton = {
                     TextButton(onClick = {
                         screen.dialog = CanvasDialog.None
                         pending?.let { canvas.eraseAll(it.first) }
-                    }) { Text(stringResource(R.string.cv_erase)) }
+                    }, modifier = androidx.compose.ui.Modifier.testTag("eraser.confirmErase")) { Text(stringResource(R.string.cv_erase)) }
                 },
                 dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
             )
