@@ -73,10 +73,41 @@ One drawn piece of an element, with its own color: track, knob, label, edge, fil
 _Avoid_: layer, sub-element
 
 **State**:
-How an element looks at a moment: rest, pressed, selected (or on), disabled, focused.
+How an element looks at a moment: rest, hover, pressed, selected (or on), disabled, focused.
 _Avoid_: mode, variant (a variant is a different element style, such as primary or quiet)
 
 **Finished element**:
 An element described and drawn for every part, every state, all six themes, left-to-right and Arabic, large text,
 motion and reduced motion, what a screen reader says, and the native control it becomes on each platform.
 _Avoid_: done, complete (without this meaning)
+
+**Element page**:
+The one description of a finished element, read top to bottom: purpose, parts, each part by state and theme,
+Arabic, large text, motion, what a screen reader says, and each platform. Kept in the repository; any other copy
+is a view of it.
+_Avoid_: spec sheet, component page, design system page (for a copy)
+
+**Selection mark**:
+The sign, besides color, that shows an element is selected or on: a check, a bar, an edge, a raised thumb.
+A colored fill alone never shows selection.
+_Avoid_: highlight, selected fill (as the only sign)
+
+**Element token**:
+A named color for one part of one element in one state, such as the switch's off track. It points to a shared
+token, so one element can change without touching the others.
+_Avoid_: component token, local color
+
+**Native control**:
+The platform's own control that an element becomes on that platform: the iOS switch, the Material 3 button, the
+HarmonyOS toggle. An element uses it, in our colors, whenever it meets the contrast rules.
+_Avoid_: system widget, stock control
+
+**Own style**:
+Our drawing of a native control's parts while the control keeps its platform behaviour (tap, drag, haptics, what
+the screen reader says). Used only when the native control can't meet the contrast rules.
+_Avoid_: custom control (that is a control we build ourselves, the last resort)
+
+**Layout**:
+How elements are placed together on a screen, such as the Recent shelf: a row of notebook tiles. A layout is not an
+element and has no element page.
+_Avoid_: composite element, container (for a layout)
