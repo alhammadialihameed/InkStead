@@ -46,7 +46,9 @@ import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { ShareSheet } from '../collab/ShareSheet';
-import { closeTab, closeTabsWhere, emptyWorkspace, openTab, renameTab, tabIndex, withoutPages } from '../workspace/WorkspaceModel';
+import {
+  activateTab, closeTab, closeTabsWhere, emptyWorkspace, openBeside, openTab, renameTab, tabIndex, withoutPages
+} from '../workspace/WorkspaceModel';
 import { startupPlan } from '../common/SettingsChoices';
 import { loadWorkspace, saveWorkspace } from '../workspace/WorkspaceStore';
 import { OpenHint, TabsPill, WorkspaceView } from '../workspace/WorkspaceView';
@@ -100,6 +102,9 @@ struct Index {
   @StorageProp('inkstead.shareSheet') @Watch('onShareSheet') shareSheetRequest: number = 0;
   /** Flow 5: "Open settings" from the transcript or a voice note waiting for a speech model. */
   @StorageProp('inkstead.openSettings') @Watch('onOpenSettingsRequest') openSettingsRequest: number = 0;
+  /** More › Open side by side (flow 2 `e2-narrow`): "<path>|<time>" of the notebook to open beside. */
+  @StorageProp('inkstead.openBeside') @Watch('onOpenBesideRequest') openBesideRequest: string = '';
+  private besideFrom: string = '';
   @StorageProp('inkstead.librarySwitched') @Watch('libraryReplaced') librarySwitched: number = 0;
   /** Settings › Backup (M8), and 'main' or 'restore' inside it. */
   @State showBackup: boolean = false;
@@ -460,7 +465,11 @@ struct Index {
         QuickSwitcher({
           onOpenItem: (item: LibraryItem) => {
             this.showSwitcher = false;
-            this.openItem(item, -1);
+            const from = this.besideFrom;
+            this.besideFrom = '';
+            if (from.length === 0 || !this.openBesideItem(from, item)) {
+              this.openItem(item, -1);
+            }
           },
           onCreateNote: (title: string) => {
             this.showSwitcher = false;
@@ -468,6 +477,7 @@ struct Index {
           },
           onClose: () => {
             this.showSwitcher = false;
+            this.besideFrom = '';
           }
         })
       }
@@ -612,6 +622,31 @@ struct Index {
       this.settingsPage = '';
       this.showSettings = true;
     }
+  }
+
+  onOpenBesideRequest(): void {
+    const bar = this.openBesideRequest.lastIndexOf('|');
+    if (bar <= 0) {
+      return;
+    }
+    this.besideFrom = this.openBesideRequest.substring(0, bar);
+    this.showSwitcher = true;
+  }
+
+  /** Opens [item] beside the tab of [from], which stays where it is (flow 4, Side by side). */
+  private openBesideItem(from: string, item: LibraryItem): boolean {
+    if (item.encrypted || (item.kind !== 'notebook' && item.kind !== 'note' && item.kind !== 'file')) {
+      return false;
+    }
+    this.openItem(item, -1);
+    const at = tabIndex(this.workspace, item.path);
+    const home = tabIndex(this.workspace, from);
+    if (at < 0 || home < 0 || at === home) {
+      return true;
+    }
+    const w = activateTab(this.workspace, home);
+    this.changeWorkspace(openBeside(w, tabIndex(w, item.path)));
+    return true;
   }
 
   onShareSheet(): void {

@@ -7,6 +7,9 @@ import SwiftUI
 struct WorkspacePaneContext {
     let path: String
     let onPage: (String?) -> Void
+    /// More › Open side by side (flow 2 `e2-narrow`): choose what opens beside this tab. Nil when
+    /// the window is too narrow for side by side.
+    var onOpenBeside: (() -> Void)?
 }
 
 private struct WorkspacePaneKey: EnvironmentKey {
@@ -137,7 +140,12 @@ struct WorkspaceScreen: View {
     }
 
     private func editor(_ tab: OpenTab) -> some View {
-        WorkspaceTabEditor(tab: tab, startPage: workspace.page(of: tab), onClose: { close(tab.id) }) { page in
+        WorkspaceTabEditor(tab: tab, startPage: workspace.page(of: tab), onClose: { close(tab.id) },
+                           onOpenBeside: allowsSplit && workspace.split == nil ? {
+                               workspace.activate(tab.id)
+                               switcherBeside = true
+                               showsSwitcher = true
+                           } : nil) { page in
             workspace.notePage(tab.id, page: page)
             if tab.id == workspace.activeID { store.notePosition(pageID: page) }
         }
@@ -197,6 +205,7 @@ private struct WorkspaceTabEditor: View {
     /// was in the background.
     let startPage: String?
     let onClose: () -> Void
+    var onOpenBeside: (() -> Void)?
     let onPage: (String?) -> Void
 
     @Environment(LibraryStore.self) private var store
@@ -253,7 +262,7 @@ private struct WorkspaceTabEditor: View {
                 EmptyView()
             }
         }
-        .environment(\.workspacePane, WorkspacePaneContext(path: tab.path, onPage: onPage))
+        .environment(\.workspacePane, WorkspacePaneContext(path: tab.path, onPage: onPage, onOpenBeside: onOpenBeside))
     }
 }
 

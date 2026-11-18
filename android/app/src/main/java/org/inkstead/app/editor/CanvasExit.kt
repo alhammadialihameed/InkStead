@@ -122,3 +122,9 @@ class BackPreview {
 }
 
 val LocalBackPreview = androidx.compose.runtime.staticCompositionLocalOf<BackPreview?> { null }
+
+/**
+ * More › Open side by side (flow 2 `e2-narrow`, tablets): opens the chooser for what goes beside the
+ * notebook at the given path. Null where side by side doesn't fit.
+ */
+val LocalOpenBeside = androidx.compose.runtime.compositionLocalOf<((String) -> Unit)?> { null }

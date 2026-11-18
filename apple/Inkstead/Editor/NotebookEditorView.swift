@@ -616,6 +616,8 @@ private struct EditorTitleBar: View {
     let onFind: () -> Void
     let onNotebookSettings: () -> Void
 
+    /// The workspace tab this bar belongs to: More › Open side by side (`e2-narrow`).
+    @Environment(\.workspacePane) private var pane
     @State private var showsInfo = false
     @State private var showsMore = false
     /// What a More row runs once the menu has gone (a sheet can't open over it).
@@ -959,6 +961,11 @@ private struct EditorTitleBar: View {
             // Focus mode and Draw with finger need the iPad (e2-phone-more).
             work.append(MoreRow(id: "editor.focus", title: Text("Focus mode"), symbol: "scope",
                                 kind: .action { FocusMode.shared.isActive = true }))
+            // After Focus mode, as `e2-more` has it: choose what opens beside this notebook.
+            if let openBeside = pane?.onOpenBeside {
+                work.append(MoreRow(id: "editor.sideBySide", title: Text("Open side by side"), symbol: "rectangle.split.2x1",
+                                    kind: .action(openBeside)))
+            }
             if model.hasCanvas {
                 work.append(MoreRow(id: "editor.more.finger", title: Text(canvas: "Draw with finger"), symbol: "hand.draw",
                                     kind: .toggle(isOn: model.fingerDraws, model.toggleFingerDrawing)))
