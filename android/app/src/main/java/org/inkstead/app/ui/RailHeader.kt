@@ -121,13 +121,14 @@ fun RailHeader(
                 text = { Text(stringResource(R.string.new_action), maxLines = 1) },
                 // The same tag as the phone's FAB and the toolbar's New: one New on each screen.
                 // One button named New for TalkBack (the label is also its text).
+                // The tag goes first: clearAndSetSemantics clears what comes after it.
                 modifier = Modifier
+                    .testTag("newButton")
                     .clearAndSetSemantics {
                         contentDescription = newLabel
                         role = androidx.compose.ui.semantics.Role.Button
                         onClick { menu = true; true }
-                    }
-                    .testTag("newButton"),
+                    },
             )
             InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 listOf(
