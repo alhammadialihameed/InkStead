@@ -146,7 +146,7 @@ fun FirstRun(
             Column(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier
-                    .widthIn(max = if (step == FirstRunStep.Hand || step == FirstRunStep.Sync) 560.dp else 440.dp)
+                    .widthIn(max = if (step == FirstRunStep.Hand) 960.dp else if (step == FirstRunStep.Sync) 560.dp else 440.dp)
                     .fillMaxWidth()
                     .padding(start = Spacing.s6, end = Spacing.s6, bottom = Spacing.s8),
             ) {

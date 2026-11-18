@@ -19,7 +19,7 @@
     <string name="hand_hint_left">Linkerhand: menu’s en pop-ups openen rechts, weg van je hand.</string>
     <string name="hand_guess_right">Je handpalm rustte rechts van de pen, dus we stellen de rechterhand voor. Tik op een hand om te bevestigen.</string>
     <string name="hand_guess_left">Je handpalm rustte links van de pen, dus we stellen de linkerhand voor. Tik op een hand om te bevestigen.</string>
-    <string name="hand_pen">Je pen</string>
+    <string name="hand_pen">Stylus gevonden</string>
     <string name="hand_pen_pressure_tilt">druk en kanteling werken</string>
     <string name="hand_pen_pressure">druk werkt</string>
     <string name="hand_no_pen">Geen pen?</string>
@@ -51,4 +51,13 @@
     <string name="location_denied">Er is geen toegang tot de map gegeven. Er is niets veranderd.</string>
     <string name="syn_hand">linkshandig, rechtshandig, hand, kant</string>
     <string name="syn_tips">hints, hulp, tips, rondleiding</string>
+    <string name="hand_body_finger">Probeer het hieronder met je vinger.</string>
+    <string name="hand_left_menus">Menu\'s openen rechts</string>
+    <string name="hand_right_menus">Menu\'s openen links</string>
+    <string name="hand_side_button">Zijknop ingedrukt:</string>
+    <string name="hand_change">Wijzigen</string>
+    <string name="hand_finger_switch">Schrijf met je vinger</string>
+    <string name="hand_finger_switch_detail">Aan: één vinger schrijft, twee vingers scrollen. Uit: één vinger scrolt.</string>
+    <string name="hand_pen_waiting">Wachten op de pen</string>
+    <string name="hand_pen_waiting_detail">raak de strook aan met je pen</string>
 </resources>

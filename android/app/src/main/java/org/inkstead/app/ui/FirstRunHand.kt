@@ -64,6 +64,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.heading
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
@@ -86,23 +95,6 @@ internal fun HandStep(onContinue: () -> Unit) {
     // "No pen?" remembers what Draw with finger was, for "Use a pen".
     var fingerBefore by rememberSaveable { mutableStateOf<FingerDrawing?>(null) }
     val finger = settings.fingerDrawing == FingerDrawing.Always
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-        Heading(R.string.hand_title)
-        Text(stringResource(R.string.hand_body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-    }
-    // Left on the left and right on the right, in every language.
-    val direction = LocalLayoutDirection.current
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().selectableGroup()) {
-            WritingHand.entries.forEach { h ->
-                CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                    HandCard(h, selected = hand == h, suggested = hand == null && guess == h, modifier = Modifier.weight(1f)) {
-                        settings.updateWritingHand(h)
-                    }
-                }
-            }
-        }
-    }
     val hint = when {
         hand == WritingHand.Right -> R.string.hand_hint_right
         hand == WritingHand.Left -> R.string.hand_hint_left
@@ -110,28 +102,114 @@ internal fun HandStep(onContinue: () -> Unit) {
         guess == WritingHand.Left -> R.string.hand_guess_left
         else -> R.string.hand_hint_palm
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-        PracticeStrip(finger = finger, palmRadiusDp = settings.palm.radius, onPalm = { if (settings.writingHand == null) guess = it })
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Icon(painterResource(R.drawable.ic_kb_pen), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp).size(16.dp))
-            Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("handHint"))
+    val noPen = {
+        fingerBefore = settings.fingerDrawing
+        settings.updateFingerDrawing(FingerDrawing.Always)
+    }
+    val usePen = {
+        settings.updateFingerDrawing(fingerBefore?.takeIf { it != FingerDrawing.Always } ?: FingerDrawing.Automatic)
+        fingerBefore = null
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Flow 11 `hand`: two columns on a tablet; `hand-phone`: one column.
+        val width = maxWidth
+        val wide = width >= 720.dp && LocalDensity.current.fontScale < 1.5f
+        if (wide) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                        HandGlyph()
+                        HandHeading(large = true)
+                        Text(stringResource(R.string.hand_body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                        HandCards(hand, guess, maxWidth = (width - 40.dp) / 2) { settings.updateWritingHand(it) }
+                        HandHint(hint)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                        PracticeStrip(finger = finger, palmRadiusDp = settings.palm.radius, onPalm = { if (settings.writingHand == null) guess = it })
+                        PenStatusRow(finger = finger, onNoPen = noPen, onUsePen = usePen)
+                        if (!finger) SideButtonRow()
+                    }
+                }
+                PrimaryButton(R.string.onb_continue, "handContinue", enabled = hand != null, onClick = onContinue)
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                HandGlyph()
+                HandHeading(large = false)
+                Text(stringResource(R.string.hand_body_finger), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                HandCards(hand, guess, maxWidth = width) { settings.updateWritingHand(it) }
+                PracticeStrip(finger = true, palmRadiusDp = settings.palm.radius, onPalm = { if (settings.writingHand == null) guess = it })
+                FingerSwitchRow(on = settings.fingerDrawing != FingerDrawing.Never) { on ->
+                    settings.updateFingerDrawing(if (on) FingerDrawing.Always else FingerDrawing.Never)
+                }
+                Spacer(Modifier.height(Spacing.s2))
+                PrimaryButton(R.string.onb_continue, "handContinue", enabled = hand != null, onClick = onContinue)
+            }
         }
     }
-    PenStatusRow(
-        finger = finger,
-        onNoPen = {
-            fingerBefore = settings.fingerDrawing
-            settings.updateFingerDrawing(FingerDrawing.Always)
-        },
-        onUsePen = {
-            settings.updateFingerDrawing(fingerBefore?.takeIf { it != FingerDrawing.Always } ?: FingerDrawing.Automatic)
-            fingerBefore = null
-        },
-    )
-    PrimaryButton(R.string.onb_continue, "handContinue", enabled = hand != null, onClick = onContinue)
 }
 
-/** A hand card: a small page with the pen and the resting palm, the name, and a radio mark. */
+/** The step's mark: a hand in a tinted circle. */
+@Composable
+private fun HandGlyph() {
+    val ink = LocalInkColors.current
+    Box(Modifier.size(48.dp).background(ink.accentContainer, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_hand), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(26.dp))
+    }
+}
+
+@Composable
+private fun HandHeading(large: Boolean) {
+    Text(
+        stringResource(R.string.hand_title),
+        style = if (large) {
+            MaterialTheme.typography.headlineLarge.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold)
+        } else {
+            MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold)
+        },
+        color = LocalInkColors.current.onSurface,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun HandHint(@androidx.annotation.StringRes hint: Int) {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Icon(painterResource(R.drawable.ic_hand), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("handHint"))
+    }
+}
+
+/**
+ * Left and Right hand side by side, left on the left in every language; under each other when a
+ * card would be too narrow for its name, so a name never breaks inside a word (#254).
+ */
+@Composable
+private fun HandCards(hand: WritingHand?, guess: WritingHand?, maxWidth: androidx.compose.ui.unit.Dp, onPick: (WritingHand) -> Unit) {
+    val direction = LocalLayoutDirection.current
+    val sideBySide = (maxWidth - Spacing.s3) / 2 >= 150.dp && LocalDensity.current.fontScale < 1.5f
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        val cards: @Composable (Modifier) -> Unit = { m ->
+            WritingHand.entries.forEach { h ->
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    HandCard(h, selected = hand == h, suggested = hand == null && guess == h, modifier = m) { onPick(h) }
+                }
+            }
+        }
+        if (sideBySide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup()) {
+                cards(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                cards(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** A hand card: the hand, its name and where menus open; the chosen one is tinted. */
 @Composable
 private fun HandCard(hand: WritingHand, selected: Boolean, suggested: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val ink = LocalInkColors.current
@@ -140,42 +218,135 @@ private fun HandCard(hand: WritingHand, selected: Boolean, suggested: Boolean, m
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
         modifier = modifier
-            .heightIn(min = 88.dp)
+            .heightIn(min = 72.dp)
             .clip(shape)
             .background(if (selected) ink.accentContainer else ink.surfaceRaised)
             .border(if (selected) 2.dp else if (suggested) 1.5.dp else 1.dp, if (selected || suggested) ink.accent else ink.outline, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(start = Spacing.s2, end = Spacing.s4, top = Spacing.s2, bottom = Spacing.s2)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
             .testTag("hand-${hand.name}"),
     ) {
-        HandPicture(hand, Modifier.size(width = 64.dp, height = 64.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-            Text(
-                stringResource(if (hand == WritingHand.Left) R.string.hand_left else R.string.hand_right),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (selected) ink.onAccentContainer else ink.onSurface,
-            )
-            if (suggested) {
+        Icon(
+            painterResource(R.drawable.ic_hand),
+            contentDescription = null,
+            tint = if (selected) ink.onAccentContainer else ink.onSurface,
+            // The left hand is the right one mirrored.
+            modifier = Modifier.size(28.dp).graphicsLayer { scaleX = if (hand == WritingHand.Left) -1f else 1f },
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Text(
-                    stringResource(R.string.hand_suggested),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ink.accent,
-                    modifier = Modifier
-                        .background(ink.accentContainer, RoundedCornerShape(13.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                        .testTag("handSuggested"),
+                    stringResource(if (hand == WritingHand.Left) R.string.hand_left else R.string.hand_right),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (selected) ink.onAccentContainer else ink.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
                 )
+                if (suggested) {
+                    Text(
+                        stringResource(R.string.hand_suggested),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ink.accent,
+                        modifier = Modifier
+                            .background(ink.accentContainer, RoundedCornerShape(13.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                            .testTag("handSuggested"),
+                    )
+                }
+            }
+            Text(
+                stringResource(if (hand == WritingHand.Left) R.string.hand_left_menus else R.string.hand_right_menus),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (selected) ink.onAccentContainer else ink.onSurfaceMuted,
+            )
+        }
+    }
+}
+
+/** Tablets with a stylus: what holding its side button does, with Change (the pen's own button). */
+@Composable
+private fun SideButtonRow() {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val store = remember(context) { org.inkstead.app.canvas.CanvasPrefsStore(context) }
+    var prefs by remember { mutableStateOf(store.load()) }
+    var menu by remember { mutableStateOf(false) }
+    val choices = listOf(
+        "eraser" to stringResource(R.string.tool_eraser),
+        "lasso" to stringResource(R.string.tool_lasso),
+        "highlighter" to stringResource(R.string.tool_highlighter),
+        "nothing" to stringResource(R.string.cv_nothing),
+    )
+    val current = choices.firstOrNull { it.first == prefs.sideButtonHold }?.second ?: choices.first().second
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.m))
+            .background(ink.surfaceRaised)
+            .padding(start = Spacing.s3, end = Spacing.s1)
+            .heightIn(min = Size.hitTarget + 4.dp)
+            .testTag("handSideButton"),
+    ) {
+        Icon(painterResource(R.drawable.ic_kb_pen), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+        Text(
+            buildAnnotatedString {
+                append(stringResource(R.string.hand_side_button))
+                append(" ")
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(current) }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
+        )
+        Box {
+            TextButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("handSideButtonChange")) {
+                Text(stringResource(R.string.hand_change), style = MaterialTheme.typography.labelLarge, color = ink.accent)
+            }
+            org.inkstead.app.design.InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                choices.forEach { (value, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        trailingIcon = if (value == prefs.sideButtonHold) {
+                            { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent) }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            menu = false
+                            prefs = prefs.copy(sideButtonHold = value)
+                            store.save(prefs)
+                        },
+                    )
+                }
             }
         }
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(24.dp)
-                .border(2.dp, if (selected) ink.accent else ink.outlineStrong, CircleShape)
-                .padding(5.dp),
-        ) {
-            if (selected) Box(Modifier.fillMaxSize().background(ink.accent, CircleShape))
+    }
+}
+
+/** Phones: whether one finger writes (on: one finger writes, two scroll; off: one finger scrolls). */
+@Composable
+private fun FingerSwitchRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.m))
+            .background(ink.surfaceRaised)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s3)
+            .testTag("handFingerSwitch"),
+    ) {
+        Box(Modifier.size(32.dp).background(ink.accentContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_hand), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(18.dp))
         }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.hand_finger_switch), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
+            Text(stringResource(R.string.hand_finger_switch_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -355,8 +526,10 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
     val found = remember { penKind(context) }
     val kind = found.kind
     // Flow 11: the pen's own name where the system gives one ("Your pen" otherwise).
+    // Flow 11 `hand`: "Stylus detected · pressure and tilt work", or waiting for one.
     val title = when {
         finger -> stringResource(R.string.hand_finger)
+        kind == PenKind.None -> stringResource(R.string.hand_pen_waiting)
         found.name != null -> "⁨${found.name}⁩"
         else -> stringResource(R.string.hand_pen)
     }
@@ -364,7 +537,7 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
         finger -> stringResource(R.string.hand_finger_detail)
         kind == PenKind.Tilt -> stringResource(R.string.hand_pen_pressure_tilt)
         kind == PenKind.Pressure -> stringResource(R.string.hand_pen_pressure)
-        else -> null
+        else -> stringResource(R.string.hand_pen_waiting_detail)
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
