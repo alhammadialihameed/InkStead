@@ -132,6 +132,20 @@ class WetFrame(
     val ringDashed: Boolean = false,
 )
 
+/**
+ * How a highlight meets the page (Highlighter T3): multiplied on a light page, so the ink under it
+ * stays dark, and screened on a dark page, so it stays visible there.
+ */
+object HighlightBlend {
+    /** Whether the page of [pageArgb] is dark: its luminance is under half. */
+    fun screens(pageArgb: Int): Boolean {
+        val r = (pageArgb shr 16) and 0xFF
+        val g = (pageArgb shr 8) and 0xFF
+        val b = pageArgb and 0xFF
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
+    }
+}
+
 /** Draws snapshots onto any Canvas: the front-buffered layers or a plain surface. */
 object SceneRenderer {
 
@@ -289,6 +303,7 @@ object SceneRenderer {
 
     /** The template, art and ink, in page coordinates. */
     private fun drawContent(canvas: Canvas, s: DrySnapshot, p: Paints, scale: Float) {
+        p.highlighter.blendMode = if (HighlightBlend.screens(s.colors.page)) BlendMode.SCREEN else BlendMode.MULTIPLY
         val cv = s.canvas
         if (cv == null || !cv.whiteboard) drawPattern(canvas, s.pattern, s.colors.templateLine, p)
         cv?.art?.let { CanvasPainter.drawArt(canvas, it) }

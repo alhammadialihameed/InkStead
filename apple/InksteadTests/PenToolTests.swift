@@ -144,7 +144,8 @@ struct InkPicture {
     let pixels: [UInt8]
     let page: (UInt8, UInt8, UInt8)
 
-    /// Draws `body` at 100 % on a page of `page` (white by default).
+    /// Draws `body` at 100 % on a page of `page` (white by default), with page points as pixels
+    /// from the top left, as on screen.
     static func render(page: UIColor = .white, _ body: (CGContext) -> Void) throws -> InkPicture {
         var bytes = [UInt8](repeating: 0, count: size * size * 4)
         try bytes.withUnsafeMutableBytes { raw in
@@ -154,6 +155,8 @@ struct InkPicture {
             ))
             ctx.setFillColor(page.cgColor)
             ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
+            ctx.translateBy(x: 0, y: CGFloat(size))
+            ctx.scaleBy(x: 1, y: -1)
             body(ctx)
         }
         var r: CGFloat = 1, g: CGFloat = 1, b: CGFloat = 1, a: CGFloat = 1

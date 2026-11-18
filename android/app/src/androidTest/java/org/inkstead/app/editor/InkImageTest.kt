@@ -11,6 +11,7 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.PaperColors
 import org.inkstead.app.ink.SaveScheduler
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.ink.StubCore
@@ -24,8 +25,9 @@ import org.junit.runner.RunWith
 /**
  * The dry layer's pictures of the pens. Pen T3 (docs/spec/tools/pen.md): what [SceneRenderer]
  * draws for a ballpoint and a fountain stroke is the outline the core gives, filled, and the two
- * pens look different. Pencil T2: a tilted pencil is wider. Strokes come from the core's stub
- * through the editor, as on the page.
+ * pens look different. Pencil T2: a tilted pencil is wider. Highlighter T2 and T3: a highlight
+ * that crosses itself has one color, and it is screened on a dark page. Strokes come from the
+ * core's stub through the editor, as on the page.
  */
 @RunWith(AndroidJUnit4::class)
 class InkImageTest {
@@ -131,6 +133,51 @@ class InkImageTest {
         val b = inked(dry(listOf(tilted))).count { it }
         assertTrue("the tilted pencil covers $b px, the upright one $a px", b > 2 * a)
         assertTrue("the upright pencil drew nothing", a > 50)
+    }
+
+    /** A highlighter line from (40, 40) down to (160, 160), across to (160, 40) and back down to (40, 160): it crosses itself at (100, 100). */
+    private fun crossing(): List<InkPoint> {
+        val corners = listOf(40f to 40f, 160f to 160f, 160f to 40f, 40f to 160f)
+        val out = ArrayList<InkPoint>()
+        for (k in 0 until corners.size - 1) {
+            val (x0, y0) = corners[k]
+            val (x1, y1) = corners[k + 1]
+            for (i in 0 until 20) out += InkPoint(x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * i / 20, 0.5f, Float.NaN, Float.NaN, (k * 20 + i) * 8)
+        }
+        out += InkPoint(40f, 160f, 0.5f, Float.NaN, Float.NaN, 60 * 8)
+        return out
+    }
+
+    /** Highlighter T2: where a highlight crosses itself it has the same color as where it does not. */
+    @Test
+    fun aSelfCrossingHighlightHasOneColor() {
+        val c = controller()
+        val highlight = draw(c, EditorTool.Highlighter, crossing())
+        val b = dry(listOf(highlight))
+        val once = b.getPixel(70, 70)
+        val twice = b.getPixel(100, 100)
+        assertTrue("no highlight at (70, 70)", once != Color.WHITE)
+        val d = maxOf(kotlin.math.abs(Color.red(once) - Color.red(twice)), kotlin.math.abs(Color.green(once) - Color.green(twice)), kotlin.math.abs(Color.blue(once) - Color.blue(twice)))
+        assertTrue("the crossing is darker: ${Integer.toHexString(twice)} against ${Integer.toHexString(once)}", d <= 3)
+    }
+
+    /**
+     * Highlighter T3: on a light page a highlight is multiplied (darker than the paper), on a dark
+     * page it is screened, so it is lighter than the paper and stays visible.
+     */
+    @Test
+    fun aHighlightIsScreenedOnADarkPage() {
+        val c = controller()
+        val highlight = draw(c, EditorTool.Highlighter, wave())
+        val x = (highlight.bbox.x + highlight.bbox.width / 2).toInt()
+        fun brightness(p: Int) = Color.red(p) + Color.green(p) + Color.blue(p)
+        val dark = PaperColors.argb("#1E2526FF")
+        val onDark = dry(listOf(highlight), page = dark)
+        val onWhite = dry(listOf(highlight))
+        // The column through the middle of the stroke: somewhere in it the highlight is.
+        val column = (highlight.bbox.y.toInt() until (highlight.bbox.y + highlight.bbox.height).toInt().coerceAtMost(SIZE - 1))
+        assertTrue("the highlight is not lighter than the dark page", column.any { brightness(onDark.getPixel(x, it)) > brightness(dark) + 60 })
+        assertTrue("the highlight is not darker than the white page", column.any { brightness(onWhite.getPixel(x, it)) < 3 * 255 - 30 })
     }
 
     companion object {

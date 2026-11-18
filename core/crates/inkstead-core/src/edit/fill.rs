@@ -301,6 +301,31 @@ mod tests {
     }
 
     #[test]
+    fn a_fill_is_recolored_like_a_stroke() {
+        // Highlighter T6: the lasso selects a fill and a new color applies
+        // to it, keeping its opacity; one undo step brings the old color.
+        let (_dir, mut ed) = editor();
+        draw_box(&mut ed);
+        let rings = sweep(&ed);
+        let o = ed.add_fill(&rings, "#FFE14D", 0.35).unwrap().unwrap();
+        let sel = ed.select(
+            &[(90.0, 90.0), (310.0, 90.0), (310.0, 310.0), (90.0, 310.0)],
+            false,
+            crate::edit::select::SelectKinds::default(),
+        );
+        assert!(sel.objects.contains(&o.id), "the lasso missed the fill");
+        ed.set_style(&sel, Some("#3FA7E0FF"), None).unwrap();
+        let fill = ed.objects().into_iter().find(|x| x.id == o.id).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&fill.json).unwrap();
+        assert_eq!(json["color"], "#3FA7E0");
+        assert!((json["opacity"].as_f64().unwrap() - 0.35).abs() < 1e-6);
+        ed.undo();
+        let fill = ed.objects().into_iter().find(|x| x.id == o.id).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&fill.json).unwrap();
+        assert_eq!(json["color"], "#FFE14D");
+    }
+
+    #[test]
     fn hidden_layers_do_not_hold_paint() {
         let (_dir, mut ed) = editor();
         draw_box(&mut ed);

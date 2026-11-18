@@ -41,10 +41,10 @@ checks it on the iPad, iPhone and Android with the tests below.
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 under the ink | `highlights_are_drawn_first`, `a_highlight_stays_under_the_ink_after_a_lasso_move` | `InkToolsTests.testAFillStaysInsideDrawnLinesAndIsKeptUnderTheInk` (fill) | | Apple and Android: a highlight added after ink renders under it, also after a lasso move |
-| T2 one color | `a_self_crossing_highlight_is_one_fill` (one outline, nonzero winding, opacity once) | | | renderer test: a self-crossing highlight has one pixel color in the overlap (the renderers fill with the nonzero rule) |
-| T3 dark page | | | | Apple and Android: the blend mode is screen on a dark page |
-| T4 two ways in | `ink::modifier` (`a_still_finger_is_the_modifier_until_it_lifts`) | `InkToolsUITests.testTheHighlighterFillsInsteadOfDrawingAStroke`, `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` | | Android instrumented: a held finger with the highlighter makes a fill object and shows the Fill chip |
+| T1 under the ink | `highlights_are_drawn_first`, `a_highlight_stays_under_the_ink_after_a_lasso_move` | `InkToolsTests.testAFillStaysInsideDrawnLinesAndIsKeptUnderTheInk` (fill), `HighlighterToolTests.testAHighlightAddedAfterTheInkIsDrawnUnderIt` | `HighlighterTest.aHighlightAddedAfterTheInkIsDrawnUnderIt` | |
+| T2 one color | `a_self_crossing_highlight_is_one_fill` (one outline, nonzero winding, opacity once) | `HighlighterToolTests.testASelfCrossingHighlightHasOneColor` | `InkImageTest.aSelfCrossingHighlightHasOneColor` | |
+| T3 dark page | | `HighlighterToolTests.testAHighlightIsScreenedOnADarkPage` | `HighlighterTest.aHighlightIsScreenedOnADarkPageOnly`, `InkImageTest.aHighlightIsScreenedOnADarkPage` | |
+| T4 two ways in | `ink::modifier` (`a_still_finger_is_the_modifier_until_it_lifts`) | `InkToolsUITests.testTheHighlighterFillsInsteadOfDrawingAStroke`, `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` | `HighlighterFillTest.aHeldFingerWithTheHighlighterMakesAFillAndShowsTheFillChip` (the native core) | |
 | T5 stays inside | `ink::fill` (`stays_inside_a_closed_box`, `closes_gaps_up_to_two_mm`, `fifty_sketchy_shapes_never_leak`, `starting_outside_paints_around_shapes`, `a_wider_gap_than_the_setting_lets_paint_through`, `pdf_lines_count_as_borders`) | `InkToolsTests.testAFillObjectIsRecognizedAndPainted` | | |
-| T6 fill object | `precise_eraser_cuts_a_fill`, `a_shape_inside_becomes_a_hole` | | | Android: a fill is selected by the lasso and recolored |
+| T6 fill object | `precise_eraser_cuts_a_fill`, `a_shape_inside_becomes_a_hole`, `a_fill_is_recolored_like_a_stroke` | | `HighlighterFillTest.theLassoSelectsAFillAndANewColorAppliesToIt` (the native core) | |
 | T7 speed | `wet_fill_speed` | | | |
