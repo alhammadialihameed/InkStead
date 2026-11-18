@@ -734,6 +734,12 @@ fun NotebookEditorScreen(
                 // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
                 pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
                 workItems = { close ->
+                    // Recordings and transcript (`e2-more`): the transcript left the title bar (#252).
+                    audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
+                        MoreItem(R.drawable.ic_transcript, stringResource(R.string.more_recordings_transcript), "moreTranscript", close) {
+                            a.transcriptOpen = true
+                        }
+                    }
                     if (audio != null) {
                         MoreItem(R.drawable.ic_import, stringResource(R.string.audio_import), "importAudio", close) { audio.onImport() }
                     }
@@ -1561,33 +1567,23 @@ private fun TitleBar(
         recordCapsule?.invoke()
         canvasActions?.invoke()
         if (!compact) cardsButton?.invoke()
-        BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
-        BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
+        // `e2-write`: Draw with finger, | Undo Redo |, Text, Shapes, Image and Record, | Share and More.
+        // Find, Info and the transcript are in More (#252).
         if (!compact) fingerDrawing?.let { (on, toggle) ->
             BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
+            BarDivider()
         }
-        // Text box, shapes, image and the microphone on a sunken track (flow 2, Writing); the
-        // bookmark and Add page are in More, as in the prototype.
-        val findButton: @Composable () -> Unit = {
-            onFind?.let { BarButton(R.drawable.ic_search, R.string.find_this_notebook, pressed = findOpen, tag = "findButton", onClick = it) }
-        }
+        BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
+        BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
         if (insertGroup != null && !compact) {
             BarDivider()
             insertGroup()
-            transcriptButton?.invoke()
-            findButton()
-            BarDivider()
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
-            transcriptButton?.invoke()
-            findButton()
-        } else if (!compact) {
-            findButton()
         }
-        // Notebook info and Share, then More (flow 2, Writing).
         if (!compact) {
-            onInfo?.let { BarButton(R.drawable.ic_info, R.string.notebook_info, pressed = infoOpen, tag = "notebookInfo", onClick = it) }
+            BarDivider()
             onShare?.let { BarButton(R.drawable.ic_share, R.string.nb_share, tag = "shareNotebook", onClick = it) }
         }
         Box {

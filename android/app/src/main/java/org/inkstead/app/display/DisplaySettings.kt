@@ -124,13 +124,16 @@ class DisplaySettings(
         private const val KEY_EINK_OFFERED = "ui.einkOffered"
         private const val KEY_EYE_COMFORT = "ui.eyeComfort"
 
-        /** Every tool of the Android tray; the defaults are the tablet tray of M4. */
+        /**
+         * Every tool of the Android tray. The defaults are the six pens and tools of `e2-write`; shapes and
+         * text are in the title bar's insert group, the rest in More tools (#252).
+         */
         val TOOLBAR_CHOICES = ToolbarChoices(
             available = listOf(
                 "ballpoint", "fountain", "pencil", "highlighter", "calligraphy", "softpaint", "brush", "tape",
                 "eraser", "lasso", "shapes", "text", "laser", "measure", "space",
             ),
-            defaults = listOf("ballpoint", "fountain", "pencil", "highlighter", "eraser", "lasso", "shapes", "text", "tape", "laser"),
+            defaults = listOf("ballpoint", "fountain", "pencil", "highlighter", "eraser", "lasso"),
         )
     }
 }

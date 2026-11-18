@@ -73,8 +73,8 @@ import java.time.ZoneId
 
 /** The tools on the tray when the canvas is there; phones get fewer so the tray fits. */
 fun canvasTrayTools(compact: Boolean): List<EditorTool> =
-    if (compact) EditorTool.basic + EditorTool.Shapes
-    else EditorTool.basic + listOf(EditorTool.Shapes, EditorTool.Text, EditorTool.Tape, EditorTool.Laser)
+    // `e2-write`: the six pens and tools; shapes and text are in the insert group, the rest in More tools.
+    if (compact) EditorTool.basic + EditorTool.Shapes else EditorTool.basic
 
 /** Dialogs and pickers the canvas opens; one at a time. */
 enum class CanvasDialog { None, Crop, Table, Link, Export, Stickers, EraseAll, Event, InkBlockScratch, PlannerHelp }
@@ -547,14 +547,9 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     }
     if (canvas.isPlanner) BarButton(R.drawable.ic_today, R.string.cv_today, tag = "plannerToday") { goToToday(canvas) }
     if (page.isWhiteboard) BarButton(R.drawable.ic_cv_fit, R.string.cv_fit_content, tag = "fitContent") { screen.view?.fitContent() }
-    if (!compact) {
-        BarButton(R.drawable.ic_cv_read, R.string.cv_read_mode, tag = "readMode") { canvas.setReadMode(true) }
-        Box {
-            BarButton(R.drawable.ic_cv_ruler, R.string.cv_guides, pressed = screen.state.ruler != null || screen.state.mirror != null, tag = "guides") { menu = "guides" }
-            GuidesMenu(screen, menu == "guides") { menu = null }
-        }
-    }
-    Box {
+    // `e2-write`: read mode is in More, the guides in More tools; Insert shows on a narrow window,
+    // where the insert group folds into it (`e2-narrow`).
+    if (compact) Box {
         BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
         val pickers = rememberCanvasPickers(screen) {}
         InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null })
