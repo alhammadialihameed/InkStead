@@ -78,7 +78,8 @@ final class FormulaToolTests: XCTestCase {
         let strokes = knownStrokes()
         let bounds = strokes.reduce(CGRect.null) { $0.union($1.bbox) }
         let size = MathHandwriting.size(of: bounds, maxWidth: 320)
-        XCTAssertEqual(size.width / size.height, (bounds.width + 8) / (bounds.height + 8), accuracy: 0.1, "the proportions changed")
+        // The ink is scaled evenly inside a fixed 4 pt margin, so its own proportions stay.
+        XCTAssertEqual((size.width - 8) / (size.height - 8), bounds.width / bounds.height, accuracy: 0.1, "the proportions changed")
         XCTAssertLessThanOrEqual(size.height, MathHandwriting.maxHeight)
         // Light and dark: the sheet's color around the ink, never a white blob on a dark sheet.
         let themes: [(ink: UIColor, sheet: UIColor)] = [
