@@ -90,7 +90,7 @@ pub struct InkPoint {
 }
 
 impl InkPoint {
-    fn to_core(self) -> Option<core::InkPoint> {
+    pub(crate) fn to_core(self) -> Option<core::InkPoint> {
         if !(self.x.is_finite() && self.y.is_finite()) {
             return None;
         }
@@ -105,6 +105,20 @@ impl InkPoint {
             p = p.with_azimuth(f64::from(self.azimuth).to_degrees());
         }
         Some(p)
+    }
+
+    /// A core sample in the units the platforms measure in.
+    pub(crate) fn from_core(p: &core::InkPoint) -> Self {
+        InkPoint {
+            x: p.x_pt() as f32,
+            y: p.y_pt() as f32,
+            pressure: p.pressure_fraction().map_or(-1.0, |v| v as f32),
+            altitude: p.altitude_degrees().map_or(-1.0, |v| v.to_radians() as f32),
+            azimuth: p
+                .azimuth_degrees()
+                .map_or(f32::NAN, |v| v.to_radians() as f32),
+            t_ms: u32::try_from(p.t.max(0)).unwrap_or(0),
+        }
     }
 
     fn xy(self) -> Option<(f64, f64)> {

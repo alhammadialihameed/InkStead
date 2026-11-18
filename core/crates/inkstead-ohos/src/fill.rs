@@ -112,6 +112,38 @@ pub fn finger_modifier_whole_stroke(behavior: String) -> bool {
     cmod::Behavior::parse(&behavior).is_some_and(cmod::Behavior::applies_to_whole_stroke)
 }
 
+/// The straight part of a stroke once a held finger turned on the straight
+/// line at sample `start`, with the pen now at `last`: snapped to 15°
+/// steps, a sample every `stepPt` (0: only the end), pressure and tilt
+/// from `last`, times from `start` to `last`. The app keeps its samples up
+/// to `start` and adds these.
+#[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
+pub fn straight_line_tail(start: InkPoint, last: InkPoint, step_pt: f64) -> Vec<InkPoint> {
+    match (start.to_core(), last.to_core()) {
+        (Some(a), Some(b)) => cmod::straight_tail(a, b, step_pt)
+            .iter()
+            .map(InkPoint::from_core)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The pencil's grain seed for a stroke id (the same on every device).
+#[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
+pub fn pencil_grain_seed(stroke_id: String) -> u32 {
+    inkstead_core::ink::grain::seed_of(&stroke_id)
+}
+
+/// How much graphite the paper takes at `(x, y)` pt for a stroke seeded
+/// with `seed`: 0 to 1.
+#[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
+pub fn pencil_grain_at(seed: u32, x: f64, y: f64) -> f64 {
+    f64::from(inkstead_core::ink::grain::grain_at(seed, x, y))
+}
+
 /// `[x, y]`: the end of a straight line snapped to 15° steps.
 #[napi]
 pub fn snap_straight_line(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<f64> {

@@ -1894,6 +1894,14 @@ export interface TextRecognition {
   traces(): RecognizerTrace[];
   /** The result; for background recognition also stored next to the page. */
   finish(engine: RecognizerInfo, words: RecognizerWord[]): RecognizedText;
+  /** How many times to ask the engine: 1, unless ink is written over earlier ink (#248). */
+  readonly passes: number;
+  passImageWidth(n: number): number;
+  passImageHeight(n: number): number;
+  passImage(n: number): CoreBytes | null;
+  passTraces(n: number): RecognizerTrace[];
+  /** The result from each pass's words, in pass order; each pass keeps its own lines. */
+  finishPasses(engine: RecognizerInfo, words: RecognizerWord[][]): RecognizedText;
 }
 
 /** page from 0 (0 for an image); handwritten offers the handwriting route. */
@@ -3406,6 +3414,12 @@ export const fingerModifierFor: (settings: FingerModifiers, tool: string, finger
 export const fingerModifierWholeStroke: (behavior: string) => boolean;
 /** [x, y]: the end of a straight line snapped to 15 degree steps, length kept. */
 export const snapStraightLine: (x0: number, y0: number, x1: number, y1: number) => number[];
+/** The straight part of a stroke from sample `start` toward `last`, snapped to 15° steps; a sample every stepPt (0: only the end). */
+export const straightLineTail: (start: InkPoint, last: InkPoint, stepPt: number) => InkPoint[];
+/** The pencil's grain seed for a stroke id, the same on every device. */
+export const pencilGrainSeed: (strokeId: string) => number;
+/** How much graphite the paper takes at (x, y) pt for a stroke seeded with seed: 0 to 1. */
+export const pencilGrainAt: (seed: number, x: number, y: number) => number;
 
 /** Answers 'modifier' | 'gesture' | 'ignore' | 'released'. Positions and radius in pt. */
 export interface FingerModifierTracker {

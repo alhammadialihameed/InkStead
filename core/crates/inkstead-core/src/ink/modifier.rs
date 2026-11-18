@@ -15,6 +15,8 @@
 //! `gestures.fingerModifier.<group>` (a JSON string from
 //! [`Behavior::as_str`]) for the groups of [`ToolGroup`].
 
+use super::InkPoint;
+
 type P = (f64, f64);
 
 /// Synced setting key of the main switch.
@@ -272,28 +274,54 @@ pub fn snap_straight(start: P, end: P) -> P {
     (start.0 + snap(c) * len, start.1 + snap(s) * len)
 }
 
-/// A pen stroke once the straight-line behavior started at sample `from`
-/// (the held finger landed mid-stroke, T4 in
-/// `docs/spec/tools/held-finger.md`): the samples up to `from` as drawn,
-/// then one straight line from there to where the pen is, snapped to 15°
-/// steps, ending with the last sample's pressure, tilt and time. With
-/// `from` at or past the last sample nothing changes.
-pub fn straighten_from(points: &[super::InkPoint], from: usize) -> Vec<super::InkPoint> {
-    let (Some(last), Some(start)) = (points.last(), points.get(from)) else {
-        return points.to_vec();
+/// The straight part of a stroke once the straight-line behavior started
+/// at sample `start` and the pen is now at `last` (T4 in
+/// `docs/spec/tools/held-finger.md`): from `start` toward `last`, snapped
+/// to 15° steps, length kept. With `step_pt` above 0 there is a sample
+/// every `step_pt` along it (at least two), otherwise only the end. The
+/// samples take the pen's pressure, tilt and roll from `last` (from
+/// `start` where `last` has none) and times from `start` to `last`.
+/// `start` itself is not repeated.
+pub fn straight_tail(start: InkPoint, last: InkPoint, step_pt: f64) -> Vec<InkPoint> {
+    let (x0, y0) = (start.x_pt(), start.y_pt());
+    let (ex, ey) = snap_straight((x0, y0), (last.x_pt(), last.y_pt()));
+    let len = (ex - x0).hypot(ey - y0);
+    let n = if step_pt > 0.0 && len.is_finite() {
+        ((len / step_pt).floor() as u32).max(2)
+    } else {
+        1
     };
-    if from + 1 >= points.len() {
-        return points.to_vec();
+    let known = |v: i32, fallback: i32| if v == super::UNKNOWN { fallback } else { v };
+    (1..=n)
+        .map(|k| {
+            let t = f64::from(k) / f64::from(n);
+            let at = InkPoint::new(x0 + (ex - x0) * t, y0 + (ey - y0) * t, 0);
+            InkPoint {
+                x: at.x,
+                y: at.y,
+                pressure: known(last.pressure, start.pressure),
+                altitude: known(last.altitude, start.altitude),
+                azimuth: known(last.azimuth, start.azimuth),
+                roll: known(last.roll, start.roll),
+                t: start.t + ((f64::from(last.t - start.t)) * t).round() as i32,
+            }
+        })
+        .collect()
+}
+
+/// A whole stroke once the straight-line behavior started at sample
+/// `from` (the held finger landed mid-stroke): the samples up to `from` as
+/// drawn, then [`straight_tail`] to the last sample. With `from` at or
+/// past the last sample nothing changes.
+pub fn straighten_from(points: &[InkPoint], from: usize, step_pt: f64) -> Vec<InkPoint> {
+    match (points.get(from), points.last()) {
+        (Some(&start), Some(&last)) if from + 1 < points.len() => {
+            let mut out = points[..=from].to_vec();
+            out.extend(straight_tail(start, last, step_pt));
+            out
+        }
+        _ => points.to_vec(),
     }
-    let (x, y) = snap_straight((start.x_pt(), start.y_pt()), (last.x_pt(), last.y_pt()));
-    let moved = super::InkPoint::new(x, y, 0);
-    let mut out = points[..=from].to_vec();
-    out.push(super::InkPoint {
-        x: moved.x,
-        y: moved.y,
-        ..*last
-    });
-    out
 }
 
 /// What the app does with a finger touch.
@@ -579,7 +607,6 @@ mod tests {
         // T4: the held finger may land while the pen draws. The touch model
         // makes it the held finger at once, and the stroke turns straight
         // from the sample where it landed; what was drawn before stays.
-        use crate::ink::InkPoint;
         use crate::touch::{Meaning, Phase, Pointer, Touch, TouchModel};
         let mut model = TouchModel::new();
         let mut samples: Vec<InkPoint> = Vec::new();
@@ -618,7 +645,7 @@ mod tests {
             }
         }
         let from = from.unwrap();
-        let line = straighten_from(&samples, from);
+        let line = straighten_from(&samples, from, 0.0);
         assert_eq!(line[..=from], samples[..=from]);
         assert_eq!(line.len(), from + 2);
         let (a, b) = (line[from], line[from + 1]);
@@ -630,8 +657,25 @@ mod tests {
         let wanted = (samples[39].x_pt() - a.x_pt()).hypot(samples[39].y_pt() - a.y_pt());
         assert!((length - wanted).abs() < 0.02);
         // The last sample, or past it: nothing to straighten.
-        assert_eq!(straighten_from(&samples, 39), samples);
-        assert_eq!(straighten_from(&samples, 99), samples);
+        assert_eq!(straighten_from(&samples, 39, 0.0), samples);
+        assert_eq!(straighten_from(&samples, 99, 2.0), samples);
+        // With a step (Android, HarmonyOS) a sample every 2 pt, the last
+        // one at the snapped end, times rising to the pen's.
+        let stepped = straighten_from(&samples, from, 2.0);
+        let tail = &stepped[from + 1..];
+        assert_eq!(tail.len(), (length / 2.0).floor() as usize);
+        assert_eq!(tail.last().map(|p| (p.x, p.y, p.t)), Some((b.x, b.y, b.t)));
+        assert!(
+            tail.windows(2)
+                .all(|w| w[0].t <= w[1].t && w[0].y == w[1].y)
+        );
+        // A pen without pressure keeps the pressure it had.
+        let mut flat = samples.clone();
+        flat[39].pressure = crate::ink::UNKNOWN;
+        assert_eq!(
+            straight_tail(flat[from], flat[39], 0.0)[0].pressure,
+            flat[from].pressure
+        );
         // A fill takes the whole stroke instead.
         assert!(Behavior::Fill.applies_to_whole_stroke());
         assert!(!Behavior::StraightLine.applies_to_whole_stroke());
