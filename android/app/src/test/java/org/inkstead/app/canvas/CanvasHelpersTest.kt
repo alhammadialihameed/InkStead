@@ -45,6 +45,16 @@ class CanvasHelpersTest {
     }
 
     @Test
+    fun theRulerMeasuresInInchesInTheUs() {
+        // Ruler T6: inches for en-US, centimetres elsewhere; a chosen unit stays.
+        assertEquals("in", defaultRulerUnit("US"))
+        assertEquals("cm", defaultRulerUnit("NL"))
+        assertEquals("cm", defaultRulerUnit("SA"))
+        assertEquals("cm", CanvasPrefs.fromMap(mapOf("rulerUnit" to "cm")).rulerUnit)
+        assertEquals("in", CanvasPrefs.fromMap(mapOf("rulerUnit" to "in")).rulerUnit)
+    }
+
+    @Test
     fun holdToShapeReadsTheOldSwitch() {
         assertEquals(HoldToShape.Off, CanvasPrefs.fromMap(mapOf("holdForShape" to "false")).holdToShape)
         assertEquals(HoldToShape.Short, CanvasPrefs.fromMap(mapOf("holdForShape" to "true", "holdDelayMs" to "600")).holdToShape)

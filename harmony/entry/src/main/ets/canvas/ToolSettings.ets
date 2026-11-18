@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { i18n } from '@kit.LocalizationKit';
 import { EraseFilter, LineStyle, MirrorAxis, noFilter, RulerPose, SelectKinds, allKinds } from './CanvasApi';
 import { MM_PT, TAPE_COLORS, TAPE_DEFAULT_WIDTH_MM } from './ToolsMath';
 
@@ -58,7 +59,7 @@ export class ToolSettings {
   // Ruler and measuring (PEN-21)
   ruler: RulerPose | undefined = undefined;
   rulerScale: number = 1;
-  inches: boolean = false;
+  inches: boolean = inchesByDefault();
   easternDigits: boolean = false;
 
   // Mirror (PEN-29) and zoom window (PEN-26)
@@ -92,4 +93,17 @@ export function isM4Tool(tool: string): boolean {
 /** Pens that write ink (the M4 pens included). */
 export function isAnyPen(tool: string): boolean {
   return ALL_PENS.indexOf(tool) >= 0 || tool === 'tape';
+}
+
+/** Inches where the country measures in inches (the US), centimetres elsewhere, as on iPad (PEN-21). */
+export function inchesByDefault(region?: string): boolean {
+  let r: string = region ?? '';
+  if (region === undefined) {
+    try {
+      r = i18n.System.getSystemRegion();
+    } catch (e) {
+      r = '';
+    }
+  }
+  return r === 'US';
 }
