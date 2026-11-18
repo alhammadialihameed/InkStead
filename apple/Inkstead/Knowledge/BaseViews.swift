@@ -1223,7 +1223,7 @@ private struct BaseContent: View {
     }
 
     private var emptyCell: some View {
-        Text(k: "Empty").font(.subheadline).foregroundStyle(colors.onSurfaceMuted.opacity(0.7))
+        Text(k: "Empty").font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
     }
 
     private func summaryRow(columns: [String], kinds: [BaseColumnKind], rows: [BaseRowInfo]) -> some View {
