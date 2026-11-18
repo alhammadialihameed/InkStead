@@ -81,7 +81,7 @@ fn stroke(path: &[(f64, f64)]) -> Stroke {
 }
 
 /// `text` written on one line from (x, y), `scale` times the glyph box.
-fn write(text: &str, x: f64, y: f64, scale: f64) -> Vec<Stroke> {
+pub(crate) fn write(text: &str, x: f64, y: f64, scale: f64) -> Vec<Stroke> {
     let mut out = Vec::new();
     for (i, c) in text.chars().enumerate() {
         let ox = x + i as f64 * 15.0 * scale;

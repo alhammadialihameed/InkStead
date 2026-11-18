@@ -88,7 +88,7 @@ fn line_rtl(words: &[&str]) -> bool {
 /// Splits strokes into words in reading order: lines top to bottom, and
 /// within a line at gaps wider than half the line height. Returns indexes
 /// into `boxes`.
-fn stroke_words(boxes: &[Box4], rtl: bool) -> Vec<Vec<usize>> {
+pub(crate) fn stroke_words(boxes: &[Box4], rtl: bool) -> Vec<Vec<usize>> {
     let mut out = Vec::new();
     for mut line in lines_of(boxes) {
         line.sort_by(|&a, &b| boxes[a][0].total_cmp(&boxes[b][0]));
@@ -173,7 +173,16 @@ pub fn place(found: Vec<EngineWord>, strokes: &[&Stroke], keep_lines: bool) -> V
         // No boxes from the engine: split the strokes into words ourselves
         // and pair them up when the counts agree.
         let texts: Vec<&str> = found.iter().map(|w| w.text.as_str()).collect();
-        let boxes: Vec<Box4> = sboxes.iter().map(|(_, b)| *b).collect();
+        // Grown by half the pen width, as the ink is seen: a flat stroke
+        // (`-`, `=`) has no height of its own and would be a line apart.
+        let boxes: Vec<Box4> = strokes
+            .iter()
+            .filter_map(|s| {
+                let b = s.bbox()?;
+                let h = (s.style.width / 2.0).max(0.5);
+                Some([b[0] - h, b[1] - h, b[2] + h, b[3] + h])
+            })
+            .collect();
         let groups = stroke_words(&boxes, rtl(&texts.join(" ")));
         if groups.len() == found.len() {
             members = groups;

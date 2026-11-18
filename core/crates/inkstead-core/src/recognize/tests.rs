@@ -632,3 +632,64 @@ fn a_corrected_word_survives_a_new_recognition_of_its_ink() {
     assert!(off.correct(&["s-2".into(), "s-1".into()], ""));
     assert!(off.fixes.is_empty());
 }
+
+/// `word_at` strokes written at `created`, 300 ms apart.
+fn written_at(x: f64, y: f64, w: f64, created: i64) -> Vec<Stroke> {
+    let mut strokes = word_at(x, y, w, 0.0);
+    for (i, s) in strokes.iter_mut().enumerate() {
+        s.created = created + i as i64 * 300;
+    }
+    strokes
+}
+
+fn pass_sizes(strokes: &[Stroke]) -> Vec<usize> {
+    let refs: Vec<&Stroke> = strokes.iter().collect();
+    passes::passes(&refs).iter().map(Vec::len).collect()
+}
+
+#[test]
+fn a_page_without_ink_over_ink_is_read_in_one_pass() {
+    let t0 = 1_761_390_000_000;
+    // Two lines written a minute apart, and a word added beside the first
+    // one later: nothing is written over anything.
+    let mut page = written_at(20.0, 100.0, 60.0, t0);
+    page.extend(written_at(20.0, 140.0, 60.0, t0 + 60_000));
+    page.extend(written_at(100.0, 100.0, 40.0, t0 + 120_000));
+    assert_eq!(pass_sizes(&page), vec![page.len()]);
+    assert_eq!(pass_sizes(&[]), vec![0]);
+    // Ink crossing ink in the same stretch of writing (the bar of a `t`,
+    // a word crossed out right away) stays together too.
+    let mut crossed = written_at(20.0, 100.0, 60.0, t0);
+    crossed.extend(written_at(30.0, 102.0, 40.0, t0 + 1_000));
+    assert_eq!(pass_sizes(&crossed), vec![crossed.len()]);
+}
+
+#[test]
+fn ink_written_later_over_ink_is_a_pass_of_its_own() {
+    let t0 = 1_761_390_000_000;
+    let under = written_at(20.0, 100.0, 60.0, t0);
+    let over = written_at(40.0, 104.0, 60.0, t0 + 60_000);
+    let again = written_at(60.0, 106.0, 60.0, t0 + 120_000);
+    let page: Vec<Stroke> = under.iter().chain(&over).chain(&again).cloned().collect();
+    // Each layer of writing is read on its own, oldest first.
+    assert_eq!(
+        pass_sizes(&page),
+        vec![under.len(), over.len(), again.len()]
+    );
+
+    // The engine is asked once per pass, and each pass keeps its lines.
+    let engine = ColumnEngine::new(&["a", "b", "c"]);
+    let file = recognize_strokes(&page, &engine, &RecognizeOptions::default()).unwrap();
+    assert_eq!(engine.seen.lock().unwrap().len(), 3);
+    let lines: BTreeSet<u32> = file.words.iter().map(|w| w.line).collect();
+    assert_eq!(lines.len(), 3, "{:?}", file.words);
+    let under_ids = ids(&under);
+    let first = file
+        .words
+        .iter()
+        .find(|w| w.strokes == under_ids)
+        .expect("the earlier ink is one word of its own");
+    assert_eq!(first.line, 0);
+    // The stored hash still covers every stroke.
+    assert!(is_current(&file, &page, false));
+}
