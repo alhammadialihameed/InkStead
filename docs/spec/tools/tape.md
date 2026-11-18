@@ -36,11 +36,11 @@ Designs: `e2-tape`, `tape`, `tape-peeled`, `tape-made` (tablets); on phones tape
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 covers | `edit::pen` `tape_covers_the_welcome_notebooks_text` (tape on top) | `AppOnlyScreensUITests.testQuickModeAndTape` (makes tape) | | Apple and Android: a pixel under a closed tape has the tape's color, not the ink's (#227 has no such test yet) |
-| T2 tap toggles | | | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple UI: finger tap and pen tap open and close a tape; also in read mode |
-| T3 show all | | | | core or app: 300 tapes toggle under 100 ms |
-| T4 not saved | | | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple: reopen closes every tape |
-| T5 straight / freehand | | | | Apple and Android: a straight strip has two points |
-| T6 remove | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` (tape goes) | | | Apple and Android: the eraser removes tape |
+| T1 covers | `edit::pen` `tape_covers_the_welcome_notebooks_text` (tape on top) | `AppOnlyScreensUITests.testQuickModeAndTape` (makes tape), `TapeToolTests.testAClosedTapeHidesTheInk` | `TapeCoversTest.aPixelUnderAClosedTapeHasTheTapesColor`, `anOpenTapeShowsTheInk` (instrumented) | |
+| T2 tap toggles | | `TapeUITests.testAFingerTapRevealsAndASecondTapCovers`, `testATapRevealsTapeInReadMode` | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple: the Pencil tap on a device (the simulator has no Pencil) |
+| T3 show all | | `TapeToolTests.testThreeHundredTapesOpenAndCloseUnder100Ms` | `CanvasControllerTest.threeHundredTapesOpenAndCloseUnder100Ms` | |
+| T4 not saved | | `TapeToolTests.testReopeningClosesEveryTape` | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | |
+| T5 straight / freehand | | `TapeToolTests.testAStraightStripHasTwoPoints` | `CanvasControllerTest.aStraightTapeStripHasTwoPoints` | |
+| T6 remove | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` (tape goes) | `TapeToolTests.testTheEraserRemovesTape` | `CanvasControllerTest.theEraserRemovesTape` | |
 | T7 export | `pdf::notebook` `one_layer_export_leaves_out_the_others_and_tape` (with and without tape) | | | |
-| Accessibility | | | | Apple: VoiceOver label and action; Android: state description |
+| Accessibility | | `TapeToolTests.testVoiceOverReadsATapeAsCoveredAndRevealsIt` | `CanvasControllerTest.tapeIsAButtonThatSaysCoveredOrRevealed` | VoiceOver and TalkBack on a device |
