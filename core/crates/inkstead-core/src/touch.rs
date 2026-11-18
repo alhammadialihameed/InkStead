@@ -841,6 +841,41 @@ mod tests {
     }
 
     #[test]
+    fn a_finger_resting_right_after_a_pen_stroke_is_a_palm_not_a_held_finger() {
+        // #336: the emulator tests ShapeFingerTest and StraightLineFingerTest
+        // draw a plain stroke, then at once rest a finger and land the pen.
+        // Their event times are the test's own: the plain stroke lifts at
+        // its `down + 180` (or + 260), and the next `down` is the clock
+        // when the test gets there. On a fast emulator that is within
+        // PEN_GUARD_MS of the lift, so the finger is the side of the hand
+        // coming down (a palm) and never becomes the held finger, as the
+        // touch rules say. The same finger later than the guard is held.
+        let finger_after = |gap: f64| {
+            let mut model = TouchModel::new();
+            let lift = 180.0;
+            play(
+                &mut model,
+                &[
+                    (1, PEN, Down, 300.0, 200.0, None, 0.0),
+                    (1, PEN, Move, 500.0, 260.0, None, 160.0),
+                    (1, PEN, Up, 500.0, 260.0, None, lift),
+                    (2, FINGER, Down, 400.0, 600.0, Some(1.0), lift + gap),
+                    (2, FINGER, Move, 400.0, 600.0, Some(1.0), lift + gap + 40.0),
+                    (3, PEN, Down, 300.0, 200.0, None, lift + gap + 80.0),
+                    (3, PEN, Move, 320.0, 210.0, None, lift + gap + 88.0),
+                ],
+            );
+            model.held_finger()
+        };
+        assert_eq!(
+            finger_after(PEN_GUARD_MS - 100.0),
+            None,
+            "inside the guard: a palm"
+        );
+        assert_eq!(finger_after(PEN_GUARD_MS + 100.0), Some((400.0, 600.0)));
+    }
+
+    #[test]
     fn a_finger_that_scrolled_stays_a_scroll_when_the_pen_lands() {
         let mut model = TouchModel::new();
         let meanings = play(
