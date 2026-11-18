@@ -1344,7 +1344,12 @@ private fun TabletFrame(
         },
     ) {
         Scaffold(
-            topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen) },
+            topBar = {
+                FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen) {
+                    // + (New flashcard) on Study (#185).
+                    if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction()
+                }
+            },
             snackbarHost = { SnackbarHost(snackbar) },
             containerColor = ink.surface,
         ) { padding ->
@@ -1385,7 +1390,9 @@ private fun PhoneFrame(
                     onBack = if (selected == PhoneTab.Notes) onBack else null,
                     onQuickOpen = onQuickOpen,
                     onSearch = onSearch,
-                )
+                ) {
+                    if (selected == PhoneTab.Study) org.inkstead.app.study.NewFlashcardAction()
+                }
             }
         },
         bottomBar = {
@@ -1431,6 +1438,7 @@ private fun FrameTopBar(
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
+    actions: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
@@ -1444,6 +1452,7 @@ private fun FrameTopBar(
             }
         },
         actions = {
+            actions()
             if (onSearch != null) {
                 IconButton(onClick = onSearch) {
                     Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search))
