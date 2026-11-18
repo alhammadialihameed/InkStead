@@ -302,6 +302,33 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(tools.fillGapMM(), 5, "clamped to 5 mm")
     }
 
+    /// Live math T1: turned on where the handwriting can't be read, the app
+    /// says so; off, or with a reader, it says nothing.
+    @MainActor
+    func testTurningLiveMathOnWithoutAReaderSaysSo() {
+        XCTAssertNotNil(LiveMathNotice.afterSwitch(to: .page, couldRead: false))
+        XCTAssertNotNil(LiveMathNotice.afterSwitch(to: .notebook, couldRead: false))
+        XCTAssertNil(LiveMathNotice.afterSwitch(to: .off, couldRead: false))
+        XCTAssertNil(LiveMathNotice.afterSwitch(to: .page, couldRead: true))
+    }
+
+    /// VoiceOver hears each answer that changed, "?" for a missing name, and
+    /// nothing for a hidden answer or a declaration.
+    @MainActor
+    func testChangedAnswersAreReadOut() {
+        func line(_ n: Int, _ status: String, _ answer: String, shows: Bool = true) -> LiveMathLine {
+            LiveMathLine(line: n, text: "", bbox: .zero, name: nil, nameSpan: nil, showsAnswer: shows, status: status,
+                         answer: answer, answerAt: .zero, missing: [], loopLines: [], duplicates: [], active: true,
+                         uses: [], latex: "", filled: "")
+        }
+        let reading = LiveMathReading(on: true, lines: [line(0, "ok", "", shows: false), line(1, "ok", "42"),
+                                                        line(2, "missing", ""), line(3, "ok", "8")],
+                                      changed: [], updated: [0, 1, 2, 3])
+        XCTAssertEqual(LiveMathNotice.newAnswers(in: reading, hidden: [3]).count, 2)
+        XCTAssertTrue(LiveMathNotice.newAnswers(in: reading, hidden: [3])[0].hasSuffix("42"))
+        XCTAssertTrue(LiveMathNotice.newAnswers(in: reading, hidden: [3])[1].hasSuffix("?"))
+    }
+
     func testTheLiveMathSwitchHasThreePositions() throws {
         let (_, notebook, page, pageID) = try coreNotebook()
         let tools = try XCTUnwrap(notebook as? InkToolsNotebookBackend)

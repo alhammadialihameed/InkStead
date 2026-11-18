@@ -245,6 +245,29 @@
         }
       }
     },
+    "Answer %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الناتج %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwoord %@"
+          }
+        }
+      }
+    },
     "Back to handwriting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -862,6 +885,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Live rekenen"
+          }
+        }
+      }
+    },
+    "Live math needs handwriting recognition, which isn't available on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتاج الحساب المباشر إلى التعرّف على خط اليد، وهو غير متاح على هذا الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live math needs handwriting recognition, which isn't available on this device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live rekenen heeft handschriftherkenning nodig, en die is er niet op dit apparaat."
           }
         }
       }

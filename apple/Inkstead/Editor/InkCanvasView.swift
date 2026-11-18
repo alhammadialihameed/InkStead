@@ -1570,7 +1570,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
             // The text box or table cell being edited is reachable too.
             let editing: [Any] = textEditor.map { [$0] } ?? []
-            return [summaryElement] + rulerElement() + tapeElements() + editing + ordered.map { frame, description in
+            return [summaryElement] + rulerElement() + tapeElements() + liveMathElements() + editing + ordered.map { frame, description in
                 let element = UIAccessibilityElement(accessibilityContainer: self)
                 element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
                 element.accessibilityLabel = description.label
@@ -1598,6 +1598,24 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             element.onActivate = { [weak self] in
                 self?.toggleTape(stroke.id)
                 element.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
+            }
+            return element
+        }
+    }
+
+    /// Each live math answer, "?" or "Loop" as a button: VoiceOver reads it,
+    /// and activating it opens its card, as a tap does (AUD-21, HIG Accessibility).
+    func liveMathElements() -> [Any] {
+        liveMathLayer.answerRects.map { answer in
+            let element = TapeElement(accessibilityContainer: self)
+            element.accessibilityIdentifier = "livemath.answer"
+            element.accessibilityLabel = MathL10n.format("Answer %@", answer.line.shown)
+            element.accessibilityTraits = .button
+            // At least 44 pt, even for a short answer.
+            let box = answer.rect.offsetBy(dx: -origin.x, dy: -origin.y)
+            element.accessibilityFrameInContainerSpace = box.insetBy(dx: min(0, (box.width - 44) / 2), dy: min(0, (box.height - 44) / 2))
+            element.onActivate = { [weak self] in
+                self?.delegate?.canvasLiveMathTapped(answer.line, rect: answer.rect)
             }
             return element
         }
@@ -3856,6 +3874,7 @@ enum TapeStrip {
 }
 
 /// A tape strip for VoiceOver; activating it reveals or covers it.
+/// An element that does something when activated: tape strips and live math answers.
 final class TapeElement: UIAccessibilityElement {
     var onActivate: (() -> Void)?
 
