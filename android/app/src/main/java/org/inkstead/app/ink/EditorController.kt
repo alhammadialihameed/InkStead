@@ -242,6 +242,12 @@ class EditorController(
 
     /** Lasso rule and what it picks up (PEN-13). */
     var lassoMostly: Boolean = true
+
+    /** The lasso selects with a rectangle from where the pen went down to where it lifts (PEN-13). */
+    var lassoRect: Boolean = false
+
+    /** Told how many locked items a loop left out when it took nothing else (PAG-20). */
+    var onLockedSkipped: (Int) -> Unit = {}
     var lassoKinds: SelectKinds = SelectKinds.All
 
     var state: EditorState
@@ -509,11 +515,26 @@ class EditorController(
             clearSelection()
             return false
         }
-        if (c != null) return select(c.select(polygon, lassoMostly, lassoKinds))
+        if (c != null) {
+            val box = if (lassoRect) rectangle(polygon) else null
+            val picked = if (box != null) c.selectRect(box, lassoMostly, lassoKinds) else c.select(polygon, lassoMostly, lassoKinds)
+            // Locked items are left out; the count tag says so, or this when nothing else was taken.
+            if (picked.isEmpty && picked.lockedSkipped > 0) onLockedSkipped(picked.lockedSkipped)
+            return select(picked)
+        }
         val ids = page.selectLasso(polygon)
         val bounds = scene.boundsOf(ids)
         update { it.copy(selection = if (ids.isEmpty() || bounds == null) null else Selection(ids, bounds)) }
         return state.selection != null
+    }
+
+    /** The rectangle lasso's box: from the first point of [polygon] to its last. */
+    private fun rectangle(polygon: FloatArray): InkRect {
+        val x0 = polygon[0]
+        val y0 = polygon[1]
+        val x1 = polygon[polygon.size - 2]
+        val y1 = polygon[polygon.size - 1]
+        return InkRect(minOf(x0, x1), minOf(y0, y1), kotlin.math.abs(x1 - x0), kotlin.math.abs(y1 - y0))
     }
 
     private fun isTap(polygon: FloatArray): Boolean {
