@@ -6,7 +6,9 @@ import UIKit
 
 /// Settings › Sync and devices (flow 7, `design/sync.md`). With sync off:
 /// "Sync is off", the ways to sync for a first device, then joining a library
-/// from another device or restoring one with a recovery code. With
+/// from another device or restoring one with a recovery code; for a library
+/// in iCloud Drive or another cloud folder, its devices and how to add one
+/// in place of "Sync is off" (#176). With
 /// sync on (`SyncOnPage`): the status card, the devices with Revoke and Add
 /// a device, and the options.
 struct SyncSettingsView: View {
@@ -15,6 +17,9 @@ struct SyncSettingsView: View {
 
     @State private var devices: [SyncDevice] = []
     @State private var showsAddDevice = false
+    /// A library in a cloud folder (#176): the devices that write to it.
+    @State private var cloudDevices: [CloudFolderDevice] = []
+    @State private var showsCloudAddDevice = false
     @State private var revoking: SyncDevice?
     @State private var confirmsTurnOff = false
     @State private var isWorking = false
@@ -47,14 +52,26 @@ struct SyncSettingsView: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+        .task(id: store.cloudFolderScans) {
+            // When the page appears and after each scan of the folder.
+            await loadCloudDevices()
+        }
         .refreshable {
             store.syncNow()
+            store.checkFolderNow()
             await loadDevices()
         }
         .sheet(isPresented: $showsAddDevice) {
             AddDeviceView()
                 .environment(store)
                 .inkThemed()
+        }
+        .sheet(isPresented: $showsCloudAddDevice) {
+            if let place = cloudPlace {
+                CloudAddDeviceSheet(place: place)
+                    .environment(store)
+                    .inkThemed()
+            }
         }
         .confirmationDialog(
             Text(verbatim: L10n.tr("Revoke \(revoking?.name ?? "")?")),
@@ -83,6 +100,23 @@ struct SyncSettingsView: View {
 
     @ViewBuilder
     private var offSections: some View {
+        if let place = cloudPlace {
+            // #176: a library in iCloud Drive or another cloud folder.
+            CloudDevicesSections(place: place, devices: cloudDevices) { showsCloudAddDevice = true }
+        } else {
+            syncOffSection
+        }
+        // design/sync.md: the ways to sync are on this page, as on Android and HarmonyOS.
+        SyncMethodSections()
+        joinSections
+    }
+
+    /// The folder of a library in cloud folder mode; nil otherwise.
+    private var cloudPlace: CloudDevicesModel.Place? {
+        store.cloudFolderInfo != nil ? CloudDevicesModel.Place.current : nil
+    }
+
+    private var syncOffSection: some View {
         Section {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Label {
@@ -97,8 +131,9 @@ struct SyncSettingsView: View {
             }
             .padding(.vertical, Tokens.Spacing.s2)
         }
-        // design/sync.md: the ways to sync are on this page, as on Android and HarmonyOS.
-        SyncMethodSections()
+    }
+
+    private var joinSections: some View {
         Section {
             NavigationLink {
                 JoinLibraryView()
@@ -124,6 +159,23 @@ struct SyncSettingsView: View {
     }
 
     // MARK: Actions
+
+    /// The devices on the library's cloud folder (#176), this device first.
+    /// Tells the folder this device's name first, in case it changed.
+    private func loadCloudDevices() async {
+        guard let folder = store.backend?.cloudFolder, cloudPlace != nil else {
+            cloudDevices = []
+            return
+        }
+        let name = SyncIdentity.deviceName
+        let platform = SyncIdentity.platform
+        let box = UncheckedSendable(folder)
+        let list = await Task.detached(priority: .utility) {
+            try? box.value.setDeviceInfo(name: name, platform: platform)
+            return (try? box.value.cloudDevices()) ?? []
+        }.value
+        cloudDevices = list
+    }
 
     private func loadDevices() async {
         guard let backend = store.backend, store.syncInfo.isEnabled else {
