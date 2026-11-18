@@ -73,7 +73,7 @@ One drawn piece of an element, with its own color: track, knob, label, edge, fil
 _Avoid_: layer, sub-element
 
 **State**:
-How an element looks at a moment: rest, pressed, selected (or on), disabled, focused.
+How an element looks at a moment: rest, hover, pressed, selected (or on), disabled, focused.
 _Avoid_: mode, variant (a variant is a different element style, such as primary or quiet)
 
 **Finished element**:
@@ -91,3 +91,8 @@ _Avoid_: spec sheet, component page, design system page (for a copy)
 The sign, besides color, that shows an element is selected or on: a check, a bar, an edge, a raised thumb.
 A colored fill alone never shows selection.
 _Avoid_: highlight, selected fill (as the only sign)
+
+**Element token**:
+A named color for one part of one element in one state, such as the switch's off track. It points to a shared
+token, so one element can change without touching the others.
+_Avoid_: component token, local color
