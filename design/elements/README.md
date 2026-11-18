@@ -62,6 +62,21 @@ From "Contrast rules for each part and state" (#237) and "Our own element or the
 | `platforms` | Per platform: `step`, `control`, `colors`, `behaviour`. |
 | `icons`, `sources` | Icons from `design/icons`; the canvas boards, catalog page and guidelines it is built from. |
 
+## The design system artifact
+
+The design system artifact is a view of this folder and `design/tokens`, made again and republished after every
+change (#239): the "Inkstead design system" artifact on the owner's account (artifact id `FrTKkriLUNDQHBCsn91vVb`)
+
+```sh
+python3 tools/elements/design_system.py --out DIR --stamp "$(git rev-parse HEAD)" --index published.json
+```
+
+It writes `DIR/project/` in the Design System format: `tokens.json`, the brand book `README.md`, one
+`components/<Name>/` per element (guidelines and a preview drawn by `tools/elements/draw`) and the cover. `--index`
+takes the published `project/design-system.json`, so its keys are kept; leave it out only for a new artifact.
+Publish every file under `project/` to the url above, `project/design-system.json` last. Edits made on the artifact's
+page are overwritten by the next publish: change the repository instead.
+
 ## Finished
 
 An element counts as finished when:
