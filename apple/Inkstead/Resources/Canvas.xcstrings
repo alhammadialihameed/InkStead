@@ -6042,6 +6042,29 @@
         }
       }
     },
+    "New table" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جدول جديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New table"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe tabel"
+          }
+        }
+      }
+    },
     "Next line" : {
       "extractionState" : "manual",
       "localizations" : {

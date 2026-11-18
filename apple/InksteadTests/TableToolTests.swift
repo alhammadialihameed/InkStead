@@ -106,6 +106,44 @@ final class TableToolTests: XCTestCase {
         XCTAssertEqual(try editing(table.id).map { [$0.row, $0.column] }, [1, 2])
     }
 
+    // MARK: T5 plus buttons
+
+    @MainActor
+    func testThePlusButtonsSitAtTheEdgesAndAddAtTheEnd() throws {
+        let table = try addTable(rows: 2, columns: 3)
+        let key = try XCTUnwrap(try current(table.id).cellKey(row: 0, column: 1))
+        XCTAssertTrue(canvas.pageView.tablePlus.views.isEmpty, "plus buttons without an open cell")
+        model.beginEditing(table, cell: key)
+        XCTAssertEqual(canvas.pageView.tablePlus.views.count, 2, "no plus buttons while a cell is open")
+        // At the right and bottom edges, 4 pt out; 44 pt on screen at every zoom.
+        let layout = try current(table.id)
+        for zoom: CGFloat in [1, 2] {
+            let (column, row) = TablePlusButtons.centres(of: layout, zoom: zoom)
+            XCTAssertEqual(column.x, layout.frame.maxX + 26 / zoom, accuracy: 0.01)
+            XCTAssertEqual(column.y, layout.frame.midY, accuracy: 0.01)
+            XCTAssertEqual(row.y, layout.frame.maxY + 26 / zoom, accuracy: 0.01)
+        }
+        // A row at the end: typing goes on in it, in the same column.
+        editor()?.onTableAction?("insertRowAtEnd")
+        XCTAssertEqual(try current(table.id).rows.count, 3)
+        XCTAssertEqual(try editing(table.id).map { [$0.row, $0.column] }, [2, 1])
+        editor()?.onTableAction?("insertColAtEnd")
+        XCTAssertEqual(try current(table.id).columns.count, 4)
+        XCTAssertEqual(try editing(table.id).map { [$0.row, $0.column] }, [2, 3])
+        canvas.endTextEditing()
+        XCTAssertTrue(canvas.pageView.tablePlus.views.isEmpty, "the plus buttons stayed")
+    }
+
+    func testInARightToLeftTableTheColumnPlusIsOnTheLeft() throws {
+        let object = try XCTUnwrap(InkObject(fields: [
+            "id": "o-1", "type": "table", "layer": "", "z": "a0", "x": 100, "y": 50, "w": 192, "h": 56, "rot": 0, "locked": false,
+            "rows": [["id": "r1", "h": 28], ["id": "r2", "h": 28]], "cols": [["id": "c1", "w": 96], ["id": "c2", "w": 96]],
+            "cells": [String: Any](), "style": ["dir": "rtl"],
+        ]))
+        let (column, _) = TablePlusButtons.centres(of: TableLayout(object), zoom: 1)
+        XCTAssertEqual(column.x, 100 - 26, accuracy: 0.01)
+    }
+
     // MARK: T7 right to left
 
     func testInARightToLeftTableTheFirstColumnIsOnTheRight() throws {

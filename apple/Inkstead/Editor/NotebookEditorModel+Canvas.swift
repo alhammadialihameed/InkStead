@@ -19,6 +19,9 @@ enum CanvasSheet: Identifiable, Hashable {
     /// Photos, for Image in the long press menu: the picture goes where
     /// the finger rested (#194).
     case photosAt(x: Double, y: Double)
+    /// Insert › Table: the grid picker (Table T1); from the long press menu
+    /// the table goes where the finger rested.
+    case newTable, newTableAt(x: Double, y: Double)
 
     var id: String {
         switch self {
@@ -1002,9 +1005,19 @@ extension NotebookEditorModel {
         var op = op
         let index: Int
         var to = 0
+        // The plus buttons at the edges add at the end (Table T5).
+        var atEnd: (row: Int?, column: Int?) = (nil, nil)
         switch op {
         case "insertRow": index = row + 1
         case "insertCol": index = column + 1
+        case "insertRowAtEnd":
+            op = "insertRow"
+            index = layout.rows.count
+            atEnd.row = layout.rows.count
+        case "insertColAtEnd":
+            op = "insertCol"
+            index = layout.columns.count
+            atEnd.column = layout.columns.count
         case "deleteRow": index = row
         // Moving rows (PAG-16 rule 3): the core's moveRow takes the new position.
         case "moveRowUp", "moveRowDown":
@@ -1024,8 +1037,8 @@ extension NotebookEditorModel {
         guard !after.rows.isEmpty, !after.columns.isEmpty else { return }
         var target = (row: row, column: column)
         switch op {
-        case "insertRow": target.row = row + 1
-        case "insertCol": target.column = column + 1
+        case "insertRow": target.row = atEnd.row ?? row + 1
+        case "insertCol": target.column = atEnd.column ?? column + 1
         case "moveRow": target.row = to
         default: break
         }
@@ -1556,7 +1569,7 @@ extension NotebookEditorModel {
         case .lock: setSelectionLocked(true)
         case .unlock: setSelectionLocked(false)
         case .textBox: addTextBox(at: point)
-        case .table: addTable(at: point)
+        case .table: canvasSheet = .newTableAt(x: point.x, y: point.y)
         case .image:
             canvasSheet = .photosAt(x: point.x, y: point.y)
         }

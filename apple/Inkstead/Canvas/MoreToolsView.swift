@@ -47,7 +47,7 @@ struct MoreToolsView: View {
                     }
                     tile(icon: .image, title: CanvasL10n.tr("From Files"), id: "insert.files", symbol: "folder") { model.canvasSheet = .files }
                     tile(icon: .sticker, title: CanvasL10n.tr("Sticker"), id: "insert.sticker") { model.canvasSheet = .stickers }
-                    tile(icon: .table, title: CanvasL10n.tr("Table"), id: "insert.table") { model.addTable() }
+                    tile(icon: .table, title: CanvasL10n.tr("Table"), id: "insert.table") { model.canvasSheet = .newTable }
                     tile(icon: .checkbox, title: CanvasL10n.tr("Checkbox"), id: "insert.checkbox") { model.addCheckbox() }
                     tile(icon: .text, title: MathL10n.tr("Formula"), id: "insert.formula", symbol: "function") { model.canvasSheet = .math(.typed) }
                     tile(icon: .shapes, title: MathL10n.tr("Graph"), id: "insert.graph", symbol: "chart.xyaxis.line") {

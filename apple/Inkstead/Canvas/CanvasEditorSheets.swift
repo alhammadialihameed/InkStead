@@ -76,6 +76,12 @@ struct CanvasEditorSheets: ViewModifier {
                     case .graph(let id, let isNew):
                         GraphSheet(model: model, objectID: id, isNew: isNew)
                             .presentationDetents([.large])
+                    case .newTable:
+                        NewTableSheet(model: model, at: nil)
+                            .presentationDetents([.medium])
+                    case .newTableAt(let x, let y):
+                        NewTableSheet(model: model, at: CGPoint(x: x, y: y))
+                            .presentationDetents([.medium])
                     case .files:
                         EmptyView()
                     }

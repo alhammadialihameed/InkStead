@@ -126,6 +126,10 @@ final class TouchInputUITests: XCTestCase {
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
         table.tap()
+        // The grid picker: 3 by 3 as it comes.
+        let insert = app.buttons["newTable.insert"].firstMatch
+        XCTAssertTrue(insert.waitForExistence(timeout: 5), "no grid picker")
+        insert.tap()
         // The table's top left is at the spot; its cells are 96 by 28 pt.
         let scale = canvas.frame.width / 595.28
         canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale)).tap()

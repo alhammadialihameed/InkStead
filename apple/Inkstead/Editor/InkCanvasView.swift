@@ -1097,6 +1097,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // Text editing.
     private var textEditor: TextBoxEditorView?
+    /// The plus buttons at the edges of the table whose cell is open (Table T5).
+    let tablePlus = TablePlusButtons()
     private(set) var editingID: String?
     private(set) var editingCell: String?
 
@@ -1715,6 +1717,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if !selection.isEmpty { renderSelectionContent() }
         updateSelectionBox()
         textEditor?.contentScaleFactor = max(traitCollection.displayScale, 1) * max(zoom, 1)
+        placeTablePlus()
+    }
+
+    /// The table plus buttons at the open cell's table, at this zoom.
+    private func placeTablePlus() {
+        guard editingCell != nil, let id = editingID, let table = objects[id] else { return }
+        tablePlus.place(TableLayout(table), origin: origin, zoom: zoom)
     }
 
     /// The visible part of a whiteboard and half of it again on every side.
@@ -3582,9 +3591,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             editor.onTableAction = { [weak self] op in
                 self?.delegate?.canvasTableAction(op, id: id, cell: cell)
             }
+            tablePlus.show(in: self, onColumn: { [weak self] in
+                self?.delegate?.canvasTableAction("insertColAtEnd", id: id, cell: cell)
+            }, onRow: { [weak self] in
+                self?.delegate?.canvasTableAction("insertRowAtEnd", id: id, cell: cell)
+            })
         }
         addSubview(editor)
         textEditor = editor
+        placeTablePlus()
         editor.becomeFirstResponder()
     }
 
@@ -3594,6 +3609,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         textEditor = nil
         editingID = nil
         editingCell = nil
+        tablePlus.hide()
         editor.onEnd = nil
         editor.resignFirstResponder()
         editor.removeFromSuperview()
