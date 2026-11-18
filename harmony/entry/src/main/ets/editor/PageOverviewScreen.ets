@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { DeletedPage, PageSummary } from 'libinkstead_ohos.so';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { plural } from '../study/StudyText';
+import { EditorController } from './EditorController';
+import { chosenInOrder } from './EditorFlow2';
+import { DeletedPagesRow } from './PageOverview';
+
+/**
+ * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
+ * every page full screen, the current one ringed, bookmarks with their ribbon. Tap a page to go
+ * there; Select picks several for the bar at the bottom. Deleted pages wait at the end for 30 days.
+ */
+@Component
+export struct PageOverviewScreen {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  controller: EditorController | undefined = undefined;
+  @Prop title: string = '';
+  @Prop pages: PageSummary[] = [];
+  @Prop currentIndex: number = 0;
+  @Prop deletedPages: DeletedPage[] = [];
+  /** Six to a row on a tablet, three on a phone. */
+  @Prop columns: number = 3;
+  @Prop canExport: boolean = false;
+  @State selecting: boolean = false;
+  @State chosen: string[] = [];
+  onOpen: (index: number) => void = () => {
+  };
+  onClose: () => void = () => {
+  };
+  onDuplicate: (pageIds: string[]) => void = () => {
+  };
+  onPaper: (pageIds: string[]) => void = () => {
+  };
+  onBookmark: (pageIds: string[], on: boolean) => void = () => {
+  };
+  onExport: (pageIds: string[]) => void = () => {
+  };
+  onDelete: (pageIds: string[]) => void = () => {
+  };
+  onRestore: (pageId: string) => void = () => {
+  };
+
+  build() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column() {
+        this.header()
+        Grid() {
+          ForEach(this.pages, (p: PageSummary, i: number) => {
+            GridItem() {
+              this.tile(p, i)
+            }
+          }, (p: PageSummary) => `${p.id}-${p.bookmarked}-${p.modifiedMs}`)
+        }
+        .columnsTemplate(this.template())
+        .columnsGap(Spacing.s4)
+        .rowsGap(Spacing.s4)
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s4, bottom: Spacing.s4 })
+        .layoutWeight(1)
+        .cachedCount(4)
+        .id('overviewGrid')
+        if (!this.selecting && this.deletedPages.length > 0) {
+          DeletedPagesRow({
+            controller: this.controller,
+            deletedPages: this.deletedPages,
+            columns: this.columns,
+            onRestore: (id: string) => this.onRestore(id)
+          })
+            .margin({ left: Spacing.s4, right: Spacing.s4, bottom: this.selecting ? 120 : Spacing.s6 })
+        }
+        if (this.selecting) {
+          Blank().height(120)
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(this.c().surfaceSunken)
+
+      if (this.selecting) {
+        Column() {
+          this.bar()
+        }
+        .margin({ bottom: Spacing.s6 })
+        .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 300, curve: Curve.EaseOut }))
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .id('overview')
+  }
+
+  @Builder
+  header() {
+    Row({ space: Spacing.s2 }) {
+      Row() {
+        if (this.selecting) {
+          this.textButton(this.chosen.length === this.pages.length ? $r('app.string.ov_select_none') :
+            $r('app.string.ov_select_all'), 'overviewSelectAll', () => {
+            this.chosen = this.chosen.length === this.pages.length ? [] : this.pages.map((p: PageSummary) => p.id);
+          })
+        }
+      }
+      .constraintSize({ minWidth: 96 })
+
+      Column() {
+        Text(plural(getContext(this), $r('app.plural.pages_count'), this.pages.length))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+        Text(this.selecting ?
+          getContext(this).resourceManager.getStringSync($r('app.string.ov_selected').id, this.chosen.length) : this.title)
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .id('overviewTitle')
+      }
+      .layoutWeight(1)
+      .accessibilityGroup(true)
+
+      Row() {
+        if (!this.selecting) {
+          this.textButton($r('app.string.ov_select'), 'overviewSelect', () => {
+            animateTo({ duration: 300, curve: Curve.EaseOut }, () => {
+              this.selecting = true;
+            });
+          })
+        }
+        this.textButton($r('app.string.done'), 'overviewDone', () => {
+          if (this.selecting) {
+            animateTo({ duration: 250, curve: Curve.EaseIn }, () => {
+              this.selecting = false;
+              this.chosen = [];
+            });
+          } else {
+            this.onClose();
+          }
+        })
+      }
+      .justifyContent(FlexAlign.End)
+      .constraintSize({ minWidth: 96 })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: 64 })
+    .padding({ left: Spacing.s2, right: Spacing.s2, top: Spacing.s6 })
+    .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  textButton(label: Resource, id: string, action: () => void) {
+    Text(label)
+      .fontSize(TypeSize.body)
+      .fontWeight(FontWeights.headline)
+      .fontColor(this.c().accent)
+      .padding({ left: Spacing.s3, right: Spacing.s3 })
+      .constraintSize({ minHeight: Size.hitTarget, minWidth: Size.hitTarget })
+      .textAlign(TextAlign.Center)
+      .onClick(action)
+      .id(id)
+  }
+
+  @Builder
+  tile(p: PageSummary, i: number) {
+    Column({ space: Spacing.s1 }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        if (this.thumbUri(p).length > 0) {
+          Image(this.thumbUri(p))
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.Contain)
+            .backgroundColor(this.c().page)
+            .syncLoad(false)
+        } else {
+          Column().width('100%').height('100%').backgroundColor(this.c().page)
+        }
+        if (p.bookmarked) {
+          Column()
+            .width(12)
+            .height(18)
+            .backgroundColor(this.c().danger)
+            .position({ right: 8, top: 0 })
+            .accessibilityText($r('app.string.bookmarks'))
+        }
+        if (this.selecting) {
+          Stack() {
+            if (this.isChosen(p.id)) {
+              InkIcon({ path: IconPaths.check, color: this.c().onAccent, iconSize: 14 })
+            }
+          }
+          .width(24)
+          .height(24)
+          .borderRadius(12)
+          .backgroundColor(this.isChosen(p.id) ? this.c().accent : this.c().surface)
+          .border({ width: 1.5, color: this.isChosen(p.id) ? this.c().accent : this.c().onSurfaceMuted })
+          .margin(Spacing.s2)
+        }
+      }
+      .width('100%')
+      .aspectRatio(p.width > 0 && p.height > 0 ? p.width / p.height : 0.707)
+      .borderRadius(Radius.s)
+      .clip(true)
+      .border({
+        width: i === this.currentIndex || this.isChosen(p.id) ? 2.5 : 1,
+        color: i === this.currentIndex || this.isChosen(p.id) ? this.c().accent : this.c().outline
+      })
+
+      Text(`${i + 1}`)
+        .fontSize(TypeSize.caption)
+        .fontWeight(i === this.currentIndex ? FontWeights.headline : FontWeights.body)
+        .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
+    }
+    .onClick(() => {
+      if (this.selecting) {
+        this.chosen = this.isChosen(p.id) ? this.chosen.filter((id: string) => id !== p.id) : this.chosen.concat([p.id]);
+      } else {
+        this.onOpen(i);
+      }
+    })
+    .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.canvas_page_number').id, i + 1))
+    .accessibilityChecked(this.selecting && this.isChosen(p.id))
+    .accessibilitySelected(!this.selecting && i === this.currentIndex)
+    .id(`overviewPage-${i}`)
+  }
+
+  /** The bar while selecting (`e2-overview-select`): icon over label, Delete last in the danger color. */
+  @Builder
+  bar() {
+    Row() {
+      this.barAction(IconPaths.copy, $r('app.string.ov_duplicate'), 'overviewDuplicate', false, () => {
+        this.onDuplicate(chosenInOrder(this.pages, this.chosen));
+        this.chosen = [];
+      })
+      this.barAction(IconPaths.pages, $r('app.string.ov_paper'), 'overviewPaper', false, () => {
+        this.onPaper(chosenInOrder(this.pages, this.chosen));
+      })
+      this.barAction(IconPaths.bookmark, this.allMarked() ? $r('app.string.remove_bookmark') : $r('app.string.ov_bookmark'),
+        'overviewBookmark', false, () => {
+          this.onBookmark(chosenInOrder(this.pages, this.chosen), !this.allMarked());
+        })
+      if (this.canExport) {
+        this.barAction(IconPaths.importFile, $r('app.string.ov_export'), 'overviewExport', false, () => {
+          this.onExport(chosenInOrder(this.pages, this.chosen));
+        })
+      }
+      this.barAction(IconPaths.trash, $r('app.string.delete'), 'overviewDelete', true, () => {
+        this.onDelete(chosenInOrder(this.pages, this.chosen));
+        this.chosen = [];
+        this.selecting = false;
+      })
+    }
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .borderRadius(28)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
+    .id('overviewBar')
+  }
+
+  @Builder
+  barAction(icon: string, label: Resource, id: string, danger: boolean, action: () => void) {
+    Column({ space: 2 }) {
+      InkIcon({ path: icon, color: danger ? this.c().danger : this.c().onSurface, iconSize: 20 })
+      Text(label)
+        .fontSize(TypeSize.caption)
+        .fontColor(danger ? this.c().danger : this.c().onSurface)
+        .maxLines(1)
+    }
+    .justifyContent(FlexAlign.Center)
+    .constraintSize({ minWidth: 64, minHeight: 56 })
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .opacity(this.chosen.length > 0 ? 1 : 0.4)
+    .enabled(this.chosen.length > 0)
+    .accessibilityGroup(true)
+    .onClick(action)
+    .id(id)
+  }
+
+  private isChosen(id: string): boolean {
+    return this.chosen.indexOf(id) >= 0;
+  }
+
+  private allMarked(): boolean {
+    const ids = this.chosen;
+    return ids.length > 0 && this.pages.filter((p: PageSummary) => ids.indexOf(p.id) >= 0)
+      .every((p: PageSummary) => p.bookmarked);
+  }
+
+  private template(): string {
+    const parts: string[] = [];
+    for (let i = 0; i < Math.max(1, this.columns); i++) {
+      parts.push('1fr');
+    }
+    return parts.join(' ');
+  }
+
+  private thumbUri(p: PageSummary): string {
+    return this.controller === undefined ? '' : this.controller.thumbnailUri(p.id);
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

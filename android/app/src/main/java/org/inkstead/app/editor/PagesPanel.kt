@@ -86,6 +86,8 @@ class PageActions(
     val extra: (@Composable (index: Int, close: () -> Unit) -> Unit)? = null,
     /** Restore for a page in Deleted pages (PAG-08); null hides Deleted pages. */
     val onRestore: ((String) -> Unit)? = null,
+    /** Opens the page overview, every page full screen (PAG-08, `e2-overview`). */
+    val onOverview: (() -> Unit)? = null,
 )
 
 /** A tab the canvas adds to the panel: Outline after Pages, Layers at the end. */
@@ -111,7 +113,7 @@ fun PagesPanel(
     var asList by rememberSaveable { mutableStateOf(false) }
     val pages = PanelExtra(R.string.tab_pages) {
         Column {
-            PagesHeader(state.pages.size, grouped = groups != null, asList = asList, onToggle = { asList = !asList })
+            PagesHeader(state.pages.size, grouped = groups != null, asList = asList, onToggle = { asList = !asList }, onOverview = actions.onOverview)
             Box(Modifier.weight(1f)) {
                 if (asList) PageList(state, actions, state.pages, headings) else PageGrid(state, actions, groups)
             }
@@ -279,7 +281,7 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
 
 /** "48 pages, grouped by your headings" (or "4 pages") and the grid or list button (flow 2, Pages A1). */
 @Composable
-private fun PagesHeader(count: Int, grouped: Boolean, asList: Boolean, onToggle: () -> Unit) {
+private fun PagesHeader(count: Int, grouped: Boolean, asList: Boolean, onToggle: () -> Unit, onOverview: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -298,6 +300,16 @@ private fun PagesHeader(count: Int, grouped: Boolean, asList: Boolean, onToggle:
                 tint = ink.onSurface,
                 modifier = Modifier.size(20.dp),
             )
+        }
+        if (onOverview != null) {
+            androidx.compose.material3.IconButton(onClick = onOverview, modifier = Modifier.testTag("pagesOverview")) {
+                Icon(
+                    painterResource(R.drawable.ic_expand),
+                    contentDescription = stringResource(R.string.more_page_overview),
+                    tint = ink.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -397,7 +409,7 @@ private fun PageList(state: EditorState, actions: PageActions, pages: List<PageS
 
 /** The bookmark ribbon over a page's top edge (flow 2, Pages A1); bookmarks have one color, red. */
 @Composable
-private fun Ribbon(modifier: Modifier, small: Boolean = false) {
+internal fun Ribbon(modifier: Modifier, small: Boolean = false) {
     val ink = LocalInkColors.current
     val w = if (small) 8.dp else 12.dp
     val h = if (small) 12.dp else 18.dp
@@ -455,7 +467,7 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
 }
 
 @Composable
-private fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolean, onDismiss: () -> Unit, actions: PageActions) {
+internal fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolean, onDismiss: () -> Unit, actions: PageActions) {
     // The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), Delete page last.
     val items = listOf(
         Triple(R.string.duplicate_page, true) { actions.onDuplicate(index) },

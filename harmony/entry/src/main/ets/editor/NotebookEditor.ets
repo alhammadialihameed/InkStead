@@ -81,6 +81,7 @@ import { takeSearchJump } from '../search/SearchModel';
 import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FIND_UP, FindMatch, NotebookFindRules } from '../search/NotebookFind';
 import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
+import { PageOverviewScreen } from './PageOverviewScreen';
 import { ScanView } from '../scan/ScanView';
 import { canScan, ScanNotebookTarget, SavedScan, savedMessage } from '../scan/ScanSave';
 import { PageCanvas } from './PageCanvas';
@@ -303,6 +304,8 @@ export struct NotebookEditor {
   private strokesNow: number = 0;
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
+  /** The page overview, every page full screen (PAG-08, `e2-overview`). */
+  @State overviewShown: boolean = false;
   @State paperSheet: boolean = false;
   @State historySheet: boolean = false;
   @State paperAdding: boolean = true;
@@ -381,6 +384,8 @@ export struct NotebookEditor {
   private silences: TimeSpan[] = [];
 
   private paperPageId: string = '';
+  /** More pages that get the paper of [paperPageId] (the overview's Paper). */
+  private paperMorePageIds: string[] = [];
   private templates: string[] = builtinTemplates();
   private settings: ToolSettings = new ToolSettings();
   private handle: CanvasHandle = new CanvasHandle();
@@ -1562,6 +1567,12 @@ export struct NotebookEditor {
         this.sheet = '';
       }
     }))
+    .bindContentCover($$this.overviewShown, this.overviewCover(), inkCover({
+      modalTransition: ModalTransition.DEFAULT,
+      onDisappear: () => {
+        this.overviewShown = false;
+      }
+    }))
     .bindContentCover($$this.tapeSessionShown, this.tapeSessionCover(), inkCover({
       modalTransition: ModalTransition.DEFAULT,
       onDisappear: () => {
@@ -2562,7 +2573,7 @@ export struct NotebookEditor {
     page.push({ id: 'addPage', label: $r('app.string.add_page'), icon: IconPaths.plus, danger: false, shortcut: '',
       action: () => this.openAddPage() });
     page.push({ id: 'pageOverview', label: $r('app.string.more_page_overview'), icon: IconPaths.grid, danger: false,
-      shortcut: '', action: () => this.togglePages() });
+      shortcut: '', action: () => this.openOverview() });
     page.push({ id: 'changePaper', label: $r('app.string.more_change_paper'), icon: IconPaths.pages, danger: false,
       shortcut: '', action: () => this.openChangePaper(this.currentPageId()) });
     if (this.plannerDate.length > 0) {
@@ -2865,6 +2876,44 @@ export struct NotebookEditor {
       pageLocked: this.pageLocked,
       onPageSetting: (i: number, what: string) => this.pageSetting(i, what),
       deletedPages: this.deletedPages,
+      onRestore: (id: string) => this.controller?.restorePage(id),
+      onOverview: () => this.openOverview()
+    })
+  }
+
+  @Builder
+  overviewCover() {
+    PageOverviewScreen({
+      controller: this.controller,
+      title: this.title,
+      pages: this.pages,
+      currentIndex: this.pageIndex,
+      deletedPages: this.deletedPages,
+      columns: this.usesPanel() ? 6 : 3,
+      canExport: this.canvasTools,
+      onOpen: (i: number) => {
+        this.controller?.openPageAt(i);
+        this.overviewShown = false;
+      },
+      onClose: () => {
+        this.overviewShown = false;
+      },
+      onDuplicate: (ids: string[]) => this.controller?.duplicatePages(ids),
+      onPaper: (ids: string[]) => {
+        this.overviewShown = false;
+        if (ids.length > 0) {
+          this.openChangePaper(ids[0]);
+          this.paperMorePageIds = ids.slice(1);
+        }
+      },
+      onBookmark: (ids: string[], on: boolean) => this.controller?.setBookmarks(ids, on),
+      onExport: (ids: string[]) => this.exportPagesPdf(ids),
+      onDelete: (ids: string[]) => {
+        this.controller?.deletePages(ids);
+        // HDS toasts carry no button: the toast says where the pages went (#274).
+        this.toast(ids.length === 1 ? $r('app.string.page_moved_to_deleted') :
+          getContext(this).resourceManager.getStringSync($r('app.string.ov_pages_moved').id, ids.length));
+      },
       onRestore: (id: string) => this.controller?.restorePage(id)
     })
   }
@@ -4029,13 +4078,26 @@ export struct NotebookEditor {
     }
   }
 
+  /** The overview's Export: the chosen pages as a PDF, with the visible layers and the tape. */
+  private exportPagesPdf(pageIds: string[]): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    const layers = c.canvas.layers.filter((l: LayerInfo) => l.visible && (l.deletedAtMs === undefined || l.deletedAtMs === null)).map((l: LayerInfo) => l.id);
+    this.exportPdfOf(pageIds, layers, true);
+  }
+
   private exportPdf(allPages: boolean, layerIds: string[], tape: boolean): void {
     this.closeSheet();
+    this.exportPdfOf(allPages ? this.pages.map((p: PageSummary) => p.id) : [this.currentPageId()], layerIds, tape);
+  }
+
+  private exportPdfOf(pageIds: string[], layerIds: string[], tape: boolean): void {
     const book = this.canvasBook();
     if (book === undefined) {
       return;
     }
-    const pageIds = allPages ? this.pages.map((p: PageSummary) => p.id) : [this.currentPageId()];
     this.controller?.saveNow();
     savePdf(getContext(this) as common.UIAbilityContext, this.title.length > 0 ? this.title : 'Notebook',
       (path: string) => book.exportPdf(path, pageIds, layerIds, tape)).then((saved: boolean) => {
@@ -4112,6 +4174,12 @@ export struct NotebookEditor {
 
   // Pages
 
+  /** The overview covers the screen; on a phone the Pages sheet goes first. */
+  private openOverview(): void {
+    this.overviewSheet = false;
+    this.overviewShown = true;
+  }
+
   private togglePages(): void {
     if (this.usesPanel()) {
       this.panelOpen = !this.panelOpen;
@@ -4168,7 +4236,11 @@ export struct NotebookEditor {
       this.toast($r('app.string.toast_page_added', c.pageIndex + 1));
     } else if (this.paperPageId.length > 0) {
       c.setPaper(this.paperPageId, paper.template, paper.color);
+      for (const id of this.paperMorePageIds) {
+        c.setPaper(id, paper.template, paper.color);
+      }
     }
+    this.paperMorePageIds = [];
   }
 
   private openNotebookSettings(): void {

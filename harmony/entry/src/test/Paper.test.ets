@@ -5,7 +5,7 @@ import { HandwritingHeading, InkNotebook, InkPoint, PagePaper, PageSummary, Stro
 import { OutlineItem } from '../main/ets/canvas/CanvasApi';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { PagePaint } from '../main/ets/editor/DarkPages';
-import { groupPages } from '../main/ets/editor/EditorFlow2';
+import { chosenInOrder, groupPages } from '../main/ets/editor/EditorFlow2';
 import { EditorController } from '../main/ets/editor/EditorController';
 import {
   arkColor,
@@ -180,6 +180,25 @@ export default function paperTest() {
       expect(controller.pages[1].id).assertEqual(middle);
       expect(controller.pages[controller.pageIndex].id).assertEqual(middle);
       expect(controller.deletedPages.length).assertEqual(0);
+    });
+
+    // #278, PAG-08: the overview's Duplicate, Bookmark and Delete act on the chosen pages.
+    it('overviewActsOnTheChosenPages', 0, () => {
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      expect(controller.open(library.createNotebook('Lab').id)).assertTrue();
+      controller.addPageWith(1, paper('grid', 'A4', 'portrait', 'cream'), true);
+      controller.addPageWith(2, paper('dotted', 'A4', 'portrait', 'cream'), true);
+      const ids = controller.pages.map((p: PageSummary) => p.id);
+      expect(chosenInOrder(controller.pages, [ids[2], ids[0]]).join()).assertEqual([ids[0], ids[2]].join());
+      controller.duplicatePages([ids[0], ids[1]]);
+      expect(controller.pages.length).assertEqual(5);
+      controller.setBookmarks([ids[0], ids[2]], true);
+      expect(controller.pages.filter((p: PageSummary) => p.bookmarked).length).assertEqual(2);
+      const copies = [controller.pages[1].id, controller.pages[3].id];
+      controller.deletePages(copies);
+      expect(controller.pages.map((p: PageSummary) => p.id).join()).assertEqual(ids.join());
+      expect(controller.deletedPages.length).assertEqual(2);
     });
 
     it('restoringTheLastPageDropsItsEmptyStandIn', 0, () => {

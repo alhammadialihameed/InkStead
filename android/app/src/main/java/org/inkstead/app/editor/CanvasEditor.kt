@@ -665,10 +665,16 @@ private fun exportName(canvas: CanvasController): String =
  * Share in the title bar (flow 2, Writing): every page with its visible layers and tape as a PDF,
  * straight to the share sheet. False when the export failed.
  */
-fun shareNotebookPdf(context: android.content.Context, canvas: CanvasController, layers: List<org.inkstead.app.ink.LayerInfo>): Boolean {
+fun shareNotebookPdf(
+    context: android.content.Context,
+    canvas: CanvasController,
+    layers: List<org.inkstead.app.ink.LayerInfo>,
+    /** The pages to export (the overview's Export); all pages when null. */
+    only: List<String>? = null,
+): Boolean {
     val dir = File(context.cacheDir, "export").apply { mkdirs() }
     val dest = File(dir, "${exportName(canvas)}.pdf")
-    val pages = canvas.editor.state.pages.map { it.id }
+    val pages = only ?: canvas.editor.state.pages.map { it.id }
     val visible = layers.filter { !it.isDeleted && it.visible }.map { it.id }
     if (!canvas.exportPdf(dest.absolutePath, pages, visible, true)) return false
     return shareFile(context, dest, "application/pdf")

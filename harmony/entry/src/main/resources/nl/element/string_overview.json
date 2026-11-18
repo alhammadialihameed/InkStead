@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "ov_select",
+      "value": "Selecteer"
+    },
+    {
+      "name": "ov_select_all",
+      "value": "Alles selecteren"
+    },
+    {
+      "name": "ov_select_none",
+      "value": "Niets selecteren"
+    },
+    {
+      "name": "ov_duplicate",
+      "value": "Dupliceren"
+    },
+    {
+      "name": "ov_bookmark",
+      "value": "Bladwijzer"
+    },
+    {
+      "name": "ov_paper",
+      "value": "Papier"
+    },
+    {
+      "name": "ov_export",
+      "value": "Exporteren"
+    },
+    {
+      "name": "ov_selected",
+      "value": "%d geselecteerd"
+    },
+    {
+      "name": "ov_pages_moved",
+      "value": "%d pagina's verplaatst naar Verwijderde pagina's"
+    }
+  ]
+}

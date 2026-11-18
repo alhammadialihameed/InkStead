@@ -29,6 +29,12 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
   page overview (`e2-overview`) that opens the deleted pages, each with its days left and Restore
   (`e2-deleted-pages`); a restored page goes back in its old place (#274).
 - **T7 On phones** the page menu is a bottom sheet (`e2-phone-page-menu`), dismissed by a swipe down or Back.
+- **T8 Page overview** (`e2-overview`, `e2-overview-select`, `e2-phone-overview`). More › Page overview, or the
+  overview button in the Pages panel, shows every page full screen: about six to a row on a tablet, three on a phone,
+  the current page ringed, bookmarks with their ribbon. Tap a page to go there; hold one for its page menu. Select picks
+  several pages for a bar at the bottom: Duplicate, Paper, Bookmark, Export (with the canvas) and Delete, last and in
+  the danger color, with Undo (HarmonyOS: a toast without a button, as T6). Deleted pages waits at the end. Rotate and
+  Move to another notebook, also in the design, wait for the core (#278 follow-up).
 
 ## Platform guidelines
 

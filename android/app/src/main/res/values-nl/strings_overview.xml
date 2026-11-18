@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ov_select">Selecteer</string>
+    <string name="ov_select_all">Alles selecteren</string>
+    <string name="ov_select_none">Niets selecteren</string>
+    <string name="ov_duplicate">Dupliceren</string>
+    <string name="ov_bookmark">Bladwijzer</string>
+    <string name="ov_export">Exporteren</string>
+    <string name="ov_selected">%1$d geselecteerd</string>
+    <string name="ov_pages_deleted">%1$d pagina\'s verwijderd</string>
+</resources>

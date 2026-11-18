@@ -671,6 +671,41 @@ class EditorController(
         onMessage(EditorMessage.PageDeleted)
     }
 
+    /** Moves several pages to Deleted pages (the overview's Delete); the caller offers Undo. */
+    fun deletePages(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val current = state.currentPage.id
+        for (id in ids.reversed()) {
+            openPages[id]?.let { runCatching { it.save() } }
+            notebook.deletePage(id)
+            openPages.remove(id)
+            canvasPages.remove(id)
+        }
+        val keep = if (current in ids) state.pages.firstOrNull { it.id !in ids }?.id else current
+        refreshPages(selectId = keep)
+    }
+
+    /** Puts several deleted pages back in their places. */
+    fun restorePages(ids: List<String>) {
+        for (id in ids) notebook.restorePage(id)
+        refreshPages(selectId = ids.firstOrNull())
+    }
+
+    /** Copies several pages, each right after itself (the overview's Duplicate). */
+    fun duplicatePages(ids: List<String>) {
+        for (id in ids.reversed()) {
+            openPages[id]?.let { runCatching { it.save() } }
+            notebook.duplicatePage(id)
+        }
+        refreshPages(selectId = state.currentPage.id)
+    }
+
+    /** Bookmarks several pages, or removes their bookmarks (the overview's Bookmark). */
+    fun setBookmarks(ids: List<String>, on: Boolean) {
+        for (p in state.pages) if (p.id in ids && p.bookmarked != on) notebook.setBookmark(p.id, on)
+        refreshPages(selectId = state.currentPage.id)
+    }
+
     /** Puts a deleted page back in its old place and opens it (PAG-08). */
     fun restorePage(id: String) {
         val back = notebook.restorePage(id)
