@@ -248,8 +248,17 @@ impl AnnDoc {
                 doc.get_or_insert_text("free_text"),
             ));
         })?;
-        let Some((meta, annotations, bookmarks, outline, reader, form, excerpts, sections, free_text)) =
-            roots
+        let Some((
+            meta,
+            annotations,
+            bookmarks,
+            outline,
+            reader,
+            form,
+            excerpts,
+            sections,
+            free_text,
+        )) = roots
         else {
             unreachable!("roots are created by DocState::load");
         };

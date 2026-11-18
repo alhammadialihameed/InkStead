@@ -563,7 +563,9 @@ impl InkDocument {
 
     #[napi]
     pub fn remove_own_outline_entry(&self, id: String) -> Result<()> {
-        self.inner.remove_own_outline_entry(&id).map_err(to_js_error)
+        self.inner
+            .remove_own_outline_entry(&id)
+            .map_err(to_js_error)
     }
 
     /// "Insert page after": a page of your own after PDF page `page`, with a

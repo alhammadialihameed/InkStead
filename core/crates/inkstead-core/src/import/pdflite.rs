@@ -370,9 +370,10 @@ fn parse_number(word: &[u8]) -> Option<Obj> {
     }
     let s = std::str::from_utf8(word).ok()?;
     if !s.contains('.')
-        && let Ok(i) = s.parse::<i64>() {
-            return Some(Obj::Int(i));
-        }
+        && let Ok(i) = s.parse::<i64>()
+    {
+        return Some(Obj::Int(i));
+    }
     // Writers sometimes leave "-.5", "5." or a double minus ("--5").
     let cleaned = s.trim_start_matches('+');
     let cleaned = if cleaned.starts_with("--") {

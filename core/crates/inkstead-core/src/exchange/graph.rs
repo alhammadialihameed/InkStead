@@ -1034,10 +1034,9 @@ pub(super) fn ink_lines(text: &str) -> Vec<Line> {
                             }
                         }
                         "transparency" => transparency = value.parse().unwrap_or(0.0),
-                        "tip"
-                            if value.eq_ignore_ascii_case("rectangle") => {
-                                b.highlighter = true;
-                            }
+                        "tip" if value.eq_ignore_ascii_case("rectangle") => {
+                            b.highlighter = true;
+                        }
                         _ => {}
                     }
                 }

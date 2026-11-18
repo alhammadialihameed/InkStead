@@ -613,9 +613,10 @@ impl Run<'_, '_> {
                 "W" | "W*" => clip = true,
                 "S" | "s" | "f" | "F" | "f*" | "B" | "B*" | "b" | "b*" | "n" => {
                     if (op == "s" || op.starts_with('b'))
-                        && let Some(s) = path.last_mut() {
-                            s.closed = true;
-                        }
+                        && let Some(s) = path.last_mut()
+                    {
+                        s.closed = true;
+                    }
                     let subs = std::mem::take(&mut path);
                     let range = (path_start, lx.pos);
                     let was_clip = std::mem::replace(&mut clip, false);

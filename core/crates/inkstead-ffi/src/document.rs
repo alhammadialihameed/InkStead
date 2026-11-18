@@ -551,7 +551,11 @@ impl InkDocument {
     /// built-in paper (`blank`, `lined`, `dotted`, `grid`). Returns its ink
     /// page id.
     pub fn insert_page_after(&self, page: u32, paper: String) -> Result<String, InksteadError> {
-        Ok(self.inner.insert_page_after(page, &paper)?.as_str().to_owned())
+        Ok(self
+            .inner
+            .insert_page_after(page, &paper)?
+            .as_str()
+            .to_owned())
     }
 
     /// PDF pages and inserted pages in reading order.
@@ -568,15 +572,17 @@ impl InkDocument {
 
     /// The ink of a page made by `insert_page_after`, to write on it.
     pub fn open_inserted_page(&self, ink_page: String) -> Result<Arc<InkPage>, InksteadError> {
-        let id = core::PageId::parse(&ink_page)
-            .map_err(|e| InksteadError::InvalidArgument { detail: e.to_string() })?;
+        let id = core::PageId::parse(&ink_page).map_err(|e| InksteadError::InvalidArgument {
+            detail: e.to_string(),
+        })?;
         let (book, id) = self.inner.inserted_ink_page(&id)?;
         InkPage::for_document(id, book)
     }
 
     pub fn delete_inserted_page(&self, ink_page: String) -> Result<(), InksteadError> {
-        let id = core::PageId::parse(&ink_page)
-            .map_err(|e| InksteadError::InvalidArgument { detail: e.to_string() })?;
+        let id = core::PageId::parse(&ink_page).map_err(|e| InksteadError::InvalidArgument {
+            detail: e.to_string(),
+        })?;
         Ok(self.inner.delete_inserted_page(&id)?)
     }
 

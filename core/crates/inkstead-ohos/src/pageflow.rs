@@ -33,10 +33,12 @@ pub struct PageFlowRest {
 
 /// The gap between pages by default, in pt.
 #[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 pub fn page_flow_gap() -> f64 {
     cf::PAGE_GAP_PT
 }
 
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 fn pairs(sizes: &[PageFlowSlot]) -> Vec<(f64, f64)> {
     sizes.iter().map(|s| (s.width, s.height)).collect()
 }
@@ -49,6 +51,7 @@ pub struct PageFlowLayout {
 
 /// Below each other; only `width` and `height` of the sizes are read.
 #[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 pub fn new_page_flow(sizes: Vec<PageFlowSlot>, gap: f64) -> PageFlowLayout {
     PageFlowLayout {
         inner: cf::PageFlow::new(&pairs(&sizes), gap),
@@ -57,6 +60,7 @@ pub fn new_page_flow(sizes: Vec<PageFlowSlot>, gap: f64) -> PageFlowLayout {
 
 /// Side by side in reading order (`rtl`: right to left).
 #[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 pub fn new_page_flow_row(sizes: Vec<PageFlowSlot>, gap: f64, rtl: bool) -> PageFlowLayout {
     PageFlowLayout {
         inner: cf::PageFlow::row(&pairs(&sizes), gap, rtl),

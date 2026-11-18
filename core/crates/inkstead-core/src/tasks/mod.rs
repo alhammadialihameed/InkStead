@@ -758,7 +758,10 @@ impl Library {
             ("reminder", clean(&f.reminder)),
         ] {
             // A merge patch: null takes a cleared field off.
-            map.insert(k.to_owned(), v.map_or(serde_json::Value::Null, serde_json::Value::String));
+            map.insert(
+                k.to_owned(),
+                v.map_or(serde_json::Value::Null, serde_json::Value::String),
+            );
         }
         map.insert(
             "priority".to_owned(),

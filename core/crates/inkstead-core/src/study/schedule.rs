@@ -641,7 +641,10 @@ mod tests {
         let st = s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0);
         assert!(st.starred && st.phase == Phase::New);
         evs.push(event("c", T0 + 3, 0, EventKind::Unstar));
-        assert!(!s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0).starred);
+        assert!(
+            !s.replay("c", &evs.iter().collect::<Vec<_>>(), None, T0)
+                .starred
+        );
         assert_eq!(EventKind::parse("star"), Some(EventKind::Star));
         assert_eq!(EventKind::Unstar.as_str(), "unstar");
     }

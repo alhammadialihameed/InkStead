@@ -90,6 +90,7 @@ fn tap_action(a: ct::TapAction) -> String {
 /// Touches with at least this contact radius (pt) are a palm, for a palm
 /// size `small`, `medium` or `large`.
 #[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 pub fn palm_radius_pt(size: String) -> f64 {
     match size.as_str() {
         "small" => ct::PalmSize::Small,
@@ -106,6 +107,7 @@ pub struct TouchModel {
 }
 
 #[napi]
+#[cfg_attr(test, allow(dead_code))] // N-API registers it; test builds leave that out.
 pub fn new_touch_model() -> TouchModel {
     TouchModel {
         inner: Arc::new(Mutex::new(ct::TouchModel::new())),
