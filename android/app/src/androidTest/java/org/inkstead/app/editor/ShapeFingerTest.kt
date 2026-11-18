@@ -7,6 +7,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -54,11 +55,13 @@ class ShapeFingerTest {
     }
 
     private fun pickRectangle() {
-        compose.onNodeWithTag("tool-Shapes").performClick()
+        // Shapes is in the tray on a phone and in the title bar's insert group on a tablet (e2-write).
+        val button = if (compose.onAllNodesWithTag("tool-Shapes").fetchSemanticsNodes().isNotEmpty()) "tool-Shapes" else "insertShapes"
+        compose.onNodeWithTag(button).performClick()
         compose.onNodeWithTag("shapePanel").assertExists()
         compose.onNodeWithContentDescription("Rectangle").performClick()
         // Tapping the tool again closes the panel, so the page is free for the pen and the finger.
-        compose.onNodeWithTag("tool-Shapes").performClick()
+        compose.onNodeWithTag(button).performClick()
         compose.onNodeWithTag("shapePanel").assertDoesNotExist()
         compose.runOnUiThread { assertEquals(EditorTool.Shapes, controller.state.tool) }
     }

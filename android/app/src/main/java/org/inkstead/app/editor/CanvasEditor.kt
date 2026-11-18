@@ -594,7 +594,15 @@ fun InsertGroup(screen: CanvasScreenState?, tool: EditorTool, mic: (@Composable 
             val editor = screen.canvas.editor
             val pickers = rememberCanvasPickers(screen) {}
             InsertButton(R.drawable.ic_text, R.string.cv_tool_text, on = tool == EditorTool.Text, tag = "insertText") { editor.selectTool(EditorTool.Text) }
-            InsertButton(R.drawable.ic_shapes, R.string.cv_tool_shapes, on = tool == EditorTool.Shapes, tag = "insertShapes") { editor.selectTool(EditorTool.Shapes) }
+            InsertButton(R.drawable.ic_shapes, R.string.cv_tool_shapes, on = tool == EditorTool.Shapes, tag = "insertShapes") {
+                // As the tray's Shapes did: the shape panel opens with the tool, and a second tap closes it.
+                if (tool == EditorTool.Shapes) {
+                    screen.shapePanel = !screen.shapePanel
+                } else {
+                    editor.selectTool(EditorTool.Shapes)
+                    screen.shapePanel = true
+                }
+            }
             InsertButton(R.drawable.ic_image, R.string.cv_insert_photos, tag = "insertImage") { pickers.photos() }
         }
         mic?.invoke()
