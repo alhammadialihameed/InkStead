@@ -142,6 +142,18 @@ export function snapStraight(x0: number, y0: number, x1: number, y1: number): nu
 }
 
 /**
+ * A stroke once a held finger turned on the straight line at sample from; the finger may land
+ * mid-stroke (PEN-31 T4). The samples up to from stay as drawn, then the straight tail runs to the
+ * last sample: the core's straighten_from. Before the first or at the last sample nothing changes.
+ */
+export function straightenFrom(pts: InkPoint[], from: number, stepPt: number): InkPoint[] {
+  if (from < 0 || from >= pts.length - 1) {
+    return pts;
+  }
+  return pts.slice(0, from + 1).concat(straightTail(pts[from], pts[pts.length - 1], stepPt));
+}
+
+/**
  * The straight part of a stroke once a held finger turned on the straight line at sample start, with
  * the pen now at last (PEN-31): from the core, snapped to 15 degree steps, a sample every stepPt
  * (0: only the end), pressure and tilt from last, times from start to last.
