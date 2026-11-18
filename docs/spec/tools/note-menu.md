@@ -19,7 +19,8 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
   (`e2-moretools`).
 - **T3 Every item does what it says**, on iPad and iPhone, Android tablet and phone.
 - **T4 Readable and easy to hit.** Every row is inside the window, readable at every text size, and meets each
-  platform's touch target.
+  platform's touch target. On iPhone the More sheet opens at full height only: iOS 26 draws a sheet at the medium
+  detent at about 96 %, so 44 pt rows would measure 42 pt on screen (#284).
 - **T5 Unavailable items are dimmed, not hidden**, unless they never apply to this kind of note.
 - **T6 Destructive last, with Undo.** Delete page sits last, in the destructive style. It asks nothing: the page goes
   to Deleted pages for 30 days (PAG-08) and a toast above the tool tray offers Undo for 4 seconds (`e2-toast`,

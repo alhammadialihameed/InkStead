@@ -70,7 +70,8 @@ final class PhoneUITests: XCTestCase {
         for id in ["editor.find", "editor.bookmark", "editor.addPage", "editor.overview", "editor.changePaper", "editor.more.info"] {
             let row = app.buttons[id].firstMatch
             XCTAssertTrue(row.exists, "\(id) is not in More")
-            XCTAssertGreaterThanOrEqual(row.frame.height, 44, "\(id) is \(row.frame.height) pt high")
+            // 0.01 pt for the screen's rounding (43.99999999999997 on iOS 26).
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
         }
         XCTAssertFalse(app.buttons["editor.focus"].exists, "Focus mode needs the iPad")
         let delete = app.buttons["editor.deletePage"].firstMatch
