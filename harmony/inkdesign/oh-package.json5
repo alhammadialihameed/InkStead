@@ -1,0 +1,9 @@
+{
+  "name": "inkdesign",
+  "version": "0.1.0",
+  "description": "The design system's code library (#240): one Ink… element per element page in design/elements.",
+  "main": "Index.ets",
+  "author": "",
+  "license": "GPL-3.0-or-later",
+  "dependencies": {}
+}

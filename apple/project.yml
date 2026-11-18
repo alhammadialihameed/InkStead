@@ -46,6 +46,9 @@ packages:
   Readium:
     url: https://github.com/readium/swift-toolkit.git
     exactVersion: 3.11.0
+  # The design system's code library (#240): one Ink… element per element page in design/elements.
+  InkDesign:
+    path: InkDesign
 
 targets:
   Inkstead:
@@ -58,6 +61,7 @@ targets:
         product: ReadiumStreamer
       - package: Readium
         product: ReadiumNavigator
+      - package: InkDesign
       # M6: the widgets and the Control Center control (ORG-14).
       - target: InksteadWidgets
     sources:

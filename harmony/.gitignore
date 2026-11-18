@@ -21,5 +21,12 @@
 # Local test runs (hvigor test)
 /entry/.test/
 
+# The design system's library (HAR): built files and hvigor's generated BuildProfile
+/inkdesign/build/
+/inkdesign/oh_modules/
+/inkdesign/.preview/
+/inkdesign/.test/
+/inkdesign/BuildProfile.ets
+
 # Copied by scripts/copy-render-assets.sh (render service and pinned KaTeX/Mermaid)
 /entry/src/main/resources/rawfile/render/
