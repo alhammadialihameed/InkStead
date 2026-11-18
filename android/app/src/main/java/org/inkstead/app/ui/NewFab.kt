@@ -47,6 +47,14 @@ import org.inkstead.app.design.inkSlideOut
 /** True inside the phone frame, where New is a FAB (P3 A) instead of a toolbar button. */
 val LocalNewAsFab = staticCompositionLocalOf { false }
 
+/**
+ * The phone frame's navigation bar gives way to Select's action bar (#313, design
+ * `f1_select_phone`: the actions sit where the tab bar was). Set by the screen that selects.
+ */
+object PhoneBars {
+    var selecting by mutableStateOf(false)
+}
+
 /** Room under a list on a screen with the FAB, so its last row can scroll above it. */
 val FabClearance = 88.dp
 
