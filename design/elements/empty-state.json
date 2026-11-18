@@ -1,0 +1,92 @@
+{
+  "id": "empty-state",
+  "name": "Empty state",
+  "group": 3,
+  "order": 6,
+  "purpose": "What a screen or a list shows when there is nothing in it yet: a small dot-grid drawing, one title, one line that says what shows up here or what to do, and at most two actions. It never blames and never says “Oops”. For a failure, use a Banner; for a wait, Progress.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Drawing": "A dot-grid page in template-line with one stroke in accent. Decoration; the e-ink theme leaves it out.",
+    "Title": "What is empty, in a few words. Literata for the big empty states (the library), the sans in lists and panels.",
+    "Line": "One sentence: what shows up here, or the way on.",
+    "Primary action": "The main way on (New notebook): a filled capsule in accent.",
+    "Second action": "A quiet text button (Import, Go to the library).",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused action."
+  },
+  "tokens": {
+    "empty-state-dots": "template-line",
+    "empty-state-stroke": "accent",
+    "empty-state-title": "on-surface",
+    "empty-state-text": "on-surface-muted",
+    "empty-state-primary-fill": "accent",
+    "empty-state-primary-label": "on-accent",
+    "empty-state-quiet-label": "accent",
+    "empty-state-disabled-fill": "surface-sunken",
+    "empty-state-disabled-label": "on-surface-disabled",
+    "empty-state-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Two actions (library)", "kind": "rest"},
+    {"key": "one", "label": "One action (Recent)", "kind": "rest"},
+    {"key": "none", "label": "No action (search)", "kind": "rest"},
+    {"key": "hover", "label": "Hover on New notebook", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on New notebook", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on New notebook", "kind": "focused"},
+    {"key": "disabled", "label": "Actions disabled (read-only library)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Drawing", "token": "empty-state-dots", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Drawing", "token": "empty-state-stroke", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Title", "token": "empty-state-title", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Line", "token": "empty-state-text", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Primary action", "token": "empty-state-primary-fill", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Primary action", "token": "empty-state-primary-label", "against": "empty-state-primary-fill", "kind": "text"},
+    {"state": "rest", "part": "Second action", "token": "empty-state-quiet-label", "against": "surfaces", "kind": "text"},
+    {"state": "one", "part": "Title", "token": "empty-state-title", "against": "surfaces", "kind": "text"},
+    {"state": "one", "part": "Line", "token": "empty-state-text", "against": "surfaces", "kind": "text"},
+    {"state": "one", "part": "Second action", "token": "empty-state-quiet-label", "against": "surfaces", "kind": "text"},
+    {"state": "none", "part": "Title", "token": "empty-state-title", "against": "surfaces", "kind": "text"},
+    {"state": "none", "part": "Line", "token": "empty-state-text", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Primary action", "token": "empty-state-primary-fill", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Primary action", "token": "empty-state-primary-label", "against": "empty-state-primary-fill", "kind": "text"},
+    {"state": "pressed", "part": "Primary action", "token": "empty-state-primary-fill", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Primary action", "token": "empty-state-primary-label", "against": "empty-state-primary-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "empty-state-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Primary action", "token": "empty-state-primary-label", "against": "empty-state-primary-fill", "kind": "text"},
+    {"state": "disabled", "part": "Primary action", "token": "empty-state-disabled-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "disabled", "part": "Primary action", "token": "empty-state-disabled-label", "against": "empty-state-disabled-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Second action", "token": "empty-state-disabled-label", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Title", "token": "empty-state-title", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Line", "token": "empty-state-text", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Two actions", "use": "A new library or folder: New notebook and Import. The title in Literata."},
+    {"name": "One action", "use": "Recent, Pinned, Tags, a deck with no cards: what shows up here and one way on."},
+    {"name": "No action", "use": "Search with no results, an empty filter: what was looked for and what to try. Small title in the sans."},
+    {"name": "In a read-only library", "use": "New notebook and Import are disabled, and the Banner above says why."}
+  ],
+  "rtl": "The empty state stays centred; in Arabic the lines read from the right and the actions swap sides (the primary action at the right). The drawing is not mirrored.",
+  "large_text": "The title and the line grow and wrap, centred; the actions stack, the primary one on top, each as wide as its label. The drawing keeps its size and moves up as the screen scrolls.",
+  "motion": "The empty state fades in (duration-medium); the stroke in the drawing draws itself once (duration-long). Pressing a button scales it to 0.97 on iPad and iPhone (the platform's ripple or press effect elsewhere). Haptic: none. Reduced motion: it fades in and the stroke is there at once. E-ink: no drawing, at once.",
+  "reader": [
+    {"platform": "apple", "says": "“No notebooks yet, heading.” “Make a notebook, or bring your notes over from another app.” Then “New notebook, button”, “Import, button”. The drawing is hidden. Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“No notebooks yet, heading.” Then the line, “New notebook, button”, “Import, button”. Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“No notebooks yet, heading.” Then the line, “New notebook, button”, “Import, button”. Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "native", "control": "ContentUnavailableView with our drawing as the label's icon, our title and description Text, and the actions as Buttons with InkButtonStyle", "colors": "Title foregroundStyle on-surface (Literata for the library), description on-surface-muted, drawing template-line and accent, New notebook accent fill with on-accent, Import accent, disabled surface-sunken and on-surface-disabled, focus focus-ring.", "behaviour": "Native: the centred layout, the heading trait, Dynamic Type, the place in a List or a NavigationStack. The drawing is hidden from VoiceOver."},
+    {"platform": "android", "step": "none", "control": "Our own composable (Material 3 has no empty-state component): a centred Column with the drawing, Text and a Button and TextButton", "colors": "Canvas drawing in template-line and accent, Text on-surface and on-surface-muted, ButtonDefaults.buttonColors(containerColor = accent, contentColor = on-accent, disabledContainerColor = surface-sunken, disabledContentColor = on-surface-disabled), TextButton contentColor accent.", "behaviour": "The title marked as a heading, the drawing invisibleToUser, 48 dp targets, the buttons' ripple."},
+    {"platform": "harmony", "step": "none", "control": "Our own component (ArkUI has no empty-state component): a centred Column with the drawing, Text and Buttons", "colors": "Drawing in template-line and accent, Text fontColor on-surface and on-surface-muted, Button backgroundColor accent with fontColor on-accent, text Button fontColor accent, disabled through stateStyles with surface-sunken and on-surface-disabled.", "behaviour": "The title as a heading (accessibilityLevel), the drawing hidden from ScreenReader, the buttons' press effect. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Recent, empty and Read-only library (flow 1); empty states in every flow.",
+    "Finished element pages (the catalog): Empty state.",
+    "design/app-frame.md (Literata for large empty-state headlines).",
+    "Element list for 1.0 (#234): dot-grid drawing, title, line, up to two actions.",
+    "Apple HIG and ContentUnavailableView; Material 3 empty states; HarmonyOS Design blank pages."
+  ]
+}

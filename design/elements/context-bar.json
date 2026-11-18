@@ -1,0 +1,87 @@
+{
+  "id": "context-bar",
+  "name": "Context bar",
+  "group": 3,
+  "order": 7,
+  "purpose": "A slim bar under the title that says the note or notebook is in a special mode, or has one thing to offer, with at most three short actions. It stays until the mode ends or you act. One element with seven variants: focus mode, practice not saved, quick mode, recognize this scan, reminder at the task, read-only, quick note while locked. For a message about the whole library, use a Banner; for one that goes by itself, a Toast.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The bar's fill. Decoration: the edge sets the bar apart.",
+    "Bar edge": "A 1.5 pt edge in accent, so the bar reads at 3:1 on the editor and on the title bar.",
+    "Icon": "Says which mode at a glance: clock, cards, lasso, text, bell or lock. Always with words.",
+    "Words": "What is going on, in one short line: “Focus on · 18 min left”.",
+    "Action": "A text button: Leave focus, Not now, Later, Tasks, Stop.",
+    "Main action": "The one filled button when there is a clear next step: Recognize, Done, Unlock.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused action."
+  },
+  "tokens": {
+    "context-bar-fill": "accent-container",
+    "context-bar-edge": "accent",
+    "context-bar-icon": "on-accent-container",
+    "context-bar-words": "on-accent-container",
+    "context-bar-action": "accent",
+    "context-bar-main-fill": "accent",
+    "context-bar-main-text": "on-accent",
+    "context-bar-main-fill-disabled": "surface-raised",
+    "context-bar-action-disabled": "on-surface-disabled",
+    "context-bar-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Recognize", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Recognize", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Recognize", "kind": "focused"},
+    {"key": "disabled", "label": "Recognize disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "context-bar-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Bar edge", "token": "context-bar-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Icon", "token": "context-bar-icon", "against": "context-bar-fill", "kind": "text"},
+    {"state": "rest", "part": "Words", "token": "context-bar-words", "against": "context-bar-fill", "kind": "text"},
+    {"state": "rest", "part": "Action", "token": "context-bar-action", "against": "context-bar-fill", "kind": "text"},
+    {"state": "rest", "part": "Main action", "token": "context-bar-main-fill", "against": "context-bar-fill", "kind": "part"},
+    {"state": "rest", "part": "Main action", "token": "context-bar-main-text", "against": "context-bar-main-fill", "kind": "text"},
+    {"state": "hover", "part": "Main action", "token": "context-bar-main-fill", "against": "context-bar-fill", "kind": "part"},
+    {"state": "hover", "part": "Main action", "token": "context-bar-main-text", "against": "context-bar-main-fill", "kind": "text"},
+    {"state": "pressed", "part": "Main action", "token": "context-bar-main-fill", "against": "context-bar-fill", "kind": "part"},
+    {"state": "pressed", "part": "Main action", "token": "context-bar-main-text", "against": "context-bar-main-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "context-bar-focus", "against": "context-bar-fill", "kind": "focus"},
+    {"state": "focused", "part": "Main action", "token": "context-bar-main-text", "against": "context-bar-main-fill", "kind": "text"},
+    {"state": "disabled", "part": "Main action", "token": "context-bar-main-fill-disabled", "against": "context-bar-fill", "kind": "decoration"},
+    {"state": "disabled", "part": "Main action", "token": "context-bar-action-disabled", "against": "context-bar-main-fill-disabled", "kind": "disabled"},
+    {"state": "disabled", "part": "Action", "token": "context-bar-action", "against": "context-bar-fill", "kind": "text"},
+    {"state": "disabled", "part": "Words", "token": "context-bar-words", "against": "context-bar-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Focus mode", "use": "Clock, “Focus on · 18 min left”, Leave focus. The sidebar, other tabs and notifications stay hidden until the block ends (flow 6)."},
+    {"name": "Practice, not saved", "use": "Cards icon, “Practice: ratings are not saved”. No action; rating the last card goes back to Study (flow 6)."},
+    {"name": "Quick mode", "use": "Lasso, what the next lasso is and how many cards were made, Stop. The count rolls (flow 6)."},
+    {"name": "Recognize this scan", "use": "Text icon, “This looks like a scan. Recognize text?”, Not now and Recognize. Offered once, when the setting is Ask (flow 10)."},
+    {"name": "Reminder at the task", "use": "Bell, when it rang and which line, Later, Tasks and Done. Later opens the same menu as on the Reminder card (flow 9)."},
+    {"name": "Read-only", "use": "Lock, “Read only” and why. No action; the editing tools are dimmed (flow 1)."},
+    {"name": "Quick note while locked", "use": "Lock, “Locked: nothing else shows”, Unlock. The note lands in Inbox (flow 8)."}
+  ],
+  "rtl": "The bar mirrors: the icon and the words start at the right in Arabic and the actions sit at the left, the main action outermost. The icons are not mirrored.",
+  "large_text": "The words wrap to two or three lines and the actions drop under them, at the trailing end. The bar grows down; it never covers the page. The icon stays on the first line.",
+  "motion": "The bar slides down from under the title bar over duration-short (200 ms, ease-out) and goes back up the same way when the mode ends; the page moves with it. Quick mode's count rolls. Haptic: none of ours. Reduced motion: the bar crossfades in duration-short. E-ink: it appears and goes at once.",
+  "reader": [
+    {"platform": "apple", "says": "Read first after the title: “This looks like a scan. Recognize text?” Then “Not now, button”, “Recognize, button”. When it appears it is announced once; disabled adds “dimmed”."},
+    {"platform": "android", "says": "A live region (polite): “This looks like a scan. Recognize text?” Then “Not now, button”, “Recognize, button”. Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“This looks like a scan. Recognize text?” Then “Not now, button”, “Recognize, button”. Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkContextBar: our own SwiftUI view under the navigation bar (safeAreaInset(edge: .top)), with SwiftUI Buttons inside", "colors": "Fill accent-container with a 1.5 pt edge in accent, icon and words on-accent-container, text buttons accent, the main button a capsule in accent with on-accent text, disabled surface-raised with on-surface-disabled. Solid on iOS 26 too: no Liquid Glass, so the words keep their contrast over the page.", "behaviour": "The buttons stay native (press look, pointer hover, keyboard focus). VoiceOver posts an announcement when the bar appears. Dynamic Type grows the bar; Reduce Motion crossfades."},
+    {"platform": "android", "step": "none", "control": "Our own composable under the TopAppBar (Material 3 has no banner), a Surface with TextButton and Button inside", "colors": "Surface color accent-container with BorderStroke(1.5 dp, accent), contentColor on-accent-container; TextButton contentColor accent; Button containerColor accent, contentColor on-accent, disabledContainerColor surface-raised, disabledContentColor on-surface-disabled.", "behaviour": "Native buttons with ripple and 48 dp targets; the bar is a polite live region so TalkBack reads it when it appears."},
+    {"platform": "harmony", "step": "none", "control": "Our own Row under the title bar (HdsNavigation), with ArkUI Buttons inside", "colors": "backgroundColor accent-container, border({ width: 1.5, color: accent }), Text fontColor on-accent-container; text Buttons (ButtonType.Normal, no fill) fontColor accent; the main Button backgroundColor accent, fontColor on-accent, stateStyles.disabled surface-raised with on-surface-disabled.", "behaviour": "Native buttons with the press effect; accessibilityText on the row, and the bar is announced when it appears (to be checked on a device)."}
+  ],
+  "icons": ["lock", "text", "lasso"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Focus mode (flow 6), Review: practice, not saved (flow 6), Quick mode (flow 6), This looks like a scan (flow 10), Opened at the task (flow 9), Read-only library (flow 1), Quick note while locked (flow 8).",
+    "Finished element pages (the catalog): Focus bar (accent-container with an accent edge, End).",
+    "Element list for 1.0 (#234): one element, seven variants.",
+    "Apple HIG Toolbars and Navigation bars; Material 3 Top app bar (no banner component); HarmonyOS Design Title bar."
+  ]
+}
