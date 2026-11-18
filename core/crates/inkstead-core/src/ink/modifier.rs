@@ -272,6 +272,30 @@ pub fn snap_straight(start: P, end: P) -> P {
     (start.0 + snap(c) * len, start.1 + snap(s) * len)
 }
 
+/// A pen stroke once the straight-line behavior started at sample `from`
+/// (the held finger landed mid-stroke, T4 in
+/// `docs/spec/tools/held-finger.md`): the samples up to `from` as drawn,
+/// then one straight line from there to where the pen is, snapped to 15°
+/// steps, ending with the last sample's pressure, tilt and time. With
+/// `from` at or past the last sample nothing changes.
+pub fn straighten_from(points: &[super::InkPoint], from: usize) -> Vec<super::InkPoint> {
+    let (Some(last), Some(start)) = (points.last(), points.get(from)) else {
+        return points.to_vec();
+    };
+    if from + 1 >= points.len() {
+        return points.to_vec();
+    }
+    let (x, y) = snap_straight((start.x_pt(), start.y_pt()), (last.x_pt(), last.y_pt()));
+    let moved = super::InkPoint::new(x, y, 0);
+    let mut out = points[..=from].to_vec();
+    out.push(super::InkPoint {
+        x: moved.x,
+        y: moved.y,
+        ..*last
+    });
+    out
+}
+
 /// What the app does with a finger touch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FingerVerdict {
@@ -548,5 +572,68 @@ mod tests {
             assert_ne!(t.finger_up(k), FingerVerdict::Gesture);
         }
         assert!(started >= 98);
+    }
+
+    #[test]
+    fn a_finger_landing_mid_stroke_switches_from_that_sample() {
+        // T4: the held finger may land while the pen draws. The touch model
+        // makes it the held finger at once, and the stroke turns straight
+        // from the sample where it landed; what was drawn before stays.
+        use crate::ink::InkPoint;
+        use crate::touch::{Meaning, Phase, Pointer, Touch, TouchModel};
+        let mut model = TouchModel::new();
+        let mut samples: Vec<InkPoint> = Vec::new();
+        let mut from = None;
+        for i in 0..40u32 {
+            let t = f64::from(i) * 8.0;
+            // A wavy line; the finger lands after 20 samples.
+            let (x, y) = (
+                100.0 + f64::from(i) * 3.0,
+                100.0 + (f64::from(i) * 0.4).sin() * 4.0,
+            );
+            let phase = if i == 0 { Phase::Down } else { Phase::Move };
+            let pen = Touch {
+                id: 1,
+                pointer: Pointer::Pen,
+                phase,
+                at: (x, y),
+                radius: None,
+                t_ms: t,
+                on_object: false,
+            };
+            assert_eq!(model.touch(pen), Meaning::DrawingStroke);
+            samples.push(InkPoint::new(x, y, i * 8).with_pressure(0.4));
+            if i == 20 {
+                let finger = Touch {
+                    id: 2,
+                    pointer: Pointer::Finger,
+                    phase: Phase::Down,
+                    at: (500.0, 700.0),
+                    radius: Some(12.0),
+                    t_ms: t + 1.0,
+                    on_object: false,
+                };
+                assert_eq!(model.touch(finger), Meaning::HeldFinger);
+                from = Some(samples.len() - 1);
+            }
+        }
+        let from = from.unwrap();
+        let line = straighten_from(&samples, from);
+        assert_eq!(line[..=from], samples[..=from]);
+        assert_eq!(line.len(), from + 2);
+        let (a, b) = (line[from], line[from + 1]);
+        // Straight from that sample, snapped to a 15° step (here level),
+        // ending with the pen's last pressure and time.
+        assert_eq!(a.y, b.y);
+        assert_eq!((b.t, b.pressure), (samples[39].t, samples[39].pressure));
+        let length = (b.x_pt() - a.x_pt()).hypot(b.y_pt() - a.y_pt());
+        let wanted = (samples[39].x_pt() - a.x_pt()).hypot(samples[39].y_pt() - a.y_pt());
+        assert!((length - wanted).abs() < 0.02);
+        // The last sample, or past it: nothing to straighten.
+        assert_eq!(straighten_from(&samples, 39), samples);
+        assert_eq!(straighten_from(&samples, 99), samples);
+        // A fill takes the whole stroke instead.
+        assert!(Behavior::Fill.applies_to_whole_stroke());
+        assert!(!Behavior::StraightLine.applies_to_whole_stroke());
     }
 }
