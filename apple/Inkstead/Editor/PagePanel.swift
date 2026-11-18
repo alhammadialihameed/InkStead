@@ -11,6 +11,8 @@ struct PagePanel: View {
     @Bindable var model: NotebookEditorModel
     let onAddPage: () -> Void
     let onChangePaper: (String) -> Void
+    /// Opens the page overview, every page full screen (PAG-08, `e2-overview`).
+    var onOverview: (() -> Void)?
 
     @State private var tab: PanelTab = .pages
     @State private var showsDeleted = false
@@ -132,12 +134,24 @@ struct PagePanel: View {
                 Image(systemName: asList ? "square.grid.2x2" : "list.bullet")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .frame(width: 36, height: 32)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(asList ? Text("Show as grid") : Text("Show as list"))
             .accessibilityIdentifier("pages.layout")
+            if let onOverview {
+                Button(action: onOverview) {
+                    Image(systemName: "rectangle.expand.vertical")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Page overview"))
+                .accessibilityIdentifier("pages.overview")
+            }
         }
         .padding(.horizontal, Tokens.Spacing.s3 + 2)
         .padding(.bottom, Tokens.Spacing.s2)

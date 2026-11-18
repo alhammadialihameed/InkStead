@@ -72,8 +72,8 @@ struct TemplatePickerSheet: View {
             case .add:
                 // New pages get the notebook's paper, or the page before (PAG-04).
                 paper = model.newPagePaper(at: position)
-            case .change(let id):
-                paper = model.paper(of: id)
+            case .change(let ids):
+                paper = model.paper(of: ids.first ?? "")
             case .defaults:
                 paper = model.pageDefaults ?? model.newPagePaper(at: .afterCurrent)
             }
@@ -154,8 +154,8 @@ struct TemplatePickerSheet: View {
 
     /// "Lined, cream, A4 portrait": the paper the page will have.
     private var summary: String {
-        guard case .change(let id) = sheet else { return paper.summary }
-        let current = model.paper(of: id)
+        guard case .change(let ids) = sheet else { return paper.summary }
+        let current = model.paper(of: ids.first ?? "")
         var shown = paper
         shown.size = current.size
         shown.orientation = current.orientation
@@ -341,7 +341,9 @@ struct TemplatePickerSheet: View {
             Button {
                 switch sheet {
                 case .add: model.addPage(paper: paper, position: position, useForNewPages: useForNewPages)
-                case .change(let id): model.setPaper(template: paper.template, color: paper.color, for: id)
+                case .change(let ids):
+                    // The overview changes the paper of several pages at once.
+                    for id in ids { model.setPaper(template: paper.template, color: paper.color, for: id) }
                 case .defaults: model.setPageDefaults(paper)
                 }
                 dismiss()
