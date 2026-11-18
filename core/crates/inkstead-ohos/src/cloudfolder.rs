@@ -57,6 +57,29 @@ impl From<core::CloudFolderStatus> for CloudFolderStatus {
     }
 }
 
+/// A device that writes to this library's cloud folder (#176).
+/// `lastWriteMs` is 0 when it never wrote; `name` is empty until it said.
+#[napi(object)]
+pub struct CloudDevice {
+    pub id: String,
+    pub name: String,
+    pub platform: String,
+    pub last_write_ms: f64,
+    pub this_device: bool,
+}
+
+impl From<core::CloudDevice> for CloudDevice {
+    fn from(d: core::CloudDevice) -> Self {
+        CloudDevice {
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            last_write_ms: d.last_write_ms as f64,
+            this_device: d.this_device,
+        }
+    }
+}
+
 #[napi]
 impl InkLibrary {
     #[napi]
@@ -74,5 +97,22 @@ impl InkLibrary {
     #[napi]
     pub fn cloud_folder_status(&self) -> CloudFolderStatus {
         self.inner.cloud_folder_status().into()
+    }
+
+    /// Tells the other devices on the cloud folder who this device is.
+    #[napi]
+    pub fn set_cloud_device_info(&self, name: String, platform: String) -> Result<()> {
+        self.inner
+            .set_cloud_device_info(&name, &platform)
+            .map_err(to_js_error)
+    }
+
+    /// The devices that write to this library, this device first.
+    #[napi]
+    pub fn cloud_folder_devices(&self) -> Result<Vec<CloudDevice>> {
+        self.inner
+            .cloud_folder_devices()
+            .map(|d| d.into_iter().map(Into::into).collect())
+            .map_err(to_js_error)
     }
 }

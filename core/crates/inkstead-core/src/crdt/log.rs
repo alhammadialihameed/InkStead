@@ -357,6 +357,11 @@ impl CrdtLog {
         &self.device
     }
 
+    /// The `.inkstead/crdt/` folder that holds every device's folder.
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Installs the hooks; only the first call counts.
     pub fn set_hooks(&self, hooks: Arc<dyn LogHooks>) {
         let _ = self.hooks.set(hooks);

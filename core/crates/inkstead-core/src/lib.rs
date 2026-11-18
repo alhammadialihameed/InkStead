@@ -97,7 +97,7 @@ pub use backup::{
     restore_webdav_backup_with_password, set_webdav_chunk_for_test, webdav_check,
 };
 pub use book::{BookFile, Direction, Layer, PageEntry};
-pub use cloudfolder::{CloudFolderStatus, conflict_copy_name};
+pub use cloudfolder::{CloudDevice, CloudFolderStatus, conflict_copy_name};
 pub use doc::note::Note;
 pub use doc::notebook::{DELETED_PAGE_DAYS, DeletedPage, Notebook, PageSummary};
 pub use doc::page::Page;

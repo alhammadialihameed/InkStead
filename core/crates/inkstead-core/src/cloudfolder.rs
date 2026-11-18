@@ -21,7 +21,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use crate::crdt::log::RecordKind;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::library::Library;
 use crate::util::now_ms;
 
@@ -187,7 +187,102 @@ impl CloudFolder {
     }
 }
 
+/// The file in a device's log folder that says which device it is, so
+/// the others can list it by name (#176).
+pub const DEVICE_FILE: &str = "device.json";
+
+/// A device that writes to this library's cloud folder (iCloud Drive and
+/// the other providers): Settings › Sync and devices lists them (#176).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CloudDevice {
+    /// The device id (its log folder's name).
+    pub id: String,
+    /// The name the device gave itself; empty until it has written it.
+    pub name: String,
+    /// `ipados`, `ios`, `android`, `harmonyos`; empty when unknown.
+    pub platform: String,
+    /// When it last wrote to the library (its newest log file), Unix ms.
+    pub last_write_ms: i64,
+    pub this_device: bool,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct DeviceFile {
+    name: String,
+    platform: String,
+}
+
 impl Library {
+    /// Tells the other devices on this cloud folder who this device is:
+    /// writes `device.json` (name and platform) into its own log folder.
+    /// The app calls it when the library opens and when the name changes;
+    /// an unchanged file is not written again.
+    pub fn set_cloud_device_info(&self, name: &str, platform: &str) -> Result<()> {
+        let dir = self.log().root().join(self.device_id().as_str());
+        let path = dir.join(DEVICE_FILE);
+        let doc = DeviceFile {
+            name: name.trim().to_owned(),
+            platform: platform.trim().to_owned(),
+        };
+        let bytes = serde_json::to_vec(&doc).unwrap_or_default();
+        if std::fs::read(&path).is_ok_and(|old| old == bytes) {
+            return Ok(());
+        }
+        std::fs::create_dir_all(&dir).map_err(|e| Error::Io {
+            path: dir.clone(),
+            source: e,
+        })?;
+        crate::util::write_atomic(&path, &bytes)
+    }
+
+    /// The devices that write to this library: one per log folder in
+    /// `.inkstead/crdt/`, with the name it gave itself and when it last
+    /// wrote, most recent first, this device first of all. In a cloud
+    /// folder these are the devices the provider syncs it to.
+    pub fn cloud_folder_devices(&self) -> Result<Vec<CloudDevice>> {
+        let root = self.log().root().to_owned();
+        let me = self.device_id().as_str().to_owned();
+        let mut out = Vec::new();
+        let Ok(entries) = std::fs::read_dir(&root) else {
+            return Ok(out);
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(id) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
+                continue;
+            };
+            if !path.is_dir() || id.starts_with('.') {
+                continue;
+            }
+            let info: Option<DeviceFile> = std::fs::read(path.join(DEVICE_FILE))
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok());
+            let last_write_ms = std::fs::read_dir(&path)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter(|e| e.file_name() != DEVICE_FILE)
+                .filter_map(|e| e.metadata().ok())
+                .map(|m| crate::util::mtime_ms(&m))
+                .max()
+                .unwrap_or(0);
+            out.push(CloudDevice {
+                this_device: id == me,
+                name: info.as_ref().map(|i| i.name.clone()).unwrap_or_default(),
+                platform: info.map(|i| i.platform).unwrap_or_default(),
+                id,
+                last_write_ms,
+            });
+        }
+        out.sort_by(|a, b| {
+            b.this_device
+                .cmp(&a.this_device)
+                .then(b.last_write_ms.cmp(&a.last_write_ms))
+                .then(a.id.cmp(&b.id))
+        });
+        Ok(out)
+    }
+
     /// True when the library was opened in cloud folder mode.
     pub fn is_cloud_folder(&self) -> bool {
         self.cloud().is_some()
@@ -290,8 +385,8 @@ mod tests {
         // 2026-10-31 14:05:09 UTC
         let at = 1_793_455_509_000;
         assert_eq!(
-            conflict_copy_name("Notes/Diagram.png", "Ali's iPad", at),
-            "Notes/Diagram (conflict Ali's iPad 2026-10-31 1405).png"
+            conflict_copy_name("Notes/Diagram.png", "My iPad", at),
+            "Notes/Diagram (conflict My iPad 2026-10-31 1405).png"
         );
         assert_eq!(
             conflict_copy_name("Secret.md.age", "", at),
@@ -321,5 +416,59 @@ mod tests {
         assert!(!cf.settled("add:a", 1, 1, false));
         assert!(!cf.settled("add:a", 1, 1, false));
         assert_eq!(cf.status().waiting, vec!["a".to_owned()]);
+    }
+
+    #[test]
+    fn every_device_on_the_folder_is_listed_with_its_name_and_last_write() {
+        // #176: Sync and devices lists the devices that use this library
+        // through iCloud Drive (or another cloud folder).
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        lib.create_notebook("Biology").unwrap();
+        lib.set_cloud_device_info("My iPad", "ipados").unwrap();
+        // Another device's folder, as iCloud brings it.
+        let other = lib.log().root().join("d-01OTHERDEVICE");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("seg-000001.log"), b"x").unwrap();
+        std::fs::write(
+            other.join(DEVICE_FILE),
+            br#"{"name":"My iPhone","platform":"ios"}"#,
+        )
+        .unwrap();
+        // One that never said who it is.
+        std::fs::create_dir_all(lib.log().root().join("d-01SILENT")).unwrap();
+
+        let devices = lib.cloud_folder_devices().unwrap();
+        assert_eq!(devices.len(), 3, "{devices:?}");
+        assert!(devices[0].this_device);
+        assert_eq!(
+            (devices[0].name.as_str(), devices[0].platform.as_str()),
+            ("My iPad", "ipados")
+        );
+        assert!(
+            devices[0].last_write_ms > 0,
+            "this device wrote the notebook"
+        );
+        let phone = devices.iter().find(|d| d.id == "d-01OTHERDEVICE").unwrap();
+        assert_eq!(
+            (phone.name.as_str(), phone.platform.as_str()),
+            ("My iPhone", "ios")
+        );
+        assert!(!phone.this_device && phone.last_write_ms > 0);
+        let silent = devices.iter().find(|d| d.id == "d-01SILENT").unwrap();
+        assert_eq!((silent.name.as_str(), silent.last_write_ms), ("", 0));
+
+        // The same name again leaves the file alone.
+        let file = lib
+            .log()
+            .root()
+            .join(lib.device_id().as_str())
+            .join(DEVICE_FILE);
+        let before = std::fs::metadata(&file).unwrap().modified().unwrap();
+        lib.set_cloud_device_info("My iPad ", "ipados").unwrap();
+        assert_eq!(
+            std::fs::metadata(&file).unwrap().modified().unwrap(),
+            before
+        );
     }
 }
