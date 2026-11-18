@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The phone's Notes home (#255, Android design aHome). -->
+<resources>
+    <string name="home_search">Search notes</string>
+    <string name="home_synced">Synced</string>
+    <string name="home_continue">Continue</string>
+    <string name="home_continue_open">Continue in %1$s</string>
+    <string name="home_new_note">Note</string>
+    <string name="home_new_recording">Recording</string>
+    <string name="home_new_scan">Scan document</string>
+    <string name="home_new_more">More</string>
+    <string name="home_new_close">Close the New menu</string>
+</resources>

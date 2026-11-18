@@ -22,6 +22,7 @@ class NavigationTest {
             Place.Study,
             Place.Tasks,
             Place.Trash,
+            Place.Home,
         )
         places.forEach { assertEquals(it, Place.decode(it.encode())) }
         assertEquals(Place.AllNotes, Place.decode(null))

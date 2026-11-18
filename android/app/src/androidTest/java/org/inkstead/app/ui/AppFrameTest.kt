@@ -253,7 +253,9 @@ class AppFrameTest {
         listOf("Today", "Notes", "Study", "Tasks", "Voice").forEach {
             compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
         }
-        compose.onNodeWithTag("library").assertIsDisplayed()
+        // The Notes tab opens on its home (#255), with no drawer (decision P8 A).
+        compose.onNodeWithTag("notesHome").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("openDrawer").fetchSemanticsNodes().isEmpty())
     }
 
     /** Phone layouts (M9): the editors' title bars leave the title room at phone width. */
