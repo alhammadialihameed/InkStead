@@ -22,9 +22,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The dry layer's pictures of the pens (docs/spec/tools/pen.md T3): what [SceneRenderer] draws for
- * a ballpoint and a fountain stroke is the outline the core gives, filled, and the two pens look
- * different. Strokes come from the core's stub through the editor, as on the page.
+ * The dry layer's pictures of the pens. Pen T3 (docs/spec/tools/pen.md): what [SceneRenderer]
+ * draws for a ballpoint and a fountain stroke is the outline the core gives, filled, and the two
+ * pens look different. Pencil T2: a tilted pencil is wider. Strokes come from the core's stub
+ * through the editor, as on the page.
  */
 @RunWith(AndroidJUnit4::class)
 class InkImageTest {
@@ -115,6 +116,21 @@ class InkImageTest {
         // Each pen has its own character: the same line looks different.
         val sameLine = draw(c, EditorTool.Fountain, wave(70f))
         assertFalse("the fountain pen has the ballpoint's shape", inked(dry(listOf(ballpoint))).contentEquals(inked(dry(listOf(sameLine)))))
+    }
+
+    /**
+     * Pencil T2 (docs/spec/tools/pencil.md): tilted under 30° the pencil shades with the side of
+     * its tip, so the dry layer shows a wider line than for the pencil held upright.
+     */
+    @Test
+    fun aTiltedPencilIsDrawnWiderThanAnUprightOne() {
+        val c = controller()
+        val upright = draw(c, EditorTool.Pencil, wave(70f, altitude = Math.toRadians(80.0).toFloat()))
+        val tilted = draw(c, EditorTool.Pencil, wave(130f, altitude = Math.toRadians(10.0).toFloat()))
+        val a = inked(dry(listOf(upright))).count { it }
+        val b = inked(dry(listOf(tilted))).count { it }
+        assertTrue("the tilted pencil covers $b px, the upright one $a px", b > 2 * a)
+        assertTrue("the upright pencil drew nothing", a > 50)
     }
 
     companion object {

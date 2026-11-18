@@ -26,8 +26,8 @@ file adds what is the pencil's own.
 
 ## Owner's feedback (#251)
 
-- **#175 Tool icons on iPhone are wrong** (open): the iPhone tool fan shows a line glyph for the pencil instead of
-  the drawn pencil of the design. See [pen.md](pen.md) T8.
+- **#175 Tool icons on iPhone are wrong** (closed by #307): the iPhone tool fan of `f12-fan-phone` shows the
+  pencil's glyph in a round button. See [pen.md](pen.md) T8.
 
 No pencil-specific feedback beyond that.
 
@@ -36,6 +36,6 @@ No pencil-specific feedback beyond that.
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
 | T1 width and opacity | `pressure_changes_width_per_pen`, `light_is_above_default_and_firm_below` | | | |
-| T2 tilt | `tilted_pencil_is_wider` | | | Apple and Android: a synthetic tilted stroke is drawn wider than an upright one (renderer test on the dry layer) |
+| T2 tilt | `tilted_pencil_is_wider` | `PencilToolTests.testATiltedPencilIsDrawnWiderThanAnUprightOne`, `testTheTiltFactorFollowsTheCore` | `InkImageTest.aTiltedPencilIsDrawnWiderThanAnUprightOne`, `PencilTiltTest.theTiltWidensThePencilAsTheCoreDoes`, `aTiltedPencilStrokeIsWiderThanAnUprightOne` | a tilted Pencil and Android pen on a device |
 | T3 same grain | `same_outline_on_every_platform`, `same_points_give_the_same_outline`, `ink::grain` (`the_grain_seed_comes_from_the_stroke_id`, `the_grain_sits_on_the_paper`, `shaders_can_check_themselves_against_these_values`); PDF export: `the_pdf_grain_is_the_cores_grain`, `the_pdf_grain_follows_the_outline`, `pencil_strokes_carry_their_grain_into_the_pdf` | `PencilGrainTests` | `PencilGrainTest` | the iPad and Android renderers draw the grain on the wet and dry pencil, after the Phase 1 Pencil test (HarmonyOS: `PencilGrain` in the canvas) |
-| T4 hover width | | | | with pen.md T6 |
+| T4 hover width | | `PencilToolTests.testTheHoverCircleShowsTheTiltedWidth` | `PencilTiltTest.theHoverTipShowsTheTiltedWidth` | hovering with tilt needs a Pencil or pen on a device |

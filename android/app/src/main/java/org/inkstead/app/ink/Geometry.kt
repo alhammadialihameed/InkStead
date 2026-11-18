@@ -126,7 +126,7 @@ object Geometry {
         val factor = when (style.tool) {
             PenTool.Ballpoint -> 0.85f + 0.3f * pressure
             PenTool.Fountain -> 0.4f + 1.2f * pressure
-            PenTool.Pencil -> 0.7f + 0.4f * pressure
+            PenTool.Pencil -> (0.7f + 0.4f * pressure) * PencilTilt.widthFactor(p.altitude)
             PenTool.Highlighter, PenTool.Tape -> 1f
             PenTool.Calligraphy -> 0.5f + 0.6f * pressure
             PenTool.SoftPaint -> 0.8f + 0.4f * pressure
@@ -152,4 +152,21 @@ object Geometry {
             if (i % 2 == 0) cx + r * cos(a) else cy + r * sin(a)
         }
     }
+}
+
+/**
+ * How much wider the pencil draws when tilted (Pencil T2): the core's rule (`radius` in
+ * core/crates/inkstead-core/src/ink/geometry.rs). Under 30° altitude the line widens, up to 4× with
+ * the pen flat, so the side of the tip shades. An unknown altitude (a pen without tilt) is upright.
+ */
+object PencilTilt {
+    fun widthFactor(altitudeRad: Float): Float {
+        if (altitudeRad.isNaN() || altitudeRad < 0f) return 1f
+        val degrees = Math.toDegrees(altitudeRad.toDouble()).toFloat()
+        return if (degrees < 30f) 1f + 3f * (30f - degrees) / 30f else 1f
+    }
+
+    /** The width the hover tip shows for [tool] held at [altitudeRad] (Pencil T4). */
+    fun hoverWidth(tool: PenTool?, widthPt: Float, altitudeRad: Float): Float =
+        if (tool == PenTool.Pencil) widthPt * widthFactor(altitudeRad) else widthPt
 }

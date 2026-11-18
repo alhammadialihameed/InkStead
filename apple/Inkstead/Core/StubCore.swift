@@ -58,7 +58,7 @@ enum StubGeometry {
         switch style.tool {
         case .ballpoint: factor = 0.85 + 0.3 * p
         case .fountain: factor = 0.4 + 1.2 * p
-        case .pencil: factor = 0.7 + 0.4 * p
+        case .pencil: factor = (0.7 + 0.4 * p) * HoverPreview.pencilTiltFactor(altitude: CGFloat(sample.altitude))
         case .highlighter, .tape: factor = 1
         case .calligraphy: factor = 0.5 + 0.8 * p
         case .softpaint: factor = 0.9 + 0.2 * p
