@@ -35,6 +35,10 @@
     {
       "name": "ov_pages_moved",
       "value": "%d pages moved to Deleted pages"
+    },
+    {
+      "name": "more_side_by_side",
+      "value": "Open side by side"
     }
   ]
 }

@@ -234,6 +234,27 @@ final class DrawingUITests: XCTestCase {
         XCTAssertFalse(speed.waitForExistence(timeout: 2), "Close did not end the replay")
     }
 
+    /// #278, `e2-more`: More › Open side by side (iPad) opens the chooser for what goes beside the notebook.
+    @MainActor
+    func testOpenSideBySideFromMore() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("side by side needs the iPad") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 10))
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        let row = app.buttons["editor.sideBySide"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no Open side by side in More")
+        XCTAssertGreaterThan(row.frame.minY, app.buttons["editor.focus"].firstMatch.frame.minY - 1, "not after Focus mode")
+        row.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5)
+                      || app.textFields.firstMatch.waitForExistence(timeout: 1), "the chooser did not open")
+    }
+
     /// PAG-08: a deleted page waits under Deleted pages at the end of the
     /// Pages panel, and Restore puts it back in its place (#274).
     @MainActor

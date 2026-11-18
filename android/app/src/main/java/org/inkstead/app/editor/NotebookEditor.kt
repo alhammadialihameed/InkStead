@@ -707,6 +707,7 @@ fun NotebookEditorScreen(
                     }
                 },
                 onReadMode = cv?.let { screen -> { screen.canvas.setReadMode(true) } },
+                onOpenSideBySide = LocalOpenBeside.current?.let { open -> { open(controller.notebookPath) } },
                 onReplay = {
                     val strokes = controller.scene.strokes()
                     if (strokes.isEmpty()) show(context.getString(R.string.replay_nothing))
@@ -1460,6 +1461,7 @@ private fun TitleBar(
     /** Read mode, in a notebook with the canvas. */
     onReadMode: (() -> Unit)? = null,
     onReplay: (() -> Unit)? = null,
+    onOpenSideBySide: (() -> Unit)? = null,
     /** The recording capsule (M5, A3), before undo. */
     recordCapsule: (@Composable () -> Unit)? = null,
     /** The microphone button (M5), after redo. */
@@ -1593,6 +1595,10 @@ private fun TitleBar(
                         MoreItem(R.drawable.ic_focus, stringResource(R.string.focus_mode), "editorFocus", close) {
                             org.inkstead.app.study.FocusMode.request(true)
                         }
+                    }
+                    // After Focus mode, as `e2-more` has it: choose what opens beside this notebook.
+                    onOpenSideBySide?.let { beside ->
+                        add { MoreItem(R.drawable.ic_kb_columns, stringResource(R.string.more_side_by_side), "openSideBySide", close, onClick = beside) }
                     }
                     fingerDrawing?.let { (on, toggle) ->
                         add { MoreItem(R.drawable.ic_hand, stringResource(R.string.settings_draw_finger), "moreFingerDrawing", close, switch = on, onClick = toggle) }

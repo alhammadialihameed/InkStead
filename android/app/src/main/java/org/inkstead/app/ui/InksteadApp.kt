@@ -331,6 +331,8 @@ private fun AppFrameBody(
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     val collab = org.inkstead.app.collab.LocalCollab.current
     var showSwitcher by remember { mutableStateOf(false) }
+    // More › Open side by side (flow 2 `e2-narrow`): the switcher picks what opens beside this path.
+    var besideFrom by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
     val search = rememberSearchState()
     val place = Place.decode(placeCode)
@@ -744,10 +746,16 @@ private fun AppFrameBody(
         if (showSwitcher) {
             QuickSwitcher(
                 repository = repository,
-                onDismiss = { showSwitcher = false },
+                onDismiss = {
+                    showSwitcher = false
+                    besideFrom = null
+                },
                 onOpen = {
                     showSwitcher = false
-                    open(it)
+                    val from = besideFrom
+                    besideFrom = null
+                    val doc = if (from != null && !it.encrypted) besideDoc(it) else null
+                    if (from != null && doc != null) workspace.openBeside(from, doc) else open(it)
                 },
                 onCreate = { name ->
                     showSwitcher = false
@@ -880,7 +888,15 @@ private fun AppFrameBody(
                         close = { if (other != null) workspace.close(other) },
                     )
                 }
-                androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.reader.LocalReaderSplit provides split) {
+                val wide = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+                val openBeside: ((String) -> Unit)? = if (wide && workspace.workspace.split == null) { from ->
+                    besideFrom = from
+                    showSwitcher = true
+                } else null
+                androidx.compose.runtime.CompositionLocalProvider(
+                    org.inkstead.app.reader.LocalReaderSplit provides split,
+                    org.inkstead.app.editor.LocalOpenBeside provides openBeside,
+                ) {
                     DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
                         workspace.shown = false
                         go(Place.Tag(tag))
@@ -1132,6 +1148,14 @@ private fun DocScreen(
             is OpenDoc.Knowledge -> org.inkstead.app.knowledge.KnowledgeDocHost(repository, doc, onClose = onClose, onOpenPath = openPath)
         }
     }
+}
+
+/** What opens beside a notebook from More › Open side by side: a notebook, note or document. */
+private fun besideDoc(item: LibraryItem): OpenDoc? = when (item.kind) {
+    ItemKind.Notebook -> item.notebookId?.let { OpenDoc.Notebook(it, item.path) }
+    ItemKind.Note -> OpenDoc.Note(item.path)
+    ItemKind.File -> if (DocFiles.isDocument(item.path)) OpenDoc.Document(item.path) else null
+    ItemKind.Folder -> null
 }
 
 /**

@@ -2630,6 +2630,9 @@ export struct NotebookEditor {
       // Focus mode and Draw with finger need the tablet (e2-phone-more).
       work.push({ id: 'editorFocus', label: $r('app.string.focus_mode'), icon: IconPaths.expand, danger: false,
         shortcut: '', action: () => FocusMode.request(true) });
+      // After Focus mode, as `e2-more` has it: choose what opens beside this notebook.
+      work.push({ id: 'openSideBySide', label: $r('app.string.more_side_by_side'), icon: IconPaths.pages, danger: false,
+        shortcut: '', action: () => AppStorage.setOrCreate('inkstead.openBeside', `${this.notebookPath}|${Date.now()}`) });
       work.push({ id: 'moreFingerDrawing', label: $r('app.string.settings_draw_finger'), icon: IconPaths.ballpoint,
         danger: false, shortcut: '', isOn: this.fingerDraws, action: () => this.toggleFingerDrawing() });
     }
