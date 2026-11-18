@@ -1641,7 +1641,8 @@ private fun TitleBar(
                 onExport?.let { export -> add { MoreItem(R.drawable.ic_kb_export, stringResource(R.string.more_export), "exportPdf", close, onClick = export) } }
             }
             val delete: List<@Composable () -> Unit> = listOf {
-                MoreItem(R.drawable.ic_trash, stringResource(R.string.delete_page), "deletePage", close, danger = true, onClick = onDeletePage)
+                // Dimmed on the only page (T5).
+                MoreItem(R.drawable.ic_trash, stringResource(R.string.delete_page), "deletePage", close, danger = true, enabled = canDeletePage(state.pages.size), onClick = onDeletePage)
             }
             val wide = LocalConfiguration.current.screenWidthDp >= 700
             NoteMoreMenu(open = more, compact = compact, wide = wide, onDismiss = close, groups = listOf(page, work, notebook, delete).filter { it.isNotEmpty() })

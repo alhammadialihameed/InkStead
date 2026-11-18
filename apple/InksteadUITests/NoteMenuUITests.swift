@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// The note's menus (docs/spec/tools/note-menu.md): each item of More and of the page menu does
+/// what it says (T3), every More row stays inside the window at the largest text size (T4),
+/// Delete page is dimmed on the only page (T5), and on an iPhone the page menu is a sheet that a
+/// swipe down closes (T7).
+final class NoteMenuUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Opens the sample notebook, or a new one-page notebook with `fresh`.
+    @MainActor
+    private func open(fresh: Bool = false, arguments: [String] = []) -> XCUIApplication {
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh() + arguments
+        app.launch()
+        if !isPad {
+            app.tabBars.buttons["Notes"].tap()
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        if fresh {
+            let new = app.descendants(matching: .any).matching(identifier: "library.new").firstMatch
+            XCTAssertTrue(new.waitForExistence(timeout: 10), "no New")
+            new.tap()
+            let notebook = app.buttons["new.notebook"].firstMatch
+            XCTAssertTrue(notebook.waitForExistence(timeout: 5), "no Notebook in New")
+            notebook.tap()
+        } else {
+            let notebook = app.buttons["library.notebook"].firstMatch
+            XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+            notebook.tap()
+        }
+        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 10), "the editor did not open")
+        return app
+    }
+
+    private func more(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+    }
+
+    /// Opens More and returns the row `id`.
+    @MainActor
+    private func moreRow(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        more(app).tap()
+        let row = app.buttons[id].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "\(id) is not in More")
+        return row
+    }
+
+    /// Closes More without picking anything.
+    @MainActor
+    private func closeMore(_ app: XCUIApplication) {
+        let done = app.buttons["editor.more.done"].firstMatch
+        if done.exists { done.tap() } else { app.staticTexts["editor.pageNumber"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["editor.deletePage"].firstMatch.waitForNonExistence(timeout: 5), "More stayed open")
+    }
+
+    private func pageCount(_ app: XCUIApplication) -> Int {
+        Int(app.staticTexts["editor.pageNumber"].firstMatch.label.split(separator: " ").last ?? "") ?? 0
+    }
+
+    /// Holds page `number` in the Pages panel (iPad) for its menu.
+    @MainActor
+    private func holdPage(_ app: XCUIApplication, _ number: Int = 1) {
+        let page = app.buttons["pages.page.\(number)"].firstMatch
+        if !page.exists { app.buttons["editor.pages"].firstMatch.tap() }
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "no page \(number) in the Pages panel")
+        page.press(forDuration: 1.0)
+    }
+
+    /// T3: Bookmark, Read mode and Add page in More each do what they say.
+    @MainActor
+    func testEachMoreItemDoesWhatItSays() {
+        let app = open()
+        let bookmark = moreRow(app, "editor.bookmark")
+        let wasMarked = bookmark.label.contains("Remove")
+        bookmark.tap()
+        XCTAssertEqual(moreRow(app, "editor.bookmark").label.contains("Remove"), !wasMarked, "Bookmark didn't change the page")
+        app.buttons["editor.bookmark"].firstMatch.tap()
+
+        moreRow(app, "editor.readMode").tap()
+        XCTAssertTrue(moreRow(app, "editor.readMode").label.contains("Leave"), "Read mode didn't start")
+        app.buttons["editor.readMode"].firstMatch.tap()
+
+        let count = pageCount(app)
+        moreRow(app, "editor.addPage").tap()
+        let grid = app.buttons["template.grid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 5), "paper picker not shown")
+        grid.tap()
+        app.buttons["template.confirm"].firstMatch.tap()
+        let added = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.pageCount(app) == count + 1 }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [added], timeout: 5), .completed, "Add page added none")
+    }
+
+    /// T3: Duplicate, Bookmark, Lock page and Read mode in the page menu each do what they say.
+    @MainActor
+    func testEachPageMenuItemDoesWhatItSays() throws {
+        try XCTSkipUnless(isPad, "the Pages panel's menu; the iPhone's sheet is testThePageMenuIsASheetOnAnIPhone")
+        let app = open()
+        let count = pageCount(app)
+        holdPage(app)
+        let duplicate = app.buttons["pageMenu.duplicate"].firstMatch
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 5), "no Duplicate in the page menu")
+        duplicate.tap()
+        let copied = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.pageCount(app) == count + 1 }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [copied], timeout: 5), .completed, "Duplicate made no copy")
+
+        holdPage(app)
+        let bookmark = app.buttons["pageMenu.bookmark"].firstMatch
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 5))
+        let wasMarked = bookmark.label.contains("Remove")
+        bookmark.tap()
+        holdPage(app)
+        XCTAssertEqual(app.buttons["pageMenu.bookmark"].firstMatch.label.contains("Remove"), !wasMarked, "Bookmark didn't change the page")
+
+        let lock = app.buttons["editor.lockPage"].firstMatch
+        XCTAssertTrue(lock.waitForExistence(timeout: 5), "no Lock page")
+        XCTAssertEqual(lock.label, "Lock page")
+        lock.tap()
+        holdPage(app)
+        let unlock = app.buttons["editor.lockPage"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5))
+        XCTAssertEqual(unlock.label, "Unlock page", "Lock page didn't lock it")
+        unlock.tap()
+
+        holdPage(app)
+        let read = app.buttons["editor.pageReadMode"].firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 5), "no Read mode in the page menu")
+        read.tap()
+        XCTAssertTrue(moreRow(app, "editor.readMode").label.contains("Leave"), "Read mode didn't start")
+    }
+
+    /// T5: on the only page Delete page is dimmed in More (and in the page menu on an iPad); with
+    /// a second page it isn't.
+    @MainActor
+    func testDeletePageIsDimmedOnTheOnlyPage() {
+        let app = open(fresh: true)
+        XCTAssertEqual(pageCount(app), 1)
+        let delete = moreRow(app, "editor.deletePage")
+        XCTAssertFalse(delete.isEnabled, "Delete page is not dimmed on the only page")
+        closeMore(app)
+        if isPad {
+            holdPage(app)
+            let inMenu = app.buttons["pageMenu.delete"].firstMatch
+            XCTAssertTrue(inMenu.waitForExistence(timeout: 5), "no Delete page in the page menu")
+            XCTAssertFalse(inMenu.isEnabled, "the page menu's Delete page is not dimmed")
+            app.buttons["pageMenu.duplicate"].firstMatch.tap()
+        } else {
+            moreRow(app, "editor.addPage").tap()
+            app.buttons["template.confirm"].firstMatch.tap()
+        }
+        let two = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.pageCount(app) == 2 }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 5), .completed, "no second page")
+        XCTAssertTrue(moreRow(app, "editor.deletePage").isEnabled, "Delete page stays dimmed with two pages")
+    }
+
+    /// T4: at the largest text size every More row is inside the window and reachable.
+    @MainActor
+    func testAtTheLargestTextSizeEveryRowIsInsideTheWindow() {
+        let app = open(arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        more(app).tap()
+        let ids = ["editor.find", "editor.bookmark", "editor.addPage", "editor.overview", "editor.changePaper",
+                   "editor.readMode", "editor.more.info", "editor.exportPDF", "editor.deletePage"]
+        XCTAssertTrue(app.buttons[ids[0]].firstMatch.waitForExistence(timeout: 5), "More did not open")
+        let window = app.windows.firstMatch.frame
+        let menu = app.descendants(matching: .any).matching(identifier: "editor.moreMenu").firstMatch
+        for id in ids {
+            let row = app.buttons[id].firstMatch
+            XCTAssertTrue(row.exists, "\(id) is not in More")
+            // Scroll to it where the menu scrolls at this size.
+            var tries = 0
+            while !row.isHittable, tries < 8, menu.exists {
+                menu.swipeUp(velocity: .slow)
+                tries += 1
+            }
+            XCTAssertTrue(row.isHittable, "\(id) can't be reached")
+            XCTAssertGreaterThanOrEqual(row.frame.minX, window.minX - 0.5, "\(id) is cut off on the left: \(row.frame)")
+            XCTAssertLessThanOrEqual(row.frame.maxX, window.maxX + 0.5, "\(id) is cut off on the right: \(row.frame)")
+            XCTAssertTrue(window.contains(row.frame), "\(id) is outside the window: \(row.frame)")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
+        }
+    }
+
+    /// T7: on an iPhone, holding a page in the overview opens the page menu as a sheet; a swipe
+    /// down closes it.
+    @MainActor
+    func testThePageMenuIsASheetOnAnIPhone() throws {
+        try XCTSkipIf(isPad, "the iPhone's page menu")
+        let app = open()
+        moreRow(app, "editor.overview").tap()
+        let page = app.descendants(matching: .any).matching(identifier: "overview.page.1").firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "the overview did not open")
+        page.press(forDuration: 1.0)
+        let sheet = app.descendants(matching: .any).matching(identifier: "pageMenu.sheet").firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the page menu is not a sheet")
+        for id in ["pageMenu.duplicate", "pageMenu.bookmark", "pageMenu.delete"] {
+            let row = app.buttons[id].firstMatch
+            XCTAssertTrue(row.exists, "\(id) is not in the sheet")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
+        }
+        let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "a swipe down did not close the sheet")
+        XCTAssertTrue(page.exists, "the overview closed with the sheet")
+    }
+}

@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -466,9 +468,48 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
     }
 }
 
+/** Delete page is dimmed on the only page (note menu T5). */
+internal fun canDeletePage(pages: Int): Boolean = pages > 1
+
+/**
+ * The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), Delete page last. A menu at the page
+ * on a tablet; a bottom sheet on a phone (`e2-phone-page-menu`, Material 3: a bottom sheet instead of
+ * a menu on compact screens), closed by a swipe down or Back.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boolean, onDismiss: () -> Unit, actions: PageActions) {
-    // The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), Delete page last.
+    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) {
+        if (!expanded) return
+        org.inkstead.app.design.InkBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(bottom = Spacing.s4)
+                    .testTag("pageMenuSheet"),
+            ) {
+                Text(
+                    stringResource(R.string.page_number, index + 1),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalInkColors.current.onSurface,
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).semantics { heading() },
+                )
+                PageMenuItems(index, page, count, onDismiss, actions)
+            }
+        }
+        return
+    }
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        PageMenuItems(index, page, count, onDismiss, actions)
+    }
+}
+
+@Composable
+private fun PageMenuItems(index: Int, page: PageSummary, count: Int, onDismiss: () -> Unit, actions: PageActions) {
     val items = listOf(
         Triple(R.string.duplicate_page, true) { actions.onDuplicate(index) },
         Triple(R.string.more_change_paper, true) { actions.onChangePaper(index) },
@@ -476,28 +517,32 @@ internal fun PageMenu(index: Int, page: PageSummary, count: Int, expanded: Boole
         Triple(R.string.move_later, index < count - 1) { actions.onMove(index, index + 1) },
         Triple(if (page.bookmarked) R.string.remove_bookmark else R.string.bookmark_page, true) { actions.onToggleBookmark(index) },
     )
-    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        for ((label, enabled, action) in items) {
-            DropdownMenuItem(
-                text = { Text(stringResource(label)) },
-                enabled = enabled,
-                onClick = {
-                    onDismiss()
-                    action()
-                },
-            )
-        }
-        actions.extra?.invoke(index, onDismiss)
-        androidx.compose.material3.HorizontalDivider()
+    val tags = listOf("pageMenuDuplicate", "pageMenuPaper", "pageMenuUp", "pageMenuDown", "pageMenuBookmark")
+    for ((k, item) in items.withIndex()) {
+        val (label, enabled, action) = item
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.delete_page), color = LocalInkColors.current.danger) },
+            text = { Text(stringResource(label)) },
+            enabled = enabled,
             onClick = {
                 onDismiss()
-                actions.onDelete(index)
+                action()
             },
-            modifier = Modifier.testTag("pageMenuDelete"),
+            modifier = Modifier.testTag(tags[k]),
         )
     }
+    actions.extra?.invoke(index, onDismiss)
+    androidx.compose.material3.HorizontalDivider()
+    val canDelete = canDeletePage(count)
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.delete_page), color = LocalInkColors.current.danger) },
+        enabled = canDelete,
+        onClick = {
+            onDismiss()
+            actions.onDelete(index)
+        },
+        // The danger color doesn't dim by itself (Material 3: disabled at 38 %).
+        modifier = Modifier.testTag("pageMenuDelete").then(if (canDelete) Modifier else Modifier.alpha(DIMMED)),
+    )
 }
 
 @Composable
