@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +55,8 @@ fun MoreItem(
     danger: Boolean = false,
     shortcut: String? = null,
     switch: Boolean? = null,
+    /** False dims the row (Material 3 menus: disabled, not removed). */
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -69,9 +72,14 @@ fun MoreItem(
             if (switch == null) close()
             onClick()
         },
-        modifier = Modifier.testTag(tag),
+        enabled = enabled,
+        // The row's own colors don't dim, so the whole row does.
+        modifier = Modifier.testTag(tag).then(if (enabled) Modifier else Modifier.alpha(DIMMED)),
     )
 }
+
+/** How much a dimmed row shows (Material 3: disabled content at 38 %). */
+internal const val DIMMED = 0.38f
 
 /**
  * The note's More (#174, flow 2): the page, how you work, the notebook, and Delete page last in the
