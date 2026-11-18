@@ -884,9 +884,16 @@ impl Library {
     /// are copied there with their ink, paper and pictures, then wait in this
     /// notebook's Deleted pages, so [`Library::undo_move_pages`] can put them
     /// back. Returns the copies' ids, in order.
-    pub fn move_pages(&self, from: &NotebookId, pages: &[PageId], to: &NotebookId) -> Result<Vec<PageId>> {
+    pub fn move_pages(
+        &self,
+        from: &NotebookId,
+        pages: &[PageId],
+        to: &NotebookId,
+    ) -> Result<Vec<PageId>> {
         if from == to {
-            return Err(Error::InvalidArgument("the pages are in this notebook already".into()));
+            return Err(Error::InvalidArgument(
+                "the pages are in this notebook already".into(),
+            ));
         }
         let source = self.open_notebook_shared(from)?;
         let target = self.open_notebook_shared(to)?;

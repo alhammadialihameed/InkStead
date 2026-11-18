@@ -757,7 +757,9 @@ impl Notebook {
     /// use (PAG-08, Move to). Returns the new ids, in order. Saves `target`.
     pub fn copy_pages_to(&self, ids: &[PageId], target: &Notebook) -> Result<Vec<PageId>> {
         if self.id == target.id {
-            return Err(Error::InvalidArgument("the pages are in this notebook already".into()));
+            return Err(Error::InvalidArgument(
+                "the pages are in this notebook already".into(),
+            ));
         }
         let have: std::collections::HashSet<LayerId> =
             target.layers().into_iter().map(|l| l.id).collect();
@@ -803,8 +805,11 @@ impl Notebook {
                 source.height(),
             )?;
             page.copy_content_from(&source);
-            let mut editor =
-                PageEditor::new(page, entry.template.as_deref().unwrap_or(""), target.is_rtl());
+            let mut editor = PageEditor::new(
+                page,
+                entry.template.as_deref().unwrap_or(""),
+                target.is_rtl(),
+            );
             editor.set_paper_color(crate::paper::color_of(&entry));
             editor.save()?;
             let live = target.pages();
@@ -832,7 +837,12 @@ impl Notebook {
             self.remove_page_for_good(id)?;
         }
         if self.pages().is_empty() {
-            self.insert_page_entry(0, PaperSize::A4, Orientation::Portrait, Some(template::DEFAULT))?;
+            self.insert_page_entry(
+                0,
+                PaperSize::A4,
+                Orientation::Portrait,
+                Some(template::DEFAULT),
+            )?;
         }
         self.save()
     }
