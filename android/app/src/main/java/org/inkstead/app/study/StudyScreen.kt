@@ -158,6 +158,15 @@ fun StudyScreen(
     var settingUpQuiz by remember { mutableStateOf(false) }
     var quiz by remember { mutableStateOf<Pair<QuizInfo, Boolean>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    // + in the title bar (#185): each new request opens the New flashcard sheet.
+    var newCard by remember { mutableStateOf(false) }
+    var seenRequest by remember { mutableIntStateOf(NewCardRequests.pending) }
+    LaunchedEffect(NewCardRequests.pending) {
+        if (NewCardRequests.pending != seenRequest) {
+            seenRequest = NewCardRequests.pending
+            newCard = true
+        }
+    }
     val allDecks = stringResource(R.string.study_all_decks)
     val practiceTitle = stringResource(R.string.study_practice)
 
@@ -256,6 +265,12 @@ fun StudyScreen(
                 onOpenPath(path, line)
             },
         )
+    }
+    if (newCard) {
+        NewCardSheet(repository) {
+            newCard = false
+            reload++
+        }
     }
     if (settingUpQuiz) {
         QuizSetupDialog(

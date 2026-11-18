@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import InkDesign
 import SwiftUI
 
 // The Study place of flow 6 (LRN-05): today's plan with the cards up next,
@@ -67,6 +68,14 @@ final class StudyModel {
         return max(1, Int((Double(overview.waiting) * perCard / 60_000).rounded()))
     }
 
+    /// The New flashcard sheet's model (#185): the deck files of `Flashcards/`.
+    func newCardModel() -> NewCardModel? {
+        guard let study = library.study else { return nil }
+        let entries = (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+        let files = entries.map(\.path).filter { $0.hasSuffix(".md") }
+        return NewCardModel(maker: .of(study), deckFiles: files)
+    }
+
     /// Creates `Flashcards/<name>.md` with the deck tag and returns its path.
     func newDeck(named name: String) throws -> String {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -105,6 +114,8 @@ struct StudyScreen: View {
     @State private var runningQuiz: RunningQuiz?
     @State private var naming = false
     @State private var newName = ""
+    /// The New flashcard sheet (#185).
+    @State private var newCard: NewCardModel?
     @State private var statsModel: StudyStatsModel?
     /// The width of the decks tab's content.
     @State private var width: CGFloat = 0
@@ -134,6 +145,19 @@ struct StudyScreen: View {
         }
         .background(colors.surface)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                InkButton(SL.tr("New flashcard"), systemImage: "plus", iconOnly: true, variant: .quiet) {
+                    newCard = model?.newCardModel()
+                }
+                .disabled(model == nil)
+                .accessibilityIdentifier("study.newCard")
+            }
+        }
+        .sheet(item: $newCard, onDismiss: { Task { await model?.load() } }) { card in
+            NewCardSheet(model: card)
+                .inkThemed()
+        }
         .task {
             if model == nil, let backend = store.backend {
                 model = StudyModel(library: backend)
