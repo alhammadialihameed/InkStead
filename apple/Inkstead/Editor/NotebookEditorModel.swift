@@ -239,11 +239,29 @@ final class NotebookEditorModel {
     /// How the pages follow each other (PAG-09, #199): a notebook setting.
     var flowDirection: FlowDirection = .vertical
     var shapeKind: InkShapeKind = .rectangle {
-        didSet { canvas?.pageView.currentShapeKind = shapeKind }
+        didSet {
+            canvas?.pageView.currentShapeKind = shapeKind
+            guard shapeKind != oldValue else { return }
+            // The last styling of each shape comes back with it (PEN-19).
+            shapeStylings[oldValue] = shapeStyling
+            shapeStyling = shapeStylings[shapeKind] ?? .standard
+        }
     }
     var shapeFill: String?
     var shapeHeads = "none"
     var shapeLineStyle: InkLineStyle = .solid
+    /// The last styling of each shape kind drawn this session.
+    var shapeStylings: [InkShapeKind: ShapeStyling] = [:]
+
+    /// The panel's styling of the shape in hand.
+    var shapeStyling: ShapeStyling {
+        get { ShapeStyling(fill: shapeFill, heads: shapeHeads, lineStyle: shapeLineStyle) }
+        set {
+            shapeFill = newValue.fill
+            shapeHeads = newValue.heads
+            shapeLineStyle = newValue.lineStyle
+        }
+    }
     var connectorRoute = "straight"
     var penExtras: [InkTool: InkPenStyle] = [:]
     var mirror: InkMirror?
