@@ -19,7 +19,7 @@
     <string name="hand_hint_left">اليد اليسرى: تُفتح القوائم والنوافذ المنبثقة على اليمين، بعيدًا عن يدك.</string>
     <string name="hand_guess_right">استندت راحة يدك يمين القلم، لذا نقترح اليد اليمنى. اضغط على يد للتأكيد.</string>
     <string name="hand_guess_left">استندت راحة يدك يسار القلم، لذا نقترح اليد اليسرى. اضغط على يد للتأكيد.</string>
-    <string name="hand_pen">قلمك</string>
+    <string name="hand_pen">تم اكتشاف القلم</string>
     <string name="hand_pen_pressure_tilt">الضغط والإمالة يعملان</string>
     <string name="hand_pen_pressure">الضغط يعمل</string>
     <string name="hand_no_pen">لا قلم؟</string>
@@ -51,4 +51,13 @@
     <string name="location_denied">لم يُمنح الوصول إلى المجلد. لم يتغير شيء.</string>
     <string name="syn_hand">أعسر، أيمن، يد، جهة</string>
     <string name="syn_tips">تلميحات، مساعدة، نصائح، جولة</string>
+    <string name="hand_body_finger">جرّب في الأسفل بإصبعك.</string>
+    <string name="hand_left_menus">القوائم تفتح على اليمين</string>
+    <string name="hand_right_menus">القوائم تفتح على اليسار</string>
+    <string name="hand_side_button">زر الجانب مضغوطًا:</string>
+    <string name="hand_change">تغيير</string>
+    <string name="hand_finger_switch">الكتابة بإصبعك</string>
+    <string name="hand_finger_switch_detail">تشغيل: إصبع يكتب وإصبعان للتمرير. إيقاف: إصبع واحد للتمرير.</string>
+    <string name="hand_pen_waiting">بانتظار القلم</string>
+    <string name="hand_pen_waiting_detail">المس الشريط بقلمك</string>
 </resources>

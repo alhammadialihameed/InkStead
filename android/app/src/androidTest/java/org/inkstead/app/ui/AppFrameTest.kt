@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -414,10 +415,18 @@ class AppFrameTest {
         compose.onNodeWithTag("handContinue").assertIsNotEnabled()
         compose.onNodeWithTag("hand-Left").performClick()
         assertTrue(settings.writingHand == WritingHand.Left)
-        compose.onNodeWithTag("handHint").assertTextContains("Left hand: menus and pop-ups open on the right", substring = true)
-        compose.onNodeWithTag("handNoPen").performScrollTo().performClick()
-        assertTrue(settings.fingerDrawing == FingerDrawing.Always)
-        compose.onNodeWithText("Writing with your finger", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Menus open on the right").assertIsDisplayed()
+        if (compose.onAllNodesWithTag("handNoPen").fetchSemanticsNodes().isNotEmpty()) {
+            // A tablet (#254): two columns, the hint, and "No pen?" beside the pen.
+            compose.onNodeWithTag("handHint").assertTextContains("Left hand: menus and pop-ups open on the right", substring = true)
+            compose.onNodeWithTag("handNoPen").performScrollTo().performClick()
+            assertTrue(settings.fingerDrawing == FingerDrawing.Always)
+            compose.onNodeWithText("Writing with your finger", substring = true).assertIsDisplayed()
+        } else {
+            // A phone (#254): one column with the "Write with your finger" switch, on at first.
+            compose.onNodeWithTag("handFingerSwitch").performScrollTo().assertIsOn().performClick()
+            assertTrue(settings.fingerDrawing == FingerDrawing.Never)
+        }
         compose.onNodeWithTag("handContinue").performScrollTo().performClick()
 
         compose.onNodeWithTag("onboardingStep").assertTextContains("Step 3 of 3")
