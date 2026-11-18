@@ -1,0 +1,100 @@
+{
+  "id": "folder-look-picker",
+  "name": "Folder look picker",
+  "group": 4,
+  "order": 5,
+  "purpose": "Choosing a folder's color and symbol, with a live preview of the folder on top: in Color and symbol and in the New folder sheet. The color shows on the folder tile and as the sidebar dot; the symbol replaces the folder glyph. One color and one symbol are chosen at a time. For a notebook's cover use the Cover picker.",
+  "surfaces": ["surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Preview": "The folder in its color with its symbol, and its name. It changes as you choose. Decoration, with the name as text.",
+    "Section label": "Color and Symbol.",
+    "Color swatch": "One stored folder color. Folder colors stay the same in every theme; the drawing shows stand-ins from the tokens. Decoration.",
+    "Swatch edge": "The 1 pt edge of each swatch, so a light color still reads at 3:1 on the sheet.",
+    "Selected ring": "The 2.5 pt accent ring with a 2 pt gap around the chosen color: a selection mark.",
+    "Check": "The check in the middle of the chosen color: the other selection mark.",
+    "Symbol tile": "The quiet tile behind each symbol. Decoration.",
+    "Symbol": "The symbol to choose.",
+    "Selected symbol": "The chosen symbol: the accent container fill (decoration) with its 2 pt accent edge (the selection mark).",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "folder-look-picker-title": "on-surface",
+    "folder-look-picker-label": "on-surface-muted",
+    "folder-look-picker-color-1": "success",
+    "folder-look-picker-color-2": "danger",
+    "folder-look-picker-color-3": "warning",
+    "folder-look-picker-color-4": "on-surface-muted",
+    "folder-look-picker-color-5": "outline-strong",
+    "folder-look-picker-color-6": "on-surface",
+    "folder-look-picker-preview-symbol": "page",
+    "folder-look-picker-edge": "outline-strong",
+    "folder-look-picker-ring": "accent",
+    "folder-look-picker-check": "on-accent",
+    "folder-look-picker-gap": "surface-raised",
+    "folder-look-picker-tile": "surface-sunken",
+    "folder-look-picker-symbol": "on-surface",
+    "folder-look-picker-selected-fill": "accent-container",
+    "folder-look-picker-selected-symbol": "on-accent-container",
+    "folder-look-picker-disabled": "on-surface-disabled",
+    "folder-look-picker-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest (Atom not chosen)", "kind": "rest"},
+    {"key": "hover", "label": "Hover, Atom", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed, Atom", "kind": "pressed"},
+    {"key": "selected", "label": "Atom chosen", "kind": "selected"},
+    {"key": "focused", "label": "Focused, Atom", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled (a folder you can only read)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Preview", "token": "folder-look-picker-title", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Preview", "token": "folder-look-picker-color-1", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Section label", "token": "folder-look-picker-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Color swatch", "token": "folder-look-picker-color-1", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Swatch edge", "token": "folder-look-picker-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Selected ring", "token": "folder-look-picker-ring", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Check", "token": "folder-look-picker-check", "against": "folder-look-picker-ring", "kind": "part"},
+    {"state": "rest", "part": "Symbol tile", "token": "folder-look-picker-tile", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Symbol", "token": "folder-look-picker-symbol", "against": "folder-look-picker-tile", "kind": "text"},
+    {"state": "hover", "part": "Symbol", "token": "folder-look-picker-symbol", "against": "folder-look-picker-tile", "kind": "text"},
+    {"state": "pressed", "part": "Symbol", "token": "folder-look-picker-symbol", "against": "folder-look-picker-tile", "kind": "text"},
+    {"state": "selected", "part": "Selected symbol", "token": "folder-look-picker-selected-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Selected symbol", "token": "folder-look-picker-ring", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Selected symbol", "token": "folder-look-picker-ring", "against": "folder-look-picker-selected-fill", "kind": "part"},
+    {"state": "selected", "part": "Symbol", "token": "folder-look-picker-selected-symbol", "against": "folder-look-picker-selected-fill", "kind": "text"},
+    {"state": "selected", "part": "Selected ring", "token": "folder-look-picker-ring", "against": "surfaces", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "folder-look-picker-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Symbol", "token": "folder-look-picker-symbol", "against": "folder-look-picker-tile", "kind": "text"},
+    {"state": "disabled", "part": "Section label", "token": "folder-look-picker-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Symbol", "token": "folder-look-picker-disabled", "against": "folder-look-picker-tile", "kind": "disabled"},
+    {"state": "disabled", "part": "Selected symbol", "token": "folder-look-picker-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Selected ring", "token": "folder-look-picker-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Check", "token": "folder-look-picker-gap", "against": "folder-look-picker-disabled", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Color and symbol", "use": "From a folder's title bar or its menu: the preview, the colors in one row, the symbols in a grid. Choosing applies at once; Done closes."},
+    {"name": "In New folder", "use": "The same color and symbol grid under the name field in the New folder sheet (decision 19 = B); Create makes the folder with that look."}
+  ],
+  "rtl": "The colors and the symbol grid fill from the right. The folder's tab in the preview moves to the right. Symbols are not mirrored, except those that point a way.",
+  "large_text": "Swatches and symbol tiles keep their size (each a 44 pt target) and wrap to more rows; the labels and the preview's name wrap.",
+  "motion": "The sheet rises (duration-medium). Choosing moves the ring or the edge at once with the selection haptic; the preview crossfades (duration-short). With reduced motion the preview changes without the crossfade; in e-ink everything changes at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Blue, selected, 1 of 6.” A symbol: “Atom, button, 2 of 10.” The preview is read as “Physics folder, blue, atom”. Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Selected, Blue, radio button, 1 of 6.” “Not selected, Atom, radio button.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Blue, radio button, selected.” “Atom, radio button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own grids of Buttons (radio group semantics) in LazyVGrid, as Reminders' list look; no system color well, because folder colors are a fixed set", "colors": "All parts from the element tokens; folder colors are stored colors.", "behaviour": "VoiceOver reads each color and symbol with the isSelected trait and its position; the selection haptic; keyboard arrows and pointer hover on iPad."},
+    {"platform": "android", "step": "none", "control": "Our own grids in LazyVerticalGrid with Modifier.selectableGroup and Modifier.selectable(role = Role.RadioButton)", "colors": "All parts from the element tokens.", "behaviour": "Ripple, 48 dp targets, radio semantics for TalkBack."},
+    {"platform": "harmony", "step": "none", "control": "Our own Grid of swatches and symbols with accessibilityChecked", "colors": "All parts from the element tokens.", "behaviour": "Press effect and the selection haptic. Check on a device that the screen reader says each choice is selected or not."}
+  ],
+  "icons": ["folder", "notebook", "pen", "check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Folder color and symbol and New folder (flow 1, iPad and iPhone); owner decision 19 = B (one New folder sheet with name, color and symbol).",
+    "Element list for 1.0 (design/inventory/elements-1-0.md): Folder look picker.",
+    "Apple HIG Color; Apple Reminders list look; Material 3 selection in grids; HarmonyOS Design Grid."
+  ]
+}

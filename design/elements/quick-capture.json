@@ -1,0 +1,77 @@
+{
+  "id": "quick-capture",
+  "name": "Quick capture",
+  "group": 4,
+  "order": 9,
+  "purpose": "The three kinds of note at the top of the New sheet: Notebook, Note and Whiteboard, each a large tile with its icon, its name and one line on what it is. A tap starts it at once (Notebook opens the New notebook sheet). Recording, Scan document, Folder and Import follow as rows of the same sheet. Home screen widgets and the Control Center control are their own elements (group 10); app icon actions are the platform's.",
+  "surfaces": ["surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Tile": "The tile's fill.",
+    "Tile edge": "The 1 pt edge, so the tile reads as one control at 3:1 on the sheet.",
+    "Icon": "Notebook, note or whiteboard.",
+    "Title": "The kind's name.",
+    "Line": "One line on what it is.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "quick-capture-tile": "surface-sunken",
+    "quick-capture-edge": "outline-strong",
+    "quick-capture-icon": "accent",
+    "quick-capture-title": "on-surface",
+    "quick-capture-line": "on-surface-muted",
+    "quick-capture-disabled": "on-surface-disabled",
+    "quick-capture-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover, Notebook", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed, Notebook", "kind": "pressed"},
+    {"key": "focused", "label": "Focused, Notebook", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled: view-only shared library", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Tile", "token": "quick-capture-tile", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Tile edge", "token": "quick-capture-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Icon", "token": "quick-capture-icon", "against": "quick-capture-tile", "kind": "text"},
+    {"state": "rest", "part": "Title", "token": "quick-capture-title", "against": "quick-capture-tile", "kind": "text"},
+    {"state": "rest", "part": "Line", "token": "quick-capture-line", "against": "quick-capture-tile", "kind": "text"},
+    {"state": "hover", "part": "Tile edge", "token": "quick-capture-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Title", "token": "quick-capture-title", "against": "quick-capture-tile", "kind": "text"},
+    {"state": "pressed", "part": "Tile edge", "token": "quick-capture-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Title", "token": "quick-capture-title", "against": "quick-capture-tile", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "quick-capture-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Title", "token": "quick-capture-title", "against": "quick-capture-tile", "kind": "text"},
+    {"state": "disabled", "part": "Tile edge", "token": "quick-capture-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Icon", "token": "quick-capture-disabled", "against": "quick-capture-tile", "kind": "disabled"},
+    {"state": "disabled", "part": "Title", "token": "quick-capture-disabled", "against": "quick-capture-tile", "kind": "disabled"},
+    {"state": "disabled", "part": "Line", "token": "quick-capture-disabled", "against": "quick-capture-tile", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "New sheet tiles", "use": "Notebook, Note, Whiteboard side by side at the top of the New sheet on iPhone and in compact width on iPad, in that order. On iPad in regular width the same three lead the New menu as rows (List menu)."},
+    {"name": "Tiles as rows", "use": "In a narrow window or at the largest text sizes the tiles stack as rows, the icon leading, with the same words."},
+    {"name": "Whiteboard on iPhone", "use": "Whiteboard opens the New notebook sheet with the whiteboard paper (Endless) chosen, as flow 2 has no separate iPhone whiteboard screen; iPad opens flow 2's whiteboard."}
+  ],
+  "rtl": "The tiles keep their order from the right: Notebook at the right, Whiteboard at the left. Icon, title and line align to the right. No icon mirrors.",
+  "large_text": "Title and line grow and wrap; at the largest sizes, or when a tile would be narrower than its longest word, the tiles stack as full-width rows with the icon leading. The touch target never gets smaller.",
+  "motion": "The sheet rises (duration-medium 300 ms) and the tiles land one after another (30 ms apart). Pressing scales a tile to 0.97 on iPad and iPhone; Android shows the ripple, HarmonyOS the press effect. With reduced motion the sheet crossfades and the tiles appear with it. In e-ink mode nothing animates.",
+  "reader": [
+    {"platform": "apple", "says": "“Notebook, pages to write on, button.” Disabled: “Notebook, dimmed, button.”"},
+    {"platform": "android", "says": "“Notebook, pages to write on, button. Double-tap to activate.” Disabled: “Notebook, button, disabled.”"},
+    {"platform": "harmony", "says": "“Notebook, pages to write on, button.” Disabled: “Notebook, button, unavailable.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own tiles: a Button per tile with InkTileButtonStyle in an HStack at the top of the New sheet (presentationDetents); the rows below are a List.", "colors": "All parts from the element tokens; the sheet itself is system glass on iOS 26 with the solid fallbacks.", "behaviour": "Button traits, keyboard focus and Return, pointer hover on iPad; the style adds the 0.97 press scale."},
+    {"platform": "android", "step": "none", "control": "Our own tiles: Material 3 OutlinedCard(onClick) in a Row at the top of the ModalBottomSheet", "colors": "CardDefaults.outlinedCardColors and border from the element tokens; disabled colors on-surface-disabled (no alpha).", "behaviour": "Ripple, button role, 48 dp minimum target."},
+    {"platform": "harmony", "step": "none", "control": "Our own tiles: a Column per tile with onClick and the button role, in a Row at the top of the bindSheet", "colors": "backgroundColor, border and fontColor from the element tokens; disabled through stateStyles({ disabled }).", "behaviour": "Native press effect and focus frame; ScreenReader reads title and line."}
+  ],
+  "icons": ["notebook", "note"],
+  "sources": [
+    "Canvas \"Inkstead screens\": New menu, New menu (iPhone sheet), New sheet with Reduce Transparency and Increase Contrast (flow 1).",
+    "Finished element pages (the catalog): Quick capture.",
+    "App: LibraryChrome.swift New menu; PlannerViews.swift (Whiteboard, square.dashed).",
+    "Apple HIG Sheets, Buttons; Material 3 Cards, Bottom sheets; HarmonyOS Design Cards, Sheets. Reference: GoodNotes iOS Create New sheet."
+  ]
+}
