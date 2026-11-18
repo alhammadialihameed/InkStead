@@ -1171,7 +1171,12 @@ extension NotebookEditorModel: InkCanvasDelegate {
     /// main thread less (#180). One page at a time; the newest wish wins.
     /// Only with the core, which is safe to call from any thread.
     func canvasPrefetchFlowPage(_ id: String) {
-        guard notebook is CoreNotebookBackend, id != currentPage?.id, readAhead?.id != id else { return }
+        #if canImport(InksteadCore)
+        let threadSafe = notebook is CoreNotebookBackend
+        #else
+        let threadSafe = false
+        #endif
+        guard threadSafe, id != currentPage?.id, readAhead?.id != id else { return }
         wantedAhead = id
         guard readingAhead == nil else { return }
         startReadAhead(id)

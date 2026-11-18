@@ -58,7 +58,7 @@ final class NextcloudSignIn {
     }
 
     /// A Nextcloud address: something with a dot or a port, no spaces.
-    static func canStart(_ server: String) -> Bool {
+    nonisolated static func canStart(_ server: String) -> Bool {
         let s = server.trimmingCharacters(in: .whitespaces)
         return s.count > 3 && (s.contains(".") || s.contains(":")) && !s.contains(" ")
     }
