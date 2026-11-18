@@ -41,6 +41,8 @@ private class NativeCloudFolderLibrary(private val lib: InkLibrary) : CloudFolde
         lib.mirrorPlan(remote.map { it.toFfi() }, deviceName).map { it.toApp() }
 
     override fun mirrorDone(step: MirrorStep, remote: RemoteFile?) = lib.mirrorDone(step.toFfi(), remote?.toFfi())
+
+    override fun setDeviceInfo(name: String, platform: String) = lib.setCloudDeviceInfo(name, platform)
 }
 
 private fun FfiCloudFolderStatus.toApp() = CloudFolderStatus(notLocal = notLocal, waiting = waiting)

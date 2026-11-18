@@ -14,6 +14,8 @@ import {
   setLibraryFolderUnreachable,
   switchInkLibrary
 } from '../core/CoreBridge';
+import { SyncCenter } from '../core/SyncCenter';
+import { PLATFORM } from '../core/SyncModel';
 import {
   LOCATION_VERSION_KEY,
   LocationView,
@@ -161,6 +163,7 @@ export class LibraryLocation {
       fs.mkdirSync(path, true);
     }
     const lib = switchInkLibrary(context, path, folder.uri, true);
+    LibraryLocation.announce(lib);
     LibraryLocation.permissionKept = kept;
     LibraryLocation.stubPath = isNativeLibrary() ? '' : path;
     LibraryLocation.status = LibraryLocation.readStatus(lib);
@@ -228,7 +231,12 @@ export class LibraryLocation {
   static onForeground(context: common.Context): void {
     LibraryLocation.inForeground = true;
     // After the frame is drawn: the core reads the folder on this thread.
-    setTimeout(() => LibraryLocation.rescan(context), 0);
+    setTimeout(() => {
+      if (isLibraryOpen()) {
+        LibraryLocation.announce(appLibrary(context));
+      }
+      LibraryLocation.rescan(context);
+    }, 0);
     LibraryLocation.context = context;
     LibraryLocation.startTimer();
   }
@@ -261,6 +269,21 @@ export class LibraryLocation {
       return typeof lib.isCloudFolder === 'function' && lib.isCloudFolder();
     } catch (e) {
       return false;
+    }
+  }
+
+  /**
+   * Tells the folder this device's name and platform, so the other devices on it list it by name
+   * (#176). The core leaves an unchanged file be, so this runs at each open and each return.
+   */
+  private static announce(lib: InkLibrary): void {
+    if (!LibraryLocation.isCloudFolder(lib) || typeof lib.setCloudDeviceInfo !== 'function') {
+      return;
+    }
+    try {
+      lib.setCloudDeviceInfo(SyncCenter.deviceName(), PLATFORM);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'location: setCloudDeviceInfo failed: %{public}s', errorText(e));
     }
   }
 

@@ -65,6 +65,13 @@ interface CloudFolderLibrary {
 
     /** Records a step that was done; [remote] is the file in the picked folder now, null when gone or a folder. */
     fun mirrorDone(step: MirrorStep, remote: RemoteFile?)
+
+    /**
+     * Writes this device's name and platform into its own folder in the library, so the other
+     * devices on the folder list it by name (#176). An unchanged name is not written again. The
+     * stub has no other devices, so it keeps nothing.
+     */
+    fun setDeviceInfo(name: String, platform: String) {}
 }
 
 /** The cloud folder side of the core. */

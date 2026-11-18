@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.SYNC_PLATFORM
 
 /**
  * Where the library in a cloud folder is: the picked tree, the library folder inside it (empty
@@ -131,7 +132,10 @@ object CloudFolderSync {
         if (location != null) {
             scope.launch {
                 // After the library is open, so the run does not wait on the open.
-                withContext(Dispatchers.IO) { runCatching { repository.library } }
+                withContext(Dispatchers.IO) {
+                    runCatching { repository.library }
+                    announce()
+                }
                 status = runCatching { withContext(Dispatchers.IO) { library()?.status() } }.getOrNull() ?: CloudFolderStatus.EMPTY
                 run()
             }
@@ -214,6 +218,17 @@ object CloudFolderSync {
         }
     }
 
+    /**
+     * Tells the folder this device's name and platform, so the other devices list it by name
+     * (#176); the next run copies it to the folder. Blocks on disk: call it off the main thread.
+     */
+    private fun announce() {
+        val repository = repository ?: return
+        runCatching {
+            library()?.takeIf { it.isCloudFolder }?.setDeviceInfo(repository.defaultDeviceName, SYNC_PLATFORM)
+        }.onFailure { Log.w(TAG, "Could not write this device's name", it) }
+    }
+
     private fun library(): CloudFolderLibrary? {
         val repository = repository ?: return null
         return CloudFolderBridge.support?.library(repository.library)
@@ -275,6 +290,7 @@ object CloudFolderSync {
         location = loc
         reachable = true
         status = CloudFolderStatus.EMPTY
+        withContext(Dispatchers.IO) { announce() }
         run()
     }
 
