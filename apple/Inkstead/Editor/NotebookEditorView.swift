@@ -1002,7 +1002,9 @@ private struct EditorTitleBar: View {
 
         var groups = [page, work, notebook].filter { !$0.isEmpty }
         if let current = model.currentPage {
+            // Dimmed on the only page (note menu T5).
             groups.append([MoreRow(id: "editor.deletePage", title: Text("Delete page"), symbol: "trash", destructive: true,
+                                   enabled: PageMenuRules.canDelete(pages: model.pages.count),
                                    kind: .action { model.deletePage(current.id) })])
         }
         return groups

@@ -17,6 +17,8 @@ struct MoreRow: Identifiable {
     let symbol: String
     var shortcut: String?
     var destructive = false
+    /// False dims the row: unavailable items are dimmed, not removed (HIG Menus).
+    var enabled = true
     let kind: Kind
 }
 
@@ -149,6 +151,9 @@ struct EditorMoreMenu: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MoreRowStyle())
+        .disabled(!row.enabled)
+        // The row's own colors don't dim by themselves.
+        .opacity(row.enabled ? 1 : 0.4)
         .accessibilityValue(isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: ""))
         .accessibilityIdentifier(row.id)
     }

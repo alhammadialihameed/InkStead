@@ -327,10 +327,7 @@ private struct OverviewTile: View {
         .accessibilityValue(page.bookmarked ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(selecting ? (isSelected ? [.isSelected, .isToggle] : .isToggle) : (isCurrent ? .isSelected : []))
         .accessibilityIdentifier("overview.page.\(number)")
-        .contextMenu {
-            if !selecting {
-                PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper)
-            }
-        }
+        // Hold a page for its page menu: a sheet on an iPhone (`e2-phone-page-menu`).
+        .modifier(PageMenuPresentation(model: model, page: page, number: number, onChangePaper: onChangePaper, isOn: !selecting))
     }
 }

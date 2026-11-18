@@ -568,18 +568,22 @@ private struct PageMenuCanvasItems: View {
     @Bindable var model: NotebookEditorModel
     let page: InkPageInfo
     let number: Int
+    var done: () -> Void = {}
 
     var body: some View {
         Button(page.locked ? CanvasL10n.tr("Unlock page") : CanvasL10n.tr("Lock page"), systemImage: page.locked ? "lock.open" : "lock") {
+            done()
             open()
             model.togglePageLock()
         }
         .accessibilityIdentifier("editor.lockPage")
         Button(CanvasL10n.format("Linked from (%lld)", isOpen ? model.linkedFrom.count : 0), systemImage: "link") {
+            done()
             open()
             model.canvasSheet = .linkedFrom
         }
         Button(model.readMode ? CanvasL10n.tr("Leave read mode") : CanvasL10n.tr("Read mode"), systemImage: "book") {
+            done()
             open()
             model.setReadMode(!model.readMode)
         }
@@ -623,35 +627,102 @@ private struct PageMenuCanvasItems: View {
     }
 }
 
+/// The page menu's rules, as functions the tests can reach.
+enum PageMenuRules {
+    /// Delete page is dimmed on the only page (note menu T5).
+    static func canDelete(pages: Int) -> Bool { pages > 1 }
+}
+
 /// The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), for a page
-/// held in the Pages panel or the strip; Delete page last.
+/// held in the Pages panel or the strip; Delete page last. In the iPhone's
+/// sheet each item closes the sheet first (`done`).
 struct PageMenuItems: View {
     let model: NotebookEditorModel
     let page: InkPageInfo
     let number: Int
     let onChangePaper: (String) -> Void
+    var done: () -> Void = {}
 
     var body: some View {
-        Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
+        Button("Duplicate", systemImage: "plus.square.on.square") { done(); model.duplicatePage(page.id) }
+            .accessibilityIdentifier("pageMenu.duplicate")
         if model.hasCanvas {
-            Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+            Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { done(); model.addWhiteboardPage() }
         }
-        Button("Change paper…", systemImage: "doc.richtext") { onChangePaper(page.id) }
+        Button("Change paper…", systemImage: "doc.richtext") { done(); onChangePaper(page.id) }
         if number > 1 {
-            Button("Move up", systemImage: "arrow.up") { model.movePage(from: number - 1, to: number - 2) }
+            Button("Move up", systemImage: "arrow.up") { done(); model.movePage(from: number - 1, to: number - 2) }
         }
         if number < model.pages.count {
-            Button("Move down", systemImage: "arrow.down") { model.movePage(from: number - 1, to: number) }
+            Button("Move down", systemImage: "arrow.down") { done(); model.movePage(from: number - 1, to: number) }
         }
         Button(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
+            done()
             model.toggleBookmark(page.id)
         }
+        .accessibilityIdentifier("pageMenu.bookmark")
         if model.hasCanvas {
             // Lock, Linked from, read mode and live math act on the open
             // page, so a held page opens first.
-            PageMenuCanvasItems(model: model, page: page, number: number)
+            PageMenuCanvasItems(model: model, page: page, number: number, done: done)
         }
         Divider()
-        Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
+        Button("Delete page", systemImage: "trash", role: .destructive) { done(); model.deletePage(page.id) }
+            .disabled(!PageMenuRules.canDelete(pages: model.pages.count))
+            .accessibilityIdentifier("pageMenu.delete")
+    }
+}
+
+/// How a held page shows its menu: the system menu at the page on an iPad,
+/// a sheet on an iPhone (`e2-phone-page-menu`), closed by a swipe down.
+struct PageMenuPresentation: ViewModifier {
+    let model: NotebookEditorModel
+    let page: InkPageInfo
+    let number: Int
+    let onChangePaper: (String) -> Void
+    var isOn = true
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var showsSheet = false
+
+    func body(content: Content) -> some View {
+        if sizeClass == .compact {
+            content
+                .onLongPressGesture(minimumDuration: 0.5) { if isOn { showsSheet = true } }
+                .sheet(isPresented: $showsSheet) {
+                    PageMenuSheet(model: model, page: page, number: number, onChangePaper: onChangePaper)
+                        .inkThemed()
+                }
+        } else {
+            content.contextMenu {
+                if isOn {
+                    PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper)
+                }
+            }
+        }
+    }
+}
+
+/// The page menu as a sheet on an iPhone: the page's title on top, the
+/// items as a list, at full height only, so 44 pt rows stay 44 pt (#284).
+private struct PageMenuSheet: View {
+    let model: NotebookEditorModel
+    let page: InkPageInfo
+    let number: Int
+    let onChangePaper: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                PageMenuItems(model: model, page: page, number: number, onChangePaper: onChangePaper, done: { dismiss() })
+            }
+            .navigationTitle(Text("Page \(number)"))
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("pageMenu.sheet")
     }
 }
