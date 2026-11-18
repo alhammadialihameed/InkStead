@@ -96,3 +96,13 @@ _Avoid_: highlight, selected fill (as the only sign)
 A named color for one part of one element in one state, such as the switch's off track. It points to a shared
 token, so one element can change without touching the others.
 _Avoid_: component token, local color
+
+**Native control**:
+The platform's own control that an element becomes on that platform: the iOS switch, the Material 3 button, the
+HarmonyOS toggle. An element uses it, in our colors, whenever it meets the contrast rules.
+_Avoid_: system widget, stock control
+
+**Own style**:
+Our drawing of a native control's parts while the control keeps its platform behaviour (tap, drag, haptics, what
+the screen reader says). Used only when the native control can't meet the contrast rules.
+_Avoid_: custom control (that is a control we build ourselves, the last resort)
