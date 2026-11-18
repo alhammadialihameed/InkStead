@@ -1749,6 +1749,7 @@ internal object MessageTexts {
         EditorMessage.PageLocked to context.getString(R.string.cv_notice_page_locked),
         EditorMessage.LayerLocked to context.getString(R.string.cv_notice_layer_locked),
         EditorMessage.Scribbled to context.getString(R.string.cv_notice_scribbled),
+        EditorMessage.LiveMathNoReader to context.getString(R.string.live_math_no_reader),
     )
 }
 

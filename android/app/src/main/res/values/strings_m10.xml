@@ -36,6 +36,8 @@
     <string name="live_math_syntax_title">This line can’t be read</string>
     <string name="live_math_syntax_body">Write it again, or correct how it was read.</string>
     <string name="live_math_and">%1$s and %2$s</string>
+    <string name="live_math_no_reader">Live math needs handwriting recognition, which this build of Inkstead doesn’t have.</string>
+    <string name="live_math_answer">Answer %1$s</string>
     <string name="settings_finger_held">Finger held</string>
     <string name="settings_finger_held_detail">A held finger gives the pen a second behavior</string>
     <string name="settings_finger_master">Finger modifiers</string>

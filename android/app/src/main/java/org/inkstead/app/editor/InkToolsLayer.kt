@@ -53,7 +53,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +72,7 @@ import org.inkstead.app.design.inkFadeIn
 import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.StrokeInput
 import org.inkstead.app.ink.ViewTransform
 import org.inkstead.app.inktools.FingerModifiers
@@ -215,12 +219,23 @@ class LiveMathUi {
 
     fun visible(l: LiveMathLine): Boolean = l.answer.isNotEmpty() && key(l) !in hidden
 
+    /** Where an answer sits on the page, in page points, with a little room around it: for taps and TalkBack. */
+    fun answerRect(l: LiveMathLine): InkRect {
+        val h = l.bbox.height.coerceAtLeast(12f)
+        val w = (l.answer.length * h * 0.55f).coerceAtLeast(h)
+        return InkRect(l.answerX - 4f, l.answerY - 4f, w + 8f, h + 8f)
+    }
+
     /** The answer at page point ([x], [y]), for a tap. */
     fun answerAt(x: Float, y: Float): LiveMathLine? = page.lines.firstOrNull { l ->
         if (!visible(l)) return@firstOrNull false
-        val h = l.bbox.height.coerceAtLeast(12f)
-        val w = (l.answer.length * h * 0.55f).coerceAtLeast(h)
-        x >= l.answerX - 4f && x <= l.answerX + w + 4f && y >= l.answerY - 4f && y <= l.answerY + h + 4f
+        val r = answerRect(l)
+        x >= r.x && x <= r.right && y >= r.y && y <= r.bottom
+    }
+
+    /** Opens the card of [l], or closes it when it is open. */
+    fun toggleCard(l: LiveMathLine) {
+        card = if (card?.line == l.line) null else l
     }
 }
 
@@ -231,7 +246,7 @@ fun liveMathTap(ui: LiveMathUi, x: Float, y: Float): Boolean {
         if (ui.card != null) { ui.card = null; return true }
         return false
     }
-    ui.card = if (ui.card?.line == hit.line) null else hit
+    ui.toggleCard(hit)
     return true
 }
 
@@ -317,6 +332,36 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
                 // Errors A1: a dotted underline in the warning color.
                 drawLine(warning, Offset(x, baseline + 4f), Offset(x + w, baseline + 4f), strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
             }
+        }
+    }
+    LiveMathAnswerNodes(ui, t)
+}
+
+/**
+ * Each answer for TalkBack, over where it is drawn: read when it appears or changes (a polite live
+ * region, Material 3 accessibility), and activating it opens its card. Touches go through to the page.
+ */
+@Composable
+private fun LiveMathAnswerNodes(ui: LiveMathUi, t: ViewTransform) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize()) {
+        for (l in ui.page.lines) {
+            if (!ui.visible(l)) continue
+            val r = ui.answerRect(l)
+            val label = context.getString(R.string.live_math_answer, l.answer)
+            Box(
+                Modifier
+                    .absoluteOffset { IntOffset(t.toScreenX(r.x).roundToInt(), t.toScreenY(r.y).roundToInt()) }
+                    .size(with(density) { (r.width * t.scale).toDp() }, with(density) { (r.height * t.scale).toDp() })
+                    .semantics {
+                        contentDescription = label
+                        liveRegion = LiveRegionMode.Polite
+                        role = Role.Button
+                        onClick { ui.toggleCard(l); true }
+                    }
+                    .testTag("liveMathAnswer-${l.line}"),
+            )
         }
     }
 }
