@@ -769,6 +769,27 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         apply(guarded { page?.delete(listOf(id)) })
     }
 
+    /** The strokes a formula object was read from that are still on the page (Formula T6). */
+    fun formulaStrokes(id: String): List<String> {
+        val o = editor.scene.objectOf(id) ?: return emptyList()
+        val m = Json.obj(o.json)
+        if (m["type"] != "math") return emptyList()
+        return (m["fromStrokes"] as? List<*>).orEmpty().filterIsInstance<String>().filter { editor.scene[it] != null }
+    }
+
+    /**
+     * "Back to handwriting" (Formula T6): the formula object goes and the strokes it was read
+     * from, which stayed on the page, are selected. One undo brings the formula back. False
+     * when it has no strokes to go back to.
+     */
+    fun formulaBackToInk(id: String): Boolean {
+        val strokes = formulaStrokes(id)
+        if (strokes.isEmpty() || refuseLocked()) return false
+        removeObject(id)
+        editor.select(org.inkstead.app.ink.CanvasSelection(strokes, emptyList()))
+        return true
+    }
+
     fun toggleCheckbox(id: String) {
         if (editor.scene.objectOf(id) == null) return
         apply(guarded { page?.toggleCheckbox(id) })

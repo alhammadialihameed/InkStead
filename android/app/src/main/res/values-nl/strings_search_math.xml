@@ -24,6 +24,8 @@
     <string name="math_insert_formula">Formule</string>
     <string name="math_insert_graph">Grafiek</string>
     <string name="math_edit_formula">Formule bewerken</string>
+    <string name="math_back_to_handwriting">Terug naar handschrift</string>
+    <string name="math_handwriting_preview">Het handschrift waaruit de formule is gelezen</string>
     <string name="math_edit_graph">Grafiek bewerken</string>
     <string name="math_formula">Formule</string>
     <string name="math_reading">Handschrift lezen…</string>

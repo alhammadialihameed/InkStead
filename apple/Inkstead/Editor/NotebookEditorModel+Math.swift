@@ -67,6 +67,36 @@ extension NotebookEditorModel {
         }
     }
 
+    /// The strokes a formula is read from (a lasso selection) or was read
+    /// from (a formula object's `fromStrokes` still on the page), for the
+    /// sheet's handwriting preview (Formula T3).
+    func mathStrokes(for source: MathSource) -> [InkStroke] {
+        let ids: [String]
+        switch source {
+        case .typed: return []
+        case .strokes(let chosen): ids = chosen
+        case .object(let id): ids = formulaStrokeIDs(id)
+        }
+        return ids.compactMap { canvas?.pageView.stroke($0) }
+    }
+
+    /// The strokes of a formula object that are still on the page.
+    func formulaStrokeIDs(_ id: String) -> [String] {
+        guard let object = canvas?.pageView.object(id), object.isFormula else { return [] }
+        let ids = object.fields["fromStrokes"] as? [String] ?? []
+        return ids.filter { canvas?.pageView.stroke($0) != nil }
+    }
+
+    /// "Back to handwriting" (Formula T6): the formula object goes, and the
+    /// strokes it was read from, which stayed on the page, are selected. One
+    /// undo brings the formula back.
+    func formulaBackToInk(_ id: String) {
+        let strokes = formulaStrokeIDs(id)
+        guard !strokes.isEmpty else { return }
+        removeObject(id)
+        canvas?.pageView.select(InkSelection(strokes: strokes))
+    }
+
     /// A new graph with these series at the insert point; then the graph
     /// sheet opens on it.
     @discardableResult

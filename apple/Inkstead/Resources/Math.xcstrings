@@ -245,6 +245,29 @@
         }
       }
     },
+    "Back to handwriting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى خط اليد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to handwriting"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug naar handschrift"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1345,6 +1368,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tik op een kromme om de coördinaten te zien. Sleep om de weergave te verschuiven en knijp om te zoomen."
+          }
+        }
+      }
+    },
+    "The handwriting the formula was read from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خط اليد الذي قُرئت منه الصيغة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The handwriting the formula was read from"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het handschrift waaruit de formule is gelezen"
           }
         }
       }

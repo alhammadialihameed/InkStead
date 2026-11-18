@@ -24,6 +24,8 @@
     <string name="math_insert_formula">Formula</string>
     <string name="math_insert_graph">Graph</string>
     <string name="math_edit_formula">Edit formula</string>
+    <string name="math_back_to_handwriting">Back to handwriting</string>
+    <string name="math_handwriting_preview">The handwriting the formula was read from</string>
     <string name="math_edit_graph">Edit graph</string>
     <string name="math_formula">Formula</string>
     <string name="math_reading">Reading the handwriting…</string>

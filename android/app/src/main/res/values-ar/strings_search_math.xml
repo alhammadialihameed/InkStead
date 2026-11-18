@@ -24,6 +24,8 @@
     <string name="math_insert_formula">صيغة</string>
     <string name="math_insert_graph">رسم بياني</string>
     <string name="math_edit_formula">حرّر الصيغة</string>
+    <string name="math_back_to_handwriting">العودة إلى خط اليد</string>
+    <string name="math_handwriting_preview">خط اليد الذي قُرئت منه الصيغة</string>
     <string name="math_edit_graph">حرّر الرسم البياني</string>
     <string name="math_formula">صيغة</string>
     <string name="math_reading">جارٍ قراءة خط اليد…</string>

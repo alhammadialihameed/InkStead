@@ -1160,6 +1160,7 @@ fun NotebookEditorScreen(
                                                     }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
                                                     onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
                                                     editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
+                                                    backToInk = org.inkstead.app.math.MathActions.backToInkForSelection(cv, sel),
                                                     onFlashcard = cards?.let { c ->
                                                         {
                                                             cardScope.launch {
