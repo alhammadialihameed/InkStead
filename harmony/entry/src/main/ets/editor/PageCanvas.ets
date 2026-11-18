@@ -45,7 +45,7 @@ import { CanvasInput, canvasClipboard, CanvasToast, newTextBox, selectionOfChang
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
 import { drawOrder, objectRect } from '../canvas/CanvasObjects';
-import { drawItems, drawTemplateArt, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
+import { drawItems, drawTemplateArt, GrainImage, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
@@ -303,6 +303,8 @@ export struct PageCanvas {
   private art: TemplateArt | undefined = undefined;
 
   private paths: Map<string, Path2D> = new Map();
+  /** The pencil's grain images, by stroke id and color (pencil T3). */
+  private grains: Map<string, GrainImage> = new Map();
   private images: Map<string, image.PixelMap | null> = new Map();
 
   // Drawing pointer
@@ -957,6 +959,7 @@ export struct PageCanvas {
     if (page.id !== this.shownPageId) {
       this.shownPageId = page.id;
       this.paths.clear();
+      this.grains.clear();
       this.cancelPointer();
       input?.clearSelection();
       input?.tape.reset();
@@ -1421,6 +1424,7 @@ export struct PageCanvas {
     const env = new RenderEnv(this.paint(), this.c());
     env.scale = this.viewScale;
     env.paths = this.paths;
+    env.grains = this.grains;
     const c = this.controller;
     if (c !== undefined) {
       env.layers = c.canvas.layers;
@@ -1524,6 +1528,13 @@ export struct PageCanvas {
       }
     });
     stale.forEach((id: string) => this.paths.delete(id));
+    const staleGrains: string[] = [];
+    this.grains.forEach((_: GrainImage, key: string) => {
+      if (!live.has(key.substring(0, key.indexOf('|')))) {
+        staleGrains.push(key);
+      }
+    });
+    staleGrains.forEach((key: string) => this.grains.delete(key));
   }
 
   /** Draws a decoded image, or starts decoding it and draws nothing yet. */
