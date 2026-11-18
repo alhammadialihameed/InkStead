@@ -1,0 +1,85 @@
+{
+  "id": "zoom-window",
+  "name": "Zoom window",
+  "group": 5,
+  "order": 15,
+  "purpose": "For small handwriting on iPad and tablets: a dashed box on the page shows where the writing goes, and a large writing area docked at the bottom fills it. Writing past the area's end moves the box on along the line; New line jumps to the next line. For zooming the whole page, pinch (the zoom pill of Page position pill).",
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Zoom box": "The 1.5 pt dashed box on the page, in lasso; drag it to move it.",
+    "Halo": "The page-colored line under the box so it reads on a tinted page. Decoration.",
+    "Panel": "The raised panel docked at the bottom of the screen, over the page. Decoration: its edge and shadow set it apart.",
+    "Panel edge": "Its 1 pt hairline. Decoration.",
+    "Writing area": "The large area in the page color where the hand writes; it shows the box's contents enlarged. Decoration.",
+    "Area edge": "The 1 pt edge of the writing area, at 3:1 on the panel.",
+    "Line": "The writing line in the area, in the template line color. Decoration.",
+    "Controls": "Move back, New line and Close.",
+    "Move back off": "Move back is off at the start of the page.",
+    "Focus ring": "2 pt ring inside the focused button."
+  },
+  "tokens": {
+    "zoom-window-box": "lasso",
+    "zoom-window-halo": "page",
+    "zoom-window-panel": "surface-raised",
+    "zoom-window-edge": "outline",
+    "zoom-window-area": "page",
+    "zoom-window-area-edge": "outline-strong",
+    "zoom-window-line": "template-line",
+    "zoom-window-icon": "on-surface",
+    "zoom-window-hover": "surface-sunken",
+    "zoom-window-disabled": "on-surface-disabled",
+    "zoom-window-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Writing", "kind": "rest"},
+    {"key": "hover", "label": "Pointer over New line", "kind": "hover"},
+    {"key": "pressed", "label": "New line pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Move back focused", "kind": "focused"},
+    {"key": "disabled", "label": "At the start of the page: Move back off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Zoom box", "token": "zoom-window-box", "against": "zoom-window-halo", "kind": "part"},
+    {"state": "rest", "part": "Halo", "token": "zoom-window-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Panel", "token": "zoom-window-panel", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Panel edge", "token": "zoom-window-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Writing area", "token": "zoom-window-area", "against": "zoom-window-panel", "kind": "decoration"},
+    {"state": "rest", "part": "Area edge", "token": "zoom-window-area-edge", "against": "zoom-window-panel", "kind": "part"},
+    {"state": "rest", "part": "Line", "token": "zoom-window-line", "against": "zoom-window-area", "kind": "decoration"},
+    {"state": "rest", "part": "Controls", "token": "zoom-window-icon", "against": "zoom-window-panel", "kind": "text"},
+    {"state": "hover", "part": "Controls", "token": "zoom-window-icon", "against": "zoom-window-hover", "kind": "text"},
+    {"state": "hover", "part": "Zoom box", "token": "zoom-window-box", "against": "zoom-window-halo", "kind": "part"},
+    {"state": "pressed", "part": "Controls", "token": "zoom-window-icon", "against": "zoom-window-hover", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "zoom-window-focus", "against": "zoom-window-panel", "kind": "focus"},
+    {"state": "focused", "part": "Controls", "token": "zoom-window-icon", "against": "zoom-window-panel", "kind": "text"},
+    {"state": "disabled", "part": "Move back off", "token": "zoom-window-disabled", "against": "zoom-window-panel", "kind": "disabled"},
+    {"state": "disabled", "part": "Controls", "token": "zoom-window-icon", "against": "zoom-window-panel", "kind": "text"},
+    {"state": "disabled", "part": "Zoom box", "token": "zoom-window-box", "against": "zoom-window-halo", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Writing", "use": "From More tools (iPad and tablets only; phones don't offer it): the box sits on the line, the area magnifies it about three times. Writing past the area's end moves the box on along the line."},
+    {"name": "New line", "use": "Jumps the box to the start of the next line; Move back steps it back one box width."}
+  ],
+  "rtl": "In an Arabic notebook the box starts at the right of the line and moves on to the left; Move back and New line point the other way and sit on the opposite sides of the area. Handwriting itself is never mirrored.",
+  "large_text": "There is no text in the window; the buttons keep 44 pt (48 dp, 48 vp) targets and the writing area keeps its height. Screen reader labels carry the names.",
+  "motion": "The panel rises from the bottom edge when the zoom window opens (Bar, duration-medium). When writing reaches the area's end, the box slides to the next spot (duration-medium) and the area's ink scrolls with it. Reduced motion: the box jumps. E-ink: the box jumps and the area redraws once.",
+  "reader": [
+    {"platform": "apple", "says": "“Zoom window, writing area, allows direct touch.” Buttons: “Move back, button”, “New line, button”, “Close zoom window, button”. Off: “Move back, dimmed, button.”"},
+    {"platform": "android", "says": "“Zoom window, writing area.” Buttons as on iPad; off adds “disabled”."},
+    {"platform": "harmony", "says": "“Zoom window, writing area.” Buttons as on iPad; off adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own view under the canvas: a second ink canvas for the writing area, SwiftUI Buttons; the box drawn by the canvas overlay", "colors": "Panel surface-raised (Liquid Glass with this solid fallback), every color from the element tokens.", "behaviour": "Built by us: the direct-touch trait on the area, Buttons with labels, pointer hover, Reduce Motion. To be checked on an iPad with an Apple Pencil and VoiceOver (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own composable: a second canvas and Material 3 IconButtons in a bottom Surface", "colors": "The same element tokens; IconButtonDefaults colors with disabledContentColor on-surface-disabled.", "behaviour": "Native IconButton ripple and 48 dp targets; the area and the box are ours. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own component: a second Canvas and HDS icon Buttons in a bottom panel", "colors": "The same element tokens.", "behaviour": "Native button press effect; the area and the box are ours. To be checked on a device (#236)."}
+  ],
+  "icons": ["close"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Zoom window (dashed box, panel below, moves on, New line); More tools (iPhone): Zoom window is iPad only.",
+    "Finished element pages (the catalog): Zoom window.",
+    "Element list for 1.0 (#234): Zoom window, Small handwriting (M4).",
+    "Apple HIG Apple Pencil and Scribble; Material 3 Bottom sheets and Icon buttons; HarmonyOS Design Button."
+  ]
+}

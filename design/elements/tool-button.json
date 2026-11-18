@@ -1,0 +1,93 @@
+{
+  "id": "tool-button",
+  "name": "Tool button",
+  "group": 5,
+  "order": 4,
+  "purpose": "One canvas tool as an icon button: in the docked bar, the side rail, the iPhone floating bar (the pen button) and More tools. Drawing tools show their current ink as a short bar under the icon; tap the chosen tool again for its options. The same button, as an on/off toggle before Undo in the title bar, is Draw with finger (decision 13). In the floating tray on iPad the tools are drawn as pens instead (Tool tray).",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Icon": "The tool's line icon from design/icons.",
+    "Ink bar": "The pen's current ink as a short bar under the icon. Decoration: the spoken name says the color.",
+    "Ink bar edge": "The 1 pt edge of the ink bar, so white ink and the yellow highlighter show.",
+    "Highlight": "The fill under the pointer or finger. Decoration.",
+    "Selected fill": "The accent container fill of the chosen tool, or of Draw with finger when on. Decoration: the edge is the mark.",
+    "Selected edge": "The 1.5 pt accent edge of the chosen tool: the selection mark.",
+    "Selected icon": "The chosen tool's icon on its fill.",
+    "Disabled icon": "On a locked page the drawing tools are off; their icons and ink bars turn disabled.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "tool-button-icon": "on-surface",
+    "tool-button-ink-blue": "ink-blue",
+    "tool-button-hl-yellow": "hl-yellow",
+    "tool-button-ink-edge": "outline-strong",
+    "tool-button-highlight": "surface-sunken",
+    "tool-button-selected-fill": "accent-container",
+    "tool-button-selected-edge": "accent",
+    "tool-button-selected-icon": "on-accent-container",
+    "tool-button-disabled": "on-surface-disabled",
+    "tool-button-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, highlighter chosen", "kind": "rest"},
+    {"key": "selected", "label": "Pen chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on the pen", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on the pen", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on the pen", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled (locked page)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Icon", "token": "tool-button-icon", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Ink bar", "token": "tool-button-ink-blue", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Ink bar edge", "token": "tool-button-ink-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Selected fill", "token": "tool-button-selected-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Selected edge", "token": "tool-button-selected-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Selected icon", "token": "tool-button-selected-icon", "against": "tool-button-selected-fill", "kind": "text"},
+    {"state": "rest", "part": "Ink bar edge", "token": "tool-button-ink-edge", "against": "tool-button-selected-fill", "kind": "part"},
+    {"state": "selected", "part": "Selected fill", "token": "tool-button-selected-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Selected edge", "token": "tool-button-selected-edge", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Selected icon", "token": "tool-button-selected-icon", "against": "tool-button-selected-fill", "kind": "text"},
+    {"state": "selected", "part": "Ink bar", "token": "tool-button-ink-blue", "against": "tool-button-selected-fill", "kind": "decoration"},
+    {"state": "selected", "part": "Ink bar edge", "token": "tool-button-ink-edge", "against": "tool-button-selected-fill", "kind": "part"},
+    {"state": "selected", "part": "Icon", "token": "tool-button-icon", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "tool-button-highlight", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Icon", "token": "tool-button-icon", "against": "tool-button-highlight", "kind": "text"},
+    {"state": "hover", "part": "Ink bar edge", "token": "tool-button-ink-edge", "against": "tool-button-highlight", "kind": "part"},
+    {"state": "pressed", "part": "Highlight", "token": "tool-button-highlight", "against": "surfaces", "kind": "decoration"},
+    {"state": "pressed", "part": "Icon", "token": "tool-button-icon", "against": "tool-button-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Ink bar edge", "token": "tool-button-ink-edge", "against": "tool-button-highlight", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "tool-button-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Icon", "token": "tool-button-icon", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Disabled icon", "token": "tool-button-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Pen with ink bar", "use": "Pens and highlighters: the current ink under the icon, so the tool and its color read as one."},
+    {"name": "Tool without ink", "use": "Eraser, lasso, ruler, shapes: the icon alone."},
+    {"name": "Draw with finger (decision 13)", "use": "Before Undo in the iPad title bar and at the end of the iPhone floating bar: off, one finger scrolls; on, one finger draws, with the chosen tool's fill and edge. It changes at once for this device only, and a toast says what changed. The same switch stays in More."},
+    {"name": "Pen button on iPhone", "use": "The first item of the floating bar: the pen in hand with its ink bar; hold it to fan out the tools (decision 7)."},
+    {"name": "In the side rail", "use": "Stacked on the trailing edge; the chosen tool's options open in a bar at the top of the canvas."}
+  ],
+  "rtl": "Rows of tools run right to left, the first tool at the right. The icons don't flip (a pen is a pen); the ink bar stays centered under the icon. Draw with finger keeps its place before Undo, which is to its left in Arabic.",
+  "large_text": "The button keeps its 44 pt size; it has no visible text. When held, the Large Content Viewer on iPad and iPhone shows the tool's icon and name.",
+  "motion": "Choosing a tool fades its fill in duration-short (120 ms) and lifts the icon 2 pt on spring-snappy; pressing scales the button to 0.94. Draw with finger crossfades on and off in duration-short. Reduced motion: no lift, crossfade only. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Pen, blue, selected, button. Double-tap for pen settings.” Draw with finger: “Draw with finger, toggle button, off.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Pen, blue, selected. Double-tap for pen settings.” Draw with finger: “Draw with finger, off, switch.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Pen, blue, selected, button.” Draw with finger: “Draw with finger, off.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "SwiftUI Button with InkToolButtonStyle (a ButtonStyle); Draw with finger is a Toggle with .toggleStyle(.button) and the same style", "colors": "Icon tool-button-icon; chosen: tool-button-selected-fill with a 1.5 pt tool-button-selected-edge and tool-button-selected-icon; ink bar from the pen palette with a 1 pt tool-button-ink-edge; hover tool-button-highlight; disabled tool-button-disabled; focus tool-button-focus.", "behaviour": "Kept: Button semantics, the isSelected trait, pointer hover, the Large Content Viewer. Rebuilt in the style: the press look and the chosen fill and edge. Liquid Glass comes from the bar it sits in, not the button."},
+    {"platform": "android", "step": "native", "control": "Material 3 OutlinedIconToggleButton; Draw with finger the same toggle", "colors": "IconButtonDefaults.outlinedIconToggleButtonColors: contentColor tool-button-icon, checkedContainerColor tool-button-selected-fill, checkedContentColor tool-button-selected-icon, disabledContentColor tool-button-disabled; border BorderStroke(1.5 dp, tool-button-selected-edge) when checked and none when not.", "behaviour": "Native: ripple state layer, toggle semantics read as selected or on, 48 dp target; the Expressive shape turns from round to a rounded square when checked."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Button (ButtonType.Normal) with stateStyles", "colors": "backgroundColor tool-button-selected-fill and a 1.5 vp tool-button-selected-edge border when chosen; icon fillColor tool-button-icon or tool-button-selected-icon; disabled tool-button-disabled through stateStyles; focus box in tool-button-focus.", "behaviour": "Native: press effect, focus box, the screen reader's button role with its selected state."}
+  ],
+  "icons": ["pen", "highlighter", "eraser", "lasso"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Editor: tools as a side rail, Editor: tools docked on top, Notebook editor (iPhone), Draw with finger: on (iPad and iPhone), Locked page (flow 2).",
+    "Owner decisions 7, 13 and 22.",
+    "Finished element pages (the catalog): Tool button (the 1.5 pt accent edge: the fill alone was 1.23:1).",
+    "Apple HIG Toolbars and Toggles; Material 3 Icon buttons (toggle); HarmonyOS Design Buttons."
+  ]
+}

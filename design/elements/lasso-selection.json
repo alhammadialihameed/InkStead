@@ -1,0 +1,91 @@
+{
+  "id": "lasso-selection",
+  "name": "Lasso selection",
+  "group": 5,
+  "order": 10,
+  "purpose": "Shows what the lasso caught on the page: the dashed outline along the pen path, handles to resize, a knob to rotate and the count under it. The same marks frame a selected image, text box or table, and give a rectangle its corner radius handles (M12). The actions for the selection are in the Edit bar, not here.",
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "selected",
+  "motion_state": "selected",
+  "font_size": 15,
+  "parts": {
+    "Outline": "The 1.5 pt dashed line along the lasso path, solid for the transform box and an object frame. Lasso color.",
+    "Halo": "A page-colored line under every mark, 1.5 pt wider. It is invisible on a white page and sets the marks apart on a tinted page. Decoration: the outline and handles carry the contrast against it.",
+    "Handles": "Eight handles on the box: corners keep proportions, sides stretch. Page fill with a lasso edge.",
+    "Active handle": "The handle being dragged, filled with lasso.",
+    "Rotate knob": "A round knob on a short stem above the top edge; it snaps every 15° with a haptic tap.",
+    "Count": "The chip under the selection: “14 strokes”; while resizing it shows the size, while rotating the angle. Lasso fill, page-colored text.",
+    "Corner radius handles": "M12: a small diamond inside each corner of a selected rectangle, triangle, polygon or star; a held finger moves all four.",
+    "Lock": "The lock chip on a locked object, which the lasso leaves out (T8).",
+    "Focus ring": "2 pt lasso ring with a 2 pt page-colored gap, when a handle is reached by keyboard."
+  },
+  "tokens": {
+    "lasso-selection-line": "lasso",
+    "lasso-selection-halo": "page",
+    "lasso-selection-handle": "page",
+    "lasso-selection-handle-edge": "lasso",
+    "lasso-selection-handle-active": "lasso",
+    "lasso-selection-chip": "lasso",
+    "lasso-selection-chip-label": "page",
+    "lasso-selection-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Lasso closing: the outline follows the pen", "kind": "rest"},
+    {"key": "selected", "label": "Selected: handles, rotate knob and count", "kind": "selected"},
+    {"key": "hover", "label": "Pointer over a corner handle", "kind": "hover"},
+    {"key": "pressed", "label": "Resizing from a corner", "kind": "pressed"},
+    {"key": "focused", "label": "Corner handle focused", "kind": "focused"},
+    {"key": "disabled", "label": "A locked object left out", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Outline", "token": "lasso-selection-line", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "rest", "part": "Halo", "token": "lasso-selection-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Outline", "token": "lasso-selection-line", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "selected", "part": "Halo", "token": "lasso-selection-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Handles", "token": "lasso-selection-handle", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Handles", "token": "lasso-selection-handle-edge", "against": "lasso-selection-handle", "kind": "part"},
+    {"state": "selected", "part": "Rotate knob", "token": "lasso-selection-handle-edge", "against": "lasso-selection-handle", "kind": "part"},
+    {"state": "selected", "part": "Count", "token": "lasso-selection-chip-label", "against": "lasso-selection-chip", "kind": "text"},
+    {"state": "selected", "part": "Count", "token": "lasso-selection-chip", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "selected", "part": "Corner radius handles", "token": "lasso-selection-handle-edge", "against": "lasso-selection-handle", "kind": "part"},
+    {"state": "hover", "part": "Handles", "token": "lasso-selection-handle-edge", "against": "lasso-selection-handle", "kind": "part"},
+    {"state": "hover", "part": "Outline", "token": "lasso-selection-line", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "pressed", "part": "Active handle", "token": "lasso-selection-handle-active", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "pressed", "part": "Outline", "token": "lasso-selection-line", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "pressed", "part": "Count", "token": "lasso-selection-chip-label", "against": "lasso-selection-chip", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "lasso-selection-focus", "against": "lasso-selection-halo", "kind": "focus"},
+    {"state": "focused", "part": "Handles", "token": "lasso-selection-handle-edge", "against": "lasso-selection-handle", "kind": "part"},
+    {"state": "disabled", "part": "Lock", "token": "lasso-selection-chip-label", "against": "lasso-selection-chip", "kind": "disabled"},
+    {"state": "disabled", "part": "Lock", "token": "lasso-selection-chip", "against": "lasso-selection-halo", "kind": "part"},
+    {"state": "disabled", "part": "Outline", "token": "lasso-selection-line", "against": "lasso-selection-halo", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Lasso outline", "use": "While the pen draws the loop: the dashed outline follows the pen. On release it closes and the handles and count appear (T1). Rectangle mode draws a box instead (T9)."},
+    {"name": "Selection with handles and count", "use": "Eight handles, the rotate knob above and the count under it; drag inside to move. The Edit bar rises above the tray at the same time."},
+    {"name": "Transform box", "use": "While moving, scaling or rotating the outline turns solid; the count shows the size (120 × 48 mm) or the angle (30°, in 15° steps)."},
+    {"name": "Selected object frame", "use": "An image, text box or table tapped with the lasso or a finger: a solid frame with four corner handles and the object's name. A text box adds side handles for its width (Text box element)."},
+    {"name": "Corner radius handles (M12)", "use": "A selected rectangle, triangle, polygon or star gets a diamond inside each corner; drag one to round that corner, hold a finger to round all four (PEN-33). The chip shows the radius."},
+    {"name": "Locked object left out", "use": "A locked object inside the loop is not selected; it shows the lock chip and a message says how many were left out (T8)."}
+  ],
+  "rtl": "The marks are drawings on the page and do not mirror; the count chip reads in Arabic with Arabic digits (١٤ خطًا) and stays centered under the selection. The rotate knob stays above the top edge.",
+  "large_text": "The count chip grows with the text size and wraps to two lines at most; it never covers the selection and moves below the Edit bar's reach. Handles keep their size; their touch area is 44 pt (48 dp, 48 vp) at any text size.",
+  "motion": "The outline draws along the pen path as it is drawn, then the handles and count fade in with the Edit bar (Lasso, duration-medium). Moving follows the finger 1:1; the rotate knob snaps every 15° with the platform's light haptic. Reduced motion: the handles and count appear at once, no fade. E-ink: everything appears at once when the pen lifts, and the outline is redrawn only when the selection stops moving.",
+  "reader": [
+    {"platform": "apple", "says": "“14 strokes selected.” Handles: “Resize, adjustable”, “Rotate, 0 degrees, adjustable”. A locked object: “Photo, locked, not selected.”"},
+    {"platform": "android", "says": "“14 strokes selected.” Handles: “Resize, seek control” with custom actions Larger and Smaller; “Rotate, 0 degrees”."},
+    {"platform": "harmony", "says": "“14 strokes selected.” Handles: “Resize, slider”; “Rotate, 0 degrees, slider”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "Drawn by our canvas (InkCanvasView) in a selection layer; PencilKit's PKLassoTool is not used", "colors": "PencilKit's lasso draws its own selection look, which can't be colored and has no count, object frame or corner handles; ours takes every color from the element tokens.", "behaviour": "Built by us: the adjustable trait on handles, pointer hover growing the handle on iPad, UIImpactFeedbackGenerator on each 15° step, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Drawn in our canvas composable's overlay layer (Compose has no selection overlay for ink)", "colors": "The same element tokens.", "behaviour": "Built by us: semantics with custom actions for resize and rotate, HapticFeedbackConstants.SEGMENT_TICK on 15° steps, 48 dp handle targets. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Drawn on our ArkUI Canvas overlay; the system has no selection overlay for ink we can use", "colors": "The same element tokens.", "behaviour": "Built by us: accessibility slider role on handles, the light haptic on steps, 48 vp targets. To be checked on a device (#236)."}
+  ],
+  "icons": ["lock"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Lasso selection, bar and More; Image on the page; Long press on an object; Lasso (iPhone); flow 12: Pie and corners, Circle to lasso.",
+    "Finished element pages (the catalog): Lasso selection (handles, count, lasso on page).",
+    "docs/spec/tools/lasso.md T1 to T10; spec 01 PEN-13, PEN-33 (corner radius per corner), PAG-19 (objects).",
+    "Element list for 1.0 (#234): dashed outline, handles, count, transform box, selected object frame; corner radius handles (M12).",
+    "Apple HIG Apple Pencil and Scribble, Playing haptics; Material 3 Gestures; HarmonyOS Design Touchscreen gestures."
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "lock-badge",
+  "name": "Lock badge",
+  "group": 5,
+  "order": 28,
+  "purpose": "Says that a notebook or a page is locked, with a lock and the word Locked, never the icon alone. It sits in the top trailing corner of a notebook's cover and of a locked page. It only shows the state; Unlock lives in the bar or screen that comes with it.",
+  "surfaces": ["page", "page-tinted"],
+  "not_interactive": true,
+  "main_state": "on-page",
+  "motion_state": "on-page",
+  "font_size": 17,
+  "parts": {
+    "Plate": "The small capsule behind the icon and word. It carries the contrast itself, because it sits on a cover color the person picked or on the page.",
+    "Icon": "The lock, 1.2 times the text size.",
+    "Word": "Locked.",
+    "Cover": "On a tile, the notebook's stored cover color (shown here as purple). Decoration: the badge's plate carries the contrast."
+  },
+  "tokens": {
+    "lock-badge-plate": "surface-raised",
+    "lock-badge-icon": "on-surface",
+    "lock-badge-word": "on-surface",
+    "lock-badge-cover": "ink-purple"
+  },
+  "states": [
+    {"key": "on-tile", "label": "On a tile", "kind": "rest"},
+    {"key": "on-page", "label": "On a locked page", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "on-tile", "part": "Cover", "token": "lock-badge-cover", "against": "surfaces", "kind": "decoration"},
+    {"state": "on-tile", "part": "Plate", "token": "lock-badge-plate", "against": "lock-badge-cover", "kind": "decoration"},
+    {"state": "on-tile", "part": "Icon", "token": "lock-badge-icon", "against": "lock-badge-plate", "kind": "text"},
+    {"state": "on-tile", "part": "Word", "token": "lock-badge-word", "against": "lock-badge-plate", "kind": "text"},
+    {"state": "on-page", "part": "Plate", "token": "lock-badge-plate", "against": "surfaces", "kind": "decoration"},
+    {"state": "on-page", "part": "Icon", "token": "lock-badge-icon", "against": "lock-badge-plate", "kind": "text"},
+    {"state": "on-page", "part": "Word", "token": "lock-badge-word", "against": "lock-badge-plate", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "On a tile", "use": "An encrypted or locked notebook in the library: only its cover color shows, never its first page, with the badge in the top trailing corner. The status line under the title also says Encrypted."},
+    {"name": "On a locked page", "use": "A page locked from its page menu: the badge in the page's top trailing corner while the tools give way to a bar that says the page is locked, with Unlock (that bar is the Context bar)."},
+    {"name": "In a locked notebook tab", "use": "iPad only: a tab whose notebook locked again while open keeps the badge on its tab; the page is replaced by the lock and Unlock."}
+  ],
+  "rtl": "The badge sits in the top trailing corner, which is the top left in Arabic; the lock stays before the word (to its right).",
+  "large_text": "The word and icon grow with the text size up to 1.5 times; past that the badge keeps that size so it never covers more of the cover or page. VoiceOver and TalkBack still read Locked in full.",
+  "motion": "None while it shows. Unlocking crossfades the badge away in duration-short (the page or cover crossfades with it). Reduced motion: the same crossfade. E-ink: it goes at once.",
+  "reader": [
+    {"platform": "apple", "says": "Part of the item's label: “Journal, notebook, locked.” On a page: “Page 4, locked.”"},
+    {"platform": "android", "says": "Part of the item's description: “Journal, locked.” On a page: “Page 4, locked.”"},
+    {"platform": "harmony", "says": "“Journal, locked.” On a page: “Page 4, locked.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own badge: a Label (lock image and Locked) in a Capsule, overlaid on the cover or page; accessibilityHidden, its words go into the item's label", "colors": "Plate surface-raised, icon and word on-surface, a soft neutral shadow.", "behaviour": "Not focusable on its own."},
+    {"platform": "android", "step": "none", "control": "Our own badge: a Surface with 8 dp corners holding an Icon and Text; merged into the item's semantics", "colors": "As on iPad and iPhone.", "behaviour": "Not focusable on its own; the item's contentDescription ends with “locked”."},
+    {"platform": "harmony", "step": "none", "control": "Our own badge: a Row with an Image and Text in a capsule; accessibilityGroup on the item", "colors": "As on iPad and iPhone.", "behaviour": "Not focusable on its own; read as part of the item."}
+  ],
+  "icons": ["lock"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Locked page (flow 2, e2-page-locked), Locked notebook tab (flow 8, enc-tab), Books and PDFs in a folder (flow 4), Library (flow 1, the Journal tile).",
+    "Finished element pages (the catalog): Lock badge.",
+    "Spec 02 PAG-20, PAG-25; Mobbin: Apple Notes locked note, GoodNotes iOS Unlock Notebook in its tab.",
+    "Apple HIG Accessibility (status never by color or icon alone); Material 3 Badges; HarmonyOS Design badges."
+  ]
+}
