@@ -42,10 +42,10 @@ Designs: `e2-ruler`, `e2-ruler-angle` (tablets); on phones the ruler is in More 
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 straight along the edge | `measure::strokes_follow_the_ruler` | `RulerTests.testCoreStrokesFollowEveryLongEdge`, `testStubStrokesFollowEveryLongEdge` | `CanvasControllerTest.rulerAndMirrorGoIntoTheCommit` | Apple and Android UI: draw along the ruler with recorded points; the stored stroke is a line |
-| T2 away unaffected | | | | Apple and Android: a stroke 10 mm from the edge keeps its points |
-| T3 every edge, after rotating | `measure::the_line_turns_with_the_ruler` | `RulerTests.testTurningKeepsTheMiddleInPlace` | | Android: a stroke along the ruler at 30° follows 30° |
-| T4 fingers move, palm doesn't | | | | Apple and Android UI: one-finger drag moves it, a palm-sized contact doesn't |
-| T5 angle snap, typed angle | | | | Apple and Android: rotation snaps to 15° steps; a typed 37.5° is kept |
-| T6 paper scale | `pdf::notebook` `a_ten_cm_ruler_line_is_ten_cm_in_the_pdf`, `edit::pen` `ruler_lines_measure_exactly` | | `CanvasHelpersTest.rulerMeasuresInCentimetresAndEasternDigits` | Android and HarmonyOS: inches for en-US (Apple has the Ruler unit setting) |
-| T7 reachable | | | | Apple and Android: the ruler clamps to keep 2 cm on screen |
+| T1 straight along the edge | `measure::strokes_follow_the_ruler` | `RulerTests.testCoreStrokesFollowEveryLongEdge`, `testStubStrokesFollowEveryLongEdge`; `RulerUITests.testAStrokeAlongTheEdgeIsARuledLine` | `CanvasControllerTest.rulerAndMirrorGoIntoTheCommit`; `RulerToolTest.aPenStrokeAlongTheEdgeIsStoredAsALine` (instrumented) | |
+| T2 away unaffected | | `RulerTests.testStubStrokeTenMillimetresAwayKeepsItsPoints`, `testCoreStrokeTenMillimetresAwayKeepsItsPoints` | `CanvasControllerTest.aStrokeTenMillimetresFromTheRulerKeepsItsPoints` | |
+| T3 every edge, after rotating | `measure::the_line_turns_with_the_ruler` | `RulerTests.testTurningKeepsTheMiddleInPlace` | `CanvasControllerTest.aStrokeAlongTheRulerAt30DegreesFollows30` | |
+| T4 fingers move, palm doesn't | | `RulerUITests.testOneFingerMovesTheRuler`, `RulerTests.testAPalmDoesNotMoveTheRuler` | `RulerToolTest.oneFingerMovesTheRuler`, `aPalmOnTheRulerDoesNotMoveIt` (instrumented) | Apple UI: a palm-sized contact (XCUITest can't make one; a device check) |
+| T5 angle snap, typed angle | | `RulerTests.testTurningSnapsTo15DegreeSteps`, `testATypedAngleIsKept` | `CanvasControllerTest.turningTheRulerSnapsTo15DegreeSteps`, `aTypedAngleIsKept`; `RulerRulesTest.aTypedAngleReadsCommasDegreesAndEasternDigits` | Apple and Android: the field to type the angle (a new control, waits for the owner) |
+| T6 paper scale | `pdf::notebook` `a_ten_cm_ruler_line_is_ten_cm_in_the_pdf`, `edit::pen` `ruler_lines_measure_exactly` | | `CanvasHelpersTest.rulerMeasuresInCentimetresAndEasternDigits`, `theRulerMeasuresInInchesInTheUs`; HarmonyOS `InkTools.test.ets` `theRulerMeasuresInInchesInTheUs` | |
+| T7 reachable | | `RulerTests.testTheRulerKeepsTwoCentimetresOnScreen` | `RulerRulesTest.theRulerKeepsTwoCentimetresOnEachSide`, `aRulerOffScreenAfterAZoomMayComeBack`; `CanvasControllerTest.draggedPastTheScreenTheRulerKeepsTwoCentimetres` | |
