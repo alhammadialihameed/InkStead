@@ -1,0 +1,1358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M8 authors and mounts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Caveat:wght@500&family=Aref+Ruqaa&family=Markazi+Text:wght@400;600&family=Noto+Sans+Arabic:wght@400;500;600&display=swap">
+<style>
+/* ===== Design tokens: copied from design/tokens.css (generated from design/tokens). ===== */
+/* Generated from design/tokens. Do not edit by hand. */
+:root, [data-theme="light"] {
+  --surface: #f6f8f8;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e9eeee;
+  --outline: #d3dcdc;
+  --outline-strong: #6f8284;
+  --on-surface: #152022;
+  --on-surface-muted: #4b5b5d;
+  --accent: #00687a;
+  --on-accent: #ffffff;
+  --accent-container: #d2edf1;
+  --on-accent-container: #003842;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --danger-container: #fbe3e0;
+  --warning: #7d4f00;
+  --warning-container: #fbefd6;
+  --success: #1d5d9e;
+  --success-container: #dce8f6;
+  --focus-ring: #00687a;
+  --page: #ffffff;
+  --page-tinted: #ffffff;
+  --template-line: #bcd0e2;
+  --template-line-tinted: #bcd0e2;
+  --page-edge-tinted: #00000000;
+  --ink-display-cap: #1a1a1a;
+  --lasso: #00687a;
+  --scrim: rgba(10, 20, 22, 0.40);
+  --ink-black: #1a1a1a;
+  --ink-gray: #6b6b6b;
+  --ink-blue: #1f5fbf;
+  --ink-light-blue: #3fa7e0;
+  --ink-red: #d62828;
+  --ink-pink: #e0559b;
+  --ink-green: #2a9d4b;
+  --ink-olive: #7a8b2e;
+  --ink-orange: #f07f1a;
+  --ink-brown: #8a5a2b;
+  --ink-purple: #7b3fb8;
+  --ink-white: #ffffff;
+  --hl-yellow: #ffe14d;
+  --hl-green: #9be67a;
+  --hl-pink: #ff9ccb;
+  --hl-blue: #8ccbff;
+  --shadow-popover: 0 8px 24px rgba(16, 32, 34, 0.14), 0 1px 3px rgba(16, 32, 34, 0.10);
+  --shadow-sheet: 0 16px 48px rgba(16, 32, 34, 0.20);
+  --shadow-tile: 0 1px 2px rgba(16, 32, 34, 0.12);
+}
+[data-theme="dark"] {
+  --surface: #121718;
+  --surface-raised: #1b2223;
+  --surface-sunken: #0b0f10;
+  --outline: #2c3637;
+  --outline-strong: #7b8e90;
+  --on-surface: #e5eded;
+  --on-surface-muted: #a3b2b3;
+  --accent: #5cc8d6;
+  --on-accent: #00262d;
+  --accent-container: #123f47;
+  --on-accent-container: #c8f0f5;
+  --danger: #ff8f80;
+  --on-danger: #3b0905;
+  --danger-container: #43160f;
+  --warning: #f0b44b;
+  --warning-container: #3a2908;
+  --success: #8fbaf0;
+  --success-container: #14304d;
+  --focus-ring: #5cc8d6;
+  --page-tinted: #25292a;
+  --template-line-tinted: #434a4e;
+  --page-edge-tinted: #ffffff14;
+  --ink-display-cap: #ececec;
+  --scrim: rgba(0, 0, 0, 0.60);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-sheet: 0 16px 48px rgba(0, 0, 0, 0.60);
+  --shadow-tile: none;
+}
+[data-theme="paper"] {
+  --surface: #f5f0e6;
+  --surface-raised: #fbf8f1;
+  --surface-sunken: #ebe4d5;
+  --outline: #d9cfbb;
+  --outline-strong: #857a64;
+  --on-surface: #28231a;
+  --on-surface-muted: #5b5344;
+  --accent: #005f6f;
+  --accent-container: #d5e7e2;
+  --on-accent-container: #00353e;
+  --danger: #a8281f;
+  --danger-container: #f6dcd3;
+  --warning: #774b00;
+  --warning-container: #f3e3c2;
+  --success: #1f5893;
+  --success-container: #dce3ea;
+  --focus-ring: #005f6f;
+  --page: #fbf7ee;
+  --page-tinted: #fbf7ee;
+  --template-line: #d6c9ad;
+  --template-line-tinted: #d6c9ad;
+  --page-edge-tinted: #00000000;
+  --ink-display-cap: #1a1a1a;
+  --lasso: #005f6f;
+  --scrim: rgba(40, 35, 26, 0.40);
+  --shadow-popover: 0 8px 24px rgba(48, 38, 20, 0.14), 0 1px 3px rgba(48, 38, 20, 0.10);
+  --shadow-sheet: 0 16px 48px rgba(48, 38, 20, 0.20);
+  --shadow-tile: 0 1px 2px rgba(48, 38, 20, 0.14);
+}
+[data-theme="hc-light"] {
+  --surface: #ffffff;
+  --surface-sunken: #eeeeee;
+  --outline: #595959;
+  --outline-strong: #000000;
+  --on-surface: #000000;
+  --on-surface-muted: #2e2e2e;
+  --accent: #004753;
+  --accent-container: #c9eaef;
+  --on-accent-container: #00232a;
+  --danger: #8a1209;
+  --warning: #553300;
+  --success: #0d3e72;
+  --focus-ring: #000000;
+  --template-line: #7f9bb6;
+  --template-line-tinted: #7f9bb6;
+  --page-edge-tinted: #00000000;
+  --ink-display-cap: #000000;
+  --lasso: #004753;
+  --scrim: rgba(0, 0, 0, 0.60);
+  --shadow-popover: none;
+  --shadow-sheet: none;
+  --shadow-tile: none;
+}
+[data-theme="hc-dark"] {
+  --surface: #000000;
+  --surface-raised: #0e0e0e;
+  --surface-sunken: #000000;
+  --outline: #8a8a8a;
+  --outline-strong: #ffffff;
+  --on-surface: #ffffff;
+  --on-surface-muted: #d9d9d9;
+  --accent: #8fe3ee;
+  --on-accent: #000000;
+  --accent-container: #003a43;
+  --on-accent-container: #e0fafd;
+  --danger: #ffb4a8;
+  --on-danger: #000000;
+  --danger-container: #3a0d07;
+  --warning: #ffd27a;
+  --warning-container: #332200;
+  --success: #b8d5ff;
+  --success-container: #0c2440;
+  --focus-ring: #ffffff;
+  --page-tinted: #000000;
+  --template-line: #7f9bb6;
+  --template-line-tinted: #6b767c;
+  --page-edge-tinted: #ffffff29;
+  --ink-display-cap: #ffffff;
+  --lasso: #004753;
+  --scrim: rgba(0, 0, 0, 0.80);
+  --shadow-popover: none;
+  --shadow-sheet: none;
+  --shadow-tile: none;
+}
+[data-theme="eink"] {
+  --surface: #ffffff;
+  --surface-sunken: #d0d0d0;
+  --outline: #8c8c8c;
+  --outline-strong: #000000;
+  --on-surface: #000000;
+  --on-surface-muted: #4a4a4a;
+  --accent: #000000;
+  --accent-container: #d0d0d0;
+  --on-accent-container: #000000;
+  --danger: #000000;
+  --danger-container: #ffffff;
+  --warning: #000000;
+  --warning-container: #ffffff;
+  --success: #000000;
+  --success-container: #ffffff;
+  --focus-ring: #000000;
+  --template-line: #8c8c8c;
+  --template-line-tinted: #8c8c8c;
+  --page-edge-tinted: #00000000;
+  --ink-display-cap: #000000;
+  --lasso: #000000;
+  --scrim: rgba(0, 0, 0, 0.50);
+  --shadow-popover: none;
+  --shadow-sheet: none;
+  --shadow-tile: none;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+  --hit-target: 44px;
+  --tool-button: 44px;
+  --toolbar-height: 56px;
+  --tab-height: 40px;
+  --swatch: 28px;
+  --sidebar-width: 320px;
+  --focus-width: 2px;
+  --font-ui: -apple-system, "SF Pro Text", "HarmonyOS Sans", Roboto, "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  --font-read: "Inkstead Text", Literata, "Markazi Text", Georgia, serif;
+  --font-arabic: "Inkstead Text", "Markazi Text", "SF Arabic", "HarmonyOS Sans Naskh Arabic", serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", "Roboto Mono", Menlo, monospace;
+  --duration-short: 120ms;
+  --duration-medium: 200ms;
+  --duration-long: 300ms;
+  --duration-extra-long: 400ms;
+  --duration-stagger: 30ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --ease-in: cubic-bezier(0.3, 0, 1, 1);
+  /* CSS stand-ins for the springs; the apps use real springs. */
+  --ease-snappy: cubic-bezier(0.25, 1.1, 0.5, 1);
+  --ease-smooth: cubic-bezier(0.2, 0, 0, 1);
+  --ease-bouncy: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-short: 0ms; --duration-medium: 0ms; --duration-long: 0ms; --duration-extra-long: 0ms; --duration-stagger: 0ms; }
+}
+[data-theme="eink"] { --duration-short: 0ms; --duration-medium: 0ms; --duration-long: 0ms; --duration-extra-long: 0ms; --duration-stagger: 0ms; }
+.large-title { font-family: var(--font-ui); font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.4px; }
+.title { font-family: var(--font-ui); font-size: 22px; line-height: 28px; font-weight: 600; }
+.headline { font-family: var(--font-ui); font-size: 17px; line-height: 22px; font-weight: 600; }
+.body { font-family: var(--font-ui); font-size: 17px; line-height: 22px; font-weight: 400; }
+.callout { font-family: var(--font-ui); font-size: 16px; line-height: 21px; font-weight: 500; }
+.subhead { font-family: var(--font-ui); font-size: 15px; line-height: 20px; font-weight: 400; }
+.footnote { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: 400; }
+.caption { font-family: var(--font-ui); font-size: 12px; line-height: 16px; font-weight: 500; }
+.md-h1 { font-family: var(--font-read); font-size: 30px; line-height: 38px; font-weight: 600; }
+.md-h2 { font-family: var(--font-read); font-size: 24px; line-height: 32px; font-weight: 600; }
+.md-h3 { font-family: var(--font-read); font-size: 20px; line-height: 28px; font-weight: 600; }
+.md-body { font-family: var(--font-read); font-size: 18px; line-height: 29px; font-weight: 400; }
+.md-quote { font-family: var(--font-read); font-size: 18px; line-height: 29px; font-weight: 400; font-style: italic; }
+.ar-body { font-family: var(--font-arabic); font-size: 18px; line-height: 36px; font-weight: 400; }
+.ar-heading { font-family: var(--font-arabic); font-size: 26px; line-height: 44px; font-weight: 600; }
+.code { font-family: var(--font-mono); font-size: 15px; line-height: 22px; font-weight: 400; }
+
+
+/* ===== PROPOSED: person colors. Not in design/tokens yet; waiting for the owner. ===== */
+:root, [data-theme="light"] {
+  --person-1: #1e66ca; --person-2: #a35304; --person-3: #864dbc; --person-4: #0c7938; --person-5: #b63874; --person-6: #776909;
+  --person-1-wash: #d8e4f2; --person-2-wash: #eae1d6; --person-3-wash: #e6e0f0; --person-4-wash: #d5e6dd; --person-5-wash: #eddde6; --person-6-wash: #e4e4d7;
+  --on-person: #ffffff;
+}
+[data-theme="paper"] {
+  --person-1: #1e66ca; --person-2: #a35304; --person-3: #864dbc; --person-4: #0c7938; --person-5: #b63874; --person-6: #776909;
+  --person-1-wash: #d7dde2; --person-2-wash: #eadac6; --person-3-wash: #e5d9e0; --person-4-wash: #d4dfce; --person-5-wash: #ecd6d6; --person-6-wash: #e3ddc7;
+  --on-person: #ffffff;
+}
+[data-theme="dark"] {
+  --person-1: #4380d9; --person-2: #c66604; --person-3: #9f6fd1; --person-4: #25984c; --person-5: #ce5f8f; --person-6: #918010;
+  --person-1-wash: #1e3046; --person-2-wash: #3d2a13; --person-3-wash: #342c44; --person-4-wash: #173624; --person-5-wash: #3f2835; --person-6-wash: #303016;
+  --on-person: #0b0f10;
+}
+[data-theme="hc-light"] {
+  --person-1: #0e5abd; --person-2: #934a03; --person-3: #7a41af; --person-4: #096c31; --person-5: #a82b69; --person-6: #6b5e0d;
+  --person-1-wash: #e7eef8; --person-2-wash: #f4ede6; --person-3-wash: #f2ecf7; --person-4-wash: #e6f0ea; --person-5-wash: #f6eaf0; --person-6-wash: #f0efe7;
+  --on-person: #ffffff;
+}
+[data-theme="hc-dark"] {
+  --person-1: #81b3fd; --person-2: #f39d5e; --person-3: #c99ff8; --person-4: #6bc480; --person-5: #f893bb; --person-6: #c4b244;
+  --person-1-wash: #1c2738; --person-2-wash: #352315; --person-3-wash: #2c2337; --person-4-wash: #182b1c; --person-5-wash: #372029; --person-6-wash: #2b270f;
+  --on-person: #000000;
+}
+/* High contrast dark keeps white (Paper) pages: strokes on them use the high contrast light values. */
+[data-theme="hc-dark"] .paperpage {
+  --person-1: #0e5abd; --person-2: #934a03; --person-3: #7a41af; --person-4: #096c31; --person-5: #a82b69; --person-6: #6b5e0d;
+}
+[data-theme="eink"] {
+  --person-1: #000000; --person-2: #000000; --person-3: #000000; --person-4: #000000; --person-5: #000000; --person-6: #000000;
+  --person-1-wash: #ffffff; --person-2-wash: #ffffff; --person-3-wash: #ffffff; --person-4-wash: #ffffff; --person-5-wash: #ffffff; --person-6-wash: #ffffff;
+  --on-person: #000000;
+}
+
+/* ===== Board chrome ===== */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #f6f8f8; color: #152022; font-family: var(--font-ui); overflow-x: hidden; }
+.board { max-width: 1480px; margin: 0 auto; padding: 32px 16px 96px; }
+@media (min-width: 720px) { .board { padding: 48px 40px 120px; } }
+.eyebrow { margin: 0; font: 600 13px/1 var(--font-ui); letter-spacing: .06em; color: var(--on-surface-muted); text-transform: uppercase; }
+h1.bt { margin: 10px 0 12px; font: 600 clamp(30px, 6vw, 46px)/1.1 Literata, Georgia, serif; }
+.lead { margin: 0; max-width: 820px; font-size: 17px; line-height: 1.5; color: var(--on-surface-muted); }
+.lead a, .note a, .refs a, .dec a { color: var(--accent); }
+.switcher { position: static; top: 0; z-index: 50; margin: 24px -16px 0; padding: 10px 16px; background: #f6f8f8; border-bottom: 1px solid var(--outline); display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+@media (min-width: 720px) { .switcher { position: sticky; margin: 28px -40px 0; padding: 12px 40px; } }
+.sw-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sw-group > span { font: 600 12px/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; color: var(--on-surface-muted); margin-inline-end: 4px; }
+.seg { display: inline-flex; flex-wrap: wrap; background: var(--surface-sunken); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { font: 500 14px/1 var(--font-ui); border: 0; background: transparent; color: var(--on-surface); padding: 0 12px; min-height: 36px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.seg button[aria-pressed="true"] { background: var(--surface-raised); box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 600; }
+.seg button[aria-pressed="true"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.seg button:focus-visible, .chip-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+h2.sec { margin: 56px 0 6px; font: 600 28px/1.2 var(--font-ui); }
+.sec-lead { margin: 0 0 20px; color: var(--on-surface-muted); max-width: 820px; line-height: 1.5; }
+.dec { margin: 28px 0 0; background: var(--surface-raised); border: 1px solid var(--outline); border-radius: 16px; padding: 20px 20px 8px; }
+.dec h2 { margin: 0 0 4px; font: 600 20px/1.3 var(--font-ui); }
+.dec ol { margin: 12px 0; padding-inline-start: 22px; display: grid; gap: 10px; line-height: 1.5; }
+.dec b { font-weight: 600; }
+.dec .q { display: block; color: var(--on-surface-muted); font-size: 14px; }
+.tokgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.tokcard { border-radius: 14px; padding: 14px; border: 1px solid var(--outline); }
+.tokcard h3 { margin: 0 0 2px; font: 600 16px/1.3 var(--font-ui); color: var(--on-surface); }
+.tokcard .req { margin: 0 0 10px; font-size: 13px; color: var(--on-surface-muted); }
+.tokrow { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--outline); color: var(--on-surface); }
+.tokrow .sw2 { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 11px/1 var(--font-ui); }
+.tokrow b { font: 600 13px/1.3 var(--font-mono); }
+.tokrow small { display: block; font-size: 12px; line-height: 1.45; color: var(--on-surface-muted); }
+.tokrow .lo { font-weight: 700; color: var(--on-surface); }
+.einkrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px 16px; margin-top: 4px; }
+.einkrow span { font-size: 15px; padding: 6px 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); gap: 40px 32px; }
+.cards.phone { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.card { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.card h3 { margin: 0; font: 600 20px/1.3 var(--font-ui); color: #1a1f20; }
+.card .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.card .tag { font: 600 11px/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; color: var(--on-surface-muted); background: var(--surface-sunken); padding: 5px 8px; border-radius: 6px; }
+.fw { width: 100%; position: relative; overflow: hidden; border-radius: 18px; }
+.fw > .dev { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.note { font-size: 14px; line-height: 1.55; color: var(--on-surface); background: var(--surface-raised); border: 1px solid var(--outline); border-radius: 12px; padding: 12px 14px; }
+.note p { margin: 0 0 6px; }
+.note p:last-child { margin: 0; }
+.note b { font-weight: 600; }
+.refs { line-height: 1.7; padding-inline-start: 20px; }
+code { font-family: var(--font-mono); font-size: .92em; background: var(--surface-sunken); padding: 1px 5px; border-radius: 4px; }
+
+/* ===== Device frame ===== */
+.dev { position: relative; overflow: hidden; background: var(--surface); color: var(--on-surface); font-family: var(--font-ui); font-size: 15px; line-height: 1.35; box-shadow: 0 0 0 1px #c5cfcf, 0 12px 32px -12px rgba(10,20,22,.28); }
+.dev.ipad, .dev.iphone { border-radius: 26px; }
+.dev.iphone { border-radius: 52px; }
+.dev.andtab { border-radius: 20px; }
+.dev.hmtab { border-radius: 24px; }
+.dev[dir="rtl"] { font-family: "Noto Sans Arabic", var(--font-ui); }
+.dev svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.dev[dir="rtl"] svg.flip { transform: scaleX(-1); }
+.sb { position: absolute; top: 0; inset-inline: 0; height: 24px; display: flex; align-items: center; gap: 6px; padding-inline: 24px; font: 600 13px/1 var(--font-ui); z-index: 40; pointer-events: none; }
+.iphone .sb { height: 54px; padding-inline: 34px; font-size: 16px; }
+.iphone .sb .isl { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px; background: #000; border-radius: 20px; }
+.andtab .sb { height: 32px; font-weight: 500; }
+.hmtab .sb { height: 36px; }
+.sb .g { flex: 1; }
+.sb .bat { width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; }
+.sb .bat::after { content: ""; position: absolute; inset: 1.5px; right: 6px; background: currentColor; border-radius: 1px; }
+.sb .sig { display: inline-flex; gap: 2px; align-items: flex-end; height: 11px; }
+.sb .sig i { width: 3px; background: currentColor; border-radius: 1px; }
+.homeind { position: absolute; bottom: 8px; left: 50%; width: 134px; margin-left: -67px; height: 5px; border-radius: 3px; background: var(--on-surface); z-index: 45; }
+.ipad .homeind, .hmtab .homeind { width: 160px; margin-left: -80px; height: 5px; bottom: 6px; }
+.andtab .homeind { width: 108px; margin-left: -54px; height: 4px; bottom: 7px; }
+.app { position: absolute; inset: 0; display: flex; }
+.ipad .app { padding-top: 24px; }
+.andtab .app { padding-top: 32px; }
+.hmtab .app { padding-top: 36px; }
+.iphone .app { padding-top: 54px; flex-direction: column; }
+.pane { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.grow { flex: 1; }
+.row { display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--on-surface-muted); }
+
+/* sidebar */
+.sbar { width: 280px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 12px 14px; background: var(--surface); border-inline-end: 1px solid var(--outline); }
+.ipad .sbar { margin: 8px; margin-inline-end: 0; border: 0; border-radius: 22px; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--outline); width: 272px; }
+.andtab .sbar { background: var(--surface-raised); border: 0; width: 300px; padding: 12px; }
+.hmtab .sbar { background: var(--surface-sunken); border: 0; width: 280px; }
+.libb { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 52px; border-radius: 14px; }
+.libb > span { flex: 1; min-width: 0; font-weight: 600; }
+.libb small { display: block; font-weight: 400; font-size: 12px; color: var(--on-surface-muted); }
+.libb.open { background: var(--surface-sunken); box-shadow: inset 0 0 0 1.5px var(--outline-strong); }
+.search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface-sunken); color: var(--on-surface-muted); margin: 4px 0 8px; }
+.andtab .search { border-radius: 28px; min-height: 44px; }
+.hmtab .search { background: var(--surface-raised); border-radius: 20px; }
+.sbr { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px; border-radius: 10px; }
+.sbr > span { flex: 1; min-width: 0; }
+.sbr em { font-style: normal; font-size: 13px; color: var(--on-surface-muted); }
+.sbr.on { background: var(--accent-container); color: var(--on-accent-container); font-weight: 600; }
+.sbr.on em { color: var(--on-accent-container); }
+.andtab .sbr { min-height: 42px; border-radius: 21px; padding: 0 16px; }
+.hmtab .sbr { min-height: 42px; border-radius: 14px; }
+.sbr .new { font: 600 11px/1 var(--font-ui); padding: 4px 6px; border-radius: 6px; background: var(--accent-container); color: var(--on-accent-container); }
+.sbh { font: 600 11px/1 var(--font-ui); letter-spacing: .06em; color: var(--on-surface-muted); padding: 12px 10px 6px; }
+.dev[dir="rtl"] .sbh { letter-spacing: 0; font-size: 12px; }
+.sbf { display: flex; align-items: center; gap: 8px; padding: 8px 6px 0; }
+.sync { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--success); }
+.sync svg.i { width: 18px; height: 18px; }
+
+/* title bars */
+.tb { display: flex; align-items: center; gap: 6px; min-height: 60px; padding: 8px 14px; }
+.tbt { display: flex; flex-direction: column; min-width: 0; }
+.tbt small { font-size: 12px; color: var(--on-surface-muted); }
+.tbt b { font: 600 19px/1.2 Literata, var(--font-read); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev[dir="rtl"] .tbt b { font-family: "Markazi Text", var(--font-arabic); font-size: 22px; }
+.tbt.ui b { font-family: var(--font-ui); font-size: 22px; font-weight: 700; }
+.dev[dir="rtl"] .tbt.ui b { font-family: "Noto Sans Arabic", var(--font-ui); font-size: 21px; }
+.ib { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; flex: none; color: var(--on-surface); }
+.gl { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--outline), 0 4px 14px -6px rgba(10,20,22,.25); }
+.glg { display: inline-flex; border-radius: 22px; }
+.glg .ib { border-radius: 22px; }
+.ib.pressed { background: var(--accent-container); color: var(--on-accent-container); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.andtab .tb { min-height: 64px; padding: 8px 8px; }
+.andtab .ib { width: 48px; height: 48px; }
+.andtab .tbt.ui b { font-size: 22px; font-weight: 500; }
+.hmtab .tb { min-height: 56px; padding: 8px 16px; }
+.hmtab .ib { width: 40px; height: 40px; background: var(--surface-sunken); margin-inline-start: 4px; }
+.hmtab .tbt.ui b { font-size: 24px; font-weight: 700; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.secondary { background: var(--surface-raised); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--outline-strong); }
+.btn.quiet { color: var(--accent); padding: 0 10px; }
+.btn.tonal { background: var(--accent-container); color: var(--on-accent-container); }
+.btn.danger-t { color: var(--danger); }
+.btn svg.i { width: 18px; height: 18px; }
+
+/* avatars */
+.av { --pc: var(--person-1); width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--pc); color: var(--on-person); font: 600 11px/1 var(--font-ui); flex: none; }
+.av.xl { width: 36px; height: 36px; font-size: 13px; }
+.av.sm { width: 20px; height: 20px; font-size: 9px; }
+[data-theme="eink"] .av { background: #fff; box-shadow: inset 0 0 0 1.5px #000; }
+.avs { display: inline-flex; }
+.avs .av { box-shadow: 0 0 0 2px var(--surface-raised); }
+.avs .av + .av { margin-inline-start: -6px; }
+[data-theme="eink"] .avs .av { box-shadow: inset 0 0 0 1.5px #000, 0 0 0 2px #fff; }
+.avs .more { background: var(--surface-sunken); color: var(--on-surface); }
+.p1 { --pc: var(--person-1); --pw: var(--person-1-wash); }
+.p2 { --pc: var(--person-2); --pw: var(--person-2-wash); }
+.p3 { --pc: var(--person-3); --pw: var(--person-3-wash); }
+.p4 { --pc: var(--person-4); --pw: var(--person-4-wash); }
+.p5 { --pc: var(--person-5); --pw: var(--person-5-wash); }
+.p6 { --pc: var(--person-6); --pw: var(--person-6-wash); }
+
+/* Markdown note */
+.md { flex: 1; overflow: hidden; padding: 20px 48px; font: 400 18px/29px Literata, var(--font-read); position: relative; }
+.dev[dir="rtl"] .md { font: 400 21px/36px "Markazi Text", var(--font-arabic); }
+.md h1 { font: 600 30px/38px Literata, var(--font-read); margin: 0 0 14px; }
+.md h2 { font: 600 22px/30px Literata, var(--font-read); margin: 18px 0 6px; }
+.dev[dir="rtl"] .md h1 { font: 600 34px/46px "Markazi Text", var(--font-arabic); }
+.dev[dir="rtl"] .md h2 { font: 600 26px/36px "Markazi Text", var(--font-arabic); }
+.md p { margin: 0 0 12px; }
+.md ul { margin: 0; padding-inline-start: 24px; }
+.md .mx { font-family: var(--font-ui); font-size: 16px; }
+.iphone .md { padding: 12px 20px; font-size: 17px; line-height: 27px; }
+.iphone .md h1 { font-size: 26px; line-height: 32px; }
+.au { text-decoration-line: underline; text-decoration-color: var(--pc); text-decoration-thickness: 2px; text-underline-offset: 6px; background: var(--pw); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 1px 0; }
+.au.tapped { text-decoration-thickness: 3.5px; box-shadow: 0 0 0 2px var(--pc); }
+[data-theme="eink"] .au { background: none; text-decoration-thickness: 2px; }
+[data-theme="eink"] .au.p2 { text-decoration-style: dashed; }
+[data-theme="eink"] .au.p3 { text-decoration-style: dotted; text-decoration-thickness: 3px; }
+[data-theme="eink"] .au.p4 { text-decoration-style: double; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+[data-theme="eink"] .au.p5 { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
+[data-theme="eink"] .au.p6 { text-decoration-thickness: 4px; }
+.gut { display: none; }
+[data-theme="eink"] .md.authors, [data-theme="eink"] .pg.authors { padding-inline-start: 84px; }
+.iphone[data-theme="eink"] .md.authors { padding-inline-start: 60px; }
+[data-theme="eink"] .authors .gut { display: block; position: absolute; inset-inline-start: -70px; width: 60px; font: 600 12px/1.2 var(--font-ui); color: #000; border-inline-end: 0; padding-top: 6px; }
+.iphone[data-theme="eink"] .authors .gut { inset-inline-start: -52px; width: 44px; font-size: 11px; }
+[data-theme="eink"] .authors li .gut { inset-inline-start: -94px; }
+.iphone[data-theme="eink"] .authors li .gut { inset-inline-start: -76px; }
+.blk { position: relative; }
+
+/* legend bar */
+.legend { display: flex; align-items: center; gap: 8px; margin: 0 14px 4px; padding: 6px 6px 6px 12px; border-radius: 22px; background: var(--surface-raised); box-shadow: 0 0 0 1px var(--outline); min-height: 48px; }
+.dev[dir="rtl"] .legend { padding: 6px 12px 6px 6px; }
+.legend .lbl { font: 600 13px/1 var(--font-ui); color: var(--on-surface-muted); margin-inline-end: 4px; }
+.legend .who { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; min-height: 36px; border-radius: 18px; background: var(--surface-sunken); font-size: 14px; white-space: nowrap; }
+.dev[dir="rtl"] .legend .who { padding: 0 4px 0 10px; }
+.legend .who .ln { width: 18px; height: 0; border-bottom: 3px solid var(--pc); }
+[data-theme="eink"] .legend .who.p2 .ln { border-bottom-style: dashed; }
+[data-theme="eink"] .legend .who.p3 .ln { border-bottom-style: dotted; }
+[data-theme="eink"] .legend .who.p4 .ln { border-bottom: 4px double #000; }
+[data-theme="eink"] .legend .who.p5 .ln { border: 0; height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 4 Q1.5 1 3 4 T6 4' fill='none' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x; }
+.legend .unk { font-size: 13px; color: var(--on-surface-muted); white-space: nowrap; }
+.legend .chips { display: flex; gap: 6px; min-width: 0; overflow: hidden; flex: 1; }
+.legend .who { flex: none; }
+.andtab .legend { border-radius: 16px; background: var(--surface-sunken); box-shadow: none; }
+.andtab .legend .who { border-radius: 8px; background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--outline-strong); }
+.hmtab .legend { border-radius: 20px; background: var(--surface-raised); box-shadow: none; }
+.iphone .legend { margin: 0 12px 4px; }
+
+/* notebook page */
+.pgwrap { flex: 1; display: flex; justify-content: center; align-items: flex-start; padding: 12px 24px 0; overflow: hidden; background: var(--surface-sunken); }
+.pg { position: relative; width: 620px; height: 640px; background: var(--page); border-radius: 4px; box-shadow: 0 1px 3px rgba(10,20,22,.18); flex: none; background-image: linear-gradient(to bottom, transparent 31px, var(--template-line) 31px); background-size: 100% 32px; background-position: 0 21px; }
+.iphone .pg { width: 353px; height: 560px; background-size: 100% 25px; background-position: 0 17px; }
+.hw { position: absolute; font: 500 27px/32px Caveat, cursive; white-space: nowrap; color: var(--ink, #1a1a1a); }
+.dev[dir="rtl"] .hw { font: 400 25px/32px "Aref Ruqaa", serif; }
+.iphone .hw { font-size: 22px; }
+.authors .hw[class*=" p"] { color: var(--pc); }
+.hw.ink-b { --ink: #1f5fbf; } .hw.ink-g { --ink: #2a9d4b; } .hw.ink-k { --ink: #1a1a1a; }
+.strk { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.strk path, .strk ellipse { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="eink"] .authors .hw[class*=" p"] { color: #000; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+[data-theme="eink"] .authors .hw.p2 { text-decoration-style: dashed; }
+[data-theme="eink"] .authors .hw.p3 { text-decoration-style: dotted; text-decoration-thickness: 3px; }
+[data-theme="eink"] .authors .hw.p4 { text-decoration-style: double; text-decoration-thickness: 3px; }
+[data-theme="eink"] .authors .hw.p5 { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
+.pgtag { display: none; }
+[data-theme="eink"] .authors .pgtag { display: block; position: absolute; inset-inline-start: 8px; font: 600 12px/1 var(--font-ui); color: #000; }
+
+/* popover / callout */
+.pop { position: absolute; z-index: 30; background: var(--surface-raised); border-radius: 18px; box-shadow: 0 0 0 1px var(--outline), 0 16px 40px -12px rgba(10,20,22,.35); padding: 12px 14px; display: flex; gap: 12px; align-items: center; min-width: 240px; }
+.pop .tx { display: flex; flex-direction: column; gap: 2px; }
+.pop b { font-weight: 600; font-size: 16px; }
+.pop small { font-size: 13px; color: var(--on-surface-muted); }
+.pop .ln { width: 30px; height: 0; border-bottom: 3px solid var(--pc); margin-top: 4px; }
+.pop::after { content: ""; position: absolute; top: -7px; inset-inline-start: 28px; width: 14px; height: 14px; background: var(--surface-raised); transform: rotate(45deg); box-shadow: -1px -1px 0 0 var(--outline); }
+.andtab .pop { border-radius: 12px; }
+.andtab .pop::after { display: none; }
+.hmtab .pop { border-radius: 20px; }
+
+/* menus */
+.menu { position: absolute; z-index: 30; width: 300px; background: var(--surface-raised); border-radius: 22px; padding: 6px; box-shadow: 0 0 0 1px var(--outline), 0 18px 48px -14px rgba(10,20,22,.4); }
+.mh { padding: 10px 12px 8px; }
+.mh b { display: block; font-weight: 600; }
+.mh small { font-size: 13px; color: var(--on-surface-muted); }
+.mr { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 14px; }
+.mr > span:not(.tg):not(.tdots) { flex: 1; min-width: 0; }
+.mr span small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--on-surface-muted); padding-bottom: 6px; }
+.mr.hl { background: var(--accent-container); color: var(--on-accent-container); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mr.hl span small { color: var(--on-accent-container); }
+.mr.dg { color: var(--danger); }
+.mr.sw-row { min-height: 56px; padding-top: 6px; }
+.msep { height: 1px; background: var(--outline); margin: 5px 12px; }
+.mgap { height: 8px; margin: 4px -6px; background: var(--surface-sunken); }
+.andtab .menu { border-radius: 16px; padding: 8px 0; width: 312px; }
+.andtab .mr { min-height: 48px; border-radius: 0; padding: 0 16px; }
+.andtab .mr.hl { box-shadow: none; }
+.andtab .mgap { display: none; }
+.hmtab .menu { border-radius: 20px; padding: 4px; }
+.hmtab .mr { min-height: 48px; border-radius: 16px; }
+/* switches */
+.tg { position: relative; width: 51px; height: 31px; border-radius: 16px; background: var(--surface-sunken); box-shadow: inset 0 0 0 1.5px var(--outline-strong); flex: none; }
+.tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 25px; height: 25px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px var(--outline-strong), 0 2px 4px rgba(0,0,0,.2); }
+.tg.on { background: var(--accent); box-shadow: none; }
+.tg.on::after { left: 23px; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+.dev[dir="rtl"] .tg::after { left: auto; right: 3px; }
+.dev[dir="rtl"] .tg.on::after { right: 23px; }
+.andtab .tg { width: 52px; height: 32px; background: var(--surface-sunken); box-shadow: inset 0 0 0 2px var(--outline-strong); }
+.andtab .tg::after { top: 8px; left: 8px; width: 16px; height: 16px; background: var(--outline-strong); box-shadow: none; }
+.andtab .tg.on { background: var(--accent); box-shadow: none; }
+.andtab .tg.on::after { top: 4px; left: 24px; width: 24px; height: 24px; background: var(--on-accent); }
+.dev.andtab[dir="rtl"] .tg::after { left: auto; right: 8px; }
+.dev.andtab[dir="rtl"] .tg.on::after { right: 24px; }
+.hmtab .tg { width: 40px; height: 24px; border-radius: 12px; }
+.hmtab .tg::after { top: 3px; left: 3px; width: 18px; height: 18px; }
+.hmtab .tg.on::after { left: 19px; }
+.dev.hmtab[dir="rtl"] .tg::after { left: auto; right: 3px; }
+.dev.hmtab[dir="rtl"] .tg.on::after { right: 19px; }
+
+/* sheets, dialogs */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 20; }
+.sheet { position: absolute; z-index: 25; background: var(--surface-raised); color: var(--on-surface); display: flex; flex-direction: column; overflow: hidden; }
+.sheet.form { left: 50%; top: 50%; width: 560px; transform: translate(-50%, -50%); border-radius: 30px; box-shadow: 0 24px 60px -18px rgba(0,0,0,.45); }
+.iphone .sheet { left: 6px; right: 6px; bottom: 6px; top: 70px; border-radius: 40px; }
+.iphone .sheet.short { top: auto; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--outline-strong); margin: 8px auto 0; flex: none; }
+.shh { display: flex; align-items: center; gap: 10px; padding: 12px 14px 8px; }
+.shh b { flex: 1; text-align: center; font-weight: 600; font-size: 17px; }
+.shb { padding: 6px 18px 18px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.ibx { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.ibx.gl { background: var(--surface-sunken); box-shadow: none; }
+.ibx.ok { background: var(--accent); color: var(--on-accent); }
+.andtab .sheet.form { border-radius: 28px; width: 600px; }
+.andtab .shh b { text-align: start; font-size: 24px; font-weight: 400; padding: 10px 10px 0; }
+.hmtab .sheet.form { border-radius: 32px; width: 600px; }
+.hmtab .shh b { text-align: start; font-size: 20px; font-weight: 700; padding-inline-start: 8px; }
+.what { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--surface-sunken); }
+.what .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--surface-raised); display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--outline); flex: none; }
+.what > span:not(.ic):not(.avs) { flex: 1; min-width: 0; }
+.what small { display: block; font-size: 13px; color: var(--on-surface-muted); }
+.fld label { display: block; font-size: 13px; font-weight: 600; color: var(--on-surface-muted); margin: 0 4px 6px; }
+.fld .in { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--surface-raised); box-shadow: inset 0 0 0 1.5px var(--outline-strong); }
+.andtab .fld .in { border-radius: 4px; min-height: 56px; }
+.hmtab .fld .in { border-radius: 20px; background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--outline-strong); }
+.grp { border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline); overflow: hidden; }
+.gr { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-top: 1px solid var(--outline); }
+.gr:first-child { border-top: 0; }
+.gr > span:not(.here) { flex: 1; min-width: 0; }
+.gr span small { display: block; font-size: 12.5px; color: var(--on-surface-muted); }
+.gr.ind { padding-inline-start: 46px; }
+.gr.sel { background: var(--accent-container); color: var(--on-accent-container); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.gr.sel span small { color: var(--on-accent-container); font-weight: 400; }
+.gr.acc { color: var(--accent); }
+.gr .here { font-size: 12px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: var(--surface-sunken); color: var(--on-surface-muted); }
+.andtab .grp { border-radius: 0; box-shadow: none; background: transparent; }
+.andtab .gr { border-top: 0; min-height: 52px; border-radius: 26px; }
+.hmtab .grp { background: var(--surface-sunken); box-shadow: none; border-radius: 20px; }
+.hmtab .gr { border-top-color: var(--outline); }
+.fine { font-size: 13px; color: var(--on-surface-muted); line-height: 1.45; margin: 0 4px; }
+.acts { display: flex; justify-content: flex-end; gap: 8px; padding: 4px 18px 20px; }
+.dlg { position: absolute; z-index: 26; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 300px; background: var(--surface-raised); border-radius: 30px; padding: 22px 18px 16px; text-align: center; box-shadow: 0 24px 60px -18px rgba(0,0,0,.45); }
+.dlg h4 { margin: 0 0 8px; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.dlg p { margin: 0 0 16px; font-size: 14px; line-height: 1.45; color: var(--on-surface); }
+.dlg .ba { display: flex; gap: 8px; }
+.dlg .ba > div { flex: 1; min-height: 46px; border-radius: 23px; display: grid; place-items: center; font-weight: 600; background: var(--surface-sunken); }
+.dlg .ba .red { color: var(--danger); }
+.dlg .ba .pri { background: var(--accent); color: var(--on-accent); }
+.dlg .fld { text-align: start; margin-bottom: 16px; }
+.andtab .dlg { width: 400px; border-radius: 28px; padding: 24px; text-align: start; }
+.andtab .dlg h4 { font-size: 24px; font-weight: 400; margin-bottom: 14px; }
+.andtab .dlg p { color: var(--on-surface-muted); }
+.andtab .dlg .ba { justify-content: flex-end; }
+.andtab .dlg .ba > div { flex: none; background: none; color: var(--accent); padding: 0 12px; min-height: 40px; border-radius: 20px; }
+.andtab .dlg .ba .red { color: var(--danger); }
+.hmtab .dlg { width: 400px; border-radius: 32px; padding: 24px 24px 12px; }
+.hmtab .dlg h4 { font-size: 20px; font-weight: 700; }
+.hmtab .dlg .ba { gap: 0; align-items: center; }
+.hmtab .dlg .ba > div { background: none; color: var(--accent); min-height: 40px; }
+.hmtab .dlg .ba .red { color: var(--danger); }
+.hmtab .dlg .ba i { width: 1px; height: 24px; background: var(--outline); }
+.toast { position: absolute; z-index: 35; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: var(--on-surface); color: var(--surface); border-radius: 26px; padding: 0 8px 0 18px; min-height: 52px; font-size: 15px; white-space: nowrap; box-shadow: 0 10px 30px -10px rgba(0,0,0,.4); }
+.dev[dir="rtl"] .toast { padding: 0 18px 0 8px; }
+.toast .ta { color: var(--accent-container); font-weight: 600; padding: 0 12px; min-height: 40px; display: grid; place-items: center; }
+.andtab .toast { border-radius: 8px; left: 330px; transform: none; bottom: 28px; }
+.dev.andtab[dir="rtl"] .toast { left: auto; right: 330px; }
+.hmtab .toast { border-radius: 24px; }
+.iphone .toast { bottom: 108px; white-space: normal; width: 360px; }
+
+/* library */
+.lhead { display: flex; align-items: center; gap: 8px; padding: 6px 16px 0; }
+.sct { font-size: 13px; color: var(--on-surface-muted); padding: 8px 24px 6px; display: flex; gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 150px); gap: 22px 22px; padding: 6px 24px; align-content: start; }
+.iphone .grid { grid-template-columns: repeat(3, 1fr); gap: 16px 12px; padding: 6px 16px; }
+.tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative; }
+.cover { position: relative; height: 196px; border-radius: 6px 12px 12px 6px; background: var(--c, #1f5fbf); box-shadow: 0 1px 3px rgba(0,0,0,.18); overflow: hidden; }
+.dev[dir="rtl"] .cover { border-radius: 12px 6px 6px 12px; }
+.iphone .cover { height: 140px; }
+.cover .spine { position: absolute; inset-block: 0; inset-inline-start: 10px; width: 2px; background: #ffffff; opacity: 1; mix-blend-mode: soft-light; }
+.cover.md { background: var(--page); box-shadow: inset 0 0 0 1px var(--outline); padding: 12px; font: 400 9px/1.5 var(--font-ui); color: #4b5b5d; border-radius: 10px; }
+.cover.mnt { background: var(--surface-sunken); box-shadow: inset 0 0 0 1.5px var(--outline-strong); display: grid; place-items: center; border-radius: 12px; color: var(--on-surface); }
+.cover.mnt > svg.i { width: 44px; height: 44px; stroke-width: 1.4; }
+.iphone .tm .avs + span { display: none; }
+.badge { position: absolute; top: 8px; inset-inline-start: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; min-height: 24px; border-radius: 12px; background: var(--surface-raised); color: var(--on-surface); font: 600 12px/1 var(--font-ui); box-shadow: 0 0 0 1px var(--outline-strong); }
+.badge svg.i { width: 15px; height: 15px; }
+.tt { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm { font-size: 12.5px; color: var(--on-surface-muted); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tm span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tdots { position: absolute; bottom: -6px; inset-inline-end: -8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--on-surface-muted); }
+.tdots.pressed { background: var(--accent-container); color: var(--on-accent-container); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tile.ring .cover { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
+.lrow { display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin: 0 16px; border-radius: 14px; min-height: 68px; border-bottom: 1px solid var(--outline); }
+.lrow .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--surface-sunken); display: grid; place-items: center; flex: none; }
+.lrow span.t { flex: 1; min-width: 0; }
+.lrow span.t b { display: block; font-weight: 600; }
+.lrow span.t small { display: block; font-size: 13px; color: var(--on-surface-muted); }
+.lrow.hl { background: var(--surface-raised); box-shadow: inset 0 0 0 1.5px var(--outline-strong); border-bottom-color: transparent; }
+.tabbar { position: absolute; bottom: 24px; left: 16px; right: 16px; height: 64px; border-radius: 32px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 15; }
+.tabbar > div { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; font-weight: 600; padding: 6px 10px; border-radius: 24px; min-width: 62px; }
+.tabbar > div.on { background: var(--accent-container); color: var(--on-accent-container); }
+.tabbar svg.i { width: 22px; height: 22px; }
+
+/* HarmonyOS line list */
+.lines { width: 340px; flex: none; background: var(--surface-raised); border-inline-start: 1px solid var(--outline); padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.lines h5 { margin: 4px 6px 2px; font-size: 18px; font-weight: 700; }
+.lines .fine { margin: 0 6px 4px; }
+.lg { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 16px; background: var(--surface-sunken); }
+.lg .tx { flex: 1; min-width: 0; }
+.lg b { font-weight: 600; font-size: 14px; }
+.lg small { display: block; font-size: 13px; color: var(--on-surface-muted); }
+.lg q { display: block; font-size: 13px; color: var(--on-surface); quotes: "“" "”"; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev[dir="rtl"] .lg q { quotes: "«" "»"; }
+.lg.sel { background: var(--accent-container); color: var(--on-accent-container); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.lg.sel small, .lg.sel q { color: var(--on-accent-container); }
+.lg .ck { color: var(--on-accent-container); }
+.selx { background: var(--accent-container); color: var(--on-accent-container); box-shadow: 0 0 0 2px var(--accent-container); border-radius: 2px; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 40px; gap: 12px; }
+.empty .big { width: 72px; height: 72px; border-radius: 22px; background: var(--surface-sunken); display: grid; place-items: center; }
+.empty .big svg.i { width: 36px; height: 36px; }
+.empty h4 { margin: 0; font: 600 24px/1.25 Literata, var(--font-read); }
+.dev[dir="rtl"] .empty h4 { font-family: "Markazi Text", var(--font-arabic); font-size: 28px; }
+.empty p { margin: 0; max-width: 460px; line-height: 1.5; color: var(--on-surface-muted); }
+.steps { text-align: start; display: grid; gap: 10px; max-width: 460px; width: 100%; margin: 4px 0 6px; }
+.steps div { display: flex; gap: 12px; align-items: flex-start; line-height: 1.45; }
+.steps i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--accent-container); color: var(--on-accent-container); }
+</style>
+</head>
+<body>
+<div class="board" id="board">
+  <p class="eyebrow">Proposal · M8 collaboration · for owner approval</p>
+  <h1 class="bt">Show authors and Show in My library</h1>
+  <p class="lead">Two M8 features that have no drawing yet (element list for 1.0, group 9): <b>Show authors</b> colors each person's text and strokes, and <b>mounts</b> show a library shared with you inside a folder of your own library. Drawn in the visual language of the canvas Inkstead screens (artifact SmbuNP2guXR5N1WXyjaBGS), with the colors of <code>design/tokens</code>. Nothing here is in the token files or the apps yet.</p>
+
+  <div class="switcher" role="toolbar" aria-label="Board view">
+    <div class="sw-group"><span>Device</span><div class="seg" data-k="dev">
+      <button data-v="ipad">iPad</button><button data-v="iphone">iPhone</button><button data-v="andtab">Android tablet</button><button data-v="hmtab">HarmonyOS tablet</button></div></div>
+    <div class="sw-group"><span>Theme</span><div class="seg" data-k="theme">
+      <button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="hc-light">HC light</button><button data-v="hc-dark">HC dark</button><button data-v="eink">E-ink</button></div></div>
+    <div class="sw-group"><span>Language</span><div class="seg" data-k="lang">
+      <button data-v="en">English</button><button data-v="ar">العربية</button></div></div>
+  </div>
+
+  <section class="dec" aria-labelledby="dec-h">
+    <h2 id="dec-h">Decisions for the owner</h2>
+    <ol>
+      <li><b>Person colors <code>person-1</code> … <code>person-6</code></b>: blue, orange, purple, green, pink, olive, one value per theme (table below). Lowest contrast: <b>3.70:1</b> (dark theme, against a white page; 3:1 needed), <b>5.58:1</b> in high contrast (4.5:1 needed). Blue and orange come first, because two people are the common case and that pair stays apart for every kind of color blindness. Teal (the accent) and red (danger) are left out so a person never looks like a selection or an error.<span class="q">Approve the six values, or ask for other hues.</span></li>
+      <li><b>Two more tokens per theme</b>: <code>person-N-wash</code> (the solid wash behind a person's text, decoration only; text on it stays 10.9:1 or more) and <code>on-person</code> (initials on an avatar: white in light, <code>#0b0f10</code> in dark, at least 4.86:1). Solid colors, no opacity.<span class="q">Approve adding them.</span></li>
+      <li><b>High contrast dark keeps white pages by default</b>, and no single color reaches 4.5:1 on white and on black at once. Strokes on a white page use the high contrast light values (6.5:1); text and strokes on black use the high contrast dark values (9.0:1).<span class="q">Approve "the color follows the page".</span></li>
+      <li><b>E-ink line styles</b>: person 1 solid, 2 dashed, 3 dotted, 4 double, 5 wavy, 6 a thick solid line. Each run also gets the person's first name in the margin, and the legend shows each style. Five styles were asked for and there are six people, so the sixth style is my choice.<span class="q">Approve thick solid for person 6, or pick another.</span></li>
+      <li><b>HarmonyOS line list</b>: a side panel "Who wrote what" groups the note's lines by person, with the line numbers and the first words of each group. Tapping a group selects those lines in the editor. "Line" here means a paragraph (a line of the source), not a wrapped line on screen, so the list stays the same when the window changes width.<span class="q">Approve paragraphs as the unit.</span></li>
+      <li><b>More than six people</b> (a space holds up to 10): person 7 and up reuse the colors from the start with a dashed underline, and their names are always in the legend.<span class="q">Approve, or cap the colors at six and show the others plain.</span></li>
+      <li><b>"Color per person: automatic, editable"</b> (08-sync l.1353): editing means picking one of the six person colors, never a free color, so contrast stays guaranteed.<span class="q">Approve.</span></li>
+      <li><b>Avatars move to the person tokens</b> everywhere (who's here, sharing rows), so a person has the same color in the avatar, the legend and the text. Today the canvas uses pen ink colors for avatars.<span class="q">Approve changing flows 2 and 7 to match.</span></li>
+      <li><b>"Shared with me"</b> (08-sync l.1345) is not in the canvas sidebar yet. I placed it in the libraries part of the sidebar, under More, and on iPhone in the Notes list.<span class="q">Approve the place.</span></li>
+      <li><b>Hide</b> in the legend bar turns Show authors off on this device (the same switch as in the note menu), and a toast offers Undo.<span class="q">Approve.</span></li>
+    </ol>
+  </section>
+
+  <h2 class="sec" id="tokens">Proposed person colors</h2>
+  <p class="sec-lead">Contrast is measured against every page and surface of the theme. The underline and the redrawn strokes need 3:1 (4.5:1 in high contrast). The wash is decoration; the numbers under each color show that text on it and the underline on it still pass. The lowest number on each card is in bold.</p>
+  <div class="tokgrid" id="tokgrid"></div>
+  <div class="note" style="margin-top:16px"><p><b>E-ink</b>: no color, so each person gets a line style and their name in the margin. All lines are black on white (21:1).</p><div class="einkrow" data-theme="eink" id="einkrow"></div></div>
+
+  <h2 class="sec" id="authors">1 · Show authors</h2>
+  <p class="sec-lead">Each person's text gets a light wash and an underline in their color; their strokes are drawn again in their color. A choice on this device, off by default (<code>set_show_authors</code>, collaboration.md 6.6). Text of nobody known stays plain.</p>
+  <div class="cards" id="cards-authors"></div>
+
+  <h2 class="sec" id="mounts">2 · Show in My library</h2>
+  <p class="sec-lead">A mount shows a shared library, or a folder, note or notebook in one, inside a folder of your own library. It is a pointer, not a copy (collaboration.md 2.1).</p>
+  <div class="cards" id="cards-mounts"></div>
+
+  <h2 class="sec" id="refs">References</h2>
+  <ul class="refs">
+    <li>Apple Notes, Select a Folder: <a href="https://mobbin.com/screens/56a7fa64-47ce-4eec-9c7a-058f35b6b245">mobbin.com/screens/56a7fa64</a> (folder picker as a tree with one check)</li>
+    <li>Dropbox, Choose a folder: <a href="https://mobbin.com/screens/c55983ab-3bfa-44fc-a419-4744e2e0eaa0">mobbin.com/screens/c55983ab</a> (the confirm button names the action)</li>
+    <li>Fable, Highlighted by: <a href="https://mobbin.com/screens/86e78088-6058-4a5e-81cf-fa7d8f7050bb">mobbin.com/screens/86e78088</a> (tap colored text to see who made it)</li>
+    <li>GitHub, Commits, authored by: <a href="https://mobbin.com/screens/3be23587-093a-4fe1-8c0d-cd4cf7ed0e81">mobbin.com/screens/3be23587</a> (a list of who changed what, with avatar and name)</li>
+    <li>Google Drive, Add shortcut to Drive: <a href="https://mobbin.com/screens/6bb45ae6-f13d-4f59-87f6-f6d32c3f7b0e">mobbin.com/screens/6bb45ae6</a> (a shared item shown in your own folders, from its menu)</li>
+    <li>Blinkist, shared list with member avatars: <a href="https://mobbin.com/screens/17fca5d7-3da4-47a0-879e-d0ac80464356">mobbin.com/screens/17fca5d7</a> (overlapping avatars on a shared item)</li>
+    <li>Fabric, people with Owner and Viewer chips: <a href="https://mobbin.com/screens/5bc2e93f-8bce-4e42-8dd5-b4fc94cea4bb">mobbin.com/screens/5bc2e93f</a></li>
+    <li>AllTrails, Remove from a shared list: <a href="https://mobbin.com/screens/1090af98-626a-43d3-9cc5-c369f6bfa8e6">mobbin.com/screens/1090af98</a> (the dialog says what stays)</li>
+    <li>GoodNotes iOS, people with access (canvas flow 7): <a href="https://mobbin.com/screens/4c06a329-d395-46ad-8ef5-f01facd3b820">mobbin.com/screens/4c06a329</a></li>
+    <li>Repo: <code>docs/collaboration.md</code> 2 (l.57–76), 2.1 Mounts (l.78–101), 6.6 Author colors (l.402–421); <code>docs/spec/08-sync.md</code> SYN-24 (l.1345, 1350, 1353–1354); <code>ROADMAP.md</code> l.262–265; <code>design/motion.md</code>; <code>design/app-frame.md</code>; <code>design/phone.md</code>.</li>
+  </ul>
+</div>
+
+<script>
+(function () {
+"use strict";
+var S = { dev: "ipad", theme: "light", lang: "en" };
+try { var saved = JSON.parse(localStorage.getItem("m8board") || "null"); if (saved) { for (var k in saved) if (k in S) S[k] = saved[k]; } } catch (e) {}
+
+var DEV = {
+  ipad:   { pf: "apple",   ff: "tablet", w: 1180, h: 820, cls: "ipad",   name: "iPad" },
+  iphone: { pf: "apple",   ff: "phone",  w: 393,  h: 852, cls: "iphone", name: "iPhone" },
+  andtab: { pf: "android", ff: "tablet", w: 1280, h: 800, cls: "andtab", name: "Android tablet" },
+  hmtab:  { pf: "harmony", ff: "tablet", w: 1280, h: 800, cls: "hmtab",  name: "HarmonyOS tablet" }
+};
+
+/* ---------- icons ---------- */
+var IP = {
+  back: '<path d="M15 5l-7 7 7 7"/>', sidebar: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/>', notes: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+  folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  tag: '<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8" cy="8" r="1.3"/>', mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3.5"/>',
+  study: '<rect x="3.5" y="7" width="13" height="12" rx="2"/><path d="M7.5 7V5.5A1.5 1.5 0 0 1 9 4h10a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5h-2.5"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>', trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3l1.6 2.2 2.7-.5.5 2.7L19 9l-1 2.6L19 14l-2.2 1.6-.5 2.7-2.7-.5L12 20l-1.6-2.2-2.7.5-.5-2.7L5 14l1-2.4L5 9l2.2-1.6.5-2.7 2.7.5z"/>',
+  more: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+  undo: '<path d="M9 6L4.5 10.5 9 15"/><path d="M5 10.5h9.5a5 5 0 0 1 0 10H12"/>', redo: '<path d="M15 6l4.5 4.5L15 15"/><path d="M19 10.5H9.5a5 5 0 0 0 0 10H12"/>',
+  share: '<path d="M12 3.5v11M8 7.5l4-4 4 4M6 11v8.5h12V11"/>',
+  people: '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M16 13.6a5 5 0 0 1 5 5"/>',
+  authors: '<path d="M4 20l1-4L15 6l3 3L8 19z"/><path d="M13 20h7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  chevR: '<path d="M9 5l7 7-7 7"/>', chevD: '<path d="M6 9l6 6 6-6"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  library: '<path d="M5 4h3v16H5zM10 4h3v16h-3zM15.2 4.6l2.9-.7 3.4 15.5-2.9.7z"/>',
+  pencil: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', move: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9.5 13.5h6M13 11l2.5 2.5L13 16"/>',
+  remove: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>', info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.6v.1"/>',
+  devices: '<rect x="2.5" y="5" width="13" height="10" rx="1.5"/><path d="M1.5 18h15"/><rect x="17.5" y="8" width="5" height="11" rx="1.2"/>',
+  find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', outline: '<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+  history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V8h3.5M12 8v4l3 2"/>', present: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>',
+  graph: '<circle cx="6" cy="7" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="17" r="2"/><path d="M7.7 8.2l3.2 7M16.4 7.4l-3.3 8M8 7h8"/>',
+  template: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 9v11"/>', sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  editor: '<path d="M4 7h16M4 12h10M4 17h13"/>', inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  today: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  pages: '<rect x="4" y="3.5" width="12" height="15" rx="2"/><path d="M8 20.5h10a2 2 0 0 0 2-2V7"/>', eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 6.2A9.7 9.7 0 0 1 12 6c5 0 8.5 4.5 9 6-.3.8-1.3 2.4-2.9 3.7M6.4 7.9C4.5 9.2 3.3 11 3 12c.5 1.5 4 6 9 6 1.6 0 3-.4 4.2-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', aa: '<path d="M3.5 18L8 6l4.5 12M5 14h6"/><path d="M14.5 12.5a2.5 2.5 0 0 1 5 0V18M19.5 15h-3a1.8 1.8 0 0 0 0 3.6c1.5 0 3-.9 3-2.6"/>'
+};
+var FLIP = { back: 1, chevR: 1, undo: 1, redo: 1 };
+function ic(n, cls) { return '<svg class="i' + (FLIP[n] ? " flip" : "") + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + IP[n] + "</svg>"; }
+
+/* ---------- words ---------- */
+var W = {
+  showAuthors: ["Show authors", "إظهار الكُتّاب"],
+  showAuthorsHint: ["Colors each person's text and strokes. Only on this device.", "يلوّن نص كل شخص وخطوطه. على هذا الجهاز فقط."],
+  authors: ["Authors", "الكُتّاب"], hide: ["Hide", "إخفاء"], you: ["You", "أنت"],
+  plainUnknown: ["Plain: not known", "بلا لون: غير معروف"],
+  wroteThis: ["wrote this text", "كتب هذا النص"], drewThis: ["drew these strokes", "رسم هذه الخطوط"],
+  youWrote: ["You wrote this text", "أنت كتبت هذا النص"],
+  canEdit: ["Can edit · Lab group 3", "يمكنه التعديل · مجموعة المختبر 3"],
+  owner: ["Owner · Lab group 3", "المالك · مجموعة المختبر 3"],
+  authorsHidden: ["Authors hidden on this device", "أُخفي الكُتّاب على هذا الجهاز"], undo: ["Undo", "تراجع"],
+  editorAdv: ["Editor: Advanced", "المحرر: متقدم"], rename: ["Rename", "إعادة تسمية"], moveTo: ["Move to…", "نقل إلى…"],
+  findInNote: ["Find in note", "البحث في الملاحظة"], insertTemplate: ["Insert template", "إدراج قالب"], present: ["Present", "عرض تقديمي"],
+  localGraph: ["Local graph", "الرسم البياني المحلي"], versionHistory: ["Version history", "سجل الإصدارات"], summarize: ["Summarize and ask", "تلخيص وسؤال"],
+  moveTrash: ["Move to trash", "نقل إلى سلة المهملات"],
+  noteTitle: ["Lab 4: the pendulum", "التجربة 4: البندول"], libCtx: ["Lab group 3", "مجموعة المختبر 3"],
+  nbTitle: ["Physics lab", "مختبر الفيزياء"], page48: ["Page 48 of 48", "الصفحة 48 من 48"],
+  whoWhat: ["Who wrote what", "من كتب ماذا"], whoWhatFine: ["The editor can't color the text on HarmonyOS yet, so the lines are listed by person. Tap a group to select its lines.", "لا يستطيع المحرر تلوين النص على HarmonyOS بعد، لذلك تُعرض الأسطر حسب الشخص. انقر مجموعة لتحديد أسطرها."],
+  lines: ["Lines", "الأسطر"], line: ["Line", "السطر"], notKnown: ["Not known", "غير معروف"], notKnownSub: ["Written before this device knew who", "كُتب قبل أن يعرف هذا الجهاز الكاتب"],
+  linesSelected: ["Lines 4 to 6 selected", "حُددت الأسطر من 4 إلى 6"],
+  myLibrary: ["My library", "مكتبتي"], onThisIpad: ["On this iPad", "على هذا الجهاز"], search: ["Search", "بحث"], recent: ["Recent", "الأخيرة"], pinned: ["Pinned", "المثبتة"], allNotes: ["All notes", "كل الملاحظات"],
+  folders: ["FOLDERS", "المجلدات"], more: ["MORE", "المزيد"], physics: ["Physics", "الفيزياء"], biology: ["Biology", "الأحياء"], sem2: ["Semester 2", "الفصل الثاني"], examPrep: ["Exam prep", "التحضير للامتحان"],
+  sharedWithMe: ["Shared with me", "مشترك معي"], tags: ["Tags", "الوسوم"], voice: ["Voice notes", "الملاحظات الصوتية"], study: ["Study", "المذاكرة"], tasks: ["Tasks", "المهام"], today: ["Today", "اليوم"], trash: ["Trash", "سلة المهملات"], synced: ["Synced", "متزامن"], notes: ["Notes", "الملاحظات"],
+  libSub: ["Library · Sam de Vries · 4 people", "مكتبة · سام دي فريس · 4 أشخاص"], noteSub: ["Note · Mira Kaya · 2 people", "ملاحظة · ميرا كايا · شخصان"],
+  chemNotes: ["Organic chemistry", "الكيمياء العضوية"], open: ["Open", "فتح"], showInLib: ["Show in My library…", "إظهار في مكتبتي…"], people: ["People", "الأشخاص"], leave: ["Leave this library…", "مغادرة هذه المكتبة…"],
+  sharedBy: ["Shared by Sam de Vries", "شاركها سام دي فريس"], libraries: ["Libraries", "المكتبات"], shared: ["Shared", "مشتركة"], addLibrary: ["Add library…", "إضافة مكتبة…"], manage: ["Manage", "إدارة"],
+  ownerSam: ["Sam de Vries · 4 people", "سام دي فريس · 4 أشخاص"], ownerMira: ["Mira Kaya · 2 people", "ميرا كايا · شخصان"],
+  showInLibT: ["Show in My library", "إظهار في مكتبتي"], nameInLib: ["Name in My library", "الاسم في مكتبتي"], folder: ["Folder", "المجلد"], newFolder: ["New folder…", "مجلد جديد…"],
+  pointer: ["It's a link to the shared library, not a copy: search, links and the graph of My library don't reach into it.", "إنها رابط إلى المكتبة المشتركة وليست نسخة: البحث والروابط والرسم البياني لمكتبتي لا تصل إلى داخلها."],
+  showHere: ["Show here", "إظهار هنا"], cancel: ["Cancel", "إلغاء"], items24: ["24 items", "24 عنصرًا"], items: ["items", "عناصر"],
+  shownIn: ["Shown in Physics", "ظاهرة في الفيزياء"], fourPeople: ["4 people", "4 أشخاص"],
+  renameDots: ["Rename…", "إعادة تسمية…"], removeFromLib: ["Remove from My library…", "إزالة من مكتبتي…"],
+  renameT: ["Rename in My library", "إعادة التسمية في مكتبتي"], renameMsg: ["Only My library shows this name. The shared library and everyone in it keep “Lab group 3”.", "يظهر هذا الاسم في مكتبتي فقط. تحتفظ المكتبة المشتركة وكل من فيها باسم «مجموعة المختبر 3»."],
+  renameVal: ["Physics: lab group", "الفيزياء: مجموعة المختبر"],
+  moveT: ["Move to", "نقل إلى"], moveHere: ["Move here", "نقل هنا"], hereNow: ["Here now", "هنا الآن"],
+  removeT: ["Remove “Lab group 3” from My library?", "إزالة «مجموعة المختبر 3» من مكتبتي؟"],
+  removeMsg: ["Nothing changes in the shared library: you stay in it, and so do its notes and people. You can show it here again from Shared with me.", "لا يتغير شيء في المكتبة المشتركة: تبقى فيها، وتبقى ملاحظاتها وأشخاصها. يمكنك إظهارها هنا مرة أخرى من «مشترك معي»."],
+  remove: ["Remove", "إزالة"],
+  otherDev: ["Shared on another device", "مشتركة على جهاز آخر"], otherDevShort: ["On another device", "على جهاز آخر"],
+  otherDevMsg: ["“Lab group 3” is shared with you on another device. To open it here, join it on this device with an invite.", "«مجموعة المختبر 3» مشتركة معك على جهاز آخر. لفتحها هنا، انضم إليها على هذا الجهاز بدعوة."],
+  step1: ["Ask Sam de Vries, who owns it, for an invite link. A link works for 7 days.", "اطلب رابط دعوة من سام دي فريس، مالك المكتبة. يعمل الرابط 7 أيام."],
+  step2: ["Open the link here and check that the 6-digit code matches the one on Sam's screen.", "افتح الرابط هنا وتأكد أن الرمز المكوّن من 6 أرقام يطابق الرمز على شاشة سام."],
+  step3: ["Once you're in, this folder opens it like any other.", "بعد انضمامك، يفتحها هذا المجلد كأي مجلد آخر."],
+  joinLink: ["Join with a link…", "الانضمام برابط…"],
+  sharedNow: ["“Physics lab” is shared. It still shows here.", "«مختبر الفيزياء» مشترك الآن. وما زال يظهر هنا."], justYou: ["Just you so far", "أنت فقط حتى الآن"],
+  inviteDone: ["Invite people", "دعوة أشخاص"], organic: ["Organic chemistry", "الكيمياء العضوية"], wave: ["Waves and sound", "الأمواج والصوت"], summary: ["Summary.md", "ملخص.md"],
+  noteK: ["Note", "ملاحظة"], pages48: ["48 pages", "48 صفحة"], pages12: ["12 pages", "12 صفحة"], select: ["Select", "تحديد"], newB: ["New", "جديد"],
+  sortDate: ["Sort: date", "الترتيب: التاريخ"], sharedLib: ["Shared library", "مكتبة مشتركة"]
+};
+function t(k) { var v = W[k]; if (!v) return k; return S.lang === "ar" ? v[1] : v[0]; }
+var PEOPLE = {
+  1: { en: "You", ar: "أنت", ini: ["LH", "ل"], first: ["You", "أنت"] },
+  2: { en: "Sam de Vries", ar: "سام دي فريس", ini: ["SV", "س"], first: ["Sam", "سام"] },
+  3: { en: "Noor Ali", ar: "نور علي", ini: ["NA", "ن"], first: ["Noor", "نور"] },
+  4: { en: "Jonas Bakker", ar: "يوناس باكر", ini: ["JB", "ي"], first: ["Jonas", "يوناس"] },
+  5: { en: "Mira Kaya", ar: "ميرا كايا", ini: ["MK", "م"], first: ["Mira", "ميرا"] }
+};
+function pn(i) { return S.lang === "ar" ? PEOPLE[i].ar : PEOPLE[i].en; }
+function pf1(i) { return PEOPLE[i].first[S.lang === "ar" ? 1 : 0]; }
+function av(i, cls) { return '<span class="av p' + i + (cls ? " " + cls : "") + '">' + PEOPLE[i].ini[S.lang === "ar" ? 1 : 0] + "</span>"; }
+function avs(list, extra) { var h = '<span class="avs">'; list.forEach(function (i) { h += av(i, "sm"); }); if (extra) h += '<span class="av sm more">+' + extra + "</span>"; return h + "</span>"; }
+
+/* ---------- shared chrome ---------- */
+function statusBar(d) {
+  var sig = '<span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span>';
+  if (d.cls === "iphone") return '<div class="sb"><span>9:41</span><span class="isl"></span><span class="g"></span>' + sig + '<span class="bat"></span></div>';
+  if (d.cls === "andtab") return '<div class="sb"><span>12:30</span><span class="g"></span>' + sig + '<span class="bat"></span></div>';
+  if (d.cls === "hmtab") return '<div class="sb"><span>12:30</span><span class="g"></span>' + sig + '<span class="bat"></span></div>';
+  return '<div class="sb"><span>12:30</span><span style="font-weight:500">' + (S.lang === "ar" ? "الثلاثاء 18 نوفمبر" : "Tue 18 Nov") + '</span><span class="g"></span>' + sig + '<span class="bat"></span></div>';
+}
+function sidebar(d, on, opts) {
+  opts = opts || {};
+  var r = function (k, icon, n, extra) { return '<div class="sbr' + (on === k ? " on" : "") + '">' + ic(icon) + "<span>" + t(k) + "</span>" + (extra || "") + (n ? "<em>" + n + "</em>" : "") + "</div>"; };
+  var h = '<nav class="sbar">';
+  h += '<div class="libb' + (opts.libOpen ? " open" : "") + '">' + ic("library") + "<span>" + t("myLibrary") + "<small>" + (d.pf === "apple" ? t("onThisIpad") : (S.lang === "ar" ? "على هذا الجهاز اللوحي" : "On this tablet")) + "</small></span>" + ic("chevD") + "</div>";
+  h += '<div class="search">' + ic("search") + "<span>" + t("search") + "</span></div>";
+  h += r("recent", "recent") + r("pinned", "pin", 4) + r("allNotes", "notes", 128);
+  h += '<div class="sbh">' + t("folders") + "</div>" + r("physics", "folder", opts.physN || 24) + r("biology", "folder", 17) + r("sem2", "folder", 12);
+  h += '<div class="sbh">' + t("more") + "</div>" + r("sharedWithMe", "inbox", 2) + r("tags", "tag") + r("voice", "mic", 6) + r("study", "study", 32) + r("tasks", "tasks", 5) + r("trash", "trash");
+  h += '<span class="grow"></span><div class="sbf"><span class="sync">' + ic("check") + t("synced") + '</span><span class="grow"></span><span class="ib">' + ic("gear") + "</span></div></nav>";
+  return h;
+}
+function frame(d, inner, theme) {
+  return '<div class="dev ' + d.cls + '" data-theme="' + theme + '" dir="' + (S.lang === "ar" ? "rtl" : "ltr") + '" lang="' + S.lang + '" style="width:' + d.w + "px;height:" + d.h + 'px">' + inner + statusBar(d) + '<div class="homeind"></div></div>';
+}
+/* icon button per platform */
+function ib(d, n, cls) {
+  if (d.pf === "apple") return '<span class="ib gl' + (cls ? " " + cls : "") + '">' + ic(n) + "</span>";
+  return '<span class="ib' + (cls ? " " + cls : "") + '">' + ic(n) + "</span>";
+}
+function glGroup(d, names, pressedIdx) {
+  if (d.pf !== "apple") return names.map(function (n, i) { return ib(d, n, i === pressedIdx ? "pressed" : ""); }).join("");
+  return '<span class="glg gl">' + names.map(function (n, i) { return '<span class="ib' + (i === pressedIdx ? " pressed" : "") + '">' + ic(n) + "</span>"; }).join("") + "</span>";
+}
+
+/* ---------- Markdown note ---------- */
+var MD = {
+  en: [
+    { k: "p", runs: [[0, "Goal: find g from the period of a pendulum."]] },
+    { k: "p", runs: [[2, "We used a 0.80 m string and timed 10 swings: 17.9 s."]] },
+    { k: "p", runs: [[1, "So T = 1.79 s, and g = 4π²L / T² ≈ 9.86 m/s²."]] },
+    { k: "p", runs: [[3, "Error under 1 %, "], [1, "good enough for this lab."]] },
+    { k: "h2", runs: [[3, "Next time"]] },
+    { k: "li", runs: [[3, "Measure each length 3 times"]] },
+    { k: "li", runs: [[4, "Plot T² against L"]] },
+    { k: "li", runs: [[2, "Try L = 0.50 m"]] }
+  ],
+  ar: [
+    { k: "p", runs: [[0, "الهدف: إيجاد g من زمن دورة البندول."]] },
+    { k: "p", runs: [[2, "استخدمنا خيطًا طوله 0.80 م وقسنا زمن 10 اهتزازات: 17.9 ث."]] },
+    { k: "p", runs: [[1, "إذن T = 1.79 ث، و g ≈ 9.86 م/ث²."]] },
+    { k: "p", runs: [[3, "الخطأ أقل من 1٪، "], [1, "وهذا كافٍ لهذه التجربة."]] },
+    { k: "h2", runs: [[3, "في المرة القادمة"]] },
+    { k: "li", runs: [[3, "قياس كل طول 3 مرات"]] },
+    { k: "li", runs: [[4, "رسم T² مقابل L"]] },
+    { k: "li", runs: [[2, "تجربة L = 0.50 م"]] }
+  ]
+};
+function mdBody(d, o) {
+  o = o || {};
+  var blocks = MD[S.lang], h = '<div class="md' + (o.authors ? " authors" : "") + '"><h1>' + t("noteTitle") + "</h1>";
+  var inList = false;
+  blocks.forEach(function (b, bi) {
+    var inner = "", firstP = 0;
+    b.runs.forEach(function (r, ri) {
+      var txt = r[1];
+      if (o.selLines && o.selLines.indexOf(bi + 1) >= 0) { inner += '<span class="selx">' + txt + "</span>"; return; }
+      if (o.authors && r[0]) {
+        if (!firstP) firstP = r[0];
+        var tapped = o.tap && o.tap[0] === bi && o.tap[1] === ri;
+        inner += '<span class="au p' + r[0] + (tapped ? " tapped" : "") + '">' + txt + "</span>";
+      } else inner += txt;
+    });
+    var gut = o.authors ? '<span class="gut">' + (firstP ? pf1(firstP) : "") + "</span>" : "";
+    if (b.k === "li" && !inList) { h += "<ul>"; inList = true; }
+    if (b.k !== "li" && inList) { h += "</ul>"; inList = false; }
+    if (b.k === "p") h += '<p class="blk">' + gut + inner + "</p>";
+    if (b.k === "h2") h += '<h2 class="blk">' + gut + inner + "</h2>";
+    if (b.k === "li") h += '<li class="blk">' + gut + inner + "</li>";
+  });
+  if (inList) h += "</ul>";
+  return h + (o.extra || "") + "</div>";
+}
+function legend(d, o) {
+  o = o || {};
+  var ppl = [1, 2, 3, 4];
+  var h = '<div class="legend" role="group" aria-label="' + t("authors") + '">';
+  if (d.ff !== "phone") h += '<span class="lbl">' + t("authors") + "</span>";
+  h += '<div class="chips">';
+  ppl.forEach(function (i) { h += '<span class="who p' + i + '">' + av(i, "sm") + "<span>" + (d.ff === "phone" ? pf1(i) : pn(i)) + '</span><span class="ln"></span></span>'; });
+  h += "</div>";
+  if (d.ff !== "phone" && !o.noUnk) h += '<span class="unk">' + t("plainUnknown") + "</span>";
+  h += '<span class="btn quiet">' + t("hide") + "</span></div>";
+  return h;
+}
+function mdTitleBar(d, o) {
+  o = o || {};
+  var h = '<header class="tb">';
+  if (d.ff === "phone") {
+    h += ib(d, "back") + '<span class="tbt" style="flex:1"><small>' + t("libCtx") + "</small><b>" + t("noteTitle") + "</b></span>";
+    h += glGroup(d, ["undo", "aa", "more"], o.morePressed ? 2 : -1);
+    return h + "</header>";
+  }
+  h += ib(d, "back") + ib(d, "outline") + '<span class="tbt"><small>' + t("libCtx") + "</small><b>" + t("noteTitle") + "</b></span>";
+  h += '<span class="grow"></span><span class="avs" style="margin-inline-end:8px">' + av(2) + av(3) + "</span>";
+  h += glGroup(d, ["undo", "redo"]) + glGroup(d, ["aa", "find"]) + glGroup(d, ["share", "more"], o.morePressed ? 1 : -1);
+  return h + "</header>";
+}
+
+/* ---------- notebook page ---------- */
+function nbPage(d, o) {
+  o = o || {};
+  var ar = S.lang === "ar", ph = d.ff === "phone";
+  var L = ar ? [
+    [0, "k", 44, "التجربة 4: البندول"], [2, "k", 108, "الهدف: إيجاد g من زمن الدورة."], [1, "b", 140, "T = 2π √(L / g)"],
+    [3, "k", 172, "L = 0.80 م، 10 اهتزازات في 17.9 ث"], [1, "k", 204, "T = 1.79 ث ← g ≈ 9.86 م/ث²"], [4, "g", 268, "الخطأ أقل من 1٪، جيد بما يكفي."]
+  ] : [
+    [0, "k", 44, "Lab 4: the pendulum"], [2, "k", 108, "Goal: find g from the period."], [1, "b", 140, "T = 2π √(L / g)"],
+    [3, "k", 172, "L = 0.80 m, 10 swings in 17.9 s"], [1, "k", 204, "T = 1.79 s → g ≈ 9.86 m/s²"], [4, "g", 268, "Error under 1 %, good enough."]
+  ];
+  var sc = ph ? 0.78 : 1, xs = o.authors ? (ph ? 52 : 92) : (ph ? 18 : 48);
+  var h = '<div class="pg paperpage' + (o.authors ? " authors" : "") + '">';
+  L.forEach(function (l) {
+    var top = Math.round((l[2] + 44) * sc);
+    h += '<span class="hw ink-' + l[1] + (o.authors && l[0] ? " p" + l[0] : "") + '" style="top:' + top + "px;inset-inline-start:" + xs + 'px">' + l[3] + "</span>";
+    if (o.authors && l[0]) h += '<span class="pgtag" style="top:' + (top + 11) + 'px">' + pf1(l[0]) + "</span>";
+  });
+  /* strokes: a ring around the answer (Noor) and an arrow (Sam) */
+  var ringC = o.authors ? "var(--person-3)" : "#d62828", arrC = o.authors ? "var(--person-2)" : "#1a1a1a";
+  var rx = ar ? (ph ? 130 : 290) : (ph ? 223 : 330), ry = Math.round(264 * sc);
+  h += '<svg class="strk" aria-hidden="true"><ellipse cx="' + rx + '" cy="' + ry + '" rx="' + (ph ? 62 : 92) + '" ry="' + (ph ? 18 : 22) + '" stroke="' + ringC + '" transform="rotate(-3 ' + rx + " " + ry + ')"/>';
+  var ax = ar ? (ph ? 53 : 100) : (ph ? 300 : 520);
+  h += '<path d="M' + ax + " " + Math.round(150 * sc) + " q 30 40 0 " + Math.round(90 * sc) + " m -4 -14 l 4 14 l 12 -8" + '" stroke="' + arrC + '"/></svg>';
+  if (o.authors) h += '<span class="pgtag" style="top:' + (ry + 30) + 'px">' + pf1(3) + " ◯</span>";
+  return h + (o.extra || "") + "</div>";
+}
+function nbTitleBar(d) {
+  var h = '<header class="tb">' + ib(d, "back");
+  if (d.ff !== "phone") h += ib(d, "pages");
+  h += '<span class="tbt"' + (d.ff === "phone" ? ' style="flex:1"' : "") + "><small>" + t("page48") + "</small><b>" + t("nbTitle") + "</b></span>";
+  if (d.ff !== "phone") h += '<span class="grow"></span><span class="avs" style="margin-inline-end:8px">' + av(2) + av(3) + "</span>" + glGroup(d, ["undo", "redo"]) + glGroup(d, ["pen", "share", "more"]);
+  else h += glGroup(d, ["undo", "more"]);
+  return h + "</header>";
+}
+
+/* ---------- menus ---------- */
+function menuRow(o) {
+  if (o.sep) return o.sep === "gap" ? '<div class="mgap"></div>' : '<div class="msep"></div>';
+  var cls = "mr" + (o.hl ? " hl" : "") + (o.dg ? " dg" : "") + (o.sw !== undefined ? " sw-row" : "");
+  var h = '<div class="' + cls + '">' + (o.icon ? ic(o.icon) : "") + "<span>" + o.label + (o.hint ? "<small>" + o.hint + "</small>" : "") + "</span>";
+  if (o.sw !== undefined) h += '<span class="tg' + (o.sw ? " on" : "") + '" role="switch" aria-checked="' + !!o.sw + '"></span>';
+  if (o.check) h += ic("check");
+  if (o.chev) h += ic("chevR");
+  return h + "</div>";
+}
+function menu(d, rows, style, head) {
+  var h = '<div class="menu" style="' + style + '">' + (head || "");
+  rows.forEach(function (r) { h += menuRow(r); });
+  return h + "</div>";
+}
+function pos(o) { /* {top, start} in logical px */ return "top:" + o.top + "px;inset-inline-" + (o.end !== undefined ? "end:" + o.end : "start:" + o.start) + "px;" + (o.w ? "width:" + o.w + "px;" : ""); }
+
+/* ---------- sheet, dialog, toast ---------- */
+function sheet(d, o) {
+  var h = '<div class="scrim"></div><div class="sheet ' + (d.ff === "phone" ? (o.short ? "short" : "") : "form") + '" style="' + (o.style || "") + '">';
+  if (d.ff === "phone") h += '<div class="grab"></div>';
+  if (d.pf === "apple") h += '<div class="shh"><span class="ibx gl">' + ic("x") + "</span><b>" + o.title + '</b><span class="ibx ' + (o.ok === false ? "gl" : "ok") + '">' + ic("check") + "</span></div>";
+  else if (d.pf === "android") h += '<div class="shh"><b>' + o.title + "</b></div>";
+  else h += '<div class="shh"><b>' + o.title + '</b><span class="ibx gl">' + ic("x") + "</span></div>";
+  h += '<div class="shb">' + o.body + "</div>";
+  if (d.pf === "android") h += '<div class="acts"><span class="btn quiet">' + t("cancel") + '</span><span class="btn primary">' + o.action + "</span></div>";
+  if (d.pf === "harmony") h += '<div class="acts" style="justify-content:stretch"><span class="btn primary" style="flex:1;min-height:44px;border-radius:22px">' + o.action + "</span></div>";
+  return h + "</div>";
+}
+function dialog(d, o) {
+  var h = '<div class="scrim"></div><div class="dlg" role="alertdialog"><h4>' + o.title + "</h4><p>" + o.msg + "</p>" + (o.field || "");
+  if (d.pf === "harmony") h += '<div class="ba"><div>' + t("cancel") + "</div><i></i><div class=\"" + (o.danger ? "red" : "") + '">' + o.action + "</div></div>";
+  else if (d.pf === "android") h += '<div class="ba"><div>' + t("cancel") + '</div><div class="' + (o.danger ? "red" : "") + '">' + o.action + "</div></div>";
+  else h += '<div class="ba"><div>' + t("cancel") + '</div><div class="' + (o.danger ? "red" : "pri") + '">' + o.action + "</div></div>";
+  return h + "</div>";
+}
+function toast(d, text, action) { return '<div class="toast" role="status"><span>' + text + "</span>" + (action ? '<span class="ta">' + action + "</span>" : "") + "</div>"; }
+function tabbar(d, on) {
+  var tabs = [["today", "today"], ["notes", "notes"], ["study", "study"], ["tasks", "tasks"], ["voice", "mic"]];
+  var lab = { today: t("today"), notes: t("notes"), study: t("study"), tasks: t("tasks"), voice: S.lang === "ar" ? "الصوت" : "Voice" };
+  return '<nav class="tabbar gl">' + tabs.map(function (x) { return '<div class="' + (x[0] === on ? "on" : "") + '">' + ic(x[1]) + lab[x[0]] + "</div>"; }).join("") + "</nav>";
+}
+
+/* ---------- library pieces ---------- */
+function libTop(d, title, ctx, extra) {
+  var h = '<header class="tb">';
+  if (d.ff === "phone") h += ib(d, "back");
+  h += '<span class="tbt ui"><small>' + (ctx || "") + "</small><b>" + title + '</b></span><span class="grow"></span>';
+  h += extra !== undefined ? extra : (d.pf === "android" ? ib(d, "search") + ib(d, "grid") + '<span class="btn tonal">' + ic("plus") + t("newB") + "</span>" : glGroup(d, ["search", "grid"]) + '<span class="btn primary">' + ic("plus") + t("newB") + "</span>");
+  return h + "</header>";
+}
+function tileNb(title, meta, color) { return '<div class="tile"><div class="cover" style="--c:' + color + '"><span class="spine"></span></div><div class="tt">' + title + '</div><div class="tm"><span>' + meta + "</span></div></div>"; }
+function tileMd(title) { return '<div class="tile"><div class="cover md">' + (S.lang === "ar" ? "ملخص الوحدة الثالثة: الحركة الدورية، البندول البسيط، والطاقة." : "Unit 3 summary: periodic motion, the simple pendulum, and energy.") + '</div><div class="tt">' + title + '</div><div class="tm"><span>' + t("noteK") + "</span></div></div>"; }
+function tileMount(d, o) {
+  o = o || {};
+  var meta = o.other ? '<span>' + ic("devices", "") + "</span><span>" + t("otherDevShort") + "</span>" : (o.justYou ? avs([1]) + "<span>" + t("justYou") + "</span>" : avs([2, 3, 4], 1) + "<span>" + t("fourPeople") + "</span>");
+  return '<div class="tile' + (o.ring ? " ring" : "") + '"><div class="cover ' + (o.cover ? "" : "mnt") + '" style="' + (o.cover ? "--c:" + o.cover : "") + '">' + (o.cover ? '<span class="spine"></span>' : ic(o.icon || "library")) + '<span class="badge">' + ic("people") + t("shared") + '</span></div><div class="tt">' + (o.title || t("libCtx")) + '</div><div class="tm">' + meta + "</div>" + (o.dots ? '<span class="tdots pressed">' + ic("more") + "</span>" : "") + "</div>";
+}
+function folderGrid(d, o) {
+  o = o || {};
+  var ph = d.ff === "phone";
+  var tiles = [];
+  if (o.mountAt === 0) tiles.push(tileMount(d, o.mount));
+  tiles.push(o.sharedNb ? tileMount(d, { cover: "#1f5fbf", title: t("nbTitle"), justYou: true, ring: true }) : tileNb(t("nbTitle"), t("pages48"), "#1f5fbf"));
+  if (o.mountAt === 1) tiles.push(tileMount(d, o.mount));
+  tiles.push(tileNb(t("wave"), t("pages12"), "#7a8b2e"));
+  tiles.push(tileMd(t("summary")));
+  tiles.push(tileNb(t("examPrep"), t("pages12"), "#8a5a2b"));
+  if (!ph) { tiles.push(tileNb(S.lang === "ar" ? "الكهرباء" : "Electricity", t("pages12"), "#d62828")); tiles.push(tileNb(S.lang === "ar" ? "البصريات" : "Optics", t("pages12"), "#3fa7e0")); }
+  return '<div class="sct"><span>' + t("items24") + "</span><span>·</span><span>" + t("sortDate") + '</span></div><div class="grid">' + tiles.join("") + "</div>";
+}
+function folderScreen(d, o, overlay) {
+  var ph = d.ff === "phone", h;
+  var body = libTop(d, t("physics"), ph ? t("notes") : t("folder"), ph ? glGroup(d, ["more"]) : undefined) + folderGrid(d, o);
+  if (ph) h = '<div class="app">' + body + tabbar(d, "notes") + "</div>";
+  else h = '<div class="app">' + sidebar(d, "physics", { physN: o.physN }) + '<main class="pane">' + body + "</main></div>";
+  return h + (overlay || "");
+}
+function folderTree(d, sel, here) {
+  var rows = [
+    ["myLibrary", "library", 0], ["physics", "folder", 0], ["examPrep", "folder", 1], ["biology", "folder", 0], ["sem2", "folder", 0]
+  ];
+  var h = '<div class="grp" role="radiogroup">';
+  rows.forEach(function (r) {
+    var on = r[0] === sel;
+    h += '<div class="gr' + (r[2] ? " ind" : "") + (on ? " sel" : "") + '" role="radio" aria-checked="' + on + '">' + ic(r[1]) + "<span>" + t(r[0]) + "</span>" + (r[0] === here ? '<span class="here">' + t("hereNow") + "</span>" : "") + (on ? ic("check") : "") + "</div>";
+  });
+  h += '<div class="gr acc">' + ic("plus") + "<span>" + t("newFolder") + "</span></div></div>";
+  return h;
+}
+function whatRow(sub) { return '<div class="what"><span class="ic">' + ic("library") + "</span><span><b>" + t("libCtx") + "</b><small>" + (sub || t("sharedBy")) + "</small></span>" + avs([2, 3, 4], 1) + "</div>"; }
+
+/* ===================== SCREENS ===================== */
+var SCREENS = [];
+
+/* A1 note menu */
+SCREENS.push({ sec: "authors", id: "a1", title: "Note menu: Show authors",
+  note: function (d) { return "<p><b>Shows</b>: the More menu of a note in a shared library, with the new switch row <b>Show authors</b> and its hint, off by default. It is a setting of this device only. The same row is in the notebook editor's More menu.</p><p><b>Motion</b>: the menu grows from More (Popover, 0.94 to 1, duration-medium); the switch thumb slides (duration-short).</p><p><b>Based on</b>: canvas note menu (flow 3 <code>n-3-md-more</code>, flow 2 <code>n-2-e2-more</code>, #174); List menu and Switch elements; collaboration.md 6.6 (l.404–406); 08-sync SYN-24 Settings (l.1354, “Show authors: off”). Mobbin: Fable, Highlighted by.</p>"; },
+  render: function (d) {
+    var rows = [
+      { icon: "editor", label: t("editorAdv"), chev: 1 }, { icon: "pencil", label: t("rename") }, { icon: "move", label: t("moveTo") }, { icon: "find", label: t("findInNote") },
+      { sep: d.pf === "apple" ? "gap" : 1 },
+      { icon: "authors", label: t("showAuthors"), hint: t("showAuthorsHint"), sw: false },
+      { icon: "history", label: t("versionHistory") }, { icon: "graph", label: t("localGraph") }, { icon: "sparkle", label: t("summarize") },
+      { sep: d.pf === "apple" ? "gap" : 1 }, { icon: "trash", label: t("moveTrash"), dg: 1 }
+    ];
+    if (d.ff === "phone") {
+      var body = mdTitleBar(d, { morePressed: true }) + mdBody(d);
+      return '<div class="app"><main class="pane">' + body + "</main></div>" + menu(d, rows, pos({ top: 112, end: 12, w: 300 }));
+    }
+    var b = mdTitleBar(d, { morePressed: true }) + mdBody(d);
+    return '<div class="app"><main class="pane">' + b + "</main></div>" + menu(d, rows, pos({ top: d.cls === "ipad" ? 88 : 98, end: 14, w: 330 }));
+  } });
+
+/* A2 note with authors */
+SCREENS.push({ sec: "authors", id: "a2", title: "Show authors on: a note",
+  note: function (d, th) { var hm = d.pf === "harmony"; return "<p><b>Shows</b>: " + (hm ? "on HarmonyOS the editor can't color text yet (ROADMAP l.264–265), so the text stays plain and the side panel <b>Who wrote what</b> lists the lines by person, with the line numbers and their first words. The legend bar is the same as on the other platforms." : "a Markdown note with Show authors on. The legend bar under the title names each person with their color and a sample of their underline, and says that plain text has no known author. Each person's text has a wash and an underline in their color; the first paragraph is older than this device's knowledge, so it stays plain.") + (th === "eink" ? " In e-ink there is no color: each person has a line style, and their first name stands in the margin at their lines." : "") + "</p><p><b>Motion</b>: turning it on, the legend bar lands from the title bar (Bar, duration-medium) and the washes and underlines fade in together (duration-medium); with reduced motion and in e-ink they appear at once. Hide reverses it.</p><p><b>Based on</b>: collaboration.md 6.6 (<code>text_authors</code>, l.413–415: runs of one person, unknown text left out); presence bar of flow 2 (<code>n-2-e2-presence</code>); Toolbar element. Mobbin: Fable, Highlighted by" + (hm ? "; GitHub, Commits authored by" : "") + ".</p>"; },
+  render: function (d) {
+    if (d.pf === "harmony") return harmonyLines(d, false);
+    var body = mdTitleBar(d) + legend(d) + mdBody(d, { authors: true });
+    return '<div class="app"><main class="pane">' + body + "</main></div>";
+  } });
+
+function harmonyLines(d, selected) {
+  var ar = S.lang === "ar";
+  var groups = [
+    [0, [1], MD[S.lang][0].runs[0][1]],
+    [2, [2, 8], MD[S.lang][1].runs[0][1]],
+    [1, [3, 4], MD[S.lang][2].runs[0][1]],
+    [3, [4, 5, 6], MD[S.lang][3].runs[0][1]],
+    [4, [7], MD[S.lang][6].runs[0][1]]
+  ];
+  var linesTxt = function (arr) { return (arr.length > 1 ? t("lines") : t("line")) + " " + arr.join(ar ? "، " : ", "); };
+  var panel = '<aside class="lines"><h5>' + t("whoWhat") + '</h5><p class="fine">' + t("whoWhatFine") + "</p>";
+  groups.forEach(function (g) {
+    var sel = selected && g[0] === 3;
+    panel += '<div class="lg' + (sel ? " sel" : "") + '">' + (g[0] ? av(g[0]) : '<span class="av" style="background:var(--surface-raised);color:var(--on-surface);box-shadow:inset 0 0 0 1.5px var(--outline-strong)">?</span>') + '<span class="tx"><b>' + (g[0] ? pn(g[0]) : t("notKnown")) + "</b><small>" + linesTxt(g[1]) + "</small><q>" + g[2].trim().replace(/[,،]$/, "") + "</q></span>" + (sel ? '<span class="ck">' + ic("check") + "</span>" : "") + "</div>";
+  });
+  panel += "</aside>";
+  var body = mdTitleBar(d) + legend(d, { noUnk: true }) + '<div style="flex:1;display:flex;min-height:0">' + mdBody(d, { selLines: selected ? [4, 5, 6] : null, extra: "" }) + panel + "</div>";
+  var extra = selected ? toast(d, t("linesSelected")) : "";
+  return '<div class="app"><main class="pane">' + body + "</main></div>" + extra;
+}
+
+/* A3 who wrote this */
+SCREENS.push({ sec: "authors", id: "a3", title: "Tap colored text: who wrote it",
+  note: function (d) { var hm = d.pf === "harmony"; return "<p><b>Shows</b>: " + (hm ? "on HarmonyOS, tapping a group in Who wrote what selects its lines in the editor (here Noor Ali's lines 4 to 6) and says so in a toast; the selected group has a check and an edge, not only a fill." : "tapping a person's text shows who wrote it: their avatar, name and role, and a sample of their underline. The tapped run gets a thicker underline and a ring, so the choice isn't shown by color alone." + (d.ff === "phone" ? " On iPhone it is a small sheet from the bottom, as Fable does." : d.pf === "android" ? " On Android it is a rich tooltip." : " On iPad it is a popover pointing at the text.")) + " Tapping elsewhere closes it; it never moves the caret.</p><p><b>Motion</b>: Popover, from 0.94 at the tap (duration-medium)" + (d.ff === "phone" ? "; the iPhone sheet rises (Sheet, spring-smooth)" : "") + ".</p><p><b>Based on</b>: collaboration.md 6.6 (l.413–415, name and color per run); Popover element. Mobbin: Fable, Highlighted by (tap colored text, a sheet names the person); Fabric, Owner and Viewer chips.</p>"; },
+  render: function (d) {
+    if (d.pf === "harmony") return harmonyLines(d, true);
+    var who = '<span class="tx"><b>' + pn(3) + "</b><small>" + t("wroteThis") + " · " + t("canEdit") + '</small><span class="ln"></span></span>';
+    var popc = '<div class="pop p3" style="' + (d.ff === "phone" ? "" : pos({ top: d.cls === "ipad" ? 396 : 392, start: 60 })) + '">' + av(3, "xl") + who + "</div>";
+    if (d.ff === "phone") {
+      var sh = '<div class="sheet short" style="height:150px"><div class="grab"></div><div class="shb" style="padding-top:16px"><div class="row" style="gap:14px">' + av(3, "xl") + '<span class="p3" style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:17px">' + pn(3) + '</b><small class="muted">' + t("wroteThis") + " · " + t("canEdit") + '</small><span style="display:block;width:30px;border-bottom:3px solid var(--pc);margin-top:4px"></span></span></div></div></div>';
+      return '<div class="app"><main class="pane">' + mdTitleBar(d) + legend(d) + mdBody(d, { authors: true, tap: [3, 0] }) + '</main></div><div class="scrim" style="background:transparent"></div>' + sh;
+    }
+    return '<div class="app"><main class="pane">' + mdTitleBar(d) + legend(d) + mdBody(d, { authors: true, tap: [3, 0] }) + "</main></div>" + popc;
+  } });
+
+/* A4 notebook strokes */
+SCREENS.push({ sec: "authors", id: "a4", title: "Show authors on: a notebook page",
+  note: function (d, th) { return "<p><b>Shows</b>: a notebook page with Show authors on. Each person's strokes are drawn again in their color over the stored ink (display only: export, print and share keep the real ink). The heading is from before this device knew who wrote it, so it keeps its ink. Tapping a stroke names who drew it, like text." + (th === "eink" ? " In e-ink the strokes stay black, are underlined in the person's line style, and carry their first name in the margin." : "") + (th === "hc-dark" ? " High contrast dark keeps a white page here, so the strokes use the high contrast light values." : "") + "</p><p><b>Motion</b>: the strokes cross-fade to the person colors (duration-medium); nothing changes while the pen is down (motion.md rule 4). Reduced motion and e-ink: at once.</p><p><b>Based on</b>: collaboration.md 6.6 (<code>stroke_authors</code>, l.416); canvas <code>n-2-e2-presence</code> (same page, Physics lab p. 48); dark-pages.md (display only). Mobbin: Fable, Highlighted by.</p>"; },
+  render: function (d) {
+    var ph = d.ff === "phone";
+    var pop = '<div class="pop p2" style="' + (ph ? pos({ top: 470, start: 24 }) : pos({ top: d.cls === "ipad" ? 300 : 310, start: d.cls === "ipad" ? 830 : 880 })) + '">' + av(2, "xl") + '<span class="tx"><b>' + pn(2) + "</b><small>" + t("drewThis") + " · " + t("owner") + '</small><span class="ln"></span></span></div>';
+    var body = nbTitleBar(d) + legend(d) + '<div class="pgwrap">' + nbPage(d, { authors: true }) + "</div>";
+    return '<div class="app"><main class="pane">' + body + "</main></div>" + pop;
+  } });
+
+/* A5 hidden toast */
+SCREENS.push({ sec: "authors", id: "a5", title: "Hide: authors off again",
+  note: function () { return "<p><b>Shows</b>: Hide in the legend bar turns Show authors off on this device (the same setting as the switch in the note menu); the note is plain again, and a toast offers Undo for 4 seconds. Other people's screens don't change: it is a choice per device.</p><p><b>Motion</b>: the bar leaves upward with ease-in (Bar, duration-medium), the colors fade out, the toast rises (Toast).</p><p><b>Based on</b>: collaboration.md 6.6 (<code>set_show_authors</code>, kept in the cache); Toast element (with Undo). Mobbin: Fable, Highlighted by.</p>"; },
+  render: function (d) {
+    var body = mdTitleBar(d) + mdBody(d);
+    return '<div class="app"><main class="pane">' + body + "</main></div>" + toast(d, t("authorsHidden"), t("undo"));
+  } });
+
+/* A6 forced harmony / A7 forced eink: rendered by special cards */
+SCREENS.push({ sec: "authors", id: "a6", title: "HarmonyOS: who wrote which lines", forceDev: "hmtab", hideWhen: function () { return S.dev === "hmtab"; },
+  note: function () { return "<p><b>Shows</b>: always drawn on the HarmonyOS tablet, so it can be compared with the device above. The HarmonyOS editor can't color text yet (ROADMAP l.264–265), so a side panel lists who wrote which lines: one group per run of a person, with the line numbers (paragraphs of the source) and the first words. Strokes in notebooks are colored as on the other platforms. Text of nobody known is listed as Not known.</p><p><b>Motion</b>: the panel slides in from the trailing edge with the legend bar (Panel, spring-smooth).</p><p><b>Based on</b>: ROADMAP l.264–265; collaboration.md 6.6 (<code>text_authors</code> runs, joined per person); HDS side panel. Mobbin: GitHub, Commits authored by (who changed what, as a list).</p>"; },
+  render: function (d) { return harmonyLines(d, false); } });
+SCREENS.push({ sec: "authors", id: "a7", title: "E-ink: line styles and names", forceTheme: "eink", hideWhen: function () { return S.theme === "eink"; },
+  note: function () { return "<p><b>Shows</b>: always drawn in the e-ink theme. No color: each person's text and strokes get a line style (solid, dashed, dotted, double, wavy, thick) and their first name in the margin; the legend repeats the styles. The wash is left out.</p><p><b>Motion</b>: none; e-ink shows changes at once.</p><p><b>Based on</b>: color.eink.json; collaboration.md 6.6; this board's decision 4.</p>"; },
+  render: function (d) {
+    if (d.pf === "harmony") return '<div class="app"><main class="pane">' + nbTitleBar(d) + legend(d) + '<div class="pgwrap">' + nbPage(d, { authors: true }) + "</div></main></div>";
+    return '<div class="app"><main class="pane">' + mdTitleBar(d) + legend(d) + mdBody(d, { authors: true }) + "</main></div>";
+  } });
+
+/* ===== Mounts ===== */
+function sharedWithMe(d, overlay) {
+  var ph = d.ff === "phone";
+  var rows = '<div class="lrow hl"><span class="ic">' + ic("library") + '</span><span class="t"><b>' + t("libCtx") + "</b><small>" + t("libSub") + "</small></span>" + avs([2, 3, 4], 1) + '<span class="tdots pressed" style="position:static">' + ic("more") + "</span></div>";
+  rows += '<div class="lrow"><span class="ic">' + ic("notes") + '</span><span class="t"><b>' + t("chemNotes") + "</b><small>" + t("noteSub") + "</small></span>" + avs([5]) + '<span class="tdots" style="position:static">' + ic("more") + "</span></div>";
+  var body = libTop(d, t("sharedWithMe"), ph ? t("notes") : (S.lang === "ar" ? "مكتبات ينضم إليها هذا الجهاز" : "Libraries this device has joined"), ph ? "" : (d.pf === "apple" ? glGroup(d, ["search"]) : ib(d, "search"))) + '<div style="padding-top:8px">' + rows + "</div>";
+  if (ph) return '<div class="app">' + body + tabbar(d, "notes") + "</div>" + overlay;
+  return '<div class="app">' + sidebar(d, "sharedWithMe") + '<main class="pane">' + body + "</main></div>" + overlay;
+}
+SCREENS.push({ sec: "mounts", id: "b1", title: "Shared with me: Show in My library…",
+  note: function (d) { return "<p><b>Shows</b>: <b>Shared with me</b> lists what others share with you: whole libraries, and notes or folders shared on their own (each is a library of its own). The item menu starts with Open, then <b>Show in My library…</b>, People, and Leave this library last in the danger color." + (d.ff === "phone" ? " On iPhone the menu is an action sheet with the item at its head." : "") + " Dragging an item onto a folder of the sidebar does the same (08-sync SYN-24 item 3).</p><p><b>Motion</b>: the menu grows from ··· (duration-medium, from 0.94).</p><p><b>Based on</b>: 08-sync SYN-24 l.1345 (“Shared with me” in the sidebar, drag into a folder, as a mount); collaboration.md 2.1 l.96–98 (<code>add_mount</code>); canvas item menu <code>n-1-item-menu</code>; List menu element. Mobbin: Google Drive, Add shortcut to Drive.</p>"; },
+  render: function (d) {
+    var rows = [{ icon: "chevR", label: t("open") }, { icon: "folder", label: t("showInLib"), hl: true }, { icon: "people", label: t("people") }, { sep: d.pf === "apple" ? "gap" : 1 }, { icon: "remove", label: t("leave"), dg: 1 }];
+    var head = '<div class="mh"><b>' + t("libCtx") + "</b><small>" + t("sharedBy") + "</small></div>";
+    if (d.ff === "phone") return sharedWithMe(d, '<div class="scrim"></div>' + menu(d, rows, "left:8px;right:8px;bottom:8px;width:auto;border-radius:36px;padding:8px 8px 14px", head));
+    return sharedWithMe(d, menu(d, rows, pos({ top: d.cls === "ipad" ? 196 : 206, end: 30, w: 300 }), head));
+  } });
+
+SCREENS.push({ sec: "mounts", id: "b2", title: "Libraries: Show in My library…",
+  note: function (d) { return "<p><b>Shows</b>: the list of libraries (the top row of the sidebar" + (d.ff === "phone" ? "; on iPhone the library row at the top of Notes, drawn here over the Physics folder" : "") + "). Shared libraries sit in their own Shared section with their owner and how many people; ··· on a row opens its menu with <b>Show in My library…</b>. The open library has a check.</p><p><b>Motion</b>: the list grows from the row (duration-short); the row menu grows from its ··· (duration-medium).</p><p><b>Based on</b>: collaboration.md 2 step 4 (l.73, the Shared section) and 2.1 l.97 (<code>add_library_mount</code> from the list of libraries); canvas Library switcher <code>n-1-library-switch</code>; app-frame.md Libraries block. Mobbin: Apple Notes, Select a Folder.</p>"; },
+  render: function (d) {
+    var ph = d.ff === "phone";
+    var list = '<div class="mh" style="padding-bottom:2px"><small>' + t("libraries").toUpperCase() + "</small></div>" +
+      menuRow({ icon: "library", label: t("myLibrary") + "<small>" + t("onThisIpad") + "</small>", check: 1 }) + '<div class="msep"></div><div class="mh" style="padding:8px 12px 2px"><small>' + t("shared").toUpperCase() + "</small></div>" +
+      '<div class="mr hl">' + ic("library") + "<span>" + t("libCtx") + "<small>" + t("ownerSam") + '</small></span><span class="tdots pressed" style="position:static;width:32px;height:32px">' + ic("more") + "</span></div>" +
+      '<div class="mr">' + ic("notes") + "<span>" + t("chemNotes") + "<small>" + t("ownerMira") + '</small></span><span class="tdots" style="position:static;width:32px;height:32px">' + ic("more") + "</span></div>" +
+      '<div class="msep"></div>' + menuRow({ icon: "plus", label: t("addLibrary") }) + menuRow({ icon: "gear", label: t("manage") });
+    var sub = [{ icon: "chevR", label: t("open") }, { icon: "folder", label: t("showInLib"), hl: true }, { icon: "people", label: t("people") }];
+    if (ph) {
+      return folderScreen(d, {}, '<div class="scrim"></div><div class="menu" style="top:120px;left:12px;right:12px;width:auto">' + list + "</div>" + menu(d, sub, "top:330px;inset-inline-end:24px;width:250px"));
+    }
+    var top = d.cls === "ipad" ? 92 : 100, st = d.cls === "ipad" ? 16 : 12;
+    return folderScreen(d, {}, '<div class="menu" style="' + pos({ top: top, start: st, w: 320 }) + '">' + list + "</div>" + menu(d, sub, pos({ top: top + 150, start: st + 300, w: 260 })));
+  } });
+
+function pickerBody(d, mode) {
+  var name = mode === "move" ? "" : '<div class="fld"><label>' + t("nameInLib") + '</label><div class="in">' + t("libCtx") + "</div></div>";
+  return whatRow() + name + '<div class="fld"><label>' + t("folder") + "</label>" + folderTree(d, mode === "move" ? "sem2" : "physics", mode === "move" ? "physics" : null) + "</div>" + (mode === "move" ? "" : '<p class="fine">' + t("pointer") + "</p>");
+}
+SCREENS.push({ sec: "mounts", id: "b3", title: "Pick a folder",
+  note: function (d) { return "<p><b>Shows</b>: the folder picker for Show in My library. At the top, what will be shown (the shared library, its owner and people); then the name it gets in My library (the shared name, editable) and the folders of My library as a tree with one choice: the chosen folder has a check, an edge and a fill. New folder… makes one here. A line says it is a link, not a copy. " + (d.pf === "apple" ? "The ✓ (accent) confirms, ✕ cancels, as iOS 26 sheets do." : d.pf === "android" ? "Cancel and Show here sit at the bottom, as an M3 dialog." : "Show here is the capsule button at the bottom, as HDS sheets do.") + "</p><p><b>Motion</b>: Sheet (rises, scrim fades in, spring-smooth); the check moves to the tapped folder (duration-short).</p><p><b>Based on</b>: collaboration.md 2.1 l.80–86 (<code>collab.mount</code>: at, name, library, item, kind) and l.100 (a pointer, not a copy); Sheet element; canvas Move (<code>f1-move</code>). Mobbin: Apple Notes, Select a Folder; Dropbox, Choose a folder (the button names the action).</p>"; },
+  render: function (d) { return sharedWithMe(d, sheet(d, { title: t("showInLibT"), body: pickerBody(d), action: t("showHere") })); } });
+
+SCREENS.push({ sec: "mounts", id: "b4", title: "The mount in the folder",
+  note: function (d) { return "<p><b>Shows</b>: Physics with the new mount first. Its tile is a library card, not a notebook cover, with a <b>Shared</b> badge (icon and word) and the people under the title (three avatars, +1, and “4 people”). A toast confirms with Open. Tapping it opens the shared library at that item; it follows the folder when Physics is renamed or moved, and goes to your other devices.</p><p><b>Motion</b>: the sheet lowers; the tile drops into place and the others make room (List, spring-smooth); the toast rises (Toast).</p><p><b>Based on</b>: collaboration.md 2.1 l.88–94 (named by item id, follows renames and moves, synced setting); Library tile and Badge elements; canvas folder screen <code>n-1-folder-bio</code>. Mobbin: Blinkist, shared list with member avatars; Google Drive, Add shortcut to Drive.</p>"; },
+  render: function (d) { return folderScreen(d, { mountAt: 0, mount: { ring: false }, physN: 25 }, toast(d, t("shownIn"), t("open"))); } });
+
+SCREENS.push({ sec: "mounts", id: "b5", title: "Mount menu: rename, move, remove",
+  note: function () { return "<p><b>Shows</b>: ··· on a mount. The head names it and its owner; then Open and People, then Rename… and Move to… (these change only your link), then <b>Remove from My library…</b> last in the danger color with its icon. There is no Move to trash: the shared library is not yours to delete.</p><p><b>Motion</b>: grows from ··· (Popover, duration-medium, from 0.94).</p><p><b>Based on</b>: collaboration.md 2.1 l.95 (<code>remove_mount</code>) and l.98 (<code>move_mount</code> moves or renames); canvas item menu <code>n-1-item-menu</code>. Mobbin: Google Drive, file menu.</p>"; },
+  render: function (d) {
+    var rows = [{ icon: "chevR", label: t("open") }, { icon: "people", label: t("people") }, { sep: d.pf === "apple" ? "gap" : 1 }, { icon: "pencil", label: t("renameDots") }, { icon: "move", label: t("moveTo") }, { sep: d.pf === "apple" ? "gap" : 1 }, { icon: "remove", label: t("removeFromLib"), dg: 1 }];
+    var head = '<div class="mh"><b>' + t("libCtx") + "</b><small>" + t("sharedBy") + "</small></div>";
+    if (d.ff === "phone") return folderScreen(d, { mountAt: 0, mount: { dots: true } }, '<div class="scrim"></div>' + menu(d, rows, "left:8px;right:8px;bottom:8px;width:auto;border-radius:36px;padding:8px 8px 14px", head));
+    var st = d.cls === "ipad" ? 290 + 24 + 150 : 300 + 24 + 150;
+    return folderScreen(d, { mountAt: 0, mount: { dots: true } }, menu(d, rows, pos({ top: d.cls === "ipad" ? 250 : 262, start: st, w: 300 }), head));
+  } });
+
+SCREENS.push({ sec: "mounts", id: "b6", title: "Rename the mount",
+  note: function () { return "<p><b>Shows</b>: Rename… asks for the name in your library only, with the name selected so typing replaces it. The message says the shared library and everyone in it keep their name.</p><p><b>Motion</b>: the alert grows from 0.94 (duration-short), as the canvas Rename.</p><p><b>Based on</b>: collaboration.md 2.1 l.81 (<code>name</code> is the mount's own) and l.98 (<code>move_mount</code>); canvas Rename <code>n-1-rename</code>; Dialog element.</p>"; },
+  render: function (d) {
+    var field = '<div class="fld"><div class="in"><span class="selx">' + t("renameVal") + "</span></div></div>";
+    return folderScreen(d, { mountAt: 0, mount: {} }, dialog(d, { title: t("renameT"), msg: t("renameMsg"), field: field, action: t("rename") }));
+  } });
+
+SCREENS.push({ sec: "mounts", id: "b7", title: "Move the mount",
+  note: function () { return "<p><b>Shows</b>: Move to… uses the same folder picker, without the name: the folder it is in now is marked <b>Here now</b>, and the chosen one has the check. Only the link moves.</p><p><b>Motion</b>: Sheet; after Move here the tile leaves this folder with List motion and a toast names the new folder.</p><p><b>Based on</b>: collaboration.md 2.1 l.98 (<code>move_mount</code>); canvas Move to (<code>f1-move</code>). Mobbin: Dropbox, Choose a folder.</p>"; },
+  render: function (d) { return folderScreen(d, { mountAt: 0, mount: {} }, sheet(d, { title: t("moveT"), body: pickerBody(d, "move"), action: t("moveHere") })); } });
+
+SCREENS.push({ sec: "mounts", id: "b8", title: "Remove from My library",
+  note: function (d) { return "<p><b>Shows</b>: Remove asks first, in the platform's own " + (d.pf === "android" ? "M3 dialog" : d.pf === "harmony" ? "HDS dialog" : "alert") + ". The words say that nothing changes in the shared library (you stay in it, its notes and people too) and where to show it again. Remove is in the danger color; Cancel is first.</p><p><b>Motion</b>: the alert grows from 0.94 (duration-short); after Remove the tile leaves with List motion and an Undo toast.</p><p><b>Based on</b>: collaboration.md 2.1 l.95 (“changes nothing in the shared library”); Dialog element. Mobbin: AllTrails, Remove from a shared list (the dialog says what stays).</p>"; },
+  render: function (d) { return folderScreen(d, { mountAt: 0, mount: {} }, dialog(d, { title: t("removeT"), msg: t("removeMsg"), action: t("remove"), danger: true })); } });
+
+SCREENS.push({ sec: "mounts", id: "b9", title: "Shared on another device",
+  note: function (d) { return "<p><b>Shows</b>: the mount came to this " + (d.ff === "phone" ? "iPhone" : "tablet") + " with your library's settings, but this device hasn't joined the shared library. The tile says <b>On another device</b> (icon and words, no faded look). Opening it explains why and how to join here: an invite from the owner, then compare the code. Remove from My library stays possible.</p><p><b>Motion</b>: Sheet (spring-smooth).</p><p><b>Based on</b>: collaboration.md 2.1 l.90–94 (<code>resolve_mount</code>; “the app says it is shared on another device”, joining needs an invite, a person is per library); the app's own message (LibraryStore+Collab.swift l.140); canvas Join flow (<code>f7-join-confirm</code>); Numbered steps element.</p>"; },
+  render: function (d) {
+    var body = '<div class="empty" style="padding:8px 8px 4px"><div class="big">' + ic("devices") + "</div><h4>" + t("otherDev") + "</h4><p>" + t("otherDevMsg") + '</p><div class="steps"><div><i>1</i><span>' + t("step1") + "</span></div><div><i>2</i><span>" + t("step2") + "</span></div><div><i>3</i><span>" + t("step3") + '</span></div></div><span class="btn primary">' + ic("link") + t("joinLink") + '</span><span class="btn quiet" style="color:var(--danger)">' + t("removeFromLib") + "</span></div>";
+    var sh = '<div class="scrim"></div><div class="sheet ' + (d.ff === "phone" ? "" : "form") + '">' + (d.ff === "phone" ? '<div class="grab"></div>' : "") + '<div class="shh">' + (d.pf === "android" ? "<b></b>" + ib(d, "x") : '<b></b><span class="ibx gl">' + ic("x") + "</span>") + '</div><div class="shb">' + body + "</div></div>";
+    return folderScreen(d, { mountAt: 0, mount: { other: true } }, sh);
+  } });
+
+SCREENS.push({ sec: "mounts", id: "b10", title: "After sharing: it stays where it was",
+  note: function () { return "<p><b>Shows</b>: after Share with people on the Physics lab notebook, it became a library of its own and moved out (the original went to the trash). A mount took its place, so it still shows in Physics: same cover, now with the Shared badge and “Just you so far” until people join. The toast says so; the invite sheet of flow 7 follows.</p><p><b>Motion</b>: the badge pops in on the tile (duration-short, from 0.94); the toast rises (Toast).</p><p><b>Based on</b>: collaboration.md 2 steps 1–4 (l.65–73) and l.75–76 (“a mount of the shared copy takes the original's place”); 08-sync SYN-24 item 2 (l.1344); canvas Share a folder or note (<code>n-7-share-item</code>). Mobbin: Blinkist, shared list with member avatars.</p>"; },
+  render: function (d) { return folderScreen(d, { sharedNb: true }, toast(d, t("sharedNow"), t("inviteDone"))); } });
+
+/* ===================== render board ===================== */
+function themeFor(scr) { return scr.forceTheme || S.theme; }
+function devFor(scr) { return DEV[scr.forceDev || S.dev]; }
+function renderCards() {
+  ["authors", "mounts"].forEach(function (sec) {
+    var host = document.getElementById("cards-" + sec), html = "";
+    host.className = "cards" + (S.dev === "iphone" ? " phone" : "");
+    SCREENS.forEach(function (s) {
+      if (s.sec !== sec) return;
+      if (s.hideWhen && s.hideWhen()) return;
+      var d = devFor(s), th = themeFor(s);
+      var tags = '<span class="tag">' + d.name + '</span><span class="tag">' + ({ light: "Light", dark: "Dark", "hc-light": "High contrast light", "hc-dark": "High contrast dark", eink: "E-ink" })[th] + '</span><span class="tag">' + (S.lang === "ar" ? "Arabic" : "English") + "</span>";
+      var inner;
+      try { inner = s.render(d); } catch (e) { inner = '<div style="padding:40px">Render error: ' + e.message + "</div>"; console.error(s.id, e); }
+      html += '<article class="card" id="' + s.id + '"><h3>' + s.title + '</h3><div class="tags">' + tags + '</div><div class="fw" data-w="' + d.w + '" data-h="' + d.h + '">' + frame(d, inner, th) + '</div><div class="note">' + s.note(d, th) + "</div></article>";
+    });
+    host.innerHTML = html;
+  });
+  fit();
+}
+function fit() {
+  document.querySelectorAll(".fw").forEach(function (fw) {
+    var w = +fw.dataset.w, h = +fw.dataset.h;
+    var max = S.dev === "iphone" ? Math.min(fw.parentNode.clientWidth, 393) : fw.parentNode.clientWidth;
+    var s = Math.min(1, max / w);
+    fw.style.width = Math.round(w * s) + "px";
+    fw.style.height = Math.round(h * s) + "px";
+    fw.firstChild.style.transform = "scale(" + s + ")";
+  });
+}
+
+/* token tables */
+var TOK = {
+  light:  { name: "Light", req: "3:1 on page, surfaces", bg: "#ffffff", fg: "#152022", rows: [["#1e66ca","#d8e4f2",{page:5.51,surface:5.17,"surface-raised":5.51,"surface-sunken":4.71},12.92,4.28,5.51],["#a35304","#eae1d6",{page:5.53,surface:5.19,"surface-raised":5.53,"surface-sunken":4.72},12.87,4.28,5.53],["#864dbc","#e6e0f0",{page:5.52,surface:5.18,"surface-raised":5.52,"surface-sunken":4.72},12.91,4.28,5.52],["#0c7938","#d5e6dd",{page:5.52,surface:5.17,"surface-raised":5.52,"surface-sunken":4.71},12.83,4.25,5.52],["#b63874","#eddde6",{page:5.52,surface:5.18,"surface-raised":5.52,"surface-sunken":4.71},12.75,4.23,5.52],["#776909","#e4e4d7",{page:5.51,surface:5.17,"surface-raised":5.51,"surface-sunken":4.71},12.98,4.3,5.51]] },
+  paper:  { name: "Paper (same values as Light)", req: "3:1 on page, surfaces", bg: "#fbf7ee", fg: "#28231a", rows: [["#1e66ca","#d7dde2",{page:5.16,surface:4.85,"surface-raised":5.2,"surface-sunken":4.36},11.39,4.03,5.51],["#a35304","#eadac6",{page:5.17,surface:4.87,"surface-raised":5.22,"surface-sunken":4.37},11.4,4.04,5.53],["#864dbc","#e5d9e0",{page:5.17,surface:4.86,"surface-raised":5.21,"surface-sunken":4.36},11.4,4.03,5.52],["#0c7938","#d4dfce",{page:5.16,surface:4.86,"surface-raised":5.2,"surface-sunken":4.36},11.33,4.0,5.52],["#b63874","#ecd6d6",{page:5.16,surface:4.86,"surface-raised":5.2,"surface-sunken":4.36},11.26,3.98,5.52],["#776909","#e3ddc7",{page:5.16,surface:4.85,"surface-raised":5.2,"surface-sunken":4.36},11.47,4.05,5.51]] },
+  dark:   { name: "Dark", req: "3:1 on white page, tinted page, surfaces", bg: "#121718", fg: "#e5eded", rows: [["#4380d9","#1e3046",{page:3.94,"page-tinted":3.73,surface:4.59,"surface-raised":4.1,"surface-sunken":4.89},11.28,3.4,4.89],["#c66604","#3d2a13",{page:3.96,"page-tinted":3.71,surface:4.57,"surface-raised":4.08,"surface-sunken":4.87},11.48,3.45,4.87],["#9f6fd1","#342c44",{page:3.7,"page-tinted":3.97,surface:4.88,"surface-raised":4.36,"surface-sunken":5.2},11.11,3.57,5.2],["#25984c","#173624",{page:3.7,"page-tinted":3.97,surface:4.89,"surface-raised":4.37,"surface-sunken":5.21},11.12,3.57,5.21],["#ce5f8f","#3f2835",{page:3.71,"page-tinted":3.96,surface:4.87,"surface-raised":4.35,"surface-sunken":5.19},11.28,3.61,5.19],["#918010","#303016",{page:3.96,"page-tinted":3.71,surface:4.56,"surface-raised":4.08,"surface-sunken":4.86},11.33,3.4,4.86]] },
+  "hc-light": { name: "High contrast light", req: "4.5:1 on page, surfaces", bg: "#ffffff", fg: "#000000", rows: [["#0e5abd","#e7eef8",{page:6.53,surface:6.53,"surface-sunken":5.63},17.98,5.59,6.53],["#934a03","#f4ede6",{page:6.52,surface:6.52,"surface-sunken":5.62},18.1,5.62,6.52],["#7a41af","#f2ecf7",{page:6.56,surface:6.56,"surface-sunken":5.65},18.12,5.66,6.56],["#096c31","#e6f0ea",{page:6.56,surface:6.56,"surface-sunken":5.65},18.02,5.63,6.56],["#a82b69","#f6eaf0",{page:6.53,surface:6.53,"surface-sunken":5.63},17.95,5.58,6.53],["#6b5e0d","#f0efe7",{page:6.5,surface:6.5,"surface-sunken":5.6},18.21,5.63,6.5]] },
+  "hc-dark": { name: "High contrast dark", req: "4.5:1 on tinted page, surfaces (white page: high contrast light values, 6.50:1 or more)", bg: "#000000", fg: "#ffffff", rows: [["#81b3fd","#1c2738",{"page-tinted":9.8,surface:9.8,"surface-raised":9.01},15.04,7.02,9.8],["#f39d5e","#352315",{"page-tinted":9.8,surface:9.8,"surface-raised":9.0},14.97,6.98,9.8],["#c99ff8","#2c2337",{"page-tinted":9.8,surface:9.8,"surface-raised":9.01},14.97,6.99,9.8],["#6bc480","#182b1c",{"page-tinted":9.83,surface:9.83,"surface-raised":9.04},14.99,7.02,9.83],["#f893bb","#372029",{"page-tinted":9.88,surface:9.88,"surface-raised":9.08},14.99,7.05,9.88],["#c4b244","#2b270f",{"page-tinted":9.8,surface:9.8,"surface-raised":9.01},15.0,7.0,9.8]] }
+};
+var HUE = ["blue", "orange", "purple", "green", "pink", "olive"];
+function renderTokens() {
+  var g = "";
+  Object.keys(TOK).forEach(function (k) {
+    var T = TOK[k], all = [];
+    T.rows.forEach(function (r) { for (var b in r[2]) all.push(r[2][b]); });
+    var lo = Math.min.apply(null, all);
+    g += '<div class="tokcard" data-theme="' + (k === "paper" ? "paper" : k) + '" style="background:var(--surface);color:var(--on-surface)"><h3>' + T.name + '</h3><p class="req">Needs ' + T.req + ". Lowest: <b>" + lo.toFixed(2) + ":1</b></p>";
+    T.rows.forEach(function (r, i) {
+      var parts = [];
+      for (var b in r[2]) parts.push((r[2][b] === lo ? '<span class="lo">' : "<span>") + b + " " + r[2][b].toFixed(2) + "</span>");
+      g += '<div class="tokrow"><span class="sw2" style="background:' + r[0] + ";color:var(--on-person)" + '">' + (i + 1) + "</span><div><b>person-" + (i + 1) + " " + r[0] + "</b> " + HUE[i] + "<small>wash <span style=\"display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;background:" + r[1] + ';box-shadow:inset 0 0 0 1px var(--outline-strong)"></span> ' + r[1] + "<br>" + parts.join(" · ") + "<br>text on wash " + r[3].toFixed(2) + " · underline on wash " + r[4].toFixed(2) + " · avatar initials " + r[5].toFixed(2) + "</small></div></div>";
+    });
+    g += "</div>";
+  });
+  document.getElementById("tokgrid").innerHTML = g;
+  var e = "", sty = ["solid", "dashed", "dotted", "double", "wavy", "thick solid"];
+  for (var i = 1; i <= 6; i++) e += '<span><span class="au p' + i + '" style="font-family:var(--font-ui)">person-' + i + ": " + sty[i - 1] + "</span></span>";
+  var er = document.getElementById("einkrow"); er.innerHTML = e;
+}
+
+function syncSwitcher() {
+  document.querySelectorAll(".seg").forEach(function (seg) {
+    var k = seg.dataset.k;
+    seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === S[k])); });
+  });
+}
+document.querySelectorAll(".seg").forEach(function (seg) {
+  seg.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    S[seg.dataset.k] = b.dataset.v;
+    try { localStorage.setItem("m8board", JSON.stringify(S)); } catch (e) {}
+    syncSwitcher(); renderCards();
+  });
+});
+var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(fit, 60); });
+syncSwitcher(); renderTokens(); renderCards();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+</body>
+</html>
