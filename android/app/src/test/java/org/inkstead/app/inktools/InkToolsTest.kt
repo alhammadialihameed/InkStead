@@ -20,6 +20,22 @@ class InkToolsTest {
     }
 
     @Test
+    fun straightTailFollowsTheCoreRule() {
+        // The core's straight_line_tail: snapped to 15° steps, a sample every step pt (at least two),
+        // pressure from the last sample unless it has none, times rising to the pen's.
+        val start = org.inkstead.app.ink.InkPoint(0f, 0f, 0.3f, 1.2f, 0.5f, 100)
+        val last = org.inkstead.app.ink.InkPoint(10f, 0.4f, -1f, 1.0f, Float.NaN, 200)
+        val tail = straightTailOf(start, last, 2f)
+        assertEquals(5, tail.size)
+        assertTrue(tail.all { it.y == 0f && it.pressure == 0.3f && it.azimuth == 0.5f && it.altitude == 1.0f })
+        assertEquals(10f, tail.last().x, 0.01f)
+        assertEquals(200, tail.last().tMs)
+        assertEquals(listOf(120, 140, 160, 180, 200), tail.map { it.tMs })
+        assertEquals(1, straightTailOf(start, last, 0f).size)
+        assertEquals(StubInkTools().straightTail(start, last, 2f), tail)
+    }
+
+    @Test
     fun settingsRowsAndChoices() {
         val s = FingerModifiers()
         assertEquals(FingerModifiers.FILL, s.of("highlighter"))

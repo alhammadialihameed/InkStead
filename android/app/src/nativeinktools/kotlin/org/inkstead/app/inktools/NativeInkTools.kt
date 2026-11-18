@@ -17,6 +17,7 @@ import org.inkstead.core.MathSettings
 import org.inkstead.core.Rect
 import org.inkstead.core.fingerModifierFor
 import org.inkstead.core.snapStraightLine
+import org.inkstead.core.straightLineTail
 import org.inkstead.core.FingerModifiers as FfiFingerModifiers
 import org.inkstead.core.LiveMathLine as FfiLiveMathLine
 
@@ -47,6 +48,11 @@ object NativeInkTools : InkToolsFactory {
             val e = snapStraightLine(x0, y0, x1, y1)
             return e[0] to e[1]
         }
+
+        override fun straightTail(start: InkPoint, last: InkPoint, step: Float): List<InkPoint> =
+            straightLineTail(start.toFfi(), last.toFfi(), step).map {
+                InkPoint(it.x, it.y, it.pressure, it.altitude, it.azimuth, it.tMs.toInt())
+            }
 
         override fun beginFill(page: InkPageHandle, x: Float, y: Float, view: InkRect, widthMm: Float, gapMm: Float): FillSession? {
             val p = (page as? NativePage)?.page ?: return null

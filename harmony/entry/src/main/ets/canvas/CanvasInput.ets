@@ -7,8 +7,8 @@ import {
   NOTHING,
   OTHER_ERASER,
   REMOVE_FROM_SELECTION,
-  snapStraight,
-  STRAIGHT_LINE
+  STRAIGHT_LINE,
+  straightTail
 } from '../editor/InkTools';
 import { adjustShape, panelShape, recognizeShape, rulerOutline, rulerStroke } from './CanvasBridge';
 import {
@@ -402,30 +402,13 @@ export class CanvasInput {
     this.fillSent = this.points.length;
   }
 
-  /** The stroke's points with its straight part, snapped to 15 degree steps. */
+  /** The stroke's points with its straight part from the core, a sample every 2 pt. */
   private straightened(pts: InkPoint[]): InkPoint[] {
     const from = this.straightFrom;
     if (from < 0 || pts.length < 2 || from >= pts.length - 1) {
       return pts;
     }
-    const a = pts[from];
-    const b = pts[pts.length - 1];
-    const end = snapStraight(a.x, a.y, b.x, b.y);
-    const n = Math.max(2, Math.floor(Math.hypot(end[0] - a.x, end[1] - a.y) / 2));
-    const out: InkPoint[] = pts.slice(0, from + 1);
-    for (let k = 1; k <= n; k++) {
-      const t = k / n;
-      const p: InkPoint = {
-        x: a.x + (end[0] - a.x) * t,
-        y: a.y + (end[1] - a.y) * t,
-        pressure: b.pressure,
-        altitude: b.altitude,
-        azimuth: b.azimuth,
-        tMs: Math.round(a.tMs + (b.tMs - a.tMs) * t)
-      };
-      out.push(p);
-    }
-    return out;
+    return pts.slice(0, from + 1).concat(straightTail(pts[from], pts[pts.length - 1], 2));
   }
 
   move(p: InkPoint, nowMs: number): void {

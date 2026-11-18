@@ -20,6 +20,7 @@ import {
   NOTHING,
   snapStraight,
   STRAIGHT_LINE,
+  straightTail,
   withFingerValue
 } from '../main/ets/editor/InkTools';
 
@@ -108,6 +109,19 @@ export default function inkToolsTest() {
       input.up(1030);
       expect(host.strokes.length).assertEqual(1);
       expect((host.strokes[0] as StrokeViewM4).id.length).assertLarger(0);
+    });
+
+    it('theStraightTailFollowsTheCoreRule', 0, () => {
+      // The core's straightLineTail: snapped to 15 degree steps, a sample every step pt (at least two),
+      // pressure from the last sample unless it has none, times rising to the pen's.
+      const start: InkPoint = { x: 0, y: 0, pressure: 0.3, altitude: 1.2, azimuth: 0.5, tMs: 100 };
+      const last: InkPoint = { x: 10, y: 0.4, pressure: -1, altitude: 1.0, azimuth: NaN, tMs: 200 };
+      const tail = straightTail(start, last, 2);
+      expect(tail.length).assertEqual(5);
+      expect(tail.every((p: InkPoint) => Math.abs(p.y) < 0.001 && p.pressure === 0.3 && p.azimuth === 0.5)).assertTrue();
+      expect(Math.abs(tail[4].x - 10) < 0.01).assertTrue();
+      expect(tail.map((p: InkPoint) => p.tMs).join(',')).assertEqual('120,140,160,180,200');
+      expect(straightTail(start, last, 0).length).assertEqual(1);
     });
 
     it('aHeldFingerKeepsShapeProportionsOrGrowsFromTheCenter', 0, () => {

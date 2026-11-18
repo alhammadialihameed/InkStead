@@ -162,6 +162,13 @@ interface InkToolsApi {
     /** The end of a straight line from (x0, y0) toward (x1, y1), snapped to 15° steps, length kept. */
     fun snap(x0: Float, y0: Float, x1: Float, y1: Float): Pair<Float, Float>
 
+    /**
+     * The straight part of a stroke once a held finger turned on the straight line at [start], with the
+     * pen now at [last] (PEN-31): snapped to 15° steps, a sample every [step] pt (0: only the end),
+     * pressure and tilt from [last], times from [start] to [last].
+     */
+    fun straightTail(start: InkPoint, last: InkPoint, step: Float): List<InkPoint> = straightTailOf(start, last, step)
+
     /** Starts a fill at the pen's first point; null when the core can't paint fills. */
     fun beginFill(page: InkPageHandle, x: Float, y: Float, view: InkRect, widthMm: Float, gapMm: Float): FillSession?
 
@@ -209,6 +216,24 @@ fun snapStraight(x0: Float, y0: Float, x1: Float, y1: Float): Pair<Float, Float>
     val step = Math.toRadians(15.0)
     val a = (atan2((y1 - y0).toDouble(), (x1 - x0).toDouble()) / step).roundToInt() * step
     return (x0 + len * cos(a)).toFloat() to (y0 + len * sin(a)).toFloat()
+}
+
+/** [InkToolsApi.straightTail] without the core: the same rule in Kotlin. */
+fun straightTailOf(start: InkPoint, last: InkPoint, step: Float): List<InkPoint> {
+    val (ex, ey) = snapStraight(start.x, start.y, last.x, last.y)
+    val len = hypot(ex - start.x, ey - start.y)
+    val n = if (step > 0f) maxOf(2, (len / step).toInt()) else 1
+    return (1..n).map { k ->
+        val t = k.toFloat() / n
+        InkPoint(
+            start.x + (ex - start.x) * t,
+            start.y + (ey - start.y) * t,
+            if (last.pressure >= 0f) last.pressure else start.pressure,
+            if (last.altitude >= 0f) last.altitude else start.altitude,
+            if (last.azimuth.isNaN()) start.azimuth else last.azimuth,
+            (start.tMs + (last.tMs - start.tMs) * t).roundToInt(),
+        )
+    }
 }
 
 /** Without the core: settings kept in memory, straight lines and the eraser/lasso modifiers, no fill or live math. */
