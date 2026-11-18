@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Inkstead"
 include(":app")
+// The design system's code library (#240): one Ink… element per element page in design/elements.
+include(":inkdesign")

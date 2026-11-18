@@ -7,6 +7,8 @@
   "license": "GPL-3.0-or-later",
   "dependencies": {
     // Type declarations for the Rust core. The library itself is entry/libs/<abi>/libinkstead_ohos.so.
-    "libinkstead_ohos.so": "file:./src/main/cpp/types/libinkstead_ohos"
+    "libinkstead_ohos.so": "file:./src/main/cpp/types/libinkstead_ohos",
+    // The design system's elements (#240); screens use them instead of raw controls.
+    "inkdesign": "file:../inkdesign"
   }
 }

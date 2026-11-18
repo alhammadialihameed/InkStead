@@ -650,6 +650,9 @@ dependencies {
         implementation(libs.mlkit.text.recognition)
     }
 
+    // The design system's elements (#240); screens use them instead of raw controls.
+    implementation(project(":inkdesign"))
+
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 

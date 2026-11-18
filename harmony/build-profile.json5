@@ -28,6 +28,11 @@
   },
   "modules": [
     {
+      // The design system's code library (#240).
+      "name": "inkdesign",
+      "srcPath": "./inkdesign"
+    },
+    {
       "name": "entry",
       "srcPath": "./entry",
       "targets": [
