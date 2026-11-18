@@ -323,6 +323,12 @@ private struct LassoMoreMenu: View {
                 math.isGraph ? "chart.xyaxis.line" : "function", id: "selection.editMath") {
                 model.openMath(for: math)
             }
+            // A formula keeps the strokes it was read from (Formula T6).
+            if !model.formulaStrokeIDs(math.id).isEmpty {
+                row(MathL10n.tr("Back to handwriting"), "scribble", id: "selection.backToInk") {
+                    model.formulaBackToInk(math.id)
+                }
+            }
         }
     }
 

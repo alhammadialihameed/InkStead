@@ -27,6 +27,7 @@ struct MathSheet: View {
     @State private var readFailed = false
     @State private var outcome: MathOutcome?
     @State private var preview: UIImage?
+    @State private var handwriting: UIImage?
     @State private var settings = InkMathSettings.current
 
     @Environment(\.dismiss) private var dismiss
@@ -100,6 +101,7 @@ struct MathSheet: View {
         }
         .task { await load() }
         .task(id: "\(latex ?? "")|\(scheme == .dark)") { await renderPreview() }
+        .task(id: scheme == .dark) { drawHandwriting() }
         .onChange(of: formula) { outcome = nil }
         .onChange(of: settings) { outcome = nil }
     }
@@ -129,6 +131,13 @@ struct MathSheet: View {
                     .font(.system(.title2, design: .serif))
                     .frame(maxWidth: .infinity)
                     .environment(\.layoutDirection, .leftToRight)
+            }
+            if let handwriting {
+                // The strokes it is read from, at their own size: sharp, in the theme's ink (T3).
+                Image(uiImage: handwriting)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(MathL10n.tr("The handwriting the formula was read from"))
+                    .accessibilityIdentifier("math.handwriting")
             }
         } header: {
             Text(math: "Formula")
@@ -307,6 +316,19 @@ struct MathSheet: View {
     private func graph() {
         guard let object = model.insertGraph([formula]) else { return }
         model.canvasSheet = .graph(object.id, isNew: true)
+    }
+
+    /// The handwriting preview: the strokes' outlines in the theme's ink on the sheet's own color.
+    private func drawHandwriting() {
+        let strokes = model.mathStrokes(for: source)
+        let bounds = strokes.reduce(CGRect.null) { $0.union($1.bbox) }
+        guard !bounds.isNull else {
+            handwriting = nil
+            return
+        }
+        let size = MathHandwriting.size(of: bounds, maxWidth: 320)
+        handwriting = MathHandwriting.image(strokes: strokes, size: size, scale: UITraitCollection.current.displayScale,
+                                            ink: UIColor(colors.onSurface), background: nil)
     }
 
     private func renderPreview() async {
