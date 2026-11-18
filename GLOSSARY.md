@@ -106,3 +106,8 @@ _Avoid_: system widget, stock control
 Our drawing of a native control's parts while the control keeps its platform behaviour (tap, drag, haptics, what
 the screen reader says). Used only when the native control can't meet the contrast rules.
 _Avoid_: custom control (that is a control we build ourselves, the last resort)
+
+**Layout**:
+How elements are placed together on a screen, such as the Recent shelf: a row of notebook tiles. A layout is not an
+element and has no element page.
+_Avoid_: composite element, container (for a layout)
