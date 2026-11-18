@@ -995,7 +995,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var template = "blank"
     private var pageSize = Units.a4
     private var whiteboard = false
-    private var appearance = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground)
+    private var appearance = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground) {
+        didSet { renderContext.darkPage = appearance.page.isDarkColor }
+    }
     private var strokes: [String: InkStroke] = [:]
     /// "Show authors" (SYN-26): stroke id to its author's color (ARGB);
     /// such strokes are drawn in that color. Empty when off.
@@ -1348,6 +1350,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         var render = content.render
         render.openTape = []
         render.editingObject = nil
+        render.darkPage = appearance.page.isDarkColor
         renderContext = render
         hiddenIDs = []
         events = []

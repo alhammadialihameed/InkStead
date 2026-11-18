@@ -28,6 +28,8 @@ struct CanvasRenderContext {
     var editingObject: String?
     /// Items faded during audio playback (AUD-03), multiplied into their opacity.
     var replayOpacity: [String: Float] = [:]
+    /// The page is dark: highlights are screened onto it, so they stay visible (Highlighter T3).
+    var darkPage = false
 }
 
 enum CanvasItem {
@@ -171,10 +173,20 @@ enum CanvasRenderer {
             ctx.fillPath(using: .winding)
             ctx.restoreGState()
         default:
+            // One fill with the nonzero rule: a highlight that crosses itself has one color (Highlighter T2).
+            ctx.saveGState()
+            ctx.setBlendMode(highlightBlend(stroke, darkPage: context.darkPage))
             ctx.addPath(path)
             ctx.setFillColor(cgColor(stroke.style.color, opacity: Double(stroke.opacity)))
             ctx.fillPath(using: .winding)
+            ctx.restoreGState()
         }
+    }
+
+    /// How a stroke meets the page: a highlight on a dark page is screened, so it stays visible
+    /// there (Highlighter T3); everything else is drawn normally.
+    static func highlightBlend(_ stroke: InkStroke, darkPage: Bool) -> CGBlendMode {
+        stroke.style.tool == .highlighter && darkPage ? .screen : .normal
     }
 
     /// Tape: the strip with its pattern, or only its edge while it is open (PEN-22).
