@@ -36,6 +36,27 @@ class LaserTrail(var fadeMs: Int = 1500, var trail: Boolean = true) {
     fun isEmpty(nowMs: Long): Boolean = visible(nowMs).none { !it.first.x.isNaN() }
 }
 
+/** How the laser shows on the page (PEN-23). */
+object LaserLook {
+    /** Relative luminance under a half: a dark page. */
+    fun isDark(argb: Int): Boolean {
+        val r = (argb shr 16 and 0xFF) / 255f
+        val g = (argb shr 8 and 0xFF) / 255f
+        val b = (argb and 0xFF) / 255f
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b < 0.5f
+    }
+
+    /** On a dark page the laser is a lighter tint of its color, halfway to white (Laser T7). */
+    fun tint(argb: Int, darkPage: Boolean): Int {
+        if (!darkPage) return argb
+        fun half(shift: Int): Int {
+            val c = argb shr shift and 0xFF
+            return (c + (255 - c) / 2) shl shift
+        }
+        return (argb and 0xFF000000.toInt()) or half(16) or half(8) or half(0)
+    }
+}
+
 /**
  * The hover preview of PEN-06: a circle exactly as wide as the line will be at the current zoom,
  * in view pixels.
