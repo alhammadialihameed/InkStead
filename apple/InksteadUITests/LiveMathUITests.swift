@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// Live math on the iPad page (docs/spec/tools/live-math.md). `-demo.liveMath` seeds a notebook
+/// whose first page has live math on and three handwritten lines: `x = 7`, `m = x + 4 =` and
+/// `q + 1 =`. Each answer is a VoiceOver button (`livemath.answer`, "Answer 11"). When the
+/// simulator reads no math on the page the tests skip: reading handwriting is a device check.
+final class LiveMathUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    private func openLiveMath() throws -> XCUIApplication {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        // Portrait: the page's lines are at the top and the paper below them is empty.
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-pen.fingerDrawing", "always", "-demo.liveMath"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons.matching(identifier: "library.notebook")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Live math")).firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no Live math notebook in All notes")
+        notebook.tap()
+        XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 30), "canvas not shown")
+        // The page is read when it opens.
+        let any = answers(app).firstMatch
+        try XCTSkipUnless(any.waitForExistence(timeout: 60), "the simulator read no math on the page")
+        return app
+    }
+
+    private func answers(_ app: XCUIApplication) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(identifier: "livemath.answer")
+    }
+
+    /// The answer button that shows `shown` ("11", "?").
+    private func answer(_ app: XCUIApplication, _ shown: String) -> XCUIElement {
+        answers(app).matching(NSPredicate(format: "label ENDSWITH %@", " " + shown)).firstMatch
+    }
+
+    private func labels(_ query: XCUIElementQuery) -> String {
+        query.allElementsBoundByIndex.map(\.label).joined(separator: ", ")
+    }
+
+    /// T5: tapping an answer rings it and opens the card with Keep as ink, Copy and Hide.
+    @MainActor
+    func testTappingAnAnswerOpensTheCardWithItsThreeButtons() throws {
+        let app = try openLiveMath()
+        let eleven = answer(app, "11")
+        XCTAssertTrue(eleven.waitForExistence(timeout: 10), "no 11 after m = x + 4 =: \(labels(answers(app)))")
+        eleven.tap()
+        let card = app.descendants(matching: .any)["livemath.card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "no card under the answer")
+        for id in ["livemath.keep", "livemath.copy", "livemath.hide"] {
+            XCTAssertTrue(app.buttons[id].firstMatch.exists, "\(id) is not on the card")
+        }
+        // Hide takes the answer away, and the card with it.
+        app.buttons["livemath.hide"].firstMatch.tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the card stayed")
+        XCTAssertFalse(answer(app, "11").exists, "the hidden answer is still there")
+    }
+
+    /// T6: `q + 1 =` uses a name that isn't on the page: "?", and its card names q and says what to write.
+    @MainActor
+    func testAMissingNameCardNamesTheVariable() throws {
+        let app = try openLiveMath()
+        let missing = answer(app, "?")
+        XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after q + 1 =: \(labels(answers(app)))")
+        missing.tap()
+        let card = app.descendants(matching: .any)["livemath.card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "no card under the ?")
+        let title = card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "q isn")).firstMatch
+        XCTAssertTrue(title.exists, "the card doesn't name q: \(labels(card.staticTexts))")
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write q =")).firstMatch.exists,
+                      "the card doesn't say what to write")
+        XCTAssertFalse(app.buttons["livemath.keep"].firstMatch.exists, "an error card has no Keep as ink")
+    }
+
+    /// T4: a new `x = 11` under `x = 7` (the lowest declaration wins) changes x: the answer of
+    /// `m = x + 4 =` becomes 15 and a toast says what changed and how many answers.
+    @MainActor
+    func testRewritingAValueShowsTheToastWithTheCount() throws {
+        let app = try openLiveMath()
+        XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        func line(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
+            let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
+            from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+        }
+        // "x = 11" in straight strokes on empty paper below the three lines.
+        line(0.10, 0.50, 0.16, 0.56)
+        line(0.16, 0.50, 0.10, 0.56)
+        line(0.20, 0.52, 0.26, 0.52)
+        line(0.20, 0.545, 0.26, 0.545)
+        line(0.31, 0.50, 0.31, 0.56)
+        line(0.35, 0.50, 0.35, 0.56)
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "x changed, 1 answer updated")).firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast; answers: \(labels(answers(app)))")
+        XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = x + 4 = is not 15: \(labels(answers(app)))")
+    }
+}

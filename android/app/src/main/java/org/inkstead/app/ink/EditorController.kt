@@ -80,6 +80,9 @@ enum class EditorMessage {
 
     /** M4: edits refused on a locked page or layer (PAG-20, PEN-20), and a scribble that erased. */
     PageLocked, LayerLocked, Scribbled,
+
+    /** Live math was turned on, but nothing here can read handwriting (AUD-21 T1). */
+    LiveMathNoReader,
 }
 
 data class EditorState(
@@ -1128,8 +1131,14 @@ class EditorController(
 
     fun setLiveMathMode(mode: org.inkstead.app.inktools.LiveMathMode) {
         runCatching { inkTools.setLiveMathMode(notebook, state.currentPage.id, mode) }
+        // Turned on with nothing to read the handwriting: say so instead of doing nothing (T1).
+        if (org.inkstead.app.inktools.liveMathNeedsReader(mode, canReadLiveMath)) onMessage(EditorMessage.LiveMathNoReader)
         refreshLiveMath(recognize = true)
     }
+
+    /** True when live math can read the page on screen: the core's ink tools and a handwriting recognizer. */
+    val canReadLiveMath: Boolean
+        get() = inkTools.isNative && runCatching { page.canRecognize }.getOrDefault(false)
 
     /**
      * Reads the live math of the page on screen again, off the main thread: when [recognize] is
@@ -1147,13 +1156,27 @@ class EditorController(
             }
             val result = runCatching { inkTools.liveMath(handle, settings) }.getOrDefault(org.inkstead.app.inktools.LiveMathPage())
             callbackExecutor.execute {
-                if (run != liveMathRun || id != state.currentPage.id) return@execute
-                // A page turn starts afresh: no "changed" toast for the page that came on screen.
-                liveMath = if (liveMathPage == id) result else result.copy(changed = emptyList(), updated = emptyList())
-                liveMathPage = id
-                liveMathListeners.toList().forEach { it(liveMath) }
+                if (run != liveMathRun) return@execute
+                deliverLiveMath(id, result)
             }
         }
+    }
+
+    private fun deliverLiveMath(id: String, result: org.inkstead.app.inktools.LiveMathPage) {
+        if (id != state.currentPage.id) return
+        // A page turn starts afresh: no "changed" toast for the page that came on screen.
+        liveMath = if (liveMathPage == id) result else result.copy(changed = emptyList(), updated = emptyList())
+        liveMathPage = id
+        liveMathListeners.toList().forEach { it(liveMath) }
+    }
+
+    /**
+     * Shows [result] as the live math of the page on screen, as if the core had just read it; a
+     * reading still under way is dropped. For tests of what the page shows, without a recognizer.
+     */
+    fun showLiveMath(result: org.inkstead.app.inktools.LiveMathPage) {
+        liveMathRun++
+        deliverLiveMath(state.currentPage.id, result)
     }
 
     private var liveMathHook: (() -> Unit)? = null

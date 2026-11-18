@@ -321,4 +321,15 @@ class EditorControllerTest {
         controller.commitStroke(line(50f))
         assertFalse(controller.canRecognizePage)
     }
+
+    /** Live math T1: without the core's ink tools there is no reader, so turning it on says so. */
+    @Test
+    fun turningLiveMathOnWithoutAReaderSaysSo() {
+        assertFalse(controller.canReadLiveMath)
+        controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Page)
+        assertEquals(listOf(EditorMessage.LiveMathNoReader), messages)
+        messages.clear()
+        controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Off)
+        assertTrue(messages.isEmpty())
+    }
 }

@@ -36,6 +36,8 @@
     <string name="live_math_syntax_title">Deze regel is niet te lezen</string>
     <string name="live_math_syntax_body">Schrijf hem opnieuw, of verbeter hoe hij gelezen is.</string>
     <string name="live_math_and">%1$s en %2$s</string>
+    <string name="live_math_no_reader">Live rekenen heeft handschriftherkenning nodig, en die zit niet in deze versie van Inkstead.</string>
+    <string name="live_math_answer">Antwoord %1$s</string>
     <string name="settings_finger_held">Vinger vasthouden</string>
     <string name="settings_finger_held_detail">Een vastgehouden vinger geeft de pen een tweede gedrag</string>
     <string name="settings_finger_master">Vinger als modifier</string>

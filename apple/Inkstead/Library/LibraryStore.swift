@@ -285,6 +285,10 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-demo.coreGaps") {
                 DemoContent.seedCoreGaps(backend)
             }
+            // The UI tests of live math on the page (LiveMathUITests).
+            if ProcessInfo.processInfo.arguments.contains("-demo.liveMath") {
+                DemoContent.seedLiveMath(backend)
+            }
             #endif
             // Performance runs: the same 50 pages of handwriting on every
             // device (docs/perf/measuring.md).

@@ -81,4 +81,13 @@ class InkToolsTest {
         assertTrue(strokes.flatten().all { it.x >= 100f && it.y >= 50f && it.y <= 72f })
         assertEquals(LiveMathMode.Notebook, LiveMathMode.of("notebook"))
     }
+
+    /** T1: turned on with nothing to read the handwriting, the app says so; off never needs a reader. */
+    @Test
+    fun liveMathNeedsAReaderOnlyWhenItIsOn() {
+        assertTrue(liveMathNeedsReader(LiveMathMode.Page, canRead = false))
+        assertTrue(liveMathNeedsReader(LiveMathMode.Notebook, canRead = false))
+        assertFalse(liveMathNeedsReader(LiveMathMode.Off, canRead = false))
+        assertFalse(liveMathNeedsReader(LiveMathMode.Page, canRead = true))
+    }
 }

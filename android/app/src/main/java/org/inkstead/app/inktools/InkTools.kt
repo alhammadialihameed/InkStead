@@ -141,6 +141,12 @@ enum class LiveMathMode(val key: String) {
     }
 }
 
+/**
+ * True when turning live math to [mode] needs a message: it is on, but nothing can read the
+ * handwriting ([canRead] false: no core or no recognizer in this build). AUD-21 T1.
+ */
+fun liveMathNeedsReader(mode: LiveMathMode, canRead: Boolean): Boolean = mode != LiveMathMode.Off && !canRead
+
 /** AUD-18's settings, which live math answers follow. */
 data class LiveMathSettings(val decimals: Int = 4, val degrees: Boolean = false, val separator: String = ".")
 

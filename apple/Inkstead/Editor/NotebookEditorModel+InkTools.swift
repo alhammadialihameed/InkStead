@@ -63,15 +63,15 @@ extension NotebookEditorModel {
         do {
             try notebook.setLiveMathMode(pageID: pageID, mode: mode)
             liveMathMode = notebook.liveMathMode(pageID: pageID)
-            refreshLiveMath(pageChanged: true)
+            refreshLiveMath(pageChanged: true, fromSwitch: true)
         } catch {
             report(error)
         }
     }
 
     /// The page changed or the switch moved: read the page again, without a
-    /// flash or toast.
-    func refreshLiveMath(pageChanged: Bool) {
+    /// flash or toast. After the switch, a page that can't be read says so (T1).
+    func refreshLiveMath(pageChanged: Bool, fromSwitch: Bool = false) {
         if pageChanged {
             hiddenAnswers = []
             liveMath = LiveMathReading()
@@ -79,7 +79,7 @@ extension NotebookEditorModel {
             canvas?.pageView.liveMathLayer.show(liveMath, hidden: [], flash: false)
         }
         guard liveMathMode != .off else { return }
-        readLiveMath(after: 0, announce: false)
+        readLiveMath(after: 0, announce: false, fromSwitch: fromSwitch)
     }
 
     /// After an edit: read the page about a second after the pen lifts.
@@ -88,20 +88,27 @@ extension NotebookEditorModel {
         readLiveMath(after: 0.7, announce: true)
     }
 
-    private func readLiveMath(after delay: Double, announce: Bool) {
+    private func readLiveMath(after delay: Double, announce: Bool, fromSwitch: Bool = false) {
         liveMathTask?.cancel()
         guard let page, let tools = inkToolsPage else { return }
         let box = UncheckedSendable((page, tools))
         let settings = InkMathSettings.current
+        let mode = liveMathMode
         liveMathTask = Task { @MainActor [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
             // The answers come from the recognized lines (.text.json).
-            let reading = await Task.detached(priority: .userInitiated) { () -> LiveMathReading? in
-                _ = try? box.value.0.recognizePage()
-                return try? box.value.1.liveMath(settings: settings)
+            let (reading, couldRead) = await Task.detached(priority: .userInitiated) { () -> (LiveMathReading?, Bool) in
+                var couldRead = true
+                do { _ = try box.value.0.recognizePage() } catch { couldRead = false }
+                return (try? box.value.1.liveMath(settings: settings), couldRead)
             }.value
-            guard let self, !Task.isCancelled, self.page === box.value.0, let reading else { return }
+            guard let self, !Task.isCancelled, self.page === box.value.0 else { return }
+            if fromSwitch, let notice = LiveMathNotice.afterSwitch(to: mode, couldRead: couldRead) {
+                self.toast = EditorToast(message: notice)
+                UIAccessibility.post(notification: .announcement, argument: notice)
+            }
+            guard let reading else { return }
             self.showLiveMath(reading, announce: announce)
         }
     }
@@ -110,6 +117,11 @@ extension NotebookEditorModel {
         let flash = announce && !reading.changed.isEmpty
         liveMath = reading
         canvas?.pageView.liveMathLayer.show(reading, hidden: hiddenAnswers, flash: flash)
+        if announce, !flash {
+            // A new answer is read out when it appears (HIG Accessibility).
+            let spoken = LiveMathNotice.newAnswers(in: reading, hidden: hiddenAnswers)
+            if !spoken.isEmpty { UIAccessibility.post(notification: .announcement, argument: spoken.joined(separator: ", ")) }
+        }
         guard flash, let name = reading.changed.first else { return }
         let count = reading.updated.count
         let message = count > 0
@@ -188,5 +200,23 @@ extension NotebookEditorModel {
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: file) else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+}
+
+/// What live math says on its own (AUD-21): no reader after the switch (T1),
+/// and new answers for VoiceOver.
+enum LiveMathNotice {
+    /// The message after the page menu's switch moved to `mode`: none, unless
+    /// live math is on and the handwriting couldn't be read.
+    static func afterSwitch(to mode: LiveMathMode, couldRead: Bool) -> String? {
+        guard mode != .off, !couldRead else { return nil }
+        return MathL10n.tr("Live math needs handwriting recognition, which isn't available on this device.")
+    }
+
+    /// "Answer 42" for each shown answer that changed in this reading.
+    static func newAnswers(in reading: LiveMathReading, hidden: Set<Int>) -> [String] {
+        reading.lines
+            .filter { reading.updated.contains($0.line) && ($0.showsAnswer || $0.isError) && !hidden.contains($0.line) }
+            .map { MathL10n.format("Answer %@", $0.shown) }
     }
 }

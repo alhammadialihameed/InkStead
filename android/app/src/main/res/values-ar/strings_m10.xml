@@ -36,6 +36,8 @@
     <string name="live_math_syntax_title">لا يمكن قراءة هذا السطر</string>
     <string name="live_math_syntax_body">اكتبه من جديد، أو صحّح طريقة قراءته.</string>
     <string name="live_math_and">%1$s و%2$s</string>
+    <string name="live_math_no_reader">يحتاج الحساب المباشر إلى التعرّف على خط اليد، وهو غير موجود في هذا الإصدار من Inkstead.</string>
+    <string name="live_math_answer">الناتج %1$s</string>
     <string name="settings_finger_held">إصبع ثابت</string>
     <string name="settings_finger_held_detail">الإصبع الثابت يمنح القلم عملًا ثانيًا</string>
     <string name="settings_finger_master">التعديل بالإصبع</string>
