@@ -227,31 +227,51 @@ fn move_pages_to_another_notebook_and_undo() {
     let first = ids(&book)[0].clone();
     let second = book.insert_page(1, "grid").unwrap().id;
     let editor = book.open_editor(&second).unwrap();
-    editor.lock().unwrap().add_stroke(pen(), line(100.0)).unwrap();
+    editor
+        .lock()
+        .unwrap()
+        .add_stroke(pen(), line(100.0))
+        .unwrap();
     editor.lock().unwrap().save().unwrap();
     drop(editor);
     book.set_bookmark(&second, true).unwrap();
     drop(book);
     let to = NotebookId::parse(&lib.create_notebook("Lab reports").unwrap().id).unwrap();
-    assert!(lib.move_pages(&from, &[second.clone()], &from).is_err(), "not into itself");
+    assert!(
+        lib.move_pages(&from, &[second.clone()], &from).is_err(),
+        "not into itself"
+    );
 
     let copies = lib.move_pages(&from, &[second.clone()], &to).unwrap();
     assert_eq!(copies.len(), 1);
     let source = lib.open_notebook_shared(&from).unwrap();
     let target = lib.open_notebook_shared(&to).unwrap();
     assert_eq!(ids(&source.lock().unwrap()), vec![first.clone()]);
-    assert_eq!(source.lock().unwrap().deleted_pages().len(), 1, "the moved page waits in Deleted pages");
+    assert_eq!(
+        source.lock().unwrap().deleted_pages().len(),
+        1,
+        "the moved page waits in Deleted pages"
+    );
     {
         let target = target.lock().unwrap();
         let pages = target.page_summaries();
         assert_eq!(pages.len(), 2, "the copy goes after the target's own page");
         let copy = &pages[1];
-        assert_eq!((copy.id.clone(), copy.template.as_str(), copy.bookmarked), (copies[0].clone(), "grid", true));
-        let strokes = target.open_editor(&copy.id).unwrap().lock().unwrap().strokes();
+        assert_eq!(
+            (copy.id.clone(), copy.template.as_str(), copy.bookmarked),
+            (copies[0].clone(), "grid", true)
+        );
+        let strokes = target
+            .open_editor(&copy.id)
+            .unwrap()
+            .lock()
+            .unwrap()
+            .strokes();
         assert_eq!(strokes.len(), 1, "the ink comes along");
     }
 
-    lib.undo_move_pages(&from, &[second.clone()], &to, &copies).unwrap();
+    lib.undo_move_pages(&from, &[second.clone()], &to, &copies)
+        .unwrap();
     assert_eq!(ids(&source.lock().unwrap()), vec![first, second]);
     assert_eq!(target.lock().unwrap().page_summaries().len(), 1);
 }
