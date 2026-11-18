@@ -2,6 +2,7 @@
 
 package org.inkstead.app.canvas
 
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import org.inkstead.app.ink.PenDefaults
 import org.junit.Assert.assertEquals
@@ -41,5 +42,13 @@ class PenRulesTest {
         val thin = HoverPreview.dot(0f, 0f, 0.3f, 0, 0.5f * density, density)
         assertEquals(HoverPreview.MIN_RADIUS_DP, thin.radiusPx, 0f)
         assertTrue(thin.ring)
+    }
+
+    /** Shapes T1: the snap uses the system's confirm haptic, which the person's setting can turn off. */
+    @Test
+    fun aShapeSnapUsesTheSystemsConfirmHaptic() {
+        assertEquals(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE, ShapeSnapHaptic.constant(34))
+        assertEquals(HapticFeedbackConstants.CONFIRM, ShapeSnapHaptic.constant(30))
+        assertEquals(HapticFeedbackConstants.CLOCK_TICK, ShapeSnapHaptic.constant(29))
     }
 }

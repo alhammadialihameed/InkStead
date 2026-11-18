@@ -2482,20 +2482,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 .concatenating(CGAffineTransform(translationX: rotateCenter.x, y: rotateCenter.y))
             setSelectionTransform(t)
         case .shapePanel:
-            var rect = CGRect(x: min(startPoint.x, point.x), y: min(startPoint.y, point.y),
-                              width: abs(point.x - startPoint.x), height: abs(point.y - startPoint.y))
-            switch gestureBehavior == .nothing ? heldBehavior : gestureBehavior {
-            case .keepProportions:
-                // A held finger keeps the proportions: circle, square (PEN-31).
-                let side = max(rect.width, rect.height)
-                rect = CGRect(x: point.x < startPoint.x ? startPoint.x - side : startPoint.x,
-                              y: point.y < startPoint.y ? startPoint.y - side : startPoint.y, width: side, height: side)
-            case .fromCenter:
-                let dx = abs(point.x - startPoint.x), dy = abs(point.y - startPoint.y)
-                rect = CGRect(x: startPoint.x - dx, y: startPoint.y - dy, width: 2 * dx, height: 2 * dy)
-            default:
-                break
-            }
+            // A held finger keeps the proportions (circle, square) or grows from the centre (PEN-31).
+            let rect = ShapeDrag.rect(from: startPoint, to: point, behavior: gestureBehavior == .nothing ? heldBehavior : gestureBehavior)
             if rect.width > 2 || rect.height > 2 {
                 var shapeRect = rect
                 if let kind = currentShapeKind, kind.isLine {

@@ -3,6 +3,7 @@
 package org.inkstead.app.canvas
 
 import android.os.Build
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 
 /**
@@ -75,5 +76,18 @@ object CancelledPointer {
         MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
             sdk >= Build.VERSION_CODES.TIRAMISU && (flags and MotionEvent.FLAG_CANCELED) != 0
         else -> false
+    }
+}
+
+/**
+ * The haptic when a held stroke snaps into a shape (Shapes T1): the system's confirm constant
+ * (Android 11) or gesture threshold (Android 14), which the person's vibration setting can turn off;
+ * a clock tick before.
+ */
+object ShapeSnapHaptic {
+    fun constant(sdk: Int): Int = when {
+        sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+        sdk >= Build.VERSION_CODES.R -> HapticFeedbackConstants.CONFIRM
+        else -> HapticFeedbackConstants.CLOCK_TICK
     }
 }
