@@ -135,4 +135,46 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         compose.waitForIdle()
     }
 
+    /**
+     * A finger resting still at [finger] while the pen traces [pen] (screen px), one multi-pointer
+     * stream as on a tablet with a pen: the finger lands, then the pen. [whileHeld] runs with both
+     * still down, before the pen lifts; the finger lifts last. Wait 400 ms after any earlier pen lift
+     * first: a finger landing within the core's 300 ms pen guard is a palm.
+     */
+    fun penWithHeldFinger(finger: Pair<Float, Float>, pen: List<Pair<Float, Float>>, whileHeld: () -> Unit = {}) {
+        val down = SystemClock.uptimeMillis()
+        val hand = MotionEvent.PointerProperties().apply { id = 1; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        val nib = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+        fun coords(p: Pair<Float, Float>, size: Float) = MotionEvent.PointerCoords().apply {
+            x = p.first; y = p.second; pressure = 0.6f; this.size = size; touchMajor = 8f; touchMinor = 8f
+        }
+        fun send(action: Int, t: Long, props: Array<MotionEvent.PointerProperties>, c: Array<MotionEvent.PointerCoords>) {
+            val e = MotionEvent.obtain(down, t, action, props.size, props, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN or InputDevice.SOURCE_STYLUS, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
+            e.recycle()
+        }
+        val rest = coords(finger, 0.02f)
+        send(MotionEvent.ACTION_DOWN, down, arrayOf(hand), arrayOf(rest))
+        send(MotionEvent.ACTION_MOVE, down + 40, arrayOf(hand), arrayOf(rest))
+        val both = arrayOf(hand, nib)
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        var t = down + 80
+        send(MotionEvent.ACTION_POINTER_DOWN or second, t, both, arrayOf(rest, coords(pen.first(), 0.01f)))
+        for (p in pen.drop(1)) {
+            t += 8
+            send(MotionEvent.ACTION_MOVE, t, both, arrayOf(rest, coords(p, 0.01f)))
+        }
+        compose.waitForIdle()
+        whileHeld()
+        // The clock went on while the test looked: the next events carry the time now.
+        t = maxOf(t + 8, SystemClock.uptimeMillis())
+        send(MotionEvent.ACTION_MOVE, t, both, arrayOf(rest, coords(pen.last(), 0.01f)))
+        send(MotionEvent.ACTION_POINTER_UP or second, t + 8, both, arrayOf(rest, coords(pen.last(), 0.01f)))
+        send(MotionEvent.ACTION_UP, t + 40, arrayOf(hand), arrayOf(rest))
+        compose.waitForIdle()
+    }
+
+    /** A straight path from [from] to [to] in [steps] steps. */
+    fun line(from: Pair<Float, Float>, to: Pair<Float, Float>, steps: Int = 24): List<Pair<Float, Float>> =
+        (0..steps).map { k -> (from.first + (to.first - from.first) * k / steps) to (from.second + (to.second - from.second) * k / steps) }
 }
