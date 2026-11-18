@@ -2975,11 +2975,34 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     private func startLaser() {
         guard laserLink == nil else { return }
-        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor)
-        LaserLook.style(trail: laserLayer, dot: laserDotLayer, color: color, zoom: zoom)
+        LaserLook.style(trail: laserLayer, dot: laserDotLayer, color: laserColor, zoom: zoom)
         let link = CADisplayLink(target: self, selector: #selector(laserTick))
         link.add(to: .main, forMode: .common)
         laserLink = link
+    }
+
+    /// The laser's color, a lighter tint on a dark page (Laser T7).
+    private var laserColor: CGColor {
+        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor)
+        return LaserLook.tint(color, darkPage: appearance.page.isDarkColor)
+    }
+
+    /// The dot follows the hovering pen, without a trail (Laser T5): a preview, never a mark.
+    private func hoverLaser(at point: CGPoint?) {
+        guard laserLink == nil else { return }
+        let width = 4 / max(zoom, 0.1)
+        guard let dot = LaserLook.hoverDot(at: point, width: width) else {
+            setPath(laserLayer, nil)
+            setPath(laserDotLayer, nil)
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        LaserLook.style(trail: laserLayer, dot: laserDotLayer, color: laserColor, zoom: zoom)
+        laserLayer.opacity = 1
+        laserLayer.path = nil
+        laserDotLayer.path = dot
+        CATransaction.commit()
     }
 
     private func addLaserPoint(_ point: CGPoint) {
@@ -3095,6 +3118,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: hover.location(in: self))
         hoverPoint = point
         presence?.presencePointer(hover.state == .ended || hover.state == .cancelled ? nil : point, tool: nil)
+        if delegate?.activeTool == .laser, gesture == .none {
+            let over = hover.state == .began || hover.state == .changed
+            hoverLaser(at: over ? point : nil)
+            if !over { hoverPoint = nil }
+            return
+        }
         guard CanvasSettings.shared.hoverPreview, let delegate, gesture == .none, !delegate.canvasReadOnly else {
             if gesture == .none { setPath(cursorLayer, nil) }
             return
@@ -3745,6 +3774,20 @@ enum LaserLook {
         trail.shadowOffset = .zero
         dot.fillColor = color
         dot.strokeColor = nil
+    }
+
+    /// On a dark page the laser shows in a lighter tint of its color, halfway to white, so it
+    /// stands out (Laser T7). On a light page it is the color itself.
+    static func tint(_ color: CGColor, darkPage: Bool) -> CGColor {
+        guard darkPage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = color.converted(to: space, intent: .defaultIntent, options: nil)?.components, c.count >= 4 else { return color }
+        return CGColor(srgbRed: c[0] + (1 - c[0]) / 2, green: c[1] + (1 - c[1]) / 2, blue: c[2] + (1 - c[2]) / 2, alpha: c[3])
+    }
+
+    /// The dot under a hovering pen, `width` thick, or nil when the pen left (Laser T5).
+    static func hoverDot(at point: CGPoint?, width: CGFloat) -> CGPath? {
+        guard let point else { return nil }
+        return paths(points: [point], trail: false, dot: true, width: width).dot
     }
 
     /// The trail through `points` (empty when the trail is off or too short)
