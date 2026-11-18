@@ -48,12 +48,14 @@ the most-used tools.
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
 | T1 precise cut | `eraser_hit_test`, `precise_eraser_cuts_a_fill`, `a_cut_through_the_middle_matches_the_stroke_outside_the_circle` | | | |
-| T2 whole stroke toggle | | | | Apple and Android UI: tapping the active eraser toggles the mode (label and icon change) |
-| T3 one undo | | | | Apple and Android: erase across three strokes, one undo restores all three |
+| T2 whole stroke toggle | | `EraserToolTests.testTappingTheActiveEraserTogglesTheMode`, `EraserToolUITests.testTappingTheActiveEraserTogglesTheMode` (the button's value and the tray's mode) | `EraserToolTest.tappingTheActiveEraserTogglesTheMode` (the button's state) | |
+| T3 one undo | | `EraserToolTests.testOneMotionAcrossThreeStrokesIsOneUndo`, `EraserToolUITests.testOneMotionAcrossThreeStrokesIsOneUndo` | `CanvasControllerTest.oneEraserMotionAcrossThreeStrokesIsOneUndo`, `EraserToolTest.oneMotionAcrossThreeStrokesIsOneUndo` | |
 | T4 what it erases | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` | | | |
-| T5 paper-scale size | | | | Apple and Android: the eraser circle doubles on screen at 200 % zoom |
-| T6 filters | | | `CanvasControllerTest.eraseAllHighlightsKeepsInk` | Apple: the highlights filter keeps the ink under a highlight |
-| T7 confirm, one undo | | | | Apple and Android UI: Clear page shows a confirmation; Cancel leaves the page; one undo restores it |
+| T5 paper-scale size | | `EraserToolTests.testTheEraserCircleDoublesOnScreenAt200Percent` | `EraserRulesTest.theEraserCircleDoublesOnScreenAt200Percent` (the hover circle) | hovering itself needs a Pencil or pen that hovers, on a device |
+| T6 filters | | `EraserToolTests.testTheHighlightsFilterKeepsTheInkUnderAHighlight` | `CanvasControllerTest.eraseAllHighlightsKeepsInk` | |
+| T7 confirm, one undo | | `EraserToolTests.testClearPageIsOneUndo`, `EraserToolUITests.testClearPageAsksFirstAndIsOneUndo` | `CanvasControllerTest.clearPageTakesEveryStrokeInOneUndo`, `EraserToolTest.clearPageAsksFirstAndIsOneUndo` | |
 | T8 scribble | `smartink::scribbles_and_words` | | `CanvasHelpersTest.checkMarksAndScribblesAreTold` | |
-| T9 eraser end, button | | | | Android instrumented: `TOOL_TYPE_ERASER` events erase; stylus button held erases and release returns to the pen |
+| T9 eraser end, button | | `PenToolTests.testDoubleTapFollowsTheSystemPreference` (a fake preference) | `PenToolTest.theEraserEndErases`, `theSideButtonHeldErases`, `EraserToolTest.theSideButtonErasesOnlyWhileHeld` (synthetic stylus events) | a real Apple Pencil double tap and an Android pen's eraser end and side button, on a device |
 | T10 big page | `whole_stroke_erasing_on_10000_strokes_fits_in_a_frame` (release: `cargo test --release -p inkstead-core -- --ignored whole_stroke_erasing`) | | | |
+
+HarmonyOS: nothing for the eraser in Phase 2; the eraser end works where the pen reports it, which needs a device.

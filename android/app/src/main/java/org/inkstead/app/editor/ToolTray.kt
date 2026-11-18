@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
@@ -60,6 +61,7 @@ import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
@@ -102,6 +104,8 @@ fun ToolTray(
     val trayLabel = stringResource(R.string.tools)
     val pen = state.lastPen
     val current = state.styles.getValue(pen).color
+    // The eraser says its mode, which a tap on the active eraser switches (PEN-10).
+    val eraserMode = stringResource(if (state.eraserMode == EraserMode.Precise) R.string.eraser_precise else R.string.eraser_whole)
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(30.dp),
@@ -125,7 +129,7 @@ fun ToolTray(
                     val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(width = 86.dp, height = 44.dp)) {
                         ToolButton(
-                            tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) },
+                            tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
                             modifier = Modifier
                                 .requiredSize(width = 34.dp, height = 78.dp)
                                 .rotate(if (side == ToolbarPlacement.Left) 90f else -90f),
@@ -153,7 +157,7 @@ fun ToolTray(
             trayTools(tools, state.tool).forEach { tool ->
                 val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                 ToolButton(
-                    tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) },
+                    tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
                     modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
                 )
             }
@@ -254,7 +258,7 @@ fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier, mode: String? = null) {
     val rise by animateDpAsState(
         targetValue = if (selected) 2.dp else 16.dp,
         animationSpec = Motion.select.spec(),
@@ -272,6 +276,7 @@ private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClic
                     contentDescription = label
                     role = Role.Button
                     this.selected = selected
+                    if (tool == EditorTool.Eraser && mode != null) stateDescription = mode
                 }
                 .testTag("tool-${tool.name}"),
         ) {

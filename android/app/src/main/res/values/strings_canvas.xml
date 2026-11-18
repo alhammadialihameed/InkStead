@@ -40,6 +40,7 @@
     <string name="cv_erase">Erase</string>
     <string name="cv_erase_all_kind">Erase all of this kind</string>
     <string name="cv_erase_everything">Everything</string>
+    <string name="cv_clear_page">Clear page</string>
     <string name="cv_erase_highlights">Highlights</string>
     <string name="cv_erase_ink">Ink</string>
     <string name="cv_erase_only">Erase</string>

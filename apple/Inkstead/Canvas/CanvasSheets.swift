@@ -551,12 +551,16 @@ struct EraserFilterSheet: View {
                 }
                 Section {
                     let count = model.countMatching(filter)
+                    // With no filter it takes everything the eraser may: Clear page (PEN-10).
                     Button(role: .destructive) {
                         confirming = true
                     } label: {
-                        Text(verbatim: CanvasL10n.format("Erase all of this on the page (%lld)", count))
+                        Text(verbatim: filter.isActive
+                            ? CanvasL10n.format("Erase all of this on the page (%lld)", count)
+                            : CanvasL10n.format("Clear page (%lld)", count))
                     }
                     .disabled(count == 0)
+                    .accessibilityIdentifier("eraser.eraseAll")
                 }
             }
             .navigationTitle(CanvasL10n.tr("Eraser"))
@@ -569,11 +573,13 @@ struct EraserFilterSheet: View {
                     }
                 }
             }
-            .confirmationDialog(CanvasL10n.tr("Erase all of this on the page?"), isPresented: $confirming, titleVisibility: .visible) {
+            .confirmationDialog(CanvasL10n.tr(filter.isActive ? "Erase all of this on the page?" : "Clear the page?"),
+                                isPresented: $confirming, titleVisibility: .visible) {
                 Button(CanvasL10n.tr("Erase"), role: .destructive) {
                     model.eraseAll(filter)
                     dismiss()
                 }
+                .accessibilityIdentifier("eraser.confirmErase")
             }
         }
         .onAppear { filter = model.eraserFilter }

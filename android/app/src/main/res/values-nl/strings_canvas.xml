@@ -40,6 +40,7 @@
     <string name="cv_erase">Wissen</string>
     <string name="cv_erase_all_kind">Alles van deze soort wissen</string>
     <string name="cv_erase_everything">Alles</string>
+    <string name="cv_clear_page">Pagina wissen</string>
     <string name="cv_erase_highlights">Markeringen</string>
     <string name="cv_erase_ink">Inkt</string>
     <string name="cv_erase_only">Wis</string>

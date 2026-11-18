@@ -430,8 +430,9 @@ fun EraserFilterBar(canvas: CanvasController, state: CanvasState, onEraseAll: (E
             CvChip(stringResource(R.string.cv_erase_highlights), f.highlights, { canvas.setEraseFilter(f.copy(highlights = !f.highlights)) })
             CvChip(stringResource(R.string.cv_erase_shapes), f.shapes, { canvas.setEraseFilter(f.copy(shapes = !f.shapes)) })
             CvChip(stringResource(R.string.cv_erase_tape), f.tape, { canvas.setEraseFilter(f.copy(tape = !f.tape)) })
-            if (f.isActive) {
-                TextButton(onClick = { onEraseAll(f, canvas.countMatching(f)) }) { Text(stringResource(R.string.cv_erase_all_kind)) }
+            // With no filter it takes everything the eraser may: Clear page (PEN-10).
+            TextButton(onClick = { onEraseAll(f, canvas.countMatching(f)) }, modifier = Modifier.testTag("eraser.eraseAll")) {
+                Text(stringResource(if (f.isActive) R.string.cv_erase_all_kind else R.string.cv_clear_page))
             }
         }
     }

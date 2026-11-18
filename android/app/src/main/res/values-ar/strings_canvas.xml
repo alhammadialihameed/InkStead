@@ -40,6 +40,7 @@
     <string name="cv_erase">مسح</string>
     <string name="cv_erase_all_kind">مسح كل ما هو من هذا النوع</string>
     <string name="cv_erase_everything">كل شيء</string>
+    <string name="cv_clear_page">مسح الصفحة</string>
     <string name="cv_erase_highlights">التظليل</string>
     <string name="cv_erase_ink">الحبر</string>
     <string name="cv_erase_only">امسح</string>

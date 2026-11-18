@@ -72,6 +72,12 @@ struct ToolbarTool: Identifiable, Hashable {
 }
 
 extension NotebookEditorModel {
+    /// What a toolbar tool is set to, read after its name: the eraser's mode, which a tap on
+    /// the active eraser switches (PEN-10).
+    func toolValue(_ item: ToolbarTool) -> String? {
+        item.editorTool == .eraser ? eraserMode.title : nil
+    }
+
     /// The toolbar's tools that work on this page.
     var toolbarTools: [ToolbarTool] {
         DisplaySettings.shared.toolbar.tools.map(ToolbarTool.init).filter { hasCanvas || !$0.needsCanvas }
