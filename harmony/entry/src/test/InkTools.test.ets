@@ -7,6 +7,7 @@ import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { PageChangeM4, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
 import { inchesByDefault, ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { shapeDragRect } from '../main/ets/canvas/ShapeCatalog';
+import { grainAt, grainSeed } from '../main/ets/canvas/PencilGrain';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   ADD_TO_SELECTION,
@@ -122,6 +123,18 @@ export default function inkToolsTest() {
       expect(Math.abs(tail[4].x - 10) < 0.01).assertTrue();
       expect(tail.map((p: InkPoint) => p.tMs).join(',')).assertEqual('120,140,160,180,200');
       expect(straightTail(start, last, 0).length).assertEqual(1);
+    });
+
+    it('thePencilGrainMatchesTheCoresReferenceValues', 0, () => {
+      // core ink::grain: shaders_can_check_themselves_against_these_values
+      expect(grainSeed('')).assertEqual(0x811c9dc5);
+      const seed = grainSeed('s-test');
+      expect(seed).assertEqual(0xf5298b5d);
+      const cells = [[0, 0], [0.5, 0], [0, 0.5], [123.4, 567.8]]
+        .map((p: number[]) => Math.round(grainAt(seed, p[0], p[1]) * 16777215));
+      expect(cells.join(',')).assertEqual('4058969,7832548,12091307,5114111');
+      expect(grainAt(seed, 10, 20)).assertEqual(grainAt(seed, 10.49, 20.49));
+      expect(grainAt(seed, -0.25, -0.25) === grainAt(seed, 0.25, 0.25)).assertFalse();
     });
 
     it('theRulerMeasuresInInchesInTheUs', 0, () => {
