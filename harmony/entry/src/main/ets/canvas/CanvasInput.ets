@@ -1100,6 +1100,10 @@ export class CanvasInput {
     if (!s.available) {
       return false;
     }
+    // Tape is drawn over everything, so a tap on it is for the tape, not what it covers (#169).
+    if (this.toggleTapeAt(x, y)) {
+      return true;
+    }
     for (const h of this.hotspots) {
       const r = h.rect;
       if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
@@ -1131,7 +1135,13 @@ export class CanvasInput {
         return true;
       }
     }
-    const hit = s.hit(x, y, this.tapReach);
+    this.onAudioTap(x, y);
+    return false;
+  }
+
+  /** Opens or closes the tape under (x, y) (PEN-22); false when there is none. */
+  private toggleTapeAt(x: number, y: number): boolean {
+    const hit = this.session.hit(x, y, this.tapReach);
     for (const id of hit.strokes) {
       const st = this.host.strokes.find((v: StrokeView) => v.id === id);
       if (st !== undefined && (st.style.tool as string) === 'tape') {
@@ -1140,7 +1150,6 @@ export class CanvasInput {
         return true;
       }
     }
-    this.onAudioTap(x, y);
     return false;
   }
 
@@ -1174,6 +1183,10 @@ export class CanvasInput {
       }
       return true;
     }
+    // Tape opens and closes with a tap (PEN-22); it covers what is under it, so it goes first (#169).
+    if (this.toggleTapeAt(x, y)) {
+      return true;
+    }
     // Checkboxes tick with any tool (and in read mode, PAG-19).
     if (top !== undefined && top.kind === 'checkbox' && !s.pageLocked) {
       s.toggleCheckbox(top.id);
@@ -1198,16 +1211,7 @@ export class CanvasInput {
         return true;
       }
     }
-    // Tape opens and closes with a tap (PEN-22).
     const hit = s.hit(x, y, this.tapReach);
-    for (const id of hit.strokes) {
-      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
-      if (st !== undefined && (st.style.tool as string) === 'tape') {
-        this.tape.toggle(id);
-        this.onRedrawDry();
-        return true;
-      }
-    }
     if (this.tool === 'lasso') {
       // A tap with the lasso selects what is under it.
       const sel = emptySelection();
