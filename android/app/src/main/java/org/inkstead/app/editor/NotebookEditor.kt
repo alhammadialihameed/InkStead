@@ -194,6 +194,8 @@ fun NotebookEditorScreen(
     var showsHistory by remember { mutableStateOf(false) }
     // The page overview (PAG-08, `e2-overview`), full screen.
     var showsOverview by remember { mutableStateOf(false) }
+    // Replay strokes (flow 2 `e2-replay`): null when not replaying.
+    var strokeReplay by remember { mutableStateOf<StrokeReplayState?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     // The toast's one action, such as Undo after Delete page (Material 3 Snackbar).
     var toastAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -415,6 +417,27 @@ fun NotebookEditorScreen(
             toast = null
             toastAction = null
         }
+    }
+    // Replay strokes runs once a frame while playing, and ends with another page.
+    LaunchedEffect(strokeReplay?.playing, strokeReplay?.timeline) {
+        var last = 0L
+        while (strokeReplay?.playing == true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                val r = strokeReplay
+                if (r != null && last != 0L) {
+                    val t = (r.time + (now - last) / 1e9 * r.speed).coerceAtMost(r.timeline.total)
+                    strokeReplay = r.copy(time = t, playing = t < r.timeline.total)
+                }
+                last = now
+            }
+        }
+    }
+    LaunchedEffect(state.currentPage.id) { strokeReplay = null }
+    // The canvas hides the ink not reached yet; it redraws only when another stroke appears.
+    val replayAccent = ink.accent.toArgb()
+    val replayShown = strokeReplay?.let { r -> r.timeline.items.count { it.start <= r.time } }
+    LaunchedEffect(replayShown, surface) {
+        surface?.replay = strokeReplay?.frame(replayAccent)
     }
     // The editor holds the keyboard focus (also after a sheet closes), so Enter never presses Back.
     val keyNav = remember { KeyNavigation() }
@@ -684,6 +707,14 @@ fun NotebookEditorScreen(
                     }
                 },
                 onReadMode = cv?.let { screen -> { screen.canvas.setReadMode(true) } },
+                onReplay = {
+                    val strokes = controller.scene.strokes()
+                    if (strokes.isEmpty()) show(context.getString(R.string.replay_nothing))
+                    else {
+                        penBoxOpen = false
+                        strokeReplay = StrokeReplayState(StrokeReplayTimeline(strokes))
+                    }
+                },
                 // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
                 pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
                 workItems = { close ->
@@ -896,6 +927,7 @@ fun NotebookEditorScreen(
                         )
                         org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, pageTransform)
                         org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
+                        strokeReplay?.let { StrokeReplayOverlay(it, pageTransform) }
                         LiveMathLayer(controller, liveUi, pageTransform, onToast = { show(it) })
                         FingerChipLayer(fingerChip)
                         // The page number while the page flow moves (PAG-09): bottom right, gone 2 s after.
@@ -989,7 +1021,7 @@ fun NotebookEditorScreen(
                             }
                         } else null
                         if (editTray && display != null) org.inkstead.app.display.ToolbarEditor(display, onClose = { editTray = false })
-                        if (!reading && placement != ToolbarPlacement.Floating) {
+                        if (!reading && strokeReplay == null && placement != ToolbarPlacement.Floating) {
                             ToolTray(
                                 state = state,
                                 compact = compact,
@@ -1159,7 +1191,20 @@ fun NotebookEditorScreen(
                                     ),
                                 )
                             }
-                            if (!reading && placement == ToolbarPlacement.Floating) ToolTray(
+                            val replaying = strokeReplay
+                            if (replaying != null) StrokeReplayBar(
+                                state = replaying,
+                                compact = compact,
+                                onPlayPause = {
+                                    strokeReplay = replaying.copy(
+                                        playing = !replaying.playing,
+                                        time = if (replaying.atEnd) 0.0 else replaying.time,
+                                    )
+                                },
+                                onSeek = { t -> strokeReplay = strokeReplay?.let { it.copy(time = t.coerceIn(0.0, it.timeline.total)) } },
+                                onSpeed = { strokeReplay = replaying.copy(speed = if (replaying.speed >= 8) 1 else replaying.speed * 2) },
+                                onClose = { strokeReplay = null },
+                            ) else if (!reading && placement == ToolbarPlacement.Floating) ToolTray(
                                 state = state,
                                 compact = compact,
                                 tools = trayTools,
@@ -1414,6 +1459,7 @@ private fun TitleBar(
     notebookItems: (@Composable (() -> Unit) -> Unit)? = null,
     /** Read mode, in a notebook with the canvas. */
     onReadMode: (() -> Unit)? = null,
+    onReplay: (() -> Unit)? = null,
     /** The recording capsule (M5, A3), before undo. */
     recordCapsule: (@Composable () -> Unit)? = null,
     /** The microphone button (M5), after redo. */
@@ -1537,6 +1583,8 @@ private fun TitleBar(
                 if (compact && onRecord != null && !recordingHere) {
                     add { MoreItem(R.drawable.ic_mic, stringResource(R.string.audio_record), "recordFromMore", close, onClick = onRecord) }
                 }
+                // Between Recordings and Read mode, as `e2-more` has it.
+                onReplay?.let { replay -> add { MoreItem(R.drawable.ic_play, stringResource(R.string.replay_strokes), "replayStrokes", close, onClick = replay) } }
                 onReadMode?.let { read -> add { MoreItem(R.drawable.ic_cv_read, stringResource(R.string.cv_read_mode), "moreReadMode", close, onClick = read) } }
                 workItems?.let { items -> add { items(close) } }
                 if (!compact) {

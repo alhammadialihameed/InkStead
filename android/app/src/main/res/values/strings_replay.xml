@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Replay strokes (flow 2 e2-replay, #278). -->
+<resources>
+    <string name="replay_strokes">Replay strokes</string>
+    <string name="replay_pause">Pause</string>
+    <string name="replay_play">Play</string>
+    <string name="replay_timeline">Timeline</string>
+    <string name="replay_speed">Speed</string>
+    <string name="replay_nothing">Nothing written on this page yet</string>
+</resources>

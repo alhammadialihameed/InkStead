@@ -82,6 +82,7 @@ import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FIND_UP, FindMatch, NotebookFind
 import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
 import { PageOverviewScreen } from './PageOverviewScreen';
+import { replayClock, StrokeReplayTimeline } from './StrokeReplay';
 import { ScanView } from '../scan/ScanView';
 import { canScan, ScanNotebookTarget, SavedScan, savedMessage } from '../scan/ScanSave';
 import { PageCanvas } from './PageCanvas';
@@ -306,6 +307,15 @@ export struct NotebookEditor {
   @State overviewSheet: boolean = false;
   /** The page overview, every page full screen (PAG-08, `e2-overview`). */
   @State overviewShown: boolean = false;
+  // Replay strokes (flow 2 `e2-replay`).
+  @State replayOn: boolean = false;
+  @State replayTime: number = 0;
+  @State replayPlaying: boolean = false;
+  @State replaySpeed: number = 1;
+  @State replayHidden: string[] = [];
+  @State replayDot: number[] = [];
+  private replayTimeline: StrokeReplayTimeline | undefined = undefined;
+  private replayTimer: number = -1;
   @State paperSheet: boolean = false;
   @State historySheet: boolean = false;
   @State paperAdding: boolean = true;
@@ -1288,8 +1298,20 @@ export struct NotebookEditor {
                 replayRec: this.selectedRec,
                 replayMs: this.audioPositionMs,
                 replaySettings: this.replay,
-                stampedIds: this.audioActive() ? this.stampedIds : []
+                stampedIds: this.audioActive() ? this.stampedIds : [],
+                strokeReplayOn: this.replayOn,
+                strokeReplayHidden: this.replayHidden,
+                replayDot: this.replayDot
               })
+              if (this.replayOn) {
+                // Tools are off while it plays: the touches stop here.
+                Column()
+                  .width('100%')
+                  .height('100%')
+                  .hitTestBehavior(HitTestMode.Block)
+                  .onTouch((e: TouchEvent) => e.stopPropagation())
+                  .id('replayOverlay')
+              }
             } else {
               Text($r('app.string.notebook_open_failed'))
                 .fontSize(TypeSize.body)
@@ -1388,7 +1410,9 @@ export struct NotebookEditor {
                   this.tipBubble()
                 }
                 this.toolPanels()
-                if (this.trayPosition() === 'floating') {
+                if (this.replayOn) {
+                  this.replayBar()
+                } else if (this.trayPosition() === 'floating') {
                   this.tray(false)
                 }
               }
@@ -1396,7 +1420,7 @@ export struct NotebookEditor {
               .margin({ bottom: Spacing.s6, left: Spacing.s3, right: Spacing.s3 })
 
               // M9: the toolbar docked along the top or on a side.
-              if (this.trayPosition() !== 'floating') {
+              if (this.trayPosition() !== 'floating' && !this.replayOn) {
                 Column() {
                   this.tray(this.trayPosition() !== 'top')
                 }
@@ -2582,6 +2606,9 @@ export struct NotebookEditor {
     }
 
     const work: MoreRow[] = [];
+    // Between Recordings and Read mode, as `e2-more` has it.
+    work.push({ id: 'replayStrokes', label: $r('app.string.replay_strokes'), icon: IconPaths.play, danger: false,
+      shortcut: '', action: () => this.startReplay() });
     if (this.canvasTools) {
       work.push({ id: 'moreReadMode', label: $r('app.string.canvas_read_mode'), icon: IconPaths.reading, danger: false,
         shortcut: '', action: () => this.toggleReadMode() });
@@ -3528,6 +3555,137 @@ export struct NotebookEditor {
     this.graphIsNew = isNew;
     this.graphJson = json;
     this.openSheet('graph');
+  }
+
+  // Replay strokes (flow 2 `e2-replay`, `e2-phone-replay`)
+
+  private startReplay(): void {
+    const page = this.controller?.page;
+    const strokes = page !== undefined ? page.strokes() : [];
+    if (strokes.length === 0) {
+      this.toast($r('app.string.replay_nothing'));
+      return;
+    }
+    this.replayTimeline = new StrokeReplayTimeline(strokes);
+    this.replaySpeed = 1;
+    this.replayTime = 0;
+    this.replayOn = true;
+    this.applyReplay();
+    this.setReplayPlaying(true);
+  }
+
+  private stopReplay(): void {
+    this.setReplayPlaying(false);
+    this.replayOn = false;
+    this.replayHidden = [];
+    this.replayDot = [];
+    this.replayTimeline = undefined;
+  }
+
+  private setReplayPlaying(on: boolean): void {
+    if (this.replayTimer >= 0) {
+      clearInterval(this.replayTimer);
+      this.replayTimer = -1;
+    }
+    this.replayPlaying = on;
+    if (!on) {
+      return;
+    }
+    let last = Date.now();
+    this.replayTimer = setInterval(() => {
+      const now = Date.now();
+      const total = this.replayTimeline !== undefined ? this.replayTimeline.total() : 0;
+      this.replayTime = Math.min(total, this.replayTime + (now - last) / 1000 * this.replaySpeed);
+      last = now;
+      this.applyReplay();
+      if (this.replayTime >= total) {
+        this.setReplayPlaying(false);
+      }
+    }, 33);
+  }
+
+  private seekReplay(t: number): void {
+    this.replayTime = t;
+    this.applyReplay();
+  }
+
+  private applyReplay(): void {
+    const timeline = this.replayTimeline;
+    if (timeline === undefined) {
+      return;
+    }
+    const hidden = timeline.hidden(this.replayTime);
+    if (hidden.length !== this.replayHidden.length) {
+      this.replayHidden = hidden;
+    }
+    this.replayDot = this.replayTime > 0 ? timeline.dot(this.replayTime) : [];
+  }
+
+  @Builder
+  replayBar() {
+    Row({ space: Spacing.s2 }) {
+      this.replayButton(this.replayPlaying ? IconPaths.pause : IconPaths.play,
+        this.replayPlaying ? $r('app.string.replay_pause') : $r('app.string.replay_play'), 'replayPlay', () => {
+          const total = this.replayTimeline !== undefined ? this.replayTimeline.total() : 0;
+          if (!this.replayPlaying && this.replayTime >= total) {
+            this.replayTime = 0;
+          }
+          this.setReplayPlaying(!this.replayPlaying);
+        })
+      if (this.breakpoint !== Breakpoints.SM) {
+        Text(replayClock(this.replayTime))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      Slider({
+        value: this.replayTime,
+        min: 0,
+        max: Math.max(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0, 0.01),
+        step: 0.01
+      })
+        .layoutWeight(1)
+        .selectedColor(this.c().accent)
+        .accessibilityText($r('app.string.replay_timeline'))
+        .onChange((v: number) => this.seekReplay(v))
+        .id('replayTimeline')
+      if (this.breakpoint !== Breakpoints.SM) {
+        Text(replayClock(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      Text(`${this.replaySpeed}×`)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .textAlign(TextAlign.Center)
+        .constraintSize({ minWidth: 48, minHeight: 48 })
+        .accessibilityText($r('app.string.replay_speed'))
+        .onClick(() => {
+          this.replaySpeed = this.replaySpeed >= 8 ? 1 : this.replaySpeed * 2;
+        })
+        .id('replaySpeed')
+      this.replayButton(IconPaths.close, $r('app.string.close'), 'replayClose', () => this.stopReplay())
+    }
+    .padding({ left: Spacing.s3, right: Spacing.s3 })
+    .width(this.breakpoint === Breakpoints.SM ? '100%' : 640)
+    .borderRadius(30)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
+    .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 300, curve: Curve.EaseOut }))
+    .id('replayBar')
+  }
+
+  @Builder
+  replayButton(icon: string, label: Resource, id: string, action: () => void) {
+    Stack() {
+      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20 })
+    }
+    .width(48)
+    .height(48)
+    .accessibilityText(label)
+    .onClick(action)
+    .id(id)
   }
 
   // Tools
@@ -4549,6 +4707,10 @@ export struct NotebookEditor {
     this.headings = c.headings.slice();
     const turned = this.pageIndex !== c.pageIndex;
     this.pageIndex = c.pageIndex;
+    // Another page ends a replay of this one.
+    if (turned && this.replayOn) {
+      this.stopReplay();
+    }
     if (turned && this.findOpen) {
       this.applyFindMarks();
     }

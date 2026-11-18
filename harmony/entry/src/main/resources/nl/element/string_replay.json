@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "replay_strokes",
+      "value": "Pennenstreken afspelen"
+    },
+    {
+      "name": "replay_pause",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "replay_play",
+      "value": "Afspelen"
+    },
+    {
+      "name": "replay_timeline",
+      "value": "Tijdlijn"
+    },
+    {
+      "name": "replay_speed",
+      "value": "Snelheid"
+    },
+    {
+      "name": "replay_nothing",
+      "value": "Er staat nog niets op deze pagina"
+    }
+  ]
+}

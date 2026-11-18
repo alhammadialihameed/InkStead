@@ -34,7 +34,13 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
   the current page ringed, bookmarks with their ribbon. Tap a page to go there; hold one for its page menu. Select picks
   several pages for a bar at the bottom: Duplicate, Paper, Bookmark, Export (with the canvas) and Delete, last and in
   the danger color, with Undo (HarmonyOS: a toast without a button, as T6). Deleted pages waits at the end. Rotate and
-  Move to another notebook, also in the design, wait for the core (#278 follow-up).
+  Move to another notebook, also in the design, wait for the core (#287).
+- **T9 Replay strokes** (`e2-replay`, `e2-phone-replay`), between Recordings and Read mode in More: the page redraws
+  its strokes in the order they were written (the time in each stroke's ULID; pauses at most 0.6 s), a dot where the
+  pen is, ink not reached yet hidden. A bar takes the tray's place: play/pause, the times (not on a phone), the
+  timeline (drag to scrub), the speed (tap for 1×, 2×, 4×, 8×) and close; tools are off while it is open. A stroke
+  appears whole when its turn comes; drawing it point by point would change the renderer, which stays as it is
+  until the Phase 1 test.
 
 ## Platform guidelines
 
