@@ -461,11 +461,11 @@
       "token-opacity": 1
     },
     "apple/Inkstead/Audio/AudioSettingsView.swift": {
-      "raw-control": 9
+      "raw-control": 6
     },
     "apple/Inkstead/Audio/EditorAudioViews.swift": {
       "fixed-color": 1,
-      "raw-control": 7,
+      "raw-control": 5,
       "token-opacity": 1
     },
     "apple/Inkstead/Audio/PlayerViews.swift": {

@@ -73,13 +73,20 @@ struct EditorAudioModifiers: ViewModifier {
     private var recorder: RecordingController { .shared }
     private var player: AudioPlayer { .shared }
 
+    /// The two buttons of the editor's audio alerts: the action, then Cancel, Stop or Not now.
+    @ViewBuilder
+    private func alertButtons(_ first: String, _ firstAction: @escaping () -> Void,
+                              _ second: String, role: ButtonRole, _ secondAction: @escaping () -> Void) -> some View {
+        Button(first, action: firstAction)
+        Button(second, role: role, action: secondAction)
+    }
+
     func body(content: Content) -> some View {
         content
             .alert(Text(audio: "Microphone access is off"), isPresented: $model.audio.showsPermissionAlert) {
-                Button(AudioL10n.tr("Open Settings")) {
+                alertButtons(AudioL10n.tr("Open Settings"), {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-                Button(L10n.tr("Cancel"), role: .cancel) {}
+                }, L10n.tr("Cancel"), role: .cancel, {})
             } message: {
                 Text(audio: "Inkstead needs the microphone to record while you write. You can turn it on in Settings.")
             }
@@ -87,8 +94,8 @@ struct EditorAudioModifiers: ViewModifier {
                 Text(audio: "Keep recording?"),
                 isPresented: Binding(get: { recorder.asksToContinue && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToContinue = $0 })
             ) {
-                Button(AudioL10n.tr("Keep recording")) { recorder.asksToContinue = false }
-                Button(AudioL10n.tr("Stop"), role: .destructive) { Task { await model.stopRecording() } }
+                alertButtons(AudioL10n.tr("Keep recording"), { recorder.asksToContinue = false },
+                             AudioL10n.tr("Stop"), role: .destructive, { Task { await model.stopRecording() } })
             } message: {
                 Text(verbatim: AudioL10n.format("This recording has been running for %lld hours.", AudioSettings.shared.askAfterHours))
             }
@@ -97,8 +104,8 @@ struct EditorAudioModifiers: ViewModifier {
                 Text(audio: "Resume recording?"),
                 isPresented: Binding(get: { recorder.asksToResume && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToResume = $0 })
             ) {
-                Button(AudioL10n.tr("Resume")) { recorder.resume() }
-                Button(AudioL10n.tr("Not now"), role: .cancel) { recorder.asksToResume = false }
+                alertButtons(AudioL10n.tr("Resume"), { recorder.resume() },
+                             AudioL10n.tr("Not now"), role: .cancel, { recorder.asksToResume = false })
             } message: {
                 Text(audio: "A call paused the recording. Everything up to now is saved.")
             }
