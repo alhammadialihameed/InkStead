@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="deleted_pages">Verwijderde pagina\'s</string>
+    <string name="deleted_pages_note">30 dagen bewaard, daarna definitief verwijderd.</string>
+    <string name="restore_page">Pagina %1$d terugzetten</string>
+</resources>

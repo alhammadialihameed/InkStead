@@ -493,6 +493,15 @@ export interface LibraryChange {
 /** See InkLibrary.setObserver for why there are two parameters. */
 export type LibraryObserver = (first: LibraryChange | null | undefined, second?: LibraryChange) => void;
 
+/** A page in the notebook's Deleted pages (PAG-08). */
+export interface DeletedPage {
+  /** The page; its index is where it comes back when restored now. */
+  page: PageSummary;
+  deletedMs: number;
+  /** Whole days until it is removed for good; 0 when due. */
+  daysLeft: number;
+}
+
 export interface InkNotebook {
   id(): string;
   title(): string;
@@ -501,6 +510,10 @@ export interface InkNotebook {
   movePage(from: number, to: number): void;
   duplicatePage(pageId: string): PageSummary;
   deletePage(pageId: string): void;
+  /** The pages in Deleted pages, the most recently deleted first. */
+  deletedPages(): DeletedPage[];
+  /** Puts a deleted page back in its old place. */
+  restorePage(pageId: string): PageSummary;
   setTemplate(pageId: string, template: string): void;
   setBookmark(pageId: string, bookmarked: boolean): void;
   openPage(pageId: string): InkPage;

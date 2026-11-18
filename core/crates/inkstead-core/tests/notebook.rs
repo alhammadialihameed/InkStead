@@ -113,6 +113,114 @@ fn add_move_duplicate_and_delete_pages() {
 }
 
 #[test]
+fn deleted_pages_come_back_in_their_place_for_30_days() {
+    let (_dir, lib, book) = open_book();
+    let first = ids(&book)[0].clone();
+    let second = book.insert_page(1, "grid").unwrap().id;
+    let third = book.insert_page(2, "dotted").unwrap().id;
+    let editor = book.open_editor(&second).unwrap();
+    editor
+        .lock()
+        .unwrap()
+        .add_stroke(pen(), line(100.0))
+        .unwrap();
+    editor.lock().unwrap().save().unwrap();
+    drop(editor);
+
+    book.delete_page(&second).unwrap();
+    assert_eq!(ids(&book), vec![first.clone(), third.clone()]);
+    let deleted = book.deleted_pages();
+    assert_eq!(deleted.len(), 1);
+    assert_eq!(
+        (deleted[0].page.id.clone(), deleted[0].page.index),
+        (second.clone(), 1)
+    );
+    assert_eq!(deleted[0].page.template, "grid");
+    assert_eq!(deleted[0].days_left, 30);
+    assert!(
+        book.page_svg(&second).unwrap().contains("<path"),
+        "thumbnail of a deleted page"
+    );
+
+    // Restore puts it back between its old neighbours, with its ink.
+    let back = book.restore_page(&second).unwrap();
+    assert_eq!(back.index, 1);
+    assert_eq!(
+        ids(&book),
+        vec![first.clone(), second.clone(), third.clone()]
+    );
+    assert!(book.deleted_pages().is_empty());
+    assert_eq!(
+        book.open_editor(&second)
+            .unwrap()
+            .lock()
+            .unwrap()
+            .strokes()
+            .len(),
+        1
+    );
+    assert!(
+        book.restore_page(&second).is_err(),
+        "only deleted pages are restored"
+    );
+
+    // After 29 days a page still comes back; after 30 it is gone for good.
+    let day = 86_400_000;
+    book.delete_page(&second).unwrap();
+    book.delete_page(&third).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    book.set_page_deleted_at_for_test(&second, now - 29 * day);
+    book.set_page_deleted_at_for_test(&third, now - 30 * day - 1);
+    let left: Vec<_> = book.deleted_pages().iter().map(|d| d.days_left).collect();
+    assert_eq!(left, vec![1, 0]);
+    assert_eq!(book.purge_deleted_pages(30).unwrap(), 1);
+    assert!(!book.dir().join(format!("{third}.inkj")).exists());
+    assert!(
+        !fs::read_to_string(book.dir().join("book.json"))
+            .unwrap()
+            .contains(third.as_str())
+    );
+    assert_eq!(book.restore_page(&second).unwrap().index, 1);
+
+    // Opening through the library purges too.
+    book.delete_page(&second).unwrap();
+    book.set_page_deleted_at_for_test(&second, now - 31 * day);
+    book.save().unwrap();
+    let id = book.id().clone();
+    drop(book);
+    let again = lib.open_notebook_shared(&id).unwrap();
+    assert!(again.lock().unwrap().deleted_pages().is_empty());
+}
+
+#[test]
+fn undoing_the_delete_of_the_last_page_drops_its_empty_stand_in() {
+    let (_dir, _lib, book) = open_book();
+    let only = ids(&book)[0].clone();
+    book.delete_page(&only).unwrap();
+    let stand_in = ids(&book);
+    assert_eq!(stand_in.len(), 1);
+    assert_ne!(stand_in[0], only);
+    book.restore_page(&only).unwrap();
+    assert_eq!(ids(&book), vec![only.clone()]);
+    assert!(!book.dir().join(format!("{}.inkj", stand_in[0])).exists());
+
+    // Something written on the stand-in keeps it.
+    book.delete_page(&only).unwrap();
+    let stand_in = ids(&book)[0].clone();
+    let editor = book.open_editor(&stand_in).unwrap();
+    editor
+        .lock()
+        .unwrap()
+        .add_stroke(pen(), line(100.0))
+        .unwrap();
+    book.restore_page(&only).unwrap();
+    assert_eq!(ids(&book).len(), 2);
+}
+
+#[test]
 fn templates_and_bookmarks() {
     let (dir, lib, book) = open_book();
     let id = ids(&book)[0].clone();

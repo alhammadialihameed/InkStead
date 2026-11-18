@@ -100,7 +100,7 @@ pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use cloudfolder::{CloudFolderStatus, conflict_copy_name};
 pub use exchange::set_onenote_endpoints_for_test;
 pub use doc::note::Note;
-pub use doc::notebook::{Notebook, PageSummary};
+pub use doc::notebook::{DELETED_PAGE_DAYS, DeletedPage, Notebook, PageSummary};
 pub use doc::page::Page;
 pub use edit::{PageChange, PageEditor, StrokeView};
 pub use error::{Error, Result};

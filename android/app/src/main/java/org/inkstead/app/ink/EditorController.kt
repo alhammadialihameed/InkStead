@@ -105,6 +105,8 @@ data class EditorState(
     val highlighterFill: Boolean = false,
     /** The paper of each page by id (flow 2, Templates A1); white lined A4 when missing. */
     val papers: Map<String, PagePaper> = emptyMap(),
+    /** Deleted pages, kept 30 days (PAG-08); the newest first. */
+    val deletedPages: List<DeletedPage> = emptyList(),
     /** Headings found in the handwriting (flow 2, Pages A4), read when the pages panel opens. */
     val headings: List<HandwritingHeading> = emptyList(),
     /** The notebook's reading direction, `ltr` or `rtl` (Notebook settings). */
@@ -280,6 +282,7 @@ class EditorController(
             papers = runCatching { paper.pagePapers() }.getOrDefault(emptyMap()),
             direction = runCatching { paper.direction() }.getOrDefault("ltr"),
             flowDirection = PageFlows.direction(notebook),
+            deletedPages = runCatching { notebook.deletedPages() }.getOrDefault(emptyList()),
         )
         loadPage(0)
     }
@@ -651,14 +654,28 @@ class EditorController(
         refreshPages(selectId = copy.id)
     }
 
+    /** The page Delete page moved to Deleted pages last, for the toast's Undo (PAG-08). */
+    var lastDeletedPage: String? = null
+        private set
+
+    /** Moves a page to Deleted pages; its ink is saved first, so it comes back as it was. */
     fun deletePage(index: Int) {
         val id = state.pages.getOrNull(index)?.id ?: return
+        openPages[id]?.let { runCatching { it.save() } }
         notebook.deletePage(id)
+        lastDeletedPage = id
         openPages.remove(id)
         canvasPages.remove(id)
         val next = state.pages.getOrNull(index + 1)?.id ?: state.pages.getOrNull(index - 1)?.id
         refreshPages(selectId = next)
         onMessage(EditorMessage.PageDeleted)
+    }
+
+    /** Puts a deleted page back in its old place and opens it (PAG-08). */
+    fun restorePage(id: String) {
+        val back = notebook.restorePage(id)
+        if (lastDeletedPage == id) lastDeletedPage = null
+        refreshPages(selectId = back.id)
     }
 
     fun movePage(from: Int, to: Int) {
@@ -783,7 +800,8 @@ class EditorController(
             ?: state.currentIndex.coerceAtMost(pages.lastIndex)
         val pageChanged = pages[index].id != state.currentPage.id
         val papers = runCatching { paper.pagePapers() }.getOrDefault(state.papers)
-        update { it.copy(pages = pages, currentIndex = index, papers = papers) }
+        val deleted = runCatching { notebook.deletedPages() }.getOrDefault(state.deletedPages)
+        update { it.copy(pages = pages, currentIndex = index, papers = papers, deletedPages = deleted) }
         if (pageChanged) {
             loadPage(index)
         } else {

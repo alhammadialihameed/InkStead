@@ -36,6 +36,7 @@ import {
   InkLibrary,
   Workspace,
   InkNote,
+  DeletedPage,
   InkNotebook,
   NoteVersion,
   PageVersion,
@@ -2176,6 +2177,13 @@ function stubPaperColor(color: string): string {
   return hex.length !== 9 || hex === '#FFFFFFFF' ? '' : hex;
 }
 
+/** A page in the stub's Deleted pages, with its old place (PAG-08). */
+interface StubDeleted {
+  page: StubPageData;
+  index: number;
+  at: number;
+}
+
 class StubNotebook implements InkNotebook, CanvasNotebook {
   pagesToRecognize(ignoreMarks: boolean): string[] {
     return [];
@@ -2414,11 +2422,50 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
   }
 
   deletePage(pageId: string): void {
-    this.list.splice(this.indexOf(pageId), 1);
+    const index = this.indexOf(pageId);
+    const page = this.list[index];
+    this.list.splice(index, 1);
     this.openPages.delete(pageId);
+    const entry: StubDeleted = { page: page, index: index, at: Date.now() };
+    this.deleted.unshift(entry);
     if (this.list.length === 0) {
-      this.list.push(this.newPage('lined'));
+      const empty = this.newPage('lined');
+      this.list.push(empty);
+      this.replacedLast = [pageId, empty.id];
     }
+  }
+
+  /** Deleted pages, newest first, with their old place (PAG-08). */
+  private deleted: StubDeleted[] = [];
+  /** The empty page that replaced the deleted last page: [deleted, empty]. */
+  private replacedLast: string[] = [];
+
+  deletedPages(): DeletedPage[] {
+    const now = Date.now();
+    const day = 86400000;
+    return this.deleted.map((d: StubDeleted): DeletedPage => {
+      const left = Math.max(0, d.at + 30 * day - now);
+      const summary = this.summaryOf(d.page);
+      summary.index = Math.min(d.index, this.list.length);
+      const out: DeletedPage = { page: summary, deletedMs: d.at, daysLeft: Math.ceil(left / day) };
+      return out;
+    });
+  }
+
+  restorePage(pageId: string): PageSummary {
+    const at = this.deleted.findIndex((d: StubDeleted) => d.page.id === pageId);
+    if (at < 0) {
+      throw new Error(`no deleted page ${pageId}`);
+    }
+    const entry = this.deleted[at];
+    this.deleted.splice(at, 1);
+    if (this.replacedLast.length === 2 && this.replacedLast[0] === pageId && this.list.length === 1 &&
+      this.list[0].id === this.replacedLast[1] && this.list[0].strokes.length === 0 && this.list[0].objects.length === 0) {
+      this.list = [];
+    }
+    this.replacedLast = [];
+    this.list.splice(Math.min(entry.index, this.list.length), 0, entry.page);
+    return this.summaryOf(entry.page);
   }
 
   setTemplate(pageId: string, template: string): void {
@@ -2434,7 +2481,9 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
   }
 
   pageSvg(pageId: string): string {
-    const page = this.list[this.indexOf(pageId)];
+    // Deleted pages have a thumbnail too (PAG-08).
+    const gone = this.deleted.find((d: StubDeleted) => d.page.id === pageId);
+    const page = gone !== undefined ? gone.page : this.list[this.indexOf(pageId)];
     const paths = page.strokes.map((s: StubStroke) => {
       const o = s.view().outline;
       let d = '';

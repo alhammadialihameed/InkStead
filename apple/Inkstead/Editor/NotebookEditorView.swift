@@ -1092,13 +1092,15 @@ private struct ToastView: View {
                 Button(action, action: onAction)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accentContainer)
+                    .accessibilityIdentifier("editor.toast.action")
             }
         }
         .foregroundStyle(colors.surface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s3)
         .background(Capsule().fill(colors.onSurface))
-        .accessibilityElement(children: .combine)
+        // The message and its action (Undo) stay apart, so the action is a button of its own.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor.toast")
     }
 }

@@ -80,6 +80,21 @@ pub struct PageSummary {
     pub planner_date: Option<String>,
 }
 
+/// A page in the notebook's Deleted pages (PAG-08).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DeletedPage {
+    /// The page; its `index` is where it comes back when restored now.
+    pub page: PageSummary,
+    /// When it was deleted, Unix milliseconds.
+    pub deleted_ms: i64,
+    /// Whole days until it is removed for good, rounded up; 0 when due.
+    pub days_left: u32,
+}
+
+/// Days a deleted page stays in Deleted pages (PAG-08).
+pub const DELETED_PAGE_DAYS: u32 = 30;
+const DAY_MS: i64 = 86_400_000;
+
 /// An open notebook.
 pub struct Notebook {
     id: NotebookId,
@@ -100,6 +115,10 @@ pub struct Notebook {
     /// Version history, when opened through the library; editors save
     /// versions of their pages with it (ORG-12).
     pub(crate) history: Option<Arc<crate::history::History>>,
+    /// The empty page that took the place of the last page when it was
+    /// deleted, as (deleted, empty); restoring the deleted page removes
+    /// the empty one again while nothing is on it.
+    replaced_last: Mutex<Option<(PageId, PageId)>>,
 }
 
 impl Notebook {
@@ -130,6 +149,7 @@ impl Notebook {
             audio,
             recorder: None,
             history: None,
+            replaced_last: Mutex::new(None),
         })
     }
 
@@ -641,9 +661,136 @@ impl Notebook {
         }
         if self.pages().is_empty() {
             let size = PaperSize::from_name(&entry.size).unwrap_or(PaperSize::A4);
-            self.insert_page_entry(0, size, entry.orientation, entry.template.as_deref())?;
+            let empty =
+                self.insert_page_entry(0, size, entry.orientation, entry.template.as_deref())?;
+            *self.replaced_last.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some((id.clone(), empty));
         }
         self.save()
+    }
+
+    /// The pages in Deleted pages, the most recently deleted first.
+    pub fn deleted_pages(&self) -> Vec<DeletedPage> {
+        let all = self.all_pages();
+        let now = now_ms();
+        let mut out: Vec<DeletedPage> = all
+            .iter()
+            .filter_map(|p| {
+                let deleted_ms = p.deleted_at?;
+                let before = all
+                    .iter()
+                    .filter(|o| o.deleted_at.is_none())
+                    .filter(|o| (o.order.as_str(), &o.id) < (p.order.as_str(), &p.id))
+                    .count();
+                let due = deleted_ms + i64::from(DELETED_PAGE_DAYS) * DAY_MS;
+                let left = (due - now).max(0);
+                Some(DeletedPage {
+                    page: self.summary_of(before, p),
+                    deleted_ms,
+                    days_left: ((left + DAY_MS - 1) / DAY_MS) as u32,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            b.deleted_ms
+                .cmp(&a.deleted_ms)
+                .then_with(|| a.page.id.cmp(&b.page.id))
+        });
+        out
+    }
+
+    /// Puts a deleted page back in its old place (PAG-08) and returns it.
+    /// When it was the last page, the empty page that replaced it goes
+    /// again, unless something was written on it.
+    pub fn restore_page(&self, id: &PageId) -> Result<PageSummary> {
+        let deleted = self
+            .all_pages()
+            .into_iter()
+            .any(|p| &p.id == id && p.deleted_at.is_some());
+        if !deleted {
+            return Err(self.page_not_found(id));
+        }
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            if let Some(Out::YMap(m)) = self.pages.get(&txn, id.as_str()) {
+                m.remove(&mut txn, "deletedAt");
+            }
+        }
+        let replaced = self
+            .replaced_last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some((was, empty)) = replaced
+            && &was == id
+            && self.live_entry(&empty).is_ok()
+            && self.page_is_empty(&empty)
+        {
+            self.remove_page_for_good(&empty)?;
+        }
+        self.save()?;
+        self.page_summary(id)
+    }
+
+    /// Removes the pages deleted more than `retention_days` days ago, with
+    /// their files, and returns how many. Runs when the apps open a
+    /// notebook.
+    pub fn purge_deleted_pages(&self, retention_days: u32) -> Result<u32> {
+        let cutoff = now_ms() - i64::from(retention_days) * DAY_MS;
+        let due: Vec<PageId> = self
+            .all_pages()
+            .into_iter()
+            .filter(|p| p.deleted_at.is_some_and(|t| t <= cutoff))
+            .map(|p| p.id)
+            .collect();
+        for id in &due {
+            self.remove_page_for_good(id)?;
+        }
+        if !due.is_empty() {
+            self.save()?;
+        }
+        Ok(due.len() as u32)
+    }
+
+    /// Whether a page has no strokes and no objects.
+    fn page_is_empty(&self, id: &PageId) -> bool {
+        if let Some(editor) = self.cached_editor(id) {
+            let editor = editor.lock().unwrap_or_else(|e| e.into_inner());
+            return editor.strokes().is_empty() && editor.objects().is_empty();
+        }
+        Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))
+            .map(|p| p.strokes().is_empty() && p.objects().is_empty())
+            .unwrap_or(false)
+    }
+
+    /// Removes a page entry and its files, without saving the notebook.
+    fn remove_page_for_good(&self, id: &PageId) -> Result<()> {
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.pages.remove(&mut txn, id.as_str());
+        }
+        self.editors
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+        let inkj = self.page_path(id);
+        for path in [svg_path(&inkj), inkj] {
+            match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).at(&path),
+            }
+        }
+        Ok(())
+    }
+
+    /// Test hook: pretends a deleted page was deleted at `deleted_ms`.
+    #[doc(hidden)]
+    pub fn set_page_deleted_at_for_test(&self, id: &PageId, deleted_ms: i64) {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        if let Some(Out::YMap(m)) = self.pages.get(&txn, id.as_str()) {
+            m.insert(&mut txn, "deletedAt", Any::from(deleted_ms));
+        }
     }
 
     /// Changes the template of a page and rewrites its SVG preview.
@@ -751,8 +898,13 @@ impl Notebook {
 
     /// The SVG preview of a page, for thumbnails. It is the saved file;
     /// when the file is missing it is written first.
+    /// Deleted pages have one too.
     pub fn page_svg(&self, id: &PageId) -> Result<String> {
-        let (_, entry) = self.live_entry(id)?;
+        let entry = self
+            .all_pages()
+            .into_iter()
+            .find(|p| &p.id == id)
+            .ok_or_else(|| self.page_not_found(id))?;
         let path = svg_path(&self.page_path(id));
         match crate::vault::files::read_to_string(&path) {
             Ok(svg) => return Ok(svg),

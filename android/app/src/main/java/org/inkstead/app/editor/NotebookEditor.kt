@@ -32,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -186,6 +187,8 @@ fun NotebookEditorScreen(
     var notebookSettings by remember { mutableStateOf(false) }
     var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
+    // The toast's one action, such as Undo after Delete page (Material 3 Snackbar).
+    var toastAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var toastSerial by remember { mutableStateOf(0) }
     // M10: the chip next to a held finger (PEN-31) and what live math shows (AUD-21).
     var fingerChip by remember { mutableStateOf<FingerChip?>(null) }
@@ -201,8 +204,9 @@ fun NotebookEditorScreen(
     ImmersiveWhile(bare)
 
     val messages = MessageTexts.load(context)
-    fun show(text: String) {
+    fun show(text: String, action: Pair<String, () -> Unit>? = null) {
         toast = text
+        toastAction = action
         toastSerial++
     }
     // Messages for this notebook from elsewhere, such as the pages a scan added (flow 10, Result A1).
@@ -272,7 +276,20 @@ fun NotebookEditorScreen(
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { state = it }
         controller.addStateListener(listener)
-        controller.onMessage = { show(messages.getValue(it)) }
+        controller.onMessage = { message ->
+            // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
+            val deleted = controller.lastDeletedPage.takeIf { message == EditorMessage.PageDeleted }
+            show(
+                messages.getValue(message),
+                deleted?.let { id ->
+                    context.getString(R.string.undo) to {
+                        runCatching { controller.restorePage(id) }
+                            .onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                        Unit
+                    }
+                },
+            )
+        }
         state = controller.state
         onDispose {
             controller.removeStateListener(listener)
@@ -388,6 +405,7 @@ fun NotebookEditorScreen(
             toastReady = true
             inkToastHold()
             toast = null
+            toastAction = null
         }
     }
     // The editor holds the keyboard focus (also after a sheet closes), so Enter never presses Back.
@@ -508,6 +526,7 @@ fun NotebookEditorScreen(
         onOpen = { i -> guarded { controller.goToPage(i) } },
         onDuplicate = { i -> guarded { controller.duplicatePage(i) } },
         onDelete = { i -> guarded { controller.deletePage(i) } },
+        onRestore = { id -> guarded { controller.restorePage(id) } },
         onMove = { from, to -> guarded { controller.movePage(from, to) } },
         onToggleBookmark = { i -> guarded { controller.toggleBookmark(i) } },
         onChangePaper = { i -> paper = PaperRequest(forNewPage = false, pageIndex = i) },
@@ -963,7 +982,13 @@ fun NotebookEditorScreen(
                                 .padding(start = Spacing.s3, end = Spacing.s3, bottom = 18.dp),
                         ) {
                             AnimatedVisibility(visible = toast != null && toastReady, enter = inkSlideIn(InkEdge.Bottom, Motion.toast), exit = inkSlideOut(InkEdge.Bottom, Motion.toast)) {
-                                Toast(toast.orEmpty())
+                                Toast(toast.orEmpty(), toastAction?.let { (label, act) ->
+                                    label to {
+                                        act()
+                                        toast = null
+                                        toastAction = null
+                                    }
+                                })
                             }
                             AnimatedVisibility(
                                 visible = tips?.showing == org.inkstead.app.ui.TipId.WriteHint && toast == null && !reading && !penBoxOpen,
@@ -1524,7 +1549,7 @@ private fun SelectionBar(count: Int, onDelete: () -> Unit, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Toast(text: String) {
+private fun Toast(text: String, action: Pair<String, () -> Unit>? = null) {
     Surface(
         color = LocalInkColors.current.onSurface,
         contentColor = LocalInkColors.current.surface,
@@ -1533,11 +1558,26 @@ private fun Toast(text: String) {
             .widthIn(max = 480.dp)
             .testTag("toast"),
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 10.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = Spacing.s4, end = if (action == null) Spacing.s4 else Spacing.s2, top = 10.dp, bottom = 10.dp),
+            )
+            // Material 3 Snackbar: one text action in the inverse primary color, 48 dp high.
+            if (action != null) {
+                TextButton(
+                    onClick = action.second,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .padding(end = Spacing.s1)
+                        .testTag("toastAction"),
+                ) {
+                    Text(action.first, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
 

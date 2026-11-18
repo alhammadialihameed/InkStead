@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "deleted_pages",
+      "value": "Verwijderde pagina's"
+    },
+    {
+      "name": "deleted_pages_note",
+      "value": "30 dagen bewaard, daarna definitief verwijderd."
+    },
+    {
+      "name": "restore_page",
+      "value": "Pagina %d terugzetten"
+    },
+    {
+      "name": "page_moved_to_deleted",
+      "value": "Pagina verplaatst naar Verwijderde pagina's"
+    }
+  ]
+}

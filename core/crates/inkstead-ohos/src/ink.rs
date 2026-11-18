@@ -253,6 +253,26 @@ pub struct PageSummary {
     pub planner_date: Option<String>,
 }
 
+/// A page in the notebook's Deleted pages (PAG-08).
+#[napi(object)]
+pub struct DeletedPage {
+    /// The page; its `index` is where it comes back when restored now.
+    pub page: PageSummary,
+    pub deleted_ms: i64,
+    /// Whole days until it is removed for good; 0 when due.
+    pub days_left: u32,
+}
+
+impl From<core::DeletedPage> for DeletedPage {
+    fn from(p: core::DeletedPage) -> Self {
+        DeletedPage {
+            page: p.page.into(),
+            deleted_ms: p.deleted_ms,
+            days_left: p.days_left,
+        }
+    }
+}
+
 impl From<core::PageSummary> for PageSummary {
     fn from(p: core::PageSummary) -> Self {
         PageSummary {
@@ -378,6 +398,26 @@ impl InkNotebook {
     pub fn delete_page(&self, page_id: String) -> Result<()> {
         let id = self::page_id(&page_id)?;
         lock(&self.inner).delete_page(&id).map_err(to_js_error)
+    }
+
+    /// The pages in Deleted pages, the most recently deleted first.
+    #[napi]
+    pub fn deleted_pages(&self) -> Vec<DeletedPage> {
+        lock(&self.inner)
+            .deleted_pages()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Puts a deleted page back in its old place and returns it.
+    #[napi]
+    pub fn restore_page(&self, page_id: String) -> Result<PageSummary> {
+        let id = self::page_id(&page_id)?;
+        lock(&self.inner)
+            .restore_page(&id)
+            .map(Into::into)
+            .map_err(to_js_error)
     }
 
     #[napi]

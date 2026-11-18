@@ -13,6 +13,7 @@ struct PagePanel: View {
     let onChangePaper: (String) -> Void
 
     @State private var tab: PanelTab = .pages
+    @State private var showsDeleted = false
     /// Pages as a list instead of the grid (flow 2, Pages A1); kept on this device.
     @AppStorage("editor.pages.list") private var asList = false
 
@@ -70,6 +71,9 @@ struct PagePanel: View {
             }
         }
         .background(colors.surface)
+        .sheet(isPresented: $showsDeleted) {
+            DeletedPagesSheet(model: model)
+        }
         .onAppear {
             model.saveNow()
             model.refreshHandwritingHeadings()
@@ -188,10 +192,21 @@ struct PagePanel: View {
                     .padding(.horizontal, Tokens.Spacing.s3 + 2)
                     .padding(.bottom, Tokens.Spacing.s3)
                 }
+                deletedRow
             }
             .onAppear {
                 if let id = model.currentPage?.id { proxy.scrollTo(id, anchor: .center) }
             }
+        }
+    }
+
+    /// Deleted pages wait at the end of the overview for 30 days (PAG-08).
+    @ViewBuilder
+    private var deletedRow: some View {
+        if !model.deletedPages.isEmpty {
+            DeletedPagesRow(count: model.deletedPages.count) { showsDeleted = true }
+                .padding(.horizontal, Tokens.Spacing.s3 + 2)
+                .padding(.bottom, Tokens.Spacing.s3)
         }
     }
 
@@ -240,6 +255,7 @@ struct PagePanel: View {
                 }
                 .padding(.horizontal, Tokens.Spacing.s3 + 2)
                 .padding(.bottom, Tokens.Spacing.s3)
+                deletedRow
             }
             .onAppear {
                 if let id = model.currentPage?.id { proxy.scrollTo(id, anchor: .center) }

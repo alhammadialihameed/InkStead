@@ -3652,6 +3652,23 @@
         }
       }
     },
+    "Deleted pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحات المحذوفة"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijderde pagina's"
+          }
+        }
+      }
+    },
     "Descending" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6855,6 +6872,23 @@
         }
       }
     },
+    "Kept for 30 days, then removed for good." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ ٣٠ يومًا ثم تُحذف نهائيًا."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 dagen bewaard, daarna definitief verwijderd."
+          }
+        }
+      }
+    },
     "Kind" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8109,6 +8143,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا توجد محتويات"
+          }
+        }
+      }
+    },
+    "No deleted pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد صفحات محذوفة"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen verwijderde pagina's"
           }
         }
       }
@@ -10775,6 +10826,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعادة المكتبة"
+          }
+        }
+      }
+    },
+    "Restore page %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة الصفحة %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld terugzetten"
           }
         }
       }

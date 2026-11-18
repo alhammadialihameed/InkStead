@@ -14,6 +14,7 @@ import {
   MathCandidate,
   MathRecognition,
   PageMoment,
+  DeletedPage,
   PageSummary,
   PenPreset,
   PenTool,
@@ -231,6 +232,8 @@ export struct NotebookEditor {
   // Document
   @State title: string = '';
   @State pages: PageSummary[] = [];
+  /** Deleted pages, kept 30 days (PAG-08). */
+  @State deletedPages: DeletedPage[] = [];
   /** Flow 2: headings found in the handwriting, the paper the sheet starts with, Notebook settings. */
   @State headings: HandwritingHeading[] = [];
   @State paperDefaultsMode: boolean = false;
@@ -2637,7 +2640,7 @@ export struct NotebookEditor {
     }
     const groups: MoreRow[][] = [page, work, notebook].filter((g: MoreRow[]) => g.length > 0);
     groups.push([{ id: 'deletePage', label: $r('app.string.delete_page'), icon: IconPaths.trash, danger: true,
-      shortcut: '', action: () => this.controller?.deletePage(this.currentPageId()) }]);
+      shortcut: '', action: () => this.deletePage(this.currentPageId()) }]);
     return groups;
   }
 
@@ -2852,7 +2855,7 @@ export struct NotebookEditor {
       },
       onAdd: () => this.openAddPage(),
       onDuplicate: (id: string) => this.controller?.duplicatePage(id),
-      onDelete: (id: string) => this.controller?.deletePage(id),
+      onDelete: (id: string) => this.deletePage(id),
       onMove: (from: number, to: number) => this.controller?.movePage(from, to),
       onBookmark: (id: string, on: boolean) => this.controller?.setBookmark(id, on),
       onChangePaper: (id: string) => this.openChangePaper(id),
@@ -2860,7 +2863,9 @@ export struct NotebookEditor {
       hasLiveMath: this.canvasTools && hasNativeInkTools(),
       liveMathMode: this.liveMathMode,
       pageLocked: this.pageLocked,
-      onPageSetting: (i: number, what: string) => this.pageSetting(i, what)
+      onPageSetting: (i: number, what: string) => this.pageSetting(i, what),
+      deletedPages: this.deletedPages,
+      onRestore: (id: string) => this.controller?.restorePage(id)
     })
   }
 
@@ -4199,6 +4204,18 @@ export struct NotebookEditor {
     }
   }
 
+  /**
+   * Delete page asks nothing: the page goes to Deleted pages for 30 days. HDS toasts carry no
+   * button, so the toast says where it went and the page comes back from there (#274).
+   */
+  private deletePage(pageId: string): void {
+    const before = this.controller?.deletedPages.length ?? 0;
+    this.controller?.deletePage(pageId);
+    if ((this.controller?.deletedPages.length ?? 0) > before) {
+      this.toast($r('app.string.page_moved_to_deleted'));
+    }
+  }
+
   private currentPageId(): string {
     const page = this.pages[this.pageIndex];
     return page === undefined ? '' : page.id;
@@ -4456,6 +4473,7 @@ export struct NotebookEditor {
       return;
     }
     this.pages = c.pages.slice();
+    this.deletedPages = c.deletedPages.slice();
     this.headings = c.headings.slice();
     const turned = this.pageIndex !== c.pageIndex;
     this.pageIndex = c.pageIndex;

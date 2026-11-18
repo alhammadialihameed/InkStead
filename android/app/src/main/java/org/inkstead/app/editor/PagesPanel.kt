@@ -84,6 +84,8 @@ class PageActions(
     val assetFile: ((String) -> java.io.File?)? = null,
     /** The page menu's canvas rows (lock, read mode, live math) for the page at an index; they get a function that closes the menu. */
     val extra: (@Composable (index: Int, close: () -> Unit) -> Unit)? = null,
+    /** Restore for a page in Deleted pages (PAG-08); null hides Deleted pages. */
+    val onRestore: ((String) -> Unit)? = null,
 )
 
 /** A tab the canvas adds to the panel: Outline after Pages, Layers at the end. */
@@ -112,6 +114,28 @@ fun PagesPanel(
             PagesHeader(state.pages.size, grouped = groups != null, asList = asList, onToggle = { asList = !asList })
             Box(Modifier.weight(1f)) {
                 if (asList) PageList(state, actions, state.pages, headings) else PageGrid(state, actions, groups)
+            }
+            // Deleted pages wait at the end of the overview for 30 days (PAG-08).
+            val restore = actions.onRestore
+            if (restore != null && state.deletedPages.isNotEmpty()) {
+                var showsDeleted by rememberSaveable { mutableStateOf(false) }
+                DeletedPagesRow(
+                    state.deletedPages.size,
+                    onClick = { showsDeleted = true },
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = Spacing.s2),
+                )
+                if (showsDeleted) {
+                    DeletedPagesSheet(
+                        pages = state.deletedPages,
+                        loadSvg = actions.loadSvg,
+                        assetFile = actions.assetFile,
+                        onRestore = { id ->
+                            restore(id)
+                            if (state.deletedPages.size <= 1) showsDeleted = false
+                        },
+                        onDismiss = { showsDeleted = false },
+                    )
+                }
             }
         }
     }

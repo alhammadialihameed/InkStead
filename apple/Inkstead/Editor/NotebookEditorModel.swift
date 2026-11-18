@@ -182,6 +182,8 @@ final class NotebookEditorModel {
     // Presentation the pencil can trigger.
     var showsPenBox = false
     var toast: EditorToast?
+    /// Deleted pages, kept 30 days (PAG-08); the newest first.
+    private(set) var deletedPages: [InkDeletedPage] = []
     var errorMessage: String?
 
     // M10 state (NotebookEditorModel+InkTools.swift).
@@ -574,6 +576,7 @@ final class NotebookEditorModel {
 
     func reloadPages() throws {
         pages = try notebook.pages().sorted { $0.index < $1.index }
+        deletedPages = notebook.deletedPages()
         refreshPapers()
         // Also synced from another device.
         let flow = notebookCanvas?.pageFlow() ?? .vertical
@@ -649,12 +652,14 @@ final class NotebookEditorModel {
         }
     }
 
+    /// Moves a page to Deleted pages (PAG-08); the toast offers Undo for
+    /// 4 seconds (`e2-toast`).
     func deletePage(_ id: String) {
         do {
             let wasCurrent = currentPage?.id == id
             if wasCurrent {
-                saveWork?.cancel()
-                dirty = false
+                // Its ink is kept with it, so it comes back as it was.
+                saveNow()
                 page = nil
             }
             try notebook.deletePage(id: id)
@@ -668,7 +673,21 @@ final class NotebookEditorModel {
             let index = currentID.flatMap { id in pages.firstIndex { $0.id == id } } ?? min(currentIndex, pages.count - 1)
             page = nil
             try open(index: index)
-            toast = EditorToast(message: L10n.tr("Page deleted"))
+            toast = EditorToast(message: L10n.tr("Page deleted"), actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.restorePage(id)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Puts a deleted page back in its old place and opens it (PAG-08).
+    func restorePage(_ id: String) {
+        do {
+            let back = try notebook.restorePage(id: id)
+            try reloadPages()
+            page = nil
+            try open(index: pages.firstIndex { $0.id == back.id } ?? back.index)
         } catch {
             report(error)
         }

@@ -3,6 +3,7 @@
 package org.inkstead.app.core
 
 import org.inkstead.app.ink.Affine
+import org.inkstead.app.ink.DeletedPage
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkNotebookHandle
@@ -400,6 +401,11 @@ internal class NativeNotebook(internal val nb: InkNotebook) : InkNotebookHandle 
     override fun duplicatePage(pageId: String): PageSummary = nb.duplicatePage(pageId).toApp()
 
     override fun deletePage(pageId: String) = nb.deletePage(pageId)
+
+    override fun deletedPages(): List<DeletedPage> =
+        nb.deletedPages().map { DeletedPage(it.page.toApp(), it.deletedMs, it.daysLeft.toInt()) }
+
+    override fun restorePage(pageId: String): PageSummary = nb.restorePage(pageId).toApp()
 
     override fun setTemplate(pageId: String, template: String) = nb.setTemplate(pageId, template)
 
