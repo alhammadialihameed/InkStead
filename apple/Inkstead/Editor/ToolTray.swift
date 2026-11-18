@@ -257,12 +257,26 @@ struct ToolOptionsBar: View {
     }
 }
 
-/// The phone's compact tool bar: one pen button that fans out into the tools.
+/// The phone's floating tray (flow 2 `e2-phone-write`, #175): the pen in hand, three colors, the
+/// color wheel, the width, More tools and Draw with finger. Tap the pen to open the tool fan, or
+/// hold it and slide to a tool (`e2-phone-fan`): six tools and More on an arc above the tray.
 struct PhoneToolBar: View {
     @Bindable var model: NotebookEditorModel
-    @State private var expanded = false
+    @State private var fanOpen = false
+    /// While the pen is held: the fan item under the finger.
+    @State private var hovered: String?
+    @State private var penCentre: CGPoint = .zero
+    @State private var barWidth: CGFloat = 0
+    /// A press on the pen: still a tap, or (after 0.3 s) a hold that opened the fan.
+    @State private var pressing = false
+    @State private var openedByHold = false
+    @State private var holdTask: Task<Void, Never>?
 
     @Environment(\.inkColors) private var colors
+
+    private static let space = "phoneTray"
+    private static let radius: CGFloat = 132
+    private static let item: CGFloat = 48
 
     private var currentIcon: InkIcon {
         switch model.tool {
@@ -277,53 +291,47 @@ struct PhoneToolBar: View {
         }
     }
 
+    private var fan: [ToolbarTool] { PhoneLayout.fanTools(model.toolbarTools) }
+
     var body: some View {
-        // Eight buttons and the fan button are wider than a phone at full hit
-        // target width, so the tool buttons may narrow a little.
         HStack(spacing: 0) {
-            if expanded {
-                // M9: the device's own toolbar, in its order (PhoneLayout).
-                let fan = PhoneLayout.fanTools(model.toolbarTools)
-                ForEach(fan) { item in
-                    if item.editorTool == nil {
-                        moreButton(item, offFan: !fan.contains { $0.editorTool == model.tool })
-                    } else {
-                        fanButton(icon: item.icon, label: item.title, id: item.accessibilityID, tool: item)
-                    }
+            penButton
+            separator
+            ForEach(InkPalette.quickColors(for: model.lastPen).prefix(3)) { entry in
+                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil
+                            && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+                    if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
                 }
-                PenBoxButton(model: model)
-                    .transition(.inkPop(anchor: .trailing))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             }
-            Button {
-                withInkAnimation(Tokens.Motion.select) { expanded.toggle() }
-            } label: {
-                ZStack(alignment: .bottomTrailing) {
-                    InkIconView(icon: expanded ? .plus : currentIcon, size: 24)
-                        .rotationEffect(.degrees(expanded ? 45 : 0))
-                        .foregroundStyle(colors.onAccent)
-                        .frame(width: 56, height: 56)
-                        .background(Circle().fill(colors.accent))
-                    if !expanded, model.tool.pen != nil {
-                        Circle()
-                            .fill(InkColor(hex: model.activeStyleValue.color)?.color ?? .black)
-                            .frame(width: 14, height: 14)
-                            .overlay(Circle().strokeBorder(colors.surfaceRaised, lineWidth: 2))
-                    }
-                }
+            PenBoxButton(model: model)
+            separator
+            widthButton
+            barIcon(model.toolIsOffBar ? model.offBarIcon : .tools, label: CanvasL10n.tr("More tools"), id: "tool.moreTools",
+                    isOn: model.toolIsOffBar) {
+                model.showsMoreTools = true
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(expanded ? Text("Close tools") : Text("Tools"))
-            .accessibilityIdentifier("tool.fan")
+            separator
+            barSymbol("hand.draw", label: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws) {
+                model.toggleFingerDrawing()
+            }
         }
-        .padding(Tokens.Spacing.s1)
+        .padding(.horizontal, Tokens.Spacing.s1)
+        .padding(.vertical, Tokens.Spacing.s1)
         .background(
             Capsule()
                 .fill(colors.surfaceRaised)
                 .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
-                .opacity(expanded ? 1 : 0)
         )
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.horizontal, Tokens.Spacing.s4)
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
+        .overlay(alignment: .topLeading) {
+            if fanOpen { fanArc }
+        }
+        .coordinateSpace(name: Self.space)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("phoneTray")
+        .padding(.horizontal, Tokens.Spacing.s2)
         .sheet(isPresented: $model.showsPenBox) {
             PenBoxView(model: model)
                 .inkThemed()
@@ -336,50 +344,193 @@ struct PhoneToolBar: View {
         }
     }
 
-    private func fanButton(icon: InkIcon, label: String, id: String, tool item: ToolbarTool) -> some View {
-        let isActive = model.tool == item.editorTool
-        return Button {
-            model.pickToolbarTool(item)
-            withInkAnimation(Tokens.Motion.select) { expanded = false }
-        } label: {
-            InkIconView(icon: icon, size: 22)
-                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(isActive ? colors.accentContainer : Color.clear))
-                .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .largeToolbarLabel(label)
-        .accessibilityIdentifier(id)
-        .accessibilityAddTraits(isActive ? .isSelected : [])
-        .transition(.inkPop(anchor: .trailing))
+    private var separator: some View {
+        Rectangle().fill(colors.outline).frame(width: 1, height: 28).padding(.horizontal, 3)
     }
 
-    /// More tools: the tools left off the fan, and the active one when it is
-    /// one of them.
-    private func moreButton(_ item: ToolbarTool, offFan: Bool) -> some View {
-        Button {
-            model.showsMoreTools = true
-            withInkAnimation(Tokens.Motion.select) { expanded = false }
+    // MARK: The pen and its fan
+
+    /// The pen in hand with its ink: tap opens the fan; hold and slide picks a tool.
+    private var penButton: some View {
+        ZStack(alignment: .bottomTrailing) {
+            InkIconView(icon: currentIcon, size: 24)
+                .foregroundStyle(colors.onAccent)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .background(Circle().fill(colors.accent))
+            if model.tool.pen != nil {
+                Circle()
+                    .fill(InkColor(hex: model.activeStyleValue.color)?.color ?? .black)
+                    .frame(width: 12, height: 12)
+                    .overlay(Circle().strokeBorder(colors.surfaceRaised, lineWidth: 2))
+            }
+        }
+        .onGeometryChange(for: CGPoint.self) { proxy in
+            let f = proxy.frame(in: .named(Self.space))
+            return CGPoint(x: f.midX, y: f.midY)
+        } action: { penCentre = $0 }
+        .contentShape(Circle())
+        // One gesture for both: a tap opens or closes the fan; a hold opens it, and lifting over a
+        // tool picks it.
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+                .onChanged { drag in
+                    if !pressing {
+                        pressing = true
+                        openedByHold = false
+                        holdTask = Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(300))
+                            guard !Task.isCancelled, pressing else { return }
+                            openedByHold = true
+                            setFan(true)
+                        }
+                    }
+                    if openedByHold { hovered = item(at: drag.location)?.accessibilityID }
+                }
+                .onEnded { drag in
+                    holdTask?.cancel()
+                    if openedByHold {
+                        if let picked = item(at: drag.location) { pick(picked) }
+                    } else {
+                        setFan(!fanOpen)
+                    }
+                    pressing = false
+                    openedByHold = false
+                    hovered = nil
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(fanOpen ? Text("Close tools") : Text("Tools"))
+        .accessibilityHint(Text("Hold and slide to a tool"))
+        .accessibilityAction { setFan(!fanOpen) }
+        .accessibilityIdentifier("tool.fan")
+    }
+
+    /// Where the fan's items sit, in the tray's space: an arc above the pen, moved in so it stays
+    /// on screen.
+    private func positions() -> [CGPoint] {
+        let count = fan.count
+        guard count > 0 else { return [] }
+        let r = Self.radius
+        let centreX = min(max(penCentre.x, r * 0.94 + Self.item / 2), max(barWidth - r * 0.94 - Self.item / 2, penCentre.x))
+        return (0..<count).map { i in
+            // From 160° on the leading side to 20° on the trailing side.
+            let angle = (160.0 - 140.0 * Double(i) / Double(max(count - 1, 1))) * .pi / 180
+            return CGPoint(x: centreX + r * CGFloat(cos(angle)), y: penCentre.y - Self.item / 2 - r * CGFloat(sin(angle)))
+        }
+    }
+
+    private func item(at point: CGPoint) -> ToolbarTool? {
+        let spots = positions()
+        guard let best = zip(fan, spots).min(by: { hypot($0.1.x - point.x, $0.1.y - point.y) < hypot($1.1.x - point.x, $1.1.y - point.y) }),
+              hypot(best.1.x - point.x, best.1.y - point.y) < Self.item * 0.8 else { return nil }
+        return best.0
+    }
+
+    private var fanArc: some View {
+        let spots = positions()
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(zip(fan, spots).enumerated()), id: \.element.0.id) { index, pair in
+                fanItem(pair.0)
+                    .position(pair.1)
+                    .transition(.scale(scale: 0.4).combined(with: .opacity)
+                        .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
+            }
+        }
+        .frame(width: barWidth, height: 1, alignment: .topLeading)
+    }
+
+    private func fanItem(_ item: ToolbarTool) -> some View {
+        let isMore = item.editorTool == nil
+        let isActive = isMore ? model.toolIsOffBar : model.tool == item.editorTool
+        let isHovered = hovered == item.accessibilityID
+        return Button {
+            pick(item)
         } label: {
-            InkIconView(icon: offFan ? model.offBarIcon : .tools, size: 22)
-                .foregroundStyle(offFan ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(offFan ? colors.accentContainer : Color.clear))
-                .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
+            InkIconView(icon: isMore ? (model.toolIsOffBar ? model.offBarIcon : .tools) : item.icon, size: 22)
+                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: Self.item, height: Self.item)
+                .background(Circle().fill(isActive || isHovered ? colors.accentContainer : colors.surfaceRaised))
+                .overlay(Circle().strokeBorder(isHovered ? colors.accent : colors.outlineStrong, lineWidth: isHovered ? 2 : 1))
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+                .scaleEffect(isHovered ? 1.12 : 1)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
         .largeToolbarLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
-        .transition(.inkPop(anchor: .trailing))
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    private func pick(_ item: ToolbarTool) {
+        if item.editorTool == nil {
+            model.showsMoreTools = true
+        } else {
+            model.pickToolbarTool(item)
+        }
+        setFan(false)
+    }
+
+    private func setFan(_ open: Bool) {
+        guard open != fanOpen else { return }
+        withInkAnimation(Tokens.Motion.select) { fanOpen = open }
+    }
+
+    // MARK: The rest of the tray
+
+    /// The width of the pen in hand, as a dot; it opens the pen box.
+    private var widthButton: some View {
+        let width = CGFloat(model.activeStyleValue.width)
+        return Button {
+            model.showsPenBox = true
+        } label: {
+            Circle()
+                .fill(colors.onSurface)
+                .frame(width: min(max(width * 2, 4), 18), height: min(max(width * 2, 4), 18))
+                .frame(width: 32, height: 32)
+                .background(Circle().strokeBorder(colors.outlineStrong, lineWidth: 1))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(canvas: "Width"))
+        .accessibilityValue(Text(verbatim: String(format: "%.1f pt", Double(width))))
+        .accessibilityIdentifier("tool.width")
+    }
+
+    private func barIcon(_ icon: InkIcon, label: String, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            InkIconView(icon: icon, size: 22)
+                .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func barSymbol(_ symbol: String, label: Text, id: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
-/// A tool in the tray. The selected one rises, like a pen taken from the tray.
 private struct ToolButton: View {
     let icon: InkIcon
     let label: String
