@@ -228,7 +228,7 @@ internal fun PageOverview(
                     enter = inkSlideIn(InkEdge.Bottom, Motion.toast),
                     exit = inkSlideOut(InkEdge.Bottom, Motion.toast),
                 ) {
-                    Toast(toast.orEmpty(), toastAction)
+                    Toast(toast.orEmpty(), toastAction, actionTag = "overviewToastAction")
                 }
                 AnimatedVisibility(
                     visible = selecting,
@@ -267,7 +267,7 @@ internal fun PageOverview(
         val moveNew = overview.onMoveToNew
         if (askNewNotebook && moveNew != null) {
             var name by remember { mutableStateOf("") }
-            androidx.compose.material3.AlertDialog(
+            org.inkstead.app.design.InkAlertDialog(
                 onDismissRequest = { askNewNotebook = false },
                 title = { Text(stringResource(R.string.new_notebook)) },
                 text = {

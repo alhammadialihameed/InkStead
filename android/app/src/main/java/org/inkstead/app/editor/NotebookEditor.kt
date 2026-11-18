@@ -1704,7 +1704,7 @@ private fun SelectionBar(count: Int, onDelete: () -> Unit, onDone: () -> Unit) {
 }
 
 @Composable
-internal fun Toast(text: String, action: Pair<String, () -> Unit>? = null) {
+internal fun Toast(text: String, action: Pair<String, () -> Unit>? = null, actionTag: String = "toastAction") {
     Surface(
         color = LocalInkColors.current.onSurface,
         contentColor = LocalInkColors.current.surface,
@@ -1727,7 +1727,7 @@ internal fun Toast(text: String, action: Pair<String, () -> Unit>? = null) {
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .padding(end = Spacing.s1)
-                        .testTag("toastAction"),
+                        .testTag(actionTag),
                 ) {
                     Text(action.first, style = MaterialTheme.typography.labelLarge)
                 }

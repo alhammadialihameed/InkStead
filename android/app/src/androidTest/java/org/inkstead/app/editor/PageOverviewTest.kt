@@ -108,7 +108,7 @@ class PageOverviewTest {
         compose.mainClock.advanceTimeBy(500)
         assertEquals(2, controller.state.pages.size)
         assertEquals("the page went to the other notebook", 2, lib.openNotebook(other.id).pages().size)
-        compose.onNodeWithTag("toastAction").performClick()
+        compose.onNodeWithTag("overviewToastAction").performClick()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(3, controller.state.pages.size)
