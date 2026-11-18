@@ -14,6 +14,13 @@ enum CoreInkTools {
         return CGPoint(x: CGFloat(e[0]), y: CGFloat(e[1]))
     }
 
+    /// The straight part of a stroke from `start` toward `last` (PEN-31), from the core.
+    static func straightTail(from start: InkSample, to last: InkSample, step: Float) -> [InkSample] {
+        InksteadCore.straightLineTail(start: start.core, last: last.core, stepPt: step).map {
+            InkSample(x: $0.x, y: $0.y, pressure: $0.pressure, altitude: $0.altitude, azimuth: $0.azimuth, tMs: $0.tMs)
+        }
+    }
+
     static func settings(_ m: FingerModifiers) -> FingerModifierSettings {
         var s = FingerModifierSettings()
         s.enabled = m.enabled

@@ -1238,19 +1238,12 @@ class InkSurfaceView(
         }
     }
 
-    /** The stroke with its straight part: from [straightFrom] to the last point, snapped to 15° steps. */
+    /** The stroke with its straight part from the core: from [straightFrom] to the last point, a sample every 2 pt. */
     private fun straightened(c: EditorController, pts: List<InkPoint>): List<InkPoint> {
         if (straightFrom < 0 || pts.size < 2 || straightFrom >= pts.size - 1) return pts
-        val a = pts[straightFrom]
-        val b = pts.last()
-        val (ex, ey) = runCatching { c.inkTools.snap(a.x, a.y, b.x, b.y) }.getOrDefault(b.x to b.y)
-        val len = hypot(ex - a.x, ey - a.y)
-        val n = maxOf(2, (len / 2f).toInt())
-        val line = (1..n).map { k ->
-            val t = k.toFloat() / n
-            InkPoint(a.x + (ex - a.x) * t, a.y + (ey - a.y) * t, b.pressure.takeIf { it >= 0f } ?: a.pressure, b.altitude, b.azimuth, (a.tMs + ((b.tMs - a.tMs) * t)).toInt())
-        }
-        return pts.subList(0, straightFrom + 1) + line
+        val tail = runCatching { c.inkTools.straightTail(pts[straightFrom], pts.last(), 2f) }
+            .getOrElse { org.inkstead.app.inktools.straightTailOf(pts[straightFrom], pts.last(), 2f) }
+        return pts.subList(0, straightFrom + 1) + tail
     }
 
     private fun resetBehavior() {

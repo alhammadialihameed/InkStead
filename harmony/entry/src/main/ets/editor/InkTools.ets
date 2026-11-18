@@ -4,7 +4,7 @@
 // (AUD-21). The core decides which tool gets which second behavior, paints fills and works out the
 // answers; without the M10 core the stub keeps straight lines and the eraser and lasso modifiers.
 
-import inkstead, { FingerModifiers, FingerModifierTracker, LiveMathLine, LiveMathPage } from 'libinkstead_ohos.so';
+import inkstead, { FingerModifiers, FingerModifierTracker, InkPoint, LiveMathLine, LiveMathPage } from 'libinkstead_ohos.so';
 import { isNativeCore } from '../core/CoreBridge';
 
 export const NOTHING: string = 'nothing';
@@ -139,6 +139,38 @@ export function snapStraight(x0: number, y0: number, x1: number, y1: number): nu
   const step = Math.PI / 12;
   const a = Math.round(Math.atan2(y1 - y0, x1 - x0) / step) * step;
   return [x0 + len * Math.cos(a), y0 + len * Math.sin(a)];
+}
+
+/**
+ * The straight part of a stroke once a held finger turned on the straight line at sample start, with
+ * the pen now at last (PEN-31): from the core, snapped to 15 degree steps, a sample every stepPt
+ * (0: only the end), pressure and tilt from last, times from start to last.
+ */
+export function straightTail(start: InkPoint, last: InkPoint, stepPt: number): InkPoint[] {
+  if (hasNativeInkTools()) {
+    try {
+      return inkstead.straightLineTail(start, last, stepPt);
+    } catch (e) {
+      // An older core: the same rule below.
+    }
+  }
+  const end = snapStraight(start.x, start.y, last.x, last.y);
+  const len = Math.hypot(end[0] - start.x, end[1] - start.y);
+  const n = stepPt > 0 ? Math.max(2, Math.floor(len / stepPt)) : 1;
+  const out: InkPoint[] = [];
+  for (let k = 1; k <= n; k++) {
+    const t = k / n;
+    const p: InkPoint = {
+      x: start.x + (end[0] - start.x) * t,
+      y: start.y + (end[1] - start.y) * t,
+      pressure: last.pressure >= 0 ? last.pressure : start.pressure,
+      altitude: last.altitude >= 0 ? last.altitude : start.altitude,
+      azimuth: isNaN(last.azimuth) ? start.azimuth : last.azimuth,
+      tMs: Math.round(start.tMs + (last.tMs - start.tMs) * t)
+    };
+    out.push(p);
+  }
+  return out;
 }
 
 const MOVE_LIMIT_PT: number = 10;

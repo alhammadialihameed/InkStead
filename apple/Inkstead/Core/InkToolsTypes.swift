@@ -154,6 +154,30 @@ enum InkTools {
     static let fillOpacity: Float = 0.6
     static let mmPerPoint: Float = 25.4 / 72
 
+    /// The straight part of a stroke once a held finger turned on the straight line at `start`,
+    /// with the pen now at `last` (PEN-31): snapped to 15° steps, a sample every `step` pt (0: only
+    /// the end), pressure and tilt from `last`, times from `start` to `last`.
+    static func straightTail(from start: InkSample, to last: InkSample, step: Float = 0) -> [InkSample] {
+        #if canImport(InksteadCore)
+        return CoreInkTools.straightTail(from: start, to: last, step: step)
+        #else
+        let end = snapStraight(from: start.point, to: last.point)
+        let length = Float(hypot(end.x - start.point.x, end.y - start.point.y))
+        let n = step > 0 ? max(2, Int(length / step)) : 1
+        return (1...n).map { k in
+            let t = Float(k) / Float(n)
+            return InkSample(
+                x: start.x + (Float(end.x) - start.x) * t,
+                y: start.y + (Float(end.y) - start.y) * t,
+                pressure: last.pressure >= 0 ? last.pressure : start.pressure,
+                altitude: last.altitude >= 0 ? last.altitude : start.altitude,
+                azimuth: last.azimuth.isNaN ? start.azimuth : last.azimuth,
+                tMs: start.tMs + UInt32((Float(last.tMs &- start.tMs) * t).rounded())
+            )
+        }
+        #endif
+    }
+
     /// The end of a straight line snapped to 15° steps, length kept.
     static func snapStraight(from start: CGPoint, to end: CGPoint) -> CGPoint {
         #if canImport(InksteadCore)
