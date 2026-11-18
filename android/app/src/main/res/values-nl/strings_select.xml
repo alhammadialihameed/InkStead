@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="select_action">Selecteer</string>
+    <string name="select_all">Selecteer alles</string>
+    <string name="select_move">Verplaats</string>
+    <string name="select_pin">Zet vast</string>
+    <string name="select_unpin">Maak los</string>
+    <string name="select_color">Kleur</string>
+    <string name="select_export">Exporteer</string>
+    <string name="select_delete">Verwijder</string>
+    <string name="select_picked">Geselecteerd</string>
+    <string name="select_not_picked">Niet geselecteerd</string>
+    <plurals name="select_count">
+        <item quantity="one">%d geselecteerd</item>
+        <item quantity="other">%d geselecteerd</item>
+    </plurals>
+    <plurals name="select_move_title">
+        <item quantity="one">Verplaats %d item</item>
+        <item quantity="other">Verplaats %d items</item>
+    </plurals>
+    <plurals name="select_trashed">
+        <item quantity="one">%d item naar de prullenbak</item>
+        <item quantity="other">%d items naar de prullenbak</item>
+    </plurals>
+</resources>
