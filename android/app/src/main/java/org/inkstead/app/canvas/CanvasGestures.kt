@@ -310,7 +310,11 @@ class CanvasGestures(private val canvas: CanvasController) {
     // Text (PAG-14, PAG-15)
 
     private fun tapText(x: Float, y: Float) {
-        if (moved) return
+        if (moved) {
+            // A drag makes a box of that width, whose text wraps (Text T1).
+            textBoxDrag(x0, y0, x1, y1)?.let { (left, width) -> canvas.addTextBox(left, y0, width = width)?.let { onEditText(it.id) } }
+            return
+        }
         val o = editor.scene.objectAt(x, y, TOUCH_PX / scale)
         if (o != null && (o.kind == ObjectKind.Text || o.kind == ObjectKind.Table)) {
             val cell = if (o.kind == ObjectKind.Table) {
@@ -499,6 +503,17 @@ class CanvasGestures(private val canvas: CanvasController) {
         Math.toDegrees(atan2((f[1].second - f[0].second).toDouble(), (f[1].first - f[0].first).toDouble())).toFloat()
 
     companion object {
+        /**
+         * The box a drag with the text tool makes (Text T1, PAG-15): its left edge and its fixed
+         * width, at least 60 pt; null for a drag shorter than 40 pt, which makes nothing. As on
+         * the iPad.
+         */
+        fun textBoxDrag(x0: Float, y0: Float, x1: Float, y1: Float): Pair<Float, Float>? =
+            if (hypot(x1 - x0, y1 - y0) <= TEXT_DRAG_PT) null else min(x0, x1) to max(60f, abs(x1 - x0))
+
+        /** How far (page pt) the text tool must be dragged to make a fixed-width box. */
+        const val TEXT_DRAG_PT = 40f
+
         /**
          * The points a tape strip keeps (Tape T5): a straight strip only where the pen went down
          * and its end ([ex], [ey]); freehand every point.

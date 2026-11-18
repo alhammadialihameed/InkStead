@@ -165,7 +165,8 @@ private fun Context.findActivity(): Activity? = when (this) {
 
 /**
  * Taps on the page: calendar events, planner tabs, checkboxes, links and tape (in this order),
- * and with a finger also text boxes, table cells and images (#193).
+ * then text boxes and table cells, with a finger or the pen (#193, Text T2, Table T2), and with a
+ * finger also images.
  */
 fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean {
     val canvas = screen.canvas
@@ -180,11 +181,10 @@ fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Bool
     if (!pen || st.prefs.followLinksWithPen || st.readMode) {
         canvas.linkAt(x, y)?.let { canvas.followLink(it); return true }
     }
-    if (!pen) {
-        scene.tapeAt(x, y)?.let { canvas.toggleTape(it.id); return true }
-        // A finger tap on a text box or a table cell edits it, on an image selects it (#193).
-        tapObject(screen, x, y)?.let { return it }
-    }
+    if (!pen) scene.tapeAt(x, y)?.let { canvas.toggleTape(it.id); return true }
+    // A tap on a text box or a table cell edits it, with any tool (#193); a finger tap on an image
+    // selects it. The pen opens text boxes and cells too (Text T2, Table T2).
+    tapObject(screen, x, y, pen)?.let { return it }
     return false
 }
 
@@ -211,10 +211,11 @@ private fun tappableObject(screen: CanvasScreenState, x: Float, y: Float): org.i
     return o.takeIf { it.kind == ObjectKind.Text || it.kind == ObjectKind.Table || it.kind == ObjectKind.Image || it.kind == ObjectKind.Sticker }
 }
 
-/** Acts on the text box, table or image under a finger tap; null when there is none. */
-private fun tapObject(screen: CanvasScreenState, x: Float, y: Float): Boolean? {
+/** Acts on the text box, table or (with a finger) image under a tap; null when there is none. */
+private fun tapObject(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean? {
     val canvas = screen.canvas
     val o = tappableObject(screen, x, y) ?: return null
+    if (pen && o.kind != ObjectKind.Text && o.kind != ObjectKind.Table) return null
     return when (o.kind) {
         ObjectKind.Text -> {
             canvas.startEditing(o.id, null)

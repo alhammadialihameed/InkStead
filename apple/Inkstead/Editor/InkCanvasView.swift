@@ -2594,10 +2594,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 wetMirrorLayer.path = nil
                 clearWetInk()
                 CATransaction.commit()
-            } else if objectTap ?? isTap, isPencilGesture || objectTap == nil
-                        ? handleTap(at: startPoint) : tapObjectWithFinger(at: startPoint) {
-                // The pen toggles tape and checkboxes and follows links; a
-                // drawing finger acts on the object like any finger (#193).
+            } else if objectTap ?? isTap, isPencilGesture ? tapObjectWithPen(at: startPoint)
+                        : objectTap == nil ? handleTap(at: startPoint) : tapObjectWithFinger(at: startPoint) {
+                // The pen toggles tape and checkboxes, follows links and
+                // opens text boxes and cells; a drawing finger acts on the
+                // object like any finger (#193).
                 clearWet()
             } else {
                 CATransaction.begin()
@@ -2760,6 +2761,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             hit.objects = [text.id]
         }
         return hit
+    }
+
+    /// The pen tapped an object: tape, checkboxes and links as `handleTap`,
+    /// and a text box or table cell opens for typing, whatever the tool
+    /// (Text T2, Table T2). Not in read mode. Returns whether anything happened.
+    @discardableResult
+    func tapObjectWithPen(at point: CGPoint) -> Bool {
+        guard let delegate else { return false }
+        if handleTap(at: point) { return true }
+        guard !delegate.canvasReadOnly else { return false }
+        let hit = objectHit(at: point)
+        guard hit.objects.contains(where: { objects[$0]?.kind == .text || objects[$0]?.kind == .table }) else { return false }
+        delegate.canvasTextTap(at: point, hit: hit, width: nil)
+        return true
     }
 
     /// A finger tapped an object (#193): it acts on it whatever the tool. It
