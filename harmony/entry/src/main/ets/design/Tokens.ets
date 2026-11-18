@@ -14,6 +14,7 @@ export interface ThemeColors {
   outlineStrong: string;
   onSurface: string;
   onSurfaceMuted: string;
+  onSurfaceDisabled: string;
   accent: string;
   onAccent: string;
   accentContainer: string;
@@ -44,6 +45,7 @@ export const light: ThemeColors = {
   outlineStrong: '#6F8284',
   onSurface: '#152022',
   onSurfaceMuted: '#4B5B5D',
+  onSurfaceDisabled: '#70878A',
   accent: '#00687A',
   onAccent: '#FFFFFF',
   accentContainer: '#D2EDF1',
@@ -74,6 +76,7 @@ export const dark: ThemeColors = {
   outlineStrong: '#7B8E90',
   onSurface: '#E5EDED',
   onSurfaceMuted: '#A3B2B3',
+  onSurfaceDisabled: '#5F7173',
   accent: '#5CC8D6',
   onAccent: '#00262D',
   accentContainer: '#123F47',
@@ -104,6 +107,7 @@ export const paper: ThemeColors = {
   outlineStrong: '#857A64',
   onSurface: '#28231A',
   onSurfaceMuted: '#5B5344',
+  onSurfaceDisabled: '#897D67',
   accent: '#005F6F',
   onAccent: '#FFFFFF',
   accentContainer: '#D5E7E2',
@@ -134,6 +138,7 @@ export const hcLight: ThemeColors = {
   outlineStrong: '#000000',
   onSurface: '#000000',
   onSurfaceMuted: '#2E2E2E',
+  onSurfaceDisabled: '#696969',
   accent: '#004753',
   onAccent: '#FFFFFF',
   accentContainer: '#C9EAEF',
@@ -164,6 +169,7 @@ export const hcDark: ThemeColors = {
   outlineStrong: '#FFFFFF',
   onSurface: '#FFFFFF',
   onSurfaceMuted: '#D9D9D9',
+  onSurfaceDisabled: '#7D7D7D',
   accent: '#8FE3EE',
   onAccent: '#000000',
   accentContainer: '#003A43',
@@ -194,6 +200,7 @@ export const eink: ThemeColors = {
   outlineStrong: '#000000',
   onSurface: '#000000',
   onSurfaceMuted: '#000000',
+  onSurfaceDisabled: '#575757',
   accent: '#000000',
   onAccent: '#FFFFFF',
   accentContainer: '#D0D0D0',
