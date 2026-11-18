@@ -839,8 +839,10 @@ private struct EditorTitleBar: View {
                 .inkThemed()
         }
         .sheet(isPresented: Binding(get: { showsMore && isCompact }, set: { showsMore = $0 })) {
+            // Full height only (e2-phone-more): iOS 26 draws a sheet at the medium detent at about 96 %,
+            // which takes the 44 pt rows under the HIG's 44 pt hit target (#284).
             moreContent(asSheet: true)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .inkThemed()
         }
     }
