@@ -457,7 +457,8 @@ class CanvasGestures(private val canvas: CanvasController) {
         rulerAngle0 = if (fingers.size >= 2) angleOf(fingers) else 0f
     }
 
-    fun rulerDrag(fingers: List<Pair<Float, Float>>) {
+    /** Moves the ruler with the fingers; with the [visible] part of the page, 2 cm of it stays there (T7). */
+    fun rulerDrag(fingers: List<Pair<Float, Float>>, visible: InkRect? = null) {
         val start = rulerStart ?: return
         val (fx, fy) = centroid(fingers)
         var pose = start.copy(x = start.x + fx - rulerFx, y = start.y + fy - rulerFy)
@@ -465,6 +466,8 @@ class CanvasGestures(private val canvas: CanvasController) {
             val (cx, cy) = RulerMath.center(pose)
             pose = RulerMath.rotate(pose, angleOf(fingers) - rulerAngle0, cx, cy)
         }
+        val current = canvas.state.ruler
+        if (visible != null && current != null) pose = RulerMath.limited(current, pose, visible)
         canvas.setRuler(pose)
     }
 

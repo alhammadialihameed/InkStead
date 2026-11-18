@@ -183,7 +183,9 @@ class InkSurfaceView(
     private var startCy = 0f
 
     // M4 canvas: tools, layers, objects and guides. Null in the PDF reader.
-    private var canvasController: CanvasController? = null
+    /** The canvas tools' state (ruler, tape, laser); tests read it. */
+    var canvasController: CanvasController? = null
+        private set
     private var gestures: CanvasGestures? = null
     private var images: ImageCache? = null
     private val canvasListener: (org.inkstead.app.canvas.CanvasState) -> Unit = { rebuildDry(force = true) }
@@ -995,7 +997,7 @@ class InkSurfaceView(
                 reportMoves(e)
                 if (rulerDrag) {
                     for (k in 0 until e.pointerCount) fingers[e.getPointerId(k)]?.let { it[0] = e.getX(k); it[1] = e.getY(k) }
-                    gestures?.rulerDrag(rulerFingers())
+                    gestures?.rulerDrag(rulerFingers(), visiblePage())
                     return true
                 }
                 if (penPointerId != NO_POINTER) {
@@ -1050,6 +1052,13 @@ class InkSurfaceView(
     }
 
     private fun rulerFingers(): List<Pair<Float, Float>> = fingers.values.map { pageX(it[0]) to pageY(it[1]) }
+
+    /** The part of the page on screen, in page pt. */
+    private fun visiblePage(): org.inkstead.app.ink.InkRect {
+        val x0 = pageX(0f)
+        val y0 = pageY(0f)
+        return org.inkstead.app.ink.InkRect(x0, y0, pageX(width.toFloat()) - x0, pageY(height.toFloat()) - y0)
+    }
 
     /** The pen (or the mouse) lands and draws; a finger resting still as it lands is the held finger (PEN-31). */
     private fun penLands(c: EditorController, e: MotionEvent, i: Int, type: Int, wasHeld: Boolean) {

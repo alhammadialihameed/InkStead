@@ -3,6 +3,7 @@
 package org.inkstead.app.canvas
 
 import org.inkstead.app.ink.Geometry
+import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.RulerPose
 import java.util.Locale
@@ -26,6 +27,9 @@ object RulerMath {
 
     /** Within this distance of an edge, a stroke follows it (4 mm). */
     val EDGE_REACH = PenDefaults.mm(4f)
+
+    /** At least this much of the tool stays on screen, across and along (ruler T7: 2 cm). */
+    val KEEP_VISIBLE = PenDefaults.mm(20f)
 
     class Tick(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val label: String?, val lx: Float, val ly: Float)
 
@@ -167,6 +171,100 @@ object RulerMath {
         }
         return sb.toString()
     }
+
+    /**
+     * The width and height of the part of [body] (x, y pairs) inside [view]: the box around the
+     * body cut to the view. Zero when nothing of it shows.
+     */
+    fun visibleSize(body: FloatArray, view: InkRect): Pair<Float, Float> {
+        val clipped = clip(body, view)
+        if (clipped.isEmpty()) return 0f to 0f
+        var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
+        for (i in clipped.indices step 2) {
+            minX = minOf(minX, clipped[i]); maxX = maxOf(maxX, clipped[i])
+            minY = minOf(minY, clipped[i + 1]); maxY = maxOf(maxY, clipped[i + 1])
+        }
+        return (maxX - minX) to (maxY - minY)
+    }
+
+    /** Whether enough of the tool shows in [view]: 2 cm each way, or all of it where it is smaller. */
+    fun showsEnough(pose: RulerPose, view: InkRect): Boolean {
+        if (view.width <= 0f || view.height <= 0f) return true
+        val body = outline(pose)
+        val (fw, fh) = visibleSize(body, InkRect(-1e7f, -1e7f, 2e7f, 2e7f))
+        val (w, h) = visibleSize(body, view)
+        return w + 0.5f >= minOf(KEEP_VISIBLE, fw) && h + 0.5f >= minOf(KEEP_VISIBLE, fh)
+    }
+
+    /**
+     * The move from [old] to [new], cut short where the tool would leave less than 2 cm on screen
+     * (ruler T7). A tool already mostly off screen (after a zoom) may move back freely.
+     */
+    fun limited(old: RulerPose, new: RulerPose, view: InkRect): RulerPose {
+        if (showsEnough(new, view) || !showsEnough(old, view)) return new
+        fun at(t: Float) = new.copy(x = old.x + (new.x - old.x) * t, y = old.y + (new.y - old.y) * t)
+        var lo = 0f
+        var hi = 1f
+        repeat(20) {
+            val mid = (lo + hi) / 2
+            if (showsEnough(at(mid), view)) lo = mid else hi = mid
+        }
+        return at(lo)
+    }
+
+    /**
+     * An angle typed by the person (ruler T5): "37.5", "37,5", "37.5°" or in Eastern Arabic digits,
+     * to 0.1°, in [0, 360). Null when it is not a number.
+     */
+    fun typedAngle(text: String): Float? {
+        val plain = buildString {
+            for (c in text.trim()) {
+                append(
+                    when (c) {
+                        in '٠'..'٩' -> '0' + (c - '٠')
+                        '٫', ',' -> '.'
+                        '°' -> ' '
+                        else -> c
+                    },
+                )
+            }
+        }.trim()
+        val value = plain.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+        val rounded = Math.round(value * 10) / 10.0
+        return normalize(rounded.toFloat())
+    }
+
+    /** [polygon] (x, y pairs) cut to [r] (Sutherland–Hodgman). */
+    private fun clip(polygon: FloatArray, r: InkRect): FloatArray {
+        var pts = (polygon.indices step 2).map { polygon[it] to polygon[it + 1] }
+        val edges: List<Pair<(Pair<Float, Float>) -> Boolean, (Pair<Float, Float>, Pair<Float, Float>) -> Pair<Float, Float>>> = listOf(
+            { p: Pair<Float, Float> -> p.first >= r.x } to { a, b -> atX(a, b, r.x) },
+            { p: Pair<Float, Float> -> p.first <= r.right } to { a, b -> atX(a, b, r.right) },
+            { p: Pair<Float, Float> -> p.second >= r.y } to { a, b -> atY(a, b, r.y) },
+            { p: Pair<Float, Float> -> p.second <= r.bottom } to { a, b -> atY(a, b, r.bottom) },
+        )
+        for ((inside, cross) in edges) {
+            if (pts.isEmpty()) break
+            val input = pts
+            val out = ArrayList<Pair<Float, Float>>()
+            var prev = input.last()
+            for (p in input) {
+                if (inside(p)) {
+                    if (!inside(prev)) out += cross(prev, p)
+                    out += p
+                } else if (inside(prev)) {
+                    out += cross(prev, p)
+                }
+                prev = p
+            }
+            pts = out
+        }
+        return pts.flatMap { listOf(it.first, it.second) }.toFloatArray()
+    }
+
+    private fun atX(a: Pair<Float, Float>, b: Pair<Float, Float>, x: Float) = x to a.second + (b.second - a.second) * (x - a.first) / (b.first - a.first)
+
+    private fun atY(a: Pair<Float, Float>, b: Pair<Float, Float>, y: Float) = a.first + (b.first - a.first) * (y - a.second) / (b.second - a.second) to y
 
     /** Rotates the pose around ([cx], [cy]) by [deltaDeg]. */
     fun rotate(pose: RulerPose, deltaDeg: Float, cx: Float, cy: Float): RulerPose {
