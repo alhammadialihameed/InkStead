@@ -122,6 +122,18 @@ final class ModifierChipView: UIView {
         label.text = behavior.title(eraser: eraser)
         accessibilityLabel = label.text
     }
+
+    /// Where the chip goes for a finger at `point` in `bounds`: centered
+    /// just above the fingertip (about 23 pt) with a small gap, moved inward
+    /// so it stays whole near the sides, and below the finger when the top
+    /// leaves no room (T2).
+    static func frame(fitting width: CGFloat, above point: CGPoint, in bounds: CGRect, topInset: CGFloat) -> CGRect {
+        let width = min(max(width, 60), bounds.width - 16)
+        var frame = CGRect(x: point.x - width / 2, y: point.y - 23 - 12 - 36, width: width, height: 36)
+        frame.origin.x = min(max(frame.minX, 8), bounds.width - width - 8)
+        if frame.minY < topInset + 4 { frame.origin.y = point.y + 23 + 12 }
+        return frame
+    }
 }
 
 extension InkCanvasView {
@@ -140,12 +152,7 @@ extension InkCanvasView {
         }()
         chip.show(behavior, eraser: eraser)
         let size = chip.systemLayoutSizeFitting(CGSize(width: 320, height: 36))
-        let width = min(max(size.width, 60), bounds.width - 16)
-        // Just above the fingertip (about 23 pt), with a small gap.
-        var frame = CGRect(x: point.x - width / 2, y: point.y - 23 - 12 - 36, width: width, height: 36)
-        frame.origin.x = min(max(frame.minX, 8), bounds.width - width - 8)
-        if frame.minY < safeAreaInsets.top + 4 { frame.origin.y = point.y + 23 + 12 }
-        chip.frame = frame
+        chip.frame = ModifierChipView.frame(fitting: size.width, above: point, in: bounds, topInset: safeAreaInsets.top)
         bringSubviewToFront(chip)
         if chip.alpha < 1 {
             InkMotion.animate(Tokens.Motion.crossfade) { chip.alpha = 1 }

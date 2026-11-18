@@ -224,6 +224,49 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(InkTools.snapStraight(from: .zero, to: CGPoint(x: 100, y: 3)).y, 0)
     }
 
+    /// Held finger T4: a finger landing mid-stroke straightens it from that
+    /// sample on; what was drawn before stays.
+    func testAFingerLandingMidStrokeSwitchesFromThatSample() {
+        let wavy = (0..<40).map { i in
+            InkSample(x: 100 + Float(i) * 3, y: 100 + sin(Float(i) * 0.4) * 4, pressure: 0.5, altitude: 1, azimuth: 0.5, tMs: UInt32(i * 8))
+        }
+        let out = InkTools.straightenFrom(wavy, from: 20)
+        XCTAssertEqual(Array(out[...20]), Array(wavy[...20]))
+        XCTAssertEqual(out.count, 22)
+        // Almost level: snapped flat at the height where the finger landed.
+        XCTAssertEqual(out.last?.y ?? 0, wavy[20].y, accuracy: 0.001)
+        XCTAssertEqual(out.last?.tMs, wavy.last?.tMs)
+        XCTAssertEqual(InkTools.straightenFrom(wavy, from: 39), wavy)
+        XCTAssertEqual(InkTools.straightenFrom(wavy, from: -1), wavy)
+    }
+
+    /// Held finger T2: the chip names what will happen (the eraser names its
+    /// other mode), and near the edge it moves inward to stay whole.
+    @MainActor
+    func testTheChipNamesTheBehaviorAndStaysWholeNearTheEdge() {
+        let chip = ModifierChipView()
+        chip.show(.straightLine, eraser: .precise)
+        XCTAssertEqual(chip.accessibilityLabel, CanvasL10n.tr("Straight line"))
+        chip.show(.otherEraser, eraser: .precise)
+        XCTAssertEqual(chip.accessibilityLabel, CanvasL10n.tr("Whole stroke"))
+        chip.show(.otherEraser, eraser: .wholeStroke)
+        XCTAssertEqual(chip.accessibilityLabel, CanvasL10n.tr("Precise"))
+        chip.show(.addToSelection, eraser: .precise)
+        XCTAssertEqual(chip.accessibilityLabel, CanvasL10n.tr("Add to selection"))
+
+        let bounds = CGRect(x: 0, y: 0, width: 820, height: 1100)
+        let middle = ModifierChipView.frame(fitting: 140, above: CGPoint(x: 400, y: 500), in: bounds, topInset: 24)
+        XCTAssertEqual(middle, CGRect(x: 330, y: 429, width: 140, height: 36))
+        let right = ModifierChipView.frame(fitting: 140, above: CGPoint(x: 815, y: 500), in: bounds, topInset: 24)
+        XCTAssertEqual(right.maxX, 812)
+        let left = ModifierChipView.frame(fitting: 140, above: CGPoint(x: 3, y: 500), in: bounds, topInset: 24)
+        XCTAssertEqual(left.minX, 8)
+        // No room above the finger: below it.
+        let top = ModifierChipView.frame(fitting: 140, above: CGPoint(x: 400, y: 40), in: bounds, topInset: 24)
+        XCTAssertGreaterThan(top.minY, 40)
+        XCTAssertTrue(bounds.contains(top))
+    }
+
     func testFlatRingsSplitAtNaN() {
         let rings = InkTools.rings([0, 0, 10, 0, 10, 10, .nan, .nan, 2, 2, 4, 2, 4, 4])
         XCTAssertEqual(rings.count, 2)
