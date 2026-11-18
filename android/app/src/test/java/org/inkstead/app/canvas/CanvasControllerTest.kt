@@ -416,6 +416,39 @@ class CanvasControllerTest {
         assertTrue(canvas.state.openTape.isEmpty())
     }
 
+    @Test
+    fun aDragWithTheTextToolMakesAFixedWidthBox() {
+        // Text T1: a drag makes a box as wide as the drag, from its left edge, open for typing;
+        // its height still grows with the text (h null).
+        val before = editor.scene.objects().map { it.id }.toSet()
+        gestures.scale = 1f
+        gestures.down(EditorTool.Text, 300f, 500f, 0)
+        for (k in 1..10) gestures.move(300f - k * 18f, 500f + k, k * 8L)
+        gestures.up(120f, 510f, 100)
+        val box = editor.scene.objects().single { it.id !in before }
+        assertEquals(ObjectKind.Text, box.kind)
+        assertEquals(120f, box.x, 0.5f)
+        assertEquals(500f, box.y, 0.5f)
+        assertEquals(180f, box.w, 0.5f)
+        assertTrue(box.json.contains("\"h\":null"))
+        assertEquals(box.id, canvas.state.editing?.objectId)
+        // The rule itself: a short drag makes nothing; a narrow one is 60 pt wide at least.
+        assertNull(CanvasGestures.textBoxDrag(100f, 100f, 120f, 110f))
+        assertEquals(100f to 60f, CanvasGestures.textBoxDrag(100f, 100f, 110f, 200f))
+        assertEquals(50f to 250f, CanvasGestures.textBoxDrag(300f, 100f, 50f, 100f))
+    }
+
+    @Test
+    fun aTapWithTheTextToolMakesABoxThatGrows() {
+        // Text T1: a tap makes a box 240 pt wide whose height grows with its text.
+        val before = editor.scene.objects().map { it.id }.toSet()
+        gestures.down(EditorTool.Text, 100f, 600f, 0)
+        gestures.up(100f, 600f, 60)
+        val box = editor.scene.objects().single { it.id !in before }
+        assertEquals(240f, box.w, 0.5f)
+        assertTrue(box.json.contains("\"h\":null"))
+    }
+
     /** A tape strip dragged from ([x0], [y]) to ([x1], [y]) with a wobble, as the pen draws it. */
     private fun dragTape(x0: Float, x1: Float, y: Float, t0: Long = 0) {
         gestures.down(EditorTool.Tape, x0, y, t0)

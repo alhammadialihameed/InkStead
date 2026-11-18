@@ -472,6 +472,13 @@ object CanvasPainter {
 
     private fun layoutFor(key: String, md: String, width: Float, size: Float, argb: Int, center: Boolean, bold: Boolean = false, font: String? = null): StaticLayout {
         synchronized(layouts) { layouts[key]?.let { return it } }
+        val layout = textLayout(md, width, size, argb, center, bold, font)
+        synchronized(layouts) { layouts[key] = layout }
+        return layout
+    }
+
+    /** The layout of a text box's Markdown, [width] pt wide; each paragraph takes its own direction (Text T6). */
+    internal fun textLayout(md: String, width: Float, size: Float, argb: Int, center: Boolean = false, bold: Boolean = false, font: String? = null): StaticLayout {
         val r = MdLite.render(md)
         val sb = SpannableStringBuilder(r.text)
         for (run in r.runs) {
@@ -501,7 +508,6 @@ object CanvasPainter {
             .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
             .setIncludePad(false)
             .build()
-        synchronized(layouts) { layouts[key] = layout }
         return layout
     }
 
