@@ -35,7 +35,7 @@ data class CanvasPrefs(
     val snapObjects: Boolean = true,
     val snapRotate: Boolean = true,
     // Ruler (PEN-21)
-    val rulerUnit: String = "cm",
+    val rulerUnit: String = defaultRulerUnit(),
     val rulerScale: Float = 1f,
     val easternDigits: Boolean = false,
     // Tape (PEN-22)
@@ -229,3 +229,7 @@ data class CanvasPrefs(
         }
     }
 }
+
+/** Inches where the country measures in inches (the US), centimetres elsewhere, as on iPad (PEN-21). */
+fun defaultRulerUnit(country: String = java.util.Locale.getDefault().country): String =
+    if (country == "US") "in" else "cm"

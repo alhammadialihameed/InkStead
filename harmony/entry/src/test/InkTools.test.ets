@@ -5,7 +5,7 @@ import { FingerModifierTracker, InkNotebook, InkPoint, LiveMathLine, LiveMathPag
 import { CanvasInput, InkHost } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { PageChangeM4, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
-import { ToolSettings } from '../main/ets/canvas/ToolSettings';
+import { inchesByDefault, ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { shapeDragRect } from '../main/ets/canvas/ShapeCatalog';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
@@ -122,6 +122,13 @@ export default function inkToolsTest() {
       expect(Math.abs(tail[4].x - 10) < 0.01).assertTrue();
       expect(tail.map((p: InkPoint) => p.tMs).join(',')).assertEqual('120,140,160,180,200');
       expect(straightTail(start, last, 0).length).assertEqual(1);
+    });
+
+    it('theRulerMeasuresInInchesInTheUs', 0, () => {
+      // Ruler T6: inches for en-US, centimetres elsewhere.
+      expect(inchesByDefault('US')).assertTrue();
+      expect(inchesByDefault('NL')).assertFalse();
+      expect(inchesByDefault('CN')).assertFalse();
     });
 
     it('aHeldFingerKeepsShapeProportionsOrGrowsFromTheCenter', 0, () => {
