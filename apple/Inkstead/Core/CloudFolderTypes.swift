@@ -16,6 +16,19 @@ struct CloudFolderInfo: Equatable {
     static let empty = CloudFolderInfo()
 }
 
+/// A device that writes to the library's cloud folder (#176), as the core
+/// reads it from the device's own folder in `.inkstead/crdt/`.
+struct CloudFolderDevice: Identifiable, Equatable {
+    var id: String
+    /// Empty until that device wrote its name.
+    var name: String
+    /// "ipados", "ios", "android" or "harmonyos"; empty when unknown.
+    var platform: String
+    /// When it last wrote to the library, Unix ms; 0 when never.
+    var lastWriteMs: Int64
+    var isThisDevice: Bool
+}
+
 /// A library opened in cloud folder mode. Both the core adapter and the stub
 /// have it; reach it through `LibraryBackend.cloudFolder`. Every method may
 /// be called from a background thread.
@@ -24,6 +37,13 @@ protocol CloudFolderBackend: AnyObject {
     /// Reads other devices' changes and the folder. Call it inside a
     /// coordinated read of the folder.
     func rescan() throws -> CloudFolderInfo
+    /// The devices that write to the folder: this device first, then the
+    /// one that wrote last (#176).
+    func cloudDevices() throws -> [CloudFolderDevice]
+    /// Tells the other devices this device's name and platform. Call it
+    /// when the library opens and when the name changes; an unchanged name
+    /// isn't written again.
+    func setDeviceInfo(name: String, platform: String) throws
 }
 
 extension LibraryBackend {

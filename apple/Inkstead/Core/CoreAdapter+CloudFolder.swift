@@ -14,11 +14,26 @@ extension CloudFolderInfo {
     }
 }
 
+extension CloudFolderDevice {
+    init(_ device: CloudDevice) {
+        self.init(id: device.id, name: device.name, platform: device.platform,
+                  lastWriteMs: device.lastWriteMs, isThisDevice: device.thisDevice)
+    }
+}
+
 extension CoreLibraryBackend: CloudFolderBackend {
     var isCloudFolder: Bool { library.isCloudFolder() }
 
     func rescan() throws -> CloudFolderInfo {
         try CloudFolderInfo(library.rescan())
+    }
+
+    func cloudDevices() throws -> [CloudFolderDevice] {
+        try library.cloudFolderDevices().map(CloudFolderDevice.init)
+    }
+
+    func setDeviceInfo(name: String, platform: String) throws {
+        try library.setCloudDeviceInfo(name: name, platform: platform)
     }
 }
 

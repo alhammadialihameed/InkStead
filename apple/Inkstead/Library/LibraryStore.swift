@@ -149,6 +149,9 @@ final class LibraryStore {
     /// For a library in a picked folder (M8): what the last scan found; nil
     /// for the library on this iPad.
     var cloudFolderInfo: CloudFolderInfo?
+    /// Counts the scans of the picked folder, so Sync and devices reads its
+    /// device list again after each one (#176).
+    var cloudFolderScans = 0
     /// The picked folder could not be reached; the library on this iPad is open.
     var folderUnreachable = false
     @ObservationIgnored var folderWatcher: CloudFolderWatcher?

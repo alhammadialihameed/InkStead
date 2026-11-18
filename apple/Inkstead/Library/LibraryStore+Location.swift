@@ -15,10 +15,12 @@ extension LibraryStore {
             let watcher = CloudFolderWatcher(root: Self.libraryURL, backend: folder) { [weak self] info in
                 guard let self else { return }
                 self.cloudFolderInfo = info
+                self.cloudFolderScans += 1
                 self.scheduleTreeRefresh()
             }
             folderWatcher = watcher
             watcher.start()
+            announceCloudDevice(folder)
         } else {
             cloudFolderInfo = nil
         }
@@ -30,6 +32,17 @@ extension LibraryStore {
         folderWatcher = nil
         iCloudDownloader?.stop()
         iCloudDownloader = nil
+    }
+
+    /// Writes this device's name and platform into the folder, so the other
+    /// devices list it by name (#176). The core leaves an unchanged file be.
+    func announceCloudDevice(_ folder: CloudFolderBackend) {
+        let name = SyncIdentity.deviceName
+        let platform = SyncIdentity.platform
+        let box = UncheckedSendable(folder)
+        Task.detached(priority: .utility) {
+            try? box.value.setDeviceInfo(name: name, platform: platform)
+        }
     }
 
     /// "Check now": rescans at once.
