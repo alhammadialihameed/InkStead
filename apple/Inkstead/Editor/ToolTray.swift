@@ -117,7 +117,7 @@ struct ToolTray: View {
                 }
             } else {
                 ToolButton(
-                    icon: item.icon, label: item.title, id: item.accessibilityID,
+                    icon: item.icon, label: item.title, id: item.accessibilityID, value: model.toolValue(item),
                     isSelected: model.tool == item.editorTool, vertical: vertical,
                     dot: item.editorTool?.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) }
                 ) {
@@ -458,6 +458,7 @@ struct PhoneToolBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
+        .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
         .largeToolbarLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
         .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -535,6 +536,8 @@ private struct ToolButton: View {
     let icon: InkIcon
     let label: String
     let id: String
+    /// What the tool is set to, read after its name (the eraser's mode).
+    var value: String?
     let isSelected: Bool
     var vertical = false
     let dot: Color?
@@ -571,6 +574,7 @@ private struct ToolButton: View {
         .buttonStyle(.plain)
         .padding(.bottom, -Tokens.Spacing.s2)
         .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value ?? ""))
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -601,6 +605,7 @@ private struct ToolButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value ?? ""))
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
