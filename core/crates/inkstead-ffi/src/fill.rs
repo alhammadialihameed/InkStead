@@ -456,6 +456,14 @@ mod tests {
             1
         );
         assert_eq!(pencil_grain_seed("s-test".into()), 0xf529_8b5d);
+        // #336: a line at 20° (as StraightLineFingerTest writes it) snaps to 15°.
+        let slope = 20f32.to_radians().tan();
+        let last = p(500.0, 500.0 * slope + 6.0 * (39f32).sin(), 248);
+        let line = straight_line_tail(p(0.0, 0.0, 0), last, 2.0);
+        let end = line.last().unwrap();
+        let deg = f64::from(end.y).atan2(f64::from(end.x)).to_degrees();
+        assert!((deg - 15.0).abs() < 0.05, "{deg}°");
+        assert!(line.len() > 200);
     }
 
     #[test]

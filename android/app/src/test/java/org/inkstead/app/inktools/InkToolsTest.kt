@@ -20,6 +20,20 @@ class InkToolsTest {
     }
 
     @Test
+    fun aTwentyDegreeLineSnapsToFifteen() {
+        // #336: the line StraightLineFingerTest writes (20°, a wobble), with the finger held from the first sample.
+        val slope = Math.tan(Math.toRadians(20.0)).toFloat()
+        val start = org.inkstead.app.ink.InkPoint(100f, 200f, 0.6f, -1f, Float.NaN, 0)
+        val last = org.inkstead.app.ink.InkPoint(600f, 200f + 500f * slope + 6f * Math.sin(39.0).toFloat(), 0.6f, -1f, Float.NaN, 240)
+        for (tail in listOf(straightTailOf(start, last, 2f), StubInkTools().straightTail(start, last, 2f))) {
+            val end = tail.last()
+            val deg = Math.toDegrees(Math.atan2((end.y - start.y).toDouble(), (end.x - start.x).toDouble()))
+            assertEquals(15.0, deg, 0.05)
+            assertTrue(tail.size > 200)
+        }
+    }
+
+    @Test
     fun straightTailFollowsTheCoreRule() {
         // The core's straight_line_tail: snapped to 15° steps, a sample every step pt (at least two),
         // pressure from the last sample unless it has none, times rising to the pen's.

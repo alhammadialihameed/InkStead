@@ -112,6 +112,18 @@ export default function inkToolsTest() {
       expect((host.strokes[0] as StrokeViewM4).id.length).assertLarger(0);
     });
 
+    it('aTwentyDegreeLineSnapsToFifteen', 0, () => {
+      // #336: the line the Android emulator test writes (20 degrees, a wobble), the finger held from the start.
+      const slope = Math.tan(20 * Math.PI / 180);
+      const start: InkPoint = { x: 100, y: 200, pressure: 0.6, altitude: -1, azimuth: NaN, tMs: 0 };
+      const last: InkPoint = { x: 600, y: 200 + 500 * slope + 6 * Math.sin(39), pressure: 0.6, altitude: -1, azimuth: NaN, tMs: 240 };
+      const tail = straightTail(start, last, 2);
+      const end = tail[tail.length - 1];
+      const deg = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+      expect(Math.abs(deg - 15) < 0.05).assertTrue();
+      expect(tail.length > 200).assertTrue();
+    });
+
     it('theStraightTailFollowsTheCoreRule', 0, () => {
       // The core's straightLineTail: snapped to 15 degree steps, a sample every step pt (at least two),
       // pressure from the last sample unless it has none, times rising to the pen's.
