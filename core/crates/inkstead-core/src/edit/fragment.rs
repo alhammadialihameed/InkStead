@@ -286,4 +286,43 @@ mod tests {
         assert_eq!(ed.strokes().len(), 2);
         assert!(ed.paste("{not json", 0.0, 0.0).is_err());
     }
+
+    #[test]
+    fn paste_into_another_notebook_keeps_pen_pressure_and_time() {
+        // Lasso T6 (PEN-13): copy and paste between two notebooks keeps
+        // the pen, the pressure and the time of every point.
+        use crate::ink::{Color, InkPoint, StrokeStyle, Tool};
+        let (_from_dir, mut from) = editor();
+        let (_to_dir, mut to) = editor();
+        let style = StrokeStyle::for_pen(Tool::Fountain, Color::rgba(20, 60, 200, 255), 2.5);
+        let points: Vec<InkPoint> = (0..=40)
+            .map(|i| {
+                InkPoint::new(10.0 + f64::from(i), 10.0, i as u32 * 7)
+                    .with_pressure(0.2 + f64::from(i % 7) / 10.0)
+            })
+            .collect();
+        let a = from.add_stroke(style, points).unwrap();
+        let original = from.stroke(&a.id).unwrap();
+        let fragment = from.copy(&Selection {
+            strokes: vec![a.id.clone()],
+            ..Selection::default()
+        });
+        let change = to.paste(&fragment, 200.0, 300.0).unwrap();
+        assert_eq!(change.added.len(), 1);
+        let pasted = to.stroke(&change.added[0].id).unwrap();
+        assert_ne!(pasted.id, original.id);
+        assert_eq!(pasted.style, original.style);
+        assert_eq!(pasted.created, original.created);
+        assert_eq!(pasted.author, original.author);
+        assert_eq!(pasted.points.len(), original.points.len());
+        for (p, q) in pasted.points.iter().zip(&original.points) {
+            assert_eq!(
+                (p.pressure, p.t, p.altitude, p.azimuth),
+                (q.pressure, q.t, q.altitude, q.azimuth)
+            );
+        }
+        // Where it lands: at the spot pointed at.
+        assert!(change.added[0].bbox[0] >= 199.0 && change.added[0].bbox[1] >= 299.0);
+        assert_eq!(pasted.layer, *to.active_layer());
+    }
 }
