@@ -2271,8 +2271,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The samples with a straight line from `straightFrom` to the pen,
     /// snapped to 15° steps (the core's rule, one sample at the end).
     private func straightened(_ points: [InkSample]) -> [InkSample] {
-        guard let k = straightFrom, k < points.count - 1, let last = points.last else { return points }
-        return Array(points[...k]) + InkTools.straightTail(from: points[k], to: last)
+        guard let k = straightFrom else { return points }
+        return InkTools.straightenFrom(points, from: k)
     }
 
     /// The lasso's result, added to or taken from the selection it started

@@ -242,6 +242,17 @@ fun straightTailOf(start: InkPoint, last: InkPoint, step: Float): List<InkPoint>
     }
 }
 
+/**
+ * A stroke once a held finger turned on the straight line at sample [from]; the finger may land
+ * mid-stroke (PEN-31 T4). The samples up to [from] stay as drawn, then [tail] runs from there to the
+ * last sample: the core's `straighten_from`, with the core's `straight_tail`. With [from] before the
+ * first or at the last sample nothing changes.
+ */
+fun straightenFrom(points: List<InkPoint>, from: Int, tail: (InkPoint, InkPoint) -> List<InkPoint>): List<InkPoint> {
+    if (from < 0 || from >= points.size - 1) return points
+    return points.subList(0, from + 1) + tail(points[from], points.last())
+}
+
 /** Without the core: settings kept in memory, straight lines and the eraser/lasso modifiers, no fill or live math. */
 class StubInkTools : InkToolsApi {
     private var modifiers = FingerModifiers()

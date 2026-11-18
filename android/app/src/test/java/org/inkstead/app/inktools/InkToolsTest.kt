@@ -90,4 +90,21 @@ class InkToolsTest {
         assertFalse(liveMathNeedsReader(LiveMathMode.Off, canRead = false))
         assertFalse(liveMathNeedsReader(LiveMathMode.Page, canRead = true))
     }
+
+    /** T4: a finger landing mid-stroke straightens it from that sample on; what was drawn before stays. */
+    @Test
+    fun aFingerLandingMidStrokeSwitchesFromThatSample() {
+        val wavy = (0 until 40).map { i ->
+            org.inkstead.app.ink.InkPoint(100f + i * 3f, 100f + kotlin.math.sin(i * 0.4f) * 4f, 0.5f, 1f, 0.5f, i * 8)
+        }
+        val out = straightenFrom(wavy, 20) { start, last -> straightTailOf(start, last, 0f) }
+        assertEquals(wavy.subList(0, 21), out.subList(0, 21))
+        assertEquals(22, out.size)
+        // Almost level: snapped flat at the height where the finger landed.
+        assertEquals(wavy[20].y, out.last().y, 0.001f)
+        assertEquals(wavy.last().tMs, out.last().tMs)
+        // At or past the last sample, and before the first, nothing changes.
+        assertEquals(wavy, straightenFrom(wavy, 39) { _, _ -> error("no tail") })
+        assertEquals(wavy, straightenFrom(wavy, -1) { _, _ -> error("no tail") })
+    }
 }

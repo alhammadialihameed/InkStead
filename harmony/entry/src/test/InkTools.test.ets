@@ -21,6 +21,7 @@ import {
   NOTHING,
   snapStraight,
   STRAIGHT_LINE,
+  straightenFrom,
   straightTail,
   withFingerValue
 } from '../main/ets/editor/InkTools';
@@ -110,6 +111,21 @@ export default function inkToolsTest() {
       input.up(1030);
       expect(host.strokes.length).assertEqual(1);
       expect((host.strokes[0] as StrokeViewM4).id.length).assertLarger(0);
+    });
+
+    it('aFingerLandingMidStrokeSwitchesFromThatSample', 0, () => {
+      // Held finger T4: a wavy line, the finger landing at sample 20; what was drawn before stays.
+      const wavy: InkPoint[] = [];
+      for (let i = 0; i < 40; i++) {
+        wavy.push({ x: 100 + i * 3, y: 100 + Math.sin(i * 0.4) * 4, pressure: 0.5, altitude: 1, azimuth: 0.5, tMs: i * 8 });
+      }
+      const out = straightenFrom(wavy, 20, 0);
+      expect(out.length).assertEqual(22);
+      expect(out.slice(0, 21).every((p: InkPoint, i: number) => p.x === wavy[i].x && p.y === wavy[i].y)).assertTrue();
+      expect(Math.abs(out[21].y - wavy[20].y) < 0.001).assertTrue();
+      expect(out[21].tMs).assertEqual(wavy[39].tMs);
+      expect(straightenFrom(wavy, 39, 0).length).assertEqual(40);
+      expect(straightenFrom(wavy, -1, 0).length).assertEqual(40);
     });
 
     it('aTwentyDegreeLineSnapsToFifteen', 0, () => {

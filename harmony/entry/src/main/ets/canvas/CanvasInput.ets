@@ -8,7 +8,7 @@ import {
   OTHER_ERASER,
   REMOVE_FROM_SELECTION,
   STRAIGHT_LINE,
-  straightTail
+  straightenFrom
 } from '../editor/InkTools';
 import { adjustShape, panelShape, recognizeShape, rulerOutline, rulerStroke } from './CanvasBridge';
 import {
@@ -404,11 +404,7 @@ export class CanvasInput {
 
   /** The stroke's points with its straight part from the core, a sample every 2 pt. */
   private straightened(pts: InkPoint[]): InkPoint[] {
-    const from = this.straightFrom;
-    if (from < 0 || pts.length < 2 || from >= pts.length - 1) {
-      return pts;
-    }
-    return pts.slice(0, from + 1).concat(straightTail(pts[from], pts[pts.length - 1], 2));
+    return straightenFrom(pts, this.straightFrom, 2);
   }
 
   move(p: InkPoint, nowMs: number): void {

@@ -919,7 +919,7 @@ fun NotebookEditorScreen(
                                     }
                                     presence = penPresence
                                     // M10: the chip next to a held finger, and taps on live math answers.
-                                    onModifierChip = { b, x, y -> fingerChip = b?.let { FingerChip(it, x, y) } }
+                                    onModifierChip = { b, x, y -> fingerChip = b?.let { FingerChip(it, x, y, controller.state.eraserMode) } }
                                     val fingerTap = onTap
                                     onTap = { x, y -> liveMathTap(liveUi, x, y) || fingerTap?.invoke(x, y) == true }
                                     val penTap = onPenTap

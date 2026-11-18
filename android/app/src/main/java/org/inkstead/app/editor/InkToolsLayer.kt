@@ -71,6 +71,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkFadeIn
 import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.StrokeInput
@@ -84,23 +85,43 @@ import kotlin.math.roundToInt
 // M10 on the notebook page: the chip next to a held finger (PEN-31, flow 12 chip A1) and live math
 // (AUD-21, flow 12: page A1, card A1, errors A1, page-menu switch A2).
 
-/** The behavior a held finger gives, and where the finger is (view px). */
-data class FingerChip(val behavior: String, val x: Float, val y: Float)
+/**
+ * The behavior a held finger gives, and where the finger is (view px). [eraser] is the eraser's mode
+ * now, so the chip names the other one.
+ */
+data class FingerChip(val behavior: String, val x: Float, val y: Float, val eraser: EraserMode = EraserMode.Precise)
 
-/** The chip's label for a behavior. */
+/** A behavior's name, as in the settings. */
 @Composable
-fun behaviorLabel(behavior: String): String = stringResource(
-    when (behavior) {
-        FingerModifiers.FILL -> R.string.finger_fill
-        FingerModifiers.STRAIGHT_LINE -> R.string.finger_straight_line
-        FingerModifiers.OTHER_ERASER -> R.string.finger_other_eraser
-        FingerModifiers.ADD_TO_SELECTION -> R.string.finger_add_selection
-        FingerModifiers.REMOVE_FROM_SELECTION -> R.string.finger_remove_selection
-        FingerModifiers.KEEP_PROPORTIONS -> R.string.finger_keep_proportions
-        FingerModifiers.FROM_CENTER -> R.string.finger_from_center
-        else -> R.string.finger_nothing
-    },
-)
+fun behaviorLabel(behavior: String): String = stringResource(behaviorLabelRes(behavior))
+
+internal fun behaviorLabelRes(behavior: String): Int = when (behavior) {
+    FingerModifiers.FILL -> R.string.finger_fill
+    FingerModifiers.STRAIGHT_LINE -> R.string.finger_straight_line
+    FingerModifiers.OTHER_ERASER -> R.string.finger_other_eraser
+    FingerModifiers.ADD_TO_SELECTION -> R.string.finger_add_selection
+    FingerModifiers.REMOVE_FROM_SELECTION -> R.string.finger_remove_selection
+    FingerModifiers.KEEP_PROPORTIONS -> R.string.finger_keep_proportions
+    FingerModifiers.FROM_CENTER -> R.string.finger_from_center
+    else -> R.string.finger_nothing
+}
+
+/** The chip says what will happen (T2): the eraser's other mode by name, "Whole stroke" or "Precise". */
+internal fun chipLabelRes(behavior: String, eraser: EraserMode): Int = when {
+    behavior != FingerModifiers.OTHER_ERASER -> behaviorLabelRes(behavior)
+    eraser == EraserMode.Precise -> R.string.eraser_whole
+    else -> R.string.eraser_precise
+}
+
+/**
+ * Where the chip goes (view px): centered just above the finger, moved inward so it stays whole
+ * near the side edges, and below the finger when there is no room above it.
+ */
+internal fun chipOffset(fingerX: Float, fingerY: Float, width: Float, chipWidth: Float, above: Float, below: Float, margin: Float): Pair<Float, Float> {
+    val x = (fingerX - chipWidth / 2).coerceIn(margin, (width - chipWidth - margin).coerceAtLeast(margin))
+    val y = if (fingerY - above >= margin) fingerY - above else fingerY + below
+    return x to y
+}
 
 private fun behaviorIcon(behavior: String): Int = when (behavior) {
     FingerModifiers.FILL -> R.drawable.ic_highlighter_fill
@@ -124,11 +145,9 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
         val density = LocalDensity.current
         val shown = last ?: return@BoxWithConstraints
         val widthPx = with(density) { maxWidth.toPx() }
-        val chipW = with(density) { 180.dp.toPx() }
-        val above = with(density) { 64.dp.toPx() }
-        val margin = with(density) { 8.dp.toPx() }
-        val x = (shown.x - chipW / 2).coerceIn(margin, (widthPx - chipW - margin).coerceAtLeast(margin))
-        val y = (shown.y - above).coerceAtLeast(margin)
+        val (x, y) = with(density) {
+            chipOffset(shown.x, shown.y, widthPx, 180.dp.toPx(), above = 64.dp.toPx(), below = 36.dp.toPx(), margin = 8.dp.toPx())
+        }
         AnimatedVisibility(
             visible = chip != null,
             enter = inkFadeIn(Motion.crossfade),
@@ -149,7 +168,7 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Icon(painterResource(behaviorIcon(shown.behavior)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
-                        Text(behaviorLabel(shown.behavior), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
+                        Text(stringResource(chipLabelRes(shown.behavior, shown.eraser)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
                     }
                 }
             }
