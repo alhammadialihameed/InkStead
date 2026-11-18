@@ -672,6 +672,37 @@ mod tests {
     }
 
     #[test]
+    fn a_cancelled_touch_ends_like_a_lift() {
+        // Pen T4: the system takes a touch away (Android ACTION_CANCEL or
+        // FLAG_CANCELED, UIKit's touchesCancelled). The cancel still says
+        // what the touch was, so the app drops that wet stroke rather than
+        // keeping it, and the page is free again as after a lift.
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 100.0, 100.0, None, 0.0),
+                (1, PEN, Move, 140.0, 100.0, None, 16.0),
+                (2, FINGER, Down, 400.0, 600.0, Some(12.0), 20.0),
+                (1, PEN, Phase::Cancel, 140.0, 100.0, None, 30.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H};
+        assert_eq!(meanings, [D, D, H, D]);
+        assert!(model.held_finger().is_some(), "the finger still rests");
+        let finger = play(
+            &mut model,
+            &[(2, FINGER, Phase::Cancel, 400.0, 600.0, Some(12.0), 40.0)],
+        );
+        assert_eq!(finger, [H]);
+        assert_eq!(model.held_finger(), None);
+        assert!(!model.scroll_blocked(40.0 + PEN_GUARD_MS + 1.0));
+        // The next pen touch is a stroke of its own.
+        let next = play(&mut model, &[(3, PEN, Down, 100.0, 140.0, None, 400.0)]);
+        assert_eq!(next, [D]);
+    }
+
+    #[test]
     fn a_finger_just_after_the_pen_lifts_is_a_palm() {
         let mut model = TouchModel::new();
         let meanings = play(
