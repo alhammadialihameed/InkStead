@@ -34,6 +34,7 @@ import org.inkstead.app.canvas.CancelledPointer
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.canvas.CanvasGestures
 import org.inkstead.app.canvas.HoverPreview
+import org.inkstead.app.canvas.SelectionDrag
 import org.inkstead.app.canvas.Overlay
 import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.Affine
@@ -1517,17 +1518,15 @@ class InkSurfaceView(
                 renderWet(WetFrame(transform, colors = colors, density = density, overlay = o))
             }
             Mode.ScaleSelection -> {
-                val d = hypot(pageX(e.getX(i)) - scaleAnchorX, pageY(e.getY(i)) - scaleAnchorY)
                 // Corner handles keep proportions (PEN-13).
-                val k = (d / scaleStartDist).coerceIn(0.05f, 20f)
-                dragMatrix = Affine.scale(k, k, scaleAnchorX, scaleAnchorY)
+                dragMatrix = SelectionDrag.cornerScale(scaleAnchorX, scaleAnchorY, scaleStartDist, pageX(e.getX(i)), pageY(e.getY(i)))
                 rebuildDry(force = true)
             }
             Mode.RotateSelection -> {
                 val raw = atan2(pageY(e.getY(i)) - scaleAnchorY, pageX(e.getX(i)) - scaleAnchorX) - rotateStartAngle
                 // Snaps every 15° with a tick unless snapping is off; a second finger rotates freely (PEN-13).
                 val free = e.pointerCount > 1 || canvasController?.state?.prefs?.snapRotate == false
-                val angle = if (free) raw else (Math.round(raw / ROTATE_SNAP_RAD) * ROTATE_SNAP_RAD).toFloat()
+                val angle = SelectionDrag.rotation(raw, free)
                 if (!free && angle != rotateSnapped) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 rotateSnapped = angle
                 dragMatrix = Affine.rotate(angle, scaleAnchorX, scaleAnchorY)
@@ -1631,7 +1630,14 @@ class InkSurfaceView(
                 Mode.MoveSelection, Mode.ScaleSelection, Mode.RotateSelection -> {
                     val m = dragMatrix
                     dragMatrix = Affine.Identity
-                    if (!m.isIdentity) c.transformSelection(m) else rebuildDry(force = true)
+                    // Dragged past the page's edge onto the next or previous page: one undo (PEN-13).
+                    val drop = if (mode == Mode.MoveSelection && !m.isIdentity) dropTarget(c, m) else null
+                    val cc = canvasController
+                    when {
+                        drop != null && cc != null -> cc.moveToPage(drop.first, drop.second)
+                        !m.isIdentity -> c.transformSelection(m)
+                        else -> rebuildDry(force = true)
+                    }
                 }
                 Mode.None, Mode.Canvas -> Unit
             }
@@ -1764,8 +1770,15 @@ class InkSurfaceView(
             }
             Mode.Lasso -> {
                 val loop = Path()
-                loop.moveTo(pts[0].x, pts[0].y)
-                for (k in 1 until pts.size) loop.lineTo(pts[k].x, pts[k].y)
+                if (c.lassoRect) {
+                    // The rectangle lasso: from where the pen went down to where it is (PEN-13).
+                    val a = pts[0]
+                    val b = pts.last()
+                    loop.addRect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y), Path.Direction.CW)
+                } else {
+                    loop.moveTo(pts[0].x, pts[0].y)
+                    for (k in 1 until pts.size) loop.lineTo(pts[k].x, pts[k].y)
+                }
                 renderWet(WetFrame(transform, lassoLoop = loop, colors = colors, density = density))
             }
             else -> Unit
@@ -1962,6 +1975,15 @@ class InkSurfaceView(
             return false
         }
         return true
+    }
+
+    /** The page a selection dragged by [m] lands on in the page flow, and its move there (lasso T4). */
+    private fun dropTarget(c: EditorController, m: Affine): Pair<String, Affine>? {
+        val f = flow ?: return null
+        val bounds = c.state.selection?.bounds ?: return null
+        val live = flowPages.indexOfFirst { it.id == c.state.currentPage.id }
+        val (k, moved) = SelectionDrag.dropPage(bounds, m, live, f.slots) ?: return null
+        return flowPages.getOrNull(k)?.id?.let { it to moved }
     }
 
     /** The pen (or a finger that draws) lands on a page around the live one: it becomes live first (#198). */
@@ -2419,7 +2441,6 @@ class InkSurfaceView(
         private const val SWIPE_TIMEOUT_MS = 600L
         private const val SWIPE_MIN_DP = 80f
         private const val HANDLE_TOUCH_DP = 22f
-        private const val ROTATE_SNAP_RAD = Math.PI / 12
         private const val EDGE_EXCLUSION_DP = 24f
 
         /** The tallest band of an edge Android keeps from its back gesture (P7). */

@@ -434,6 +434,58 @@ class CanvasControllerTest {
         assertEquals(true, org.inkstead.app.ink.Json.obj(editor.scene.objectOf(img.id)!!.json)["flipH"])
     }
 
+    /** Lasso T8: a loop leaves a locked object out; the count tag says so, or a notice when nothing else was taken. */
+    @Test
+    fun aLoopAroundALockedObjectLeavesItOutAndSaysSo() {
+        val box = editor.scene.objects().single()
+        assertTrue(editor.select(org.inkstead.app.ink.CanvasSelection(emptyList(), listOf(box.id))))
+        canvas.setLocked(true)
+        val b = box.bounds
+        val around = floatArrayOf(b.x - 20f, b.y - 20f, b.right + 20f, b.y - 20f, b.right + 20f, b.bottom + 20f, b.x - 20f, b.bottom + 20f)
+        assertFalse("the locked text box was selected", editor.lasso(around))
+        assertEquals(CanvasNotice.LockedLeftOut, canvas.state.notice)
+        assertEquals(1, canvas.state.noticeCount)
+
+        editor.commitStroke(line(b.bottom + 10f, b.x, b.right))
+        val wider = floatArrayOf(b.x - 20f, b.y - 20f, b.right + 20f, b.y - 20f, b.right + 20f, b.bottom + 40f, b.x - 20f, b.bottom + 40f)
+        assertTrue(editor.lasso(wider))
+        val sel = editor.state.selection!!
+        assertEquals(1, sel.ids.size)
+        assertTrue(box.id !in sel.objects)
+        assertEquals("the count tag does not say one was left out", 1, sel.lockedSkipped)
+    }
+
+    /** Lasso T9: with the rectangle on, a drag from corner to corner selects what is inside the box. */
+    @Test
+    fun theRectangleLassoSelectsWhatIsInsideIt() {
+        editor.commitStroke(line(400f))
+        editor.commitStroke(line(500f))
+        val inside = editor.scene.strokes().first { it.bbox.y > 390f && it.bbox.y < 410f }.id
+        canvas.setPrefs(canvas.state.prefs.copy(lassoRect = true))
+        // A straight drag from corner to corner: freeform it would enclose nothing.
+        val drag = (0..10).flatMap { listOf(80f + 24f * it, 380f + 4f * it) }.toFloatArray()
+        assertTrue(editor.lasso(drag))
+        assertEquals(listOf(inside), editor.state.selection!!.ids)
+        canvas.setPrefs(canvas.state.prefs.copy(lassoRect = false))
+        editor.clearSelection()
+        assertFalse(editor.lasso(drag))
+    }
+
+    /** Lasso T4: a selection dropped on the next page leaves this one, in one step. */
+    @Test
+    fun aSelectionDroppedOnTheNextPageMovesThere() {
+        editor.addPage("lined", org.inkstead.app.ink.AddPosition.AfterCurrent)
+        val second = editor.state.currentPage.id
+        editor.goToPage(0)
+        editor.commitStroke(line(700f))
+        val stroke = editor.scene.strokes().last().id
+        assertTrue(editor.select(org.inkstead.app.ink.CanvasSelection(listOf(stroke), emptyList())))
+        canvas.moveToPage(second, org.inkstead.app.ink.Affine.translate(0f, -658f))
+        assertTrue("the stroke stayed on its page", editor.scene.strokes().none { it.id == stroke })
+        assertNull(editor.state.selection)
+        assertEquals(CanvasNotice.MovedToPage, canvas.state.notice)
+    }
+
     @Test
     fun aLassoTapOrLongPressSelectsTheObjectUnderIt() {
         val img = canvas.addImage(ByteArray(8), "png", InkRect(400f, 400f, 100f, 100f))!!

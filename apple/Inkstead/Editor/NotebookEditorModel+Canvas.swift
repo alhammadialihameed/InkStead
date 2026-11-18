@@ -537,11 +537,12 @@ extension NotebookEditorModel {
         toast = EditorToast(message: CanvasL10n.format("Moved to %@", layers.first { $0.id == id }?.name ?? ""))
     }
 
-    /// Moves the selection to another page in one undo step (PEN-13).
-    func moveSelection(toPage target: String) {
-        guard let notebookCanvas, let from = currentPage?.id, !canvasSelection.isEmpty else { return }
+    /// Moves the selection to another page in one undo step (PEN-13), moved by `transform` in
+    /// that page's points: none from "Move to page", the drag's when it went past the page's edge.
+    func moveSelection(toPage target: String, by transform: CGAffineTransform = .identity) {
+        guard let notebookCanvas, let from = currentPage?.id, from != target, !canvasSelection.isEmpty else { return }
         do {
-            try notebookCanvas.moveItems(from: from, selection: canvasSelection, to: target, by: .identity)
+            try notebookCanvas.moveItems(from: from, selection: canvasSelection, to: target, by: transform)
             clearSelection()
             reloadCurrentPageContent()
             thumbnails.invalidate(target)
@@ -1466,6 +1467,11 @@ extension NotebookEditorModel {
             report(error)
             return InkPageChange()
         }
+    }
+
+    func canvasMoveSelection(_ selection: InkSelection, toPage id: String, by transform: CGAffineTransform) {
+        canvasSelection = selection
+        moveSelection(toPage: id, by: transform)
     }
 
     func canvasSnap(_ selection: InkSelection, dx: CGFloat, dy: CGFloat) -> InkSnap? {

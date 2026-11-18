@@ -60,6 +60,9 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasHit(at point: CGPoint, radius: CGFloat) -> InkSelection
     func canvasTransform(_ selection: InkSelection, by transform: CGAffineTransform) -> InkPageChange
     func canvasSnap(_ selection: InkSelection, dx: CGFloat, dy: CGFloat) -> InkSnap?
+    /// The selection dragged onto another page of the flow, moved by `transform` in that page's
+    /// points (lasso T4): one undo step on both pages.
+    func canvasMoveSelection(_ selection: InkSelection, toPage id: String, by transform: CGAffineTransform)
     func canvasSelectionChanged(_ selection: InkSelection, bounds: CGRect?)
     /// A tap with the pen or finger: links, checkboxes, hotspots. True when it was used.
     func canvasTap(at point: CGPoint, hit: InkSelection) -> Bool
@@ -1063,6 +1066,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var scaleAnchor: CGPoint = .zero
     private var rotateCenter: CGPoint = .zero
     private var rotateStartAngle: CGFloat = 0
+    /// The 15° step the rotation handle is on, for one haptic tap per new step (lasso T3).
+    private var rotateStep: Int? = 0
     private var snapOffset: CGVector = .zero
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
 
@@ -2396,6 +2401,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 gesture = .rotate
                 rotateCenter = CGPoint(x: selectionBounds.midX, y: selectionBounds.midY)
                 rotateStartAngle = atan2(startPoint.y - rotateCenter.y, startPoint.x - rotateCenter.x)
+                rotateStep = 0
             } else if !fingerLasso, !selection.isEmpty, let handle = cornerHandle(at: startPoint) {
                 gesture = .scale
                 scaleAnchor = handle
@@ -2461,21 +2467,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             }
             setSelectionTransform(CGAffineTransform(translationX: dx, y: dy))
         case .scale:
-            let start = hypot(dragStart.x - scaleAnchor.x, dragStart.y - scaleAnchor.y)
-            let now = hypot(point.x - scaleAnchor.x, point.y - scaleAnchor.y)
-            let s = max(0.1, min(10, now / max(start, 1)))
-            let t = CGAffineTransform(translationX: -scaleAnchor.x, y: -scaleAnchor.y)
-                .concatenating(CGAffineTransform(scaleX: s, y: s))
-                .concatenating(CGAffineTransform(translationX: scaleAnchor.x, y: scaleAnchor.y))
-            setSelectionTransform(t)
+            // Corner handles keep the proportions (PEN-13).
+            setSelectionTransform(SelectionDrag.cornerScale(anchor: scaleAnchor, from: dragStart, to: point))
         case .rotate:
-            var angle = atan2(point.y - rotateCenter.y, point.x - rotateCenter.x) - rotateStartAngle
-            if CanvasSettings.shared.snapWhenRotating {
-                // 15° steps, caught within 4° (PEN-13).
-                let step = CGFloat.pi / 12
-                let nearest = (angle / step).rounded() * step
-                if abs(angle - nearest) < 4 * .pi / 180 { angle = nearest }
-            }
+            // 15° steps, caught within 4°, with a light impact on each new step (PEN-13).
+            let raw = atan2(point.y - rotateCenter.y, point.x - rotateCenter.x) - rotateStartAngle
+            let snaps = CanvasSettings.shared.snapWhenRotating
+            let angle = SelectionDrag.rotation(raw, snaps: snaps)
+            let step = snaps ? SelectionDrag.step(of: raw) : nil
+            if let step, step != rotateStep { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+            rotateStep = step
             let t = CGAffineTransform(translationX: -rotateCenter.x, y: -rotateCenter.y)
                 .concatenating(CGAffineTransform(rotationAngle: angle))
                 .concatenating(CGAffineTransform(translationX: rotateCenter.x, y: rotateCenter.y))
@@ -2617,6 +2618,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if isTap, gesture == .move {
                 setSelectionTransform(.identity)
                 showEditMenu(at: startPoint)
+            } else if gesture == .move, !t.isIdentity, !chosen.isEmpty, let canvas, let flow = canvas.flow,
+                      let live = canvas.liveFlowIndex,
+                      let drop = SelectionDrag.dropPage(bounds: selectionBounds, moved: t, live: live, slots: flow.slots),
+                      drop.page < canvas.flowPages.count {
+                // Dragged past the page's edge onto the next or previous page (PEN-13): one undo.
+                setSelectionTransform(.identity)
+                delegate.canvasMoveSelection(chosen, toPage: canvas.flowPages[drop.page].id, by: drop.transform)
             } else if !t.isIdentity, !chosen.isEmpty {
                 let change = delegate.canvasTransform(chosen, by: t)
                 selection = .empty  // keep apply() from clearing and notifying

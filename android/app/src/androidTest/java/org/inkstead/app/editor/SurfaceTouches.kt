@@ -88,6 +88,27 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         return t
     }
 
+    /** A pen stroke through [path] (screen pixels), one move per point, [stepMs] apart: a lasso loop. */
+    fun trace(path: List<Pair<Float, Float>>, tool: Int = MotionEvent.TOOL_TYPE_STYLUS, stepMs: Long = 10) {
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = tool })
+        val down = SystemClock.uptimeMillis()
+        val source = if (tool == MotionEvent.TOOL_TYPE_FINGER) InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_STYLUS
+        fun send(action: Int, t: Long, p: Pair<Float, Float>) {
+            val coords = arrayOf(MotionEvent.PointerCoords().apply { x = p.first; y = p.second; pressure = 0.6f; touchMajor = 12f; touchMinor = 12f })
+            val e = MotionEvent.obtain(down, t, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, source, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
+            e.recycle()
+        }
+        var t = down
+        send(MotionEvent.ACTION_DOWN, t, path.first())
+        for (p in path.drop(1)) {
+            t += stepMs
+            send(MotionEvent.ACTION_MOVE, t, p)
+        }
+        send(MotionEvent.ACTION_UP, t, path.last())
+        compose.waitForIdle()
+    }
+
     /** One finger resting still at [p] for [ms]. */
     fun press(p: Pair<Float, Float>, ms: Long) {
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })

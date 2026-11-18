@@ -46,16 +46,18 @@ No lasso item in the owner's feedback. The lasso's Math action is part of the fo
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 loop selects | `edit::select` `a_loop_around_half_a_word_takes_what_is_mostly_inside` | | | Apple and Android UI: a loop shows the box and menu |
-| T2 tap one item | `a_pen_tap_on_an_object_is_an_object_tap_and_a_dash_is_a_stroke` | | `CanvasControllerTest.aLassoTapOrLongPressSelectsTheObjectUnderIt` | Apple: lasso tap on a stroke selects only it |
-| T3 move, scale, rotate | `objects::transform_moves_scales_and_turns` | | | Apple and Android: rotation snaps to 15° steps; corner handle keeps the aspect ratio |
-| T4 across pages | | | | Apple and Android: drag past the page edge lands on the next page; one undo restores |
-| T5 actions | | | `CanvasControllerTest.lassoActionsReorderGroupLockAndAlign`, `convertToShapeReplacesARoughRectangle` | Apple: each menu action is present and does its job (one UI test per group) |
+| T1 loop selects | `edit::select` `a_loop_around_half_a_word_takes_what_is_mostly_inside` | `LassoToolUITests.testALassoTapShowsTheBoxAndTheMenu` (the box and menu after a selection) | `LassoToolTest.aLoopShowsTheBoxAndTheMenu` (a drawn loop) | Apple UI: a freeform loop needs a recorded pen path on the simulator (XCUITest drags in straight lines) |
+| T2 tap one item | `a_pen_tap_on_an_object_is_an_object_tap_and_a_dash_is_a_stroke` | `LassoToolTests.testALassoTapOnAStrokeSelectsOnlyIt` | `CanvasControllerTest.aLassoTapOrLongPressSelectsTheObjectUnderIt` | |
+| T3 move, scale, rotate | `objects::transform_moves_scales_and_turns` | `LassoToolTests.testTheRotationHandleSnapsTo15DegreeSteps`, `testACornerHandleKeepsTheAspectRatio` | `LassoRulesTest.theRotationHandleSnapsTo15DegreeSteps`, `aCornerHandleKeepsTheAspectRatio` | the haptic tap on each step and free rotation with a second finger, on a device |
+| T4 across pages | `edit::canvas` `move_to_another_page_is_one_undo_step` | `LassoToolTests.testADragPastThePageEdgeLandsOnTheNextPage`, `testTheDroppedSelectionLeavesThePageInOneStep` | `LassoRulesTest.aDragPastThePageEdgeLandsOnTheNextPage`, `CanvasControllerTest.aSelectionDroppedOnTheNextPageMovesThere` | the drag itself in the continuous page flow, then one undo, on the simulators and emulators (the stub core has no linked undo) |
+| T5 actions | | `LassoToolTests.testCutDuplicateAndPasteDoTheirJob`, `testColorAndWidthRestyleTheSelection`, `testArrangeAndGroupDoTheirJob`, `LassoToolUITests.testTheBarsActionsDoTheirJob`, `testTheMoreMenuHoldsTheStrokeActions` | `CanvasControllerTest.lassoActionsReorderGroupLockAndAlign`, `convertToShapeReplacesARoughRectangle` | |
 | T6 paste | `edit::fragment` `paste_into_another_notebook_keeps_pen_pressure_and_time` | `TouchInputUITests.testALongPressOnAnEmptySpotInsertsThere` | `CanvasControllerTest.copyAndPasteAFragment` | the layer: see the question below |
 | T7 smooth move | | | | frame counter while moving a 1,000-stroke selection (Release build) |
-| T8 locked left out | | | | Apple and Android: a loop around a locked object leaves it out and says so |
-| T9 rectangle | | | | Apple and Android UI |
+| T8 locked left out | | `LassoToolTests.testALoopAroundALockedObjectLeavesItOutAndSaysSo` | `CanvasControllerTest.aLoopAroundALockedObjectLeavesItOutAndSaysSo` | |
+| T9 rectangle | | `LassoToolTests.testTheRectangleSelectsWhatIsInsideIt`, `LassoToolUITests.testTheRectangleSelectsAndShowsTheMenu` | `CanvasControllerTest.theRectangleLassoSelectsWhatIsInsideIt`, `LassoToolTest.theRectangleSelectsWithAStraightDrag`, `aStraightDragWithTheFreeformLassoSelectsNothing` | |
 | T10 held finger | | `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` (the rule) | | see held-finger.md |
+
+HarmonyOS: nothing for the lasso in Phase 2; its screens need a device.
 
 ## Questions for the owner
 

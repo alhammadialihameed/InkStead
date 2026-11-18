@@ -520,4 +520,5 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.Straightened -> context.getString(R.string.cv_notice_straightened)
     CanvasNotice.MovedToLayer -> context.getString(R.string.cv_notice_moved_to_layer, count)
     CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)
+    CanvasNotice.LockedLeftOut -> context.getString(R.string.cv_locked_skipped, count)
 }

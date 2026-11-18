@@ -34,7 +34,7 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.planner.EventBox
 
 /** Short messages the canvas shows after an action (a snackbar on Android). */
-enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove }
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut }
 
 /** A new sticker's side in pt, as on iOS. */
 const val STICKER_SIZE = 96f
@@ -103,6 +103,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
             CommitOptions(scribble = state.prefs.scribbleToErase, mirror = state.mirror, ruler = state.ruler)
         }
         editor.penStyleFor = { penStyle(it) }
+        editor.onLockedSkipped = { notify(CanvasNotice.LockedLeftOut, it) }
         val pageWatch = object : (org.inkstead.app.ink.EditorState) -> Unit {
             private var lastPage = ""
             override fun invoke(s: org.inkstead.app.ink.EditorState) {
@@ -143,6 +144,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         editor.eraseFilter = p.eraseFilter
         editor.lassoMostly = p.lassoMostly
         editor.lassoKinds = p.lassoKinds
+        editor.lassoRect = p.lassoRect
     }
 
     /** The full pen style for a stroke: line style, fill and calligraphy settings (PEN-19, PEN-28). */
@@ -375,12 +377,15 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         if (change != null && n > 0) notify(CanvasNotice.MovedToLayer, n)
     }
 
-    /** Moves the selection to another page in one undo step, keeping its place (PEN-13). */
-    fun moveToPage(toPageId: String) {
+    /**
+     * Moves the selection to another page in one undo step (PEN-13), moved by [m] in that page's
+     * points: none from "Move to page", the drag's when it went past the page's edge.
+     */
+    fun moveToPage(toPageId: String, m: Affine = Affine.Identity) {
         val sel = selection ?: return
         val nb = notebook ?: return
         if (toPageId == pageId) return
-        guarded { nb.moveItems(pageId, sel, toPageId, Affine.Identity) } ?: return
+        guarded { nb.moveItems(pageId, sel, toPageId, m) } ?: return
         editor.clearSelection()
         editor.reloadPage()
         notify(CanvasNotice.MovedToPage)
