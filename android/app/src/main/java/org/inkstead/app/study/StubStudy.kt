@@ -144,6 +144,9 @@ internal class StubStudyLibrary : StudyLibrary {
         return m
     }
 
+    override fun removeCard(deckFile: String, block: String): Boolean =
+        made.removeAll { it.first.deckFile == deckFile && it.first.block == block }
+
     override fun updateInkCard(deckFile: String, block: String) = Unit
 
     override fun pageCardMarks(notebook: String, page: String): List<PageCardMarkInfo> =

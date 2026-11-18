@@ -390,6 +390,9 @@ protocol StudyBackend: AnyObject {
 
     // Handwriting and occlusion cards.
     func makeInkCard(_ card: NewInkCardInfo) throws -> MadeCardInfo
+    /// Takes a card that was just made out of its deck file again (Undo on the "Added to …"
+    /// toast, #185). False when the file has no such card any more.
+    @discardableResult func removeCard(deckFile: String, block: String) throws -> Bool
     func defaultDeckFile(notebook: String) throws -> String
     func updateInkCard(deckFile: String, block: String) throws
     func pageCardMarks(notebook: String, page: String) throws -> [PageCardMarkEntry]
