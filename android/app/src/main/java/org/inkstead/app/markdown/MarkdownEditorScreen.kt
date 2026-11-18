@@ -129,6 +129,7 @@ import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.knowledge.BaseLook
+import org.inkstead.app.knowledge.BlockInsert
 import org.inkstead.app.knowledge.BlockSegments
 import org.inkstead.app.knowledge.FrontMatter
 import org.inkstead.app.library.NoteSession
@@ -238,7 +239,10 @@ private fun NoteEditor(
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
     var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
     var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    var view by remember(session) { mutableStateOf(settings.noteView(path)) }
+    // #184: Simple (the default) or Advanced; Simple always shows the live view, without marks.
+    var editorMode by remember(session) { mutableStateOf(settings.editorModes.openMode(path)) }
+    var editorSheet by remember { mutableStateOf(false) }
+    var view by remember(session) { mutableStateOf(if (editorMode == EditorMode.Simple) NoteView.Live else settings.noteView(path)) }
     var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }
     var canUndo by remember(session) { mutableStateOf(session.canUndo) }
     var canRedo by remember(session) { mutableStateOf(session.canRedo) }
@@ -455,9 +459,23 @@ private fun NoteEditor(
     }
 
     fun setView(new: NoteView) {
+        if (editorMode == EditorMode.Simple && new != NoteView.Live) {
+            // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes to
+            // Advanced, which has them (#184).
+            settings.editorModes.choose(EditorMode.Advanced, path, forEveryNote = false)
+            editorMode = EditorMode.Advanced
+        }
         if (new != NoteView.Reading) lastEditView = new
         view = new
         settings.setNoteView(path, new)
+    }
+
+    /** The choice from the mode sheet (#184); Advanced comes back in the view last used for this note. */
+    fun setEditorMode(mode: EditorMode, forEveryNote: Boolean) {
+        settings.editorModes.choose(mode, path, forEveryNote)
+        editorMode = mode
+        view = if (mode == EditorMode.Simple) NoteView.Live else settings.noteView(path)
+        if (view != NoteView.Reading) lastEditView = view
     }
 
     /**
@@ -566,7 +584,7 @@ private fun NoteEditor(
             e.key == Key.Z && e.isShiftPressed -> { redo(); true }
             e.key == Key.Z -> { undo(); true }
             e.key == Key.Y -> { redo(); true }
-            e.key == Key.E -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
+            e.key == Key.E && editorMode == EditorMode.Advanced -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
             view == NoteView.Reading -> false
             e.key == Key.B -> { apply(MarkdownEditing.wrap(current(), "**")); true }
             e.key == Key.I -> { apply(MarkdownEditing.wrap(current(), "*")); true }
@@ -673,8 +691,9 @@ private fun NoteEditor(
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
+                showsViews = editorMode == EditorMode.Advanced,
                 insert = {
-                    if (view != NoteView.Reading) {
+                    if (view != NoteView.Reading && editorMode == EditorMode.Advanced) {
                         InsertMenuButton(
                             env = blockEnv,
                             notePath = path,
@@ -693,6 +712,8 @@ private fun NoteEditor(
                             session.saveNow()
                             showsHistory = true
                         },
+                        editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
+                        onEditor = { editorSheet = true },
                     )
                 },
             )
@@ -740,8 +761,8 @@ private fun NoteEditor(
                     } else {
                         val colors = MarkdownColors.from(ink, dark)
                         val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
-                        val styled = remember(value.text, spans, view, selection, colors) {
-                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection)
+                        val styled = remember(value.text, spans, view, selection, colors, editorMode) {
+                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple)
                         }
                         // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
                         val formulas = rememberInlineFormulas(
@@ -772,7 +793,8 @@ private fun NoteEditor(
                         ) {
                             val blocks = noteBlocks.forText(value.text)
                             // Flow 3: in the live view the properties are a line of chips under the title.
-                            val chipLine = view == NoteView.Live && properties.isNotEmpty()
+                            // #184: Simple has no chips; the properties stay in Note info.
+                            val chipLine = view == NoteView.Live && properties.isNotEmpty() && editorMode == EditorMode.Advanced
                             if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine)) {
                                 CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
                                     LiveBlocksField(
@@ -860,7 +882,25 @@ private fun NoteEditor(
                                 },
                             )
                         }
-                        FormattingBar(
+                        if (editorMode == EditorMode.Simple) {
+                            SimpleBar(
+                                text = value.text,
+                                cursor = value.selection.start,
+                                onAction = { action -> apply(action(current())) },
+                                onPhoto = {
+                                    imagePicker.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                                onHandwriting = InkBlockHost.create?.let { create ->
+                                    {
+                                        val embed = runCatching { create(path) }.getOrNull()
+                                        if (embed != null) apply(BlockInsert.inkBlock(current(), embed))
+                                    }
+                                },
+                                modifier = Modifier.imePadding(),
+                            )
+                        } else FormattingBar(
                             onAction = { action -> apply(action(current())) },
                             link = MarkdownEditing.wikilinkAt(value.text, value.selection.start),
                             tag = tagAt(value.text, spans, value.selection.start),
@@ -946,6 +986,17 @@ private fun NoteEditor(
                 val text = edit.text.substring(0, at) + result.text + edit.text.substring(edit.selMax)
                 apply(TextEdit(text, at + (result.cursor ?: result.text.length).coerceIn(0, result.text.length)))
             }
+        }
+        if (editorSheet) {
+            EditorModeSheet(
+                current = editorMode,
+                compact = width.isCompact,
+                onChoose = { mode, forEveryNote ->
+                    editorSheet = false
+                    setEditorMode(mode, forEveryNote)
+                },
+                onDismiss = { editorSheet = false },
+            )
         }
         if (taskSheet && taskLine != null) {
             TaskDatePicker(
@@ -1098,6 +1149,7 @@ private fun NoteTitleBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onView: (NoteView) -> Unit,
+    showsViews: Boolean = true,
     insert: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -1147,7 +1199,12 @@ private fun NoteTitleBar(
         }
         // The views as a menu on a phone and at the largest text sizes, where the track would
         // push the title out of the bar.
-        if (!compact && LocalDensity.current.fontScale < 1.5f) {
+        if (!showsViews) {
+            // Simple (#184): no views; on a phone the outline keeps a button of its own.
+            if (compact) {
+                BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
+            }
+        } else if (!compact && LocalDensity.current.fontScale < 1.5f) {
             BarDivider()
             // The views on a sunken track, the open one raised (flow 3).
             Row(

@@ -88,6 +88,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         if (prefs != null) prefs.edit().putString(key, value).apply() else memory[key] = value
     }
 
+    private fun remove(key: String) {
+        if (prefs != null) prefs.edit().remove(key).apply() else memory.remove(key)
+    }
+
+    /** Simple or Advanced in the Markdown editor, per note and for this device (#184). */
+    val editorModes = org.inkstead.app.markdown.MarkdownEditorModeStore(::read) { key, value ->
+        if (value == null) remove(key) else write(key, value)
+    }
+
     var theme: ThemeChoice by mutableStateOf(ThemeChoice.entries.firstOrNull { it.name == read(KEY_THEME) } ?: ThemeChoice.System)
         private set
 

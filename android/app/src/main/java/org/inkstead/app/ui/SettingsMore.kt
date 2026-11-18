@@ -93,6 +93,8 @@ internal object SettingsRestore {
         // own default template is kept, as it belongs to the folder.
         SettingsGroup.Markdown -> {
             org.inkstead.app.knowledge.KnowledgeSettings.forApp(context).restoreDefaults()
+            // The editor for new and opened notes is Simple again (#184).
+            settings.editorModes.restoreDefault()
             true
         }
         // Each book's reading settings (theme, font, size, margins, scrolling).
