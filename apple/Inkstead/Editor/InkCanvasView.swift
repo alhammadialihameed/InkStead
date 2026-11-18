@@ -819,6 +819,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === rulerPan || gestureRecognizer === rulerRotate {
+            // A palm resting on the ruler leaves it where it is (ruler T4).
+            guard touch.type == .direct else { return true }
+            return RulerDrag.fingerMoves(radius: touch.majorRadius) { pageView.touchState.model.isPalmSized(radius: $0) }
+        }
         guard gestureRecognizer === oneFingerDoubleTap else { return true }
         // A finger on a text box being edited, a control or an object acts on
         // it at once (a link, tape, a checkbox) instead of waiting for a
@@ -842,8 +847,13 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             // Step by step: turning (around the middle) moves the pose too.
             let t = pan.translation(in: pageView)
             pan.setTranslation(.zero, in: pageView)
+            let old = pose
             pose.x += Float(t.x)
             pose.y += Float(t.y)
+            // At least 2 cm of it stays on screen (ruler T7).
+            if let delegate {
+                pose = RulerDrag.limited(from: old, to: pose, visible: visiblePageRect) { delegate.canvasRulerOutline($0) }
+            }
             delegate?.canvasRulerMoved(pose)
         default:
             break
@@ -1560,7 +1570,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
             // The text box or table cell being edited is reachable too.
             let editing: [Any] = textEditor.map { [$0] } ?? []
-            return [summaryElement] + editing + ordered.map { frame, description in
+            return [summaryElement] + rulerElement() + editing + ordered.map { frame, description in
                 let element = UIAccessibilityElement(accessibilityContainer: self)
                 element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
                 element.accessibilityLabel = description.label
@@ -1569,6 +1579,27 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             }
         }
         set {}
+    }
+
+    /// The ruler, set square or protractor on the page, with its angle (PEN-21).
+    private func rulerElement() -> [Any] {
+        guard let pose = delegate?.rulerPose else { return [] }
+        let body = rulerOutline(pose)
+        guard let first = body.first else { return [] }
+        var box = CGRect(origin: first, size: .zero)
+        for p in body.dropFirst() { box = box.union(CGRect(origin: p, size: .zero)) }
+        let element = UIAccessibilityElement(accessibilityContainer: self)
+        element.accessibilityIdentifier = "editor.ruler"
+        element.accessibilityLabel = switch pose.kind {
+        case "setsquare": CanvasL10n.tr("Set square")
+        case "protractor": CanvasL10n.tr("Protractor")
+        default: CanvasL10n.tr("Ruler")
+        }
+        var shown = Double(pose.angleDeg).truncatingRemainder(dividingBy: 360)
+        if shown < 0 { shown += 360 }
+        element.accessibilityValue = RulerLabels.decimal(shown, eastern: CanvasSettings.shared.easternDigits) + "°"
+        element.accessibilityFrameInContainerSpace = box.offsetBy(dx: -origin.x, dy: -origin.y)
+        return [element]
     }
 
     /// Recognize this page (when nothing is recognized yet), undo and redo
