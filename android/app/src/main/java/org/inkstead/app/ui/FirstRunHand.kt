@@ -300,9 +300,7 @@ private fun SideButtonRow() {
             modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
         )
         Box {
-            TextButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("handSideButtonChange")) {
-                Text(stringResource(R.string.hand_change), style = MaterialTheme.typography.labelLarge, color = ink.accent)
-            }
+            StepLink(stringResource(R.string.hand_change), Modifier.testTag("handSideButtonChange")) { menu = true }
             org.inkstead.app.design.InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 choices.forEach { (value, label) ->
                     DropdownMenuItem(
@@ -488,11 +486,9 @@ private fun PracticeStrip(finger: Boolean, palmRadiusDp: Float, onPalm: (Writing
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = Spacing.s6),
             )
         } else {
-            TextButton(
-                onClick = { strokes.clear(); current = null },
-                modifier = Modifier.align(Alignment.TopEnd).heightIn(min = Size.hitTarget).testTag("practiceClear"),
-            ) {
-                Text(stringResource(R.string.hand_clear), style = MaterialTheme.typography.labelLarge, color = ink.accent)
+            StepLink(stringResource(R.string.hand_clear), Modifier.align(Alignment.TopEnd).testTag("practiceClear")) {
+                strokes.clear()
+                current = null
             }
         }
     }
@@ -568,8 +564,18 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
             color = ink.onSurface,
             modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
         )
-        TextButton(onClick = if (finger) onUsePen else onNoPen, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(if (finger) "handUsePen" else "handNoPen")) {
-            Text(stringResource(if (finger) R.string.hand_use_pen else R.string.hand_no_pen), style = MaterialTheme.typography.labelLarge, color = ink.accent)
-        }
+        StepLink(
+            stringResource(if (finger) R.string.hand_use_pen else R.string.hand_no_pen),
+            Modifier.testTag(if (finger) "handUsePen" else "handNoPen"),
+            onClick = if (finger) onUsePen else onNoPen,
+        )
+    }
+}
+
+/** The step's text links (Clear, No pen?, Use a pen, Change): accent text at least the hit target tall. */
+@Composable
+private fun StepLink(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = Size.hitTarget)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.accent)
     }
 }
