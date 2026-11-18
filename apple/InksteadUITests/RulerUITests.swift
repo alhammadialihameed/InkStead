@@ -18,11 +18,11 @@ final class RulerUITests: XCTestCase {
     }
 
     @MainActor
-    private func openRuler() throws -> (XCUIApplication, XCUIElement, XCUIElement) {
+    private func openRuler(fingerDrawing: String = "always") throws -> (XCUIApplication, XCUIElement, XCUIElement) {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments += ["-pen.fingerDrawing", "always"]
+        app.launchArguments += ["-pen.fingerDrawing", fingerDrawing]
         app.launchArguments += UITestLaunch.fresh()
         app.launch()
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -66,6 +66,21 @@ final class RulerUITests: XCTestCase {
         XCTAssertTrue(wait { abs(ruler.frame.midY - frame.midY - 120) < 12 }, "the ruler did not follow the finger: \(ruler.frame)")
         XCTAssertEqual(ruler.frame.midX - frame.midX, 80, accuracy: 12)
         XCTAssertEqual(strokes(canvas), before, "moving the ruler drew a stroke")
+    }
+
+    /// T5: a tap on the angle opens the field; 37.5 typed is kept and shown on the ruler.
+    @MainActor
+    func testTappingTheAngleLetsYouTypeOne() throws {
+        let (app, _, ruler) = try openRuler(fingerDrawing: "never")
+        let frame = ruler.frame
+        // The angle sits in the middle of the ruler, 44 pt from its edge.
+        point(app, frame.midX, frame.minY + 44).tap()
+        let field = app.textFields["ruler.angleField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "a tap on the angle did not open the field")
+        field.tap()
+        field.typeText("37.5")
+        app.buttons["ruler.angleDone"].firstMatch.tap()
+        XCTAssertTrue(wait { (ruler.value as? String) == "37.5°" }, "the ruler is at \(ruler.value ?? "")")
     }
 
     private func wait(_ condition: @escaping () -> Bool) -> Bool {

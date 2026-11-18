@@ -338,4 +338,6 @@
     <string name="cv_notice_space_above">Space inserted above</string>
     <string name="cv_insert_space_above">Insert space above</string>
     <string name="cv_share_as_image">Share as image</string>
+    <string name="cv_ruler_angle">Ruler angle</string>
+    <string name="cv_angle">Angle</string>
 </resources>

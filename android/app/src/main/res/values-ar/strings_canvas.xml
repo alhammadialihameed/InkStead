@@ -354,4 +354,6 @@
     <string name="cv_notice_space_above">أُدرجت مساحة فوقه</string>
     <string name="cv_insert_space_above">إدراج مساحة فوقه</string>
     <string name="cv_share_as_image">مشاركة كصورة</string>
+    <string name="cv_ruler_angle">زاوية المسطرة</string>
+    <string name="cv_angle">الزاوية</string>
 </resources>

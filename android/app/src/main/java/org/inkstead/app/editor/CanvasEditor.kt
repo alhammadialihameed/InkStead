@@ -457,6 +457,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
     val context = LocalContext.current
     val canvas = screen.canvas
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    if (screen.state.typingRulerAngle) org.inkstead.app.canvas.RulerAngleDialog(canvas)
     when (screen.dialog) {
         CanvasDialog.Crop -> screen.cropId?.let { id ->
             org.inkstead.app.canvas.CropDialog(canvas, id, onDismiss = { screen.dialog = CanvasDialog.None; screen.cropId = null })

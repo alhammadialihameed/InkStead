@@ -5,6 +5,9 @@ package org.inkstead.app.editor
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.canvas.RulerMath
@@ -119,6 +122,20 @@ class RulerToolTest {
         compose.runOnUiThread { scale = touches.surface().currentTransform.scale }
         assertEquals("the ruler did not follow the finger", pose.y + 200f / scale, moved.y, 4f)
         assertEquals(before, strokes())
+    }
+
+    @Test
+    fun aTapOnTheAngleLetsYouTypeOne() {
+        // T5: the ruler shows its angle counter-clockwise; 37.5 typed shows as 37.5°.
+        val pose = showRuler()
+        val (cx, cy) = RulerMath.center(pose)
+        val at = screen(cx, cy)
+        touches.drag(at, at, steps = 1, rest = false)
+        compose.onNodeWithTag("ruler.angleField").performTextInput("37.5")
+        compose.onNodeWithTag("ruler.angleDone").performClick()
+        compose.waitForIdle()
+        assertEquals(322.5f, ruler()!!.angleDeg, 0.01f)
+        assertEquals("37.5°", RulerMath.formatAngle(-ruler()!!.angleDeg, false))
     }
 
     @Test

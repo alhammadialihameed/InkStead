@@ -106,6 +106,8 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasCommitFill(_ fill: FillStrokeBackend, style: InkStyle) -> InkPageChange?
     /// A tap on a live math answer, "?" or "Loop" (`rect` in page points).
     func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect)
+    /// A tap on the ruler's angle: type an exact one (PEN-21, ruler T5).
+    func canvasRulerAngleTapped()
 }
 
 extension InkCanvasDelegate {
@@ -129,6 +131,8 @@ extension InkCanvasDelegate {
     func canvasRulerStroke(_ points: [CGPoint], along pose: InkRulerPose) -> [CGPoint] {
         StubCanvasMath.ruledLine(points, along: pose)
     }
+
+    func canvasRulerAngleTapped() {}
 
     var canvasAudioTaps: Bool { false }
     func canvasAudioTap(at point: CGPoint) -> Bool { false }
@@ -1621,6 +1625,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if shown < 0 { shown += 360 }
         element.accessibilityValue = RulerLabels.decimal(shown, eastern: CanvasSettings.shared.easternDigits) + "°"
         element.accessibilityFrameInContainerSpace = box.offsetBy(dx: -origin.x, dy: -origin.y)
+        if pose.kind != "protractor" {
+            element.accessibilityCustomActions = [
+                UIAccessibilityCustomAction(name: CanvasL10n.tr("Type an angle")) { [weak self] _ in
+                    self?.delegate?.canvasRulerAngleTapped()
+                    return true
+                },
+            ]
+        }
         return [element]
     }
 
@@ -3076,6 +3088,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     @objc private func fingerTapped(_ tap: UITapGestureRecognizer) {
         guard tap.state == .ended, gesture == .none, let delegate else { return }
         let point = pagePoint(fromView: tap.location(in: self))
+        if !delegate.canvasReadOnly, rulerAngleHit(point) {
+            // The angle on the ruler: type an exact one (ruler T5).
+            delegate.canvasRulerAngleTapped()
+            return
+        }
         if delegate.canvasAudioTaps, delegate.canvasAudioTap(at: point) { return }
         guard !delegate.fingerDraws || delegate.canvasReadOnly || delegate.canvasAudioTaps else { return }
         if hasTapTarget(at: point) {
@@ -3184,6 +3201,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         path.addLines(between: body)
         path.closeSubpath()
         return path
+    }
+
+    /// Whether `point` is on the angle shown on the ruler (within 24 pt of it).
+    func rulerAngleHit(_ point: CGPoint) -> Bool {
+        guard let pose = delegate?.rulerPose, pose.kind != "protractor" else { return false }
+        let body = rulerOutline(pose)
+        guard body.count >= 2 else { return false }
+        let edge = hypot(body[1].x - body[0].x, body[1].y - body[0].y)
+        let label = CGPoint(x: edge / 2, y: 44).applying(
+            CGAffineTransform(translationX: CGFloat(pose.x), y: CGFloat(pose.y)).rotated(by: CGFloat(pose.angleDeg) * .pi / 180)
+        )
+        return hypot(point.x - label.x, point.y - label.y) <= 24
     }
 
     func rulerContains(_ point: CGPoint) -> Bool {

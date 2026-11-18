@@ -266,6 +266,8 @@ final class NotebookEditorModel {
     var penExtras: [InkTool: InkPenStyle] = [:]
     var mirror: InkMirror?
     var ruler: InkRulerPose?
+    /// The sheet to type the ruler's angle is open (ruler T5).
+    var typingRulerAngle = false
     var showsZoomWindow = false
     var canvasSheet: CanvasSheet?
     var showsMoreTools = false

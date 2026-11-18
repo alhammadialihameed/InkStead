@@ -184,6 +184,10 @@ struct NotebookEditorView: View {
             NotebookSettingsSheet(model: model)
                 .inkThemed()
         }
+        .sheet(isPresented: $model.typingRulerAngle) {
+            RulerAngleSheet(model: model)
+                .inkThemed()
+        }
         .fullScreenCover(isPresented: $showsOverview) {
             PageOverviewView(model: model).inkThemed()
         }

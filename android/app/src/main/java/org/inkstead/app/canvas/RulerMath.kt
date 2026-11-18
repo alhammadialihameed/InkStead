@@ -266,6 +266,16 @@ object RulerMath {
 
     private fun atY(a: Pair<Float, Float>, b: Pair<Float, Float>, y: Float) = a.first + (b.first - a.first) * (y - a.second) / (b.second - a.second) to y
 
+    /**
+     * Whether ([x], [y]) is on the angle shown in the middle of the ruler or set square, within
+     * [reach] pt (a tap there types an angle, T5). The protractor shows none.
+     */
+    fun angleHit(pose: RulerPose, x: Float, y: Float, reach: Float): Boolean {
+        if (pose.kind == "protractor") return false
+        val (cx, cy) = center(pose)
+        return kotlin.math.hypot(x - cx, y - cy) <= reach
+    }
+
     /** Rotates the pose around ([cx], [cy]) by [deltaDeg]. */
     fun rotate(pose: RulerPose, deltaDeg: Float, cx: Float, cy: Float): RulerPose {
         val a = deltaDeg * PI.toFloat() / 180f

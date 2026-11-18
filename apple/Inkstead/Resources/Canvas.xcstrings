@@ -1189,6 +1189,29 @@
         }
       }
     },
+    "Angle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الزاوية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoek"
+          }
+        }
+      }
+    },
     "Any color" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4336,6 +4359,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zichtbaar"
+          }
+        }
+      }
+    },
+    "Ruler angle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زاوية المسطرة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruler angle"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoek van de liniaal"
           }
         }
       }
@@ -9373,6 +9419,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Driehoek"
+          }
+        }
+      }
+    },
+    "Type a number of degrees" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب عدد الدرجات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type a number of degrees"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ een aantal graden"
+          }
+        }
+      }
+    },
+    "Type an angle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب زاوية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type an angle"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoek typen"
           }
         }
       }

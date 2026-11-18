@@ -338,4 +338,6 @@
     <string name="cv_notice_space_above">Ruimte erboven ingevoegd</string>
     <string name="cv_insert_space_above">Ruimte erboven invoegen</string>
     <string name="cv_share_as_image">Delen als afbeelding</string>
+    <string name="cv_ruler_angle">Hoek van de liniaal</string>
+    <string name="cv_angle">Hoek</string>
 </resources>

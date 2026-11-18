@@ -460,7 +460,11 @@ class CanvasGestures(private val canvas: CanvasController) {
 
     fun rulerHit(x: Float, y: Float): Boolean = canvas.state.ruler?.let { RulerMath.contains(it, x, y) } == true
 
+    // A tap on the ruler's angle: one finger, no move (T5).
+    private var rulerTap: Pair<Float, Float>? = null
+
     fun rulerDragStart(fingers: List<Pair<Float, Float>>) {
+        rulerTap = if (rulerStart == null && fingers.size == 1) fingers[0] else null
         rulerStart = canvas.state.ruler
         val (fx, fy) = centroid(fingers)
         rulerFx = fx; rulerFy = fy
@@ -471,6 +475,8 @@ class CanvasGestures(private val canvas: CanvasController) {
     fun rulerDrag(fingers: List<Pair<Float, Float>>, visible: InkRect? = null) {
         val start = rulerStart ?: return
         val (fx, fy) = centroid(fingers)
+        rulerTap?.let { (tx, ty) -> if (fingers.size > 1 || hypot(fx - tx, fy - ty) * scale > TAP_SLOP_PX) rulerTap = null }
+        if (rulerTap != null) return
         var pose = start.copy(x = start.x + fx - rulerFx, y = start.y + fy - rulerFy)
         if (fingers.size >= 2) {
             val (cx, cy) = RulerMath.center(pose)
@@ -484,7 +490,13 @@ class CanvasGestures(private val canvas: CanvasController) {
     /** Ends the drag; true when it snapped to a common angle, for a haptic tick. */
     fun rulerDragEnd(): Boolean {
         rulerStart = null
+        val tap = rulerTap
+        rulerTap = null
         val pose = canvas.state.ruler ?: return false
+        if (tap != null) {
+            if (RulerMath.angleHit(pose, tap.first, tap.second, 3 * TOUCH_PX / scale)) canvas.askRulerAngle()
+            return false
+        }
         val g = geometry ?: return false
         if (!canvas.state.prefs.snapAngles) return false
         val (snappedPose, snapped) = RulerMath.snapped(pose) { g.snapRulerAngle(it) }

@@ -128,6 +128,19 @@ final class RulerTests: XCTestCase {
         XCTAssertEqual(CanvasSettings.shared.rulerPose(item.id)?.angleDeg ?? 0, 37.5, accuracy: 0.001)
     }
 
+    /// T5: a tap on the ruler's angle opens the field to type one; without a ruler nothing opens.
+    func testTappingTheAngleOpensTheField() throws {
+        let library = StubLibraryBackend()
+        let item = try library.createNotebook(title: "Ruler")
+        let model = try NotebookEditorModel(library: library, notebookID: item.id)
+        defer { CanvasSettings.shared.setRulerPose(nil, for: item.id) }
+        model.canvasRulerAngleTapped()
+        XCTAssertFalse(model.typingRulerAngle)
+        model.toggleRuler(kind: "ruler")
+        model.canvasRulerAngleTapped()
+        XCTAssertTrue(model.typingRulerAngle)
+    }
+
     /// T7: dragged past the screen's edge, at least 2 cm of the ruler stays on screen.
     func testTheRulerKeepsTwoCentimetresOnScreen() {
         let screen = CGRect(x: 0, y: 0, width: 800, height: 1000)

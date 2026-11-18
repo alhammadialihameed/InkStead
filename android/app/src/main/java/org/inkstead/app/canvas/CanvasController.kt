@@ -69,6 +69,8 @@ data class CanvasState(
     val penOpacity: Map<PenTool, Float> = emptyMap(),
     /** The ruler, set square or protractor on the page, or null (PEN-21). */
     val ruler: RulerPose? = null,
+    /** The field to type the ruler's angle is open (ruler T5). */
+    val typingRulerAngle: Boolean = false,
     val mirror: MirrorAxis? = null,
     val readMode: Boolean = false,
     /** Tape strokes opened by a tap; never saved (PEN-22). */
@@ -618,7 +620,15 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         val pose = state.ruler ?: return
         val (cx, cy) = RulerMath.center(pose)
         setRuler(RulerMath.rotate(pose, RulerMath.normalize(deg) - pose.angleDeg, cx, cy).copy(angleDeg = RulerMath.normalize(deg)))
+        closeRulerAngle()
     }
+
+    /** A tap on the ruler's angle opens the field to type one (ruler T5). */
+    fun askRulerAngle() {
+        if (state.ruler != null) update { it.copy(typingRulerAngle = true) }
+    }
+
+    fun closeRulerAngle() = update { it.copy(typingRulerAngle = false) }
     fun setMirror(axis: MirrorAxis?) = update { it.copy(mirror = axis) }
 
     fun toggleRuler(kind: String, centerX: Float, centerY: Float) {

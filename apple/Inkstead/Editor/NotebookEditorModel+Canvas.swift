@@ -1293,6 +1293,11 @@ extension NotebookEditorModel {
         canvas?.rulerChanged()
     }
 
+    func canvasRulerAngleTapped() {
+        guard ruler != nil else { return }
+        typingRulerAngle = true
+    }
+
     /// Turns the ruler about its middle to an angle the person typed (ruler T5), as typed: no snap.
     func setRulerAngle(_ degrees: Double) {
         guard let pose = ruler else { return }

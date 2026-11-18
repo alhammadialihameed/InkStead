@@ -386,6 +386,27 @@ class CanvasControllerTest {
     }
 
     @Test
+    fun aTapOnTheRulersAngleAsksForOne() {
+        // Ruler T5: a tap on the angle opens the field; a drag or a tap elsewhere does not.
+        canvas.setRuler(RulerPose("ruler", 100f, 300f, 0f))
+        val (cx, cy) = RulerMath.center(canvas.state.ruler!!)
+        gestures.rulerDragStart(listOf(cx + 100f to cy))
+        gestures.rulerDragEnd()
+        assertFalse(canvas.state.typingRulerAngle)
+        gestures.rulerDragStart(listOf(cx to cy))
+        gestures.rulerDrag(listOf(cx + 60f to cy))
+        gestures.rulerDragEnd()
+        assertFalse("a drag asked for an angle", canvas.state.typingRulerAngle)
+        val (mx, my) = RulerMath.center(canvas.state.ruler!!)
+        gestures.rulerDragStart(listOf(mx to my))
+        gestures.rulerDragEnd()
+        assertTrue("a tap on the angle did not ask for one", canvas.state.typingRulerAngle)
+        canvas.setRulerAngle(RulerMath.typedAngle("37.5")!!)
+        assertFalse("the field stayed open", canvas.state.typingRulerAngle)
+        assertEquals(37.5f, canvas.state.ruler!!.angleDeg, 0.001f)
+    }
+
+    @Test
     fun draggedPastTheScreenTheRulerKeepsTwoCentimetres() {
         // Ruler T7: one finger drags it far off the right; 2 cm stays on screen.
         val screen = InkRect(0f, 0f, 800f, 1000f)
