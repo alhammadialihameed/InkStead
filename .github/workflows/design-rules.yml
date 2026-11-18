@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Design rules
+
+# Screens use the design system's elements, not raw controls, fixed colors or opacity on tokens
+# (#240). Manual only while the repository is private, like the other workflows; run it locally
+# with the same commands before merging.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: design-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Screens keep to the exceptions list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Test the check
+        run: python -m unittest discover -s tools/design -p "test_*.py" -v
+
+      - name: Raw controls, fixed colors and opacity on tokens
+        run: python tools/design/check_raw_controls.py

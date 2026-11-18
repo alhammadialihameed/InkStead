@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for check_raw_controls.py (#240)."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import check_raw_controls as check
+
+
+def tree(files: dict[str, str]) -> Path:
+    root = Path(tempfile.mkdtemp())
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return root
+
+
+class Counting(unittest.TestCase):
+    def test_raw_controls_on_every_platform(self):
+        self.assertEqual(check.count('Toggle("Sync", isOn: $on)\nButton { go() } label: {}', "swift"),
+                         {"raw-control": 2})
+        self.assertEqual(check.count(".buttonStyle(.borderedProminent)", "swift"), {"raw-control": 1})
+        self.assertEqual(check.count("Switch(checked = on, onCheckedChange = {})", "kotlin"),
+                         {"raw-control": 1})
+        self.assertEqual(check.count("Button({ type: ButtonType.Capsule })", "arkts"), {"raw-control": 1})
+
+    def test_names_that_only_look_like_controls(self):
+        # Our own names, members and words in prose are not raw controls.
+        for text, platform in [
+            ("InkSwitch(on: $on)", "swift"),
+            ("myToggle(x)", "swift"),
+            ("menu.Button(x)", "kotlin"),
+            ("SettingsToggle(x)", "kotlin"),
+            ("Text('Search (DOC-04)')", "arkts"),
+            ("// Toggle(\"x\") is the old way", "swift"),
+        ]:
+            self.assertEqual(check.count(text, platform), {}, text)
+
+    def test_fixed_colors_and_opacity_on_tokens(self):
+        self.assertEqual(check.count("Color(red: 0.2, green: 0.4, blue: 0.6)", "swift"), {"fixed-color": 1})
+        self.assertEqual(check.count("colors.accent.opacity(0.4)", "swift"), {"token-opacity": 1})
+        self.assertEqual(check.count("view.opacity(fade)", "swift"), {})
+        self.assertEqual(check.count("Color(0xFF00687A)", "kotlin"), {"fixed-color": 1})
+        self.assertEqual(check.count("t.accent.copy(alpha = 0.3f)", "kotlin"), {"token-opacity": 1})
+        self.assertEqual(check.count(".fontColor('#00687A')", "arkts"), {"fixed-color": 1})
+        self.assertEqual(check.count("withAlpha(t.accent, 0.4)", "arkts"), {"token-opacity": 1})
+
+    def test_a_url_in_a_string_is_not_a_comment(self):
+        self.assertEqual(check.count('let u = "https://x"; Toggle("a", isOn: $b)', "swift"), {"raw-control": 1})
+
+
+class TheList(unittest.TestCase):
+    def setUp(self):
+        self.root = tree({
+            "apple/Inkstead/Settings/Sync.swift": 'Toggle("a", isOn: $a)\nToggle("b", isOn: $b)\n',
+            "apple/InkDesign/Sources/InkDesign/InkSwitch.swift": 'Toggle("", isOn: $on)\n',
+            "android/app/src/test/java/X.kt": "Switch(checked = true, onCheckedChange = {})\n",
+            "harmony/entry/src/main/ets/pages/Home.ets": "Button('New')\n",
+        })
+
+    def test_the_library_and_tests_are_left_out(self):
+        found = check.scan(self.root)
+        self.assertEqual(set(found), {"apple/Inkstead/Settings/Sync.swift", "harmony/entry/src/main/ets/pages/Home.ets"})
+
+    def test_a_screen_not_on_the_list_fails(self):
+        found = check.scan(self.root)
+        problems = check.compare(found, {"apple/Inkstead/Settings/Sync.swift": {"raw-control": 2}})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Home.ets", problems[0])
+        self.assertIn("not on the list", problems[0])
+
+    def test_a_count_may_not_grow_and_must_be_lowered(self):
+        found = check.scan(self.root)
+        allowed = {"apple/Inkstead/Settings/Sync.swift": {"raw-control": 1},
+                   "harmony/entry/src/main/ets/pages/Home.ets": {"raw-control": 3}}
+        problems = check.compare(found, allowed)
+        self.assertTrue(any("listed with 1" in p for p in problems))
+        self.assertTrue(any("went down from 3 to 1" in p for p in problems))
+
+    def test_update_only_lowers(self):
+        found = check.scan(self.root)
+        allowed = {"apple/Inkstead/Settings/Sync.swift": {"raw-control": 1},
+                   "harmony/entry/src/main/ets/pages/Home.ets": {"raw-control": 3},
+                   "android/app/src/main/java/Gone.kt": {"raw-control": 2}}
+        self.assertEqual(check.lowered(found, allowed), {
+            "apple/Inkstead/Settings/Sync.swift": {"raw-control": 1},
+            "harmony/entry/src/main/ets/pages/Home.ets": {"raw-control": 1},
+        })
+
+    def test_main_passes_with_its_baseline(self):
+        check.main(["--root", str(self.root), "--baseline"])
+        doc = json.loads((self.root / check.EXCEPTIONS).read_text(encoding="utf-8"))
+        self.assertEqual(len(doc["files"]), 2)
+        self.assertEqual(check.main(["--root", str(self.root)]), 0)
+
+
+class TheRepository(unittest.TestCase):
+    def test_main_keeps_to_its_list(self):
+        found = check.scan(check.ROOT)
+        self.assertEqual(check.compare(found, check.read_list(check.ROOT)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
