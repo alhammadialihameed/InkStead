@@ -248,6 +248,29 @@ class CanvasControllerTest {
     }
 
     @Test
+    fun thePlusButtonsAddARowOrAColumnAtTheEnd() {
+        // Table T5: at the end, and typing goes on in the new cell, in the same column or row.
+        val t = canvas.addTable(80f, 300f, 2, 3, rtl = false)!!
+        fun layout() = TableLayout.of(editor.scene.objectOf(t.id)!!)
+        fun at() = layout().indexOf(canvas.state.editing?.cell)
+        canvas.startEditing(t.id, layout().key(0, 1))
+        canvas.tableAddAtEnd(canvas.state.editing!!, row = true)
+        assertEquals(3, layout().rows.size)
+        assertEquals(2 to 1, at())
+        canvas.tableAddAtEnd(canvas.state.editing!!, row = false)
+        assertEquals(4, layout().cols.size)
+        assertEquals(2 to 3, at())
+        // Where they sit: past the right (or, right to left, the left) edge and under the bottom.
+        val v = org.inkstead.app.ink.ViewTransform(2f, 10f, 20f)
+        val (column, row) = org.inkstead.app.editor.TablePlus.centres(layout(), v, 30f)
+        assertEquals(10f + (80f + layout().width) * 2f + 30f, column.first, 0.01f)
+        assertEquals(20f + (300f + layout().height / 2f) * 2f, column.second, 0.01f)
+        assertEquals(20f + (300f + layout().height) * 2f + 30f, row.second, 0.01f)
+        val rtl = TableLayout.of(canvas.addTable(80f, 500f, 2, 2, rtl = true)!!)
+        assertEquals(10f + 80f * 2f - 30f, org.inkstead.app.editor.TablePlus.centres(rtl, v, 30f).first.first, 0.01f)
+    }
+
+    @Test
     fun tabMovesToTheNextCellAndAddsARowAtTheEnd() {
         // Table T4: Tab, Shift+Tab, and Tab in the last cell adds a row.
         val t = canvas.addTable(80f, 300f, 2, 2, rtl = false)!!

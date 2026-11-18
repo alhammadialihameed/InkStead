@@ -128,6 +128,30 @@ class TableToolTest {
     }
 
     @Test
+    fun thePlusButtonsAddARowAndAColumnAtTheEndAndKeepTyping() {
+        // T5: while a cell is open, a plus at the right edge and one under the table.
+        val table = insertTable()
+        fingerTap(cell(table.id, 0, 1))
+        compose.onNodeWithTag("textBoxEditor").assertExists()
+        compose.onNodeWithTag("table.plusRow").performClick()
+        compose.waitForIdle()
+        assertEquals(4, layout(table.id).rows.size)
+        compose.onNodeWithTag("textBoxField").performTextInput("Row")
+        compose.onNodeWithTag("table.plusColumn").performClick()
+        compose.waitForIdle()
+        assertEquals(4, layout(table.id).cols.size)
+        compose.onNodeWithTag("textBoxField").performTextInput("Col")
+        compose.waitForIdle()
+        val t = layout(table.id)
+        assertEquals("Row", t.text(3, 1))
+        assertEquals("Col", t.text(3, 3))
+        // 48 dp buttons.
+        val density = compose.activity.resources.displayMetrics.density
+        val bounds = compose.onNodeWithTag("table.plusRow").fetchSemanticsNode().boundsInWindow
+        assertTrue("the plus is smaller than 48 dp: $bounds", bounds.height >= 48f * density - 1f)
+    }
+
+    @Test
     fun aDragThatStartsOnATableScrollsAndOpensNoCell() {
         val table = insertTable()
         // Zoomed in, so the page can scroll both ways (Ctrl and the wheel, as in TouchRulesTest).

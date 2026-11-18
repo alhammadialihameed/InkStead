@@ -977,6 +977,8 @@ fun NotebookEditorScreen(
                             // The long press menu at the finger (#194), over the page.
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
+                            // A table's plus buttons while one of its cells is open (Table T5).
+                            TablePlusButtons(cv)
                         }
                         // Flow 2, Lasso A3: the count over the selection's top edge.
                         val selected = state.selection

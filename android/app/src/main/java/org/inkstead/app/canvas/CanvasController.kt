@@ -847,6 +847,18 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     }
 
     /**
+     * A plus button at the table's edge (Table T5): a row or a column at the end, and typing goes
+     * on in it, in the same column or row.
+     */
+    fun tableAddAtEnd(target: TextTarget, row: Boolean) {
+        val t = editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) } ?: return
+        val (r, c) = t.indexOf(target.cell) ?: return
+        tableEdit(target.objectId, if (row) "insertRow" else "insertCol", if (row) t.rows.size else t.cols.size)
+        val after = editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) } ?: return
+        startEditing(target.objectId, if (row) after.key(after.rows.size - 1, c) else after.key(r, after.cols.size - 1))
+    }
+
+    /**
      * Tab in a cell (Table T4): the next cell, Shift+Tab the one before. Tab in the last cell adds
      * a row and goes on in its first cell. False when [target] is not a table cell.
      */
