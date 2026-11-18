@@ -2,7 +2,18 @@
 
 import { textRecognition } from '@kit.CoreVisionKit';
 import { image } from '@kit.ImageKit';
-import { InkPage, MathRecognition, MathWord, Rect, RecognizerWord, RecognizeSettings, TextRecognition } from 'libinkstead_ohos.so';
+import {
+  CoreBytes,
+  InkPage,
+  MathRecognition,
+  MathWord,
+  RecognizedText,
+  RecognizerInfo,
+  RecognizerWord,
+  RecognizeSettings,
+  Rect,
+  TextRecognition
+} from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { MathPrefs, mathFromWords } from './MathModel';
 
@@ -47,9 +58,44 @@ export async function readImageLines(input: TextRecognition): Promise<Recognizer
   if (input.isEmpty) {
     return undefined;
   }
-  const gray = input.image();
-  const w = Number(input.imageWidth);
-  const h = Number(input.imageHeight);
+  return readGrayLines(input.image(), Number(input.imageWidth), Number(input.imageHeight));
+}
+
+/**
+ * The page read pass by pass (#248): ink written over earlier ink is its own pass, so a sum written
+ * over a word is read on its own. One pass on a page where nothing is written over. Undefined when
+ * there is nothing to read or the kit could not read a pass. An older core without passes reads the
+ * page in one go.
+ */
+export async function readImagePasses(input: TextRecognition): Promise<RecognizerWord[][] | undefined> {
+  if (input.isEmpty) {
+    return undefined;
+  }
+  const count = typeof input.passImage === 'function' ? Number(input.passes) : 1;
+  if (count <= 1) {
+    const words = await readImageLines(input);
+    return words === undefined ? undefined : [words];
+  }
+  const out: RecognizerWord[][] = [];
+  for (let n = 0; n < count; n++) {
+    const words = await readGrayLines(input.passImage(n), Number(input.passImageWidth(n)), Number(input.passImageHeight(n)));
+    if (words === undefined) {
+      return undefined;
+    }
+    out.push(words);
+  }
+  return out;
+}
+
+/** The finished result of readImagePasses' words: in passes when there was more than one. */
+export function finishPasses(input: TextRecognition, engine: RecognizerInfo, passes: RecognizerWord[][]): RecognizedText {
+  if (passes.length > 1) {
+    return input.finishPasses(engine, passes);
+  }
+  return input.finish(engine, passes.length === 1 ? passes[0] : []);
+}
+
+async function readGrayLines(gray: CoreBytes | null, w: number, h: number): Promise<RecognizerWord[] | undefined> {
   if (gray === null || w <= 0 || h <= 0 || gray.length < w * h) {
     return undefined;
   }
