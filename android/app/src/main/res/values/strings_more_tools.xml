@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- More tools at the end of the tray (flow 2 e2-moretools, #278). -->
+<resources>
+    <string name="more_tools">More tools</string>
+    <string name="cv_more_pens">Pens</string>
+    <string name="cv_more_aids">Aids</string>
+    <string name="cv_mirror">Mirror</string>
+    <string name="cv_edit_tray">Edit the tray</string>
+</resources>

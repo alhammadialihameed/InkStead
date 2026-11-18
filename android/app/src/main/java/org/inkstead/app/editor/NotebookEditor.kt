@@ -964,6 +964,31 @@ fun NotebookEditorScreen(
                                 }
                             }
                         }
+                        // More tools at the end of the tray (flow 2 `e2-moretools`), with the canvas.
+                        var moreToolsOpen by remember { mutableStateOf(false) }
+                        var editTray by remember { mutableStateOf(false) }
+                        val morePickers = cv?.let { rememberCanvasPickers(it) { show(context.getString(R.string.toast_edit_failed)) } }
+                        val moreTools: (@Composable () -> Unit)? = if (cv != null && morePickers != null) {
+                            {
+                                Box {
+                                    MoreToolsButton(
+                                        selected = state.tool !in trayTools(trayTools, state.tool),
+                                        vertical = placement.vertical,
+                                    ) { moreToolsOpen = !moreToolsOpen }
+                                    MoreToolsPanel(
+                                        open = moreToolsOpen,
+                                        compact = compact,
+                                        screen = cv,
+                                        pickers = morePickers,
+                                        trayTools = trayTools,
+                                        onTool = onTrayTool,
+                                        onEditTray = display?.let { { editTray = true } },
+                                        onDismiss = { moreToolsOpen = false },
+                                    )
+                                }
+                            }
+                        } else null
+                        if (editTray && display != null) org.inkstead.app.display.ToolbarEditor(display, onClose = { editTray = false })
                         if (!reading && placement != ToolbarPlacement.Floating) {
                             ToolTray(
                                 state = state,
@@ -973,6 +998,7 @@ fun NotebookEditorScreen(
                                 onColor = { controller.setColor(it) },
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                                 side = placement.takeIf { it.vertical },
+                                moreTools = moreTools,
                                 modifier = Modifier
                                     .align(
                                         when (placement) {
@@ -1142,6 +1168,7 @@ fun NotebookEditorScreen(
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                                 onToolPlaced = { tool, x -> toolCentres[tool] = x },
                                 fingerDrawing = fingerDraws to toggleFingerDrawing,
+                                moreTools = moreTools,
                             )
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
