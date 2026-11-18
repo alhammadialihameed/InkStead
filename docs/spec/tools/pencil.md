@@ -37,5 +37,5 @@ No pencil-specific feedback beyond that.
 |---|---|---|---|---|
 | T1 width and opacity | `pressure_changes_width_per_pen`, `light_is_above_default_and_firm_below` | | | |
 | T2 tilt | `tilted_pencil_is_wider` | | | Apple and Android: a synthetic tilted stroke is drawn wider than an upright one (renderer test on the dry layer) |
-| T3 same grain | `same_outline_on_every_platform`, `same_points_give_the_same_outline`, `ink::grain` (`the_grain_seed_comes_from_the_stroke_id`, `the_grain_sits_on_the_paper`, `shaders_can_check_themselves_against_these_values`) | | | the renderers draw the grain from `ink::grain` (needs the UniFFI and N-API export); the PDF export draws it as a vector pattern |
+| T3 same grain | `same_outline_on_every_platform`, `same_points_give_the_same_outline`, `ink::grain` (`the_grain_seed_comes_from_the_stroke_id`, `the_grain_sits_on_the_paper`, `shaders_can_check_themselves_against_these_values`); PDF export: `the_pdf_grain_is_the_cores_grain`, `the_pdf_grain_follows_the_outline`, `pencil_strokes_carry_their_grain_into_the_pdf` | `PencilGrainTests` | `PencilGrainTest` | the iPad and Android renderers draw the grain on the wet and dry pencil, after the Phase 1 Pencil test (HarmonyOS: `PencilGrain` in the canvas) |
 | T4 hover width | | | | with pen.md T6 |
