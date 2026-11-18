@@ -163,7 +163,7 @@ One trap: argent's `boot-device` starts the emulator with `-gpu auto`, which her
 |---|---|---|---|---|
 | Back (#183) | ≤ 100 ms | 15 to 32 ms | 26 to 82 ms (the first 82 ms, then 26 to 34) | yes |
 | Open a notebook again | ≤ 200 ms | 129 to 147 ms | 43 to 50 ms (first after launch 142 ms) | yes |
-| Frames while it opens | 1 frame | **one late frame of 161 to 169 ms** (16 November: about 47 ms) | 2 to 5 late frames of 36 to 46 ms | no |
+| Frames while it opens | 1 frame | one late frame of 150 to 169 ms, the same as the 16 November build (see below) | 2 to 5 late frames of 36 to 46 ms | no |
 | Scrolling, between page changes (#180) | 0 hitches longer than 1 frame | 120 frames per 2 s, no hitches | 117 to 120 frames per 2 s, 1 to 4 of 33 to 36 ms per 2 s | iPad yes, Android no |
 | The page being edited changes at the end of a scroll | 1 frame | one frame of 51 to 53 ms (16 November: the focus pass, 18 to 25 ms, in a split frame) | not counted apart | no |
 | Go to another page | ≤ 200 ms | 32 to 49 ms | 50 ms | yes |
@@ -171,7 +171,14 @@ One trap: argent's `boot-device` starts the emulator with `-gpu auto`, which her
 | Ink sharp again after a zoom | ≤ 150 ms | the frame after the zoom (draw 9 to 13 ms, sharp 6 ms) | not timed apart | iPad yes |
 
 What changed since 16 November:
-1. **iPad, opening a notebook:** the late frame grew from about 47 ms to 161 to 169 ms. The page work in the log stays small (strokes 8 to 10 ms, drawing 7 to 8 ms, show 10 to 11 ms), so it is the editor's interface being built. The editor gained bars and controls since, and that is the first thing to look at with a trace.
+1. **iPad, opening a notebook: not a regression.** The "about 47 ms" of 16 November was the SwiftUI part of that frame, not the whole frame. Built again from the 16 November main (`d45e1dde`) and measured right after main, with the same steps on the same simulator:
+
+   | Build | Open a notebook again | Worst frame while it opens |
+   |---|---|---|
+   | 16 November main `d45e1dde` | 124 to 125 ms | 152 to 156 ms |
+   | 18 November main `7475a741` | 123 to 125 ms | 154 to 156 ms |
+
+   A trace of the open frame on main: the page (`showCurrentPage`, 25 to 29 ms, with the stroke read 15 to 18 ms and the drawing 16 ms), the canvas view being made (18 to 20 ms), the editor model (10 to 13 ms), the title bar's layout (21 to 23 ms) and the rest SwiftUI's graph. Laying out the title bar once instead of twice was tried; it gained at most 10 ms, within the noise, so it was left out. What is left is the editor being built, which Phases 3 and 4 rebuild to the designs, and the page's own loading and drawing, which belong to the ink core and wait for the iPad Pencil test.
 2. **iPad, the frame at a page change** is now 51 to 53 ms. It was split into pieces of at most 25 ms. The page work is unchanged (show 2 ms, position 3 to 4 ms, draw 6 to 7 ms), so the rest is again the interface around the page.
 3. **Back** stays well within its budget on both, so #183 is not Back's own time on these builds. What a person feels as slow and glitchy is more likely the late frames around opening and changing pages above. Only a trace on a device can tell.
 
