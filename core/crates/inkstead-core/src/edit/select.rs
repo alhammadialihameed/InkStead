@@ -834,4 +834,25 @@ mod tests {
         assert_eq!(s.style.width, 3.0);
         assert!(ed.set_style(&sel, Some("red"), None).is_err());
     }
+
+    #[test]
+    fn a_loop_around_half_a_word_takes_what_is_mostly_inside() {
+        // Lasso T1: a stroke is selected when at least 60 % of its points
+        // are inside the loop.
+        let (_dir, mut ed) = editor();
+        let letter = |x0: f64| -> Vec<crate::ink::InkPoint> {
+            (0..=10)
+                .map(|i| crate::ink::InkPoint::new(x0 + f64::from(i), 10.0, i as u32 * 8))
+                .collect()
+        };
+        let letters: Vec<StrokeId> = [0.0, 15.0, 30.0, 45.0, 60.0]
+            .iter()
+            .map(|&x| ed.add_stroke(pen(), letter(x)).unwrap().id)
+            .collect();
+        let around = |right: f64| vec![(-5.0, 0.0), (right, 0.0), (right, 20.0), (-5.0, 20.0)];
+        // To x = 36.5: 7 of the third letter's 11 points (64 %) are inside.
+        assert_eq!(ed.select_lasso(&around(36.5)), letters[..3].to_vec());
+        // To x = 35.5: 6 of 11 (55 %) is not enough.
+        assert_eq!(ed.select_lasso(&around(35.5)), letters[..2].to_vec());
+    }
 }
