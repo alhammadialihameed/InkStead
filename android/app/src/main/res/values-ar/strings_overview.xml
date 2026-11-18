@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ov_select">تحديد</string>
+    <string name="ov_select_all">تحديد الكل</string>
+    <string name="ov_select_none">إلغاء التحديد</string>
+    <string name="ov_duplicate">تكرار</string>
+    <string name="ov_bookmark">علامة</string>
+    <string name="ov_export">تصدير</string>
+    <string name="ov_selected">تم تحديد %1$d</string>
+    <string name="ov_pages_deleted">حُذفت %1$d صفحات</string>
+</resources>

@@ -681,6 +681,67 @@ final class NotebookEditorModel {
         }
     }
 
+    /// Moves several pages to Deleted pages at once (the overview's Delete); Undo brings them
+    /// all back in their places.
+    func deletePages(_ ids: [String]) {
+        guard ids.count > 1 else {
+            if let id = ids.first { deletePage(id) }
+            return
+        }
+        do {
+            saveNow()
+            let currentID = currentPage?.id
+            if let currentID, ids.contains(currentID) { page = nil }
+            // Back to front, so each page keeps its old place on Undo.
+            for id in ids.reversed() { try notebook.deletePage(id: id) }
+            try reloadPages()
+            let index = currentID.flatMap { id in pages.firstIndex { $0.id == id } } ?? min(currentIndex, pages.count - 1)
+            page = nil
+            try open(index: index)
+            toast = EditorToast(message: L10n.tr("\(ids.count) pages deleted"), actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.restorePages(ids)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Puts several deleted pages back, front to back so each lands in its old place.
+    func restorePages(_ ids: [String]) {
+        do {
+            for id in ids { _ = try notebook.restorePage(id: id) }
+            try reloadPages()
+            page = nil
+            try open(index: pages.firstIndex { $0.id == ids.first } ?? currentIndex)
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Copies several pages, each right after itself (the overview's Duplicate).
+    func duplicatePages(_ ids: [String]) {
+        do {
+            saveNow()
+            flushSaves()
+            for id in ids.reversed() { _ = try notebook.duplicatePage(id: id) }
+            try reloadPages()
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Bookmarks several pages, or removes their bookmarks (the overview's Bookmark).
+    func setBookmarks(_ ids: [String], on: Bool) {
+        do {
+            for id in ids where pages.first(where: { $0.id == id })?.bookmarked != on {
+                try notebook.setBookmark(pageID: id, bookmarked: on)
+            }
+            try reloadPages()
+        } catch {
+            report(error)
+        }
+    }
+
     /// Puts a deleted page back in its old place and opens it (PAG-08).
     func restorePage(_ id: String) {
         do {

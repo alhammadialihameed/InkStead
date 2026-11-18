@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.editor
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.ink.StubCanvas
+import org.inkstead.app.ink.StubCore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The page overview (#278; PAG-08; flow 2 `e2-overview`, `e2-overview-select`): More › Page overview
+ * shows every page; Select picks pages for the bar at the bottom, whose actions are 48 dp; deleted
+ * pages wait at the end. Phone and tablet.
+ */
+@RunWith(AndroidJUnit4::class)
+class PageOverviewTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var controller: EditorController
+
+    private fun open() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        val core = StubCore()
+        val lib = core.openLibrary("test", null)
+        val nb = lib.openNotebook(lib.createNotebook("Overview").id)
+        nb.addPage(1, "grid")
+        nb.addPage(2, "dotted")
+        compose.runOnUiThread {
+            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
+        }
+        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("more").performClick()
+        compose.waitForIdle()
+        if (compose.onAllNodes(hasTestTag("moreSheet")).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("pageOverview").performScrollTo()
+        }
+        compose.onNodeWithTag("pageOverview").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun page(i: Int) = compose.onNodeWithTag("overviewPage-$i")
+
+    @Test
+    fun selectDuplicateAndDelete() {
+        open()
+        for (i in 0..2) page(i).fetchSemanticsNode()
+        val minHeight = 48 * compose.activity.resources.displayMetrics.density - 1
+        compose.onNodeWithTag("overviewSelect").performClick()
+        page(0).performClick()
+        page(1).performClick()
+        compose.onNodeWithTag("overviewTitle", useUnmergedTree = true).assertTextEquals("2 selected")
+        for (tag in listOf("overviewDuplicate", "overviewPaper", "overviewBookmark", "overviewDelete")) {
+            val h = compose.onNodeWithTag(tag).fetchSemanticsNode().size.height
+            assertTrue("$tag is $h px high (< 48 dp)", h >= minHeight)
+        }
+        compose.onNodeWithTag("overviewDuplicate").performClick()
+        compose.waitForIdle()
+        assertEquals(5, controller.state.pages.size)
+
+        // Each copy follows its page: delete the copies at 1 and 3.
+        page(1).performClick()
+        page(3).performClick()
+        compose.onNodeWithTag("overviewDelete").performClick()
+        compose.waitForIdle()
+        assertEquals(3, controller.state.pages.size)
+        assertEquals(2, controller.state.deletedPages.size)
+        compose.onNodeWithTag("overviewGrid").performScrollToNode(hasTestTag("deletedPages"))
+        compose.onNodeWithTag("deletedPages").fetchSemanticsNode()
+
+        compose.onNodeWithTag("overviewDone").performClick()
+        compose.waitForIdle()
+        assertTrue("Done did not close the overview", compose.onAllNodes(hasTestTag("overview")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun tappingAPageOpensIt() {
+        open()
+        page(2).performClick()
+        compose.waitForIdle()
+        assertEquals(2, controller.state.currentIndex)
+        assertTrue(compose.onAllNodes(hasTestTag("overview")).fetchSemanticsNodes().isEmpty())
+    }
+}

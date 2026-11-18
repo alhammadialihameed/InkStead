@@ -131,6 +131,69 @@ final class DrawingUITests: XCTestCase {
         deleteThePage()
     }
 
+    /// PAG-08, #278: More › Page overview shows every page; Select picks pages for the bar at the
+    /// bottom (`e2-overview`, `e2-overview-select`). iPad and iPhone.
+    @MainActor
+    func testPageOverviewSelectsDuplicatesAndDeletes() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        if !isPad {
+            app.tabBars.buttons["Notes"].tap()
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(pageNumber.waitForExistence(timeout: 10))
+        let count = pageCount(pageNumber.label)
+
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        let overviewRow = app.buttons["editor.overview"].firstMatch
+        XCTAssertTrue(overviewRow.waitForExistence(timeout: 5))
+        overviewRow.tap()
+        // Pages are buttons, and toggles while selecting: find them by id.
+        func tile(_ n: Int) -> XCUIElement { app.descendants(matching: .any).matching(identifier: "overview.page.\(n)").firstMatch }
+        let first = tile(1)
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "the overview did not open")
+        XCTAssertTrue(tile(count).exists, "not every page is in the overview")
+        for id in ["overview.select", "overview.done"] {
+            XCTAssertGreaterThanOrEqual(app.buttons[id].frame.height, 44 - 0.01, "\(id) is under 44 pt")
+        }
+
+        func pages() -> Int {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'overview.page.'")).count
+        }
+        app.buttons["overview.select"].tap()
+        first.tap()
+        tile(2).tap()
+        XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 3), "the title does not count the selection")
+        app.buttons["overview.duplicate"].tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in pages() == count + 2 }, object: nil)], timeout: 5), .completed, "Duplicate made no copies")
+
+        // Delete the two copies (pages 2 and 4: each copy follows its page).
+        tile(2).tap()
+        tile(4).tap()
+        let delete = app.buttons["overview.delete"]
+        XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "Delete is under 44 pt")
+        delete.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in pages() == count }, object: nil)], timeout: 5), .completed, "Delete left the copies")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "page-overview"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(app.buttons["pages.deleted"].firstMatch.waitForExistence(timeout: 3), "no Deleted pages at the end")
+
+        app.buttons["overview.done"].tap()
+        XCTAssertFalse(app.buttons["overview.done"].waitForExistence(timeout: 2), "Done did not close the overview")
+        XCTAssertEqual(pageCount(pageNumber.label), count)
+    }
+
     /// PAG-08: a deleted page waits under Deleted pages at the end of the
     /// Pages panel, and Restore puts it back in its place (#274).
     @MainActor

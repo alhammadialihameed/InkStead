@@ -73,6 +73,8 @@ struct NotebookEditorView: View {
 
     @State private var showsPanel = false
     @State private var paperSheet: PaperSheet?
+    /// The page overview (PAG-08, `e2-overview`), full screen.
+    @State private var showsOverview = false
     @State private var showsNotebookSettings = false
     /// Flow 10, Capture A3: scanning pages into this notebook.
     @State private var scanning = false
@@ -120,7 +122,8 @@ struct NotebookEditorView: View {
                 onBack: onClose,
                 onPanel: { withInkAnimation(Tokens.Motion.panel) { showsPanel.toggle() } },
                 onAddPage: { paperSheet = .add },
-                onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } },
+                onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change([id]) } },
+                onOverview: openOverview,
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
@@ -161,7 +164,8 @@ struct NotebookEditorView: View {
         .background(colors.surfaceSunken)
         .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
             NavigationStack {
-                PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
+                PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) },
+                      onOverview: openOverview)
                     .navigationTitle("Pages")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -179,6 +183,9 @@ struct NotebookEditorView: View {
         .sheet(isPresented: $showsNotebookSettings) {
             NotebookSettingsSheet(model: model)
                 .inkThemed()
+        }
+        .fullScreenCover(isPresented: $showsOverview) {
+            PageOverviewView(model: model).inkThemed()
         }
         .sheet(item: $paperSheet) { sheet in
             TemplatePickerSheet(model: model, sheet: sheet, onScan: {
@@ -334,6 +341,16 @@ struct NotebookEditorView: View {
     }
 
     /// Share in the title bar: the whole notebook as a PDF.
+    /// The overview covers the screen; on iPhone the Pages sheet goes first.
+    private func openOverview() {
+        guard isCompact, showsPanel else {
+            showsOverview = true
+            return
+        }
+        showsPanel = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showsOverview = true }
+    }
+
     private func shareNotebook() {
         guard let url = model.notebookPDF() else { return }
         sharedFile = EditorShareItem(items: [url])
@@ -357,14 +374,15 @@ struct NotebookEditorView: View {
         let edge = HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft)
         if showsPanel && !isCompact && !focused {
             if panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
-            PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
+            PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) },
+                      onOverview: openOverview)
                 .frame(width: 300)
                 .transition(.inkSlide(edge, Tokens.Motion.panel))
             if !panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
         } else if !isCompact && !focused {
             // The page strip stands in for the closed panel (flow 2, Writing A3).
             if panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
-            PageStrip(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
+            PageStrip(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) })
                 .transition(.inkFade)
             if !panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
         }
@@ -523,14 +541,15 @@ struct NotebookEditorView: View {
 /// Which paper sheet is open: adding a page, or changing a page's paper.
 enum PaperSheet: Identifiable, Hashable {
     case add
-    case change(String)
+    /// The paper of one page, or of the pages chosen in the overview.
+    case change([String])
     /// The notebook's paper for new pages (Notebook settings).
     case defaults
 
     var id: String {
         switch self {
         case .add: "add"
-        case .change(let page): "change-\(page)"
+        case .change(let pages): "change-\(pages.joined(separator: ","))"
         case .defaults: "defaults"
         }
     }
@@ -578,6 +597,7 @@ private struct EditorTitleBar: View {
     let onPanel: () -> Void
     let onAddPage: () -> Void
     let onChangePaper: () -> Void
+    let onOverview: () -> Void
     // M5
     let aiService: AIService?
     let onSummarize: () -> Void
@@ -902,7 +922,7 @@ private struct EditorTitleBar: View {
                                 kind: .action { model.toggleBookmark(current.id) }))
         }
         page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus", kind: .action(onAddPage)))
-        page.append(MoreRow(id: "editor.overview", title: Text("Page overview"), symbol: "square.grid.2x2", kind: .action(onPanel)))
+        page.append(MoreRow(id: "editor.overview", title: Text("Page overview"), symbol: "square.grid.2x2", kind: .action(onOverview)))
         page.append(MoreRow(id: "editor.changePaper", title: Text("Change paper…"), symbol: "doc.richtext", kind: .action(onChangePaper)))
 
         var work: [MoreRow] = []

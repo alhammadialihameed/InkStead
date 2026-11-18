@@ -225,6 +225,70 @@ export class EditorController implements InkHost, QueueEditor {
     }
   }
 
+  /** Moves several pages to Deleted pages (the overview's Delete). */
+  deletePages(pageIds: string[]): void {
+    const book = this.notebook;
+    if (book === undefined || pageIds.length === 0) {
+      return;
+    }
+    const currentId = this.currentPageId();
+    this.saveNow();
+    try {
+      for (let i = pageIds.length - 1; i >= 0; i--) {
+        book.deletePage(pageIds[i]);
+      }
+      this.reloadPages();
+    } catch (e) {
+      this.fail('delete pages', e as Error);
+    }
+    if (pageIds.indexOf(currentId) >= 0) {
+      this.page = undefined;
+      this.openPageAt(Math.min(this.pageIndex, this.pages.length - 1));
+    } else {
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+      this.onStateChanged();
+    }
+  }
+
+  /** Copies several pages, each right after itself (the overview's Duplicate). */
+  duplicatePages(pageIds: string[]): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    const currentId = this.currentPageId();
+    this.saveNow();
+    try {
+      for (let i = pageIds.length - 1; i >= 0; i--) {
+        book.duplicatePage(pageIds[i]);
+      }
+      this.reloadPages();
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+    } catch (e) {
+      this.fail('duplicate pages', e as Error);
+    }
+    this.onStateChanged();
+  }
+
+  /** Bookmarks several pages, or removes their bookmarks (the overview's Bookmark). */
+  setBookmarks(pageIds: string[], on: boolean): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    try {
+      for (const p of this.pages) {
+        if (pageIds.indexOf(p.id) >= 0 && p.bookmarked !== on) {
+          book.setBookmark(p.id, on);
+        }
+      }
+      this.reloadPages();
+    } catch (e) {
+      this.fail('bookmark pages', e as Error);
+    }
+    this.onStateChanged();
+  }
+
   /** Puts a deleted page back in its old place and opens it (PAG-08). */
   restorePage(pageId: string): void {
     const book = this.notebook;

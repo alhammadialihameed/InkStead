@@ -124,7 +124,13 @@ import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.workspace.notebookDropTarget
 
 /** What the paper sheet is open for. */
-private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int, val defaults: Boolean = false)
+private data class PaperRequest(
+    val forNewPage: Boolean,
+    val pageIndex: Int,
+    val defaults: Boolean = false,
+    /** More pages to change with [pageIndex] (the overview's Paper). */
+    val more: List<Int> = emptyList(),
+)
 
 /**
  * The notebook editor: title bar, the page with the low-latency ink surface, the pen tray, the
@@ -186,6 +192,8 @@ fun NotebookEditorScreen(
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
     var notebookSettings by remember { mutableStateOf(false) }
     var showsHistory by remember { mutableStateOf(false) }
+    // The page overview (PAG-08, `e2-overview`), full screen.
+    var showsOverview by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     // The toast's one action, such as Undo after Delete page (Material 3 Snackbar).
     var toastAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -527,6 +535,7 @@ fun NotebookEditorScreen(
         onDuplicate = { i -> guarded { controller.duplicatePage(i) } },
         onDelete = { i -> guarded { controller.deletePage(i) } },
         onRestore = { id -> guarded { controller.restorePage(id) } },
+        onOverview = { showsOverview = true },
         onMove = { from, to -> guarded { controller.movePage(from, to) } },
         onToggleBookmark = { i -> guarded { controller.toggleBookmark(i) } },
         onChangePaper = { i -> paper = PaperRequest(forNewPage = false, pageIndex = i) },
@@ -616,6 +625,7 @@ fun NotebookEditorScreen(
                 panelOpen = panelOpen,
                 onBack = exit::close,
                 onTogglePanel = { panelOpen = !panelOpen },
+                onOverview = { showsOverview = true },
                 fingerDrawing = fingerDraws to toggleFingerDrawing,
                 onUndo = { guarded { controller.undo() } },
                 onRedo = { guarded { controller.redo() } },
@@ -1275,11 +1285,43 @@ fun NotebookEditorScreen(
                     guarded {
                         when (mode) {
                             PaperMode.Add -> controller.addPage(chosen, position, useForNew)
-                            PaperMode.Change -> controller.setPaper(req.pageIndex, chosen.template, chosen.color)
+                            PaperMode.Change -> (listOf(req.pageIndex) + req.more).forEach { controller.setPaper(it, chosen.template, chosen.color) }
                             PaperMode.Defaults -> controller.setPageDefaults(chosen)
                         }
                     }
                 },
+            )
+        }
+        if (showsOverview) {
+            PageOverview(
+                state = state,
+                title = state.notebookTitle,
+                actions = pageActions,
+                overview = OverviewActions(
+                    onDuplicate = { ids -> guarded { controller.duplicatePages(ids) } },
+                    onPaper = { indices ->
+                        if (indices.isNotEmpty()) paper = PaperRequest(forNewPage = false, pageIndex = indices.first(), more = indices.drop(1))
+                    },
+                    onBookmark = { ids, on -> guarded { controller.setBookmarks(ids, on) } },
+                    onExport = cv?.let { screen ->
+                        { ids: List<String> ->
+                            if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, ids)) show(context.getString(R.string.toast_edit_failed))
+                        }
+                    },
+                    onDelete = { ids ->
+                        guarded {
+                            controller.deletePages(ids)
+                            show(
+                                if (ids.size == 1) context.getString(R.string.toast_page_deleted) else context.getString(R.string.ov_pages_deleted, ids.size),
+                                context.getString(R.string.undo) to {
+                                    runCatching { controller.restorePages(ids) }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                                    Unit
+                                },
+                            )
+                        }
+                    },
+                ),
+                onDismiss = { showsOverview = false },
             )
         }
         if (notebookSettings) {
@@ -1317,6 +1359,7 @@ private fun TitleBar(
     panelOpen: Boolean,
     onBack: () -> Unit,
     onTogglePanel: () -> Unit,
+    onOverview: () -> Unit,
     /** Draw with finger (#195): whether one finger draws, and the switch; after redo on a tablet. */
     fingerDrawing: Pair<Boolean, () -> Unit>? = null,
     onUndo: () -> Unit,
@@ -1457,7 +1500,7 @@ private fun TitleBar(
                     )
                 }
                 add { MoreItem(R.drawable.ic_plus, stringResource(R.string.add_page), "addPage", close, onClick = onAddPage) }
-                add { MoreItem(R.drawable.ic_grid, stringResource(R.string.more_page_overview), "pageOverview", close, onClick = onTogglePanel) }
+                add { MoreItem(R.drawable.ic_grid, stringResource(R.string.more_page_overview), "pageOverview", close, onClick = onOverview) }
                 add { MoreItem(R.drawable.ic_paper, stringResource(R.string.more_change_paper), "changePaper", close, onClick = onChangePaper) }
                 // UI-20 item 8: the same as the page's TalkBack action, for everyone.
                 if (canRecognizePage()) add { MoreItem(R.drawable.ic_text, stringResource(R.string.a11y_recognize_page), "recognizePage", close, onClick = onRecognizePage) }

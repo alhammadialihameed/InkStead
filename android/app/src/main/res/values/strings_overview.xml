@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The page overview (PAG-08, flow 2 e2-overview, e2-overview-select; #278). -->
+<resources>
+    <string name="ov_select">Select</string>
+    <string name="ov_select_all">Select all</string>
+    <string name="ov_select_none">Select none</string>
+    <string name="ov_duplicate">Duplicate</string>
+    <string name="ov_bookmark">Bookmark</string>
+    <string name="ov_export">Export</string>
+    <string name="ov_selected">%1$d selected</string>
+    <string name="ov_pages_deleted">%1$d pages deleted</string>
+</resources>

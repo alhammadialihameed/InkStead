@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "ov_select",
+      "value": "تحديد"
+    },
+    {
+      "name": "ov_select_all",
+      "value": "تحديد الكل"
+    },
+    {
+      "name": "ov_select_none",
+      "value": "إلغاء التحديد"
+    },
+    {
+      "name": "ov_duplicate",
+      "value": "تكرار"
+    },
+    {
+      "name": "ov_bookmark",
+      "value": "علامة"
+    },
+    {
+      "name": "ov_paper",
+      "value": "الورق"
+    },
+    {
+      "name": "ov_export",
+      "value": "تصدير"
+    },
+    {
+      "name": "ov_selected",
+      "value": "تم تحديد %d"
+    },
+    {
+      "name": "ov_pages_moved",
+      "value": "نُقلت %d صفحات إلى الصفحات المحذوفة"
+    }
+  ]
+}

@@ -132,3 +132,8 @@ export function orderTemplates(templates: string[]): string[] {
     .sort((a: number, b: number) => rank(templates[a]) !== rank(templates[b]) ? rank(templates[a]) - rank(templates[b]) : a - b)
     .map((i: number) => templates[i]);
 }
+
+/** Ids of the chosen pages, in page order. */
+export function chosenInOrder(pages: PageSummary[], chosen: string[]): string[] {
+  return pages.filter((p: PageSummary) => chosen.indexOf(p.id) >= 0).map((p: PageSummary) => p.id);
+}
