@@ -14,7 +14,10 @@ import {
 import { checkboxOf, parseJson } from '../main/ets/canvas/CanvasObjects';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
-import { alongRuler, MM_PT } from '../main/ets/canvas/ToolsMath';
+import { alongRuler, laserColor, MM_PT } from '../main/ets/canvas/ToolsMath';
+import { pagePaint } from '../main/ets/editor/DarkPages';
+import { isDarkPage, paintOnPaper } from '../main/ets/editor/Paper';
+import { dark, light } from '../main/ets/design/Tokens';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 /** An editor stand-in: the stub page, its strokes and the M4 session. */
@@ -251,6 +254,73 @@ export default function canvasInputTest() {
       input.up(2030);
       expect(input.tape.isOpen(id)).assertTrue();
       expect(host.strokes.length).assertEqual(1);
+    });
+
+    it('aLaserLoopStaysOpenAndLeavesNothing', 0, () => {
+      // Laser T1 and T2 (#170): the trail is line pieces along the pen, never a filled shape.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'laser';
+      const loop = circleCoords(300, 300, 80, 36);
+      input.down(pt(loop[0], loop[1], 0), 1000);
+      for (let i = 2; i + 1 < loop.length; i += 2) {
+        input.move(pt(loop[i], loop[i + 1], i * 5), 1000 + i * 5);
+      }
+      const pieces = input.laser.segments();
+      expect(pieces.length).assertEqual(input.laser.points.length - 1);
+      // Every piece is short and on the circle: nothing crosses the inside.
+      for (const p of pieces) {
+        expect(Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)).assertLess(20);
+        const mx = (p[0].x + p[1].x) / 2 - 300;
+        const my = (p[0].y + p[1].y) / 2 - 300;
+        expect(Math.hypot(mx, my)).assertLarger(75);
+      }
+      input.up(1300);
+      expect(host.strokes.length).assertEqual(0);
+    });
+
+    it('twoLaserTouchesAreNotJoined', 0, () => {
+      // #170: lifting the pen ends the line; the next touch starts its own.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'laser';
+      draw(input, lineCoords(100, 100, 200, 100, 5), 1000);
+      draw(input, lineCoords(100, 400, 200, 400, 5), 1100);
+      const pieces = input.laser.segments();
+      expect(pieces.length).assertEqual(input.laser.points.length - 2);
+      for (const p of pieces) {
+        expect(Math.abs(p[1].y - p[0].y)).assertLess(1);
+      }
+      expect(host.strokes.length).assertEqual(0);
+    });
+
+    it('laserDotModeShowsOnlyTheDot', 0, () => {
+      // Laser T3.
+      const host = new TestHost(false);
+      const settings = new ToolSettings();
+      settings.laserTrail = false;
+      const input = new CanvasInput(host, settings);
+      input.tool = 'laser';
+      input.down(pt(100, 100, 0), 1000);
+      input.move(pt(160, 120, 10), 1010);
+      input.move(pt(220, 140, 20), 1020);
+      expect(input.laser.segments().length).assertEqual(0);
+      expect(input.laser.points.length).assertEqual(1);
+      expect(input.laser.points[0].x).assertEqual(220);
+      input.up(1030);
+    });
+
+    it('aDarkPageUsesALighterLaserTint', 0, () => {
+      // Laser T7: by the page's own color, not the app's theme.
+      expect(isDarkPage(pagePaint(light, false, false).page)).assertFalse();
+      // The dark theme without Tinted pages keeps white pages: the laser keeps its color.
+      expect(isDarkPage(pagePaint(dark, true, false).page)).assertFalse();
+      expect(isDarkPage(pagePaint(dark, true, true).page)).assertTrue();
+      // Dark paper in the light theme is a dark page.
+      expect(isDarkPage(paintOnPaper(pagePaint(light, false, false), '#1E2326FF').page)).assertTrue();
+      expect(laserColor('red', false)).assertEqual('#E5252A');
+      expect(laserColor('red', true)).assertEqual('#FF7A7A');
+      expect(laserColor('blue', true)).assertEqual('#8CC4FF');
     });
 
     it('readModeAndLockedPagesDoNotWrite', 0, () => {
