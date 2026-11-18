@@ -2,7 +2,7 @@
 
 import { InkPage, RecognizedText, RecognizerInfo, RecognizeSettings, TextRecognition } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
-import { readImageLines } from '../math/MathReader';
+import { finishPasses, readImagePasses } from '../math/MathReader';
 
 // Recognize this page (UI-20 item 8): the background recognition for search, run now. The core
 // draws the page, Core Vision Kit reads it, and the core stores the result next to the page.
@@ -20,11 +20,11 @@ export async function recognizeWholePage(page: InkPage): Promise<string | undefi
     const stored: RecognizedText | null = page.recognizedText(true);
     return stored !== null && stored.text.trim().length > 0 ? stored.text : undefined;
   }
-  const words = await readImageLines(input);
-  if (words === undefined) {
+  const passes = await readImagePasses(input);
+  if (passes === undefined) {
     return undefined;
   }
-  const done: RecognizedText = input.finish(ENGINE, words);
+  const done: RecognizedText = finishPasses(input, ENGINE, passes);
   return done.text.trim().length > 0 ? done.text : undefined;
 }
 
@@ -46,10 +46,10 @@ export async function readPageForSearch(page: InkPage): Promise<boolean> {
     input.finish(ENGINE, []);
     return true;
   }
-  const words = await readImageLines(input);
-  if (words === undefined) {
+  const passes = await readImagePasses(input);
+  if (passes === undefined) {
     return false;
   }
-  input.finish(ENGINE, words);
+  finishPasses(input, ENGINE, passes);
   return true;
 }
