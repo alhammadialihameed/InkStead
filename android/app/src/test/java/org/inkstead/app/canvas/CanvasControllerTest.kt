@@ -146,6 +146,38 @@ class CanvasControllerTest {
         assertEquals(CanvasNotice.Erased, canvas.state.notice)
     }
 
+    /** Eraser T3: one motion down through three strokes cuts each, and one undo brings all three back. */
+    @Test
+    fun oneEraserMotionAcrossThreeStrokesIsOneUndo() {
+        val before = editor.scene.strokes().map { it.id }.toSet()
+        for (y in listOf(400f, 440f, 480f)) editor.commitStroke(line(y))
+        val drawn = editor.scene.strokes().map { it.id }.toSet()
+        assertEquals(before.size + 3, drawn.size)
+        editor.selectTool(EditorTool.Eraser)
+        editor.erase((0..20).map { InkPoint(200f, 380f + it * 6f, 0.5f, Float.NaN, Float.NaN, it * 8) })
+        val cut = editor.scene.strokes().map { it.id }.toSet()
+        assertTrue("the motion did not reach all three", (drawn - before).none { it in cut })
+        assertEquals("each stroke is not two pieces", before.size + 6, cut.size)
+        editor.undo()
+        assertEquals("one undo did not bring back all three", drawn, editor.scene.strokes().map { it.id }.toSet())
+    }
+
+    /** Eraser T7: with no filter, "erase all" is Clear page, and one undo restores the page. */
+    @Test
+    fun clearPageTakesEveryStrokeInOneUndo() {
+        for (y in listOf(400f, 440f)) editor.commitStroke(line(y))
+        editor.setPenType(PenTool.Highlighter)
+        editor.commitStroke(line(480f))
+        val drawn = editor.scene.strokes().map { it.id }.toSet()
+        assertFalse(EraseFilter.None.isActive)
+        assertEquals(drawn.size, canvas.countMatching(EraseFilter.None))
+        assertEquals(drawn.size, canvas.eraseAll(EraseFilter.None))
+        assertTrue("the page is not clear", editor.scene.strokes().isEmpty())
+        assertEquals("the text box is not ink", 1, editor.scene.objects().size)
+        editor.undo()
+        assertEquals("one undo did not restore the page", drawn, editor.scene.strokes().map { it.id }.toSet())
+    }
+
     @Test
     fun aTextBoxTakesTypingAsSplices() {
         val o = canvas.addTextBox(100f, 700f)!!
