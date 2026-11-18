@@ -1,0 +1,69 @@
+{
+  "id": "control-center-control",
+  "name": "Control Center control",
+  "group": 10,
+  "order": 3,
+  "purpose": "Quick note from Control Center (iOS 18 and later) and from Quick Settings on Android: one tap opens a new handwritten note in the Inbox, also while the device or the app is locked (then only that note shows, flow 8). The system draws the control; we give it the symbol, the name, Inkstead under it and, on iOS, our tint. HarmonyOS Control Panel has no entry for apps. For more than one action, use the Quick note or Quick capture widget.",
+  "surfaces": ["surface-sunken"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Tile": "The control's platter. The system's (glass on iOS 26, the shade's tile color on Android): drawn here in a stand-in. Decoration.",
+    "Symbol": "Our pen symbol. On iOS it takes our tint, accent: the one color we set.",
+    "Title": "“Quick note”. The system's text color; a stand-in here.",
+    "Subtitle": "“Inkstead” under the title (iOS) or as the tile's second line (Android). The system's color.",
+    "Active tile": "Android: an action tile shown active, filled by the system (Material You). Stand-ins here.",
+    "Focus ring": "Keyboard focus; the system draws it. Drawn here as a stand-in."
+  },
+  "tokens": {
+    "control-center-control-tile": "surface-raised",
+    "control-center-control-symbol": "accent",
+    "control-center-control-title": "on-surface",
+    "control-center-control-subtitle": "on-surface-muted",
+    "control-center-control-active": "accent",
+    "control-center-control-active-label": "on-accent",
+    "control-center-control-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "pressed", "label": "Pressed (the system's press)", "kind": "pressed"},
+    {"key": "focused", "label": "Focused (the system's ring)", "kind": "focused"},
+    {"key": "locked", "label": "While locked: still works, never dimmed", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Tile", "token": "control-center-control-tile", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Symbol", "token": "control-center-control-symbol", "against": "control-center-control-tile", "kind": "text"},
+    {"state": "rest", "part": "Title", "token": "control-center-control-title", "against": "control-center-control-tile", "kind": "decoration"},
+    {"state": "rest", "part": "Subtitle", "token": "control-center-control-subtitle", "against": "control-center-control-tile", "kind": "decoration"},
+    {"state": "rest", "part": "Active tile", "token": "control-center-control-active", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Active tile", "token": "control-center-control-active-label", "against": "control-center-control-active", "kind": "decoration"},
+    {"state": "pressed", "part": "Symbol", "token": "control-center-control-symbol", "against": "control-center-control-tile", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "control-center-control-focus", "against": "surfaces", "kind": "decoration"},
+    {"state": "focused", "part": "Symbol", "token": "control-center-control-symbol", "against": "control-center-control-tile", "kind": "text"},
+    {"state": "locked", "part": "Symbol", "token": "control-center-control-symbol", "against": "control-center-control-tile", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Quick note control (iOS)", "use": "A ControlWidgetButton, 2 by 1 by default: the pen symbol, Quick note and Inkstead. The person adds it from the controls gallery; it can also sit on the lock screen or the Action button."},
+    {"name": "Quick note tile (Android)", "use": "A Quick Settings tile with the pen icon, Quick note and Inkstead; the person adds it when editing Quick Settings, or Inkstead offers it once (requestAddTileService)."}
+  ],
+  "rtl": "The system mirrors the control: the symbol sits at the right of the title in Arabic. Only the title and subtitle strings are ours.",
+  "large_text": "The system sets the title's size and how it truncates; our title stays two short words so it fits at every size.",
+  "motion": "The system presses the control and opens Inkstead; Control Center or the shade slides away (the system's). The drawing shows the press. With reduced motion the system crossfades. In e-ink mode nothing moves.",
+  "reader": [
+    {"platform": "apple", "says": "“Quick note, Inkstead, button.” The system adds how to use it."},
+    {"platform": "android", "says": "“Quick note, Inkstead, button.” TalkBack reads the tile as Android draws it."},
+    {"platform": "harmony", "says": "No control: the lock screen's note entry and the Quick note card are read instead."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "native", "control": "ControlWidgetButton (WidgetKit, iOS 18) with an OpenIntent that opens a new note in the Inbox; ControlWidget with displayName Quick note", "colors": "Ours: the symbol and .tint(accent). The system's: the platter (glass on iOS 26), the title and subtitle colors, where the tint shows, the press and the focus ring. The system may put white on the tint: our light accent holds white at 6.4:1, the dark accent only 2.0:1, so the tint should be one fixed color, not the dark-theme accent (not yet confirmed on a device).", "behaviour": "Native: works on the lock screen and while the app is locked (then only the new note shows, flow 8), on the Action button, and with VoiceOver and Full Keyboard Access."},
+    {"platform": "android", "step": "native", "control": "TileService for a Quick Settings tile (Android 7 and later), an action tile that opens Inkstead with startActivityAndCollapse", "colors": "None are ours: the shade, the tile's fill, label and icon tint are the system's (Material You). We give the monochrome pen icon, the label and the subtitle.", "behaviour": "Native: the system's tile states (active, inactive, unavailable), the ripple, the focus and TalkBack."},
+    {"platform": "harmony", "step": "none", "control": "No control: HarmonyOS Control Panel has no entry for apps (as the canvas notes). Quick note stays on the lock screen's note entry and the home screen card (Widget).", "colors": "Nothing to color.", "behaviour": "The lock screen's note entry is the system's; whether Inkstead can be it is not confirmed."}
+  ],
+  "icons": ["pen", "lock"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 13 (\"Other\"): Quick note control (iPhone Control Center), Quick note control: Android Quick Settings, Quick note control: HarmonyOS Control Panel (no entry for apps).",
+    "Element list for 1.0 (#234): Control Center control; flow 8 Quick note while locked.",
+    "Apple HIG Controls and WidgetKit ControlWidget; Android Quick Settings tiles (TileService); HarmonyOS Design Control Panel."
+  ]
+}
