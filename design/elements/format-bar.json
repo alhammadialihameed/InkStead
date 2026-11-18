@@ -1,0 +1,95 @@
+{
+  "id": "format-bar",
+  "name": "Format bar",
+  "group": 6,
+  "order": 2,
+  "purpose": "The row of formatting buttons while typing a note. On iPad it floats near the keyboard; on iPhone it sits on the keyboard as one rounded bar. The Simple editor (decision 10) shows Aa for text styles, Bold, List, Checklist, Link, Photo and Handwriting; the Advanced editor shows Heading, Bold, Italic, the line type, Link, Callout and Code. Everything that is not writing lives in the More menu, not here.",
+  "surfaces": ["surface"],
+  "main_state": "bold-on",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The floating bar. Decoration: each tool carries its own contrast.",
+    "Bar edge": "A hairline around the bar where it floats over text. Decoration.",
+    "Tool": "The icon of a formatting button, or the letter of Heading and Aa.",
+    "Tool label": "The word under a tool in the Simple bar on iPad.",
+    "On fill": "The fill of a style that is on (Bold on). Decoration: the edge is the mark.",
+    "On edge": "The edge of a style that is on: the selection mark.",
+    "On tool": "The icon of a style that is on, on its fill.",
+    "Separator": "The thin line between groups of tools. Decoration.",
+    "Style row": "A text style in the Aa panel, drawn as it looks.",
+    "Style check": "The check next to the current line's style: the selection mark in the Aa panel.",
+    "Focus ring": "2 pt ring with a 2 pt gap when a tool is focused by keyboard."
+  },
+  "tokens": {
+    "format-bar-bar": "surface-raised",
+    "format-bar-edge": "outline",
+    "format-bar-tool": "on-surface",
+    "format-bar-label": "on-surface-muted",
+    "format-bar-on-fill": "accent-container",
+    "format-bar-on-edge": "accent",
+    "format-bar-on-tool": "on-accent-container",
+    "format-bar-separator": "outline",
+    "format-bar-style": "on-surface",
+    "format-bar-style-quiet": "on-surface-muted",
+    "format-bar-check": "accent",
+    "format-bar-disabled": "on-surface-disabled",
+    "format-bar-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, no style on", "kind": "rest"},
+    {"key": "bold-on", "label": "Bold on", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Italic", "kind": "hover"},
+    {"key": "pressed", "label": "Italic pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Heading focused", "kind": "focused"},
+    {"key": "disabled", "label": "Caret in a code block: styles off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "format-bar-bar", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Bar edge", "token": "format-bar-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Tool", "token": "format-bar-tool", "against": "format-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Tool label", "token": "format-bar-label", "against": "format-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Separator", "token": "format-bar-separator", "against": "format-bar-bar", "kind": "decoration"},
+    {"state": "rest", "part": "Style row", "token": "format-bar-style", "against": "format-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Style row", "token": "format-bar-style-quiet", "against": "format-bar-bar", "kind": "text"},
+    {"state": "bold-on", "part": "On fill", "token": "format-bar-on-fill", "against": "format-bar-bar", "kind": "decoration"},
+    {"state": "bold-on", "part": "On edge", "token": "format-bar-on-edge", "against": "format-bar-bar", "kind": "part"},
+    {"state": "bold-on", "part": "On tool", "token": "format-bar-on-tool", "against": "format-bar-on-fill", "kind": "text"},
+    {"state": "bold-on", "part": "Tool", "token": "format-bar-tool", "against": "format-bar-bar", "kind": "text"},
+    {"state": "bold-on", "part": "Style check", "token": "format-bar-check", "against": "format-bar-bar", "kind": "part"},
+    {"state": "hover", "part": "Tool", "token": "format-bar-tool", "against": "format-bar-bar", "kind": "text"},
+    {"state": "pressed", "part": "Tool", "token": "format-bar-tool", "against": "format-bar-bar", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "format-bar-focus", "against": "format-bar-bar", "kind": "focus"},
+    {"state": "focused", "part": "Tool", "token": "format-bar-tool", "against": "format-bar-bar", "kind": "text"},
+    {"state": "disabled", "part": "Tool", "token": "format-bar-disabled", "against": "format-bar-bar", "kind": "disabled"},
+    {"state": "disabled", "part": "Tool label", "token": "format-bar-disabled", "against": "format-bar-bar", "kind": "disabled"},
+    {"state": "disabled", "part": "Tool", "token": "format-bar-tool", "against": "format-bar-bar", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Floating bar (Advanced, iPad)", "use": "Heading, Bold, Italic | List or Checklist (one choice per line) | Link, Callout, Code block. It floats near the keyboard; every button is 44 pt. H opens the heading levels in a row over the bar, Callout the callout types."},
+    {"name": "Simple bar (iPad)", "use": "The default editor (decision 10): buttons with words: Aa (text styles), Bold, List, Checklist, Link, Photo, Handwriting. No Markdown marks show."},
+    {"name": "Keyboard bar (iPhone and phones)", "use": "The same seven buttons as icons in one rounded bar on the keyboard, each named for the screen reader; a long press shows the name. There is no hide-keyboard key on the bar (decision 27 = A): swiping down hides the keyboard, and the keyboard's own key does too where it has one."},
+    {"name": "Text styles (Aa)", "use": "The styles as they look (Title, Heading, Subheading, Body, Quote, Monospaced), the current one checked, then Bold, Italic, Underline and Strikethrough. A popover on iPad, a short sheet over the keyboard on iPhone. Picking a style closes it."},
+    {"name": "Heading levels", "use": "Body and H1 to H4 in a row over the bar, the current line's level marked; picking one closes the row."}
+  ],
+  "rtl": "The bar mirrors: Heading (or Aa) is at the right and Code (or Handwriting) at the left. The icons do not mirror, except the list icons, whose bullets move to the right. In Arabic the Bold and Italic glyphs stay as they are (they name the style, not a direction); Aa shows أ.",
+  "large_text": "The tools keep their 44 pt size and the icons grow to 28 pt at the largest sizes; the words under the Simple bar's tools wrap to two lines. When the bar no longer fits, it scrolls sideways and the last tools are reached by swiping it; nothing moves into a menu.",
+  "motion": "The bar lands from 16 pt below (duration-short 120 ms) when typing starts; on iPhone it rises with the keyboard on the system curve. Turning a style on fills the tool in duration-short. The Aa panel and the heading row grow from their button (0.94 to 1, duration-short). Haptic: none. With reduced motion the bar and panels crossfade in duration-short; in e-ink mode they appear at once.",
+  "reader": [
+    {"platform": "apple", "says": "Bar: “Format, toolbar.” Tools: “Bold, toggle button, on.” “Heading, button.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Bold, on, toggle button.” “Heading, button. Double-tap to activate.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Bold, selected, toggle.” “Heading, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "iPhone: ToolbarItemGroup(placement: .keyboard) on the system keyboard bar. iPad: our floating bar (a glass capsule pinned over the keyboard's top edge). Each tool is a Toggle with InkFormatToolStyle (a ToggleStyle) or a Button with InkButtonStyle.", "colors": "Tools, the on fill and edge, and disabled from the element tokens; the system's on look for a button-style Toggle is a tint wash with no 3:1 edge, so the style draws it. The bar is iOS 26 Liquid Glass with the solid fallback in surface-raised (Reduce Transparency, high contrast, e-ink).", "behaviour": "Kept: the keyboard toolbar placement and its rise with the keyboard on iPhone, the toggle trait and value for VoiceOver, keyboard shortcuts (⌘B, ⌘I) shown in the iPad shortcut overlay, pointer hover. The style adds the press look and the large-content viewer on long press."},
+    {"platform": "android", "step": "native", "control": "Material 3 Expressive HorizontalFloatingToolbar above the IME (imePadding) with OutlinedIconToggleButton for styles and IconButton for inserts", "colors": "FloatingToolbarDefaults colors: container surface-raised, content on-surface. IconButtonDefaults.iconToggleButtonColors: checkedContainerColor accent-container, checkedContentColor on-accent-container, disabledContentColor on-surface-disabled (no alpha); the toggle's border is accent when checked and none when not.", "behaviour": "Native ripple, Role.Checkbox toggle semantics, 48 dp targets, tooltips on long press."},
+    {"platform": "harmony", "step": "native", "control": "Our Row above the keyboard (expandSafeArea with the keyboard avoid mode RESIZE) holding ArkUI Toggle({ type: ToggleType.Button }) for styles and Button for inserts", "colors": "Toggle selectedColor accent-container with border accent bound to isOn; fontColor and the icon fillColor on-surface; disabled through stateStyles({ disabled }) with on-surface-disabled.", "behaviour": "Native press effect, ScreenReader toggle role, 48 vp targets."}
+  ],
+  "icons": ["text", "image", "pen"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 3: Markdown editor (Live), Simple editor (default), Simple editor: text styles, Heading levels, Callout types, Advanced editor (iPhone), Simple editor (iPhone), Text styles (iPhone).",
+    "Owner decisions 10 (Simple by default) and 27 (no hide-keyboard key: A).",
+    "Finished element pages (the catalog): Format bar.",
+    "Apple HIG Toolbars and Keyboards; Material 3 Expressive Toolbars; HarmonyOS Design Toolbar."
+  ]
+}
