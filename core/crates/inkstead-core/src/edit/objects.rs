@@ -641,6 +641,38 @@ mod tests {
     }
 
     #[test]
+    fn a_formula_keeps_the_strokes_it_was_read_from() {
+        // Formula T6: "Insert as formula" leaves the handwriting on the page
+        // and keeps its ids in `fromStrokes`, also in the saved page, so the
+        // formula can go back to ink: removing it leaves the strokes as
+        // they were.
+        let (_dir, mut ed) = editor();
+        let a = ed
+            .add_stroke(pen(), crate::edit::tests::horizontal(10.0))
+            .unwrap();
+        let b = ed
+            .add_stroke(pen(), crate::edit::tests::horizontal(30.0))
+            .unwrap();
+        let ids = vec![a.id.to_string(), b.id.to_string()];
+        let json = crate::math::math_object_json("x^2+1", 0.0, 60.0, &ids);
+        let f = ed.add_object(&json).unwrap();
+        let o = ed.object(&f.id).unwrap();
+        assert_eq!(o["fromStrokes"], serde_json::json!(ids));
+        assert_eq!(o["latex"], "x^2+1");
+        ed.save().unwrap();
+        let saved = std::fs::read_to_string(ed.page().path()).unwrap();
+        assert!(saved.contains("fromStrokes") && ids.iter().all(|id| saved.contains(id.as_str())));
+        let ink_before: Vec<_> = [&a.id, &b.id].map(|id| ed.stroke(id).unwrap().clone()).into();
+        ed.delete_items(&Selection {
+            objects: vec![f.id.clone()],
+            ..Selection::default()
+        });
+        assert!(ed.objects().is_empty());
+        let ink_after: Vec<_> = [&a.id, &b.id].map(|id| ed.stroke(id).unwrap().clone()).into();
+        assert_eq!(ink_after, ink_before);
+    }
+
+    #[test]
     fn connectors_follow_their_shapes() {
         let (_dir, mut ed) = editor();
         let a = ed
