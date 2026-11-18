@@ -7,6 +7,8 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { inkMenu } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
+import { requestNewCard } from '../study/NewCardSheet';
 
 /**
  * Title bar of a library screen. Trailing: the quick switcher, and on phones search, a menu
@@ -47,6 +49,17 @@ export struct FrameHeader {
         .fontColor(this.c().onSurface)
         .maxLines(1)
         .layoutWeight(1)
+      if (this.titleId === 'study') {
+        // + (New flashcard) on Study (#185).
+        InkButton({
+          label: $r('app.string.study_new_flashcard'),
+          variant: InkButtonVariant.Quiet,
+          iconOnly: true,
+          onTap: () => requestNewCard()
+        }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
+        }
+      }
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.note, color: this.c().onSurface })
       }
