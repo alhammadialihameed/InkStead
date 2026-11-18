@@ -3072,7 +3072,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         switch hover.state {
         case .began, .changed:
             guard let radius = HoverPreview.radius(tool: delegate.activeTool, width: delegate.activeStyle.width,
-                                                   eraserRadius: delegate.eraserRadius) else {
+                                                   eraserRadius: delegate.eraserRadius, altitude: hover.altitudeAngle) else {
                 setPath(cursorLayer, nil)
                 return
             }
