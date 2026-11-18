@@ -1115,8 +1115,10 @@ private struct StudyBarPill: View {
 
 // MARK: - Toast and selection bar
 
-private struct ToastView: View {
+struct ToastView: View {
     let toast: EditorToast
+    /// The action's id: the editor's, or the overview's over it.
+    var actionID = "editor.toast.action"
     let onAction: () -> Void
 
     @Environment(\.inkColors) private var colors
@@ -1129,7 +1131,7 @@ private struct ToastView: View {
                 Button(action, action: onAction)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accentContainer)
-                    .accessibilityIdentifier("editor.toast.action")
+                    .accessibilityIdentifier(actionID)
             }
         }
         .foregroundStyle(colors.surface)

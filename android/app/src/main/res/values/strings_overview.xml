@@ -10,4 +10,10 @@
     <string name="ov_export">Export</string>
     <string name="ov_selected">%1$d selected</string>
     <string name="ov_pages_deleted">%1$d pages deleted</string>
+    <string name="ov_move_to">Move to</string>
+    <string name="ov_new_notebook">New notebook…</string>
+    <string name="ov_moved_to">Moved to %1$s</string>
+    <string name="ov_new_notebook_hint">The chosen pages move to a new notebook.</string>
+    <string name="ov_move">Move</string>
+    <string name="ov_name">Name</string>
 </resources>

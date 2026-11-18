@@ -9,4 +9,10 @@
     <string name="ov_export">تصدير</string>
     <string name="ov_selected">تم تحديد %1$d</string>
     <string name="ov_pages_deleted">حُذفت %1$d صفحات</string>
+    <string name="ov_move_to">نقل إلى</string>
+    <string name="ov_new_notebook">دفتر جديد…</string>
+    <string name="ov_moved_to">نُقلت إلى %1$s</string>
+    <string name="ov_new_notebook_hint">تنتقل الصفحات المختارة إلى دفتر جديد.</string>
+    <string name="ov_move">نقل</string>
+    <string name="ov_name">الاسم</string>
 </resources>

@@ -2421,6 +2421,23 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     return this.summaryOf(copy);
   }
 
+  /** Move to (PAG-08): a copy of a page, with new ids, at the end of `target`; returns its id. */
+  copyPageTo(pageId: string, target: StubNotebook): string {
+    this.duplicatePage(pageId);
+    const copy = this.list.splice(this.indexOf(pageId) + 1, 1)[0];
+    target.appendCopy(copy);
+    return copy.id;
+  }
+
+  appendCopy(page: StubPageData): void {
+    this.list.push(page);
+  }
+
+  /** Undo of Move to: the copies go for good. */
+  removePagesForGood(ids: string[]): void {
+    this.list = this.list.filter((p: StubPageData) => ids.indexOf(p.id) < 0);
+  }
+
   deletePage(pageId: string): void {
     const index = this.indexOf(pageId);
     const page = this.list[index];
@@ -3232,6 +3249,32 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   createNotebook(title: string): NotebookSummary {
     const item = this.createNotebookIn('', title);
     return { id: item.notebookId ?? '', title: item.name, kind: 'ink', modifiedMs: item.modifiedMs };
+  }
+
+  movePages(from: string, pageIds: string[], to: string): string[] {
+    const source = this.books.find((b: StubNotebook) => b.id() === from);
+    const target = this.books.find((b: StubNotebook) => b.id() === to);
+    if (source === undefined || target === undefined || from === to) {
+      throw new Error(`cannot move to ${to}`);
+    }
+    const copies: string[] = [];
+    for (const id of pageIds) {
+      copies.push(source.copyPageTo(id, target));
+      source.deletePage(id);
+    }
+    return copies;
+  }
+
+  undoMovePages(from: string, pageIds: string[], to: string, copies: string[]): void {
+    const source = this.books.find((b: StubNotebook) => b.id() === from);
+    const target = this.books.find((b: StubNotebook) => b.id() === to);
+    if (source === undefined || target === undefined) {
+      return;
+    }
+    for (const id of pageIds) {
+      source.restorePage(id);
+    }
+    target.removePagesForGood(copies);
   }
 
   openNotebook(id: string): InkNotebook {

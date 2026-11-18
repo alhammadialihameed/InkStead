@@ -14,6 +14,9 @@ struct PageOverviewView: View {
     @State private var showsDeleted = false
     @State private var exported: SharedPDF?
     @State private var paperSheet: PaperSheet?
+    /// Move to › New notebook…: the name for it.
+    @State private var askingNewNotebook = false
+    @State private var newNotebookName = ""
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -67,11 +70,22 @@ struct PageOverviewView: View {
         }
         .background(colors.surfaceSunken)
         .overlay(alignment: .bottom) {
-            if selecting {
-                selectionBar
-                    .padding(.bottom, Tokens.Spacing.s4)
-                    .transition(.inkSlide(.bottom, Tokens.Motion.bar))
+            VStack(spacing: Tokens.Spacing.s3) {
+                // The editor's toast (Undo after Delete or Move to) shows here too, over the cover.
+                if let toast = model.toast {
+                    ToastView(toast: toast, actionID: "overview.toast.action") {
+                        if let perform = toast.perform { perform() } else { model.redo() }
+                        model.toast = nil
+                    }
+                    .transition(.inkSlide(.bottom, Tokens.Motion.toast))
+                }
+                if selecting {
+                    selectionBar
+                        .transition(.inkSlide(.bottom, Tokens.Motion.bar))
+                }
             }
+            .padding(.bottom, Tokens.Spacing.s4)
+            .inkAnimation(Tokens.Motion.toast, value: model.toast)
         }
         .sheet(isPresented: $showsDeleted) {
             DeletedPagesSheet(model: model).inkThemed()
@@ -169,6 +183,7 @@ struct PageOverviewView: View {
                     }
                 }
             }
+            moveToMenu
             barButton("Delete", symbol: "trash", id: "overview.delete", destructive: true) {
                 model.deletePages(chosen)
                 withInkAnimation(Tokens.Motion.bar) {
@@ -183,6 +198,56 @@ struct PageOverviewView: View {
         .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("overview.bar")
+    }
+
+    /// Move to (`e2-overview-select`): the other notebooks, then New notebook….
+    private var moveToMenu: some View {
+        Menu {
+            ForEach(model.otherNotebooks()) { notebook in
+                Button {
+                    finishMove { model.movePages(chosen, to: notebook) }
+                } label: {
+                    Label(notebook.title, systemImage: "book.closed")
+                }
+            }
+            Divider()
+            Button {
+                newNotebookName = ""
+                askingNewNotebook = true
+            } label: {
+                Label("New notebook…", systemImage: "plus")
+            }
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "arrow.right.doc.on.clipboard").font(.body)
+                Text("Move to").font(.caption2.weight(.medium)).lineLimit(1)
+            }
+            .foregroundStyle(colors.onSurface)
+            .frame(minWidth: 64, minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .opacity(selected.isEmpty ? 0.4 : 1)
+        .accessibilityIdentifier("overview.moveTo")
+        .alert("New notebook", isPresented: $askingNewNotebook) {
+            TextField("Name", text: $newNotebookName)
+                .accessibilityIdentifier("overview.newNotebookName")
+            Button("Cancel", role: .cancel) {}
+            Button("Move") {
+                let name = newNotebookName
+                finishMove { model.movePages(chosen, toNewNotebook: name) }
+            }
+            .accessibilityIdentifier("overview.newNotebookMove")
+        } message: {
+            Text("The chosen pages move to a new notebook.")
+        }
+    }
+
+    private func finishMove(_ move: () -> Void) {
+        move()
+        withInkAnimation(Tokens.Motion.bar) {
+            selected = []
+            selecting = false
+        }
     }
 
     private func barButton(_ title: LocalizedStringKey, symbol: String, id: String, destructive: Bool = false,

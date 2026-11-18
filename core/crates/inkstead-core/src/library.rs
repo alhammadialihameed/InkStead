@@ -19,7 +19,7 @@ use crate::doc::note::{Note, note_doc_id};
 use crate::doc::notebook::{BOOK_FILE, NOTEBOOK_EXTENSION, Notebook};
 use crate::error::{Error, IoContext, Result};
 use crate::hlc::Hlc;
-use crate::ids::{DeviceId, ItemId, NotebookId, new_library_id};
+use crate::ids::{DeviceId, ItemId, NotebookId, PageId, new_library_id};
 use crate::ignore::IgnoreRules;
 use crate::index::api::IndexSlot;
 use crate::manifest::{Manifest, Tree, compute_tree};
@@ -878,6 +878,41 @@ impl Library {
         let book = Arc::new(Mutex::new(notebook));
         lock(&self.notebooks).insert(id.clone(), Arc::downgrade(&book));
         Ok(book)
+    }
+
+    /// Moves pages to the end of another notebook (PAG-08, Move to): they
+    /// are copied there with their ink, paper and pictures, then wait in this
+    /// notebook's Deleted pages, so [`Library::undo_move_pages`] can put them
+    /// back. Returns the copies' ids, in order.
+    pub fn move_pages(&self, from: &NotebookId, pages: &[PageId], to: &NotebookId) -> Result<Vec<PageId>> {
+        if from == to {
+            return Err(Error::InvalidArgument("the pages are in this notebook already".into()));
+        }
+        let source = self.open_notebook_shared(from)?;
+        let target = self.open_notebook_shared(to)?;
+        let source = lock(&source);
+        let copies = source.copy_pages_to(pages, &lock(&target))?;
+        for id in pages {
+            source.delete_page(id)?;
+        }
+        Ok(copies)
+    }
+
+    /// Undoes [`Library::move_pages`]: the pages come back in their places
+    /// and the copies go.
+    pub fn undo_move_pages(
+        &self,
+        from: &NotebookId,
+        pages: &[PageId],
+        to: &NotebookId,
+        copies: &[PageId],
+    ) -> Result<()> {
+        let source = self.open_notebook_shared(from)?;
+        let target = self.open_notebook_shared(to)?;
+        for id in pages {
+            lock(&source).restore_page(id)?;
+        }
+        lock(&target).remove_pages(copies)
     }
 
     /// Opens a Markdown note by item path. Opening a note that is already

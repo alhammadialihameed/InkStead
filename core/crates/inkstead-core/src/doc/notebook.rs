@@ -752,6 +752,91 @@ impl Notebook {
         Ok(due.len() as u32)
     }
 
+    /// Copies pages to the end of `target` with new page, stroke and object
+    /// ids, their paper, the layers their ink is on and the pictures they
+    /// use (PAG-08, Move to). Returns the new ids, in order. Saves `target`.
+    pub fn copy_pages_to(&self, ids: &[PageId], target: &Notebook) -> Result<Vec<PageId>> {
+        if self.id == target.id {
+            return Err(Error::InvalidArgument("the pages are in this notebook already".into()));
+        }
+        let have: std::collections::HashSet<LayerId> =
+            target.layers().into_iter().map(|l| l.id).collect();
+        let mut copies = Vec::with_capacity(ids.len());
+        for id in ids {
+            let (_, entry) = self.live_entry(id)?;
+            if let Some(editor) = self.cached_editor(id) {
+                editor.lock().unwrap_or_else(|e| e.into_inner()).save()?;
+            }
+            let source = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
+            // The layers the ink is on, when the target has none of that id.
+            let used: std::collections::HashSet<LayerId> =
+                source.strokes().into_iter().map(|s| s.layer).collect();
+            let missing: Vec<Layer> = self
+                .layers()
+                .into_iter()
+                .filter(|l| used.contains(&l.id) && !have.contains(&l.id))
+                .collect();
+            if !missing.is_empty() {
+                let mut txn = target.state.doc.transact_mut_with(origin::LOCAL_UI);
+                for layer in &missing {
+                    insert_layer(&target.layers, &mut txn, layer);
+                }
+            }
+            // The pictures: stored by their bytes, so the src stays the same.
+            for object in source.objects() {
+                for src in asset_srcs(&serde_json::Value::Object(object)) {
+                    if let Some(bytes) = self.asset_bytes(&src) {
+                        let ext = src.rsplit('.').next().unwrap_or("png");
+                        target.add_asset(&bytes, ext)?;
+                    }
+                }
+            }
+            let new_id = PageId::generate();
+            if target.log.vault().is_sealed(&book_doc_id(&target.id)) {
+                target.log.vault().add_sealed_book_key(new_id.as_str());
+            }
+            let page = Page::create(
+                Arc::clone(&target.log),
+                new_id.clone(),
+                target.page_path(&new_id),
+                source.width(),
+                source.height(),
+            )?;
+            page.copy_content_from(&source);
+            let mut editor =
+                PageEditor::new(page, entry.template.as_deref().unwrap_or(""), target.is_rtl());
+            editor.set_paper_color(crate::paper::color_of(&entry));
+            editor.save()?;
+            let live = target.pages();
+            let order = target.key_at(&live, live.len())?;
+            let copy = PageEntry {
+                id: new_id.clone(),
+                order,
+                deleted_at: None,
+                ..entry
+            };
+            {
+                let mut txn = target.state.doc.transact_mut_with(origin::LOCAL_UI);
+                insert_page(&target.pages, &mut txn, &copy);
+            }
+            copies.push(new_id);
+        }
+        target.save()?;
+        Ok(copies)
+    }
+
+    /// Removes pages for good, with their files (Undo of Move to, for the
+    /// copies it made).
+    pub fn remove_pages(&self, ids: &[PageId]) -> Result<()> {
+        for id in ids {
+            self.remove_page_for_good(id)?;
+        }
+        if self.pages().is_empty() {
+            self.insert_page_entry(0, PaperSize::A4, Orientation::Portrait, Some(template::DEFAULT))?;
+        }
+        self.save()
+    }
+
     /// Whether a page has no strokes and no objects.
     fn page_is_empty(&self, id: &PageId) -> bool {
         if let Some(editor) = self.cached_editor(id) {
@@ -1418,4 +1503,19 @@ impl Notebook {
         }
         Ok(())
     }
+}
+
+/// The asset `src`s (`assets/...`) anywhere in an object's JSON.
+fn asset_srcs(value: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::String(s) if crate::assets::is_asset_src(s) => out.push(s.clone()),
+            serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            serde_json::Value::Object(m) => m.values().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    walk(value, &mut out);
+    out
 }

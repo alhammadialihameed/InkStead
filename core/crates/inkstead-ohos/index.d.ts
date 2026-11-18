@@ -20,6 +20,10 @@ export class InkLibrary {
   createNotebook(title: string): NotebookSummary;
   /** M1. Throws when the notebook is not found. */
   openNotebook(id: string): InkNotebook;
+  /** Moves pages to the end of another notebook (PAG-08, Move to); returns the copies' ids. */
+  movePages(from: string, pageIds: string[], to: string): string[];
+  /** Undoes a move: the pages come back in their places and the copies go. */
+  undoMovePages(from: string, pageIds: string[], to: string, copies: string[]): void;
   /** The pen box in order; six defaults until it is first saved. */
   penPresets(): PenPreset[];
   /** Replaces the pen box (at most 24). */

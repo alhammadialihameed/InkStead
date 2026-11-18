@@ -207,6 +207,11 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun openNotebook(id: String): InkNotebookHandle = NativeNotebook(lib.openNotebook(id))
 
+    override fun movePages(from: String, pageIds: List<String>, to: String): List<String> = lib.movePages(from, pageIds, to)
+
+    override fun undoMovePages(from: String, pageIds: List<String>, to: String, copies: List<String>) =
+        lib.undoMovePages(from, pageIds, to, copies)
+
     override fun penPresets(): List<PenPreset> = lib.penPresets().map { it.toApp() }
 
     override fun setPenPresets(presets: List<PenPreset>) = lib.setPenPresets(presets.map { it.toFfi() })

@@ -516,6 +516,21 @@ fun NotebookEditorScreen(
         }
     }
 
+    // The overview's Move to: the pages go, and the toast offers Undo.
+    fun moveTo(ids: List<String>, to: String, title: String) {
+        runCatching { controller.movePages(ids, to) }
+            .onSuccess { copies ->
+                show(
+                    context.getString(R.string.ov_moved_to, title),
+                    context.getString(R.string.undo) to {
+                        runCatching { controller.undoMovePages(ids, to, copies) }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                        Unit
+                    },
+                )
+            }
+            .onFailure { show(context.getString(R.string.toast_edit_failed)) }
+    }
+
     fun guarded(action: () -> Unit) {
         try {
             action()
@@ -1367,6 +1382,14 @@ fun NotebookEditorScreen(
         }
         if (showsOverview) {
             PageOverview(
+                toast = toast?.takeIf { toastReady },
+                toastAction = toastAction?.let { (label, act) ->
+                    label to {
+                        act()
+                        toast = null
+                        toastAction = null
+                    }
+                },
                 state = state,
                 title = state.notebookTitle,
                 actions = pageActions,
@@ -1379,6 +1402,14 @@ fun NotebookEditorScreen(
                     onExport = cv?.let { screen ->
                         { ids: List<String> ->
                             if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, ids)) show(context.getString(R.string.toast_edit_failed))
+                        }
+                    },
+                    notebooks = { controller.otherNotebooks() },
+                    onMoveTo = { ids, to, title -> moveTo(ids, to, title) },
+                    onMoveToNew = { ids, name ->
+                        guarded {
+                            val made = controller.library.createNotebook(name.trim().ifEmpty { context.getString(R.string.untitled_notebook) })
+                            moveTo(ids, made.id, made.title)
                         }
                     },
                     onDelete = { ids ->
@@ -1673,7 +1704,7 @@ private fun SelectionBar(count: Int, onDelete: () -> Unit, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Toast(text: String, action: Pair<String, () -> Unit>? = null) {
+internal fun Toast(text: String, action: Pair<String, () -> Unit>? = null, actionTag: String = "toastAction") {
     Surface(
         color = LocalInkColors.current.onSurface,
         contentColor = LocalInkColors.current.surface,
@@ -1696,7 +1727,7 @@ private fun Toast(text: String, action: Pair<String, () -> Unit>? = null) {
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .padding(end = Spacing.s1)
-                        .testTag("toastAction"),
+                        .testTag(actionTag),
                 ) {
                     Text(action.first, style = MaterialTheme.typography.labelLarge)
                 }

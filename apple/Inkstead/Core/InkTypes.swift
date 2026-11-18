@@ -194,6 +194,8 @@ protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, Backu
     func listNotebooks() throws -> [NotebookItem]
     func createNotebook(title: String) throws -> NotebookItem
     func openNotebook(id: String) throws -> NotebookBackend
+    func movePages(from: String, pageIDs: [String], to: String) throws -> [String]
+    func undoMovePages(from: String, pageIDs: [String], to: String, copies: [String]) throws
     func penPresets() throws -> [InkPreset]
     func setPenPresets(_ presets: [InkPreset]) throws
     /// The outline polygon for a stroke in progress.
@@ -204,6 +206,16 @@ protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, Backu
 }
 
 extension LibraryBackend {
+    /// Moves pages to the end of another notebook (PAG-08, Move to); returns the copies' ids. The
+    /// pages wait in this notebook's Deleted pages, so Undo can put them back.
+    func movePages(from: String, pageIDs: [String], to: String) throws -> [String] {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func undoMovePages(from: String, pageIDs: [String], to: String, copies: [String]) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
     func wetStroke(style: InkStyle) -> WetInkStroke {
         WholeOutlineWetStroke(style: style) { [weak self] style, points in
             self?.strokeOutline(style: style, points: points) ?? []

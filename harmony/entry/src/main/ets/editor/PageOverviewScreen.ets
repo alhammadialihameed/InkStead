@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { DeletedPage, PageSummary } from 'libinkstead_ohos.so';
+import { DeletedPage, NotebookSummary, PageSummary } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -9,6 +9,7 @@ import { plural } from '../study/StudyText';
 import { EditorController } from './EditorController';
 import { chosenInOrder } from './EditorFlow2';
 import { DeletedPagesRow } from './PageOverview';
+import { inkSheet } from '../design/SheetStyle';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -44,6 +45,14 @@ export struct PageOverviewScreen {
   };
   onRestore: (pageId: string) => void = () => {
   };
+  /** Move to (PAG-08): the other notebooks; moving to one, or to a new one by name. */
+  @Prop moveTargets: NotebookSummary[] = [];
+  onMoveTo: (pageIds: string[], to: string, title: string) => void = () => {
+  };
+  onMoveToNew: (pageIds: string[], name: string) => void = () => {
+  };
+  @State askNewNotebook: boolean = false;
+  @State newNotebookName: string = '';
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
@@ -246,6 +255,29 @@ export struct PageOverviewScreen {
           this.onExport(chosenInOrder(this.pages, this.chosen));
         })
       }
+      Column({ space: 2 }) {
+        InkIcon({ path: IconPaths.folder, color: this.c().onSurface, iconSize: 20 })
+        Text($r('app.string.ov_move_to'))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+      }
+      .justifyContent(FlexAlign.Center)
+      .constraintSize({ minWidth: 64, minHeight: 56 })
+      .padding({ left: Spacing.s2, right: Spacing.s2 })
+      .opacity(this.chosen.length > 0 ? 1 : 0.4)
+      .enabled(this.chosen.length > 0)
+      .accessibilityGroup(true)
+      .id('overviewMoveTo')
+      .bindMenu(this.moveMenu())
+      .bindSheet($$this.askNewNotebook, this.newNotebookSheet(), inkSheet({
+        height: SheetSize.FIT_CONTENT,
+        dragBar: true,
+        title: { title: $r('app.string.ov_new_notebook') },
+        onDisappear: () => {
+          this.askNewNotebook = false;
+        }
+      }))
       this.barAction(IconPaths.trash, $r('app.string.delete'), 'overviewDelete', true, () => {
         this.onDelete(chosenInOrder(this.pages, this.chosen));
         this.chosen = [];
@@ -258,6 +290,53 @@ export struct PageOverviewScreen {
     .border({ width: 1, color: this.c().outline })
     .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
     .id('overviewBar')
+  }
+
+  /** Move to (`e2-overview-select`): the other notebooks, then New notebook…. */
+  @Builder
+  moveMenu() {
+    Menu() {
+      ForEach(this.moveTargets, (n: NotebookSummary) => {
+        MenuItem({ content: n.title })
+          .onClick(() => {
+            this.onMoveTo(chosenInOrder(this.pages, this.chosen), n.id, n.title);
+            this.chosen = [];
+            this.selecting = false;
+          })
+      }, (n: NotebookSummary) => n.id)
+      MenuItem({ content: $r('app.string.ov_new_notebook') })
+        .onClick(() => {
+          this.newNotebookName = '';
+          this.askNewNotebook = true;
+        })
+        .id('overviewNewNotebook')
+    }
+  }
+
+  @Builder
+  newNotebookSheet() {
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.ov_new_notebook_hint'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+      TextInput({ placeholder: $r('app.string.ov_name'), text: this.newNotebookName })
+        .onChange((v: string) => {
+          this.newNotebookName = v;
+        })
+        .id('overviewNewNotebookName')
+      Button($r('app.string.ov_move'))
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .onClick(() => {
+          this.askNewNotebook = false;
+          this.onMoveToNew(chosenInOrder(this.pages, this.chosen), this.newNotebookName);
+          this.chosen = [];
+          this.selecting = false;
+        })
+        .id('overviewNewNotebookMove')
+    }
+    .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s6 })
   }
 
   @Builder

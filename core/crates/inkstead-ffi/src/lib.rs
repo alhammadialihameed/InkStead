@@ -270,6 +270,23 @@ impl InkLibrary {
         Ok(InkNotebook::new(notebook))
     }
 
+    /// Moves pages to the end of another notebook (PAG-08, Move to). The
+    /// pages wait in the source's Deleted pages; returns the copies' ids.
+    pub fn move_pages(&self, from: String, page_ids: Vec<String>, to: String) -> Result<Vec<String>, InksteadError> {
+        let (from, to) = (notebook_id(&from)?, notebook_id(&to)?);
+        let pages = page_ids.iter().map(|p| ink::page_id(p)).collect::<Result<Vec<_>, _>>()?;
+        let copies = self.with(|lib| lib.move_pages(&from, &pages, &to))?;
+        Ok(copies.iter().map(ToString::to_string).collect())
+    }
+
+    /// Undoes a move: the pages come back in their places and the copies go.
+    pub fn undo_move_pages(&self, from: String, page_ids: Vec<String>, to: String, copies: Vec<String>) -> Result<(), InksteadError> {
+        let (from, to) = (notebook_id(&from)?, notebook_id(&to)?);
+        let pages = page_ids.iter().map(|p| ink::page_id(p)).collect::<Result<Vec<_>, _>>()?;
+        let copies = copies.iter().map(|p| ink::page_id(p)).collect::<Result<Vec<_>, _>>()?;
+        Ok(self.with(|lib| lib.undo_move_pages(&from, &pages, &to, &copies))?)
+    }
+
     /// The pen box, in order. Six defaults until it is first saved.
     pub fn pen_presets(&self) -> Result<Vec<PenPreset>, InksteadError> {
         self.with(|lib| Ok(lib.pen_presets()?.into_iter().map(Into::into).collect()))
@@ -419,4 +436,8 @@ mod tests {
         ));
         assert!(new_device_id().starts_with("d-"));
     }
+}
+
+fn notebook_id(id: &str) -> Result<core::NotebookId, InksteadError> {
+    core::NotebookId::parse(id).map_err(|e| InksteadError::InvalidArgument { detail: e.to_string() })
 }

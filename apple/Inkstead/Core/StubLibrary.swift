@@ -97,6 +97,27 @@ final class StubLibraryBackend: LibraryBackend {
         return item
     }
 
+    func movePages(from: String, pageIDs: [String], to: String) throws -> [String] {
+        guard from != to,
+              let source = try openNotebook(id: from) as? StubNotebookBackend,
+              let target = try openNotebook(id: to) as? StubNotebookBackend else { throw StubError.notFound(to) }
+        var copies: [String] = []
+        for id in pageIDs {
+            let copy = try locked { try source.store(id).copy() }
+            locked { target.order.append(copy) }
+            copies.append(copy.id)
+            try source.deletePage(id: id)
+        }
+        return copies
+    }
+
+    func undoMovePages(from: String, pageIDs: [String], to: String, copies: [String]) throws {
+        guard let source = try openNotebook(id: from) as? StubNotebookBackend,
+              let target = try openNotebook(id: to) as? StubNotebookBackend else { throw StubError.notFound(to) }
+        for id in pageIDs { _ = try source.restorePage(id: id) }
+        locked { target.order.removeAll { copies.contains($0.id) } }
+    }
+
     func openNotebook(id: String) throws -> NotebookBackend {
         try locked {
             guard let node = nodes.values.first(where: { $0.notebook?.id == id }), let notebook = node.notebook else {

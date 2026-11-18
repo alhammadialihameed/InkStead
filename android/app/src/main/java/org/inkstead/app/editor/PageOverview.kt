@@ -79,6 +79,10 @@ class OverviewActions(
     /** Null when the notebook can't export a PDF. */
     val onExport: ((List<String>) -> Unit)?,
     val onDelete: (List<String>) -> Unit,
+    /** Move to (PAG-08): the other notebooks, moving to one by id and title, and to a new one by name. */
+    val notebooks: () -> List<org.inkstead.app.ink.NotebookInfo> = { emptyList() },
+    val onMoveTo: ((List<String>, String, String) -> Unit)? = null,
+    val onMoveToNew: ((List<String>, String) -> Unit)? = null,
 )
 
 /**
@@ -95,8 +99,12 @@ internal fun PageOverview(
     actions: PageActions,
     overview: OverviewActions,
     onDismiss: () -> Unit,
+    /** The editor's toast, shown over the overview too (Undo after Delete or Move to). */
+    toast: String? = null,
+    toastAction: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
+    var askNewNotebook by remember { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var showsDeleted by remember { mutableStateOf(false) }
@@ -210,11 +218,22 @@ internal fun PageOverview(
                         }
                     }
                 }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Spacing.s4),
+                ) {
+                AnimatedVisibility(
+                    visible = toast != null,
+                    enter = inkSlideIn(InkEdge.Bottom, Motion.toast),
+                    exit = inkSlideOut(InkEdge.Bottom, Motion.toast),
+                ) {
+                    Toast(toast.orEmpty(), toastAction, actionTag = "overviewToastAction")
+                }
                 AnimatedVisibility(
                     visible = selecting,
                     enter = inkSlideIn(InkEdge.Bottom, Motion.bar),
                     exit = inkSlideOut(InkEdge.Bottom, Motion.bar),
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Spacing.s4),
                 ) {
                     SelectionBar(
                         enabled = chosen.isNotEmpty(),
@@ -232,9 +251,47 @@ internal fun PageOverview(
                             selected = emptySet()
                             selecting = false
                         },
+                        onMoveTo = overview.onMoveTo?.let { move ->
+                            { to: String, title: String ->
+                                move(chosen, to, title)
+                                selected = emptySet()
+                                selecting = false
+                            }
+                        },
+                        onMoveToNew = if (overview.onMoveToNew != null) ({ askNewNotebook = true }) else null,
                     )
                 }
+                }
             }
+        }
+        val moveNew = overview.onMoveToNew
+        if (askNewNotebook && moveNew != null) {
+            var name by remember { mutableStateOf("") }
+            org.inkstead.app.design.InkAlertDialog(
+                onDismissRequest = { askNewNotebook = false },
+                title = { Text(stringResource(R.string.new_notebook)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                        Text(stringResource(R.string.ov_new_notebook_hint))
+                        androidx.compose.material3.OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text(stringResource(R.string.ov_name)) },
+                            singleLine = true,
+                            modifier = Modifier.testTag("overviewNewNotebookName"),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        askNewNotebook = false
+                        moveNew(chosen, name)
+                        selected = emptySet()
+                        selecting = false
+                    }, modifier = Modifier.testTag("overviewNewNotebookMove")) { Text(stringResource(R.string.ov_move)) }
+                },
+                dismissButton = { TextButton(onClick = { askNewNotebook = false }) { Text(stringResource(R.string.cancel)) } },
+            )
         }
         val restore = actions.onRestore
         if (showsDeleted && restore != null) {
@@ -311,8 +368,11 @@ private fun SelectionBar(
     onBookmark: (Boolean) -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
+    onMoveTo: ((String, String) -> Unit)? = null,
+    onMoveToNew: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    var moveMenu by remember { mutableStateOf(false) }
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(28.dp),
@@ -329,6 +389,33 @@ private fun SelectionBar(
                 enabled,
             ) { onBookmark(!allMarked) }
             if (overview.onExport != null) BarAction(R.drawable.ic_share, R.string.ov_export, "overviewExport", enabled, onClick = onExport)
+            if (onMoveTo != null) {
+                Box {
+                    BarAction(R.drawable.ic_folder, R.string.ov_move_to, "overviewMoveTo", enabled) { moveMenu = true }
+                    // Move to (`e2-overview-select`): the other notebooks, then New notebook….
+                    org.inkstead.app.design.InkDropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                        overview.notebooks().forEach { nb ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(nb.title) },
+                                onClick = {
+                                    moveMenu = false
+                                    onMoveTo(nb.id, nb.title)
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        }
+                        androidx.compose.material3.HorizontalDivider()
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.ov_new_notebook)) },
+                            onClick = {
+                                moveMenu = false
+                                onMoveToNew?.invoke()
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("overviewNewNotebook"),
+                        )
+                    }
+                }
+            }
             BarAction(R.drawable.ic_trash, R.string.delete, "overviewDelete", enabled, danger = true, onClick = onDelete)
         }
     }

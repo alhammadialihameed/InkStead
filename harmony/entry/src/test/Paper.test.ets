@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { HandwritingHeading, InkNotebook, InkPoint, PagePaper, PageSummary, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import {
+  HandwritingHeading, InkNotebook, InkPoint, NotebookSummary, PagePaper, PageSummary, StrokeStyle, StrokeView
+} from 'libinkstead_ohos.so';
 import { OutlineItem } from '../main/ets/canvas/CanvasApi';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { PagePaint } from '../main/ets/editor/DarkPages';
@@ -219,6 +221,25 @@ export default function paperTest() {
       expect(t.hidden(0).join()).assertEqual(later.id);
       expect(t.hidden(t.total()).length).assertEqual(0);
       expect(t.dot(t.items[0].end)[0]).assertEqual(100);
+    });
+
+    // #287, PAG-08: Move to sends pages to the end of another notebook; Undo brings them back.
+    it('moveToAnotherNotebook', 0, () => {
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      const other = library.createNotebook('Lab reports');
+      expect(controller.open(library.createNotebook('Lab').id)).assertTrue();
+      controller.addPageWith(1, paper('grid', 'A4', 'portrait', 'cream'), true);
+      const moving = controller.pages[1].id;
+      expect(controller.otherNotebooks().map((n: NotebookSummary) => n.id).indexOf(other.id) >= 0).assertTrue();
+      expect(controller.movePages([moving], other.id)).assertTrue();
+      expect(controller.pages.length).assertEqual(1);
+      expect(controller.deletedPages.length).assertEqual(1);
+      expect(library.openNotebook(other.id).pages().length).assertEqual(2);
+      const copies = library.openNotebook(other.id).pages().slice(1).map((p: PageSummary) => p.id);
+      library.undoMovePages(controller.notebookId, [moving], other.id, copies);
+      expect(library.openNotebook(other.id).pages().length).assertEqual(1);
+      expect(library.openNotebook(controller.notebookId).pages().length).assertEqual(2);
     });
 
     it('restoringTheLastPageDropsItsEmptyStandIn', 0, () => {

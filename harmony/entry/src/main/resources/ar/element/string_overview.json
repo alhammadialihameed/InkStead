@@ -39,6 +39,30 @@
     {
       "name": "more_side_by_side",
       "value": "فتح جنبًا إلى جنب"
+    },
+    {
+      "name": "ov_move_to",
+      "value": "نقل إلى"
+    },
+    {
+      "name": "ov_new_notebook",
+      "value": "دفتر جديد…"
+    },
+    {
+      "name": "ov_moved_to",
+      "value": "نُقلت إلى %s"
+    },
+    {
+      "name": "ov_new_notebook_hint",
+      "value": "تنتقل الصفحات المختارة إلى دفتر جديد."
+    },
+    {
+      "name": "ov_move",
+      "value": "نقل"
+    },
+    {
+      "name": "ov_name",
+      "value": "الاسم"
     }
   ]
 }

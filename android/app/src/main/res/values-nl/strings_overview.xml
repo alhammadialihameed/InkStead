@@ -9,4 +9,10 @@
     <string name="ov_export">Exporteren</string>
     <string name="ov_selected">%1$d geselecteerd</string>
     <string name="ov_pages_deleted">%1$d pagina\'s verwijderd</string>
+    <string name="ov_move_to">Verplaatsen naar</string>
+    <string name="ov_new_notebook">Nieuw notitieboek…</string>
+    <string name="ov_moved_to">Verplaatst naar %1$s</string>
+    <string name="ov_new_notebook_hint">De gekozen pagina\'s gaan naar een nieuw notitieboek.</string>
+    <string name="ov_move">Verplaatsen</string>
+    <string name="ov_name">Naam</string>
 </resources>

@@ -164,6 +164,14 @@ final class CoreLibraryBackend: LibraryBackend, SampleNotebookBackend {
         try CoreNotebookBackend(library.openNotebook(id: id))
     }
 
+    func movePages(from: String, pageIDs: [String], to: String) throws -> [String] {
+        try library.movePages(from: from, pageIds: pageIDs, to: to)
+    }
+
+    func undoMovePages(from: String, pageIDs: [String], to: String, copies: [String]) throws {
+        try library.undoMovePages(from: from, pageIds: pageIDs, to: to, copies: copies)
+    }
+
     func penPresets() throws -> [InkPreset] {
         try library.penPresets().map(InkPreset.init)
     }

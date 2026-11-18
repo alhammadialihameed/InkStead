@@ -96,6 +96,10 @@ export interface InkLibrary {
   /** Debug builds and performance runs: the performance notebook of `pages` pages, made once. */
   seedPerfNotebook(pages: number): NotebookSummary;
   openNotebook(id: string): InkNotebook;
+  /** Moves pages to the end of another notebook (PAG-08, Move to); returns the copies' ids. */
+  movePages(from: string, pageIds: string[], to: string): string[];
+  /** Undoes a move: the pages come back in their places and the copies go. */
+  undoMovePages(from: string, pageIds: string[], to: string, copies: string[]): void;
   penPresets(): PenPreset[];
   setPenPresets(presets: PenPreset[]): void;
 

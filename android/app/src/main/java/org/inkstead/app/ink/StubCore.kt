@@ -187,6 +187,30 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
     override fun openNotebook(id: String): InkNotebookHandle =
         notebooks[id] ?: throw NoSuchElementException("No notebook $id")
 
+    override fun movePages(from: String, pageIds: List<String>, to: String): List<String> {
+        require(from != to) { "The pages are in this notebook already" }
+        val source = openNotebook(from) as StubNotebook
+        val target = openNotebook(to) as StubNotebook
+        return pageIds.map { id ->
+            val page = source.find(id)
+            val copy = StubPage(StubCore.newId("p"), page.template)
+            copy.bookmarked = page.bookmarked
+            copy.width = page.width
+            copy.height = page.height
+            copy.copyStrokesFrom(page)
+            synchronized(target) { target.pages += copy }
+            source.deletePage(id)
+            copy.id
+        }
+    }
+
+    override fun undoMovePages(from: String, pageIds: List<String>, to: String, copies: List<String>) {
+        val source = openNotebook(from) as StubNotebook
+        val target = openNotebook(to) as StubNotebook
+        pageIds.forEach { source.restorePage(it) }
+        synchronized(target) { target.pages.removeAll { it.id in copies } }
+    }
+
     @Synchronized
     override fun penPresets(): List<PenPreset> = presets
 

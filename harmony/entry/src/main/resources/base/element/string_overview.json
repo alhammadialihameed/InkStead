@@ -39,6 +39,30 @@
     {
       "name": "more_side_by_side",
       "value": "Open side by side"
+    },
+    {
+      "name": "ov_move_to",
+      "value": "Move to"
+    },
+    {
+      "name": "ov_new_notebook",
+      "value": "New notebook…"
+    },
+    {
+      "name": "ov_moved_to",
+      "value": "Moved to %s"
+    },
+    {
+      "name": "ov_new_notebook_hint",
+      "value": "The chosen pages move to a new notebook."
+    },
+    {
+      "name": "ov_move",
+      "value": "Move"
+    },
+    {
+      "name": "ov_name",
+      "value": "Name"
     }
   ]
 }
