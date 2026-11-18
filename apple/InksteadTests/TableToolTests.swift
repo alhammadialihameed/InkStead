@@ -44,9 +44,12 @@ final class TableToolTests: XCTestCase {
     private func addTable(rows: Int, columns: Int) throws -> InkObject {
         try XCTSkipUnless(model.hasCanvas, "tables need the canvas")
         model.addTable(rows: rows, columns: columns, at: CGPoint(x: 100, y: 400))
+        let added = try XCTUnwrap(model.selectedObject(of: .table), "the new table is not selected")
+        // Reloading the page shows the table as saved; it also clears the selection, so pick it again.
         model.reloadCurrentPageContent()
         canvas.layoutIfNeeded()
-        return try XCTUnwrap(model.selectedObject(of: .table), "the new table is not selected")
+        model.reselect(InkSelection(objects: [added.id]))
+        return try XCTUnwrap(canvas.pageView.object(added.id), "the new table is not on the page")
     }
 
     private func current(_ id: String) throws -> TableLayout {
