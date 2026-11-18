@@ -157,6 +157,17 @@ pub(crate) fn escape(s: &str) -> String {
     out
 }
 
+/// Whether a paragraph reads right to left: its first strong character
+/// does (the Unicode bidi paragraph level). Without one (digits, an empty
+/// line) it reads as `previous`.
+fn paragraph_rtl(line: &str, previous: bool) -> bool {
+    match unicode_bidi::get_base_direction(line) {
+        unicode_bidi::Direction::Rtl => true,
+        unicode_bidi::Direction::Ltr => false,
+        unicode_bidi::Direction::Mixed => previous,
+    }
+}
+
 /// True when the text starts with a right-to-left letter.
 pub(crate) fn starts_rtl(text: &str) -> bool {
     text.chars()
@@ -195,11 +206,14 @@ fn write_rich(
     dir: &str,
 ) {
     let text = rich.text.as_str();
-    let rtl = match dir {
-        "rtl" => true,
-        "ltr" => false,
-        _ => starts_rtl(text),
+    // A box set to one direction keeps it; otherwise each paragraph takes
+    // its own from its first strong character (text T6), as in the PDF.
+    let fixed = match dir {
+        "rtl" => Some(true),
+        "ltr" => Some(false),
+        _ => None,
     };
+    let rtl = fixed.unwrap_or_else(|| starts_rtl(text));
     let (rgb, alpha) = split_color(color);
     let (ax, anchor) = if rtl { (x + w, "end") } else { (x, "start") };
     let _ = write!(
@@ -224,9 +238,26 @@ fn write_rich(
     } else {
         body.split('\n').collect()
     };
+    let mut previous = rtl;
     for (i, line) in lines.into_iter().enumerate() {
         let dy = if i == 0 { 0.0 } else { size * 1.3 };
-        let _ = write!(out, "<tspan x=\"{}\" dy=\"{}\">", num(ax), num(dy));
+        let line_rtl = fixed.unwrap_or_else(|| paragraph_rtl(line, previous));
+        previous = line_rtl;
+        if line_rtl == rtl {
+            let _ = write!(out, "<tspan x=\"{}\" dy=\"{}\">", num(ax), num(dy));
+        } else {
+            let (lx, anchor, d) = if line_rtl {
+                (x + w, "end", "rtl")
+            } else {
+                (x, "start", "ltr")
+            };
+            let _ = write!(
+                out,
+                "<tspan x=\"{}\" dy=\"{}\" text-anchor=\"{anchor}\" direction=\"{d}\">",
+                num(lx),
+                num(dy)
+            );
+        }
         // Runs of one style within the line.
         let mut run = String::new();
         let mut style = (false, false);

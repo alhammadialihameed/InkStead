@@ -685,6 +685,46 @@ mod tests {
     }
 
     #[test]
+    fn each_paragraph_of_a_text_box_takes_its_own_direction() {
+        // Text T6: in the page's picture (SVG preview and export) each
+        // paragraph takes its direction from its first strong character,
+        // as in the PDF export; digits follow the paragraph before; a box
+        // set to one direction keeps it for every paragraph.
+        let (_dir, mut ed) = editor();
+        ed.add_object(
+            r#"{"type":"text","x":100,"y":100,"w":300,"md":"مرحبا بالعالم\nHallo wereld\n123\nسلام عليكم"}"#,
+        )
+        .unwrap();
+        let svg = ed.svg();
+        // The box starts right to left: anchored at its right edge.
+        assert!(svg.contains("<text x=\"396\""), "{svg}");
+        assert!(svg.contains("direction=\"rtl\">"));
+        assert!(
+            svg.contains("<tspan x=\"396\" dy=\"0\">مرحبا بالعالم</tspan>"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("text-anchor=\"start\" direction=\"ltr\">Hallo wereld</tspan>"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("text-anchor=\"start\" direction=\"ltr\">123</tspan>"),
+            "{svg}"
+        );
+        assert!(svg.contains("dy=\"18.2\">سلام عليكم</tspan>"), "{svg}");
+
+        let (_dir2, mut fixed) = editor();
+        fixed
+            .add_object(
+                r#"{"type":"text","x":100,"y":100,"w":300,"md":"مرحبا\nHallo","style":{"dir":"rtl"}}"#,
+            )
+            .unwrap();
+        let svg = fixed.svg();
+        assert!(!svg.contains("direction=\"ltr\""), "{svg}");
+        assert!(svg.contains(">Hallo</tspan>"));
+    }
+
+    #[test]
     fn connectors_follow_their_shapes() {
         let (_dir, mut ed) = editor();
         let a = ed
