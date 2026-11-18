@@ -40,12 +40,12 @@ Designs: `e2-table`, `e2-hold-table` (tablets); `e2-phone-table`, `e2-phone-hold
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 insert | | | `CanvasControllerTest.tablesAndCheckboxes` | Apple UI: Insert › Table 3 × 2 |
-| T2 finger edits | recording `tap-on-a-table`, `a_finger_tap_on_an_object_is_an_object_tap` | `TouchInputUITests.testATableIsEditedWithAFingerAlone` | | Android instrumented: a finger tap opens a cell and Add row keeps editing in the new row (tablet and phone) |
-| T3 scroll from a table | recording `scroll-starting-on-a-table`, `a_finger_drag_on_an_object_still_scrolls` | | | Apple and Android UI: a drag starting on a table scrolls, no cell opens |
-| T4 keyboard | `objects::table` (`row_order_survives_moves`) | | | Apple and Android: Tab moves to the next cell |
-| T5 structure | `objects::edits_markdown_and_tsv` | | | Apple and Android UI: plus buttons add a row and a column |
+| T1 insert | | | `CanvasControllerTest.tablesAndCheckboxes` | Apple: the grid picker for Insert › Table (a new control, waits for the owner) and its UI test Insert › Table 3 × 2 |
+| T2 finger edits | recording `tap-on-a-table`, `a_finger_tap_on_an_object_is_an_object_tap` | `TouchInputUITests.testATableIsEditedWithAFingerAlone`, `TableToolTests.testAPenTapOpensTheCellUnderIt` | `CanvasControllerTest.aRowOrColumnActionKeepsTypingInTheCellItLeavesYouIn`, `CanvasTapTest.aPenTapOnATableOpensTheCellUnderIt`, `TableToolTest.aFingerTapOpensACellAndAddRowKeepsTypingInTheNewRow` (tablet and phone) | a Pencil tap on a cell on the iPad (device) |
+| T3 scroll from a table | recording `scroll-starting-on-a-table`, `a_finger_drag_on_an_object_still_scrolls` | `TableUITests.testADragThatStartsOnATableScrollsAndOpensNoCell` | `TableToolTest.aDragThatStartsOnATableScrollsAndOpensNoCell` | |
+| T4 keyboard | `objects::table` (`row_order_survives_moves`) | `TableToolTests.testTabMovesToTheNextCellAndAddsARowAtTheEnd` | `CanvasControllerTest.tabMovesToTheNextCellAndAddsARowAtTheEnd`, `TableToolTest.tabMovesToTheNextCell` | |
+| T5 structure | `objects::edits_markdown_and_tsv` | | | Apple and Android UI: plus buttons add a row and a column (new controls, wait for the owner) |
 | T6 ink in a cell | `objects::local_to_page_maps_corners`, `table_ink_follows_cells`, `ink_in_a_cell_keeps_its_place_when_a_column_changes_width` | | | |
-| T7 right to left | | | `CanvasHelpersTest.tableCellsRunRightToLeft` | Apple: first column on the right |
+| T7 right to left | | `TableToolTests.testInARightToLeftTableTheFirstColumnIsOnTheRight` | `CanvasHelpersTest.tableCellsRunRightToLeft` | |
 | T8 copy | `objects::edits_markdown_and_tsv` | | | |
 | T9 smooth | | | | frame counter while editing a 20 × 10 table (Release) |
