@@ -812,6 +812,37 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         apply(change)
     }
 
+    /**
+     * A row or column action while a cell is open (PAG-16): the edit, then typing goes on in the
+     * cell it leaves you in, so a finger alone can build the table (Table T2, #173).
+     */
+    fun tableAction(target: TextTarget, op: String, index: Int, to: Int = 0) {
+        val at = editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it).indexOf(target.cell) }
+        tableEdit(target.objectId, op, index, to)
+        val after = editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) }
+        if (at == null || after == null || after.rows.isEmpty() || after.cols.isEmpty()) return stopEditing()
+        val (r, c) = TableLayout.cellAfter(op, at.first, at.second, to)
+        startEditing(target.objectId, after.key(r.coerceIn(0, after.rows.size - 1), c.coerceIn(0, after.cols.size - 1)))
+    }
+
+    /**
+     * Tab in a cell (Table T4): the next cell, Shift+Tab the one before. Tab in the last cell adds
+     * a row and goes on in its first cell. False when [target] is not a table cell.
+     */
+    fun tableTab(target: TextTarget, back: Boolean): Boolean {
+        val t = editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) } ?: return false
+        val (r, c) = t.indexOf(target.cell) ?: return false
+        val next = t.next(r, c, back)
+        if (next != null) {
+            startEditing(target.objectId, t.key(next.first, next.second))
+        } else if (!back) {
+            tableEdit(target.objectId, "insertRow", t.rows.size)
+            val after = editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) } ?: return true
+            if (after.rows.size > t.rows.size) startEditing(target.objectId, after.key(after.rows.size - 1, 0))
+        }
+        return true
+    }
+
     fun tableMarkdown(id: String): String = runCatching { page?.tableMarkdown(id) }.getOrNull().orEmpty()
     fun tableTsv(id: String): String = runCatching { page?.tableTsv(id) }.getOrNull().orEmpty()
 

@@ -1098,7 +1098,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // Text editing.
     private var textEditor: TextBoxEditorView?
     private(set) var editingID: String?
-    private var editingCell: String?
+    private(set) var editingCell: String?
 
     private enum Gesture {
         case none, ink, erase, lasso, move, scale, rotate, shapePanel, text, laser, space, connector, tap

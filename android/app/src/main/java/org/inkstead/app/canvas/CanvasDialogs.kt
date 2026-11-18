@@ -134,14 +134,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                     .focusRequester(focus)
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown || e.key != Key.Tab || o?.kind != ObjectKind.Table || target.cell == null) return@onPreviewKeyEvent false
-                        val t = TableLayout.of(canvas.editor.scene.objectOf(target.objectId) ?: return@onPreviewKeyEvent false)
-                        val (r, c) = target.cell.split(':').let { parts ->
-                            t.rows.indexOfFirst { it.id == parts[0] } to t.cols.indexOfFirst { it.first == parts.getOrNull(1) }
-                        }
-                        val next = if (r >= 0 && c >= 0) t.next(r, c, e.isShiftPressed) else null
-                        if (next != null) canvas.startEditing(target.objectId, t.key(next.first, next.second))
-                        else if (!e.isShiftPressed) canvas.tableEdit(target.objectId, "insertRow", t.rows.size)
-                        true
+                        canvas.tableTab(target, back = e.isShiftPressed)
                     }
                     .testTag("textBoxField"),
             )
@@ -163,26 +156,27 @@ private fun TableActions(canvas: CanvasController, target: TextTarget) {
     var menu by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Box {
-        TextButton(onClick = { menu = true }) { Text(stringResource(R.string.cv_table)) }
+        TextButton(onClick = { menu = true }, modifier = Modifier.testTag("table.actions")) { Text(stringResource(R.string.cv_table)) }
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val t = canvas.editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) }
-            val parts = target.cell?.split(':')
-            val r = t?.rows?.indexOfFirst { it.id == parts?.getOrNull(0) } ?: -1
-            val c = t?.cols?.indexOfFirst { it.first == parts?.getOrNull(1) } ?: -1
-            @Composable fun item(label: Int, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { menu = false; action() })
+            val (r, c) = t?.indexOf(target.cell) ?: (-1 to -1)
+            @Composable fun item(label: Int, tag: String, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(label)) }, onClick = { menu = false; action() }, modifier = Modifier.testTag(tag),
+            )
             // Op names are the core's (PAG-16): insertRow, insertCol, deleteRow, deleteCol, moveRow, moveCol.
-            item(R.string.cv_add_row) { canvas.tableEdit(target.objectId, "insertRow", r + 1) }
-            item(R.string.cv_add_column) { canvas.tableEdit(target.objectId, "insertCol", c + 1) }
+            // Typing goes on in the cell each action leaves you in (#173).
+            item(R.string.cv_add_row, "table.addRow") { canvas.tableAction(target, "insertRow", r + 1) }
+            item(R.string.cv_add_column, "table.addColumn") { canvas.tableAction(target, "insertCol", c + 1) }
             val rowCount = t?.rows?.size ?: 0
             val colCount = t?.cols?.size ?: 0
-            if (r > 0) item(R.string.cv_move_row_up) { canvas.tableEdit(target.objectId, "moveRow", r, r - 1) }
-            if (r >= 0 && r < rowCount - 1) item(R.string.cv_move_row_down) { canvas.tableEdit(target.objectId, "moveRow", r, r + 1) }
-            if (c > 0) item(R.string.cv_move_col_earlier) { canvas.tableEdit(target.objectId, "moveCol", c, c - 1) }
-            if (c >= 0 && c < colCount - 1) item(R.string.cv_move_col_later) { canvas.tableEdit(target.objectId, "moveCol", c, c + 1) }
-            if (r >= 0 && (t?.rows?.size ?: 0) > 1) item(R.string.cv_delete_row) { canvas.tableEdit(target.objectId, "deleteRow", r); canvas.stopEditing() }
-            if (c >= 0 && (t?.cols?.size ?: 0) > 1) item(R.string.cv_delete_column) { canvas.tableEdit(target.objectId, "deleteCol", c); canvas.stopEditing() }
-            item(R.string.cv_copy_markdown) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(canvas.tableMarkdown(target.objectId))) }
-            item(R.string.cv_copy_tsv) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(canvas.tableTsv(target.objectId))) }
+            if (r > 0) item(R.string.cv_move_row_up, "table.rowUp") { canvas.tableAction(target, "moveRow", r, r - 1) }
+            if (r >= 0 && r < rowCount - 1) item(R.string.cv_move_row_down, "table.rowDown") { canvas.tableAction(target, "moveRow", r, r + 1) }
+            if (c > 0) item(R.string.cv_move_col_earlier, "table.columnEarlier") { canvas.tableAction(target, "moveCol", c, c - 1) }
+            if (c >= 0 && c < colCount - 1) item(R.string.cv_move_col_later, "table.columnLater") { canvas.tableAction(target, "moveCol", c, c + 1) }
+            if (r >= 0 && rowCount > 1) item(R.string.cv_delete_row, "table.deleteRow") { canvas.tableAction(target, "deleteRow", r) }
+            if (c >= 0 && colCount > 1) item(R.string.cv_delete_column, "table.deleteColumn") { canvas.tableAction(target, "deleteCol", c) }
+            item(R.string.cv_copy_markdown, "table.copyMarkdown") { clipboard.setText(androidx.compose.ui.text.AnnotatedString(canvas.tableMarkdown(target.objectId))) }
+            item(R.string.cv_copy_tsv, "table.copyTsv") { clipboard.setText(androidx.compose.ui.text.AnnotatedString(canvas.tableTsv(target.objectId))) }
         }
     }
 }
