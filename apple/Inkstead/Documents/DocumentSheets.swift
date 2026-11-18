@@ -352,7 +352,7 @@ struct PDFExportSheet: View {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .disabled(working || refused)
                     .accessibilityIdentifier("export.share")
                     Button {

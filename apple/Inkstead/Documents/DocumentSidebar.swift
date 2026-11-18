@@ -727,7 +727,7 @@ private struct AnnotationList: View {
             if let onOpenNotesFile {
                 Button("Open", action: onOpenNotesFile)
                     .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .accessibilityIdentifier("pdf.notes.open")
             }
         }

@@ -143,7 +143,7 @@ struct JoinLibraryView: View {
             }
             .accessibilityElement(children: .combine)
             Button("Cancel", role: .cancel) { flow.cancelJoin() }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 .accessibilityIdentifier("sync.cancelJoin")
         }
         .padding(Tokens.Spacing.s4)
@@ -559,7 +559,7 @@ struct JoinConfirmProgress: View {
                 }
                 .accessibilityElement(children: .combine)
                 Button("Cancel", role: .cancel, action: onCancel)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .accessibilityIdentifier("sync.cancelJoin")
             }
             .padding(Tokens.Spacing.s6)

@@ -451,7 +451,7 @@ struct SlideShowView: View {
                                 .monospacedDigit()
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .font(.headline)
                 }
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -475,7 +475,7 @@ struct SlideShowView: View {
                         Button(action: exportPDF) { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
                         Button(role: .destructive, action: close) { KLabel("End", systemImage: "xmark") }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                 }
             }
             .padding(Tokens.Spacing.s6)

@@ -110,7 +110,7 @@ private struct DeletedPageCell: View {
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.inkSecondary)
             .accessibilityLabel(Text("Restore page \(deleted.number)"))
             .accessibilityIdentifier("pages.deleted.restore.\(deleted.number)")
         }

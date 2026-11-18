@@ -322,7 +322,7 @@ struct NoteInfoPanel: View {
                             reload += 1
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.inkSecondary)
                     .controlSize(.small)
                     .accessibilityIdentifier("info.linkMention")
                 }

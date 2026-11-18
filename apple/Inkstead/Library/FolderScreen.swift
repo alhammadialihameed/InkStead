@@ -706,13 +706,20 @@ struct ItemActions: ViewModifier {
     }
 }
 
-/// The filled accent button of the toolbar (New).
+/// The filled accent button of the toolbar (New), with the `on-accent` label:
+/// the system's white label is about 2:1 on the dark theme's light accent.
 private struct ProminentToolbarButton: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             content.menuStyle(.button).buttonStyle(.glassProminent)
+                .tint(colors.accent).foregroundStyle(colors.onAccent)
         } else {
+            // iOS 18 draws a toolbar menu without the prominent fill, so the label stays in the
+            // accent on the bar (an on-accent label there would be dark on dark).
             content.buttonStyle(.borderedProminent)
+                .tint(colors.accent)
         }
     }
 }

@@ -111,7 +111,7 @@ struct HandStep: View {
                 Text(verbatim: finger ? L10n.tr("Write here with your finger") : L10n.tr("Write here with your pen"))
                     .font(.reading(size: 22, weight: .regular, relativeTo: .title3))
                     .italic()
-                    .foregroundStyle(colors.onSurfaceMuted.opacity(0.7))
+                    .foregroundStyle(colors.onSurfaceMuted)
                     .padding(.horizontal, Tokens.Spacing.s4)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

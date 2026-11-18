@@ -842,14 +842,14 @@ private struct EpubFootnoteCard: View {
                     model.navigator?.go(toHref: footnote.href)
                     model.footnote = nil
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 .accessibilityIdentifier("epub.footnote.go")
                 Button("Copy") {
                     UIPasteboard.general.string = footnote.text
                     model.footnote = nil
                     model.toast = L10n.tr("Copied")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 Spacer(minLength: 0)
             }
             .font(.subheadline.weight(.semibold))

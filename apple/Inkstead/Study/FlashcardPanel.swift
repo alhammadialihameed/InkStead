@@ -143,7 +143,7 @@ struct FlashcardPanel: View {
                 Button { model.endCards() } label: {
                     Text(s: draft.quick ? "Done" : "Cancel").frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 Button {
                     let strokes = written.strokes
                     Task { await model.saveFlashcard(written: strokes) }
@@ -151,8 +151,7 @@ struct FlashcardPanel: View {
                     Label(draft.bothWays ? SL.tr("Save 2 cards") : SL.tr("Save card"), systemImage: "checkmark")
                         .frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(colors.accent)
+                .buttonStyle(.inkProminent)
                 .disabled(!draft.ready || draft.saving || (draft.answerMode == .write && written.isEmpty))
                 .accessibilityIdentifier("card.save")
             }

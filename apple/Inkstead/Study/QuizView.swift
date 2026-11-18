@@ -417,8 +417,8 @@ struct QuizRunView: View {
             HStack {
                 Text(s: "Almost right: count it?")
                 Spacer()
-                Button(SL.tr("No")) { model.finish(false) }.buttonStyle(.bordered)
-                Button(SL.tr("Yes")) { model.finish(true) }.buttonStyle(.borderedProminent).tint(colors.accent)
+                Button(SL.tr("No")) { model.finish(false) }.buttonStyle(.inkSecondary)
+                Button(SL.tr("Yes")) { model.finish(true) }.buttonStyle(.inkProminent)
             }
         } else if let checked = model.checked {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -431,8 +431,7 @@ struct QuizRunView: View {
                 Button { model.next() } label: {
                     Text(s: "Next").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(colors.accent)
+                .buttonStyle(.inkProminent)
                 .keyboardShortcut(.return, modifiers: [])
                 .accessibilityIdentifier("quiz.next")
             }
@@ -441,15 +440,14 @@ struct QuizRunView: View {
             HStack {
                 Text(s: "Compare with the answer, then grade yourself.")
                 Spacer()
-                Button(SL.tr("Wrong")) { model.finish(false) }.buttonStyle(.bordered)
-                Button(SL.tr("Right")) { model.finish(true) }.buttonStyle(.borderedProminent).tint(colors.accent)
+                Button(SL.tr("Wrong")) { model.finish(false) }.buttonStyle(.inkSecondary)
+                Button(SL.tr("Right")) { model.finish(true) }.buttonStyle(.inkProminent)
             }
         } else if ["type", "write", "match"].contains(q.kind) {
             Button { Task { await model.check() } } label: {
                 Text(s: "Check").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(colors.accent)
+            .buttonStyle(.inkProminent)
             .accessibilityIdentifier("quiz.check")
         }
     }
@@ -481,14 +479,13 @@ struct QuizRunView: View {
                 HStack(spacing: Tokens.Spacing.s3) {
                     if !wrong.isEmpty {
                         Button { model.practiceMistakes() } label: { SLabel("Practice mistakes", systemImage: "arrow.counterclockwise") }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.inkSecondary)
                     }
                     Button { export(model) } label: { SLabel("Export as HTML", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.inkSecondary)
                     Spacer()
                     Button { dismiss() } label: { Text(s: "Done").frame(minWidth: 100, minHeight: 36) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(colors.accent)
+                        .buttonStyle(.inkProminent)
                         .accessibilityIdentifier("quiz.done")
                 }
                 if let exportURL {

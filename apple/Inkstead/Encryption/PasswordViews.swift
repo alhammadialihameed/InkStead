@@ -205,7 +205,7 @@ struct EncryptionRecoveryCodeView: View {
                     Label(copied ? EL.tr("Copied") : EL.tr("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.inkSecondary)
                 Button(action: onDone) {
                     Text(verbatim: EL.tr("Done"))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)

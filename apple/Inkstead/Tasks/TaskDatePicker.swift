@@ -492,7 +492,7 @@ private struct MonthGrid: View {
         return Button { onPick(day) } label: {
             Text(number, format: .number)
                 .font(.footnote.weight(on || day == today ? .semibold : .regular))
-                .foregroundStyle(on ? colors.onAccent : past ? colors.onSurfaceMuted.opacity(0.55) : colors.onSurface)
+                .foregroundStyle(on ? colors.onAccent : past ? colors.onSurfaceMuted : colors.onSurface)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(on ? colors.accent : Color.clear))
                 .overlay { if day == today && !on { Circle().strokeBorder(colors.accent, lineWidth: 1.5) } }
