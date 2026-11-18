@@ -89,6 +89,8 @@ fun ColumnScope.Sidebar(
     onOpenLibraries: (() -> Unit)? = null,
     /** M8: the share sheet of the open library. */
     onShareLibrary: (() -> Unit)? = null,
+    /** #253: the rail header (the open library and New) above the places; it names the library itself. */
+    header: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
@@ -114,6 +116,7 @@ fun ColumnScope.Sidebar(
         } ?: 0
     }
 
+    header?.invoke(this)
     Column(
         modifier = Modifier
             .weight(1f)
@@ -144,7 +147,7 @@ fun ColumnScope.Sidebar(
 
         SidebarItem(SidebarDestination.Tags, place, onPlace)
         TagTree(tags, place, onPlace)
-        if (onOpenLibraries != null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary)
+        if (onOpenLibraries != null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = header == null)
         SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
         SidebarItem(SidebarDestination.Study, place, onPlace)
         // Flow 9: Tasks with its open count, and the saved views under it with theirs.
@@ -190,7 +193,7 @@ fun ColumnScope.Sidebar(
  * Tags on every platform. The first row opens the libraries, the second the share sheet.
  */
 @Composable
-private fun LibrariesBlock(repository: InkRepository, onOpenLibraries: () -> Unit, onShareLibrary: (() -> Unit)?) {
+private fun LibrariesBlock(repository: InkRepository, onOpenLibraries: () -> Unit, onShareLibrary: (() -> Unit)?, libraryRow: Boolean = true) {
     val current = java.io.File(repository.libraryRoot).absolutePath
     val own = java.io.File(repository.ownLibraryPath).absolutePath == current
     var sharedName by remember { mutableStateOf<String?>(null) }
@@ -205,7 +208,7 @@ private fun LibrariesBlock(repository: InkRepository, onOpenLibraries: () -> Uni
             }
         }
     }
-    DrawerRow(
+    if (libraryRow) DrawerRow(
         label = if (own) stringResource(R.string.collab_my_library) else sharedName ?: stringResource(R.string.collab_shared_section),
         icon = if (own) R.drawable.ic_book else R.drawable.ic_share,
         selected = false,

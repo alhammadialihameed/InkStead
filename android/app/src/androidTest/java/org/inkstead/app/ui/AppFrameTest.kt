@@ -301,6 +301,28 @@ class AppFrameTest {
     }
 
     @Test
+    fun tabletRailHasTheLibraryAndNew() {
+        tablet()
+        waitForTag("library")
+
+        // #253: "My library · On this tablet" and the extended FAB New head the rail (P3), and
+        // the folder toolbar has no second New.
+        compose.onNode(hasTestTag("railLibrary") and hasAnyAncestor(hasTestTag("sidebar"))).assertIsDisplayed()
+        compose.onNode(hasText("On this tablet") and hasAnyAncestor(hasTestTag("railLibrary")), useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasTestTag("newButton") and hasAnyAncestor(hasTestTag("sidebar"))).assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("newButton").fetchSemanticsNodes().size == 1)
+
+        create("Note")
+        waitForTag("markdownEditor")
+        compose.onNodeWithTag("noteBack").performClick()
+        // Recent sits above All notes, with Show all.
+        waitForTag("recentShowAll")
+        compose.onNodeWithTag("recentShowAll").performClick()
+        // Recent replaces the library.
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("library").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun newNotebookOpensTheInkEditor() {
         tablet()
 

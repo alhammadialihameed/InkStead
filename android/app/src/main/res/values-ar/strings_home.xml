@@ -10,4 +10,5 @@
     <string name="home_new_scan">مسح مستند</string>
     <string name="home_new_more">المزيد</string>
     <string name="home_new_close">إغلاق قائمة جديد</string>
+    <string name="recent_show_all">عرض الكل</string>
 </resources>

@@ -845,6 +845,18 @@ private fun AppFrameBody(
                     onDone()
                 }
             },
+            // #253: the open library and New at the top of the tablet's rail (P3).
+            header = {
+                RailHeader(
+                    repository = repository,
+                    folder = currentFolder,
+                    onOpenLibraries = collab?.let { c -> { c.librariesOpen = true } },
+                    onNew = { kind ->
+                        LibraryNewRequest.pending = kind
+                        if (place !is Place.Folder) go(Place.AllNotes)
+                    },
+                )
+            },
         )
     }
     // #255: the phone's Notes tab. New in its FAB menu makes the item in All notes, with the
@@ -1336,7 +1348,9 @@ private fun TabletFrame(
             snackbarHost = { SnackbarHost(snackbar) },
             containerColor = ink.surface,
         ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) { content() }
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalNewInRail provides true) { content() }
+            }
         }
     }
 }
