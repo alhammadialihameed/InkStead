@@ -328,6 +328,11 @@ fun LibraryScreen(
     var selection by remember(folder) { mutableStateOf(LibrarySelection()) }
     val selecting = selection.active
     androidx.activity.compose.BackHandler(enabled = selecting) { selection = LibrarySelection() }
+    val inPhoneFrame = LocalNewAsFab.current
+    androidx.compose.runtime.DisposableEffect(selecting, inPhoneFrame) {
+        if (inPhoneFrame) PhoneBars.selecting = selecting
+        onDispose { if (inPhoneFrame) PhoneBars.selecting = false }
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     Column(Modifier.fillMaxSize().testTag("library")) {

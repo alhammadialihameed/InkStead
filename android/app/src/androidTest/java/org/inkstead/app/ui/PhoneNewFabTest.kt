@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -118,5 +119,33 @@ class PhoneNewFabTest {
         compose.onNodeWithTag("newButton").performClick()
         waitForTag("newMenu")
         listOf("new-Daily", "new-Write", "new-Type").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+    }
+
+    /** #313 on the phone: Select all, the count and Done in the bar; the actions where the tabs were. */
+    @Test
+    fun selectOnThePhoneTakesTheTabBarsPlace() {
+        compose.onNodeWithTag("home-allNotes").performClick()
+        waitForTag("library")
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-Folder").performClick()
+        waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement("Physics")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        waitForTag("item-Physics")
+
+        compose.onNodeWithTag("selectButton").performClick()
+        waitForTag("selectionBar")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bottomBar").fetchSemanticsNodes().isEmpty() }
+        assertTrue(compose.onAllNodesWithTag("newButton").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("item-Physics").performClick()
+        compose.onNodeWithTag("selectCount").assertTextEquals("1 selected")
+        // Select all comes first on the phone, Done last.
+        val left = compose.onNodeWithTag("selectAll").fetchSemanticsNode().boundsInRoot.left
+        val done = compose.onNodeWithTag("selectDone").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(left < done)
+
+        compose.onNodeWithTag("selectDone").performClick()
+        waitForTag("bottomBar")
+        waitForTag("newButton")
     }
 }

@@ -1389,7 +1389,8 @@ private fun PhoneFrame(
             }
         },
         bottomBar = {
-            NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
+            // While the library selects, its action bar takes this place (#313).
+            if (!PhoneBars.selecting) NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
                 PhoneTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = tab == selected,
