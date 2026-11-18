@@ -36,11 +36,11 @@ Designs: `e2-tape`, `tape`, `tape-peeled`, `tape-made` (tablets); on phones tape
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 covers | | `AppOnlyScreensUITests.testQuickModeAndTape` (makes tape) | | Apple and Android: a pixel under a closed tape has the tape's color, not the ink's (#227 has no such test yet) |
+| T1 covers | `edit::pen` `tape_covers_the_welcome_notebooks_text` (tape on top) | `AppOnlyScreensUITests.testQuickModeAndTape` (makes tape) | | Apple and Android: a pixel under a closed tape has the tape's color, not the ink's (#227 has no such test yet) |
 | T2 tap toggles | | | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple UI: finger tap and pen tap open and close a tape; also in read mode |
 | T3 show all | | | | core or app: 300 tapes toggle under 100 ms |
 | T4 not saved | | | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple: reopen closes every tape |
 | T5 straight / freehand | | | | Apple and Android: a straight strip has two points |
-| T6 remove | | | | Apple and Android: the eraser removes tape |
-| T7 export | | | | PDF export with and without tape |
+| T6 remove | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` (tape goes) | | | Apple and Android: the eraser removes tape |
+| T7 export | `pdf::notebook` `one_layer_export_leaves_out_the_others_and_tape` (with and without tape) | | | |
 | Accessibility | | | | Apple: VoiceOver label and action; Android: state description |

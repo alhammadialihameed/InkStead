@@ -47,13 +47,13 @@ the most-used tools.
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 precise cut | `eraser_hit_test`, `precise_eraser_cuts_a_fill` | | | core: a cut through the middle gives two strokes identical to the original outside the circle |
+| T1 precise cut | `eraser_hit_test`, `precise_eraser_cuts_a_fill`, `a_cut_through_the_middle_matches_the_stroke_outside_the_circle` | | | |
 | T2 whole stroke toggle | | | | Apple and Android UI: tapping the active eraser toggles the mode (label and icon change) |
 | T3 one undo | | | | Apple and Android: erase across three strokes, one undo restores all three |
-| T4 what it erases | | | | core: the eraser skips text boxes, images, tables and locked layers |
+| T4 what it erases | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` | | | |
 | T5 paper-scale size | | | | Apple and Android: the eraser circle doubles on screen at 200 % zoom |
 | T6 filters | | | `CanvasControllerTest.eraseAllHighlightsKeepsInk` | Apple: the highlights filter keeps the ink under a highlight |
 | T7 confirm, one undo | | | | Apple and Android UI: Clear page shows a confirmation; Cancel leaves the page; one undo restores it |
 | T8 scribble | `smartink::scribbles_and_words` | | `CanvasHelpersTest.checkMarksAndScribblesAreTold` | |
 | T9 eraser end, button | | | | Android instrumented: `TOOL_TYPE_ERASER` events erase; stylus button held erases and release returns to the pen |
-| T10 big page | | | | core benchmark: whole-stroke hit test on 10,000 strokes under 8 ms |
+| T10 big page | `whole_stroke_erasing_on_10000_strokes_fits_in_a_frame` (release: `cargo test --release -p inkstead-core -- --ignored whole_stroke_erasing`) | | | |

@@ -47,5 +47,5 @@ Designs: `e2-ruler`, `e2-ruler-angle` (tablets); on phones the ruler is in More 
 | T3 every edge, after rotating | `measure::the_line_turns_with_the_ruler` | `RulerTests.testTurningKeepsTheMiddleInPlace` | | Android: a stroke along the ruler at 30° follows 30° |
 | T4 fingers move, palm doesn't | | | | Apple and Android UI: one-finger drag moves it, a palm-sized contact doesn't |
 | T5 angle snap, typed angle | | | | Apple and Android: rotation snaps to 15° steps; a typed 37.5° is kept |
-| T6 paper scale | | | `CanvasHelpersTest.rulerMeasuresInCentimetresAndEasternDigits` | core: a 10 cm ruled line is 283.46 pt long |
+| T6 paper scale | `pdf::notebook` `a_ten_cm_ruler_line_is_ten_cm_in_the_pdf`, `edit::pen` `ruler_lines_measure_exactly` | | `CanvasHelpersTest.rulerMeasuresInCentimetresAndEasternDigits` | Android and HarmonyOS: inches for en-US (Apple has the Ruler unit setting) |
 | T7 reachable | | | | Apple and Android: the ruler clamps to keep 2 cm on screen |

@@ -46,13 +46,20 @@ No lasso item in the owner's feedback. The lasso's Math action is part of the fo
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 loop selects | | | | core: the 60 % rule on a loop around half a word; Apple and Android UI: a loop shows the box and menu |
+| T1 loop selects | `edit::select` `a_loop_around_half_a_word_takes_what_is_mostly_inside` | | | Apple and Android UI: a loop shows the box and menu |
 | T2 tap one item | `a_pen_tap_on_an_object_is_an_object_tap_and_a_dash_is_a_stroke` | | `CanvasControllerTest.aLassoTapOrLongPressSelectsTheObjectUnderIt` | Apple: lasso tap on a stroke selects only it |
 | T3 move, scale, rotate | `objects::transform_moves_scales_and_turns` | | | Apple and Android: rotation snaps to 15° steps; corner handle keeps the aspect ratio |
 | T4 across pages | | | | Apple and Android: drag past the page edge lands on the next page; one undo restores |
 | T5 actions | | | `CanvasControllerTest.lassoActionsReorderGroupLockAndAlign`, `convertToShapeReplacesARoughRectangle` | Apple: each menu action is present and does its job (one UI test per group) |
-| T6 paste | | `TouchInputUITests.testALongPressOnAnEmptySpotInsertsThere` | `CanvasControllerTest.copyAndPasteAFragment` | between two notebooks keeps pressure and layer |
+| T6 paste | `edit::fragment` `paste_into_another_notebook_keeps_pen_pressure_and_time` | `TouchInputUITests.testALongPressOnAnEmptySpotInsertsThere` | `CanvasControllerTest.copyAndPasteAFragment` | the layer: see the question below |
 | T7 smooth move | | | | frame counter while moving a 1,000-stroke selection (Release build) |
 | T8 locked left out | | | | Apple and Android: a loop around a locked object leaves it out and says so |
 | T9 rectangle | | | | Apple and Android UI |
 | T10 held finger | | `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` (the rule) | | see held-finger.md |
+
+## Questions for the owner
+
+- **T6, the layer on paste between notebooks.** PEN-13 says copy and paste between notebooks keeps the layer. The
+  core pastes onto the active layer of the page pasted into, because a notebook's own layers don't exist in another
+  notebook (only the main layer does). Keep it that way, or put pasted strokes on the layer with the same name when
+  the other notebook has one?

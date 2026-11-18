@@ -57,6 +57,6 @@ Designs (flow 12, chosen: live math A1, card A1, errors A1, page-menu switch A2)
 | T4 recompute | `a_changed_value_reports_the_name_and_the_answers`, `fifty_formulas_recompute_within_50_ms`, `open_page_reports_changes_and_svg_holds_answers` | | | Apple and Android UI: rewriting a value shows the toast with the count |
 | T5 trace card | | `InkToolsTests.testKeepAsInkPastesStrokesInOneStep` | `InkToolsTest.keptAnswersBecomeStrokes` | Apple and Android UI: tapping an answer opens the card with its three buttons |
 | T6 errors | `a_missing_name_is_named`, `loops_name_the_lines_that_depend_on_each_other`, `the_lowest_declaration_wins_and_both_are_marked`, `division_by_zero_is_undefined`, `units_after_a_number_are_ignored`, `unreadable_formulas_ask` | | | Apple and Android: a "?" answer's card names the missing variable |
-| T7 over other ink | failing test with the #248 fix | | | |
+| T7 over other ink | `a_sum_written_over_a_drawing_is_read_on_its_own` (failed before #248), `a_sum_written_beside_earlier_ink_stays_on_its_line`, `recognize` `ink_written_later_over_ink_is_a_pass_of_its_own` | | | HarmonyOS: read in passes (`Prepared::passes`) in the N-API binding; a recorded sum over ink from a device as a core fixture |
 | T8 not every `=` | `prose_with_an_equals_sign_is_not_math`, `kept_answers_are_not_written_again` | | | |
 | T9 Arabic | `eastern_arabic_digits_and_separators` | | | |

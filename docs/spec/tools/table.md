@@ -45,7 +45,7 @@ Designs: `e2-table`, `e2-hold-table` (tablets); `e2-phone-table`, `e2-phone-hold
 | T3 scroll from a table | recording `scroll-starting-on-a-table`, `a_finger_drag_on_an_object_still_scrolls` | | | Apple and Android UI: a drag starting on a table scrolls, no cell opens |
 | T4 keyboard | `objects::table` (`row_order_survives_moves`) | | | Apple and Android: Tab moves to the next cell |
 | T5 structure | `objects::edits_markdown_and_tsv` | | | Apple and Android UI: plus buttons add a row and a column |
-| T6 ink in a cell | `objects::local_to_page_maps_corners` | | | core: anchored ink keeps its cell position after a width change |
+| T6 ink in a cell | `objects::local_to_page_maps_corners`, `table_ink_follows_cells`, `ink_in_a_cell_keeps_its_place_when_a_column_changes_width` | | | |
 | T7 right to left | | | `CanvasHelpersTest.tableCellsRunRightToLeft` | Apple: first column on the right |
 | T8 copy | `objects::edits_markdown_and_tsv` | | | |
 | T9 smooth | | | | frame counter while editing a 20 × 10 table (Release) |

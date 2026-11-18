@@ -48,5 +48,5 @@ Designs: `f12-lasso`, `f12-recognize*`, `f12-formula-object`, `f12-graph*`, `md-
 | T3 clean preview | | | | Apple and Android: render the preview of a known stroke set; pixels on the stroke have the ink color and the background is the theme's sheet color |
 | T4 edit and act | `solves_exactly_and_numerically`, `writes_latex_and_text`, graph tests | `MathTests.testGraphFieldsRoundTrip`, `testPlotMapsBothWays` | `MathReadingTest.solve`, `evaluate`, `plot` | Apple and Android UI: Insert as formula places an object |
 | T5 unreadable | `errors_are_named`, `division_by_zero_is_undefined` | `MathTests.testFailureMessages` | `MathReadingTest.noReadingOrAFailingRecognizerAsksToTypeIt`, `withoutARecognizerTheFormulaIsTyped` | |
-| T6 back to ink | | | | Apple and Android: a formula object keeps `fromStrokes` and restores them |
+| T6 back to ink | `edit::objects` `a_formula_keeps_the_strokes_it_was_read_from` | | | Apple and Android: going back to ink from a formula object in the app |
 | T7 Arabic | `eastern_arabic_digits_and_separators`, `settings_change_angles_and_separators` | | | |

@@ -49,6 +49,6 @@ and the phone failure fixed in #272 (Done off screen on a narrow phone, T3).
 | T3 format bar, Done | | | `TouchRulesTest` (Done on the phone, #272) | Apple iPhone UI: Done is hittable with the format bar showing |
 | T4 handwriting | | | | Apple: the text view supports Scribble (unit); Android: the editor field allows stylus handwriting (instrumented, API 34) |
 | T5 shortcuts | `markdown` tests | | `CanvasHelpersTest.textEditsSpliceAndContinueLists`, `CanvasControllerTest.aTextBoxTakesTypingAsSplices` | Apple: `# ` makes a heading |
-| T6 right to left | | `TextBoxRenderTests.testAutoDirectionFollowsTheText` | | Android: an Arabic paragraph is laid out right to left |
+| T6 right to left | `edit::objects` `each_paragraph_of_a_text_box_takes_its_own_direction` (page SVG, like the PDF) | `TextBoxRenderTests.testAutoDirectionFollowsTheText` | | Android: an Arabic paragraph is laid out right to left |
 | T7 same render | `objects::rich_text_keeps_bold_and_italic` | `TextBoxRenderTests.testTextBoxDrawsInPlace`, `testTextBoxDrawsInPlaceWithCoreSpans` | | screenshot comparison of one box on iPad and Android tablet (Phase 3 gallery) |
 | T8 large text | | | | Apple and Android: at the largest text size the format bar still fits with Done in view |
