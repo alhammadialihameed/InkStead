@@ -2,6 +2,8 @@
 
 package org.inkstead.app.canvas
 
+import android.os.Build
+import android.view.MotionEvent
 
 /**
  * The laser pointer's trail (PEN-23): points fade out over [fadeMs]. In dot mode only the newest
@@ -39,4 +41,31 @@ class LaserTrail(var fadeMs: Int = 1500, var trail: Boolean = true) {
  */
 object HoverPreview {
     fun radiusPx(widthPt: Float, scale: Float): Float = maxOf(1f, widthPt * scale / 2f)
+
+    /** Below this radius (dp) the tip would vanish under the pen; it shows as a ring this size. */
+    const val MIN_RADIUS_DP = 1.5f
+
+    /**
+     * The tip at ([x], [y]) page pt for a pen [widthPt] wide, as the overlay draws it (Pen T6). A
+     * dot's radius is in dp, so on screen it is [widthPt] × [scale] px across: the line's own width
+     * at this zoom. A tip under 6 px is a ring, so it still shows.
+     */
+    fun dot(x: Float, y: Float, widthPt: Float, argb: Int, scale: Float, density: Float): OverlayItem.Dot {
+        val r = radiusPx(widthPt, scale) / density
+        return OverlayItem.Dot(x, y, maxOf(r, MIN_RADIUS_DP), argb, ring = widthPt * scale < 6f)
+    }
+}
+
+/**
+ * A pointer the system takes back (Pen T4): `ACTION_CANCEL`, or a lift with `FLAG_CANCELED`
+ * (Android 13 and later), which is the system's palm rejection. The stroke that pointer started is
+ * dropped and the page drawn again, rather than kept.
+ */
+object CancelledPointer {
+    fun isCancelled(actionMasked: Int, flags: Int, sdk: Int): Boolean = when (actionMasked) {
+        MotionEvent.ACTION_CANCEL -> true
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+            sdk >= Build.VERSION_CODES.TIRAMISU && (flags and MotionEvent.FLAG_CANCELED) != 0
+        else -> false
+    }
 }

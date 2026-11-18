@@ -30,11 +30,11 @@ import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
 import org.inkstead.app.design.InkPen
 import android.view.HapticFeedbackConstants
+import org.inkstead.app.canvas.CancelledPointer
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.canvas.CanvasGestures
 import org.inkstead.app.canvas.HoverPreview
 import org.inkstead.app.canvas.Overlay
-import org.inkstead.app.canvas.OverlayItem
 import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.Affine
 import org.inkstead.app.ink.CanvasObject
@@ -872,8 +872,7 @@ class InkSurfaceView(
                 val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
                 if (showTip && penPointerId == NO_POINTER) {
                     val style = c.state.penStyle
-                    val r = HoverPreview.radiusPx(style.width, transform.scale) / density
-                    val dot = OverlayItem.Dot(pageX(e.x), pageY(e.y), maxOf(r, 1.5f), InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), ring = style.width * transform.scale < 6f)
+                    val dot = HoverPreview.dot(pageX(e.x), pageY(e.y), style.width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
                     hover = Overlay(listOf(dot))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 }
@@ -997,7 +996,7 @@ class InkSurfaceView(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val i = e.actionIndex
                 val id = e.getPointerId(i)
-                val canceled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (e.flags and MotionEvent.FLAG_CANCELED) != 0
+                val canceled = CancelledPointer.isCancelled(e.actionMasked, e.flags, Build.VERSION.SDK_INT)
                 velocity.addMovement(e)
                 val meaning = report(e, i, if (canceled) TouchPhase.Cancel else TouchPhase.Up)
                 if (meaning == TouchMeaning.ObjectTap && fingers.keys.singleOrNull() == id && gestureMaxFingers == 1 && gestureByFinger) {
@@ -1014,7 +1013,8 @@ class InkSurfaceView(
                         gestures?.rulerDragStart(rulerFingers())
                     }
                 } else if (id == penPointerId) {
-                    if (canceled && penIsFinger) abandonPen() else penUp(c, e, i)
+                    // The system took the pointer back (a palm): its stroke goes (Pen T4).
+                    if (canceled) abandonPen() else penUp(c, e, i)
                 } else if (id == modifierFinger) {
                     endModifier()
                 } else if (fingers.containsKey(id)) {
@@ -1026,8 +1026,9 @@ class InkSurfaceView(
                 reported.clear()
                 endModifier()
                 if (rulerDrag) { rulerDrag = false; gestures?.rulerDragEnd() }
-                // The stroke so far is kept as a normal stroke (PEN-01). Finger work is dropped.
-                if (penPointerId != NO_POINTER && !penIsFinger) penUp(c, e, e.findPointerIndex(penPointerId).coerceAtLeast(0)) else abandonPen()
+                // The system took the touch back: the stroke so far is dropped and the page drawn
+                // again (Pen T4, the core's a_cancelled_touch_ends_like_a_lift).
+                abandonPen()
                 endFingerGesture(cancelled = true)
             }
         }
