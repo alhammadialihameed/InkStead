@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// The pen in the iPad editor (docs/spec/tools/pen.md T9): one stroke is one undo step, and a
+/// two-finger tap undoes it. The simulator has no Apple Pencil, so fingers draw (PEN-04
+/// "always"); that the tap never undoes while the pen writes is the core's rule
+/// (`two_fingers_undo_and_three_redo_but_not_while_the_pen_writes`).
+final class PenToolUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    func testATwoFingerTapUndoesOneStroke() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        // Portrait: the strokes below land on empty paper of the welcome page.
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments += ["-pen.fingerDrawing", "always"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+
+        let before = strokes(canvas)
+        for y in [0.72, 0.8] {
+            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y))
+                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y + 0.01)))
+        }
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 2 }, "two strokes were not kept: \(strokes(canvas))")
+        // Past the guard after a stroke, then two fingers tap once.
+        Thread.sleep(forTimeInterval: 0.5)
+        canvas.twoFingerTap()
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the tap did not undo one stroke: \(strokes(canvas))")
+        XCTAssertTrue(app.buttons["editor.redo"].firstMatch.isEnabled, "nothing to redo after the tap")
+    }
+
+    private func wait(_ condition: @escaping () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
+    }
+
+    private func strokes(_ canvas: XCUIElement) -> Int {
+        let value = canvas.value as? String ?? ""
+        return Int(value.split(separator: " ").first ?? "") ?? -1
+    }
+}

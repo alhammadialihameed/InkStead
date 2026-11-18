@@ -128,6 +128,44 @@ final class PhoneUITests: XCTestCase {
         fan.tap()
     }
 
+    /// Pen T8 (docs/spec/tools/pen.md, `f12-fan-phone`): the fan holds the six tools of the
+    /// toolbar and More, each a round button with its tool's name; picking a pen puts it in
+    /// hand. The glyph of each item is checked by `PenToolTests.testTheFanShowsEachToolsOwnGlyph`.
+    @MainActor
+    func testTheFanHoldsEachToolWithItsName() {
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let library = app.buttons["workspace.library"]
+        if library.waitForExistence(timeout: 3) { library.tap() }
+        app.tabBars.buttons["Notes"].tap()
+        app.buttons["notes.allNotes"].firstMatch.tap()
+        let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+
+        let fan = app.buttons["tool.fan"]
+        XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
+        let tools = [("tool.ballpoint", "Ballpoint"), ("tool.fountain", "Fountain"), ("tool.pencil", "Pencil"),
+                     ("tool.highlighter", "Highlighter"), ("tool.eraser", "Eraser"), ("tool.lasso", "Lasso")]
+        for (id, name) in tools {
+            fan.tap()
+            let item = app.buttons[id].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) is not in the fan")
+            XCTAssertEqual(item.label, name)
+            XCTAssertGreaterThanOrEqual(min(item.frame.width, item.frame.height), 44 - 0.01, "\(id) is \(item.frame.size)")
+            XCTAssertTrue(app.buttons["tool.more"].exists, "no More in the fan")
+            if id == "tool.pencil" { attach(app, "phone-fan-pencil") }
+            item.tap()
+            XCTAssertFalse(app.buttons[id].waitForExistence(timeout: 2), "picking \(name) did not close the fan")
+            fan.tap()
+            XCTAssertTrue(app.buttons[id].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons[id].firstMatch.isSelected, "\(name) is not the tool in hand")
+            fan.tap()
+            XCTAssertFalse(app.buttons[id].waitForExistence(timeout: 2), "the fan stayed open")
+        }
+    }
+
     /// #256: Settings › Audio and AI as `set-phone-audio` draws it. Quality, Resume after a call
     /// and Skip step as segments, Long recordings as a switch, and Speech reachable from there.
     @MainActor
