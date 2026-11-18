@@ -1036,6 +1036,12 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.make_ink_card(&c)?.into()))
     }
 
+    /// Takes a card that was just made out of its deck file again (Undo on
+    /// the "Added to …" toast). False when it is gone already.
+    pub fn remove_card(&self, deck_file: String, block: String) -> Result<bool, InksteadError> {
+        self.with(|lib| Ok(lib.remove_card(&deck_file, &block)?))
+    }
+
     /// The deck file a notebook's cards go to by default.
     pub fn default_deck_file(&self, notebook: String) -> Result<String, InksteadError> {
         self.with(|lib| Ok(lib.default_deck_file(&notebook)?))
