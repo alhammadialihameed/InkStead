@@ -184,6 +184,22 @@ What changed since 16 November:
 
 The pen, scroll and zoom code is not changed for these: they are measured again on the device after the iPad Pencil test.
 
+## Cold start again (#258), iPad simulator, 18 November 2026
+
+Release build of main `6809c183` without coverage counters (see `measuring.md`, Build configuration), iPad Air 11 (M2)
+simulator, the performance notebook's tab restored at launch, six cold starts 14 seconds apart, the first right after
+installing:
+
+| Measurement | Budget | Without coverage | With coverage (how earlier Release numbers were built) |
+|---|---|---|---|
+| First frame starts | | 372 to 381 ms (first after installing 575 ms) | 376 to 435 ms (418 ms) |
+| First screen shown | ≤ 1.5 s to a usable library | 611 to 924 ms, mostly about 620 ms (1,026 ms) | 622 to 739 ms (1,038 ms) |
+| The restored notebook's ink on screen | | 24 to 256 ms after its open began | 28 to 423 ms |
+
+So the 2.5 s of Phase 1 (#258) does not show any more: the first screen is on the display in about 0.6 to 0.7 s, and
+the restored notebook's ink by about 0.9 s. The coverage counters cost about 10 % here. These are simulator numbers on
+the Mac; the budget is for a reference tablet, so it is measured again on Ali's iPad.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.

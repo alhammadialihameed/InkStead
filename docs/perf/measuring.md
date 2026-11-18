@@ -31,6 +31,24 @@ type). A Debug build runs unoptimized Swift and Kotlin: on the iPad simulator Sw
 main-thread time building the library and editor at launch in Debug. Debug numbers only compare one change with the
 next on the same build.
 
+On Apple, a Release build made with `xcodebuild build -scheme Inkstead` is instrumented for code coverage, because
+the scheme's test action gathers coverage: the binary carries `__llvm_prf_*` counters (214 MB instead of 160 MB on the
+simulator) and every function of the app counts its calls. The archive for TestFlight is not instrumented. Turn it off
+for measuring, so the numbers match what testers run:
+
+```sh
+cd apple
+xcodebuild build -project Inkstead.xcodeproj -scheme Inkstead -configuration Release \
+  -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M2)' -derivedDataPath build/DerivedDataReleaseNoCov \
+  CLANG_COVERAGE_MAPPING=NO CLANG_ENABLE_CODE_COVERAGE=NO
+size -arch arm64 -m build/DerivedDataReleaseNoCov/Build/Products/Release-iphonesimulator/Inkstead.app/Inkstead | grep -c llvm_prf   # 0
+```
+
+With `-perf.frames` the app logs the launch under the `perf` category: `first frame N ms after launch` when the first
+frame starts, and `first screen shown N ms after launch` when the frame after it starts, which is when the first screen
+is on the display. The app counts a launch as stuck when it ends within 10 seconds, and opens in safe mode after two (no
+tabs restored); leave at least 12 seconds between cold starts.
+
 On Android the performance notebook and the frame counter answer their launch extras only in a debug build, or in a
 release build made for measuring:
 

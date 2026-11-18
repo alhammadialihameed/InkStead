@@ -29,6 +29,10 @@ final class FrameClock: NSObject {
     private var worstFrameMS = 0.0
     private var inkLatencies: [Double] = []
     private var windowStart: CFTimeInterval = 0
+    /// The launch is logged once: when the first frame starts, and when the
+    /// frame after it does, which is when the first screen is shown (#258).
+    private var launchLogged = false
+    private var shownLogged = false
 
     func inkChanged(touchTime: TimeInterval) {
         pendingInk.append(touchTime)
@@ -71,7 +75,15 @@ final class FrameClock: NSObject {
             if waiting.isEmpty { stop() }
             return
         }
+        if !launchLogged {
+            launchLogged = true
+            Perf.log.notice("first frame \(Perf.milliseconds(Perf.sinceProcessStart()), privacy: .public) ms after launch")
+        }
         let expected = link.targetTimestamp - link.timestamp
+        if lastTimestamp > 0, !shownLogged {
+            shownLogged = true
+            Perf.log.notice("first screen shown \(Perf.milliseconds(Perf.sinceProcessStart()), privacy: .public) ms after launch")
+        }
         if lastTimestamp > 0 {
             let interval = link.timestamp - lastTimestamp
             frames += 1
