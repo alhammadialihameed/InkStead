@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="more_tools">المزيد من الأدوات</string>
+    <string name="cv_more_pens">الأقلام</string>
+    <string name="cv_more_aids">أدوات مساعدة</string>
+    <string name="cv_mirror">مرآة</string>
+    <string name="cv_edit_tray">تعديل الدرج</string>
+</resources>

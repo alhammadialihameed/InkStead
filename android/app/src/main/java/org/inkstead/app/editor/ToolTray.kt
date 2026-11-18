@@ -94,6 +94,8 @@ fun ToolTray(
      * so it ends the floating tray, as the design draws it (flow 2, `e2-phone-write`; decision 13).
      */
     fingerDrawing: Pair<Boolean, () -> Unit>? = null,
+    /** More tools at the end of the tools (flow 2 `e2-moretools`): the ⋯ button and its panel. */
+    moreTools: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -130,6 +132,7 @@ fun ToolTray(
                         )
                     }
                 }
+                moreTools?.invoke()
                 Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
                 if (!compact) PenDefaults.trayColors(pen).forEach { c ->
                     ColorSwatch(
@@ -155,6 +158,7 @@ fun ToolTray(
                 )
             }
             extra?.invoke()
+            moreTools?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -392,7 +396,7 @@ private val ring = Color(0xFFB9C1C2)
 private fun hGradient(colors: List<Color>, x: Float, w: Float) = Brush.horizontalGradient(colors, startX = x, endX = x + w)
 
 /** The tray objects, in the 34 by 100 grid of the flow 2 prototype. */
-private fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color) {
+internal fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color) {
     when (tool) {
         EditorTool.Ballpoint -> {
             drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 27f), Size(14f, 74f))

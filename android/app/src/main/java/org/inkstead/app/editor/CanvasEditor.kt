@@ -396,16 +396,8 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         val context = LocalContext.current
         val clip = clipboardText(context)
         if (clip != null && canvas.isFragment(clip)) item(R.string.cv_paste) { screen.viewCentre().let { (x, y) -> canvas.paste(clip, x, y) } }
-        // The aids that are not in the tray (flow 2 `e2-moretools`, moved here from More, #174).
-        HorizontalDivider()
-        val editor = canvas.editor
-        item(R.string.cv_tool_tape) { editor.selectTool(EditorTool.Tape) }
-        item(R.string.cv_tool_laser) { editor.selectTool(EditorTool.Laser) }
-        item(R.string.cv_tool_measure) { editor.selectTool(EditorTool.Measure) }
-        item(R.string.cv_tool_space) { editor.selectTool(EditorTool.Space) }
-        if (guides != null) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.cv_guides)) }, onClick = guides, modifier = androidx.compose.ui.Modifier.testTag("insertGuides"))
-        }
+        // Tape, laser, measure, insert space and the aids are in More tools at the end of the tray
+        // (flow 2 `e2-moretools`, #278).
         HorizontalDivider()
         item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage() }
         // Flow 10 (Capture A3): scanned paper as new pages of this notebook.
@@ -565,9 +557,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     Box {
         BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
         val pickers = rememberCanvasPickers(screen) {}
-        InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null }, guides = if (compact) ({ menu = "guides" }) else null)
-        // On a phone the ruler, mirror and zoom window open from Insert.
-        if (compact) GuidesMenu(screen, menu == "guides") { menu = null }
+        InsertMenu(screen, pickers, menu == "insert", onDismiss = { menu = null })
     }
 }
 
