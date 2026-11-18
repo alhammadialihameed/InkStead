@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -35,12 +36,13 @@ class PageOverviewTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var controller: EditorController
+    private lateinit var lib: org.inkstead.app.ink.InkLibraryHandle
 
     private fun open() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
         val core = StubCore()
-        val lib = core.openLibrary("test", null)
+        lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Overview").id)
         nb.addPage(1, "grid")
         nb.addPage(2, "dotted")
@@ -90,6 +92,27 @@ class PageOverviewTest {
         compose.onNodeWithTag("overviewDone").performClick()
         compose.waitForIdle()
         assertTrue("Done did not close the overview", compose.onAllNodes(hasTestTag("overview")).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** #287: Move to sends the chosen page to another notebook; the toast over the overview undoes it. */
+    @Test
+    fun moveToAnotherNotebookAndUndo() {
+        open()
+        val other = lib.createNotebook("Lab reports")
+        compose.onNodeWithTag("overviewSelect").performClick()
+        page(2).performClick()
+        compose.onNodeWithTag("overviewMoveTo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Lab reports").performClick()
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(2, controller.state.pages.size)
+        assertEquals("the page went to the other notebook", 2, lib.openNotebook(other.id).pages().size)
+        compose.onNodeWithTag("toastAction").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(3, controller.state.pages.size)
+        assertEquals(1, lib.openNotebook(other.id).pages().size)
     }
 
     @Test

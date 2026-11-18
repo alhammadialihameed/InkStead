@@ -250,6 +250,26 @@ impl InkLibrary {
         Ok(InkNotebook::new(notebook))
     }
 
+    /// Moves pages to the end of another notebook (PAG-08, Move to); returns the copies' ids.
+    #[napi]
+    pub fn move_pages(&self, from: String, page_ids: Vec<String>, to: String) -> Result<Vec<String>> {
+        let from = core::NotebookId::parse(&from).map_err(|e| Error::from_reason(e.to_string()))?;
+        let to = core::NotebookId::parse(&to).map_err(|e| Error::from_reason(e.to_string()))?;
+        let pages = page_ids.iter().map(|p| ink::page_id(p)).collect::<Result<Vec<_>>>()?;
+        let copies = self.with(|lib| lib.move_pages(&from, &pages, &to)).map_err(to_js_error)?;
+        Ok(copies.iter().map(ToString::to_string).collect())
+    }
+
+    /// Undoes a move: the pages come back in their places and the copies go.
+    #[napi]
+    pub fn undo_move_pages(&self, from: String, page_ids: Vec<String>, to: String, copies: Vec<String>) -> Result<()> {
+        let from = core::NotebookId::parse(&from).map_err(|e| Error::from_reason(e.to_string()))?;
+        let to = core::NotebookId::parse(&to).map_err(|e| Error::from_reason(e.to_string()))?;
+        let pages = page_ids.iter().map(|p| ink::page_id(p)).collect::<Result<Vec<_>>>()?;
+        let copies = copies.iter().map(|p| ink::page_id(p)).collect::<Result<Vec<_>>>()?;
+        self.with(|lib| lib.undo_move_pages(&from, &pages, &to, &copies)).map_err(to_js_error)
+    }
+
     #[napi]
     pub fn pen_presets(&self) -> Result<Vec<PenPreset>> {
         self.with(|lib| {

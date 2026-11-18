@@ -691,6 +691,35 @@ class EditorController(
         refreshPages(selectId = ids.firstOrNull())
     }
 
+    /** The notebooks the overview can move pages to: every other one, newest first. */
+    fun otherNotebooks(): List<NotebookInfo> =
+        runCatching { library.listNotebooks() }.getOrDefault(emptyList())
+            .filter { it.id != notebook.id }
+            .sortedByDescending { it.modifiedMs }
+
+    /**
+     * The overview's Move to (PAG-08): the pages go to the end of [to] and wait in this notebook's
+     * Deleted pages. Returns the copies, for [undoMovePages].
+     */
+    fun movePages(ids: List<String>, to: String): List<String> {
+        if (ids.isEmpty()) return emptyList()
+        for (id in ids) openPages[id]?.let { runCatching { it.save() } }
+        val current = state.currentPage.id
+        val copies = library.movePages(notebook.id, ids, to)
+        for (id in ids) {
+            openPages.remove(id)
+            canvasPages.remove(id)
+        }
+        val keep = if (current in ids) state.pages.firstOrNull { it.id !in ids }?.id else current
+        refreshPages(selectId = keep)
+        return copies
+    }
+
+    fun undoMovePages(ids: List<String>, to: String, copies: List<String>) {
+        library.undoMovePages(notebook.id, ids, to, copies)
+        refreshPages(selectId = ids.firstOrNull())
+    }
+
     /** Copies several pages, each right after itself (the overview's Duplicate). */
     fun duplicatePages(ids: List<String>) {
         for (id in ids.reversed()) {

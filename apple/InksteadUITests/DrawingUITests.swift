@@ -194,6 +194,55 @@ final class DrawingUITests: XCTestCase {
         XCTAssertEqual(pageCount(pageNumber.label), count)
     }
 
+    /// #287, `e2-overview-select`: Move to › New notebook… moves the chosen page out; Undo brings it back.
+    @MainActor
+    func testPageOverviewMovesPagesToANewNotebook() throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        if !isPad {
+            app.tabBars.buttons["Notes"].tap()
+            app.buttons["notes.allNotes"].firstMatch.tap()
+        }
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        let pageNumber = app.staticTexts["editor.pageNumber"].firstMatch
+        XCTAssertTrue(pageNumber.waitForExistence(timeout: 10))
+        let count = pageCount(pageNumber.label)
+
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        app.buttons["editor.overview"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["overview.select"].waitForExistence(timeout: 5))
+        app.buttons["overview.select"].tap()
+        app.descendants(matching: .any).matching(identifier: "overview.page.\(count)").firstMatch.tap()
+        let moveTo = app.buttons["overview.moveTo"].firstMatch
+        XCTAssertGreaterThanOrEqual(moveTo.frame.height, 44, "Move to is under 44 pt")
+        moveTo.tap()
+        let newNotebook = app.buttons["New notebook…"].firstMatch
+        XCTAssertTrue(newNotebook.waitForExistence(timeout: 3), "no New notebook… in Move to")
+        newNotebook.tap()
+        // An alert's field and buttons are found through the alert.
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 3), "no New notebook alert")
+        let name = alert.textFields.firstMatch
+        name.tap()
+        name.typeText("Lab reports")
+        alert.buttons["Move"].firstMatch.tap()
+        // The Undo shows over the overview.
+        let undo = app.buttons["overview.toast.action"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3), "no Undo after Move to")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "overview.page.\(count)").firstMatch.exists,
+                       "the page is still here")
+        undo.tap()
+        app.buttons["overview.done"].firstMatch.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.pageCount(pageNumber.label) == count }, object: nil)], timeout: 5),
+            .completed, "Undo did not bring the page back")
+    }
+
     /// #278, `e2-replay`: More › Replay strokes swaps the tray for the replay bar: play and pause,
     /// the timeline, the speed (1× to 8×) and close, each 44 pt.
     @MainActor

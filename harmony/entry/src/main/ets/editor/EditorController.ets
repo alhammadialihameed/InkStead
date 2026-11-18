@@ -9,6 +9,7 @@ import {
   InkNotebook,
   InkPage,
   InkPoint,
+  NotebookSummary,
   PageChange,
   PageSummary,
   StrokeStyle,
@@ -247,6 +248,52 @@ export class EditorController implements InkHost, QueueEditor {
     } else {
       this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
       this.onStateChanged();
+    }
+  }
+
+  /** The notebooks the overview can move pages to: every other one, newest first. */
+  otherNotebooks(): NotebookSummary[] {
+    try {
+      return this.library.listNotebooks()
+        .filter((n: NotebookSummary) => n.id !== this.notebookId && n.kind === 'ink')
+        .sort((a: NotebookSummary, b: NotebookSummary) => b.modifiedMs - a.modifiedMs);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** The overview's Move to (PAG-08): the pages go to the end of `to` and wait in Deleted pages here. */
+  movePages(pageIds: string[], to: string): boolean {
+    if (this.notebook === undefined || pageIds.length === 0) {
+      return false;
+    }
+    const currentId = this.currentPageId();
+    this.saveNow();
+    try {
+      this.library.movePages(this.notebookId, pageIds, to);
+      this.reloadPages();
+    } catch (e) {
+      this.fail('move pages', e as Error);
+      return false;
+    }
+    if (pageIds.indexOf(currentId) >= 0) {
+      this.page = undefined;
+      this.openPageAt(Math.min(this.pageIndex, this.pages.length - 1));
+    } else {
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+      this.onStateChanged();
+    }
+    return true;
+  }
+
+  /** Move to › New notebook…: makes it, then moves the pages; returns its title, or '' on failure. */
+  movePagesToNew(pageIds: string[], title: string): string {
+    try {
+      const made = this.library.createNotebook(title);
+      return this.movePages(pageIds, made.id) ? made.title : '';
+    } catch (e) {
+      this.fail('new notebook', e as Error);
+      return '';
     }
   }
 

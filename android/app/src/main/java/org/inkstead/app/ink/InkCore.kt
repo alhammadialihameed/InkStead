@@ -154,6 +154,14 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
 
     fun openNotebook(id: String): InkNotebookHandle
 
+    /** Moves pages to the end of another notebook (PAG-08, Move to); returns the copies' ids. */
+    fun movePages(from: String, pageIds: List<String>, to: String): List<String> =
+        throw UnsupportedOperationException("Move to needs the core")
+
+    /** Undoes [movePages]: the pages come back in their places and the copies go. */
+    fun undoMovePages(from: String, pageIds: List<String>, to: String, copies: List<String>): Unit =
+        throw UnsupportedOperationException("Move to needs the core")
+
     /** The pen box. The core stores it in the library and fills in defaults on first run. */
     fun penPresets(): List<PenPreset>
 

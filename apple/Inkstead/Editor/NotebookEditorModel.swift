@@ -723,6 +723,55 @@ final class NotebookEditorModel {
         }
     }
 
+    /// The overview's Move to (PAG-08): the pages go to the end of `notebook` and wait in this
+    /// notebook's Deleted pages; the toast offers Undo.
+    func movePages(_ ids: [String], to notebook: NotebookItem) {
+        guard !ids.isEmpty else { return }
+        do {
+            saveNow()
+            flushSaves()
+            let currentID = currentPage?.id
+            if let currentID, ids.contains(currentID) { page = nil }
+            let copies = try library.movePages(from: notebookID, pageIDs: ids, to: notebook.id)
+            try reloadPages()
+            let index = currentID.flatMap { id in pages.firstIndex { $0.id == id } } ?? min(currentIndex, pages.count - 1)
+            page = nil
+            try open(index: index)
+            let from = notebookID
+            toast = EditorToast(message: L10n.tr("Moved to \(notebook.title)"), actionTitle: L10n.tr("Undo")) { [weak self] in
+                guard let self else { return }
+                do {
+                    try self.library.undoMovePages(from: from, pageIDs: ids, to: notebook.id, copies: copies)
+                    try self.reloadPages()
+                    self.page = nil
+                    try self.open(index: self.pages.firstIndex { $0.id == ids.first } ?? self.currentIndex)
+                } catch {
+                    self.report(error)
+                }
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// The notebooks the overview can move pages to: every other notebook, newest first.
+    func otherNotebooks() -> [NotebookItem] {
+        ((try? library.listNotebooks()) ?? [])
+            .filter { $0.id != notebookID && $0.kind == "ink" }
+            .sorted { $0.modified > $1.modified }
+    }
+
+    /// Move to › New notebook…: makes the notebook, then moves the pages there.
+    func movePages(_ ids: [String], toNewNotebook title: String) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let notebook = try library.createNotebook(title: name.isEmpty ? L10n.tr("Untitled") : name)
+            movePages(ids, to: notebook)
+        } catch {
+            report(error)
+        }
+    }
+
     /// Copies several pages, each right after itself (the overview's Duplicate).
     func duplicatePages(_ ids: [String]) {
         do {

@@ -7655,6 +7655,23 @@
         }
       }
     },
+    "Move" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaatsen"
+          }
+        }
+      }
+    },
     "Move %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7685,6 +7702,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نقل لأسفل"
+          }
+        }
+      }
+    },
+    "Move to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل إلى"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaatsen naar"
           }
         }
       }
@@ -7959,6 +7993,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مجلد جديد"
+          }
+        }
+      }
+    },
+    "New notebook…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر جديد…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw notitieboek…"
           }
         }
       }
@@ -13049,6 +13100,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كلمة المرور هذه غير صحيحة"
+          }
+        }
+      }
+    },
+    "The chosen pages move to a new notebook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتقل الصفحات المختارة إلى دفتر جديد."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De gekozen pagina's gaan naar een nieuw notitieboek."
           }
         }
       }

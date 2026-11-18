@@ -39,6 +39,30 @@
     {
       "name": "more_side_by_side",
       "value": "Naast elkaar openen"
+    },
+    {
+      "name": "ov_move_to",
+      "value": "Verplaatsen naar"
+    },
+    {
+      "name": "ov_new_notebook",
+      "value": "Nieuw notitieboek…"
+    },
+    {
+      "name": "ov_moved_to",
+      "value": "Verplaatst naar %s"
+    },
+    {
+      "name": "ov_new_notebook_hint",
+      "value": "De gekozen pagina's gaan naar een nieuw notitieboek."
+    },
+    {
+      "name": "ov_move",
+      "value": "Verplaatsen"
+    },
+    {
+      "name": "ov_name",
+      "value": "Naam"
     }
   ]
 }

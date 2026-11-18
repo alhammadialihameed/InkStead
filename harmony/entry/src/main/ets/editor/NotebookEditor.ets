@@ -2944,7 +2944,21 @@ export struct NotebookEditor {
         this.toast(ids.length === 1 ? $r('app.string.page_moved_to_deleted') :
           getContext(this).resourceManager.getStringSync($r('app.string.ov_pages_moved').id, ids.length));
       },
-      onRestore: (id: string) => this.controller?.restorePage(id)
+      onRestore: (id: string) => this.controller?.restorePage(id),
+      moveTargets: this.controller !== undefined ? this.controller.otherNotebooks() : [],
+      onMoveTo: (ids: string[], to: string, title: string) => {
+        if (this.controller?.movePages(ids, to)) {
+          // HDS toasts carry no button: the pages wait in Deleted pages here (#274).
+          this.toast(getContext(this).resourceManager.getStringSync($r('app.string.ov_moved_to').id, title));
+        }
+      },
+      onMoveToNew: (ids: string[], name: string) => {
+        const title = this.controller?.movePagesToNew(ids, name.trim().length > 0 ? name.trim() :
+          getContext(this).resourceManager.getStringSync($r('app.string.untitled_notebook').id)) ?? '';
+        if (title.length > 0) {
+          this.toast(getContext(this).resourceManager.getStringSync($r('app.string.ov_moved_to').id, title));
+        }
+      }
     })
   }
 
