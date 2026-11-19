@@ -130,7 +130,13 @@ export struct SpeechSettingsSection {
         .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
 
       if (this.lib !== undefined) {
-        this.groupTitle($r('app.string.speech_settings_models'))
+        // Settings search leads here for "speech" (#177): the models, not only the AI engine.
+        Column() {
+          this.groupTitle($r('app.string.speech_settings_models'))
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .id('speechModels')
         Column() {
           ForEach(this.models, (m: SpeechModel, i: number) => {
             if (i > 0) {
