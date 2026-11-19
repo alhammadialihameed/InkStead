@@ -157,8 +157,7 @@ export struct MathSheet {
           HandwritingPreview({
             outlines: this.handwriting,
             ink: handwritingInk(this.c()),
-            maxWidth: 480,
-            label: $r('app.string.math_handwriting')
+            maxWidth: 480
           })
         }
         if (this.reading) {

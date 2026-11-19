@@ -66,19 +66,19 @@ export struct HandwritingPreview {
   @Prop @Watch('draw') outlines: number[][] = [];
   @Prop @Watch('draw') ink: string = '';
   @Prop maxWidth: number = 320;
-  label: ResourceStr = '';
+  label: Resource = $r('app.string.math_handwriting');
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private ready: boolean = false;
 
-  private size(): number[] {
+  private previewSize(): number[] {
     const s = handwritingSize(handwritingBounds(this.outlines), this.maxWidth);
     return s.length === 2 ? s : [0, 0];
   }
 
   build() {
     Canvas(this.ctx)
-      .width(this.size()[0])
-      .height(this.size()[1])
+      .width(this.previewSize()[0])
+      .height(this.previewSize()[1])
       .accessibilityText(this.label)
       .onReady(() => {
         this.ready = true;
@@ -92,7 +92,7 @@ export struct HandwritingPreview {
       return;
     }
     const ctx = this.ctx;
-    const size = this.size();
+    const size = this.previewSize();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.width, ctx.height);
     const bounds = handwritingBounds(this.outlines);
