@@ -35,7 +35,9 @@ final class TextBoxUITests: XCTestCase {
             all.tap()
         }
         let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        // At the largest text sizes the tile is below the fold of a lazy grid, so not made yet.
+        for _ in 0..<4 where !notebook.waitForExistence(timeout: 5) { app.swipeUp() }
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
         notebook.tap()
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")

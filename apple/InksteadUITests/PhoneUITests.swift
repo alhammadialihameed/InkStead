@@ -146,8 +146,10 @@ final class PhoneUITests: XCTestCase {
 
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
-        let tools = [("tool.ballpoint", "Ballpoint"), ("tool.fountain", "Fountain"), ("tool.pencil", "Pencil"),
-                     ("tool.highlighter", "Highlighter"), ("tool.eraser", "Eraser"), ("tool.lasso", "Lasso")]
+        // The ballpoint is in hand at the start, and picking the pen in hand opens its settings
+        // (flow 2, Writing A2), so it comes last, when another tool is in hand.
+        let tools = [("tool.fountain", "Fountain pen"), ("tool.pencil", "Pencil"), ("tool.highlighter", "Highlighter"),
+                     ("tool.eraser", "Eraser"), ("tool.lasso", "Lasso"), ("tool.ballpoint", "Ballpoint")]
         for (id, name) in tools {
             fan.tap()
             let item = app.buttons[id].firstMatch
