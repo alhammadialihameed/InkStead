@@ -681,11 +681,81 @@ class InkSurfaceView(
         val items = c.scene.objects().mapNotNull { o -> PageObjectA11y.of(o.kind, o.json)?.let { o.visualBounds to it } } + tapes
         val order = PageObjectA11y.readingOrder(items.map { it.first }, layoutDirection == LAYOUT_DIRECTION_RTL)
         val next = order.map { items[it] }
-        if (next != pageObjects) {
+        // The ruler, set square or protractor is an element too (PEN-21): TalkBack hears it come,
+        // go, turn and move.
+        val ruler = canvasController?.state?.ruler
+        if (next != pageObjects || ruler != a11yRuler) {
             pageObjects = next
-            if (focusedObject >= next.size) focusedObject = NO_OBJECT
+            a11yRuler = ruler
+            if (focusedObject > next.size || (focusedObject == next.size && ruler == null)) focusedObject = NO_OBJECT
             sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         }
+    }
+
+    /** The ruler as TalkBack last heard of it, and its virtual child's id (after the objects). */
+    private var a11yRuler: org.inkstead.app.ink.RulerPose? = null
+    private val rulerNode get() = if (a11yRuler != null) pageObjects.size else NO_OBJECT
+
+    private fun rulerName(kind: String): String = context.getString(
+        when (kind) {
+            "setsquare" -> R.string.cv_set_square
+            "protractor" -> R.string.cv_protractor
+            else -> R.string.cv_ruler
+        },
+    )
+
+    private fun rulerAngle(pose: org.inkstead.app.ink.RulerPose): String =
+        org.inkstead.app.canvas.RulerMath.formatAngle(pose.angleDeg, canvasController?.state?.prefs?.easternDigits == true)
+
+    /** The ruler for TalkBack: a seek bar named for the tool, its value the angle, 15° a step. */
+    @Suppress("DEPRECATION")
+    private fun rulerNodeInfo(virtualViewId: Int, pose: org.inkstead.app.ink.RulerPose): AccessibilityNodeInfo {
+        val info = AccessibilityNodeInfo.obtain(this, virtualViewId)
+        info.setParent(this)
+        info.packageName = context.packageName
+        info.className = "android.widget.SeekBar"
+        val name = rulerName(pose.kind)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            info.contentDescription = name
+            info.stateDescription = rulerAngle(pose)
+        } else {
+            info.contentDescription = name + ", " + rulerAngle(pose)
+        }
+        info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(
+            AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT, 0f, 360f, org.inkstead.app.canvas.RulerMath.normalize(pose.angleDeg),
+        )
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        val body = org.inkstead.app.canvas.RulerMath.outline(pose)
+        var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
+        var i = 0
+        while (i + 1 < body.size) {
+            val x = transform.toScreenX(body[i]); val y = transform.toScreenY(body[i + 1])
+            l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
+            i += 2
+        }
+        // The part on screen: the ruler reaches past the view's edges.
+        val local = Rect(l.toInt(), t.toInt(), r.toInt(), b.toInt())
+        info.isVisibleToUser = local.intersect(0, 0, width, height)
+        val origin = IntArray(2).also { getLocationOnScreen(it) }
+        local.offset(origin[0], origin[1])
+        info.setBoundsInScreen(local)
+        info.isEnabled = true
+        info.isAccessibilityFocused = focusedObject == virtualViewId
+        info.addAction(
+            if (focusedObject == virtualViewId) AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS
+            else AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS,
+        )
+        return info
+    }
+
+    /** TalkBack's swipe up or down (or a volume key) on the ruler turns it 15° about its middle. */
+    private fun turnRuler(step: Float): Boolean {
+        val canvas = canvasController ?: return false
+        val pose = canvas.state.ruler ?: return false
+        canvas.setRulerAngle(pose.angleDeg + step)
+        canvas.state.ruler?.let { Announcer.say(this, rulerAngle(it)) }
+        return true
     }
 
     private fun pageActions(): List<Pair<Int, String>> {
@@ -727,9 +797,11 @@ class InkSurfaceView(
                 val info = AccessibilityNodeInfo.obtain(view)
                 onInitializeAccessibilityNodeInfo(info)
                 pageObjects.indices.forEach { info.addChild(view, it) }
+                if (rulerNode != NO_OBJECT) info.addChild(view, rulerNode)
                 pageActions().forEach { (id, label) -> info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, label)) }
                 return info
             }
+            a11yRuler?.let { pose -> if (virtualViewId == rulerNode) return rulerNodeInfo(virtualViewId, pose) }
             val (rect, item) = pageObjects.getOrNull(virtualViewId) ?: return null
             val info = AccessibilityNodeInfo.obtain(view, virtualViewId)
             info.setParent(view)
@@ -780,7 +852,10 @@ class InkSurfaceView(
         override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
             val view = this@InkSurfaceView
             if (virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID) return performPageAction(action) || view.performAccessibilityAction(action, arguments)
-            if (virtualViewId !in pageObjects.indices) return false
+            val isRuler = virtualViewId == rulerNode && rulerNode != NO_OBJECT
+            if (virtualViewId !in pageObjects.indices && !isRuler) return false
+            if (isRuler && action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) return turnRuler(15f)
+            if (isRuler && action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) return turnRuler(-15f)
             return when (action) {
                 AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
                     focusedObject = virtualViewId
@@ -793,6 +868,7 @@ class InkSurfaceView(
                     true
                 }
                 AccessibilityNodeInfo.ACTION_CLICK -> {
+                    if (isRuler) return false
                     val id = pageObjects[virtualViewId].second.tapeId ?: return false
                     canvasController?.toggleTape(id) ?: return false
                     true

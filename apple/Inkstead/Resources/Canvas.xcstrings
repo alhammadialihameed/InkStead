@@ -8687,6 +8687,29 @@
         }
       }
     },
+    "Swipe up or down to turn it 15°." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب لأعلى أو لأسفل لتدويرها 15°."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe up or down to turn it 15°."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veeg omhoog of omlaag om hem 15° te draaien."
+          }
+        }
+      }
+    },
     "Switch to eraser" : {
       "extractionState" : "manual",
       "localizations" : {
