@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,42 +126,68 @@ fun CanvasSelectionBar(
                     customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(doneLabel) { actions.onDone(); true })
                 },
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .horizontalScroll(rememberScrollState()),
-            ) {
-                SegmentedTabs(
-                    tabs = listOf(stringResource(R.string.cv_freeform), stringResource(R.string.cv_rectangle)),
-                    selected = if (state.prefs.lassoRect) 1 else 0,
-                    onSelect = { i ->
-                        val p = state.prefs.copy(lassoRect = i == 1)
-                        canvas.setPrefs(p)
-                        CanvasPrefsStore(context).save(p)
-                    },
-                    // As wide as its longer name, so large text never cuts a word.
-                    modifier = Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max),
-                )
-                Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 28.dp).background(ink.outline))
-                LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)
-                LabeledAction(R.drawable.ic_copy, R.string.cv_copy, tag = "selectionCopy", onClick = actions.onCopy)
-                LabeledAction(R.drawable.ic_duplicate, R.string.cv_duplicate, tag = "selectionDuplicate") { canvas.duplicate() }
-                Box {
-                    LabeledAction(R.drawable.ic_palette, R.string.cv_color, tag = "selectionColor") { menu = "color" }
-                    InkDropdownMenu(expanded = menu == "color", onDismissRequest = { menu = null }) {
-                        org.inkstead.app.ink.PenDefaults.palette.take(8).forEach { c ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(org.inkstead.app.a11y.ColorNames.of(c))) },
-                                leadingIcon = { Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(InkColor.toArgb(c)))) },
-                                onClick = { menu = null; canvas.setStyle(c, null) },
-                            )
+            // On a phone the mode and the six actions don't fit one row: the mode goes on its own
+            // row above them, so Delete and More stay in sight.
+            BoxWithConstraints {
+                val twoRows = maxWidth < 560.dp
+                val mode: @Composable () -> Unit = {
+                    SegmentedTabs(
+                            tabs = listOf(stringResource(R.string.cv_freeform), stringResource(R.string.cv_rectangle)),
+                            selected = if (state.prefs.lassoRect) 1 else 0,
+                            onSelect = { i ->
+                                val p = state.prefs.copy(lassoRect = i == 1)
+                                canvas.setPrefs(p)
+                                CanvasPrefsStore(context).save(p)
+                            },
+                            // As wide as its longer name, so large text never cuts a word.
+                            modifier = Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                        )
+                }
+                val actionButtons: @Composable () -> Unit = {
+                    LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)
+                    LabeledAction(R.drawable.ic_copy, R.string.cv_copy, tag = "selectionCopy", onClick = actions.onCopy)
+                    LabeledAction(R.drawable.ic_duplicate, R.string.cv_duplicate, tag = "selectionDuplicate") { canvas.duplicate() }
+                    Box {
+                        LabeledAction(R.drawable.ic_palette, R.string.cv_color, tag = "selectionColor") { menu = "color" }
+                        InkDropdownMenu(expanded = menu == "color", onDismissRequest = { menu = null }) {
+                            org.inkstead.app.ink.PenDefaults.palette.take(8).forEach { c ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(org.inkstead.app.a11y.ColorNames.of(c))) },
+                                    leadingIcon = { Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(InkColor.toArgb(c)))) },
+                                    onClick = { menu = null; canvas.setStyle(c, null) },
+                                )
+                            }
                         }
                     }
+                    LabeledAction(R.drawable.ic_trash, R.string.delete, tint = ink.danger, tag = "deleteSelection", onClick = actions.onDelete)
+                    LabeledAction(R.drawable.ic_more, R.string.more, on = more, tag = "selectionMore") { more = !more }
                 }
-                LabeledAction(R.drawable.ic_trash, R.string.delete, tint = ink.danger, tag = "deleteSelection", onClick = actions.onDelete)
-                LabeledAction(R.drawable.ic_more, R.string.more, on = more, tag = "selectionMore") { more = !more }
+                if (twoRows) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        mode()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        ) { actionButtons() }
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        mode()
+                        Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 28.dp).background(ink.outline))
+                        actionButtons()
+                    }
+                }
             }
         }
     }

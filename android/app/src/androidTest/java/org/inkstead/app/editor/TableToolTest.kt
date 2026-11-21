@@ -65,7 +65,19 @@ class TableToolTest {
 
     /** A 3 × 3 table from the long press menu, low on the page where there is only paper. */
     private fun insertTable(): CanvasObject {
-        touches.press(touches.at(0.4f, 0.7f), 900)
+        // On empty paper in the middle of the page, in page points, so the spot is on the page on
+        // a phone too (its view shows grey below the page), above the keyboard, and clear of the
+        // page's sample text box.
+        val (ox, oy) = touches.at(0f, 0f)
+        // A landscape tablet shows only the top of the page, so never lower than half the view.
+        val half = touches.at(0f, 0.5f).second
+        var spot = 0f to 0f
+        compose.runOnUiThread {
+            val page = controller.state.currentPage
+            val t = touches.surface().currentTransform
+            spot = ox + t.toScreenX(page.width * 0.35f) to minOf(oy + t.toScreenY(page.height * 0.45f), half)
+        }
+        touches.press(spot, 900)
         compose.onNodeWithTag("longPress-table").performClick()
         compose.onNodeWithText(context.getString(R.string.cv_insert)).performClick()
         compose.waitForIdle()
