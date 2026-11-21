@@ -128,6 +128,46 @@ final class PhoneUITests: XCTestCase {
         fan.tap()
     }
 
+    /// The selection bar on a phone: the mode above the actions, and every action on screen,
+    /// Delete and More too, at the default and at the largest standard text size.
+    @MainActor
+    func testTheSelectionBarFitsThePhone() {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryXXXL"] {
+            let app = XCUIApplication()
+            app.launchArguments += ["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle",
+                                    "-UIPreferredContentSizeCategoryName", size]
+            app.launchArguments += UITestLaunch.fresh()
+            app.launch()
+            let library = app.buttons["workspace.library"]
+            if library.waitForExistence(timeout: 3) { library.tap() }
+            app.tabBars.buttons["Notes"].tap()
+            app.buttons["notes.allNotes"].firstMatch.tap()
+            let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
+            for _ in 0..<4 where !notebook.waitForExistence(timeout: 5) { app.swipeUp() }
+            notebook.tap()
+            let canvas = app.otherElements["editor.canvas"].firstMatch
+            XCTAssertTrue(canvas.waitForExistence(timeout: 20), "canvas not shown")
+            app.buttons["tool.fan"].tap()
+            app.buttons["tool.lasso"].firstMatch.tap()
+            // The rectangle around the welcome page's title.
+            let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.02))
+            from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.14)))
+            let bar = app.otherElements["selectionBar"].firstMatch
+            XCTAssertTrue(bar.waitForExistence(timeout: 5), "no selection bar at \(size)")
+            let window = app.windows.firstMatch.frame
+            for id in ["selection.cut", "selection.copy", "selection.duplicate", "selection.color", "selection.delete", "selection.more"] {
+                let button = app.buttons[id].firstMatch
+                XCTAssertTrue(button.exists, "\(id) is missing at \(size)")
+                XCTAssertTrue(window.contains(button.frame), "\(id) runs off the screen at \(size): \(button.frame)")
+            }
+            for mode in app.buttons.matching(identifier: "lasso.mode").allElementsBoundByIndex {
+                XCTAssertTrue(window.contains(mode.frame), "\(mode.label) runs off the screen at \(size): \(mode.frame)")
+            }
+            attach(app, "phone-selection-bar-\(size)")
+            app.terminate()
+        }
+    }
+
     /// Pen T8 (docs/spec/tools/pen.md, `f12-fan-phone`): the fan holds the six tools of the
     /// toolbar and More, each a round button with its tool's name; picking a pen puts it in
     /// hand. The glyph of each item is checked by `PenToolTests.testTheFanShowsEachToolsOwnGlyph`.

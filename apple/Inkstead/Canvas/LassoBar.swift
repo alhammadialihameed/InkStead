@@ -49,25 +49,31 @@ struct LassoBar: View {
         sharedImage = EditorShareItem(items: [image])
     }
 
+    /// One row where it fits (iPad). On an iPhone the mode goes above the actions, so Delete and
+    /// More stay in sight; at larger text sizes the actions go in rows of three; scrolling is the
+    /// last resort.
     private var bar: some View {
-        HStack(spacing: 2) {
-            if model.hasCanvas {
-                modeTrack
-                Rectangle().fill(colors.outline).frame(width: 1, height: 28).padding(.horizontal, 6)
-                if model.selectionIsLocked {
-                    barButton(CanvasL10n.tr("Unlock"), symbol: "lock.open", id: "selection.unlock") { model.setSelectionLocked(false) }
-                } else {
-                    barButton(CanvasL10n.tr("Cut"), symbol: "scissors", id: "selection.cut") { model.copySelection(cut: true) }
-                    barButton(CanvasL10n.tr("Copy"), symbol: "doc.on.doc", id: "selection.copy") { model.copySelection() }
-                    barButton(CanvasL10n.tr("Duplicate"), symbol: "plus.square.on.square", id: "selection.duplicate") { model.duplicateSelection() }
-                    colorMenu
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 2) {
+                if model.hasCanvas {
+                    modeTrack
+                    Rectangle().fill(colors.outline).frame(width: 1, height: 28).padding(.horizontal, 6)
                 }
+                actions
             }
-            barButton(L10n.tr("Delete"), symbol: "trash", id: "selection.delete", tint: colors.danger, action: model.deleteSelectionFromBar)
-                .disabled(model.selectionIsLocked)
-            if model.hasCanvas, !model.selectionIsLocked {
-                barButton(CanvasL10n.tr("More"), symbol: "ellipsis", id: "selection.more", isOn: showsMore) {
-                    showsMore.toggle()
+            VStack(spacing: 4) {
+                if model.hasCanvas { modeTrack }
+                HStack(spacing: 2) { actions }
+            }
+            // At the larger text sizes: the actions in rows of three, so every one stays whole.
+            VStack(spacing: 4) {
+                if model.hasCanvas { modeTrack }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 3), spacing: 2) { actions }
+            }
+            VStack(spacing: 4) {
+                if model.hasCanvas { modeTrack }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2) { actions }
                 }
             }
         }
@@ -86,6 +92,27 @@ struct LassoBar: View {
         .accessibilityLabel(Text(verbatim: countText))
         .accessibilityAction(named: Text(L10n.tr("Done")), model.clearSelection)
         .accessibilityIdentifier("selectionBar")
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if model.hasCanvas {
+            if model.selectionIsLocked {
+                barButton(CanvasL10n.tr("Unlock"), symbol: "lock.open", id: "selection.unlock") { model.setSelectionLocked(false) }
+            } else {
+                barButton(CanvasL10n.tr("Cut"), symbol: "scissors", id: "selection.cut") { model.copySelection(cut: true) }
+                barButton(CanvasL10n.tr("Copy"), symbol: "doc.on.doc", id: "selection.copy") { model.copySelection() }
+                barButton(CanvasL10n.tr("Duplicate"), symbol: "plus.square.on.square", id: "selection.duplicate") { model.duplicateSelection() }
+                colorMenu
+            }
+        }
+        barButton(L10n.tr("Delete"), symbol: "trash", id: "selection.delete", tint: colors.danger, action: model.deleteSelectionFromBar)
+            .disabled(model.selectionIsLocked)
+        if model.hasCanvas, !model.selectionIsLocked {
+            barButton(CanvasL10n.tr("More"), symbol: "ellipsis", id: "selection.more", isOn: showsMore) {
+                showsMore.toggle()
+            }
+        }
     }
 
     /// Freeform or rectangle on a sunken track, the chosen one raised.
