@@ -112,6 +112,8 @@ final class EraserToolUITests: XCTestCase {
 
     private func strokes(_ canvas: XCUIElement) -> Int {
         let value = canvas.value as? String ?? ""
-        return Int(value.split(separator: " ").first ?? "") ?? -1
+        // A page with ink reads "N strokes…"; an empty page reads "Empty page", in any language.
+        if let count = Int(value.split(separator: " ").first ?? "") { return count }
+        return value.isEmpty ? -1 : 0
     }
 }
