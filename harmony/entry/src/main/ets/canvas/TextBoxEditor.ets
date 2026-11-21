@@ -8,7 +8,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { activeRangeAt, LineEdit, RunStyle, styleRuns, togglePrefix, wrapSelection } from '../markdown/MdRuns';
 import { CanvasObject } from './CanvasApi';
-import { parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
+import { cellAfterTableOp, parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
 
 /** Restyle this long after the last keystroke. */
@@ -349,9 +349,9 @@ export struct TextBoxEditor {
       this.onDone();
       return;
     }
-    const row = Math.min(at[0], fresh.rows.length - 1);
-    const col = Math.min(at[1], fresh.cols.length - 1);
-    this.onCell(fresh.cellKey(row, col));
+    // Editing goes on in the new row or column (#173), so a finger can add several one after another.
+    const next = cellAfterTableOp(op, at[0], at[1], fresh.rows.length, fresh.cols.length);
+    this.onCell(fresh.cellKey(next[0], next[1]));
     this.load();
   }
 

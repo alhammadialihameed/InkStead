@@ -26,7 +26,7 @@ import {
   ShapeFit,
   StrokeViewM4
 } from './CanvasApi';
-import { linkTargetOf, parseJson } from './CanvasObjects';
+import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
 import {
   compose,
@@ -191,8 +191,8 @@ export class CanvasInput {
   };
   onSelection: () => void = () => {
   };
-  /** Open the text editor for a text box or table cell. */
-  onOpenObject: (o: CanvasObject) => void = () => {
+  /** Open the text editor for a text box, or a table at `cell` (its key, '' for a text box). */
+  onOpenObject: (o: CanvasObject, cell: string) => void = () => {
   };
   onFollowLink: (target: string, o: CanvasObject | undefined) => void = () => {
   };
@@ -1127,7 +1127,7 @@ export class CanvasInput {
       }
       const editing = !s.readMode && !s.pageLocked;
       if (editing && (top.kind === 'text' || top.kind === 'table')) {
-        this.onOpenObject(top);
+        this.onOpenObject(top, top.kind === 'table' ? tableCellAt(top, x, y) : '');
         return true;
       }
       if (editing && top.kind === 'image' && !top.locked) {
@@ -1161,12 +1161,12 @@ export class CanvasInput {
     const editing = !s.readMode && !s.pageLocked;
     if (this.tool === 'text' && editing) {
       if (top !== undefined && (top.kind === 'text' || top.kind === 'table')) {
-        this.onOpenObject(top);
+        this.onOpenObject(top, top.kind === 'table' ? tableCellAt(top, x, y) : '');
         return true;
       }
       const o = s.addObject(newTextBox(x, y));
       if (o !== undefined) {
-        this.onOpenObject(o);
+        this.onOpenObject(o, '');
       }
       return true;
     }
