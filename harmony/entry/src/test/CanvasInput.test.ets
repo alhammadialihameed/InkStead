@@ -11,7 +11,7 @@ import {
   newTextBox,
   strokeMatches
 } from '../main/ets/canvas/CanvasInput';
-import { cellAfterTableOp, checkboxOf, parseJson, tableCellAt } from '../main/ets/canvas/CanvasObjects';
+import { cellAfterTableOp, checkboxOf, drawOrder, parseJson, tableCellAt } from '../main/ets/canvas/CanvasObjects';
 import { newTable } from '../main/ets/canvas/Inserts';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
@@ -322,6 +322,41 @@ export default function canvasInputTest() {
       expect(laserColor('red', false)).assertEqual('#E5252A');
       expect(laserColor('red', true)).assertEqual('#FF7A7A');
       expect(laserColor('blue', true)).assertEqual('#8CC4FF');
+    });
+
+    it('tapeOverATextBoxCoversItAndATapIsForTheTape', 0, () => {
+      // #169: tape over typed text covers it; a finger or pen tap opens the tape, not the text box.
+      const host = new TestHost(false);
+      const box = host.canvas.addObject(newTextBox(100, 390));
+      expect(box === undefined).assertFalse();
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'tape';
+      draw(input, lineCoords(80, 400, 320, 400, 10), 1000);
+      expect(host.strokes.length).assertEqual(1);
+      const tape = host.strokes[0] as StrokeViewM4;
+      // Drawn last, also when its key sorts under the box's (the welcome notebook's 'a7' under 'b0').
+      tape.z = 'a7';
+      const boxes = host.canvas.objects.map((o: CanvasObject): CanvasObject => {
+        const copy: CanvasObject = { id: o.id, kind: o.kind, layer: o.layer, z: 'b0', x: o.x, y: o.y, w: o.w, h: o.h,
+          rot: o.rot, locked: o.locked, json: o.json, path: o.path };
+        return copy;
+      });
+      const order = drawOrder([tape], boxes, []);
+      expect(order[order.length - 1].stroke?.id).assertEqual(tape.id);
+      let opened = '';
+      input.onOpenObject = (o: CanvasObject) => {
+        opened = o.id;
+      };
+      input.tool = 'ballpoint';
+      expect(input.fingerTap(200, 400)).assertTrue();
+      expect(input.tape.isOpen(tape.id)).assertTrue();
+      expect(opened).assertEqual('');
+      // A second tap, with the pen, covers it again.
+      input.down(pt(200, 400, 0), 2000);
+      input.up(2030);
+      expect(input.tape.isOpen(tape.id)).assertFalse();
+      expect(opened).assertEqual('');
+      expect(host.strokes.length).assertEqual(1);
     });
 
     it('readModeAndLockedPagesDoNotWrite', 0, () => {

@@ -27,6 +27,7 @@ import {
   StrokeViewM4
 } from './CanvasApi';
 import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
+import { pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
   compose,
@@ -1106,6 +1107,10 @@ export class CanvasInput {
     if (!s.available) {
       return false;
     }
+    // Tape is drawn over everything, so a tap on it is for the tape, not what it covers (#169).
+    if (this.toggleTapeAt(x, y)) {
+      return true;
+    }
     for (const h of this.hotspots) {
       const r = h.rect;
       if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
@@ -1137,16 +1142,31 @@ export class CanvasInput {
         return true;
       }
     }
-    const hit = s.hit(x, y, this.tapReach);
-    for (const id of hit.strokes) {
-      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
-      if (st !== undefined && (st.style.tool as string) === 'tape') {
-        this.tape.toggle(id);
-        this.onRedrawDry();
-        return true;
-      }
-    }
     this.onAudioTap(x, y);
+    return false;
+  }
+
+  /** Opens or closes the tape under (x, y) (PEN-22); false when there is none. */
+  private toggleTapeAt(x: number, y: number): boolean {
+    // Not through the hit test: it gives the object on top of the page, and tape is drawn over
+    // objects. The strip's own outline decides, so a tap beside a slanted strip isn't taken.
+    const r = this.tapReach;
+    for (let i = this.host.strokes.length - 1; i >= 0; i--) {
+      const st = this.host.strokes[i];
+      if ((st.style.tool as string) !== 'tape') {
+        continue;
+      }
+      const b = st.bbox;
+      if (x < b.x - r || x > b.x + b.width + r || y < b.y - r || y > b.y + b.height + r) {
+        continue;
+      }
+      if (st.outline.length >= 6 && !pointInPolygon(x, y, st.outline)) {
+        continue;
+      }
+      this.tape.toggle(st.id);
+      this.onRedrawDry();
+      return true;
+    }
     return false;
   }
 
@@ -1180,6 +1200,10 @@ export class CanvasInput {
       }
       return true;
     }
+    // Tape opens and closes with a tap (PEN-22); it covers what is under it, so it goes first (#169).
+    if (this.toggleTapeAt(x, y)) {
+      return true;
+    }
     // Checkboxes tick with any tool (and in read mode, PAG-19).
     if (top !== undefined && top.kind === 'checkbox' && !s.pageLocked) {
       s.toggleCheckbox(top.id);
@@ -1204,16 +1228,7 @@ export class CanvasInput {
         return true;
       }
     }
-    // Tape opens and closes with a tap (PEN-22).
     const hit = s.hit(x, y, this.tapReach);
-    for (const id of hit.strokes) {
-      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
-      if (st !== undefined && (st.style.tool as string) === 'tape') {
-        this.tape.toggle(id);
-        this.onRedrawDry();
-        return true;
-      }
-    }
     if (this.tool === 'lasso') {
       // A tap with the lasso selects what is under it.
       const sel = emptySelection();
