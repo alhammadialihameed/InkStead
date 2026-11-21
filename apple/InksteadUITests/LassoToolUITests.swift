@@ -78,16 +78,18 @@ final class LassoToolUITests: XCTestCase {
         let (app, canvas) = try openNotebook()
         _ = selectAStroke(app, canvas)
         app.buttons["selection.more"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["selection.moreMenu"].firstMatch.waitForExistence(timeout: 5), "More did not open")
+        // The menu is a scroll view; XCUITest may list it as a scroll view or as a group.
+        let menu = app.descendants(matching: .any)["selection.moreMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "More did not open")
         for id in ["selection.more.line.diagonal", "selection.toText", "selection.more.square.on.circle", "selection.more.face.smiling",
                    "selection.more.link", "selection.shareImage", "selection.more.arrow.right.doc.on.clipboard",
                    "selection.more.lock", "selection.more.function"] {
             let row = app.buttons[id].firstMatch
-            if !row.exists { app.otherElements["selection.moreMenu"].firstMatch.swipeUp() }
+            if !row.exists { menu.swipeUp() }
             XCTAssertTrue(row.exists, "\(id) is not in More")
         }
         let arrange = app.buttons["Arrange"].firstMatch
-        if !arrange.exists { app.otherElements["selection.moreMenu"].firstMatch.swipeUp() }
+        if !arrange.exists { menu.swipeUp() }
         arrange.tap()
         for order in ["Bring to front", "Bring forward", "Send backward", "Send to back"] {
             XCTAssertTrue(app.buttons[order].firstMatch.waitForExistence(timeout: 3), "\(order) is not in Arrange")

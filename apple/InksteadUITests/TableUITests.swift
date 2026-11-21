@@ -37,20 +37,25 @@ final class TableUITests: XCTestCase {
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
         table.tap()
-        // Leave the new table's selection, so the drag is not a move.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.9)).tap()
+        // Leave the new table's selection, so the drag is not a move: tap the empty paper to the
+        // right of it. The selection bar sits low on the page, so not there (its Delete is at the
+        // bottom right).
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.66)).tap()
         sleep(1)
 
-        let strokes = strokeCount(canvas)
-        let top = canvas.frame.minY
+        // Follow this page by its label: after a scroll, "first match" can be the next page.
+        let page = app.otherElements.matching(identifier: "editor.canvas").matching(NSPredicate(format: "label == %@", canvas.label)).firstMatch
+        let strokes = strokeCount(page)
+        let top = page.frame.minY
         let scale = canvas.frame.width / 595.28
         let start = canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: 600, thenHoldForDuration: 0.1)
-        let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in canvas.frame.minY < top - 50 }, object: nil)
+        // Scrolled: this page moved up, or left the screen altogether.
+        let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !page.exists || page.frame.minY < top - 50 }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [scrolled], timeout: 5), .completed,
-                       "the page did not scroll (top \(top), now \(canvas.frame.minY))")
+                       "the page did not scroll (top \(top), now \(page.frame.minY))")
         XCTAssertFalse(app.textViews["canvas.textEditor"].firstMatch.exists, "the drag opened a cell")
-        XCTAssertEqual(strokeCount(canvas), strokes, "the drag drew")
+        if page.exists { XCTAssertEqual(strokeCount(page), strokes, "the drag drew") }
     }
 
     private func strokeCount(_ canvas: XCUIElement) -> Int {
