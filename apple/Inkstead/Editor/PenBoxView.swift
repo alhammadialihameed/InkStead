@@ -258,34 +258,46 @@ struct PenBoxView: View {
                 .locale(AppSettings.shared.locale))
     }
 
+    /// The widths with Opacity beside them; where that does not fit (an iPhone), Opacity goes
+    /// under the widths, so its label never wraps a letter at a time.
     private var widthRow: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.s2) {
-                ForEach(pen.quickWidthsMM, id: \.self) { mm in
-                    let points = Units.mm(mm)
-                    let selected = abs(Double(style.width) - points) < 0.05
-                    Button {
-                        model.setWidth(points)
-                    } label: {
-                        // The width as a stroke of the pen's color; the chosen one
-                        // inverted on a dark button, as in the prototype.
-                        PenWave(kind: .width)
-                            .stroke(selected ? colors.surface : penColor,
-                                    style: StrokeStyle(lineWidth: max(1.2, min(points * 1.6, 9)), lineCap: .round))
-                            .frame(width: 36, height: 26)
-                            .frame(width: 56, height: 48)
-                            .background(
-                                RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
-                                    .fill(selected ? colors.onSurface : colors.surface)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.tr("Width \(String(format: "%.1f", mm)) mm"))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
+                widthButtons
                 opacity
+                    .frame(minWidth: 150)
                     .padding(.leading, Tokens.Spacing.s3)
             }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                HStack(spacing: Tokens.Spacing.s2) { widthButtons }
+                opacity
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var widthButtons: some View {
+        ForEach(pen.quickWidthsMM, id: \.self) { mm in
+            let points = Units.mm(mm)
+            let selected = abs(Double(style.width) - points) < 0.05
+            Button {
+                model.setWidth(points)
+            } label: {
+                // The width as a stroke of the pen's color; the chosen one
+                // inverted on a dark button, as in the prototype.
+                PenWave(kind: .width)
+                    .stroke(selected ? colors.surface : penColor,
+                            style: StrokeStyle(lineWidth: max(1.2, min(points * 1.6, 9)), lineCap: .round))
+                    .frame(width: 36, height: 26)
+                    .frame(width: 56, height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
+                            .fill(selected ? colors.onSurface : colors.surface)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.tr("Width \(String(format: "%.1f", mm)) mm"))
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
     }
 

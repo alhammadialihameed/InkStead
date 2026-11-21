@@ -102,30 +102,47 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
 
     private func makeAccessory() -> UIView {
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
-        func item(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> UIBarButtonItem {
-            let button = UIBarButtonItem(image: UIImage(systemName: symbol), primaryAction: UIAction { _ in action() })
-            button.accessibilityLabel = label
-            return button
-        }
-        var items: [UIBarButtonItem] = []
+        typealias Action = (symbol: String, label: String, run: () -> Void)
+        let actions: [Action]
         if isCell {
-            items = [
-                item("text.insert", CanvasL10n.tr("Row below")) { [weak self] in self?.onTableAction?("insertRow") },
-                item("rectangle.split.3x1", CanvasL10n.tr("Column after")) { [weak self] in self?.onTableAction?("insertCol") },
-                item("arrow.up.square", CanvasL10n.tr("Move row up")) { [weak self] in self?.onTableAction?("moveRowUp") },
-                item("arrow.down.square", CanvasL10n.tr("Move row down")) { [weak self] in self?.onTableAction?("moveRowDown") },
-                item("minus.square", CanvasL10n.tr("Delete row")) { [weak self] in self?.onTableAction?("deleteRow") },
-                item("minus.rectangle", CanvasL10n.tr("Delete column")) { [weak self] in self?.onTableAction?("deleteCol") },
+            actions = [
+                ("text.insert", CanvasL10n.tr("Row below"), { [weak self] in self?.onTableAction?("insertRow") }),
+                ("rectangle.split.3x1", CanvasL10n.tr("Column after"), { [weak self] in self?.onTableAction?("insertCol") }),
+                ("arrow.up.square", CanvasL10n.tr("Move row up"), { [weak self] in self?.onTableAction?("moveRowUp") }),
+                ("arrow.down.square", CanvasL10n.tr("Move row down"), { [weak self] in self?.onTableAction?("moveRowDown") }),
+                ("minus.square", CanvasL10n.tr("Delete row"), { [weak self] in self?.onTableAction?("deleteRow") }),
+                ("minus.rectangle", CanvasL10n.tr("Delete column"), { [weak self] in self?.onTableAction?("deleteCol") }),
             ]
         } else {
-            items = [
-                item("textformat.size", CanvasL10n.tr("Heading")) { [weak self] in self?.format(.heading) },
-                item("bold", CanvasL10n.tr("Bold")) { [weak self] in self?.format(.bold) },
-                item("italic", CanvasL10n.tr("Italic")) { [weak self] in self?.format(.italic) },
-                item("highlighter", CanvasL10n.tr("Highlight")) { [weak self] in self?.format(.highlight) },
-                item("list.bullet", CanvasL10n.tr("Bulleted list")) { [weak self] in self?.format(.bullet) },
-                item("checklist", CanvasL10n.tr("Checklist")) { [weak self] in self?.format(.task) },
+            actions = [
+                ("textformat.size", CanvasL10n.tr("Heading"), { [weak self] in self?.format(.heading) }),
+                ("bold", CanvasL10n.tr("Bold"), { [weak self] in self?.format(.bold) }),
+                ("italic", CanvasL10n.tr("Italic"), { [weak self] in self?.format(.italic) }),
+                ("highlighter", CanvasL10n.tr("Highlight"), { [weak self] in self?.format(.highlight) }),
+                ("list.bullet", CanvasL10n.tr("Bulleted list"), { [weak self] in self?.format(.bullet) }),
+                ("checklist", CanvasL10n.tr("Checklist"), { [weak self] in self?.format(.task) }),
             ]
+        }
+        func item(_ action: Action) -> UIBarButtonItem {
+            let button = UIBarButtonItem(image: UIImage(systemName: action.symbol), primaryAction: UIAction { _ in action.run() })
+            button.accessibilityLabel = action.label
+            return button
+        }
+        // At the accessibility text sizes on a narrow screen the six buttons and Done do not fit
+        // the bar: the first three stay, the rest go under More, so Done stays in view (HIG Toolbars).
+        let crowded = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            && traitCollection.horizontalSizeClass == .compact
+        var items: [UIBarButtonItem]
+        if crowded {
+            items = actions.prefix(3).map(item)
+            let rest = actions.dropFirst(3).map { action in
+                UIAction(title: action.label, image: UIImage(systemName: action.symbol)) { _ in action.run() }
+            }
+            let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: UIMenu(children: rest))
+            more.accessibilityLabel = CanvasL10n.tr("More")
+            items.append(more)
+        } else {
+            items = actions.map(item)
         }
         items.append(UIBarButtonItem(systemItem: .flexibleSpace))
         let done = UIBarButtonItem(title: CanvasL10n.tr("Done"), primaryAction: UIAction { [weak self] _ in
