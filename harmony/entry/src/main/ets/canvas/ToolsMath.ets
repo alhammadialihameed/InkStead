@@ -220,11 +220,14 @@ export class LaserPoint {
   x: number;
   y: number;
   atMs: number;
+  /** A new touch starts here: no line joins it to the point before. */
+  start: boolean;
 
-  constructor(x: number, y: number, atMs: number) {
+  constructor(x: number, y: number, atMs: number, start: boolean = false) {
     this.x = x;
     this.y = y;
     this.atMs = atMs;
+    this.start = start;
   }
 }
 
@@ -232,13 +235,20 @@ export class LaserTrail {
   points: LaserPoint[] = [];
   fadeMs: number = 1500;
   trail: boolean = true;
+  private lifted: boolean = true;
 
   add(x: number, y: number, nowMs: number): void {
     if (!this.trail) {
       this.points = [];
     }
-    this.points.push(new LaserPoint(x, y, nowMs));
+    this.points.push(new LaserPoint(x, y, nowMs, this.lifted));
+    this.lifted = false;
     this.prune(nowMs);
+  }
+
+  /** The pen lifted: the next touch starts a trail of its own (#170). */
+  lift(): void {
+    this.lifted = true;
   }
 
   /** Drops faded points; true while something is left to draw. */
@@ -251,9 +261,30 @@ export class LaserTrail {
   alpha(p: LaserPoint, nowMs: number): number {
     return Math.max(0, Math.min(1, 1 - (nowMs - p.atMs) / this.fadeMs));
   }
+
+  /**
+   * The trail as line pieces, each [from, to] (Laser T2, #170): a thin line along the pen, never a
+   * filled shape, so a loop stays open inside; no piece joins two touches. Empty in dot mode.
+   */
+  segments(): LaserPoint[][] {
+    const out: LaserPoint[][] = [];
+    if (!this.trail) {
+      return out;
+    }
+    for (let i = 1; i < this.points.length; i++) {
+      const b = this.points[i];
+      if (!b.start) {
+        out.push([this.points[i - 1], b]);
+      }
+    }
+    return out;
+  }
 }
 
-/** Laser colors (PEN-23); red is the default, lighter on dark pages. */
+/**
+ * Laser colors (PEN-23); red is the default. On a dark page (`darkPage`: the page's own color is
+ * dark, whatever the app's theme) it is a lighter tint for contrast (Laser T7).
+ */
 export function laserColor(name: string, darkPage: boolean): string {
   switch (name) {
     case 'green':

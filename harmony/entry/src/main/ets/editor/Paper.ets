@@ -84,7 +84,7 @@ export function isDarkPaper(color: string): boolean {
 }
 
 /** Whether an ArkUI color ('#RRGGBB' or '#AARRGGBB') is a dark page. */
-function isDarkPage(color: string): boolean {
+export function isDarkPage(color: string): boolean {
   const hex = color.replace('#', '');
   const rgb = hex.length === 8 ? hex.substring(2) : hex;
   const r = parseInt(rgb.substring(0, 2), 16);

@@ -72,7 +72,7 @@ import { InkMotion, InkPen } from '../design/Motion';
 import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
-import { paintOnPaper } from './Paper';
+import { isDarkPage, paintOnPaper } from './Paper';
 import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
@@ -1918,15 +1918,15 @@ export struct PageCanvas {
       return;
     }
     const now = Date.now();
-    const dark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-    const color = laserColor(this.settings.laserColor, dark);
+    // Lighter on a dark page, by the page's own color: a white page in the dark theme keeps the color (T7).
+    const color = laserColor(this.settings.laserColor, isDarkPage(this.paint().page));
     ctx.strokeStyle = color;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 4 / this.viewScale;
-    for (let i = 1; i < trail.points.length; i++) {
-      const a = trail.points[i - 1];
-      const b = trail.points[i];
+    for (const piece of trail.segments()) {
+      const a = piece[0];
+      const b = piece[1];
       ctx.globalAlpha = trail.alpha(b, now);
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);

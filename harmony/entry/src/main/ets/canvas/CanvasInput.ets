@@ -280,6 +280,8 @@ export class CanvasInput {
       // Read mode and locked pages: the pen only taps (links, tape, checkboxes).
       this.mode = this.tool === 'laser' ? 'laser' : 'tap';
       if (this.mode === 'laser') {
+        this.laser.trail = this.settings.laserTrail;
+        this.laser.fadeMs = this.settings.laserFadeMs;
         this.laser.add(p.x, p.y, nowMs);
       }
       return;
@@ -486,6 +488,9 @@ export class CanvasInput {
       case 'ink':
         this.finishInk();
         break;
+      case 'laser':
+        this.laser.lift();
+        break;
       case 'panel':
         if (this.fit !== undefined && this.moved) {
           this.session.addShape(this.style, this.fit);
@@ -517,6 +522,7 @@ export class CanvasInput {
     if (this.mode === 'ink') {
       this.finishInk();
     }
+    this.laser.lift();
     this.finish();
   }
 
