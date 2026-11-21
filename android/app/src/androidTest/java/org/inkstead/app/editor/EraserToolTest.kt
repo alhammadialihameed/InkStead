@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
@@ -106,11 +107,12 @@ class EraserToolTest {
         compose.onNodeWithTag("tool-Eraser").performClick()
         compose.waitForIdle()
         val clear = compose.onNodeWithTag("eraser.eraseAll")
-        // With no filter the eraser menu offers Clear page.
+        // With no filter the eraser menu offers Clear page, at the end of the filter row, which
+        // scrolls sideways on a phone.
         compose.onNodeWithText(context.getString(R.string.cv_clear_page)).assertExists()
 
         // Cancel leaves the page as it was.
-        clear.performClick()
+        clear.performScrollTo().performClick()
         compose.onNodeWithTag("eraser.confirmErase").assertExists()
         compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
         compose.waitForIdle()
@@ -118,7 +120,7 @@ class EraserToolTest {
         assertEquals("Cancel changed the page", drawn, strokeIds())
 
         // Erase clears it; one undo brings everything back.
-        clear.performClick()
+        clear.performScrollTo().performClick()
         compose.onNodeWithTag("eraser.confirmErase").performClick()
         compose.waitForIdle()
         assertTrue("the page is not clear", strokeIds().isEmpty())

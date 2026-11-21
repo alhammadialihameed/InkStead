@@ -113,7 +113,10 @@ class FormulaToolTest {
         compose.onNodeWithTag("tool-Lasso").performClick()
         touches.drag(touches.at(0.27f, 0.65f), touches.at(0.50f, 0.77f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         compose.onNodeWithTag("selectionMore").performClick()
-        compose.onNodeWithText(context.getString(R.string.math_math)).performScrollTo().performClick()
+        // The More menu scrolls on a tablet; on a phone it is short enough not to.
+        val mathItem = compose.onNodeWithText(context.getString(R.string.math_math))
+        runCatching { mathItem.performScrollTo() }
+        mathItem.performClick()
         compose.onNodeWithTag("mathSheet").assertExists()
         // T1, T3: the handwriting it reads is in the sheet.
         compose.onNodeWithTag("mathHandwriting").assertExists()
