@@ -31,7 +31,7 @@ import {
 import { colorLabel } from '../common/Accessibility';
 import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
-import { hasTrayObject, TrayObject } from './TrayObject';
+import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -158,7 +158,7 @@ export struct ToolTray {
 
   /** The floating row shows the tools as the prototype's objects; e-ink and the rails keep icons. */
   private objects(): boolean {
-    return !this.vertical && !this.eink;
+    return drawsTrayObjects(this.vertical, this.eink);
   }
 
   /**
