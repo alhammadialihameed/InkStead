@@ -502,6 +502,20 @@ export struct PageCanvas {
           .accessibilityText(o.label)
       }, (o: PageObjectElement) => `${o.id}:${o.label}:${o.x}:${o.y}:${o.width}:${o.height}`)
 
+      // The ruler, set square or protractor for the screen reader (PEN-21): its name, and its
+      // angle as the description. It takes no touches, so fingers still move and turn it.
+      if (this.revision >= 0 && this.settings.ruler !== undefined) {
+        Column()
+          .position({ x: this.rulerBox()[0], y: this.rulerBox()[1] })
+          .width(this.rulerBox()[2])
+          .height(this.rulerBox()[3])
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('yes')
+          .accessibilityText(this.rulerName())
+          .accessibilityDescription(`${shownAngle(this.settings.ruler.angleDeg)}°`)
+          .id('pageRuler')
+      }
+
       // Recognize this page, for the screen reader on a page without recognized text yet. ArkUI
       // has no named screen reader actions, so it is a button that shows only then.
       if (this.revision >= 0 && this.showsRecognize()) {
@@ -1999,6 +2013,39 @@ export struct PageCanvas {
   }
 
   /** The ruler, set square or protractor overlay with its ticks and angle (PEN-21). */
+  /** The ruler's bounds on the view, [x, y, width, height], for its screen reader element. */
+  private rulerBox(): number[] {
+    const pose = this.settings.ruler;
+    if (pose === undefined) {
+      return [0, 0, 0, 0];
+    }
+    const corners = rulerOutline(pose);
+    let l = Number.MAX_VALUE;
+    let t = Number.MAX_VALUE;
+    let r = -Number.MAX_VALUE;
+    let b = -Number.MAX_VALUE;
+    for (let i = 0; i + 1 < corners.length; i += 2) {
+      const x = corners[i] * this.viewScale + this.ox;
+      const y = corners[i + 1] * this.viewScale + this.oy;
+      l = Math.min(l, x);
+      r = Math.max(r, x);
+      t = Math.min(t, y);
+      b = Math.max(b, y);
+    }
+    // The part on the view: the ruler reaches past its edges.
+    l = Math.max(l, 0);
+    t = Math.max(t, 0);
+    r = Math.min(r, this.viewW);
+    b = Math.min(b, this.viewH);
+    return [l, t, Math.max(0, r - l), Math.max(0, b - t)];
+  }
+
+  private rulerName(): Resource {
+    const kind = this.settings.ruler?.kind ?? 'ruler';
+    return kind === 'setsquare' ? $r('app.string.ruler_setsquare') :
+      kind === 'protractor' ? $r('app.string.ruler_protractor') : $r('app.string.ruler_ruler');
+  }
+
   private drawRuler(ctx: CanvasRenderingContext2D, colors: ThemeColors, hair: number): void {
     const pose = this.settings.ruler;
     if (pose === undefined) {

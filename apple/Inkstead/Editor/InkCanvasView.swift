@@ -1546,6 +1546,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The page as one element: label, value and the actions on it.
     private lazy var summaryElement = UIAccessibilityElement(accessibilityContainer: self)
 
+    /// Whether the ruler, set square or protractor was on the page at the last draw.
+    private var rulerShown = false
+    /// The ruler's element for VoiceOver, made once.
+    private var rulerAXElement: RulerElement?
+    private var rulerSettle: DispatchWorkItem?
+
     /// Tells VoiceOver the page's layout changed. Tests count the calls.
     var postLayoutChanged: () -> Void = { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
 
@@ -1624,12 +1630,33 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The ruler, set square or protractor on the page, with its angle (PEN-21).
     private func rulerElement() -> [Any] {
         guard let pose = delegate?.rulerPose else { return [] }
+        // One element, kept: VoiceOver holds on to it between reads, so a new one each time
+        // would read as empty.
+        let element = rulerAXElement ?? RulerElement(accessibilityContainer: self)
+        rulerAXElement = element
+        guard update(element, to: pose) else { return [] }
+        return [element]
+    }
+
+    /// The ruler's element at `pose`: its name, its angle and where it is. Also run on every
+    /// move, so VoiceOver's frame follows the ruler.
+    @discardableResult
+    private func update(_ element: RulerElement, to pose: InkRulerPose) -> Bool {
         let body = rulerOutline(pose)
-        guard let first = body.first else { return [] }
+        guard let first = body.first else { return false }
         var box = CGRect(origin: first, size: .zero)
         for p in body.dropFirst() { box = box.union(CGRect(origin: p, size: .zero)) }
-        let element = UIAccessibilityElement(accessibilityContainer: self)
         element.accessibilityIdentifier = "editor.ruler"
+        // Adjustable: a swipe up or down turns it 15° about its middle (PEN-21, HIG Accessibility).
+        element.accessibilityTraits = .adjustable
+        element.accessibilityHint = CanvasL10n.tr("Swipe up or down to turn it 15°.")
+        element.onTurn = { [weak self] step in
+            guard let self, let delegate = self.delegate, let pose = delegate.rulerPose else { return }
+            var next = (Double(pose.angleDeg) + step).truncatingRemainder(dividingBy: 360)
+            if next < 0 { next += 360 }
+            delegate.canvasRulerMoved(delegate.canvasTurnRuler(pose, to: CGFloat(next)))
+            UIAccessibility.post(notification: .announcement, argument: RulerLabels.decimal(next, eastern: CanvasSettings.shared.easternDigits) + "°")
+        }
         element.accessibilityLabel = switch pose.kind {
         case "setsquare": CanvasL10n.tr("Set square")
         case "protractor": CanvasL10n.tr("Protractor")
@@ -1639,7 +1666,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if shown < 0 { shown += 360 }
         element.accessibilityValue = RulerLabels.decimal(shown, eastern: CanvasSettings.shared.easternDigits) + "°"
         element.accessibilityFrameInContainerSpace = box.offsetBy(dx: -origin.x, dy: -origin.y)
-        return [element]
+        return true
     }
 
     /// Recognize this page (when nothing is recognized yet), undo and redo
@@ -3225,6 +3252,25 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     func drawRuler() {
+        // VoiceOver learns that the ruler came or went (it is an element of the page), not of
+        // every move of it.
+        let shown = delegate?.rulerPose != nil
+        if shown != rulerShown {
+            rulerShown = shown
+            postLayoutChanged()
+        }
+        if let pose = delegate?.rulerPose, let element = rulerAXElement {
+            update(element, to: pose)
+            // Once the ruler rests, VoiceOver learns where it went (not on every frame of a drag):
+            // a fresh element, as accessibility clients keep an element's frame by its identity.
+            rulerSettle?.cancel()
+            let settle = DispatchWorkItem { [weak self] in
+                self?.rulerAXElement = nil
+                self?.postLayoutChanged()
+            }
+            rulerSettle = settle
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: settle)
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -3875,6 +3921,25 @@ enum TapeStrip {
 
 /// A tape strip for VoiceOver; activating it reveals or covers it.
 /// An element that does something when activated: tape strips and live math answers.
+/// The ruler for VoiceOver: adjustable, each step turns it 15°.
+final class RulerElement: UIAccessibilityElement {
+    var onTurn: ((Double) -> Void)?
+
+    /// Worked out from the page each time it is read: the ruler moves, and a frame kept from
+    /// an earlier read would point VoiceOver at where it was.
+    override var accessibilityFrame: CGRect {
+        get {
+            guard let page = accessibilityContainer as? UIView, page.window != nil else { return super.accessibilityFrame }
+            return UIAccessibility.convertToScreenCoordinates(accessibilityFrameInContainerSpace, in: page)
+        }
+        set { super.accessibilityFrame = newValue }
+    }
+
+    override func accessibilityIncrement() { onTurn?(15) }
+
+    override func accessibilityDecrement() { onTurn?(-15) }
+}
+
 final class TapeElement: UIAccessibilityElement {
     var onActivate: (() -> Void)?
 

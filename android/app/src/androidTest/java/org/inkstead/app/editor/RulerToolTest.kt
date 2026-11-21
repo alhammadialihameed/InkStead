@@ -139,4 +139,29 @@ class RulerToolTest {
         touches.drag(from, from.first + 100f to from.second, tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals("the pen moved the ruler", pose, ruler())
     }
+
+    /** TalkBack: the ruler is a seek bar named "Ruler", its value the angle; a step turns it 15°. */
+    @Test
+    fun talkBackReadsTheRulerAndTurnsIt15Degrees() {
+        showRuler()
+        compose.waitForIdle()
+        var found: Pair<Int, android.view.accessibility.AccessibilityNodeInfo>? = null
+        compose.runOnUiThread {
+            val provider = touches.surface().accessibilityNodeProvider
+            val host = provider.createAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeProvider.HOST_VIEW_ID)!!
+            found = (0 until host.childCount + 4).mapNotNull { id -> provider.createAccessibilityNodeInfo(id)?.let { id to it } }
+                .firstOrNull { it.second.className == "android.widget.SeekBar" }
+        }
+        val (id, node) = found ?: error("no ruler node for TalkBack")
+        assertEquals(context.getString(org.inkstead.app.R.string.cv_ruler), node.contentDescription.toString())
+        assertEquals(0f, node.rangeInfo.current, 0.01f)
+        assertTrue("no step forward", node.actionList.any { it.id == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD })
+        compose.runOnUiThread {
+            assertTrue(touches.surface().accessibilityNodeProvider.performAction(id, android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+        }
+        compose.waitForIdle()
+        var angle = 0f
+        compose.runOnUiThread { angle = touches.surface().canvasController!!.state.ruler!!.angleDeg }
+        assertEquals(15f, angle, 0.01f)
+    }
 }
