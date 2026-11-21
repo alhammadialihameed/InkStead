@@ -2,6 +2,15 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { GraphPlot, SourceHit } from 'libinkstead_ohos.so';
+import { dark, light } from '../main/ets/design/Tokens';
+import {
+  HANDWRITING_MARGIN,
+  HANDWRITING_MAX_HEIGHT,
+  handwritingBounds,
+  handwritingInk,
+  handwritingSize,
+  handwritingTransform
+} from '../main/ets/math/MathHandwriting';
 import { GraphFields, GraphParam, graphX, graphY, tickText, viewX, viewY } from '../main/ets/math/MathModel';
 import {
   groupHits,
@@ -75,6 +84,36 @@ export default function searchMathTest() {
       expect(takeSearchJump('Bio.ink')?.pageId).assertEqual('p2');
       expect(searchMarksOn('p2').length).assertEqual(1);
       expect(searchMarksOn('p3').length).assertEqual(0);
+    });
+  });
+
+  describe('MathHandwriting', () => {
+    it('thePreviewKeepsTheHandwritingsProportions', 0, () => {
+      // Formula T3 (#171): a 200 by 50 pt formula at most 96 vp high and 300 wide, not stretched.
+      const outlines: number[][] = [[100, 100, 300, 100, 300, 150, 100, 150]];
+      const b = handwritingBounds(outlines);
+      expect(b.join(',')).assertEqual('100,100,200,50');
+      const size = handwritingSize(b, 300);
+      expect(size[1]).assertLess(HANDWRITING_MAX_HEIGHT + 1);
+      expect(size[0]).assertLess(301);
+      const inner = (size[0] - 2 * HANDWRITING_MARGIN) / (size[1] - 2 * HANDWRITING_MARGIN);
+      expect(Math.abs(inner - 4)).assertLess(0.1);
+      // The corners land inside the canvas, centred.
+      const t = handwritingTransform(b, size[0], size[1]);
+      const left = 100 * t[0] + t[1];
+      const right = 300 * t[0] + t[1];
+      expect(Math.abs(left - (size[0] - right))).assertLess(0.01);
+      expect(left).assertLarger(HANDWRITING_MARGIN - 0.01);
+      // Small writing grows at most 1.5 times; nothing to show without strokes.
+      expect(handwritingSize(handwritingBounds([[0, 0, 10, 0, 10, 10]]), 300)[0]).assertEqual(23);
+      expect(handwritingSize(handwritingBounds([]), 300).length).assertEqual(0);
+    });
+
+    it('thePreviewDrawsInTheThemesInk', 0, () => {
+      // T3: the theme's text color, dark on a light sheet and light on a dark one; never fixed.
+      expect(handwritingInk(light)).assertEqual(light.onSurface);
+      expect(handwritingInk(dark)).assertEqual(dark.onSurface);
+      expect(handwritingInk(light) === handwritingInk(dark)).assertFalse();
     });
   });
 

@@ -97,6 +97,10 @@
       "value": "صيغة"
     },
     {
+      "name": "math_handwriting",
+      "value": "خط اليد الذي قُرئت منه المعادلة"
+    },
+    {
       "name": "math_reading",
       "value": "جارٍ قراءة خط اليد…"
     },

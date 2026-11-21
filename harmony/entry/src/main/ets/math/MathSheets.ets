@@ -2,6 +2,7 @@
 
 import { GraphFeature, GraphPlot, GraphPoint, MathAbilities } from 'libinkstead_ohos.so';
 import { Json } from '../canvas/CanvasObjects';
+import { handwritingInk, HandwritingPreview } from './MathHandwriting';
 import { edges } from '../common/Format';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -99,6 +100,8 @@ export struct MathSheet {
   @Prop fromText: boolean = false;
   /** Nothing could be read. */
   @Prop notRead: boolean = false;
+  /** The outlines of the handwriting it reads, in page pt; empty for a typed formula (T1, T3, #171). */
+  @Prop handwriting: number[][] = [];
   @State formula: string = '';
   @State outcome: MathOutcome | undefined = undefined;
   @State decimals: number = 4;
@@ -150,6 +153,13 @@ export struct MathSheet {
         }
         .width('100%')
 
+        if (this.handwriting.length > 0) {
+          HandwritingPreview({
+            outlines: this.handwriting,
+            ink: handwritingInk(this.c()),
+            maxWidth: 480
+          })
+        }
         if (this.reading) {
           Row({ space: Spacing.s2 }) {
             LoadingProgress().width(20).height(20).color(this.c().accent)
