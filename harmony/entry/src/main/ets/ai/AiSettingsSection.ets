@@ -142,7 +142,12 @@ export struct AiSettingsSection {
   build() {
     if (this.available) {
       Column() {
-        this.groupTitle($r('app.string.ai_speech_and_ai'))
+        Column() {
+          this.groupTitle($r('app.string.ai_speech_and_ai'))
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .id('speechAi')
         Column() {
           this.choices($r('app.string.ai_language_model'), ENGINES, this.config.engine, (id: string) => this.pickEngine(id))
           this.footer(this.engineHint())

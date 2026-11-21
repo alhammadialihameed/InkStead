@@ -8,6 +8,7 @@ import {
   SettingsEntry,
   SettingsHit,
   searchSettings,
+  settingsIndex,
   settingsMatch,
   synonymWord,
   targetGroup,
@@ -80,6 +81,24 @@ export default function settingsSearchTest() {
       let n = 0;
       const hits = searchSettings('pen', entries, (r: Resource): string => `Pen ${n++}`);
       expect(hits.length).assertEqual(MAX_SETTINGS_HITS);
+    });
+
+    it('speechLeadsToTheModelsOnTheAudioAndAiPage', 0, () => {
+      // #177: no dead end. "Speech models" opens Audio and AI, where the models are, and scrolls to them.
+      const models = $r('app.string.speech_settings_models');
+      const ai = $r('app.string.ai_speech_and_ai');
+      const index = settingsIndex();
+      const modelsEntry = index.find((e: SettingsEntry) => e.title.id === models.id);
+      const aiEntry = index.find((e: SettingsEntry) => e.title.id === ai.id);
+      expect(modelsEntry?.target ?? '').assertEqual('audio/speechModels');
+      expect(aiEntry?.target ?? '').assertEqual('audio/speechAi');
+      expect(targetGroup(modelsEntry?.target ?? '')).assertEqual('audio');
+      expect(targetPart(modelsEntry?.target ?? '')).assertEqual('speechModels');
+      // Searching "speech" finds the models.
+      const text = (r: Resource): string => r.id === models.id ? 'Speech models' :
+        (r.id === ai.id ? 'Speech and AI' : '');
+      const hits = searchSettings('speech', index, text);
+      expect(hits.some((h: SettingsHit) => h.target === 'audio/speechModels')).assertTrue();
     });
 
     it('aTargetNamesItsGroupAndPart', 0, () => {

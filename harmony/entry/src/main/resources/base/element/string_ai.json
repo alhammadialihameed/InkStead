@@ -210,7 +210,7 @@
     },
     {
       "name": "ai_is_off",
-      "value": "AI is off. Choose an engine in Settings › Speech and AI."
+      "value": "AI is off. Choose an engine in Settings › Audio and AI."
     },
     {
       "name": "ai_keep_log",

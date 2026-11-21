@@ -210,7 +210,7 @@
     },
     {
       "name": "ai_is_off",
-      "value": "AI staat uit. Kies een engine in Instellingen › Spraak en AI."
+      "value": "AI staat uit. Kies een engine in Instellingen › Audio en AI."
     },
     {
       "name": "ai_keep_log",

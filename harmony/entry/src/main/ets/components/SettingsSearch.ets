@@ -98,8 +98,9 @@ export function settingsIndex(): SettingsEntry[] {
     new SettingsEntry($r('app.string.aud_set_speed'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.speech_settings_voice'), audio, undefined, 'audio'),
     new SettingsEntry($r('app.string.speech_settings_transcription'), audio, undefined, 'audio'),
-    new SettingsEntry($r('app.string.speech_settings_models'), audio, undefined, 'audio'),
-    new SettingsEntry($r('app.string.ai_speech_and_ai'), audio, undefined, 'audio'),
+    // #177: "speech" finds the models and scrolls to them, on the page that has them.
+    new SettingsEntry($r('app.string.speech_settings_models'), audio, undefined, 'audio/speechModels'),
+    new SettingsEntry($r('app.string.ai_speech_and_ai'), audio, undefined, 'audio/speechAi'),
     new SettingsEntry($r('app.string.timer_settings'), study, $r('app.string.syn_timer'), 'study'),
     new SettingsEntry(sync, sync, $r('app.string.syn_sync'), 'sync'),
     new SettingsEntry($r('app.string.sync_your_devices'), sync, $r('app.string.syn_devices'), 'sync/devices'),
