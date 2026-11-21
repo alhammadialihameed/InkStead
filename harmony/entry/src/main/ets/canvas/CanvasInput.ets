@@ -27,6 +27,7 @@ import {
   StrokeViewM4
 } from './CanvasApi';
 import { linkTargetOf, parseJson } from './CanvasObjects';
+import { pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
   compose,
@@ -1141,14 +1142,24 @@ export class CanvasInput {
 
   /** Opens or closes the tape under (x, y) (PEN-22); false when there is none. */
   private toggleTapeAt(x: number, y: number): boolean {
-    const hit = this.session.hit(x, y, this.tapReach);
-    for (const id of hit.strokes) {
-      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
-      if (st !== undefined && (st.style.tool as string) === 'tape') {
-        this.tape.toggle(id);
-        this.onRedrawDry();
-        return true;
+    // Not through the hit test: it gives the object on top of the page, and tape is drawn over
+    // objects. The strip's own outline decides, so a tap beside a slanted strip isn't taken.
+    const r = this.tapReach;
+    for (let i = this.host.strokes.length - 1; i >= 0; i--) {
+      const st = this.host.strokes[i];
+      if ((st.style.tool as string) !== 'tape') {
+        continue;
       }
+      const b = st.bbox;
+      if (x < b.x - r || x > b.x + b.width + r || y < b.y - r || y > b.y + b.height + r) {
+        continue;
+      }
+      if (st.outline.length >= 6 && !pointInPolygon(x, y, st.outline)) {
+        continue;
+      }
+      this.tape.toggle(st.id);
+      this.onRedrawDry();
+      return true;
     }
     return false;
   }
