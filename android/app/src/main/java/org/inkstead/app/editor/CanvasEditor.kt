@@ -465,7 +465,14 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
         CanvasDialog.Table -> NewTableDialog(rtl, onDismiss = { screen.dialog = CanvasDialog.None; screen.insertAt = null }) { rows, cols ->
             screen.dialog = CanvasDialog.None
             val (x, y) = screen.insertPoint()
-            canvas.addTable(x - cols * 48f, y - rows * 14f, rows, cols, rtl)
+            // Centred on the spot, but kept on the page: on a phone the long press can be on the
+            // grey below it, and a table there is out of reach and its menus fall under the keyboard.
+            val page = canvas.editor.state.currentPage
+            val w = cols * 96f
+            val h = rows * 28f
+            val left = if (page.width > w) (x - w / 2).coerceIn(0f, page.width - w) else x - w / 2
+            val top = if (page.height > h) (y - h / 2).coerceIn(0f, page.height - h) else y - h / 2
+            canvas.addTable(left, top, rows, cols, rtl)
         }
         CanvasDialog.Link -> org.inkstead.app.canvas.LinkPrompt(
             pages = canvas.editor.state.pages,

@@ -95,8 +95,11 @@ class RulerToolTest {
         val pose = showRuler()
         val before = strokes()
         // Just outside the edge (the body lies below it), 2 pt off, with a wobble.
+        // Around the middle of the ruler: on a phone the ruler is wider than the screen, so its
+        // ends are off it.
+        val middle = pose.x + RulerMath.RULER_LENGTH / 2
         val path = (0..30).map { i ->
-            screen(pose.x + 40f + i * 10f, pose.y - 2f - kotlin.math.sin(i * 0.7f) * 1.5f)
+            screen(middle - 150f + i * 10f, pose.y - 2f - kotlin.math.sin(i * 0.7f) * 1.5f)
         }
         touches.trace(path)
         assertEquals("no stroke kept", before + 1, strokes())

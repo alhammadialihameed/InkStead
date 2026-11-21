@@ -101,17 +101,18 @@ class FormulaToolTest {
         val math = SearchMathBridge.math
         assumeTrue("no handwriting recognizer in this build", math != null && math.canRecognize)
         open()
-        // "x + 1" in four pen strokes, low on the page.
-        val y0 = 0.68f
-        val y1 = 0.74f
+        // "x + 1" in four pen strokes, in the upper half: on a phone the lower part of the view
+        // is the grey below the page.
+        val y0 = 0.35f
+        val y1 = 0.41f
         val lines = listOf(0.30f to 0.34f, 0.34f to 0.30f)
         for ((a, b) in lines) touches.drag(touches.at(a, y0), touches.at(b, y1), tool = MotionEvent.TOOL_TYPE_STYLUS)
-        touches.drag(touches.at(0.38f, 0.71f), touches.at(0.42f, 0.71f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        touches.drag(touches.at(0.38f, 0.38f), touches.at(0.42f, 0.38f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         touches.drag(touches.at(0.46f, y0), touches.at(0.46f, y1), tool = MotionEvent.TOOL_TYPE_STYLUS)
         var strokes = emptyList<String>()
         compose.runOnUiThread { strokes = controller.scene.strokes().takeLast(4).map { it.id } }
         compose.onNodeWithTag("tool-Lasso").performClick()
-        touches.drag(touches.at(0.27f, 0.65f), touches.at(0.50f, 0.77f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        touches.drag(touches.at(0.27f, 0.32f), touches.at(0.50f, 0.44f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         compose.onNodeWithTag("selectionMore").performClick()
         // The More menu scrolls on a tablet; on a phone it is short enough not to.
         val mathItem = compose.onNodeWithText(context.getString(R.string.math_math))

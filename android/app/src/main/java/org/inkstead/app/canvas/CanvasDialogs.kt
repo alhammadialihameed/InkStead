@@ -96,6 +96,11 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
             // Done stays in view on a narrow phone; the format buttons scroll beside it.
             Row(verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                // In a cell, Table (rows and columns) comes first: on a phone the row scrolls,
+                // and an action at its end is out of sight.
+                if (o?.kind == ObjectKind.Table) {
+                    TableActions(canvas, target)
+                }
                 FormatButton("B", R.string.cv_bold) { apply(TextEdits.toggleWrap(value.text, value.selection.min, value.selection.max, "**")) }
                 FormatButton("I", R.string.cv_italic) { apply(TextEdits.toggleWrap(value.text, value.selection.min, value.selection.max, "*")) }
                 FormatButton("S", R.string.cv_strike) { apply(TextEdits.toggleWrap(value.text, value.selection.min, value.selection.max, "~~")) }
@@ -106,9 +111,6 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                 FormatButton("☐", R.string.cv_tasks) { apply(TextEdits.setLinePrefix(value.text, value.selection.min, value.selection.max, "- [ ] ")) }
                 if (o?.kind == ObjectKind.Text) {
                     FontMenu(canvas, target.objectId)
-                }
-                if (o?.kind == ObjectKind.Table) {
-                    TableActions(canvas, target)
                 }
             }
                 TextButton(onClick = onClose, modifier = Modifier.testTag("textDone")) { Text(stringResource(R.string.done), color = ink.accent) }
