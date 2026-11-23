@@ -239,6 +239,22 @@ interface DocumentSupport {
     fun importWebPage(library: InkLibraryHandle, url: String, html: String, parent: String): LibraryItem
 
     /**
+     * DOC-16 "Save as note": the core fetches the page once as an anonymous visitor and writes its
+     * readable part as a Markdown note in [parent]. Blocking. Fails with a message starting with
+     * `no-readable-part` (offer "Save as PDF") or `network:` (keep the link with [queueWebPage]).
+     */
+    fun saveWebNote(library: InkLibraryHandle, url: String, parent: String): WebNoteResult
+
+    /** "Refresh from the web": the note's new text, compared before replacing. */
+    fun refreshWebNote(library: InkLibraryHandle, path: String): String
+
+    /** No network: keeps the link to save later (device data). */
+    fun queueWebPage(library: InkLibraryHandle, url: String, parent: String)
+
+    /** Back online: saves the waiting links. */
+    fun savePendingWebPages(library: InkLibraryHandle): List<WebNoteResult>
+
+    /**
      * DOC-11 on Android: the core turns the Word, Excel or PowerPoint file at [sourcePath] into a
      * text PDF in [parent], with its origin in the `.pdf.md`. The original is not copied. Throws
      * with a message containing `office:` when the file cannot be converted; see [OfficeImport].
@@ -252,3 +268,13 @@ interface DocumentSupport {
      */
     fun setDocumentMeta(library: InkLibraryHandle, path: String, meta: Map<String, String>) = Unit
 }
+
+/** What "Save as note" made (DOC-16). */
+data class WebNoteResult(
+    val path: String,
+    val title: String,
+    /** Only what an anonymous visitor sees was saved (login or paywall). */
+    val partial: Boolean,
+    val pictures: Int,
+    val missingPictures: Int,
+)

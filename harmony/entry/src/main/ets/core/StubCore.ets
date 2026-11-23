@@ -2,6 +2,8 @@
 
 import {
   Affine,
+  PendingWebPage,
+  WebNote,
   ListenLang,
   SelectionTools,
   AssistantNote,
@@ -5314,6 +5316,29 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
+
+  // DOC-16: the stub fetches nothing; the core's tests cover saved pages.
+  saveWebNote(url: string, parent: string): Promise<WebNote> {
+    return Promise.reject(new Error('network: this build of the core does not fetch web pages'));
+  }
+
+  refreshWebNote(path: string): Promise<string> {
+    return Promise.reject(new Error('network: this build of the core does not fetch web pages'));
+  }
+
+  queueWebPage(url: string, parent: string): void {
+  }
+
+  pendingWebPages(): PendingWebPage[] {
+    return [];
+  }
+
+  webPictures(): boolean {
+    return true;
+  }
+
+  setWebPictures(on: boolean): void {
+  }
 
   // UI-28: the stub offers every tool for text, and Replace where the text is the person's own.
   selectionTools(path: string, text: string, kind: string): SelectionTools {

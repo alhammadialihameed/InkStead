@@ -32,6 +32,17 @@ class StubDocuments : DocumentSupport {
     override fun openDocument(library: InkLibraryHandle, path: String): DocumentHandle =
         open.getOrPut(path) { StubDocument(path) }
 
+    // DOC-16: the stub fetches nothing; the core's tests cover saved pages.
+    override fun saveWebNote(library: InkLibraryHandle, url: String, parent: String): WebNoteResult =
+        throw IllegalStateException("network: this build of the core does not fetch web pages")
+
+    override fun refreshWebNote(library: InkLibraryHandle, path: String): String =
+        throw IllegalStateException("network: this build of the core does not fetch web pages")
+
+    override fun queueWebPage(library: InkLibraryHandle, url: String, parent: String) = Unit
+
+    override fun savePendingWebPages(library: InkLibraryHandle): List<WebNoteResult> = emptyList()
+
     override fun importWebPage(library: InkLibraryHandle, url: String, html: String, parent: String): LibraryItem {
         val name = DocFiles.webPageName(Regex("<title>(.*?)</title>", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1), url)
         val dir = File(System.getProperty("java.io.tmpdir"), "inkstead-stub-${System.nanoTime()}").apply { mkdirs() }

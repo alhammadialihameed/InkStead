@@ -49,6 +49,20 @@ object NativeDocuments : DocumentSupport {
     override fun openDocument(library: InkLibraryHandle, path: String): DocumentHandle =
         NativeDocument(path, ffi(library).openDocument(path))
 
+    override fun saveWebNote(library: InkLibraryHandle, url: String, parent: String): org.inkstead.app.document.WebNoteResult =
+        ffi(library).saveWebNote(url, parent).app()
+
+    override fun refreshWebNote(library: InkLibraryHandle, path: String): String = ffi(library).refreshWebNote(path)
+
+    override fun queueWebPage(library: InkLibraryHandle, url: String, parent: String) = ffi(library).queueWebPage(url, parent)
+
+    override fun savePendingWebPages(library: InkLibraryHandle): List<org.inkstead.app.document.WebNoteResult> =
+        ffi(library).savePendingWebPages().map { it.app() }
+
+    private fun org.inkstead.core.WebNote.app() = org.inkstead.app.document.WebNoteResult(
+        path, title, partial, pictures.toInt(), missingPictures.toInt(),
+    )
+
     override fun importWebPage(library: InkLibraryHandle, url: String, html: String, parent: String): LibraryItem {
         val item = ffi(library).importWebPage(url, html, parent)
         return library.item(item.path)

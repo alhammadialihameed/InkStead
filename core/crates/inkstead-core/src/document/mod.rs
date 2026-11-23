@@ -15,6 +15,7 @@
 pub mod office;
 mod versions;
 pub mod web;
+pub mod webnote;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -2028,3 +2029,5 @@ pub(crate) fn follow_move(lib: &Library, from: &str, to: &str) {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod webnote_tests;
