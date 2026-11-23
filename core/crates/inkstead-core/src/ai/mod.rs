@@ -37,6 +37,7 @@
 
 pub mod adapter;
 pub mod ask;
+pub mod cards;
 pub mod chunk;
 pub mod config;
 pub mod consent;
@@ -56,6 +57,8 @@ pub mod switches;
 pub mod views;
 
 #[cfg(test)]
+mod card_tests;
+#[cfg(test)]
 mod local_tests;
 #[cfg(test)]
 mod switch_tests;
@@ -67,6 +70,7 @@ mod view_tests;
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 pub use adapter::AdapterSpec;
+pub use cards::{CardDraft, CardDrafts, CardTypes, CardsSettings};
 pub use config::{AiSettings, ConsentMode, EngineConfig, EngineKind, Feature};
 pub use local::{LocalKind, LocalModel, LocalStatus, local_runtime};
 pub use model::{

@@ -32,6 +32,10 @@ pub fn passages_in(text: &str) -> Vec<(u32, String)> {
             out.push((n, String::new()));
             continue;
         }
+        // Headings name the passage; they are not its text.
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
         if let Some((_, body)) = out.last_mut() {
             if !body.is_empty() {
                 body.push(' ');
@@ -112,12 +116,40 @@ fn answer(system: &str, user: &str) -> String {
             .collect();
         return format!("| Point |\n| --- |\n{rows}");
     }
-    if system.contains("question-and-answer") {
+    if system.contains("flashcards") {
+        // Question-and-answer cards, and cloze cards from every other
+        // passage when cloze cards are asked for.
+        let cloze = !system.contains("only question-and-answer");
+        let only_cloze = system.contains("only cloze");
         return passages
             .iter()
-            .map(|(n, t)| format!("Q: What does the note say? A: {} [{n}]", first_sentence(t)))
+            .enumerate()
+            .map(|(i, (n, t))| {
+                let s = first_sentence(t);
+                if only_cloze || (cloze && i % 2 == 1) {
+                    let words: Vec<&str> = s.split_whitespace().collect();
+                    let k = words
+                        .iter()
+                        .position(|w| w.chars().count() > 4)
+                        .unwrap_or(0);
+                    let sentence: Vec<String> = words
+                        .iter()
+                        .enumerate()
+                        .map(|(j, w)| {
+                            if j == k {
+                                format!("{{{{{w}}}}}")
+                            } else {
+                                (*w).to_owned()
+                            }
+                        })
+                        .collect();
+                    format!("C: {} [{n}]", sentence.join(" "))
+                } else {
+                    format!("Q: What does the note say about this?\nA: {s} [{n}]")
+                }
+            })
             .collect::<Vec<_>>()
-            .join("\n");
+            .join("\n\n");
     }
     if system.contains("\"- [ ] \"") {
         return lines("- [ ] ");

@@ -2964,7 +2964,39 @@ export function aiViewCallout(viewName: string, text: string): string;
 /** The action items of a view, for "Make a task". */
 export function aiViewActionItems(viewText: string): string[];
 
+/** LRN-16: a card in the draft list. */
+export interface AiCardDraft {
+  cloze: boolean;
+  /** The question, or the cloze sentence with `{{gap}}`. */
+  question: string;
+  answer: string;
+  /** The link back: `Biology/Cells#Nucleus`. */
+  source: string;
+  sourceLabel: string;
+  /** "Already in deck": unticked. */
+  alreadyInDeck: boolean;
+  keep: boolean;
+}
+
+export interface AiCardDrafts {
+  cards: AiCardDraft[];
+  /** Cards dropped because their answer is not in the note. */
+  dropped: number;
+}
+
+export interface AiCardsSettings {
+  perThousandWords: number;
+  /** 'both' | 'questions' | 'cloze' */
+  types: string;
+}
+
 export interface AiAssistant {
+  /** LRN-16: "Make cards from this note". `run` the plan, then `cardDrafts`; nothing joins a deck before `keepCards`. */
+  prepareCards(path: string, key: string | null): AiPlan;
+  cardDrafts(plan: AiPlan, deckFile: string | null): AiCardDrafts;
+  keepCards(deckFile: string, deckName: string, cards: AiCardDraft[]): number;
+  cardsSettings(): AiCardsSettings;
+  setCardsSettings(settings: AiCardsSettings): void;
   /**
    * AUD-23 note views, Markdown files in `<Note>.views/`, made on this device only (local model).
    * The built-in views, then the person's own.

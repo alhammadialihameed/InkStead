@@ -1458,3 +1458,105 @@ pub fn ai_view_callout(view_name: String, text: String) -> String {
 pub fn ai_view_action_items(view_text: String) -> Vec<String> {
     ai::views::action_items(&view_text)
 }
+
+// LRN-16: cards from a whole note, always a draft first.
+
+#[napi(object)]
+pub struct AiCardDraft {
+    pub cloze: bool,
+    pub question: String,
+    pub answer: String,
+    pub source: String,
+    pub source_label: String,
+    pub already_in_deck: bool,
+    pub keep: bool,
+}
+
+#[napi(object)]
+pub struct AiCardDrafts {
+    pub cards: Vec<AiCardDraft>,
+    pub dropped: u32,
+}
+
+/// `types`: `both`, `questions` or `cloze`.
+#[napi(object)]
+pub struct AiCardsSettings {
+    pub per_thousand_words: u32,
+    pub types: String,
+}
+
+#[napi]
+impl AiAssistant {
+    /// "Make cards from this note": step one. `run` it, then `cardDrafts`.
+    #[napi]
+    pub fn prepare_cards(&self, path: String, key: Option<String>) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_cards(&path, key))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
+    #[napi]
+    pub fn card_drafts(&self, plan: &AiPlan, deck_file: Option<String>) -> Result<AiCardDrafts> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| invalid("nothing to read yet"))?;
+        let p = lock(&plan.inner);
+        let d = ai_result(self.inner.card_drafts(&p, &outcome, deck_file.as_deref()))?;
+        Ok(AiCardDrafts {
+            cards: d
+                .cards
+                .into_iter()
+                .map(|c| AiCardDraft {
+                    cloze: c.cloze,
+                    question: c.question,
+                    answer: c.answer,
+                    source: c.source,
+                    source_label: c.source_label,
+                    already_in_deck: c.already_in_deck,
+                    keep: c.keep,
+                })
+                .collect(),
+            dropped: d.dropped,
+        })
+    }
+
+    #[napi]
+    pub fn keep_cards(
+        &self,
+        deck_file: String,
+        deck_name: String,
+        cards: Vec<AiCardDraft>,
+    ) -> Result<u32> {
+        let cards: Vec<ai::CardDraft> = cards
+            .into_iter()
+            .map(|c| ai::CardDraft {
+                cloze: c.cloze,
+                question: c.question,
+                answer: c.answer,
+                source: c.source,
+                source_label: c.source_label,
+                already_in_deck: c.already_in_deck,
+                keep: c.keep,
+            })
+            .collect();
+        ai_result(self.inner.keep_cards(&deck_file, &deck_name, &cards))
+    }
+
+    #[napi]
+    pub fn cards_settings(&self) -> AiCardsSettings {
+        let s = self.inner.cards_settings();
+        AiCardsSettings {
+            per_thousand_words: s.per_thousand_words,
+            types: s.types.as_str().to_owned(),
+        }
+    }
+
+    #[napi]
+    pub fn set_cards_settings(&self, settings: AiCardsSettings) -> Result<()> {
+        let types = ai::CardTypes::parse(&settings.types)
+            .ok_or_else(|| invalid("types is both, questions or cloze"))?;
+        ai_result(self.inner.set_cards_settings(&ai::CardsSettings {
+            per_thousand_words: settings.per_thousand_words,
+            types,
+        }))
+    }
+}

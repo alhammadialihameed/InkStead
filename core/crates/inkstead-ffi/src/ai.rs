@@ -1759,3 +1759,122 @@ pub fn ai_view_callout(view_name: String, text: String) -> String {
 pub fn ai_view_action_items(view_text: String) -> Vec<String> {
     ai::views::action_items(&view_text)
 }
+
+// LRN-16: cards from a whole note, always a draft first.
+
+/// A card in the draft list.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiCardDraft {
+    pub cloze: bool,
+    /// The question, or the cloze sentence with `{{gap}}`.
+    pub question: String,
+    pub answer: String,
+    /// The link back: `Biology/Cells#Nucleus`.
+    pub source: String,
+    pub source_label: String,
+    /// "Already in deck": unticked.
+    pub already_in_deck: bool,
+    /// Ticked in the draft list.
+    pub keep: bool,
+}
+
+impl From<ai::CardDraft> for AiCardDraft {
+    fn from(c: ai::CardDraft) -> Self {
+        AiCardDraft {
+            cloze: c.cloze,
+            question: c.question,
+            answer: c.answer,
+            source: c.source,
+            source_label: c.source_label,
+            already_in_deck: c.already_in_deck,
+            keep: c.keep,
+        }
+    }
+}
+
+impl From<AiCardDraft> for ai::CardDraft {
+    fn from(c: AiCardDraft) -> Self {
+        ai::CardDraft {
+            cloze: c.cloze,
+            question: c.question,
+            answer: c.answer,
+            source: c.source,
+            source_label: c.source_label,
+            already_in_deck: c.already_in_deck,
+            keep: c.keep,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiCardDrafts {
+    pub cards: Vec<AiCardDraft>,
+    /// Cards dropped because their answer is not in the note.
+    pub dropped: u32,
+}
+
+/// `types`: `both`, `questions` or `cloze`.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiCardsSettings {
+    pub per_thousand_words: u32,
+    pub types: String,
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// "Make cards from this note": step one. Run it, then `card_drafts`.
+    pub fn prepare_cards(&self, path: String, key: Option<String>) -> Result<Arc<AiPlan>, AiError> {
+        let p = self.inner.prepare_cards(&path, key)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// The draft list from the plan's last answer; `deck_file` marks
+    /// cards already in that deck.
+    pub fn card_drafts(
+        &self,
+        plan: Arc<AiPlan>,
+        deck_file: Option<String>,
+    ) -> Result<AiCardDrafts, AiError> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to read yet".into(),
+            })?;
+        let p = lock(&plan.inner);
+        let d = self.inner.card_drafts(&p, &outcome, deck_file.as_deref())?;
+        Ok(AiCardDrafts {
+            cards: d.cards.into_iter().map(Into::into).collect(),
+            dropped: d.dropped,
+        })
+    }
+
+    /// "Keep": writes the ticked cards into the deck file; returns how
+    /// many were added.
+    pub fn keep_cards(
+        &self,
+        deck_file: String,
+        deck_name: String,
+        cards: Vec<AiCardDraft>,
+    ) -> Result<u32, AiError> {
+        let cards: Vec<ai::CardDraft> = cards.into_iter().map(Into::into).collect();
+        Ok(self.inner.keep_cards(&deck_file, &deck_name, &cards)?)
+    }
+
+    pub fn cards_settings(&self) -> AiCardsSettings {
+        let s = self.inner.cards_settings();
+        AiCardsSettings {
+            per_thousand_words: s.per_thousand_words,
+            types: s.types.as_str().to_owned(),
+        }
+    }
+
+    pub fn set_cards_settings(&self, settings: AiCardsSettings) -> Result<(), AiError> {
+        let types = ai::CardTypes::parse(&settings.types).ok_or_else(|| AiError::Invalid {
+            detail: "types is both, questions or cloze".into(),
+        })?;
+        Ok(self.inner.set_cards_settings(&ai::CardsSettings {
+            per_thousand_words: settings.per_thousand_words,
+            types,
+        })?)
+    }
+}

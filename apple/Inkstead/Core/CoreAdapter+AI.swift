@@ -628,4 +628,48 @@ extension CoreAIService {
         }
     }
 }
+
+// MARK: - LRN-16 cards from a note
+
+extension AICardDraft {
+    init(_ c: AiCardDraft) {
+        self.init(
+            cloze: c.cloze, question: c.question, answer: c.answer, source: c.source, sourceLabel: c.sourceLabel,
+            alreadyInDeck: c.alreadyInDeck, keep: c.keep)
+    }
+
+    var core: AiCardDraft {
+        AiCardDraft(
+            cloze: cloze, question: question, answer: answer, source: source, sourceLabel: sourceLabel,
+            alreadyInDeck: alreadyInDeck, keep: keep)
+    }
+}
+
+extension CoreAIService {
+    func prepareCards(path: String, key: String?) throws -> AIPlanBackend {
+        CoreAIPlan(try ai { try assistant.prepareCards(path: path, key: key) })
+    }
+
+    func cardDrafts(_ plan: AIPlanBackend, deckFile: String?) throws -> AICardDrafts {
+        guard let plan = plan as? CoreAIPlan else { throw AIFailure.other("not a plan of the core") }
+        let d = try ai { try assistant.cardDrafts(plan: plan.plan, deckFile: deckFile) }
+        return AICardDrafts(cards: d.cards.map(AICardDraft.init), dropped: d.dropped)
+    }
+
+    func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 {
+        try ai { try assistant.keepCards(deckFile: deckFile, deckName: deckName, cards: cards.map(\.core)) }
+    }
+
+    var cardsSettings: AICardsSettings {
+        let s = assistant.cardsSettings()
+        return AICardsSettings(perThousandWords: s.perThousandWords, types: s.types)
+    }
+
+    func setCardsSettings(_ settings: AICardsSettings) throws {
+        try ai {
+            try assistant.setCardsSettings(
+                settings: AiCardsSettings(perThousandWords: settings.perThousandWords, types: settings.types))
+        }
+    }
+}
 #endif
