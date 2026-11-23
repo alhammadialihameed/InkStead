@@ -61,6 +61,8 @@ fun CanvasSettingsSection() {
             ),
             p.holdToShape.stored,
         ) { set(p.copy(holdToShape = HoldToShape.fromStored(it))) }
+        // PEN-35: a held loop around ink selects it (this device).
+        Toggle(R.string.cv_set_circle_select, p.circleToSelect) { set(p.copy(circleToSelect = it)) }
         Toggle(R.string.cv_set_snap_angles, p.snapAngles) { set(p.copy(snapAngles = it)) }
         Toggle(R.string.cv_set_diagram_mode, p.diagramMode) { set(p.copy(diagramMode = it)) }
         Choices(

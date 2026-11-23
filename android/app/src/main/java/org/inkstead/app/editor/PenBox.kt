@@ -41,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -105,6 +107,9 @@ class PenBoxActions(
     /** The watercolor brush's wetness, 0 (dry) to 1 (wet) (PEN-34, flow 12 "Watercolor: the brush"). */
     val watercolorWetness: Float = 0.5f,
     val onWatercolorWetness: ((Float) -> Unit)? = null,
+    /** The watercolor's paper texture (PEN-34). */
+    val watercolorTexture: Boolean = true,
+    val onWatercolorTexture: ((Boolean) -> Unit)? = null,
 )
 
 /** Width in pt shown in mm with one or two decimals. */
@@ -320,6 +325,8 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
     if (pen == PenTool.Highlighter && onFill != null) HighlighterFill(state, actions, onFill)
     val onWet = actions.onWatercolorWetness
     if (pen == PenTool.Watercolor && onWet != null) WatercolorWetness(actions.watercolorWetness, onWet)
+    val onTexture = actions.onWatercolorTexture
+    if (pen == PenTool.Watercolor && onTexture != null) WatercolorTexture(actions.watercolorTexture, onTexture)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         val palette = PenDefaults.paletteFor(pen)
         palette.forEach { c ->
@@ -376,6 +383,22 @@ private fun WatercolorWetness(wetness: Float, onWetness: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("watercolorWetness")) {
         Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.padding(end = Spacing.s2))
         steps.forEachIndexed { i, w -> Chip(stringResource(names[i]), i == on) { onWetness(w) } }
+    }
+}
+
+/** Paper texture: a switch (PEN-34 T1, Material 3 Switch). */
+@Composable
+private fun WatercolorTexture(on: Boolean, onChange: (Boolean) -> Unit) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.cv_watercolor_texture)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("watercolorTexture")) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+        Switch(
+            checked = on,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent),
+            modifier = Modifier.semantics { contentDescription = label },
+        )
     }
 }
 

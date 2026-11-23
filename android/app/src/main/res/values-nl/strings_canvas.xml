@@ -366,4 +366,5 @@
     <!-- Circle to lasso (PEN-35) -->
     <string name="cv_circle_tip">Houd stil om te selecteren wat erin zit</string>
     <string name="cv_circle_tip_phone">Houd stil om te selecteren</string>
+    <string name="cv_set_circle_select">Omcirkelen om te selecteren</string>
 </resources>

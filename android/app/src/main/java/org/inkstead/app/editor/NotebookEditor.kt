@@ -1245,6 +1245,14 @@ fun NotebookEditorScreen(
                                         onHighlighterFill = if (cv != null && controller.inkTools.isNative) { f: Boolean -> controller.setHighlighterFill(f) } else null,
                                         fillGapMm = fillGap,
                                         onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
+                                        watercolorTexture = cv?.state?.prefs?.watercolorTexture ?: true,
+                                        onWatercolorTexture = cv?.let { screen ->
+                                            { on: Boolean ->
+                                                val next = screen.state.prefs.copy(watercolorTexture = on)
+                                                org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                                                screen.canvas.setPrefs(next)
+                                            }
+                                        },
                                         watercolorWetness = cv?.state?.prefs?.watercolorWetness ?: 0.5f,
                                         onWatercolorWetness = cv?.let { screen ->
                                             { w: Float ->
@@ -1286,7 +1294,12 @@ fun NotebookEditorScreen(
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
                         val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
                         if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
-                            CanvasHint(stringResource(R.string.cv_point_shape_hint), Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"))
+                            CanvasHint(
+                                stringResource(R.string.cv_point_shape_hint),
+                                Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"),
+                                // "Done" finishes the shape at its last point (tablets: in the hint; phones: a button).
+                                action = if (cv.state.pointShape.isNotEmpty()) stringResource(R.string.done) to { cv.canvas.finishPointShape() } else null,
+                            )
                         }
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
                         FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
@@ -1898,7 +1911,7 @@ private fun FirstNotebookHint(modifier: Modifier) {
 
 /** A short hint above the page while a tool needs one (PEN-33: "Tap the first point to close"). */
 @Composable
-private fun CanvasHint(text: String, modifier: Modifier) {
+private fun CanvasHint(text: String, modifier: Modifier, action: Pair<String, () -> Unit>? = null) {
     val ink = LocalInkColors.current
     androidx.compose.material3.Surface(
         color = ink.surfaceRaised,
@@ -1907,12 +1920,17 @@ private fun CanvasHint(text: String, modifier: Modifier) {
         border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
         modifier = modifier.padding(horizontal = Spacing.s4),
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            )
+            action?.let { (label, onClick) ->
+                TextButton(onClick = onClick, modifier = Modifier.testTag("pointShapeDone")) { Text(label, color = ink.accent) }
+            }
+        }
     }
 }
 
