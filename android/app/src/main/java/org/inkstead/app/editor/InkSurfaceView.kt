@@ -1543,7 +1543,7 @@ class InkSurfaceView(
         val tool = if (isFinger && type == MotionEvent.TOOL_TYPE_FINGER) c.state.tool else effectiveTool(c, e, i)
         mode = when {
             // The selected shape's own handles first; corner handles sit clear of the box's (PEN-33).
-            selection != null && gestures?.handleDown(pageX(sx), pageY(sy)) == true -> Mode.ShapeHandle
+            selection != null && gestures?.handleDown(pageX(sx, sy), pageY(sx, sy)) == true -> Mode.ShapeHandle
             selection != null && hitsRotateHandle(selection.bounds, sx, sy) -> Mode.RotateSelection
             selection != null && hitsHandle(selection.bounds, sx, sy) != null -> Mode.ScaleSelection
             selection != null && hitsSelection(selection.bounds, sx, sy) -> Mode.MoveSelection
@@ -1713,7 +1713,7 @@ class InkSurfaceView(
             Mode.ShapeHandle -> {
                 val g = gestures ?: return
                 // A held finger gives every corner the same radius (PEN-31, PEN-33 T12).
-                val step = g.handleMove(pageX(e.getX(i)), pageY(e.getY(i)), all = modifierFinger != NO_POINTER)
+                val step = g.handleMove(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)), all = modifierFinger != NO_POINTER)
                 if (step.stepped) performHapticFeedback(org.inkstead.app.canvas.SegmentHaptic.constant(Build.VERSION.SDK_INT))
                 renderWet(WetFrame(transform, colors = colors, density = density, overlay = step.overlay))
             }
