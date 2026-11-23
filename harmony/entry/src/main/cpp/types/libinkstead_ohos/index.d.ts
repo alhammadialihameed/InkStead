@@ -87,6 +87,26 @@ export interface Affine {
   ty: number;
 }
 
+/** UI-28: what the selection menu offers, and the text to hand to the system. */
+export interface SelectionTools {
+  lookUp: boolean;
+  translate: boolean;
+  /** "Replace" on the translation card: the text is the person's own. */
+  replace: boolean;
+  searchWeb: boolean;
+  /** Ask before "Search the web": the note is encrypted. */
+  confirmWeb: boolean;
+  text: string;
+}
+
+/** UI-28: a search address from a template with `%s`. */
+export function selectionSearchUrl(template: string, text: string): string;
+
+export interface InkLibrary {
+  /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
+  selectionTools(path: string, text: string, kind: string): SelectionTools;
+}
+
 export interface InkLibrary {
   id(): string;
   name(): string;

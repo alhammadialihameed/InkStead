@@ -3,6 +3,7 @@
 import {
   Affine,
   ListenLang,
+  SelectionTools,
   AuthorSpan,
   HandwritingHeading,
   PagePaper,
@@ -5312,6 +5313,21 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
+
+  // UI-28: the stub offers every tool for text, and Replace where the text is the person's own.
+  selectionTools(path: string, text: string, kind: string): SelectionTools {
+    const clean = text.trim().split(/\s+/).join(' ');
+    const has = clean.length > 0;
+    const tools: SelectionTools = {
+      lookUp: has && clean.split(' ').length <= 4,
+      translate: has,
+      replace: has && (kind === 'markdown' || kind === 'text-box' || kind === 'sticky-note'),
+      searchWeb: has,
+      confirmWeb: has && path.toLowerCase().endsWith('.md.age'),
+      text: clean
+    };
+    return tools;
+  }
 
   aiAssistant(): AiAssistant {
     throw new Error('notAvailable|This build of the core has no AI.');

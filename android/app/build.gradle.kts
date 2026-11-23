@@ -653,6 +653,9 @@ dependencies {
         implementation(libs.mlkit.text.recognition)
         // Note views and the other AI features on Gemini Nano, on the device (AUD-23).
         implementation(libs.mlkit.genai.prompt)
+        // UI-28: translate a selection on the device.
+        implementation(libs.mlkit.translate)
+        implementation(libs.mlkit.language.id)
     }
 
     // The design system's elements (#240); screens use them instead of raw controls.
