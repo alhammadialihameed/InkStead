@@ -37,6 +37,7 @@ mod paper;
 mod planner;
 mod recognize;
 mod search;
+mod shapes;
 mod slides;
 mod speech;
 mod study;

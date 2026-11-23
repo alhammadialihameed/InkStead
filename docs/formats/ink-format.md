@@ -169,11 +169,19 @@ These fields are optional and sit next to the M1 fields. A core that does not kn
 |---|---|
 | `line`, `arrow`, `doubleArrow` | `points: [[x1, y1], [x2, y2]]` |
 | `curvedArrow` | `points: [start, control, end]`, a quadratic curve |
-| `curve` | `points`: the curve passes through every point |
-| `polygon` | `points`, `closed` |
-| `arc` | `cx`, `cy`, `r`, `start`, `sweep` |
+| `curve` | `points`: the curve passes through every point (Catmull-Rom); `closed` |
+| `polyline` | `points`: straight segments from point to point (M12, PEN-33) |
+| `polygon` | `points`, `closed` (the shape panel's "Closed polyline" is a `polygon` with `closed: true`) |
+| `arc` | `cx`, `cy`, `r`, `start`, `sweep` (positive angles turn from +x towards +y, down the page) |
+| `pie` | `cx`, `cy`, `r`, `start`, `sweep`: a closed sector (M12) |
+| `sine` | `points: [start, end]` (the wave's axis), `amp` (positive: the first crest left of the direction of travel), `periods` (M12) |
 | `circle`, `ellipse` | `cx`, `cy`, `rx`, `ry`, `rot` |
-| every other shape of the shape panel | `x`, `y`, `w`, `h`, `rot`; `r` (corner radius) for `roundedRectangle`; `n` and `inner` for `star` |
+| every other shape of the shape panel | `x`, `y`, `w`, `h`, `rot`, `flip`; `r` (corner radius) for `roundedRectangle` and `callout`; `n` and `inner` for `star`; `inset` (how far in each top corner is, as a share of the width; default 0.2) for `trapezoid`; `tail: [tx, ty]` for `callout`, the tail's tip in fractions of the box (`[0, 0]` its top left corner, so the tail turns and scales with it). `brace` is a curly brace `{` spanning the box's height, `}` when `flip` is true. |
+
+Shapes with corners (`rectangle`, `roundedRectangle`, `square`, `triangle`, `rightTriangle`, `diamond`,
+`parallelogram`, `trapezoid`, `pentagon`, `hexagon`, `octagon`, `star`, `polygon`) may carry `radii`: one radius in pt
+per corner, in the order of the shape's corners (a rectangle's are top left, top right, bottom right, bottom left).
+A `roundedRectangle` with `radii` uses them instead of `r`.
 
 A shape type this core does not know is drawn from its points.
 
