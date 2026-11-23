@@ -1097,6 +1097,10 @@ impl AiPlan {
                     kind: "inParts".into(),
                     count: *parts,
                 },
+                plan::Notice::TextOnly => AiNotice {
+                    kind: "textOnly".into(),
+                    count: 0,
+                },
             })
             .collect()
     }
@@ -1203,4 +1207,619 @@ pub fn ai_default_engine(ram_bytes: i64, local_available: bool) -> String {
     config::default_engine(u64::try_from(ram_bytes).unwrap_or(0), local_available)
         .as_str()
         .to_owned()
+}
+
+// AUD-22: the AI features switch and one switch per feature, all in the
+// synced settings. Off by default; recognition is not behind it. Switch
+// names: `summaries`, `ask`, `noteViews`, `askSelection`, `askRecording`,
+// `listen`, `generateCards`, `writingTools`.
+
+fn switch_of(s: &str) -> Result<ai::AiSwitch> {
+    ai::AiSwitch::parse(s).ok_or_else(|| invalid("unknown switch"))
+}
+
+#[napi(object)]
+pub struct AiSwitchValue {
+    pub feature: String,
+    pub on: bool,
+}
+
+/// What to show or hide. Off means gone.
+#[napi(object)]
+pub struct AiState {
+    pub enabled: bool,
+    pub managed_off: bool,
+    pub features: Vec<AiSwitchValue>,
+    pub waiting_for_model: bool,
+    pub show_card: bool,
+}
+
+impl From<ai::AiState> for AiState {
+    fn from(s: ai::AiState) -> Self {
+        AiState {
+            enabled: s.enabled,
+            managed_off: s.managed_off,
+            features: s
+                .features
+                .into_iter()
+                .map(|(f, on)| AiSwitchValue {
+                    feature: f.as_str().to_owned(),
+                    on,
+                })
+                .collect(),
+            waiting_for_model: s.waiting_for_model,
+            show_card: s.show_card,
+        }
+    }
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn ai_state(&self) -> AiState {
+        self.inner.ai_state().into()
+    }
+
+    /// Turning it off stops what this device is generating.
+    #[napi]
+    pub fn set_ai_enabled(&self, on: bool) -> Result<()> {
+        ai_result(self.inner.set_ai_enabled(on))
+    }
+
+    #[napi]
+    pub fn feature_on(&self, feature: String) -> Result<bool> {
+        Ok(self.inner.feature_on(switch_of(&feature)?))
+    }
+
+    #[napi]
+    pub fn set_feature_switch(&self, feature: String, on: bool) -> Result<()> {
+        ai_result(self.inner.set_feature_switch(switch_of(&feature)?, on))
+    }
+
+    #[napi]
+    pub fn set_managed_off(&self, off: bool) {
+        self.inner.set_managed_off(off);
+    }
+
+    #[napi]
+    pub fn close_ai_card(&self) -> Result<()> {
+        ai_result(self.inner.close_ai_card())
+    }
+
+    /// `off` until AI features are on, then `local` when a model fits.
+    #[napi]
+    pub fn default_engine(&self, ram_bytes: i64) -> String {
+        self.inner
+            .default_engine(ram_bytes.max(0) as u64)
+            .as_str()
+            .to_owned()
+    }
+
+    #[napi]
+    pub fn downloaded_models_bytes(&self) -> i64 {
+        self.inner.downloaded_models_bytes() as i64
+    }
+
+    #[napi]
+    pub fn remove_downloaded_models(&self) -> Result<u32> {
+        ai_result(self.inner.remove_downloaded_models())
+    }
+}
+
+// AUD-23: note views, Markdown files in `<Note>.views/` next to the note,
+// made on this device only (local model; HarmonyOS has no system model the
+// app can call yet).
+
+/// `view` is a built-in name (`overview`, `key-points`, …) or `custom`.
+#[napi(object)]
+pub struct AiViewSpec {
+    pub view: String,
+    pub name: String,
+    pub instruction: String,
+}
+
+impl From<ai::ViewSpec> for AiViewSpec {
+    fn from(s: ai::ViewSpec) -> Self {
+        AiViewSpec {
+            view: s.id().to_owned(),
+            name: s.name(),
+            instruction: match &s {
+                ai::ViewSpec::BuiltIn(_) => String::new(),
+                ai::ViewSpec::Custom { instruction, .. } => instruction.clone(),
+            },
+        }
+    }
+}
+
+fn view_spec_of(s: &AiViewSpec) -> Result<ai::ViewSpec> {
+    if s.view == "custom" {
+        return Ok(ai::ViewSpec::Custom {
+            name: s.name.clone(),
+            instruction: s.instruction.clone(),
+        });
+    }
+    ai::ViewKind::parse(&s.view)
+        .map(ai::ViewSpec::BuiltIn)
+        .ok_or_else(|| invalid("unknown view"))
+}
+
+#[napi(object)]
+pub struct AiSavedView {
+    pub name: String,
+    pub path: String,
+    pub view: String,
+    pub made: String,
+    pub from: String,
+    pub engine: String,
+    pub out_of_date: bool,
+}
+
+#[napi(object)]
+pub struct AiViewsSettings {
+    pub keep_up_to_date: bool,
+    pub defaults: Vec<String>,
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn view_specs(&self) -> Vec<AiViewSpec> {
+        self.inner
+            .view_specs()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    #[napi]
+    pub fn save_custom_view(&self, name: String, instruction: String) -> Result<AiViewSpec> {
+        ai_result(self.inner.save_custom_view(&name, &instruction)).map(Into::into)
+    }
+
+    #[napi]
+    pub fn remove_custom_view(&self, name: String) -> Result<()> {
+        ai_result(self.inner.remove_custom_view(&name))
+    }
+
+    /// Step one of a view; `run` it, then `saveView`.
+    #[napi]
+    pub fn prepare_view(&self, path: String, spec: AiViewSpec) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_view(&path, &view_spec_of(&spec)?))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
+    /// Writes the last answer of `plan` into `<Note>.views/<name>.md`.
+    #[napi]
+    pub fn save_view(&self, plan: &AiPlan) -> Result<String> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| invalid("nothing to save yet"))?;
+        let p = lock(&plan.inner);
+        ai_result(self.inner.save_view(&p, &outcome))
+    }
+
+    #[napi]
+    pub fn views_of(&self, path: String) -> Result<Vec<AiSavedView>> {
+        Ok(ai_result(self.inner.views_of(&path))?
+            .into_iter()
+            .map(|v| AiSavedView {
+                name: v.name,
+                path: v.path,
+                view: v.view,
+                made: v.made,
+                from: v.from,
+                engine: v.engine,
+                out_of_date: v.out_of_date,
+            })
+            .collect())
+    }
+
+    #[napi]
+    pub fn note_version(&self, path: String) -> Result<String> {
+        ai_result(self.inner.note_version(&path))
+    }
+
+    #[napi]
+    pub fn views_settings(&self) -> AiViewsSettings {
+        let s = self.inner.views_settings();
+        AiViewsSettings {
+            keep_up_to_date: s.keep_up_to_date,
+            defaults: s.defaults,
+        }
+    }
+
+    #[napi]
+    pub fn set_views_settings(&self, settings: AiViewsSettings) -> Result<()> {
+        ai_result(self.inner.set_views_settings(&ai::ViewsSettings {
+            keep_up_to_date: settings.keep_up_to_date,
+            defaults: settings.defaults,
+        }))
+    }
+
+    /// The deterministic test model for CI, as the local engine.
+    #[napi]
+    pub fn use_test_model(&self) -> Result<()> {
+        ai_result(self.inner.use_test_model())
+    }
+}
+
+#[napi]
+pub fn ai_views_should_update(keep: bool, words: i64, quiet_ms: i64, charging: bool) -> bool {
+    ai::views::should_update(
+        keep,
+        words.max(0) as usize,
+        quiet_ms.max(0) as u64,
+        charging,
+    )
+}
+
+#[napi]
+pub fn ai_view_callout(view_name: String, text: String) -> String {
+    ai::views::view_callout(&view_name, &text)
+}
+
+#[napi]
+pub fn ai_view_action_items(view_text: String) -> Vec<String> {
+    ai::views::action_items(&view_text)
+}
+
+// LRN-16: cards from a whole note, always a draft first.
+
+#[napi(object)]
+pub struct AiCardDraft {
+    pub cloze: bool,
+    pub question: String,
+    pub answer: String,
+    pub source: String,
+    pub source_label: String,
+    pub already_in_deck: bool,
+    pub keep: bool,
+}
+
+#[napi(object)]
+pub struct AiCardDrafts {
+    pub cards: Vec<AiCardDraft>,
+    pub dropped: u32,
+}
+
+/// `types`: `both`, `questions` or `cloze`.
+#[napi(object)]
+pub struct AiCardsSettings {
+    pub per_thousand_words: u32,
+    pub types: String,
+}
+
+#[napi]
+impl AiAssistant {
+    /// "Make cards from this note": step one. `run` it, then `cardDrafts`.
+    #[napi]
+    pub fn prepare_cards(&self, path: String, key: Option<String>) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_cards(&path, key))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
+    #[napi]
+    pub fn card_drafts(&self, plan: &AiPlan, deck_file: Option<String>) -> Result<AiCardDrafts> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| invalid("nothing to read yet"))?;
+        let p = lock(&plan.inner);
+        let d = ai_result(self.inner.card_drafts(&p, &outcome, deck_file.as_deref()))?;
+        Ok(AiCardDrafts {
+            cards: d
+                .cards
+                .into_iter()
+                .map(|c| AiCardDraft {
+                    cloze: c.cloze,
+                    question: c.question,
+                    answer: c.answer,
+                    source: c.source,
+                    source_label: c.source_label,
+                    already_in_deck: c.already_in_deck,
+                    keep: c.keep,
+                })
+                .collect(),
+            dropped: d.dropped,
+        })
+    }
+
+    #[napi]
+    pub fn keep_cards(
+        &self,
+        deck_file: String,
+        deck_name: String,
+        cards: Vec<AiCardDraft>,
+    ) -> Result<u32> {
+        let cards: Vec<ai::CardDraft> = cards
+            .into_iter()
+            .map(|c| ai::CardDraft {
+                cloze: c.cloze,
+                question: c.question,
+                answer: c.answer,
+                source: c.source,
+                source_label: c.source_label,
+                already_in_deck: c.already_in_deck,
+                keep: c.keep,
+            })
+            .collect();
+        ai_result(self.inner.keep_cards(&deck_file, &deck_name, &cards))
+    }
+
+    #[napi]
+    pub fn cards_settings(&self) -> AiCardsSettings {
+        let s = self.inner.cards_settings();
+        AiCardsSettings {
+            per_thousand_words: s.per_thousand_words,
+            types: s.types.as_str().to_owned(),
+        }
+    }
+
+    #[napi]
+    pub fn set_cards_settings(&self, settings: AiCardsSettings) -> Result<()> {
+        let types = ai::CardTypes::parse(&settings.types)
+            .ok_or_else(|| invalid("types is both, questions or cloze"))?;
+        ai_result(self.inner.set_cards_settings(&ai::CardsSettings {
+            per_thousand_words: settings.per_thousand_words,
+            types,
+        }))
+    }
+}
+
+// AUD-24 and AUD-25: asking about a selection and during a recording.
+
+#[napi(object)]
+pub struct AiTranscriptLine {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+}
+
+/// A question asked during a recording, kept in its `.vtt`.
+#[napi(object)]
+pub struct AiRecordingQuestion {
+    pub question: String,
+    pub answer: String,
+    pub at_ms: Option<i64>,
+}
+
+#[napi]
+impl AiChat {
+    /// "Ask" on a selection (AUD-24): its recognized text and maths. The
+    /// answer joins this chat, so "Continue in Ask" carries on here.
+    #[napi]
+    pub fn prepare_selection(
+        &self,
+        path: String,
+        text: String,
+        has_picture: bool,
+        question: String,
+        key: Option<String>,
+    ) -> Result<AiPlan> {
+        let conversation = lock(&self.inner).clone();
+        let p = ai_result(self.ai.prepare_ask_selection(
+            &conversation,
+            &path,
+            &text,
+            has_picture,
+            &question,
+            key,
+        ))?;
+        Ok(wrap_plan(&self.ai, p, Some(Arc::clone(&self.inner))))
+    }
+
+    /// "Ask" during a recording (AUD-25): the transcript so far and the
+    /// note.
+    #[napi]
+    pub fn prepare_recording(
+        &self,
+        note_path: String,
+        recording: String,
+        lines: Vec<AiTranscriptLine>,
+        question: String,
+        key: Option<String>,
+    ) -> Result<AiPlan> {
+        let conversation = lock(&self.inner).clone();
+        let lines: Vec<ai::live::TranscriptLine> = lines
+            .into_iter()
+            .map(|l| ai::live::TranscriptLine {
+                start_ms: l.start_ms.max(0) as u64,
+                end_ms: l.end_ms.max(0) as u64,
+                text: l.text,
+            })
+            .collect();
+        let p = ai_result(self.ai.prepare_ask_recording(
+            &conversation,
+            &note_path,
+            &recording,
+            &lines,
+            &question,
+            key,
+        ))?;
+        Ok(wrap_plan(&self.ai, p, Some(Arc::clone(&self.inner))))
+    }
+}
+
+#[napi]
+impl AiPlan {
+    /// The moment the last answer refers to (ms), to play from there.
+    #[napi]
+    pub fn answer_time(&self) -> Option<i64> {
+        lock(&self.outcome)
+            .as_ref()
+            .and_then(ai::live::answer_time)
+            .map(|ms| ms as i64)
+    }
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn save_recording_questions(
+        &self,
+        transcript_path: String,
+        questions: Vec<AiRecordingQuestion>,
+    ) -> Result<()> {
+        let qs: Vec<ai::live::RecordingQuestion> = questions
+            .into_iter()
+            .map(|q| ai::live::RecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms.map(|v| v.max(0) as u64),
+            })
+            .collect();
+        ai_result(self.inner.save_recording_questions(&transcript_path, &qs))
+    }
+
+    #[napi]
+    pub fn recording_questions(&self, transcript_path: String) -> Vec<AiRecordingQuestion> {
+        self.inner
+            .recording_questions(&transcript_path)
+            .into_iter()
+            .map(|q| AiRecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms.map(|v| v as i64),
+            })
+            .collect()
+    }
+}
+
+// AUD-26: listen to a note. Reading aloud is not an AI feature; only
+// "Listen as a conversation" needs the switch.
+
+#[napi(object)]
+pub struct AiUtterance {
+    pub text: String,
+    pub lang: String,
+    pub speaker: u32,
+    pub heading: bool,
+}
+
+fn utterance(u: ai::listen::Utterance) -> AiUtterance {
+    AiUtterance {
+        text: u.text,
+        lang: u.lang,
+        speaker: u32::from(u.speaker),
+        heading: u.heading,
+    }
+}
+
+#[napi(object)]
+pub struct AiVoice {
+    pub id: String,
+    pub lang: String,
+    pub quality: u32,
+}
+
+fn voices_of(v: Vec<AiVoice>) -> Vec<ai::listen::Voice> {
+    v.into_iter()
+        .map(|v| ai::listen::Voice {
+            id: v.id,
+            lang: v.lang,
+            quality: v.quality,
+        })
+        .collect()
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn listen_script(&self, path: String) -> Result<Vec<AiUtterance>> {
+        Ok(ai_result(self.inner.listen_script(&path))?
+            .into_iter()
+            .map(utterance)
+            .collect())
+    }
+
+    #[napi]
+    pub fn prepare_listen_conversation(&self, path: String, key: Option<String>) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_listen_conversation(&path, key))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
+    #[napi]
+    pub fn conversation_script(&self, plan: &AiPlan, note_lang: String) -> Vec<AiUtterance> {
+        lock(&plan.outcome)
+            .as_ref()
+            .map(|o| self.inner.conversation_script(o, &note_lang))
+            .unwrap_or_default()
+            .into_iter()
+            .map(utterance)
+            .collect()
+    }
+}
+
+#[napi]
+pub fn ai_listen_script_of(markdown: String, note_lang: String) -> Vec<AiUtterance> {
+    ai::listen::script(&markdown, &note_lang)
+        .into_iter()
+        .map(utterance)
+        .collect()
+}
+
+#[napi]
+pub fn ai_pick_voice(
+    lang: String,
+    voices: Vec<AiVoice>,
+    chosen: Option<String>,
+    region: String,
+) -> Option<String> {
+    ai::listen::pick_voice(&lang, &voices_of(voices), chosen.as_deref(), &region)
+}
+
+#[napi]
+pub fn ai_conversation_voices(lang: String, voices: Vec<AiVoice>, region: String) -> Vec<String> {
+    ai::listen::conversation_voices(&lang, &voices_of(voices), &region)
+        .map(|(a, b)| vec![a, b])
+        .unwrap_or_default()
+}
+
+#[napi]
+pub fn ai_latex_words(latex: String, lang: String) -> String {
+    ai::listen::latex_words(&latex, &lang)
+}
+
+/// Voice and speed of one language (device data, never synced).
+#[napi(object)]
+pub struct ListenLang {
+    pub lang: String,
+    /// Empty for the system default.
+    pub voice: String,
+    /// 0.5 to 2.0; 0 for the system default.
+    pub speed: f64,
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi]
+    pub fn listen_settings(&self) -> Vec<ListenLang> {
+        let s = self.inner.listen_settings();
+        let mut langs: Vec<String> = s.voices.keys().chain(s.speeds.keys()).cloned().collect();
+        langs.sort();
+        langs.dedup();
+        langs
+            .into_iter()
+            .map(|l| ListenLang {
+                voice: s.voices.get(&l).cloned().unwrap_or_default(),
+                speed: s.speeds.get(&l).map_or(0.0, |v| f64::from(*v)),
+                lang: l,
+            })
+            .collect()
+    }
+
+    #[napi]
+    pub fn set_listen_settings(&self, langs: Vec<ListenLang>) -> Result<()> {
+        let mut s = ai::listen::ListenSettings::default();
+        for l in langs {
+            if !l.voice.is_empty() {
+                s.voices.insert(l.lang.clone(), l.voice);
+            }
+            if l.speed > 0.0 {
+                s.speeds.insert(l.lang, l.speed as f32);
+            }
+        }
+        self.inner
+            .set_listen_settings(&s)
+            .map_err(|e| Error::from_reason(format!("library|{e}")))
+    }
 }

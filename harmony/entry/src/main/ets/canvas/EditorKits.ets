@@ -8,6 +8,8 @@ import { image } from '@kit.ImageKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { imageExt } from './Inserts';
+import { PickedVideo, VIDEO_MAX_BYTES } from './PageVideo';
+import { media } from '@kit.MediaKit';
 
 // The system services the canvas editor uses: the photo picker with re-encoding, the pasteboard, the browser
 // and the save dialog for PDF export. Kept apart from the editor so the editor reads as layout.
@@ -134,4 +136,59 @@ export async function savePdf(context: common.UIAbilityContext, name: string,
     fs.unlinkSync(tmp);
   }
   return true;
+}
+
+/**
+ * Lets the person pick one video (PAG-27) and reads it: its bytes, its first image as JPEG, its size and
+ * length. Resolves undefined when they cancelled; `tooBig` when it is over 500 MB.
+ */
+export async function pickVideo(tooBig: () => void): Promise<PickedVideo | undefined> {
+  const options = new photoAccessHelper.PhotoSelectOptions();
+  options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.VIDEO_TYPE;
+  options.maxSelectNumber = 1;
+  const result = await new photoAccessHelper.PhotoViewPicker().select(options);
+  if (result.photoUris.length === 0) {
+    return undefined;
+  }
+  const uri = result.photoUris[0];
+  const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+  try {
+    const size = fs.statSync(file.fd).size;
+    if (size > VIDEO_MAX_BYTES) {
+      tooBig();
+      return undefined;
+    }
+    const out = new PickedVideo();
+    const bytes = new ArrayBuffer(size);
+    fs.readSync(file.fd, bytes);
+    out.bytes = new Uint8Array(bytes);
+    const name = uri.substring(uri.lastIndexOf('/') + 1);
+    const dot = name.lastIndexOf('.');
+    out.ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : 'mp4';
+    out.title = dot > 0 ? name.substring(0, dot) : name;
+    try {
+      const extractor = await media.createAVMetadataExtractor();
+      extractor.fdSrc = { fd: file.fd };
+      const meta = await extractor.fetchMetadata();
+      out.seconds = Number(meta.duration ?? '0') / 1000;
+      out.width = Number(meta.videoWidth ?? '0');
+      out.height = Number(meta.videoHeight ?? '0');
+      await extractor.release();
+      const generator = await media.createAVImageGenerator();
+      generator.fdSrc = { fd: file.fd };
+      const frame = await generator.fetchFrameByTime(0, media.AVImageQueryOptions.AV_IMAGE_QUERY_CLOSEST_SYNC,
+        { width: -1, height: -1 });
+      const packer = image.createImagePacker();
+      out.poster = new Uint8Array(await packer.packing(frame, { format: 'image/jpeg', quality: 80 }));
+      packer.release();
+      frame.release();
+      await generator.release();
+    } catch (e) {
+      // A frame without its first image still plays.
+      hilog.warn(0x0000, 'Inkstead', 'video first image: %{public}s', (e as Error).message);
+    }
+    return out;
+  } finally {
+    fs.closeSync(file);
+  }
 }

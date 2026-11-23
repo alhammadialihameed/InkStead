@@ -251,6 +251,7 @@ final class CoreAIPlan: AIPlanBackend {
             case .keywordsOnly: .keywordsOnly
             case .excluded(let count): .excluded(count)
             case .inParts(let parts): .inParts(parts)
+            case .textOnly: .textOnly
             }
         }
     }
@@ -307,6 +308,39 @@ final class CoreAIService: AIService {
 
     init(_ assistant: AiAssistant) {
         self.assistant = assistant
+    }
+
+    // MARK: AUD-22 switches
+
+    var aiState: AIState {
+        let state = AIState(assistant.aiState())
+        AIWritingTools.update(state)
+        return state
+    }
+
+    func setAIEnabled(_ on: Bool) throws {
+        try ai { try assistant.setAiEnabled(on: on) }
+        _ = aiState
+    }
+
+    func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
+        try ai { try assistant.setFeatureSwitch(feature: feature.core, on: on) }
+        _ = aiState
+    }
+
+    func setManagedOff(_ off: Bool) {
+        assistant.setManagedOff(off: off)
+        _ = aiState
+    }
+
+    func closeAICard() throws {
+        try ai { try assistant.closeAiCard() }
+    }
+
+    var downloadedModelsBytes: UInt64 { assistant.downloadedModelsBytes() }
+
+    func removeDownloadedModels() throws -> UInt32 {
+        try ai { try assistant.removeDownloadedModels() }
     }
 
     var settings: AISettingsValues { AISettingsValues(assistant.settings()) }
@@ -493,9 +527,217 @@ extension CoreLibraryBackend: AILibraryBackend {
         if let service = CoreAIRegistry.services[key] { return service }
         let service = CoreAIService(library.aiAssistant())
         service.setExternalAllowed(!AIManaged.externalDisabled)
+        service.attachSystemModel()
         CoreAIRegistry.services[key] = service
         AIWork.prepareLocal(service)
         return service
+    }
+}
+
+// MARK: - AUD-22
+
+extension AISwitch {
+    var core: InksteadCore.AiSwitch {
+        switch self {
+        case .summaries: .summaries
+        case .ask: .ask
+        case .noteViews: .noteViews
+        case .askSelection: .askSelection
+        case .askRecording: .askRecording
+        case .listen: .listen
+        case .generateCards: .generateCards
+        case .writingTools: .writingTools
+        }
+    }
+
+    init(_ s: InksteadCore.AiSwitch) {
+        switch s {
+        case .summaries: self = .summaries
+        case .ask: self = .ask
+        case .noteViews: self = .noteViews
+        case .askSelection: self = .askSelection
+        case .askRecording: self = .askRecording
+        case .listen: self = .listen
+        case .generateCards: self = .generateCards
+        case .writingTools: self = .writingTools
+        }
+    }
+}
+
+extension AIState {
+    init(_ s: InksteadCore.AiState) {
+        self.init(
+            enabled: s.enabled,
+            managedOff: s.managedOff,
+            features: Dictionary(uniqueKeysWithValues: s.features.map { (AISwitch($0.feature), $0.on) }),
+            waitingForModel: s.waitingForModel,
+            showCard: s.showCard
+        )
+    }
+}
+
+
+// MARK: - AUD-23 note views
+
+extension AIViewSpec {
+    init(_ s: AiViewSpec) {
+        self.init(view: s.view, name: s.name, instruction: s.instruction)
+    }
+
+    var core: AiViewSpec { AiViewSpec(view: view, name: name, instruction: instruction) }
+}
+
+extension CoreAIService {
+    func viewSpecs() -> [AIViewSpec] {
+        assistant.viewSpecs().map(AIViewSpec.init)
+    }
+
+    func saveCustomView(name: String, instruction: String) throws -> AIViewSpec {
+        AIViewSpec(try ai { try assistant.saveCustomView(name: name, instruction: instruction) })
+    }
+
+    func removeCustomView(_ name: String) throws {
+        try ai { try assistant.removeCustomView(name: name) }
+    }
+
+    func prepareView(path: String, spec: AIViewSpec) throws -> AIPlanBackend {
+        CoreAIPlan(try ai { try assistant.prepareView(path: path, spec: spec.core) })
+    }
+
+    func saveView(_ plan: AIPlanBackend) throws -> String {
+        guard let plan = plan as? CoreAIPlan else { throw AIFailure.other("not a plan of the core") }
+        return try ai { try assistant.saveView(plan: plan.plan) }
+    }
+
+    func viewsOf(_ path: String) throws -> [AISavedView] {
+        try ai { try assistant.viewsOf(path: path) }.map {
+            AISavedView(
+                name: $0.name, path: $0.path, view: $0.view, made: $0.made, from: $0.from, engine: $0.engine,
+                outOfDate: $0.outOfDate)
+        }
+    }
+
+    var viewsSettings: AIViewsSettings {
+        let s = assistant.viewsSettings()
+        return AIViewsSettings(keepUpToDate: s.keepUpToDate, defaults: s.defaults)
+    }
+
+    func setViewsSettings(_ settings: AIViewsSettings) throws {
+        try ai {
+            try assistant.setViewsSettings(
+                settings: AiViewsSettings(keepUpToDate: settings.keepUpToDate, defaults: settings.defaults))
+        }
+    }
+}
+
+// MARK: - LRN-16 cards from a note
+
+extension AICardDraft {
+    init(_ c: AiCardDraft) {
+        self.init(
+            cloze: c.cloze, question: c.question, answer: c.answer, source: c.source, sourceLabel: c.sourceLabel,
+            alreadyInDeck: c.alreadyInDeck, keep: c.keep)
+    }
+
+    var core: AiCardDraft {
+        AiCardDraft(
+            cloze: cloze, question: question, answer: answer, source: source, sourceLabel: sourceLabel,
+            alreadyInDeck: alreadyInDeck, keep: keep)
+    }
+}
+
+extension CoreAIService {
+    func prepareCards(path: String, key: String?) throws -> AIPlanBackend {
+        CoreAIPlan(try ai { try assistant.prepareCards(path: path, key: key) })
+    }
+
+    func cardDrafts(_ plan: AIPlanBackend, deckFile: String?) throws -> AICardDrafts {
+        guard let plan = plan as? CoreAIPlan else { throw AIFailure.other("not a plan of the core") }
+        let d = try ai { try assistant.cardDrafts(plan: plan.plan, deckFile: deckFile) }
+        return AICardDrafts(cards: d.cards.map(AICardDraft.init), dropped: d.dropped)
+    }
+
+    func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 {
+        try ai { try assistant.keepCards(deckFile: deckFile, deckName: deckName, cards: cards.map(\.core)) }
+    }
+
+    var cardsSettings: AICardsSettings {
+        let s = assistant.cardsSettings()
+        return AICardsSettings(perThousandWords: s.perThousandWords, types: s.types)
+    }
+
+    func setCardsSettings(_ settings: AICardsSettings) throws {
+        try ai {
+            try assistant.setCardsSettings(
+                settings: AiCardsSettings(perThousandWords: settings.perThousandWords, types: settings.types))
+        }
+    }
+}
+
+// MARK: - AUD-24 and AUD-25
+
+extension CoreAIService {
+    func prepareAskSelection(
+        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+    ) throws -> AIPlanBackend {
+        guard let chat = chat as? CoreAIChat else { throw AIFailure.other("not a chat of the core") }
+        return CoreAIPlan(
+            try ai {
+                try assistant.prepareAskSelection(
+                    chat: chat.chat, path: path, text: text, hasPicture: hasPicture, question: question, key: key)
+            })
+    }
+
+    func prepareAskRecording(
+        chat: AIChatBackend, notePath: String, recording: String, lines: [AITranscriptLine], question: String,
+        key: String?
+    ) throws -> AIPlanBackend {
+        guard let chat = chat as? CoreAIChat else { throw AIFailure.other("not a chat of the core") }
+        let core = lines.map { AiTranscriptLine(startMs: $0.startMs, endMs: $0.endMs, text: $0.text) }
+        return CoreAIPlan(
+            try ai {
+                try assistant.prepareAskRecording(
+                    chat: chat.chat, notePath: notePath, recording: recording, lines: core, question: question,
+                    key: key)
+            })
+    }
+
+    func answerTime(_ plan: AIPlanBackend) -> UInt64? {
+        (plan as? CoreAIPlan).flatMap { assistant.answerTime(plan: $0.plan) }
+    }
+
+    func saveRecordingQuestions(transcriptPath: String, _ questions: [AIRecordingQuestion]) throws {
+        let core = questions.map { AiRecordingQuestion(question: $0.question, answer: $0.answer, atMs: $0.atMs) }
+        try ai { try assistant.saveRecordingQuestions(transcriptPath: transcriptPath, questions: core) }
+    }
+
+    func recordingQuestions(transcriptPath: String) -> [AIRecordingQuestion] {
+        assistant.recordingQuestions(transcriptPath: transcriptPath).map {
+            AIRecordingQuestion(question: $0.question, answer: $0.answer, atMs: $0.atMs)
+        }
+    }
+}
+
+// MARK: - AUD-26
+
+extension ListenUtterance {
+    init(_ u: AiUtterance) {
+        self.init(text: u.text, lang: u.lang, speaker: u.speaker, heading: u.heading)
+    }
+}
+
+extension CoreAIService {
+    func listenScript(_ path: String) throws -> [ListenUtterance] {
+        try ai { try assistant.listenScript(path: path) }.map(ListenUtterance.init)
+    }
+
+    func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
+        CoreAIPlan(try ai { try assistant.prepareListenConversation(path: path, key: key) })
+    }
+
+    func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] {
+        guard let plan = plan as? CoreAIPlan else { return [] }
+        return assistant.conversationScript(plan: plan.plan, noteLang: noteLang).map(ListenUtterance.init)
     }
 }
 #endif

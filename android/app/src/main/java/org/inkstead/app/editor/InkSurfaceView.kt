@@ -557,7 +557,9 @@ class InkSurfaceView(
                 transaction.addTransactionCommittedListener(
                     context.mainExecutor,
                     object : SurfaceControlCompat.TransactionCommittedListener {
-                        override fun onTransactionCommitted() = postOnAnimation(dryApplied)
+                        // The next dry frame may start now (#180, #181): waiting for the next
+                        // animation frame as well allowed one dry frame every second vsync.
+                        override fun onTransactionCommitted() = dryApplied.run()
                     },
                 )
             }.isSuccess
@@ -831,6 +833,13 @@ class InkSurfaceView(
             }
             info.contentDescription = when {
                 item.isTape -> context.getString(R.string.cv_tool_tape)
+                // "Video, 12:14, <title>" (PAG-27).
+                item.isVideo -> if (item.title.isEmpty()) context.getString(R.string.m12_video_a11y, item.text) else context.getString(R.string.m12_video_a11y_title, item.text, item.title)
+                // "Sticky note: <first line>, folded" (PAG-26).
+                item.isSticky -> context.getString(
+                    if (item.open) R.string.m12_sticky_open_a11y else R.string.m12_sticky_folded_a11y,
+                    item.text.ifEmpty { context.getString(R.string.m12_sticky_empty) },
+                )
                 !item.isImage -> context.getString(R.string.a11y_text_box, item.text)
                 item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
                 else -> context.getString(R.string.a11y_image, item.text)

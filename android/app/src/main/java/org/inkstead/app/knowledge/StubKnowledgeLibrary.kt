@@ -532,6 +532,16 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
 
     override fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef> = emptyList()
 
+    // The system assistant: the stub makes the note; the core's tests cover the rules.
+
+    override fun assistantNewNote(text: String): LibraryItem = quickCapture("note", "assistant")
+
+    override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) {
+        if (appLocked && !capturesWhileLocked) throw IllegalStateException("locked")
+    }
+
+    override fun assistantAddTask(text: String, due: String?): String = quickCapture("note", "assistant").path
+
     companion object {
         const val TODO = "todo.txt"
         const val CALENDAR = "calendar.txt"

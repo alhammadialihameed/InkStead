@@ -11,6 +11,16 @@ import org.inkstead.app.ai.AiFailure
 import org.inkstead.app.ai.AiFeature
 import org.inkstead.app.ai.AiPlan
 import org.inkstead.app.ai.AiService
+import org.inkstead.app.ai.RecordingQuestion
+import org.inkstead.app.ai.TranscriptLine
+import org.inkstead.app.ai.CardDraft
+import org.inkstead.app.ai.CardDrafts
+import org.inkstead.app.ai.CardsSettings
+import org.inkstead.app.ai.SavedView
+import org.inkstead.app.ai.ViewSpec
+import org.inkstead.app.ai.ViewsSettings
+import org.inkstead.app.ai.AiState
+import org.inkstead.app.ai.AiSwitch
 import org.inkstead.app.ai.AiSupport
 import org.inkstead.app.ai.AiValues
 import org.inkstead.app.ai.Anchor
@@ -59,7 +69,15 @@ import org.inkstead.core.AiScope as FfiScope
 import org.inkstead.core.AiSettings as FfiSettings
 import org.inkstead.core.AiSourceKind as FfiSourceKind
 import org.inkstead.core.AiStreamObserver
+import org.inkstead.core.AiRecordingQuestion as FfiRecordingQuestion
+import org.inkstead.core.AiTranscriptLine as FfiTranscriptLine
+import org.inkstead.core.AiCardDraft as FfiCardDraft
+import org.inkstead.core.AiCardsSettings as FfiCardsSettings
+import org.inkstead.core.AiViewSpec as FfiViewSpec
+import org.inkstead.core.AiViewsSettings as FfiViewsSettings
+import org.inkstead.core.LanguageModelAdapter
 import org.inkstead.core.AiSummaryFormat as FfiFormat
+import org.inkstead.core.AiSwitch as FfiSwitch
 import org.inkstead.core.ModelDownloadState as FfiModelDownloadState
 import org.inkstead.core.aiKeyId as ffiAiKeyId
 
@@ -77,6 +95,8 @@ object NativeAi : AiSupport {
                 // Loads the downloaded local models and brings the vectors up to date, off the
                 // main thread. The memory is not known here: the models were checked on download.
                 thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
+                    // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
+                    runCatching { service.attachSystemModel(systemModel()) }
                     runCatching {
                         if (service.loadLocalModels(0).embed != null) service.updateIndex()
                     }
@@ -84,6 +104,20 @@ object NativeAi : AiSupport {
             }
         }
     }
+}
+
+/** The system model of this build: Gemini Nano in the Play build, none in the F-Droid build. */
+interface SystemModelProvider {
+    /** Blocking; `null` when the device has no system model ready. */
+    fun adapter(): LanguageModelAdapter?
+}
+
+private fun systemModel(): LanguageModelAdapter? = try {
+    (Class.forName("org.inkstead.app.core.GeminiNano").getField("INSTANCE").get(null) as SystemModelProvider).adapter()
+} catch (e: ReflectiveOperationException) {
+    null
+} catch (e: LinkageError) {
+    null
 }
 
 private fun EngineKind.ffi(): FfiEngineKind = when (this) {
@@ -240,6 +274,7 @@ private class NativePlan(val plan: FfiPlan) : AiPlan {
                 is FfiNotice.KeywordsOnly -> Notice.KeywordsOnly
                 is FfiNotice.Excluded -> Notice.Excluded(n.count.toInt())
                 is FfiNotice.InParts -> Notice.InParts(n.parts.toInt())
+                is FfiNotice.TextOnly -> Notice.TextOnly
             }
         }
     override val excluded: List<ExcludedItem> get() = plan.excluded().map { ExcludedItem(it.path, it.tag, it.folder) }
@@ -270,6 +305,88 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
 }
 
 private class NativeAiService(private val assistant: FfiAssistant) : AiService {
+    fun attachSystemModel(adapter: LanguageModelAdapter?) = assistant.setSystemModel(adapter)
+
+    // LRN-16 cards from a note, always a draft first.
+    override fun prepareCards(path: String, key: String?): AiPlan = ai { NativePlan(assistant.prepareCards(path, key)) }
+
+    override fun cardDrafts(plan: AiPlan, deckFile: String?): CardDrafts = ai {
+        val p = (plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a plan of the core")).plan
+        val d = assistant.cardDrafts(p, deckFile)
+        CardDrafts(
+            d.cards.map { CardDraft(it.cloze, it.question, it.answer, it.source, it.sourceLabel, it.alreadyInDeck, it.keep) },
+            d.dropped.toInt(),
+        )
+    }
+
+    override fun keepCards(deckFile: String, deckName: String, cards: List<CardDraft>): Int = ai {
+        assistant.keepCards(
+            deckFile,
+            deckName,
+            cards.map { FfiCardDraft(it.cloze, it.question, it.answer, it.source, it.sourceLabel, it.alreadyInDeck, it.keep) },
+        ).toInt()
+    }
+
+    override val cardsSettings: CardsSettings
+        get() = assistant.cardsSettings().let { CardsSettings(it.perThousandWords.toInt(), it.types) }
+
+    override fun setCardsSettings(settings: CardsSettings) = ai {
+        assistant.setCardsSettings(FfiCardsSettings(settings.perThousandWords.coerceAtLeast(1).toUInt(), settings.types))
+    }
+
+    // AUD-23 note views, made on this device only.
+    override fun viewSpecs(): List<ViewSpec> = assistant.viewSpecs().map { ViewSpec(it.view, it.name, it.instruction) }
+
+    override fun saveCustomView(name: String, instruction: String): ViewSpec = ai {
+        assistant.saveCustomView(name, instruction).let { ViewSpec(it.view, it.name, it.instruction) }
+    }
+
+    override fun removeCustomView(name: String) = ai { assistant.removeCustomView(name) }
+
+    override fun prepareView(path: String, spec: ViewSpec): AiPlan = ai {
+        NativePlan(assistant.prepareView(path, FfiViewSpec(spec.view, spec.name, spec.instruction)))
+    }
+
+    override fun saveView(plan: AiPlan): String = ai {
+        assistant.saveView((plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a plan of the core")).plan)
+    }
+
+    override fun viewsOf(path: String): List<SavedView> = ai {
+        assistant.viewsOf(path).map { SavedView(it.name, it.path, it.view, it.made, it.from, it.engine, it.outOfDate) }
+    }
+
+    override val viewsSettings: ViewsSettings
+        get() = assistant.viewsSettings().let { ViewsSettings(it.keepUpToDate, it.defaults) }
+
+    override fun setViewsSettings(settings: ViewsSettings) = ai {
+        assistant.setViewsSettings(FfiViewsSettings(settings.keepUpToDate, settings.defaults))
+    }
+
+    // AUD-22 switches.
+    override val aiState: AiState
+        get() {
+            val s = assistant.aiState()
+            return AiState(
+                enabled = s.enabled,
+                managedOff = s.managedOff,
+                features = s.features.associate { it.feature.app() to it.on },
+                waitingForModel = s.waitingForModel,
+                showCard = s.showCard,
+            )
+        }
+
+    override fun setAiEnabled(on: Boolean) = ai { assistant.setAiEnabled(on) }
+
+    override fun setFeatureSwitch(feature: AiSwitch, on: Boolean) = ai { assistant.setFeatureSwitch(feature.ffi(), on) }
+
+    override fun setManagedOff(off: Boolean) = assistant.setManagedOff(off)
+
+    override fun closeAiCard() = ai { assistant.closeAiCard() }
+
+    override val downloadedModelsBytes: Long get() = assistant.downloadedModelsBytes().toLong()
+
+    override fun removeDownloadedModels(): Int = ai { assistant.removeDownloadedModels().toInt() }
+
     override val settings: AiValues
         get() {
             val s = assistant.settings()
@@ -353,6 +470,51 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
         NativePlan(assistant.prepareAsk(native.chat, question, scope.ffi(), path, key))
     }
+
+    // AUD-26.
+    override fun listenScript(path: String): List<org.inkstead.app.listen.ListenUtterance> = ai {
+        assistant.listenScript(path).map { org.inkstead.app.listen.ListenUtterance(it.text, it.lang, it.speaker.toInt(), it.heading) }
+    }
+
+    override fun prepareListenConversation(path: String, key: String?): AiPlan = ai {
+        NativePlan(assistant.prepareListenConversation(path, key))
+    }
+
+    override fun conversationScript(plan: AiPlan, noteLang: String): List<org.inkstead.app.listen.ListenUtterance> =
+        (plan as? NativePlan)?.let { p ->
+            assistant.conversationScript(p.plan, noteLang).map { org.inkstead.app.listen.ListenUtterance(it.text, it.lang, it.speaker.toInt(), it.heading) }
+        }.orEmpty()
+
+    // AUD-24 and AUD-25.
+    override fun prepareAskSelection(chat: AiChat, path: String, text: String, hasPicture: Boolean, question: String, key: String?): AiPlan = ai {
+        val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        NativePlan(assistant.prepareAskSelection(native.chat, path, text, hasPicture, question, key))
+    }
+
+    override fun prepareAskRecording(
+        chat: AiChat,
+        notePath: String,
+        recording: String,
+        lines: List<TranscriptLine>,
+        question: String,
+        key: String?,
+    ): AiPlan = ai {
+        val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        val core = lines.map { FfiTranscriptLine(it.startMs.coerceAtLeast(0).toULong(), it.endMs.coerceAtLeast(0).toULong(), it.text) }
+        NativePlan(assistant.prepareAskRecording(native.chat, notePath, recording, core, question, key))
+    }
+
+    override fun answerTime(plan: AiPlan): Long? = (plan as? NativePlan)?.let { assistant.answerTime(it.plan)?.toLong() }
+
+    override fun saveRecordingQuestions(transcriptPath: String, questions: List<RecordingQuestion>) = ai {
+        assistant.saveRecordingQuestions(
+            transcriptPath,
+            questions.map { FfiRecordingQuestion(it.question, it.answer, it.atMs?.coerceAtLeast(0)?.toULong()) },
+        )
+    }
+
+    override fun recordingQuestions(transcriptPath: String): List<RecordingQuestion> =
+        assistant.recordingQuestions(transcriptPath).map { RecordingQuestion(it.question, it.answer, it.atMs?.toLong()) }
 
     override fun newCancel(): AiCancel = NativeCancel()
 
@@ -447,4 +609,26 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         assistant.loadLocalModels(ramBytes.coerceAtLeast(0).toULong()).let { LocalStatus(it.runtime, it.chat, it.embed, it.error) }
 
     override fun updateIndex() = ai { assistant.updateIndex(FfiCancel()); Unit }
+}
+
+private fun FfiSwitch.app(): AiSwitch = when (this) {
+    FfiSwitch.SUMMARIES -> AiSwitch.Summaries
+    FfiSwitch.ASK -> AiSwitch.Ask
+    FfiSwitch.NOTE_VIEWS -> AiSwitch.NoteViews
+    FfiSwitch.ASK_SELECTION -> AiSwitch.AskSelection
+    FfiSwitch.ASK_RECORDING -> AiSwitch.AskRecording
+    FfiSwitch.LISTEN -> AiSwitch.Listen
+    FfiSwitch.GENERATE_CARDS -> AiSwitch.GenerateCards
+    FfiSwitch.WRITING_TOOLS -> AiSwitch.WritingTools
+}
+
+private fun AiSwitch.ffi(): FfiSwitch = when (this) {
+    AiSwitch.Summaries -> FfiSwitch.SUMMARIES
+    AiSwitch.Ask -> FfiSwitch.ASK
+    AiSwitch.NoteViews -> FfiSwitch.NOTE_VIEWS
+    AiSwitch.AskSelection -> FfiSwitch.ASK_SELECTION
+    AiSwitch.AskRecording -> FfiSwitch.ASK_RECORDING
+    AiSwitch.Listen -> FfiSwitch.LISTEN
+    AiSwitch.GenerateCards -> FfiSwitch.GENERATE_CARDS
+    AiSwitch.WritingTools -> FfiSwitch.WRITING_TOOLS
 }

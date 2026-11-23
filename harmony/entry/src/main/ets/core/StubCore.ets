@@ -4,6 +4,9 @@ import {
   Affine,
   PendingWebPage,
   WebNote,
+  ListenLang,
+  SelectionTools,
+  AssistantNote,
   AuthorSpan,
   HandwritingHeading,
   PagePaper,
@@ -159,7 +162,8 @@ import {
   TaskFilter,
   TaskItem,
   TemplateContext,
-  TemplateResult
+  TemplateResult,
+  VideoTime
 } from 'libinkstead_ohos.so';
 import { StubKnowledge } from '../knowledge/StubKnowledge';
 import {
@@ -946,6 +950,40 @@ class StubPage implements InkPage, CanvasPage {
     const edit = new StubEdit();
     edit.removedObjects.push(o);
     edit.addedObjects.push(o.patched(patch));
+    return this.commitEdit(edit);
+  }
+
+  /** The stub has no video clock: ink is never tied to a video here. */
+  setVideoPlaying(media: string | null, atMs: number): void {
+  }
+
+  videoTimeAt(x: number, y: number, r: number): VideoTime | null {
+    return null;
+  }
+
+  /** The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place. */
+  ungroupSticky(id: string): PageChangeM4 {
+    const o = this.objectById(id);
+    if (o === undefined || o.type !== 'sticky' || o.locked) {
+      return emptyChange();
+    }
+    const edit = new StubEdit();
+    edit.removedObjects.push(o);
+    const text = jStr(o.data, 'md', '');
+    if (text.length > 0) {
+      const box: Json = {};
+      box['id'] = newId('o');
+      box['type'] = 'text';
+      box['layer'] = jStr(o.data, 'layer', this.activeLayer);
+      box['z'] = keyBetween(this.data.topZ(), '');
+      box['x'] = jNum(o.data, 'x', 0) + 8;
+      box['y'] = jNum(o.data, 'y', 0) + 8;
+      box['w'] = jNum(o.data, 'w', 170) - 16;
+      box['h'] = null;
+      box['rot'] = jNum(o.data, 'rot', 0);
+      box['md'] = text;
+      edit.addedObjects.push(new StubObject(box));
+    }
     return this.commitEdit(edit);
   }
 
@@ -4653,6 +4691,21 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     throw new Error('Recording not found.');
   }
 
+  // AUD-26: "Save as recording" keeps the spoken version like an imported file.
+  importSpokenRecording(notebookId: string, path: string, title: string): RecordingInfo {
+    return this.importRecording(notebookId, path, title);
+  }
+
+  private listenLangs: ListenLang[] = [];
+
+  listenSettings(): ListenLang[] {
+    return this.listenLangs.slice();
+  }
+
+  setListenSettings(langs: ListenLang[]): void {
+    this.listenLangs = langs.slice();
+  }
+
   importRecording(notebookId: string, path: string, title: string): RecordingInfo {
     throw new Error('This build of the core cannot import audio.');
   }
@@ -5285,6 +5338,57 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   setWebPictures(on: boolean): void {
+  }
+
+  // UI-28: the stub offers every tool for text, and Replace where the text is the person's own.
+  selectionTools(path: string, text: string, kind: string): SelectionTools {
+    const clean = text.trim().split(/\s+/).join(' ');
+    const has = clean.length > 0;
+    const tools: SelectionTools = {
+      lookUp: has && clean.split(' ').length <= 4,
+      translate: has,
+      replace: has && (kind === 'markdown' || kind === 'text-box' || kind === 'sticky-note'),
+      searchWeb: has,
+      confirmWeb: has && path.toLowerCase().endsWith('.md.age'),
+      text: clean
+    };
+    return tools;
+  }
+
+  // ORG-20: the system assistant's actions on the stub library.
+
+  assistantShowsNotes(): boolean {
+    return true;
+  }
+
+  setAssistantShowsNotes(on: boolean): void {
+  }
+
+  assistantFindNotes(query: string, limit: number): AssistantNote[] {
+    return this.search(query, limit).map((h: SearchHit) => {
+      const n: AssistantNote = { path: h.path, title: h.title, firstLine: h.snippet };
+      return n;
+    });
+  }
+
+  assistantOpenNote(path: string): AssistantNote {
+    const item = this.item(path);
+    const n: AssistantNote = { path: item.path, title: item.name, firstLine: '' };
+    return n;
+  }
+
+  assistantNewNote(text: string): LibraryItem {
+    return this.quickCapture('note', 'assistant');
+  }
+
+  assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void {
+    if (appLocked && !capturesWhileLocked) {
+      throw new Error('locked');
+    }
+  }
+
+  assistantAddTask(text: string, due: string | null): string {
+    return this.quickCapture('note', 'assistant').path;
   }
 
   aiAssistant(): AiAssistant {

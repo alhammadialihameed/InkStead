@@ -873,4 +873,34 @@ enum CoreSync {
         InksteadCore.newDeviceId()
     }
 }
+
+// MARK: - ORG-20
+
+extension CoreLibraryBackend: AssistantBackend {
+    var assistantShowsNotes: Bool { library.assistantShowsNotes() }
+
+    func assistantFindNotes(_ query: String, limit: Int) throws -> [AssistantNoteInfo] {
+        try library.assistantFindNotes(query: query, limit: UInt32(max(0, limit))).map {
+            AssistantNoteInfo(path: $0.path, title: $0.title, firstLine: $0.firstLine)
+        }
+    }
+
+    func assistantOpenNote(_ path: String) throws -> AssistantNoteInfo {
+        let n = try library.assistantOpenNote(path: path)
+        return AssistantNoteInfo(path: n.path, title: n.title, firstLine: n.firstLine)
+    }
+
+    func assistantNewNote(text: String) throws -> String {
+        try library.assistantNewNote(text: text).path
+    }
+
+    func assistantAddToNote(_ path: String, text: String, appLocked: Bool, capturesWhileLocked: Bool) throws {
+        try library.assistantAddToNote(
+            path: path, text: text, appLocked: appLocked, capturesWhileLocked: capturesWhileLocked)
+    }
+
+    func assistantAddTask(_ text: String, due: String?) throws {
+        _ = try library.assistantAddTask(text: text, due: due)
+    }
+}
 #endif

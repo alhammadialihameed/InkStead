@@ -5,4 +5,12 @@
     <string name="m12_rotate_right">تدوير لليمين</string>
     <string name="m12_page_turned">تم تدوير الصفحة %1$d</string>
     <string name="m12_pages_turned">تم تدوير %1$d صفحات</string>
+    <string name="m12_insert_sticky">ملاحظة لاصقة</string>
+    <string name="m12_sticky_open_a11y">ملاحظة لاصقة: %1$s، مفتوحة</string>
+    <string name="m12_sticky_folded_a11y">ملاحظة لاصقة: %1$s، مطوية</string>
+    <string name="m12_sticky_empty">فارغة</string>
+    <string name="m12_insert_video">فيديو</string>
+    <string name="m12_video_a11y">فيديو، %1$s</string>
+    <string name="m12_video_a11y_title">فيديو، %1$s، %2$s</string>
+    <string name="m12_video_too_big">هذا الفيديو أكبر من 500 ميغابايت. أضف رابطًا إليه بدلًا من ذلك.</string>
 </resources>

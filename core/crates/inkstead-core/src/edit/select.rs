@@ -62,14 +62,17 @@ impl SelectKinds {
 
     fn object(&self, k: ObjectKind) -> bool {
         match k {
-            ObjectKind::Image | ObjectKind::Graph | ObjectKind::Unknown => self.images,
+            ObjectKind::Image | ObjectKind::Graph | ObjectKind::Video | ObjectKind::Unknown => {
+                self.images
+            }
             ObjectKind::Sticker => self.stickers,
             ObjectKind::Text
             | ObjectKind::Table
             | ObjectKind::Checkbox
             | ObjectKind::Math
             | ObjectKind::Link
-            | ObjectKind::LinkCard => self.text,
+            | ObjectKind::LinkCard
+            | ObjectKind::Sticky => self.text,
             ObjectKind::Connector | ObjectKind::Frame => self.shapes,
             ObjectKind::Fill => self.highlights,
         }
@@ -363,7 +366,7 @@ impl PageEditor {
         let objects = self.selected_objects(sel);
         let tables: HashSet<String> = objects
             .iter()
-            .filter(|o| ObjectKind::of(o) == ObjectKind::Table)
+            .filter(|o| matches!(ObjectKind::of(o), ObjectKind::Table | ObjectKind::Sticky))
             .filter_map(|o| obj::id_of(o).map(str::to_owned))
             .collect();
         for s in self.anchored_to(&tables) {

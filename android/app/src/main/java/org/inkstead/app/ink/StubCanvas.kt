@@ -189,8 +189,14 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
                 added += newStroke(style, mirrored, shape = shape, group = group, mirrorOf = first.view.id, pattern = first.view.pattern)
             }
         }
+        // Ink written while a video plays is tied to its time (PAG-27), as the core does.
+        videoClock?.let { (media, at) -> added.forEach { videoTimes[it.view.id] = media to at } }
         CommitResult(page.apply(StubPage.Step(removed = emptyList(), added = added)), kind, length)
     }
+
+    /** The video playing on the page and where it is (PAG-27), and the ink tied to a video time. */
+    private var videoClock: Pair<String, Long>? = null
+    private val videoTimes = HashMap<String, Pair<String, Long>>()
 
     private fun newStroke(
         style: PenStyle,
@@ -311,6 +317,35 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         val new = withPath(StubCanvasObjects.patched(old, patch))
         val moved = connectorsFor(listOf(new))
         page.apply(StubPage.Step(emptyList(), emptyList(), removedObjects = listOf(old) + moved.first, addedObjects = listOf(new) + moved.second))
+    }
+
+    override fun setVideoPlaying(media: String?, atMs: Long) = synchronized(page) {
+        videoClock = media?.let { it to atMs }
+    }
+
+    override fun videoTimeAt(x: Float, y: Float, r: Float): Pair<String, Long>? = synchronized(page) {
+        val id = hit(x, y, r).strokes.firstOrNull() ?: return null
+        videoTimes[id]?.takeIf { (media, _) -> page.objects.containsKey(media) }
+    }
+
+    /** The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place. */
+    override fun ungroupSticky(id: String): PageChange = synchronized(page) {
+        val note = page.objects[id] ?: throw NoSuchElementException("No object $id")
+        val m = Json.obj(note.json)
+        require(m["type"] == "sticky") { "Not a sticky note" }
+        val text = (m["md"] as? String).orEmpty()
+        val added = if (text.isEmpty()) emptyList() else listOf(
+            withPath(
+                StubCanvasObjects.fromMap(
+                    linkedMapOf(
+                        "id" to StubCore.newId("o"), "type" to "text", "layer" to note.layer, "z" to page.nextZ(),
+                        "x" to note.x + StickyNote.PADDING, "y" to note.y + StickyNote.PADDING, "w" to note.w - 2 * StickyNote.PADDING,
+                        "h" to null, "rot" to note.rot, "md" to text,
+                    ),
+                ),
+            ),
+        )
+        page.apply(StubPage.Step(emptyList(), emptyList(), removedObjects = listOf(note), addedObjects = added))
     }
 
     override fun toggleCheckbox(id: String): PageChange = synchronized(page) {

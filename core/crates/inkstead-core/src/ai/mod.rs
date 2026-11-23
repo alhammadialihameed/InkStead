@@ -19,6 +19,8 @@
 //! - [`chunk`]: token estimates and passages.
 //! - [`summary`] and [`ask`]: prompts, chunking, retrieval and the checks
 //!   on source numbers.
+//! - [`switches`]: the AI features switch and one switch per feature
+//!   (AUD-22), off by default; recognition is not part of it.
 //! - [`plan`]: what a request will send, the consent that sending needs,
 //!   and running it. Nothing reaches an external engine without a plan the
 //!   user approved.
@@ -35,12 +37,16 @@
 
 pub mod adapter;
 pub mod ask;
+pub mod cards;
 pub mod chunk;
 pub mod config;
 pub mod consent;
+pub mod double;
 pub mod exclude;
 pub mod http;
 pub mod index;
+pub mod listen;
+pub mod live;
 #[cfg(feature = "llama")]
 pub mod llama;
 pub mod local;
@@ -49,15 +55,28 @@ pub mod model;
 pub mod plan;
 pub mod sources;
 pub mod summary;
+pub mod switches;
+pub mod views;
 
+#[cfg(test)]
+mod card_tests;
+#[cfg(test)]
+mod listen_tests;
+#[cfg(test)]
+mod live_tests;
 #[cfg(test)]
 mod local_tests;
 #[cfg(test)]
+mod switch_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod view_tests;
 
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 pub use adapter::AdapterSpec;
+pub use cards::{CardDraft, CardDrafts, CardTypes, CardsSettings};
 pub use config::{AiSettings, ConsentMode, EngineConfig, EngineKind, Feature};
 pub use local::{LocalKind, LocalModel, LocalStatus, local_runtime};
 pub use model::{
@@ -65,6 +84,8 @@ pub use model::{
 };
 pub use plan::{Decision, Outcome, Plan, PlanItem};
 pub use sources::{Anchor, Segment, SourceKind, TextSource};
+pub use switches::{AiState, AiSwitch};
+pub use views::{SavedView, ViewKind, ViewSpec, ViewsSettings};
 
 use crate::library::Library;
 
@@ -93,6 +114,10 @@ pub struct Assistant {
     pub(crate) sources: RwLock<Vec<Arc<dyn TextSource>>>,
     pub(crate) index: Mutex<Option<index::ChunkIndex>>,
     pub(crate) loaded_local: Mutex<local::LoadedLocal>,
+    /// The managed setting that turns AI features off (AUD-22).
+    pub(crate) managed_off: RwLock<bool>,
+    /// Requests running on this device, stopped when AI is turned off.
+    pub(crate) running: Mutex<switches::Running>,
 }
 
 impl Assistant {
@@ -107,6 +132,8 @@ impl Assistant {
             sources: RwLock::new(sources::standard_sources()),
             index: Mutex::new(None),
             loaded_local: Mutex::default(),
+            managed_off: RwLock::new(false),
+            running: Mutex::default(),
         }
     }
 
@@ -155,6 +182,17 @@ impl Assistant {
             .write()
             .unwrap_or_else(|e| e.into_inner())
             .push(source);
+    }
+
+    /// The test double for CI ([`double::TestModel`]) as the local model,
+    /// and "Local model" as the shared engine. Never sends anything.
+    pub fn use_test_model(&self) -> Result<(), AiError> {
+        self.set_local_model(Some(Arc::new(double::TestModel)));
+        let config = EngineConfig {
+            engine: EngineKind::Local,
+            ..EngineConfig::default()
+        };
+        self.set_engine_config(None, Some(&config))
     }
 
     /// Whether a local model is there (for the "Local model" default).

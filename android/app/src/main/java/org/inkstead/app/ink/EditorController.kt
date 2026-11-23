@@ -269,6 +269,8 @@ class EditorController(
     var onPageTurned: (String) -> Unit = {}
 
     init {
+        // Text in a font the library keeps shows in that font (UI-27).
+        CatalogFonts.keep(runCatching { library.keptFonts() }.getOrDefault(emptyList()))
         val presets = runCatching { library.penPresets() }.getOrDefault(PenDefaults.presets)
         state = EditorState(
             notebookTitle = notebook.title,

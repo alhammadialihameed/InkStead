@@ -194,7 +194,10 @@ object CanvasPainter {
         "caveat", "handwriting" -> handwritingTypeface ?: Typeface.create("casual", Typeface.NORMAL)
         "naskh" -> naskhTypeface
         "sans-arabic", "noto-sans-arabic" -> Typeface.SANS_SERIF
-        else -> Typeface.DEFAULT
+        // A font the library keeps from the catalog (UI-27), by its family id.
+        null -> Typeface.DEFAULT
+        else -> org.inkstead.app.ink.CatalogFonts.typeface(font) { path -> Typeface.Builder(java.io.File(path)).build() }
+            ?: Typeface.DEFAULT
     }
 
     /** Text layouts per object version, so typing does not re-layout the whole page. */
@@ -473,7 +476,12 @@ object CanvasPainter {
             ObjectKind.Frame -> drawFrame(canvas, o, m, scale)
             ObjectKind.Connector -> drawConnector(canvas, o, m)
             // Formulas and graphs (M5) come from the canvas API as unknown kinds.
-            ObjectKind.Unknown -> if (!MathPainter.draw(canvas, o, m, scale)) drawUnknown(canvas, o, scale)
+            // Sticky notes (M12, PAG-26) too.
+            ObjectKind.Unknown -> if (!MathPainter.draw(canvas, o, m, scale) && !StickyPainter.draw(canvas, o, scale, null) &&
+                !VideoPainter.draw(canvas, o, c.images)
+            ) {
+                drawUnknown(canvas, o, scale)
+            }
         }
         if (o.locked) drawLockBadge(canvas, o, scale, density)
         if (rotated) canvas.restore()

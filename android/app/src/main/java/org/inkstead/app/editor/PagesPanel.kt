@@ -239,7 +239,7 @@ fun PageStrip(state: EditorState, actions: PageActions, modifier: Modifier = Mod
                         assetFile = actions.assetFile,
                         modifier = Modifier
                             .width(84.dp)
-                            .aspectRatio(page.width / page.height)
+                            .aspectRatio(page.turn.width / page.turn.height)
                             .shadow(2.dp, RoundedCornerShape(4.dp))
                             .clip(RoundedCornerShape(4.dp))
                             .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(4.dp)),
@@ -394,7 +394,7 @@ private fun PageList(state: EditorState, actions: PageActions, pages: List<PageS
                         assetFile = actions.assetFile,
                         modifier = Modifier
                             .width(44.dp)
-                            .aspectRatio(page.width / page.height)
+                            .aspectRatio(page.turn.width / page.turn.height)
                             .clip(RoundedCornerShape(3.dp))
                             .border(if (current) 2.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(3.dp)),
                     )
@@ -445,7 +445,7 @@ private fun PageTile(index: Int, page: PageSummary, state: EditorState, actions:
                         assetFile = actions.assetFile,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(page.width / page.height)
+                    .aspectRatio(page.turn.width / page.turn.height)
                     .clip(RoundedCornerShape(4.dp))
                     .border(if (current) 2.5.dp else 1.dp, if (current) ink.accent else ink.outline, RoundedCornerShape(4.dp))
                     .combinedClickable(onClick = { actions.onOpen(index) }, onLongClick = { menu = true })

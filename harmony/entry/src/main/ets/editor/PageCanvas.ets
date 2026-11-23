@@ -54,6 +54,9 @@ import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/P
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
+import { StickyNote, stickyShownRect } from '../canvas/StickyNote';
+import { PageVideo } from '../canvas/PageVideo';
+import { CatalogFonts } from '../canvas/CatalogFonts';
 import { IconPaths } from '../design/IconPaths';
 import {
   easternDigits,
@@ -264,6 +267,10 @@ export struct PageCanvas {
   /** The lasso's shape, mirrored from the settings for the selection bar. */
   @State private lassoRect: boolean = false;
   @State private pasteAt: number[] = [];
+  /** The video playing in place (PAG-27), the ms it starts from (-1: the start) and its player. */
+  @State private playingVideo: string = '';
+  @State private videoFromMs: number = -1;
+  private videoController: VideoController = new VideoController();
   /** Where a long press on an empty spot opened its menu (page pt); empty when closed. */
   @State private menuAt: number[] = [];
   private longPressTimer: number = -1;
@@ -403,6 +410,11 @@ export struct PageCanvas {
     this.lassoRect = this.settings.lassoRect;
     this.unknownLabel = this.text($r('app.string.canvas_unknown_object'));
     const c = this.controller;
+    // Text in a font the library keeps shows in that font (UI-27).
+    const lib = c?.libraryHandle;
+    if (lib !== undefined && lib.keptFonts !== undefined) {
+      CatalogFonts.register(this.getUIContext(), lib.keptFonts());
+    }
     if (c !== undefined) {
       const input = new CanvasInput(c, this.settings);
       input.onToast = (key: CanvasToast, arg: string) => this.showToast(key, arg);
@@ -410,6 +422,7 @@ export struct PageCanvas {
       input.onOpenObject = (o: CanvasObject, cell: string) =>
         this.onOpenObject(o, this.viewRectOf(objectRect(o)), cell);
       input.onFollowLink = (target: string) => this.onFollowLink(target);
+      input.onVideo = (o: CanvasObject, fromMs: number) => this.toggleVideo(o, fromMs);
       input.onRedrawDry = () => this.redrawDry();
       input.onEmptyTap = (x: number, y: number) => {
         this.pasteAt = canvasClipboard().length > 0 ? [x, y] : [];
@@ -576,6 +589,9 @@ export struct PageCanvas {
       }
       if (this.menuAt.length === 2) {
         this.longPressMenu()
+      }
+      if (this.playingVideo.length > 0) {
+        this.videoPlayer()
       }
       if (this.flowLabel.length > 0) {
         Text(this.flowLabel)
@@ -966,6 +982,26 @@ export struct PageCanvas {
     const context = getContext(this);
     const found: PageObjectElement[] = [];
     for (const o of c.canvas.objects) {
+      const video = PageVideo.of(o);
+      if (video !== undefined) {
+        // "Video, 12:14" (PAG-27).
+        const v = this.viewRectOf(objectRect(o));
+        const length = PageVideo.label(video.duration);
+        found.push({ id: o.id, label: context.resourceManager.getStringSync($r('app.string.m12_video_a11y').id,
+          video.title.length > 0 ? `${length}, ${video.title}` : length), x: v.x, y: v.y, width: v.width, height: v.height });
+        continue;
+      }
+      const note = StickyNote.of(o);
+      if (note !== undefined) {
+        // "Sticky note: <first line>, folded" (PAG-26).
+        const rm = context.resourceManager;
+        const line = note.firstLine().length > 0 ? note.firstLine() : rm.getStringSync($r('app.string.m12_sticky_empty').id);
+        const shown = stickyShownRect(o, note);
+        const v = this.viewRectOf({ x: shown[0], y: shown[1], width: shown[2], height: shown[3] });
+        found.push({ id: o.id, label: rm.getStringSync(note.folded ? $r('app.string.m12_sticky_folded_a11y').id :
+          $r('app.string.m12_sticky_open_a11y').id, line), x: v.x, y: v.y, width: v.width, height: v.height });
+        continue;
+      }
       const fields = parseJson(o.json);
       const item = pageObjectText(o.kind, jStr(fields, 'md', ''), jStr(fields, 'alt', ''));
       if (item === undefined) {
@@ -1302,6 +1338,63 @@ export struct PageCanvas {
       session.addObject(newTextWith(p.x, p.y, DROP_TEXT_W, content.text));
     }
     event.setResult(DragResult.DRAG_SUCCESSFUL);
+  }
+
+  /** A tap on a video frame plays it in place or stops it; `fromMs` >= 0 plays it from there (PAG-27). */
+  private toggleVideo(o: CanvasObject, fromMs: number): void {
+    if (this.playingVideo === o.id && fromMs < 0) {
+      this.stopVideo();
+      return;
+    }
+    this.videoFromMs = fromMs;
+    if (this.playingVideo === o.id) {
+      this.videoController.setCurrentTime(fromMs / 1000, SeekMode.Accurate);
+      this.videoController.start();
+      return;
+    }
+    this.playingVideo = o.id;
+  }
+
+  private stopVideo(): void {
+    this.playingVideo = '';
+    this.videoFromMs = -1;
+    this.controller?.canvas.setVideoPlaying(null, 0);
+  }
+
+  /** The video playing in place over its frame: the system's controls; never starts by itself (UI-23). */
+  @Builder
+  videoPlayer() {
+    if (this.controller !== undefined) {
+      this.videoPlayerFor(this.controller.canvas.objects.find((o: CanvasObject) => o.id === this.playingVideo))
+    }
+  }
+
+  @Builder
+  videoPlayerFor(o: CanvasObject | undefined) {
+    if (o !== undefined) {
+      Video({
+        src: 'file://' + (this.controller?.canvas.assetPath(PageVideo.of(o)?.src ?? '') ?? ''),
+        controller: this.videoController
+      })
+        .autoPlay(true)
+        .controls(true)
+        .objectFit(ImageFit.Contain)
+        .position({ x: this.viewRectOf(objectRect(o)).x, y: this.viewRectOf(objectRect(o)).y })
+        .width(this.viewRectOf(objectRect(o)).width)
+        .height(this.viewRectOf(objectRect(o)).height)
+        .id('videoPlayer')
+        .onPrepared(() => {
+          if (this.videoFromMs >= 0) {
+            this.videoController.setCurrentTime(this.videoFromMs / 1000, SeekMode.Accurate);
+          }
+        })
+        .onUpdate((e: PlaybackInfo) => {
+          // Where the video is: ink written meanwhile is tied to that time.
+          this.controller?.canvas.setVideoPlaying(this.playingVideo, e.time * 1000);
+        })
+        .onPause(() => this.controller?.canvas.setVideoPlaying(null, 0))
+        .onFinish(() => this.controller?.canvas.setVideoPlaying(null, 0))
+    }
   }
 
   /** A view point on the page, back through the page's turn (PAG-28). */

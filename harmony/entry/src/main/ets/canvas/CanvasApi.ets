@@ -3,6 +3,7 @@
 import {
   Affine,
   Anchor,
+  VideoTime,
   ArtPath,
   ArtText,
   CanvasObject,
@@ -109,6 +110,12 @@ export interface CanvasPage {
   tableMarkdown(id: string): string;
   tableTsv(id: string): string;
   toggleCheckbox(id: string): PageChangeM4;
+  /** Ungroup on a sticky note (PAG-26): its text and pictures loose objects, its ink loose ink. */
+  ungroupSticky(id: string): PageChangeM4;
+  /** A video on the page plays from atMs, or none plays (null): ink written meanwhile is tied to it (PAG-27). */
+  setVideoPlaying(media: string | null, atMs: number): void;
+  /** The video time of the ink at a page point (PAG-27). */
+  videoTimeAt(x: number, y: number, r: number): VideoTime | null | undefined;
   anchors(id: string): Anchor[];
   connect(from: ConnectorEnd, to: ConnectorEnd, route: string, heads: string): CanvasObject;
   mermaid(sel: Selection): string;

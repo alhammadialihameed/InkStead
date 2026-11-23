@@ -445,7 +445,7 @@ pub fn file_sha256(path: &Path) -> Result<String> {
     Ok(crate::util::hex(&h.finalize()))
 }
 
-fn http() -> reqwest::Client {
+pub(crate) fn http() -> reqwest::Client {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .user_agent(concat!("inkstead-core/", env!("CARGO_PKG_VERSION")))
@@ -455,7 +455,7 @@ fn http() -> reqwest::Client {
 
 /// Downloads `url` into `part`, going on from its length with an HTTP
 /// Range request. `progress` gets the bytes so far.
-async fn fetch(
+pub(crate) async fn fetch(
     url: &str,
     part: &Path,
     stop: &AtomicBool,

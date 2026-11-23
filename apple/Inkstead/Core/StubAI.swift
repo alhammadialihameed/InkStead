@@ -80,6 +80,56 @@ final class StubAIService: AIService {
         return try body()
     }
 
+    // MARK: AUD-22 switches, as the core keeps them
+
+    private var enabledSetting: Bool?
+    private var switches: [AISwitch: Bool] = [:]
+    private var managedOff = false
+    private var cardClosed = false
+
+    var aiState: AIState {
+        let state: AIState = locked {
+            // A library that chose an engine before AUD-22 keeps AI on.
+            let legacy = (engines[""].map { $0.engine != .off }) ?? false
+            let enabled = !managedOff && (enabledSetting ?? legacy)
+            var features: [AISwitch: Bool] = [:]
+            for f in AISwitch.allCases { features[f] = switches[f] ?? true }
+            let engine = engines[""]?.engine ?? .off
+            let ready = engine.isExternal ? externalAllowed : false
+            return AIState(
+                enabled: enabled, managedOff: managedOff, features: features,
+                waitingForModel: enabled && !ready, showCard: !enabled && !managedOff && !cardClosed)
+        }
+        AIWritingTools.update(state)
+        return state
+    }
+
+    func setAIEnabled(_ on: Bool) throws {
+        try locked {
+            if on && managedOff { throw AIFailure.blocked("AI features are turned off on this device") }
+            enabledSetting = on
+        }
+        _ = aiState
+    }
+
+    func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
+        locked { switches[feature] = on }
+        _ = aiState
+    }
+
+    func setManagedOff(_ off: Bool) {
+        locked { managedOff = off }
+        _ = aiState
+    }
+
+    func closeAICard() throws {
+        locked { cardClosed = true }
+    }
+
+    var downloadedModelsBytes: UInt64 { 0 }
+
+    func removeDownloadedModels() throws -> UInt32 { 0 }
+
     var settings: AISettingsValues { locked { values } }
 
     func setSettings(_ settings: AISettingsValues) throws {
@@ -125,6 +175,9 @@ final class StubAIService: AIService {
     }
 
     private func engine(for feature: AIFeature, key: String?) throws -> AIEngineInfo {
+        if let gate = feature.aiSwitch, !aiState.shows(gate) {
+            throw AIFailure.notAvailable("AI features are off")
+        }
         let config = engineConfig(feature)
         switch config.engine {
         case .off: throw AIFailure.notAvailable("AI features are off")
@@ -327,4 +380,97 @@ final class StubAIService: AIService {
 
 extension StubLibraryBackend: AILibraryBackend {
     var ai: AIService { StubAIService.shared }
+}
+
+// MARK: - AUD-23 note views: the stub lists the built-in views and makes
+// none; the core's tests cover making and saving them.
+
+extension StubAIService {
+    static let builtInViews: [(String, String)] = [
+        ("overview", "Overview"), ("key-points", "Key points"), ("action-items", "Action items"),
+        ("cornell", "Cornell sheet"), ("outline", "Outline"), ("timeline", "Timeline"), ("glossary", "Glossary"),
+        ("questions", "Questions to review"), ("mind-map", "Mind map"), ("compare", "Compare"),
+        ("pros-cons", "Pros and cons"), ("study-guide", "Study guide"),
+    ]
+
+    func viewSpecs() -> [AIViewSpec] {
+        Self.builtInViews.map { AIViewSpec(view: $0.0, name: $0.1) }
+    }
+
+    func saveCustomView(name: String, instruction: String) throws -> AIViewSpec {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func removeCustomView(_ name: String) throws {}
+
+    func prepareView(path: String, spec: AIViewSpec) throws -> AIPlanBackend {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func saveView(_ plan: AIPlanBackend) throws -> String {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func viewsOf(_ path: String) throws -> [AISavedView] { [] }
+
+    var viewsSettings: AIViewsSettings { AIViewsSettings() }
+
+    func setViewsSettings(_ settings: AIViewsSettings) throws {}
+}
+
+// MARK: - LRN-16: the stub makes no cards; the core's tests cover them.
+
+extension StubAIService {
+    func prepareCards(path: String, key: String?) throws -> AIPlanBackend {
+        throw AIFailure.notAvailable("This build of the core makes no cards.")
+    }
+
+    func cardDrafts(_ plan: AIPlanBackend, deckFile: String?) throws -> AICardDrafts { AICardDrafts() }
+
+    func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 { 0 }
+
+    var cardsSettings: AICardsSettings { AICardsSettings() }
+
+    func setCardsSettings(_ settings: AICardsSettings) throws {}
+}
+
+// MARK: - AUD-24 and AUD-25: the stub answers a selection like a note.
+
+extension StubAIService {
+    func prepareAskSelection(
+        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+    ) throws -> AIPlanBackend {
+        try prepareSummary(path: path, selection: text, format: nil, key: key)
+    }
+
+    func prepareAskRecording(
+        chat: AIChatBackend, notePath: String, recording: String, lines: [AITranscriptLine], question: String,
+        key: String?
+    ) throws -> AIPlanBackend {
+        try prepareSummary(path: notePath, selection: lines.map(\.text).joined(separator: " "), format: nil, key: key)
+    }
+
+    func answerTime(_ plan: AIPlanBackend) -> UInt64? { nil }
+
+    func saveRecordingQuestions(transcriptPath: String, _ questions: [AIRecordingQuestion]) throws {}
+
+    func recordingQuestions(transcriptPath: String) -> [AIRecordingQuestion] { [] }
+}
+
+// MARK: - AUD-26: the stub reads the note's paragraphs as they are.
+
+extension StubAIService {
+    func listenScript(_ path: String) throws -> [ListenUtterance] {
+        let text = (try? library.openNote(path).text()) ?? ""
+        return text.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("---") }
+            .map { ListenUtterance(text: $0.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), lang: "") }
+    }
+
+    func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
+        throw AIFailure.notAvailable("This build of the core writes no conversations.")
+    }
+
+    func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] { [] }
 }

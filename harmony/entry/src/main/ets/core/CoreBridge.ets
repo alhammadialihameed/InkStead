@@ -280,6 +280,11 @@ function prepare(lib: InkLibrary, indexDir: string): void {
   }
 }
 
+/** The library the app has open, or undefined before the app opened one (ORG-20 actions). */
+export function openedLibrary(): InkLibrary | undefined {
+  return library;
+}
+
 /**
  * The library for this app, opened once. The native core keeps it in `dirs.library` (created
  * when missing), its search index in `dirs.index` (app-private, never inside the library) and,

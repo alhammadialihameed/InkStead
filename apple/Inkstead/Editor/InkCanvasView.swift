@@ -106,9 +106,16 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasCommitFill(_ fill: FillStrokeBackend, style: InkStyle) -> InkPageChange?
     /// A tap on a live math answer, "?" or "Loop" (`rect` in page points).
     func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect)
+    /// A double tap at a page point: true when it was taken (typing in a sticky note, PAG-26)
+    /// instead of zooming.
+    func canvasDoubleTap(at point: CGPoint) -> Bool
+    /// Whether the ink at a page point was written while a video played (PAG-27).
+    func canvasHasVideoTime(at point: CGPoint) -> Bool
 }
 
 extension InkCanvasDelegate {
+    func canvasDoubleTap(at point: CGPoint) -> Bool { false }
+    func canvasHasVideoTime(at point: CGPoint) -> Bool { false }
     var canvasFlowPages: [InkPageInfo] { [] }
     var canvasFlowDirection: FlowDirection { .vertical }
     var canvasFlowRightToLeft: Bool { false }
@@ -781,6 +788,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     @objc private func doubleTapped(_ tap: TimedTapGestureRecognizer) {
+        if tap.numberOfTouchesRequired == 1,
+           delegate?.canvasDoubleTap(at: pageView.pagePoint(fromView: tap.location(in: pageView))) == true {
+            return
+        }
         switch pageView.tapAction(of: tap) {
         case .switchZoom:
             switchZoom(around: tap.location(in: flowView))
@@ -1630,6 +1641,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             summaryElement.accessibilityCustomActions = pageActions()
             let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
             let items = objects.values.filter { !hiddenIDs.contains($0.id) }.compactMap { object -> (CGRect, PageObjectDescription)? in
+                if let video = PageVideo(object) {
+                    // "Video, 12:14, <title>" (PAG-27).
+                    return (object.rect.offsetBy(dx: -origin.x, dy: -origin.y), PageObjectDescription(label: video.accessibilityLabel, isImage: true))
+                }
+                if let note = StickyNote(object) {
+                    // "Sticky note: <first line>, folded" (PAG-26).
+                    return (StickyNote.shownRect(object, folded: note.folded).offsetBy(dx: -origin.x, dy: -origin.y),
+                            PageObjectDescription(label: note.accessibilityLabel, isImage: false))
+                }
                 let text = object.kind == .text ? TextBoxLayout.attributed(object, spans: renderContext.markdownSpans).string : nil
                 guard let description = PageObjectDescription(kind: object.kind, text: text, alt: object.string("alt")) else { return nil }
                 return (itemBounds(of: object).offsetBy(dx: -origin.x, dy: -origin.y), description)
@@ -2152,7 +2172,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if art?.hotspots.contains(where: { $0.rect.contains(point) }) == true { return true }
         if events.contains(where: { $0.rect.contains(point) }) { return true }
         let hit = objectHit(at: point)
+        // Ink written while a video played: a finger tap on it plays the video from there (#401), also
+        // while the finger draws.
         return !hit.objects.isEmpty || hit.strokes.contains { strokes[$0]?.style.tool == .tape }
+            || delegate?.canvasHasVideoTime(at: point) == true
     }
 
     /// Reports a touch to the touch model and answers what it is; nil for

@@ -337,9 +337,17 @@ impl From<core::objects::ObjectKind> for ObjectKind {
             // M5 formulas and graphs and M10 fills reach the apps as
             // `unknown` with their `type` in the JSON (a fill also has its
             // outline in `path`), so older app code keeps compiling.
-            K::Math | K::Graph | K::Fill | K::Unknown => ObjectKind::Unknown,
+            // M12 sticky notes (PAG-26) too.
+            K::Math | K::Graph | K::Fill | K::Sticky | K::Video | K::Unknown => ObjectKind::Unknown,
         }
     }
+}
+
+/// Where ink written while a video played was in the video (PAG-27).
+#[napi(object)]
+pub struct VideoTime {
+    pub media: String,
+    pub at_ms: f64,
 }
 
 /// An object on a page: text box, table, image, sticker, link, frame,
@@ -756,6 +764,30 @@ impl InkPage {
     /// Ticks or clears a checkbox. One undo step.
     pub fn toggle_checkbox(&self, id: String) -> Result<PageChange> {
         Ok(self.editor().toggle_checkbox(&id).js()?.into())
+    }
+
+    #[napi]
+    /// Ungroup on a sticky note (PAG-26): its text and pictures become
+    /// loose objects, its ink loose ink, in place. One undo step.
+    pub fn ungroup_sticky(&self, id: String) -> Result<PageChange> {
+        Ok(self.editor().ungroup_sticky(&id).js()?.into())
+    }
+
+    #[napi]
+    /// A video on this page plays from `at_ms` (PAG-27): ink written from
+    /// now on is tied to its time. Null when it paused or stopped.
+    pub fn set_video_playing(&self, media: Option<String>, at_ms: f64) {
+        self.editor()
+            .set_video_playing(media.as_deref(), at_ms.max(0.0) as u64);
+    }
+
+    #[napi]
+    /// The video time of the ink at a tap (pt), within `r`.
+    pub fn video_time_at(&self, x: f64, y: f64, r: f64) -> Option<VideoTime> {
+        self.editor().video_time_at(x, y, r).map(|t| VideoTime {
+            media: t.media,
+            at_ms: t.at as f64,
+        })
     }
 
     #[napi]

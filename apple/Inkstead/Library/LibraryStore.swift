@@ -275,6 +275,8 @@ final class LibraryStore {
                 )
             }
             guard let backend else { return }
+            // ORG-20: the actions for Siri and Shortcuts use this library.
+            AssistantLibrary.current = backend as? AssistantBackend
             try? backend.purgeTrash(retentionDays: 30)
             #if DEBUG
             // The UI test of the background handwriting queue (flow 5).

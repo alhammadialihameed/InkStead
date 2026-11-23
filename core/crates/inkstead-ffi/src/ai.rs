@@ -497,6 +497,8 @@ pub enum AiNotice {
     Excluded { count: u32 },
     /// Summarized in this many parts.
     InParts { parts: u32 },
+    /// The engine reads text only, not the picture of the selection.
+    TextOnly,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -929,6 +931,7 @@ impl AiPlan {
                 plan::Notice::KeywordsOnly => AiNotice::KeywordsOnly,
                 plan::Notice::Excluded(count) => AiNotice::Excluded { count: *count },
                 plan::Notice::InParts(parts) => AiNotice::InParts { parts: *parts },
+                plan::Notice::TextOnly => AiNotice::TextOnly,
             })
             .collect()
     }
@@ -1449,5 +1452,682 @@ mod tests {
         let cancel = AiCancel::new();
         cancel.cancel();
         assert!(cancel.is_cancelled());
+    }
+}
+
+// AUD-22: the AI features switch and one switch per feature, all in the
+// synced settings. Off by default; recognition is not behind it.
+
+/// A feature behind the AI switch, in the order Settings lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiSwitch {
+    Summaries,
+    Ask,
+    NoteViews,
+    AskSelection,
+    AskRecording,
+    /// "Listen as a conversation"; reading aloud works with AI off.
+    Listen,
+    GenerateCards,
+    /// iPad and iPhone only.
+    WritingTools,
+}
+
+impl From<AiSwitch> for ai::AiSwitch {
+    fn from(s: AiSwitch) -> Self {
+        match s {
+            AiSwitch::Summaries => ai::AiSwitch::Summaries,
+            AiSwitch::Ask => ai::AiSwitch::Ask,
+            AiSwitch::NoteViews => ai::AiSwitch::NoteViews,
+            AiSwitch::AskSelection => ai::AiSwitch::AskSelection,
+            AiSwitch::AskRecording => ai::AiSwitch::AskRecording,
+            AiSwitch::Listen => ai::AiSwitch::Listen,
+            AiSwitch::GenerateCards => ai::AiSwitch::GenerateCards,
+            AiSwitch::WritingTools => ai::AiSwitch::WritingTools,
+        }
+    }
+}
+
+impl From<ai::AiSwitch> for AiSwitch {
+    fn from(s: ai::AiSwitch) -> Self {
+        match s {
+            ai::AiSwitch::Summaries => AiSwitch::Summaries,
+            ai::AiSwitch::Ask => AiSwitch::Ask,
+            ai::AiSwitch::NoteViews => AiSwitch::NoteViews,
+            ai::AiSwitch::AskSelection => AiSwitch::AskSelection,
+            ai::AiSwitch::AskRecording => AiSwitch::AskRecording,
+            ai::AiSwitch::Listen => AiSwitch::Listen,
+            ai::AiSwitch::GenerateCards => AiSwitch::GenerateCards,
+            ai::AiSwitch::WritingTools => AiSwitch::WritingTools,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiSwitchValue {
+    pub feature: AiSwitch,
+    pub on: bool,
+}
+
+/// What to show or hide. Off means gone: hide every entry point of a
+/// feature for which `shows` is false.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiState {
+    pub enabled: bool,
+    /// A managed setting turned AI off: hide the switch too.
+    pub managed_off: bool,
+    /// Each feature's own switch; shown only when `enabled`.
+    pub features: Vec<AiSwitchValue>,
+    /// "Waiting for a model" under the switches.
+    pub waiting_for_model: bool,
+    /// The quiet "Turn on AI features" card.
+    pub show_card: bool,
+}
+
+impl From<ai::AiState> for AiState {
+    fn from(s: ai::AiState) -> Self {
+        AiState {
+            enabled: s.enabled,
+            managed_off: s.managed_off,
+            features: s
+                .features
+                .into_iter()
+                .map(|(f, on)| AiSwitchValue {
+                    feature: f.into(),
+                    on,
+                })
+                .collect(),
+            waiting_for_model: s.waiting_for_model,
+            show_card: s.show_card,
+        }
+    }
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    pub fn ai_state(&self) -> AiState {
+        self.inner.ai_state().into()
+    }
+
+    /// Turning it off stops what this device is generating.
+    pub fn set_ai_enabled(&self, on: bool) -> Result<(), AiError> {
+        Ok(self.inner.set_ai_enabled(on)?)
+    }
+
+    /// The master switch and the feature's own.
+    pub fn feature_on(&self, feature: AiSwitch) -> bool {
+        self.inner.feature_on(feature.into())
+    }
+
+    pub fn set_feature_switch(&self, feature: AiSwitch, on: bool) -> Result<(), AiError> {
+        Ok(self.inner.set_feature_switch(feature.into(), on)?)
+    }
+
+    /// The managed setting: AI off on this device, switch hidden.
+    pub fn set_managed_off(&self, off: bool) {
+        self.inner.set_managed_off(off);
+    }
+
+    pub fn close_ai_card(&self) -> Result<(), AiError> {
+        Ok(self.inner.close_ai_card()?)
+    }
+
+    /// "Off" until AI features are on, then "Local model" when one fits.
+    pub fn default_engine(&self, ram_bytes: u64) -> AiEngineKind {
+        self.inner.default_engine(ram_bytes).into()
+    }
+
+    /// For "Also remove the downloaded models (2.1 GB)".
+    pub fn downloaded_models_bytes(&self) -> u64 {
+        self.inner.downloaded_models_bytes()
+    }
+
+    pub fn remove_downloaded_models(&self) -> Result<u32, AiError> {
+        Ok(self.inner.remove_downloaded_models()?)
+    }
+}
+
+// AUD-23: note views, Markdown files in `<Note>.views/` next to the note,
+// made on this device only (local or system model).
+
+/// A view to make: a built-in one by its `view` name (`overview`,
+/// `key-points`, `action-items`, `cornell`, `outline`, `timeline`,
+/// `glossary`, `questions`, `mind-map`, `compare`, `pros-cons`,
+/// `study-guide`), or an own view with its instruction.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewSpec {
+    /// The built-in name, or `custom`.
+    pub view: String,
+    /// The file and tab name.
+    pub name: String,
+    /// Empty for built-in views.
+    pub instruction: String,
+}
+
+impl From<ai::ViewSpec> for AiViewSpec {
+    fn from(s: ai::ViewSpec) -> Self {
+        AiViewSpec {
+            view: s.id().to_owned(),
+            name: s.name(),
+            instruction: match &s {
+                ai::ViewSpec::BuiltIn(_) => String::new(),
+                ai::ViewSpec::Custom { instruction, .. } => instruction.clone(),
+            },
+        }
+    }
+}
+
+impl AiViewSpec {
+    fn to_core(&self) -> Result<ai::ViewSpec, AiError> {
+        if self.view == "custom" {
+            return Ok(ai::ViewSpec::Custom {
+                name: self.name.clone(),
+                instruction: self.instruction.clone(),
+            });
+        }
+        ai::ViewKind::parse(&self.view)
+            .map(ai::ViewSpec::BuiltIn)
+            .ok_or_else(|| AiError::Invalid {
+                detail: format!("there is no view called {:?}", self.view),
+            })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiSavedView {
+    pub name: String,
+    pub path: String,
+    pub view: String,
+    pub made: String,
+    pub from: String,
+    pub engine: String,
+    /// "Out of date · Update".
+    pub out_of_date: bool,
+}
+
+impl From<ai::SavedView> for AiSavedView {
+    fn from(v: ai::SavedView) -> Self {
+        AiSavedView {
+            name: v.name,
+            path: v.path,
+            view: v.view,
+            made: v.made,
+            from: v.from,
+            engine: v.engine,
+            out_of_date: v.out_of_date,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewsSettings {
+    /// "Keep views up to date", on by default.
+    pub keep_up_to_date: bool,
+    /// Default views for new notes, by `view` name; none by default.
+    pub defaults: Vec<String>,
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// The built-in views, then the person's own: what "Add view" lists.
+    pub fn view_specs(&self) -> Vec<AiViewSpec> {
+        self.inner
+            .view_specs()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// "New view": saves an own view as a template (synced).
+    pub fn save_custom_view(
+        &self,
+        name: String,
+        instruction: String,
+    ) -> Result<AiViewSpec, AiError> {
+        Ok(self.inner.save_custom_view(&name, &instruction)?.into())
+    }
+
+    pub fn remove_custom_view(&self, name: String) -> Result<(), AiError> {
+        Ok(self.inner.remove_custom_view(&name)?)
+    }
+
+    /// Step one of a view; run it with [`Self::run`], then [`Self::save_view`].
+    pub fn prepare_view(&self, path: String, spec: AiViewSpec) -> Result<Arc<AiPlan>, AiError> {
+        let p = self.inner.prepare_view(&path, &spec.to_core()?)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// Writes the last answer of `plan` into `<Note>.views/<name>.md`;
+    /// returns its path. The note itself is never changed.
+    pub fn save_view(&self, plan: Arc<AiPlan>) -> Result<String, AiError> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to save yet".into(),
+            })?;
+        let p = lock(&plan.inner);
+        Ok(self.inner.save_view(&p, &outcome)?)
+    }
+
+    /// The views saved next to the note, and which are out of date.
+    pub fn views_of(&self, path: String) -> Result<Vec<AiSavedView>, AiError> {
+        Ok(self
+            .inner
+            .views_of(&path)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn note_version(&self, path: String) -> Result<String, AiError> {
+        Ok(self.inner.note_version(&path)?)
+    }
+
+    pub fn views_settings(&self) -> AiViewsSettings {
+        let s = self.inner.views_settings();
+        AiViewsSettings {
+            keep_up_to_date: s.keep_up_to_date,
+            defaults: s.defaults,
+        }
+    }
+
+    pub fn set_views_settings(&self, settings: AiViewsSettings) -> Result<(), AiError> {
+        Ok(self.inner.set_views_settings(&ai::ViewsSettings {
+            keep_up_to_date: settings.keep_up_to_date,
+            defaults: settings.defaults,
+        })?)
+    }
+
+    /// The deterministic test model for CI, as the local engine. It reads
+    /// nothing from the network and needs no download.
+    pub fn use_test_model(&self) -> Result<(), AiError> {
+        Ok(self.inner.use_test_model()?)
+    }
+}
+
+/// Whether open views should update by themselves now.
+#[uniffi::export]
+pub fn ai_views_should_update(keep: bool, words: u64, quiet_ms: u64, charging: bool) -> bool {
+    ai::views::should_update(keep, words as usize, quiet_ms, charging)
+}
+
+/// "Copy to notes": the view, or a part of it, as a callout.
+#[uniffi::export]
+pub fn ai_view_callout(view_name: String, text: String) -> String {
+    ai::views::view_callout(&view_name, &text)
+}
+
+/// The action items of a view, for "Make a task".
+#[uniffi::export]
+pub fn ai_view_action_items(view_text: String) -> Vec<String> {
+    ai::views::action_items(&view_text)
+}
+
+// LRN-16: cards from a whole note, always a draft first.
+
+/// A card in the draft list.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiCardDraft {
+    pub cloze: bool,
+    /// The question, or the cloze sentence with `{{gap}}`.
+    pub question: String,
+    pub answer: String,
+    /// The link back: `Biology/Cells#Nucleus`.
+    pub source: String,
+    pub source_label: String,
+    /// "Already in deck": unticked.
+    pub already_in_deck: bool,
+    /// Ticked in the draft list.
+    pub keep: bool,
+}
+
+impl From<ai::CardDraft> for AiCardDraft {
+    fn from(c: ai::CardDraft) -> Self {
+        AiCardDraft {
+            cloze: c.cloze,
+            question: c.question,
+            answer: c.answer,
+            source: c.source,
+            source_label: c.source_label,
+            already_in_deck: c.already_in_deck,
+            keep: c.keep,
+        }
+    }
+}
+
+impl From<AiCardDraft> for ai::CardDraft {
+    fn from(c: AiCardDraft) -> Self {
+        ai::CardDraft {
+            cloze: c.cloze,
+            question: c.question,
+            answer: c.answer,
+            source: c.source,
+            source_label: c.source_label,
+            already_in_deck: c.already_in_deck,
+            keep: c.keep,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiCardDrafts {
+    pub cards: Vec<AiCardDraft>,
+    /// Cards dropped because their answer is not in the note.
+    pub dropped: u32,
+}
+
+/// `types`: `both`, `questions` or `cloze`.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiCardsSettings {
+    pub per_thousand_words: u32,
+    pub types: String,
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// "Make cards from this note": step one. Run it, then `card_drafts`.
+    pub fn prepare_cards(&self, path: String, key: Option<String>) -> Result<Arc<AiPlan>, AiError> {
+        let p = self.inner.prepare_cards(&path, key)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// The draft list from the plan's last answer; `deck_file` marks
+    /// cards already in that deck.
+    pub fn card_drafts(
+        &self,
+        plan: Arc<AiPlan>,
+        deck_file: Option<String>,
+    ) -> Result<AiCardDrafts, AiError> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to read yet".into(),
+            })?;
+        let p = lock(&plan.inner);
+        let d = self.inner.card_drafts(&p, &outcome, deck_file.as_deref())?;
+        Ok(AiCardDrafts {
+            cards: d.cards.into_iter().map(Into::into).collect(),
+            dropped: d.dropped,
+        })
+    }
+
+    /// "Keep": writes the ticked cards into the deck file; returns how
+    /// many were added.
+    pub fn keep_cards(
+        &self,
+        deck_file: String,
+        deck_name: String,
+        cards: Vec<AiCardDraft>,
+    ) -> Result<u32, AiError> {
+        let cards: Vec<ai::CardDraft> = cards.into_iter().map(Into::into).collect();
+        Ok(self.inner.keep_cards(&deck_file, &deck_name, &cards)?)
+    }
+
+    pub fn cards_settings(&self) -> AiCardsSettings {
+        let s = self.inner.cards_settings();
+        AiCardsSettings {
+            per_thousand_words: s.per_thousand_words,
+            types: s.types.as_str().to_owned(),
+        }
+    }
+
+    pub fn set_cards_settings(&self, settings: AiCardsSettings) -> Result<(), AiError> {
+        let types = ai::CardTypes::parse(&settings.types).ok_or_else(|| AiError::Invalid {
+            detail: "types is both, questions or cloze".into(),
+        })?;
+        Ok(self.inner.set_cards_settings(&ai::CardsSettings {
+            per_thousand_words: settings.per_thousand_words,
+            types,
+        })?)
+    }
+}
+
+// AUD-24 and AUD-25: asking about a selection and during a recording.
+
+/// A line of the live transcript.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiTranscriptLine {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+}
+
+/// A question asked during a recording, kept in its `.vtt`.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiRecordingQuestion {
+    pub question: String,
+    pub answer: String,
+    pub at_ms: Option<u64>,
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// "Ask" on a selection (AUD-24): its recognized text and maths;
+    /// `has_picture` when the app has a picture of it. The answer joins
+    /// `chat`, so "Continue in Ask" carries on there.
+    pub fn prepare_ask_selection(
+        &self,
+        chat: Arc<AiChat>,
+        path: String,
+        text: String,
+        has_picture: bool,
+        question: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        let p = self.inner.prepare_ask_selection(
+            &conversation,
+            &path,
+            &text,
+            has_picture,
+            &question,
+            key,
+        )?;
+        Ok(self.plan(p, Some(chat)))
+    }
+
+    /// "Ask" during a recording (AUD-25): from the transcript so far and
+    /// the note.
+    pub fn prepare_ask_recording(
+        &self,
+        chat: Arc<AiChat>,
+        note_path: String,
+        recording: String,
+        lines: Vec<AiTranscriptLine>,
+        question: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        let lines: Vec<ai::live::TranscriptLine> = lines
+            .into_iter()
+            .map(|l| ai::live::TranscriptLine {
+                start_ms: l.start_ms,
+                end_ms: l.end_ms,
+                text: l.text,
+            })
+            .collect();
+        let p = self.inner.prepare_ask_recording(
+            &conversation,
+            &note_path,
+            &recording,
+            &lines,
+            &question,
+            key,
+        )?;
+        Ok(self.plan(p, Some(chat)))
+    }
+
+    /// The moment the plan's last answer refers to, to play from there.
+    pub fn answer_time(&self, plan: Arc<AiPlan>) -> Option<u64> {
+        lock(&plan.outcome).as_ref().and_then(ai::live::answer_time)
+    }
+
+    /// Keeps the recording's questions in its transcript file.
+    pub fn save_recording_questions(
+        &self,
+        transcript_path: String,
+        questions: Vec<AiRecordingQuestion>,
+    ) -> Result<(), AiError> {
+        let qs: Vec<ai::live::RecordingQuestion> = questions
+            .into_iter()
+            .map(|q| ai::live::RecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms,
+            })
+            .collect();
+        Ok(self.inner.save_recording_questions(&transcript_path, &qs)?)
+    }
+
+    pub fn recording_questions(&self, transcript_path: String) -> Vec<AiRecordingQuestion> {
+        self.inner
+            .recording_questions(&transcript_path)
+            .into_iter()
+            .map(|q| AiRecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms,
+            })
+            .collect()
+    }
+}
+
+// AUD-26: listen to a note. Reading aloud is not an AI feature; only
+// "Listen as a conversation" needs the switch.
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiUtterance {
+    pub text: String,
+    /// `ar`, `nl`, `en`, or empty for the note's language.
+    pub lang: String,
+    /// 0 or 1: the voice in a conversation.
+    pub speaker: u8,
+    pub heading: bool,
+}
+
+impl From<ai::listen::Utterance> for AiUtterance {
+    fn from(u: ai::listen::Utterance) -> Self {
+        AiUtterance {
+            text: u.text,
+            lang: u.lang,
+            speaker: u.speaker,
+            heading: u.heading,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiVoice {
+    pub id: String,
+    pub lang: String,
+    pub quality: u32,
+}
+
+fn voices_of(v: Vec<AiVoice>) -> Vec<ai::listen::Voice> {
+    v.into_iter()
+        .map(|v| ai::listen::Voice {
+            id: v.id,
+            lang: v.lang,
+            quality: v.quality,
+        })
+        .collect()
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// What "Listen" reads for a note, notebook or PDF.
+    pub fn listen_script(&self, path: String) -> Result<Vec<AiUtterance>, AiError> {
+        Ok(self
+            .inner
+            .listen_script(&path)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// "Listen as a conversation": step one; run it, then
+    /// `conversation_script`.
+    pub fn prepare_listen_conversation(
+        &self,
+        path: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        Ok(self.plan(self.inner.prepare_listen_conversation(&path, key)?, None))
+    }
+
+    pub fn conversation_script(&self, plan: Arc<AiPlan>, note_lang: String) -> Vec<AiUtterance> {
+        lock(&plan.outcome)
+            .as_ref()
+            .map(|o| self.inner.conversation_script(o, &note_lang))
+            .unwrap_or_default()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+}
+
+/// The script of a Markdown text (a view, a summary).
+#[uniffi::export]
+pub fn ai_listen_script_of(markdown: String, note_lang: String) -> Vec<AiUtterance> {
+    ai::listen::script(&markdown, &note_lang)
+        .into_iter()
+        .map(Into::into)
+        .collect()
+}
+
+/// The voice for `lang`: the chosen one, else the best of this device;
+/// `None` when none is installed (say so, link to the voice settings).
+#[uniffi::export]
+pub fn ai_pick_voice(
+    lang: String,
+    voices: Vec<AiVoice>,
+    chosen: Option<String>,
+    region: String,
+) -> Option<String> {
+    ai::listen::pick_voice(&lang, &voices_of(voices), chosen.as_deref(), &region)
+}
+
+/// Two voices for a conversation (the same one twice when there is one).
+#[uniffi::export]
+pub fn ai_conversation_voices(lang: String, voices: Vec<AiVoice>, region: String) -> Vec<String> {
+    ai::listen::conversation_voices(&lang, &voices_of(voices), &region)
+        .map(|(a, b)| vec![a, b])
+        .unwrap_or_default()
+}
+
+/// LaTeX read as words, for `en`, `nl` or `ar`.
+#[uniffi::export]
+pub fn ai_latex_words(latex: String, lang: String) -> String {
+    ai::listen::latex_words(&latex, &lang)
+}
+
+/// Voice and speed per language (device data, never synced).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ListenSettings {
+    /// Language (`nl`) to voice id.
+    pub voices: std::collections::HashMap<String, String>,
+    /// Language to speed, 0.5 to 2.0.
+    pub speeds: std::collections::HashMap<String, f32>,
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    pub fn listen_settings(&self) -> ListenSettings {
+        let s = self.inner.listen_settings();
+        ListenSettings {
+            voices: s.voices.into_iter().collect(),
+            speeds: s.speeds.into_iter().collect(),
+        }
+    }
+
+    pub fn set_listen_settings(&self, settings: ListenSettings) -> Result<(), AiError> {
+        self.inner
+            .set_listen_settings(&ai::listen::ListenSettings {
+                voices: settings.voices.into_iter().collect(),
+                speeds: settings.speeds.into_iter().collect(),
+            })
+            .map_err(|e| AiError::Library {
+                detail: e.to_string(),
+            })
     }
 }

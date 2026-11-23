@@ -23,6 +23,9 @@ import {
   textStyleOf
 } from './CanvasObjects';
 import { drawMathObject } from '../math/MathModel';
+import { drawStickyNote } from './StickyNote';
+import { CatalogFonts } from './CatalogFonts';
+import { drawVideoFrame } from './PageVideo';
 import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
 import { tapeBandColor, TapeState } from './ToolsMath';
 import { GRAIN_CELL_PT, grainGrid, GrainGrid } from './PencilGrain';
@@ -323,6 +326,15 @@ export function drawTape(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: Re
 }
 
 /** Rotates the context about the object's center for its `rot`. */
+/** withRotation for a drawing that says whether it drew anything. */
+function withRotationDone(ctx: CanvasRenderingContext2D, o: CanvasObject, r: Rect, draw: () => boolean): boolean {
+  let done = false;
+  withRotation(ctx, o, r, () => {
+    done = draw();
+  });
+  return done;
+}
+
 function withRotation(ctx: CanvasRenderingContext2D, o: CanvasObject, r: Rect, draw: () => void): void {
   if (Math.abs(o.rot) < 0.01) {
     draw();
@@ -400,7 +412,10 @@ export function drawObject(ctx: CanvasRenderingContext2D, o: CanvasObject, env: 
     default:
       // Formulas and graphs (M5) come from the canvas API as unknown kinds.
       if (!drawMathObject(ctx, json, r.x, r.y, r.width, r.height,
-        inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), env.hair())) {
+        inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), env.hair()) &&
+        !withRotationDone(ctx, o, r, () => drawStickyNote(ctx, o, env.hair(), env.editing, env.fontFamily)) &&
+        !withRotationDone(ctx, o, r, () => drawVideoFrame(ctx, o, (src: string, x: number, y: number, w: number,
+          h: number) => env.drawImage(ctx, src, x, y, w, h, [])))) {
         drawUnknown(ctx, r, env);
       }
       break;
@@ -435,7 +450,8 @@ export function fontFamilyFor(font: string, fallback: string): string {
     case 'sans-arabic':
       return 'NotoSansArabic';
     default:
-      return fallback;
+      // A font the library keeps from the catalog (UI-27), registered under its family id.
+      return CatalogFonts.isRegistered(font) ? font : fallback;
   }
 }
 

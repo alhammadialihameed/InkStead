@@ -102,6 +102,48 @@ export interface PendingWebPage {
   parent: string;
 }
 
+/** UI-28: what the selection menu offers, and the text to hand to the system. */
+export interface SelectionTools {
+  lookUp: boolean;
+  translate: boolean;
+  /** "Replace" on the translation card: the text is the person's own. */
+  replace: boolean;
+  searchWeb: boolean;
+  /** Ask before "Search the web": the note is encrypted. */
+  confirmWeb: boolean;
+  text: string;
+}
+
+/** UI-28: a search address from a template with `%s`. */
+export function selectionSearchUrl(template: string, text: string): string;
+
+export interface InkLibrary {
+  /** UI-28: `kind` 'markdown' | 'text-box' | 'sticky-note' | 'pdf' | 'epub' | 'handwriting'. */
+  selectionTools(path: string, text: string, kind: string): SelectionTools;
+}
+
+/** ORG-20: a note as the system assistant sees it. */
+export interface AssistantNote {
+  path: string;
+  title: string;
+  firstLine: string;
+}
+
+export interface InkLibrary {
+  /** ORG-20 "Show notes to the system assistant" (synced, on). */
+  assistantShowsNotes(): boolean;
+  setAssistantShowsNotes(on: boolean): void;
+  /** Encrypted notes and locked notebooks are never found or named. */
+  assistantFindNotes(query: string, limit: number): AssistantNote[];
+  assistantOpenNote(path: string): AssistantNote;
+  /** A quick capture in the inbox with `text`. */
+  assistantNewNote(text: string): LibraryItem;
+  /** Throws while the app is locked unless quick capture while locked is on. */
+  assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void;
+  /** `due` is YYYY-MM-DD; returns the task file's path. */
+  assistantAddTask(text: string, due: string | null): string;
+}
+
 export interface InkLibrary {
   id(): string;
   name(): string;
@@ -2108,6 +2150,8 @@ export interface InkLibrary {
   /** To the library trash; restoreTrash brings it back. */
   deleteRecording(notebookId: string, rec: string, removeTimestamps: boolean): TrashEntry;
   /** M4A (AAC-LC) or ADTS-AAC, kept as it is. */
+  /** AUD-26 "Save as recording": the spoken version as a normal recording with `spoken: true`. */
+  importSpokenRecording(notebookId: string, path: string, title: string): RecordingInfo;
   importRecording(notebookId: string, path: string, title: string): RecordingInfo;
   audioUsage(): AudioUsage[];
   playbackPosition(rec: string): number | null;
@@ -2837,7 +2881,10 @@ export interface AiPassage {
   included: boolean;
 }
 
-/** kind: 'shortText' | 'keywordsOnly' | 'excluded' (count items stay here) | 'inParts' (count parts). */
+/**
+ * kind: 'shortText' | 'keywordsOnly' | 'excluded' (count items stay here) | 'inParts' (count parts) |
+ * 'textOnly' (the engine reads text only, not the picture of the selection, AUD-24).
+ */
 export interface AiNotice { kind: string; count: number; }
 export interface AiExcludedItem { path: string; tag?: string | null; folder?: string | null; }
 /** style: 'paragraph' | 'heading' | 'bullet' | 'task'. */
@@ -2907,6 +2954,8 @@ export interface AiLocalStatus {
 export interface AiTurn { question: string; outcome: AiOutcome; }
 
 export interface AiPlan {
+  /** AUD-25: the moment (ms) the last answer refers to, to play from there. */
+  answerTime(): number | null;
   engine(): AiEngineInfo;
   readonly needsConsent: boolean;
   passages(): AiPassage[];
@@ -2926,7 +2975,29 @@ export interface AiPlan {
   summaryNote(sourcePath: string, title: string): string;
 }
 
+/** AUD-25: a line of the live transcript. */
+export interface AiTranscriptLine {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+/** AUD-25: a question asked during a recording, kept in its `.vtt` as `NOTE Questions`. */
+export interface AiRecordingQuestion {
+  question: string;
+  answer: string;
+  atMs: number | null;
+}
+
 export interface AiChat {
+  /**
+   * AUD-24 "Ask" on a selection: its recognized text and maths; `hasPicture` when the app has a
+   * picture of it (the plan then has a 'textOnly' notice). The answer joins this chat.
+   */
+  prepareSelection(path: string, text: string, hasPicture: boolean, question: string, key: string | null): AiPlan;
+  /** AUD-25 "Ask" during a recording: the transcript so far and the note. */
+  prepareRecording(notePath: string, recording: string, lines: AiTranscriptLine[], question: string,
+    key: string | null): AiPlan;
   /** scope 'note' | 'folder' | 'library'; path is the note or folder. */
   prepare(question: string, scope: string, path: string, key: string | null): Promise<AiPlan>;
   clear(): void;
@@ -2935,7 +3006,171 @@ export interface AiChat {
   save(title: string, notFound: string): string;
 }
 
+/**
+ * AUD-22: a feature behind the AI switch, in the order Settings lists them. Recognition
+ * (handwriting, OCR, transcription, maths) is not behind it.
+ */
+export type AiSwitch = 'summaries' | 'ask' | 'noteViews' | 'askSelection' | 'askRecording' | 'listen' |
+  'generateCards' | 'writingTools';
+
+export interface AiSwitchValue {
+  feature: AiSwitch;
+  on: boolean;
+}
+
+/** What to show or hide. Off means gone. */
+export interface AiState {
+  enabled: boolean;
+  /** A managed setting turned AI off: hide the switch too. */
+  managedOff: boolean;
+  features: AiSwitchValue[];
+  waitingForModel: boolean;
+  showCard: boolean;
+}
+
+/**
+ * AUD-23: a note view. `view` is a built-in name ('overview', 'key-points', 'action-items',
+ * 'cornell', 'outline', 'timeline', 'glossary', 'questions', 'mind-map', 'compare', 'pros-cons',
+ * 'study-guide') or 'custom'.
+ */
+export interface AiViewSpec {
+  view: string;
+  /** The file and tab name. */
+  name: string;
+  /** Empty for built-in views. */
+  instruction: string;
+}
+
+export interface AiSavedView {
+  name: string;
+  path: string;
+  view: string;
+  made: string;
+  from: string;
+  engine: string;
+  /** "Out of date · Update". */
+  outOfDate: boolean;
+}
+
+export interface AiViewsSettings {
+  keepUpToDate: boolean;
+  defaults: string[];
+}
+
+/** Whether open views should update by themselves now (quiet a minute; long notes while charging). */
+export function aiViewsShouldUpdate(keep: boolean, words: number, quietMs: number, charging: boolean): boolean;
+/** "Copy to notes": the view, or a part of it, as a callout. */
+export function aiViewCallout(viewName: string, text: string): string;
+/** The action items of a view, for "Make a task". */
+export function aiViewActionItems(viewText: string): string[];
+
+/** LRN-16: a card in the draft list. */
+export interface AiCardDraft {
+  cloze: boolean;
+  /** The question, or the cloze sentence with `{{gap}}`. */
+  question: string;
+  answer: string;
+  /** The link back: `Biology/Cells#Nucleus`. */
+  source: string;
+  sourceLabel: string;
+  /** "Already in deck": unticked. */
+  alreadyInDeck: boolean;
+  keep: boolean;
+}
+
+export interface AiCardDrafts {
+  cards: AiCardDraft[];
+  /** Cards dropped because their answer is not in the note. */
+  dropped: number;
+}
+
+export interface AiCardsSettings {
+  perThousandWords: number;
+  /** 'both' | 'questions' | 'cloze' */
+  types: string;
+}
+
+/** AUD-26: one piece a voice reads. */
+export interface AiUtterance {
+  text: string;
+  /** 'ar', 'nl', 'en', or empty for the note's language. */
+  lang: string;
+  /** 0 or 1: the voice in a conversation. */
+  speaker: number;
+  heading: boolean;
+}
+
+export interface AiVoice {
+  id: string;
+  /** BCP 47. */
+  lang: string;
+  quality: number;
+}
+
+/** AUD-26: voice and speed of one language (device data). */
+export interface ListenLang {
+  lang: string;
+  voice: string;
+  speed: number;
+}
+
+/** AUD-26: the script of a Markdown text (a view, a summary). */
+export function aiListenScriptOf(markdown: string, noteLang: string): AiUtterance[];
+/** AUD-26: the voice for a language, or null when none is installed. */
+export function aiPickVoice(lang: string, voices: AiVoice[], chosen: string | null, region: string): string | null;
+export function aiConversationVoices(lang: string, voices: AiVoice[], region: string): string[];
+/** LaTeX read as words ('en', 'nl', 'ar'). */
+export function aiLatexWords(latex: string, lang: string): string;
+
+export interface InkLibrary {
+  listenSettings(): ListenLang[];
+  setListenSettings(langs: ListenLang[]): void;
+}
+
 export interface AiAssistant {
+  /** AUD-26: what "Listen" reads; not an AI feature. */
+  listenScript(path: string): AiUtterance[];
+  /** "Listen as a conversation" (switch 'listen'): run, then `conversationScript`. */
+  prepareListenConversation(path: string, key: string | null): AiPlan;
+  conversationScript(plan: AiPlan, noteLang: string): AiUtterance[];
+  /** AUD-25: keeps the recording's questions in its transcript file (`.vtt`). */
+  saveRecordingQuestions(transcriptPath: string, questions: AiRecordingQuestion[]): void;
+  recordingQuestions(transcriptPath: string): AiRecordingQuestion[];
+  /** LRN-16: "Make cards from this note". `run` the plan, then `cardDrafts`; nothing joins a deck before `keepCards`. */
+  prepareCards(path: string, key: string | null): AiPlan;
+  cardDrafts(plan: AiPlan, deckFile: string | null): AiCardDrafts;
+  keepCards(deckFile: string, deckName: string, cards: AiCardDraft[]): number;
+  cardsSettings(): AiCardsSettings;
+  setCardsSettings(settings: AiCardsSettings): void;
+  /**
+   * AUD-23 note views, Markdown files in `<Note>.views/`, made on this device only (local model).
+   * The built-in views, then the person's own.
+   */
+  viewSpecs(): AiViewSpec[];
+  saveCustomView(name: string, instruction: string): AiViewSpec;
+  removeCustomView(name: string): void;
+  /** Step one of a view; `run` the plan, then `saveView`. */
+  prepareView(path: string, spec: AiViewSpec): AiPlan;
+  /** Writes the plan's last answer into `<Note>.views/<name>.md`; returns its path. */
+  saveView(plan: AiPlan): string;
+  viewsOf(path: string): AiSavedView[];
+  noteVersion(path: string): string;
+  viewsSettings(): AiViewsSettings;
+  setViewsSettings(settings: AiViewsSettings): void;
+  /** The deterministic test model for CI, as the local engine. */
+  useTestModel(): void;
+  /** AUD-22: the AI features switch, off by default, and one switch per feature (synced). */
+  aiState(): AiState;
+  /** Off stops what this device is generating. */
+  setAiEnabled(on: boolean): void;
+  featureOn(feature: AiSwitch): boolean;
+  setFeatureSwitch(feature: AiSwitch, on: boolean): void;
+  setManagedOff(off: boolean): void;
+  closeAiCard(): void;
+  /** 'off' until AI features are on, then 'local' when a model fits. */
+  defaultEngine(ramBytes: number): AiEngineKind;
+  downloadedModelsBytes(): number;
+  removeDownloadedModels(): number;
   settings(): AiSettings;
   setSettings(settings: AiSettings): void;
   engineConfig(feature: AiFeature | null): AiEngineConfig;
@@ -4231,4 +4466,64 @@ export const pageTurn: (rotation: number, width: number, height: number) => Page
 export interface InkNotebook {
   /** Turns pages quarters quarter turns, clockwise when positive; returns them. Turning back undoes it. */
   rotatePages(pageIds: string[], quarters: number): PageSummary[];
+}
+
+// M12: sticky notes (PAG-26). Notes reach the app as objects of kind 'unknown' with type 'sticky'.
+
+export interface InkPage {
+  /** Ungroup on a sticky note: its text and pictures become loose objects, its ink loose ink. One undo step. */
+  ungroupSticky(id: string): PageChange;
+}
+
+// M12: videos on the page (PAG-27). Videos reach the app as objects of kind 'unknown' with type 'video'.
+
+/** Where ink written while a video played was in the video. */
+export interface VideoTime {
+  media: string;
+  atMs: number;
+}
+
+export interface InkPage {
+  /** A video on the page plays from atMs, or none plays (null): ink written meanwhile is tied to its time. */
+  setVideoPlaying(media: string | null, atMs: number): void;
+  /** The video time of the ink at a page point (pt) within r. */
+  videoTimeAt(x: number, y: number, r: number): VideoTime | null;
+}
+
+// M12: more fonts (UI-27).
+
+/** A family in the catalog, as "More fonts" lists it. */
+export interface CatalogFont {
+  id: string;
+  name: string;
+  group: string;
+  license: string;
+  scripts: string[];
+  size: number;
+  kept: boolean;
+}
+
+/** One file of a kept family, to register with font.registerFont. */
+export interface KeptFontFile {
+  style: string;
+  path: string;
+}
+
+/** A family the library keeps ("Fonts in this library"). */
+export interface KeptFont {
+  id: string;
+  name: string;
+  size: number;
+  files: KeptFontFile[];
+  used: boolean;
+}
+
+
+export interface InkLibrary {
+  refreshFontManifest?: (baseUrl?: string | null) => Promise<number>;
+  setFontManifest?: (json: ArrayBuffer, signature: string) => number;
+  fontCatalog?: (query: string, group: string) => CatalogFont[];
+  downloadFont?: (id: string, baseUrl?: string | null) => Promise<number>;
+  keptFonts?: () => KeptFont[];
+  removeUnusedFonts?: () => number;
 }

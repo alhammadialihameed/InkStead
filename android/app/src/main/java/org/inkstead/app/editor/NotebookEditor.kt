@@ -969,13 +969,16 @@ fun NotebookEditorScreen(
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
-                        org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, pageTransform)
-                        org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
-                        strokeReplay?.let { StrokeReplayOverlay(it, pageTransform) }
-                        LiveMathLayer(controller, liveUi, pageTransform, onToast = { show(it) })
+                        // The page moves with every scroll and zoom frame: only what follows it reads it (#180, #181).
+                        FollowPage({ pageTransform }) { t ->
+                            if (authorColors.isNotEmpty()) org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, t)
+                            org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, t)
+                            strokeReplay?.let { StrokeReplayOverlay(it, t) }
+                            LiveMathLayer(controller, liveUi, t, onToast = { show(it) })
+                        }
                         FingerChipLayer(fingerChip)
                         // The page number while the page flow moves (PAG-09): bottom right, gone 2 s after.
-                        flowPageShown?.let { (id, at) ->
+                        FollowPage({ flowPageShown }) { shown -> shown?.let { (id, at) ->
                             val number = state.pages.indexOfFirst { it.id == id } + 1
                             LaunchedEffect(at) {
                                 kotlinx.coroutines.delay(2000)
@@ -994,17 +997,20 @@ fun NotebookEditorScreen(
                                         .testTag("flowPageNumber"),
                                 )
                             }
-                        }
+                        } }
                         if (cv != null && !reading) {
                             // The long press menu at the finger (#194), over the page.
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
                         }
+                        // A video playing in place (PAG-27).
+                        if (cv != null) VideoOverlay(cv)
                         // Flow 2, Lasso A3: the count over the selection's top edge.
                         val selected = state.selection
-                        val t = pageTransform
-                        if (cv != null && selected != null && t != null && !reading) {
-                            SelectionCountTag(selected.ids.size, selected.objects.size, selected.lockedSkipped, selected.bounds, t)
+                        if (cv != null && selected != null && !reading) {
+                            FollowPage({ pageTransform }) { t ->
+                                if (t != null) SelectionCountTag(selected.ids.size, selected.objects.size, selected.lockedSkipped, selected.bounds, t)
+                            }
                         }
                         CanvasExitCover(exit, ink.surfaceSunken)
                         org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
@@ -1012,11 +1018,13 @@ fun NotebookEditorScreen(
                             PlannerCalendarLayer(cv, state.currentPage.plannerDate)
                             if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
                             if (state.currentPage.isWhiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
-                                Minimap(
-                                    cv.canvas, cv.transform, cv.viewW, cv.viewH,
-                                    onCentre = { x, y -> cv.view?.centreOn(x, y) },
-                                    modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s3),
-                                )
+                                FollowPage({ cv.transform }) { t ->
+                                    Minimap(
+                                        cv.canvas, t, cv.viewW, cv.viewH,
+                                        onCentre = { x, y -> cv.view?.centreOn(x, y) },
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s3),
+                                    )
+                                }
                             }
                         }
                         // M9: this device's toolbar, at the bottom, along the top or on a side.
@@ -1264,7 +1272,7 @@ fun NotebookEditorScreen(
                         // Flow 11: the first new notebook says where to write, until its first stroke.
                         if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
-                        LiveMathCardLayer(controller, liveUi, pageTransform)
+                        FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
                         val tapeStrips = remember(cards, state.currentPage.id, state.savedVersions[state.currentPage.id], state.canUndo, state.canRedo) { cards?.tapeStrips ?: 0 }
                         if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact && tapeStrips > 0) {
@@ -1300,7 +1308,9 @@ fun NotebookEditorScreen(
                         }
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
                         if (audio != null && !reading) {
-                            AudioOverlays(audio, surface, cv?.transform, compact, state.selection, findHits = if (findOpen) find.spokenShown else emptyList())
+                            FollowPage({ cv?.transform }) { t ->
+                                AudioOverlays(audio, surface, t, compact, state.selection, findHits = if (findOpen) find.spokenShown else emptyList())
+                            }
                         }
                         // Flow 6, Make A2: quick mode is a pill over the page with the cards made here.
                         if (cards != null && cards.draft?.quick == true) {
@@ -1837,6 +1847,16 @@ private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Compos
 }
 
 /** Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook. */
+/**
+ * Reads [read] in a composition scope of its own, so a value that changes with every frame while
+ * the page scrolls or zooms (its transform, the page number) recomposes only [content], not the
+ * whole editor around it (#180, #181).
+ */
+@Composable
+private fun <T> FollowPage(read: () -> T, content: @Composable (T) -> Unit) {
+    content(read())
+}
+
 @Composable
 private fun FirstNotebookHint(modifier: Modifier) {
     val ink = LocalInkColors.current

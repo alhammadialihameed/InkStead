@@ -145,6 +145,17 @@ interface KnowledgeLibrary {
     /** [kind] is "notebook" or "note"; [via] "widget", "lockscreen", "shortcut" or "stylus". */
     fun quickCapture(kind: String, via: String): LibraryItem
 
+    // The system assistant (ORG-20): the core hides encrypted notes and locked notebooks.
+
+    /** A quick capture in the inbox with [text]. */
+    fun assistantNewNote(text: String): LibraryItem
+
+    /** [text] as a new paragraph at the end of a Markdown note. */
+    fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean)
+
+    /** A task line in the inbox's Tasks.md; [due] is YYYY-MM-DD. Returns the file's path. */
+    fun assistantAddTask(text: String, due: String?): String
+
     // Handwriting blocks (MD-18)
 
     fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef>

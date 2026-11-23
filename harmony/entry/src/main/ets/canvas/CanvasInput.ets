@@ -27,6 +27,8 @@ import {
   StrokeViewM4
 } from './CanvasApi';
 import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
+import { StickyNote } from './StickyNote';
+import { PageVideo } from './PageVideo';
 import { pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
@@ -1090,6 +1092,11 @@ export class CanvasInput {
     if (s.objectsAt(x, y).length > 0) {
       return true;
     }
+    // Ink written while a video played: a finger tap on it plays the video from there (#401).
+    const t = s.videoTimeAt(x, y, this.tapReach);
+    if (t !== undefined && s.objects.some((o: CanvasObject) => o.id === t.media)) {
+      return true;
+    }
     const hit = s.hit(x, y, this.tapReach);
     return hit.strokes.some((id: string) => {
       const st = this.host.strokes.find((v: StrokeView) => v.id === id);
@@ -1119,6 +1126,10 @@ export class CanvasInput {
       }
     }
     const objects = s.objectsAt(x, y);
+    if (this.stickyTap(objects.length > 0 ? objects[0] : undefined, !s.readMode && !s.pageLocked) ||
+      this.videoTap(objects.length > 0 ? objects[0] : undefined, x, y)) {
+      return true;
+    }
     if (objects.length > 0) {
       const top = objects[0];
       const target = linkTargetOf(top, parseJson(top.json));
@@ -1170,6 +1181,63 @@ export class CanvasInput {
     return false;
   }
 
+  /** A video to play in place from `fromMs` (-1: where it was), or to stop when it plays (PAG-27). */
+  onVideo: (o: CanvasObject, fromMs: number) => void = () => {
+  };
+
+  /**
+   * Videos (PAG-27): a tap on a frame plays or stops it, a tap on ink written while one played plays it
+   * from there. True when the tap was for a video.
+   */
+  videoTap(top: CanvasObject | undefined, x: number, y: number): boolean {
+    const s = this.session;
+    if (top !== undefined && PageVideo.of(top) !== undefined) {
+      this.onVideo(top, -1);
+      return true;
+    }
+    const t = s.videoTimeAt(x, y, this.tapReach);
+    if (t === undefined) {
+      return false;
+    }
+    const video = s.objects.find((o: CanvasObject) => o.id === t.media);
+    if (video === undefined) {
+      return false;
+    }
+    this.onVideo(video, t.atMs);
+    return true;
+  }
+
+  /** The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26). */
+  stickyOpenedByTap: string = '';
+
+  /**
+   * Sticky notes (PAG-26): a folded note opens, the one a tap opened folds back on a tap elsewhere, and
+   * an open note types like a text box (#203). True when the tap was for a note.
+   */
+  stickyTap(top: CanvasObject | undefined, editing: boolean): boolean {
+    const s = this.session;
+    const note = top !== undefined ? StickyNote.of(top) : undefined;
+    const opened = this.stickyOpenedByTap;
+    if (opened.length > 0 && (note === undefined || note.id !== opened)) {
+      this.stickyOpenedByTap = '';
+      const before = s.objects.find((o: CanvasObject) => o.id === opened);
+      const state = before !== undefined ? StickyNote.of(before) : undefined;
+      if (state !== undefined && !state.folded) {
+        s.updateObject(opened, '{"folded":true}');
+      }
+    }
+    if (note === undefined || top === undefined || !editing || top.locked) {
+      return false;
+    }
+    if (note.folded) {
+      this.stickyOpenedByTap = note.id;
+      s.updateObject(note.id, '{"folded":false}');
+      return true;
+    }
+    this.onOpenObject(top, '');
+    return true;
+  }
+
   /** A tap on the page; true when it did something. */
   tap(x: number, y: number): boolean {
     const s = this.session;
@@ -1179,6 +1247,9 @@ export class CanvasInput {
     const objects = s.objectsAt(x, y);
     const top: CanvasObject | undefined = objects.length > 0 ? objects[0] : undefined;
     const editing = !s.readMode && !s.pageLocked;
+    if (this.stickyTap(top, editing) || this.videoTap(top, x, y)) {
+      return true;
+    }
     if (this.tool === 'text' && editing) {
       if (top !== undefined && (top.kind === 'text' || top.kind === 'table')) {
         this.onOpenObject(top, top.kind === 'table' ? tableCellAt(top, x, y) : '');

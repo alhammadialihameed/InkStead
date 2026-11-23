@@ -173,6 +173,14 @@ fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Bool
     val st = canvas.state
     st.events.lastOrNull { it.rect.contains(x, y) }?.let { screen.event = it; screen.dialog = CanvasDialog.Event; return true }
     canvas.hotspotAt(x, y)?.let { return canvas.editor.goToPageId(it) }
+    // A folded sticky note opens; the one a tap opened folds back on a tap elsewhere (PAG-26).
+    if (!st.readMode && canvas.stickyTap(x, y)) return true
+    // A video plays in place or stops; ink written while it played plays it from there (PAG-27).
+    canvas.editor.scene.objects().lastOrNull { org.inkstead.app.ink.PageVideo.of(it) != null && it.bounds.contains(x, y) }?.let {
+        canvas.toggleVideo(it.id)
+        return true
+    }
+    if (canvas.videoTimeTap(x, y, org.inkstead.app.canvas.CanvasGestures.TOUCH_PX / screen.transform.scale)) return true
     val scene = canvas.editor.scene
     scene.objects().lastOrNull { it.kind == ObjectKind.Checkbox && it.bounds.inset(-4f).contains(x, y) }?.let {
         canvas.toggleCheckbox(it.id)
@@ -199,6 +207,11 @@ fun canvasTapTarget(screen: CanvasScreenState, x: Float, y: Float): Boolean {
     val scene = canvas.editor.scene
     if (scene.objects().any { it.kind == ObjectKind.Checkbox && it.bounds.inset(-4f).contains(x, y) }) return true
     if (canvas.linkAt(x, y) != null || scene.tapeAt(x, y) != null) return true
+    if (canvas.stickyAt(x, y)?.second?.folded == true) return true
+    if (scene.objects().any { org.inkstead.app.ink.PageVideo.of(it) != null && it.bounds.contains(x, y) }) return true
+    // Ink written while a video played: a finger tap on it plays the video from there (#401), also while
+    // the finger draws.
+    if (canvas.hasVideoTimeAt(x, y, org.inkstead.app.canvas.CanvasGestures.TOUCH_PX / screen.transform.scale)) return true
     return tappableObject(screen, x, y) != null
 }
 
@@ -208,13 +221,22 @@ private fun tappableObject(screen: CanvasScreenState, x: Float, y: Float): org.i
     val scene = screen.canvas.editor.scene
     val o = scene.objectAt(x, y, org.inkstead.app.canvas.CanvasGestures.TOUCH_PX / screen.transform.scale) ?: return null
     if (o.locked || o.id in scene.untouchable()) return null
-    return o.takeIf { it.kind == ObjectKind.Text || it.kind == ObjectKind.Table || it.kind == ObjectKind.Image || it.kind == ObjectKind.Sticker }
+    return o.takeIf {
+        it.kind == ObjectKind.Text || it.kind == ObjectKind.Table || it.kind == ObjectKind.Image || it.kind == ObjectKind.Sticker ||
+            org.inkstead.app.ink.StickyNote.of(it)?.folded == false
+    }
 }
 
 /** Acts on the text box, table or (with a finger) image under a tap; null when there is none. */
 private fun tapObject(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean? {
     val canvas = screen.canvas
     val o = tappableObject(screen, x, y) ?: return null
+    val note = org.inkstead.app.ink.StickyNote.of(o)
+    if (note != null) {
+        // An open sticky note types like a text box (PAG-26, #193), with the pen too.
+        canvas.startEditing(o.id, null)
+        return true
+    }
     if (pen && o.kind != ObjectKind.Text && o.kind != ObjectKind.Table) return null
     return when (o.kind) {
         ObjectKind.Text -> {
@@ -322,6 +344,8 @@ class CanvasPickers(
     val camera: () -> Unit,
     val files: () -> Unit,
     val stickerPack: () -> Unit,
+    /** Insert › Video (PAG-27): a video from the files. */
+    val video: () -> Unit = {},
 )
 
 @Composable
@@ -340,6 +364,16 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { insert(it) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { insert(it) }
+    val video = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val picked = VideoImport.read(context, uri) { canvas.notify(org.inkstead.app.canvas.CanvasNotice.VideoTooBig) }
+        if (picked == null) {
+            onError()
+            return@rememberLauncherForActivityResult
+        }
+        val (x, y) = screen.viewCentre()
+        canvas.addVideo(picked.bytes, picked.ext, picked.poster, org.inkstead.app.ink.PageVideo.frameSize(picked.width, picked.height), picked.seconds, picked.title, x, y)
+    }
     var cameraFile by remember { mutableStateOf<File?>(null) }
     val camera = org.inkstead.app.capture.rememberTakePicture(
         onResult = { ok ->
@@ -372,6 +406,7 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         },
         files = { files.launch(arrayOf("image/*")) },
         stickerPack = { pack.launch(arrayOf("application/zip")) },
+        video = { video.launch(arrayOf("video/*")) },
     )
 }
 
@@ -382,6 +417,9 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
         item(R.string.cv_insert_text) { screen.viewCentre().let { (x, y) -> canvas.addTextBox(x - 120f, y) } }
+        // PAG-26 (`Insert: sticky note and video`): next to Text box.
+        item(R.string.m12_insert_sticky) { screen.viewCentre().let { (x, y) -> canvas.addStickyNote(x, y) } }
+        item(R.string.m12_insert_video) { pickers.video() }
         item(R.string.cv_insert_table) { screen.dialog = CanvasDialog.Table }
         item(R.string.cv_insert_photos) { pickers.photos() }
         item(R.string.cv_insert_camera) { pickers.camera() }

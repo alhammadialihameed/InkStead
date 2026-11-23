@@ -36,6 +36,11 @@ object KnowledgeRoutes {
         data class Open(val path: String, val line: Int?) : Link
         data object Daily : Link
         data class Capture(val kind: String, val via: String = "link") : Link
+
+        /** ORG-20, from Google Assistant, Gemini or a shortcut. */
+        data class NewNote(val text: String) : Link
+        data class AddToNote(val path: String, val text: String) : Link
+        data class AddTask(val text: String, val due: String?) : Link
     }
 
     fun parseLink(uri: String): Link? {
@@ -55,6 +60,20 @@ object KnowledgeRoutes {
                 query["via"]?.takeIf { it in CAPTURE_VIA } ?: "link",
             )
             "open" -> query["path"]?.takeIf { it.isNotEmpty() }?.let { Link.Open(it, query["line"]?.toIntOrNull()) }
+            // ORG-20: the actions offered to the system assistant (res/xml/shortcuts_knowledge.xml).
+            "assistant/find" -> Link.Go(Place.Search)
+            "assistant/record" -> Link.Go(Place.VoiceNotes)
+            "assistant/tasks" -> Link.Go(Place.Tasks)
+            "assistant/new" -> Link.NewNote(query["text"].orEmpty())
+            "assistant/open" -> query["path"]?.takeIf { it.isNotEmpty() }?.let { Link.Open(it, null) }
+            "assistant/add" -> {
+                val path = query["path"].orEmpty()
+                val text = query["text"].orEmpty()
+                if (path.isEmpty() || text.isBlank()) null else Link.AddToNote(path, text)
+            }
+            "assistant/task" -> query["text"]?.takeIf { it.isNotBlank() }?.let {
+                Link.AddTask(it, query["due"]?.takeIf { d -> Regex("\\d{4}-\\d{2}-\\d{2}").matches(d) })
+            }
             else -> null
         }
     }

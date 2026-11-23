@@ -87,6 +87,8 @@ enum AINoticeText {
         case .excluded(let n): AIL10n.format("%lld private items stay on this device and are left out.", Int(n))
         case .inParts(let n):
             summary ? AIL10n.format("The text is long, so it is summarized in %lld parts first.", Int(n)) : ""
+        // Said by the "Ask" card on a selection (Phase 4).
+        case .textOnly: ""
         }
     }
 }

@@ -159,6 +159,9 @@ impl LayerState {
 pub(crate) struct Entry {
     pub(crate) stroke: Stroke,
     pub(crate) view: StrokeView,
+    /// Ink of a folded sticky note (PAG-26): drawn by no app (its view has
+    /// no outline) and found by no hit test, the lasso or the eraser.
+    pub(crate) hidden: bool,
     /// The sampled points after the transform, page coordinates.
     pub(crate) centerline: Vec<P>,
     /// Half the base width after the transform, pt.
@@ -213,6 +216,7 @@ impl Entry {
             group: stroke.group().map(str::to_owned),
         };
         Entry {
+            hidden: false,
             stroke,
             view,
             centerline,
@@ -274,6 +278,8 @@ pub struct PageEditor {
     /// How the page is shown (PAG-28): 0, 90, 180 or 270, for the SVG
     /// preview. The page's own coordinates never turn.
     rotation: u32,
+    /// A video playing on the page (PAG-27): new ink is tied to its time.
+    pub(crate) video_clock: Option<crate::objects::video::VideoClock>,
     pub(crate) entries: HashMap<StrokeId, Entry>,
     pub(crate) objects: HashMap<String, ObjEntry>,
     index: RTree<Item>,
@@ -317,6 +323,7 @@ impl PageEditor {
             rtl,
             paper_color: None,
             rotation: 0,
+            video_clock: None,
             entries: HashMap::new(),
             objects: HashMap::new(),
             index: RTree::new(),
@@ -514,6 +521,7 @@ impl PageEditor {
         for id in &ids {
             self.refresh_object_view(id);
         }
+        self.sync_folded_ink(&mut PageChange::default());
         let mut items: Vec<Item> = self
             .entries
             .values()
@@ -618,6 +626,7 @@ impl PageEditor {
             .collect();
         added_objects.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
         change.added_objects = added_objects;
+        self.sync_folded_ink(&mut change);
         change.removed_objects.sort();
         change
     }
@@ -673,6 +682,7 @@ impl PageEditor {
                 Key::Stroke(id) => self.entries.get(&id),
                 Key::Object(_) => None,
             })
+            .filter(|e| !e.hidden)
             .collect();
         list.sort_by(|a, b| self.draw_cmp(&a.stroke, &b.stroke));
         list
@@ -872,13 +882,25 @@ impl PageEditor {
             .iter()
             .filter_map(|id| self.entries.get(id).map(|e| e.stroke.clone()))
             .collect();
-        let obj_before = sel
+        let obj_before: Vec<ObjectJson> = sel
             .objects
             .iter()
             .filter_map(|id| self.objects.get(id))
             .filter(|o| !obj::is_locked(&o.json))
             .map(|o| o.json.clone())
             .collect();
+        // A sticky note's ink goes with it (PAG-26).
+        let mut before: Vec<Stroke> = before;
+        let notes: std::collections::HashSet<String> = obj_before
+            .iter()
+            .filter(|o| ObjectKind::of(o) == ObjectKind::Sticky)
+            .filter_map(|o| obj::id_of(o).map(str::to_owned))
+            .collect();
+        for s in self.anchored_to(&notes) {
+            if !before.iter().any(|b| b.id == s.id) {
+                before.push(s);
+            }
+        }
         self.commit_all(before, Vec::new(), obj_before, Vec::new())
     }
 
@@ -1132,6 +1154,7 @@ impl PageEditor {
         }
         added_objects.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
         change.added_objects = added_objects;
+        self.sync_folded_ink(&mut change);
         change
     }
 
@@ -1202,6 +1225,64 @@ impl PageEditor {
 
     /// The strokes in draw order on visible layers, for previews and
     /// export.
+    /// Hides the ink of folded sticky notes and shows that of open ones
+    /// (PAG-26). Ink whose state changed is redrawn through `change`.
+    pub(crate) fn sync_folded_ink(&mut self, change: &mut PageChange) {
+        let folded: HashSet<String> = self
+            .objects
+            .iter()
+            .filter(|(_, o)| o.view.kind == ObjectKind::Sticky && obj::sticky::is_folded(&o.json))
+            .map(|(id, _)| id.clone())
+            .collect();
+        let flip: Vec<StrokeId> = self
+            .entries
+            .values()
+            .filter(|e| {
+                let hide = e.stroke.anchor().is_some_and(|(o, _)| folded.contains(o));
+                hide != e.hidden
+            })
+            .map(|e| e.stroke.id.clone())
+            .collect();
+        for id in flip {
+            let Some(e) = self.entries.get_mut(&id) else {
+                continue;
+            };
+            if e.hidden {
+                let fresh = Entry::new(e.stroke.clone());
+                *e = fresh;
+            } else {
+                e.hidden = true;
+                e.view.outline = Vec::new();
+                e.view.fill_outline = Vec::new();
+                e.view.opacity = 0.0;
+            }
+            let view = e.view.clone();
+            if !change.removed.contains(&id) {
+                change.removed.push(id.clone());
+            }
+            change.added.retain(|v| v.id != id);
+            change.added.push(view);
+        }
+    }
+
+    /// A stroke's view with a folded note's ink shown: what the SVG preview
+    /// and the PDF export draw (PAG-26: they show every note open).
+    pub(crate) fn unfolded_view(&self, e: &Entry) -> StrokeView {
+        if e.hidden {
+            Entry::new(e.stroke.clone()).view
+        } else {
+            e.view.clone()
+        }
+    }
+
+    /// Every stroke with every note open, in draw order (the PDF export).
+    pub fn strokes_unfolded(&self) -> Vec<StrokeView> {
+        self.sorted()
+            .into_iter()
+            .map(|e| self.unfolded_view(e))
+            .collect()
+    }
+
     pub(crate) fn visible_strokes(&self) -> Vec<StrokeView> {
         self.sorted()
             .into_iter()
@@ -1209,7 +1290,7 @@ impl PageEditor {
                 let l = self.layer_state(&e.stroke.layer);
                 l.visible && !l.deleted
             })
-            .map(|e| e.view.clone())
+            .map(|e| self.unfolded_view(e))
             .collect()
     }
 

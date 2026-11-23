@@ -581,6 +581,9 @@ android {
             // flow 10: the ML Kit document scanner and text recognition for scans (SystemScanners,
             // PictureReaders).
             if (!fdroidBuild) kotlin.directories += "src/mlkit/kotlin"
+            // GeminiNano gives NativeAi the system model (AUD-23): ML Kit GenAI on the device,
+            // Play build only.
+            if (!fdroidBuild && hasAiBindings) kotlin.directories += "src/nativeai-gemini/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
@@ -648,6 +651,11 @@ dependencies {
     if (!fdroidBuild) {
         implementation(libs.mlkit.document.scanner)
         implementation(libs.mlkit.text.recognition)
+        // Note views and the other AI features on Gemini Nano, on the device (AUD-23).
+        implementation(libs.mlkit.genai.prompt)
+        // UI-28: translate a selection on the device.
+        implementation(libs.mlkit.translate)
+        implementation(libs.mlkit.language.id)
     }
 
     // The design system's elements (#240); screens use them instead of raw controls.

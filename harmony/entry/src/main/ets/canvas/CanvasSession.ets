@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect } from 'libinkstead_ohos.so';
+import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect, VideoTime } from 'libinkstead_ohos.so';
+import { StickyNote, stickyShownRect } from './StickyNote';
 import {
   CanvasNotebook,
   canvasNotebookOf,
@@ -182,6 +183,32 @@ export class CanvasSession {
     }
   }
 
+  /** Where a video playing on the page is (PAG-27); null when none plays. */
+  setVideoPlaying(media: string | null, atMs: number): void {
+    const page = this.page;
+    if (page !== undefined) {
+      this.call('video time', () => {
+        page.setVideoPlaying(media, Math.max(0, atMs));
+        return true;
+      }, false);
+    }
+  }
+
+  /** The video time of the ink at a page point (PAG-27). */
+  videoTimeAt(x: number, y: number, r: number): VideoTime | undefined {
+    const page = this.page;
+    if (page === undefined) {
+      return undefined;
+    }
+    const t = this.call('video time at', () => page.videoTimeAt(x, y, r), null);
+    return t === null || t === undefined ? undefined : t;
+  }
+
+  /** Ungroup on a sticky note (PAG-26). */
+  ungroupSticky(id: string): PageChangeM4 {
+    return this.edit('ungroup', (p: CanvasPage) => p.ungroupSticky(id));
+  }
+
   /** Ticks or unticks a checkbox (PAG-17). */
   toggleCheckbox(id: string): PageChangeM4 {
     return this.edit('tick', (p: CanvasPage) => p.toggleCheckbox(id));
@@ -263,6 +290,15 @@ export class CanvasSession {
     for (let i = this.objects.length - 1; i >= 0; i--) {
       const o = this.objects[i];
       const h = o.h < 0 ? 24 : o.h;
+      const note = StickyNote.of(o);
+      if (note !== undefined) {
+        // A note shows its open box, or the small square when folded (PAG-26).
+        const r = stickyShownRect(o, note);
+        if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) {
+          out.push(o);
+        }
+        continue;
+      }
       if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + h) {
         out.push(o);
       }

@@ -62,6 +62,11 @@ struct PageObjectDescription: Equatable {
     let label: String
     let isImage: Bool
 
+    init(label: String, isImage: Bool) {
+        self.label = label
+        self.isImage = isImage
+    }
+
     /// Text boxes read their text, images their alt text; other objects
     /// stay part of the page. An empty text box is left out.
     init?(kind: InkObjectKind, text: String?, alt: String?) {

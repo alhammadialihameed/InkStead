@@ -487,6 +487,18 @@ extension CorePageBackend: CanvasPageBackend {
         try InkPageChange(page.toggleCheckbox(id: id))
     }
 
+    func ungroupSticky(_ id: String) throws -> InkPageChange {
+        try InkPageChange(page.ungroupSticky(id: id))
+    }
+
+    func setVideoPlaying(_ media: String?, atMs: UInt64) throws {
+        page.setVideoPlaying(media: media, atMs: atMs)
+    }
+
+    func videoTime(at point: CGPoint, radius: CGFloat) -> InkVideoTime? {
+        page.videoTimeAt(x: Float(point.x), y: Float(point.y), r: Float(radius)).map { InkVideoTime(media: $0.media, atMs: $0.atMs) }
+    }
+
     func tableEdit(_ id: String, op: String, index: Int, to: Int) throws -> InkPageChange {
         try InkPageChange(page.tableEdit(id: id, op: op, index: u32(index), to: u32(to)))
     }

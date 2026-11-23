@@ -119,6 +119,16 @@ pub enum Feature {
     Transcribe,
     /// "Test connection".
     Test,
+    /// Note views (AUD-23), on this device only.
+    NoteViews,
+    /// Cards from a whole note (LRN-16).
+    Cards,
+    /// Ask about a selection (AUD-24).
+    AskSelection,
+    /// Ask during a recording (AUD-25).
+    AskRecording,
+    /// "Listen as a conversation" (AUD-26).
+    Listen,
 }
 
 impl Feature {
@@ -130,6 +140,11 @@ impl Feature {
             Feature::Quiz => "quiz",
             Feature::Transcribe => "transcribe",
             Feature::Test => "test",
+            Feature::NoteViews => "note-views",
+            Feature::Cards => "cards",
+            Feature::AskSelection => "ask-selection",
+            Feature::AskRecording => "ask-recording",
+            Feature::Listen => "listen",
         }
     }
 
@@ -140,6 +155,11 @@ impl Feature {
             "quiz" => Feature::Quiz,
             "transcribe" => Feature::Transcribe,
             "test" => Feature::Test,
+            "note-views" => Feature::NoteViews,
+            "cards" => Feature::Cards,
+            "ask-selection" => Feature::AskSelection,
+            "ask-recording" => Feature::AskRecording,
+            "listen" => Feature::Listen,
             _ => return None,
         })
     }

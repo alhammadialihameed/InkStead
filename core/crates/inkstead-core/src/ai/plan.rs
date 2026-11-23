@@ -61,6 +61,9 @@ pub enum Notice {
     Excluded(u32),
     /// The text is longer than the context: it is summarized in parts.
     InParts(u32),
+    /// The app had a picture of the selection, but the engine reads text
+    /// only (AUD-24).
+    TextOnly,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -75,6 +78,20 @@ pub(crate) enum Task {
     },
     /// Quiz questions from a note (LRN-08), always saved as a draft.
     Quiz { count: u32, language: String },
+    /// A conversation about the note to listen to (AUD-26).
+    Dialogue { language: String },
+    /// Cards from a whole note (LRN-16), always a draft.
+    Cards {
+        count: u32,
+        types: super::cards::CardTypes,
+        language: String,
+    },
+    /// A note view (AUD-23); `version` is the note's text it is made from.
+    View {
+        spec: super::views::ViewSpec,
+        language: String,
+        version: String,
+    },
 }
 
 /// A request ready to send.
@@ -123,7 +140,11 @@ impl Plan {
     pub fn question(&self) -> Option<&str> {
         match &self.task {
             Task::Ask { question, .. } => Some(question),
-            Task::Summary { .. } | Task::Quiz { .. } => None,
+            Task::Summary { .. }
+            | Task::Quiz { .. }
+            | Task::View { .. }
+            | Task::Cards { .. }
+            | Task::Dialogue { .. } => None,
         }
     }
 
@@ -131,7 +152,11 @@ impl Plan {
     pub fn preview(&self) -> String {
         let block = summary::passages_block(&self.included());
         match &self.task {
-            Task::Summary { .. } | Task::Quiz { .. } => block,
+            Task::Summary { .. }
+            | Task::Quiz { .. }
+            | Task::View { .. }
+            | Task::Cards { .. }
+            | Task::Dialogue { .. } => block,
             Task::Ask { question, .. } => format!("{block}{}", question.trim()),
         }
     }
@@ -140,7 +165,7 @@ impl Plan {
     pub fn tokens_to_send(&self) -> u32 {
         let items: u32 = self.included().iter().map(|i| i.tokens + 12).sum();
         let extra = match &self.task {
-            Task::Summary { .. } => {
+            Task::Summary { .. } | Task::View { .. } => {
                 let parts = self
                     .notices
                     .iter()
@@ -152,7 +177,9 @@ impl Plan {
                 // Each part, and the summaries of the parts once more.
                 summary::PROMPT_OVERHEAD * (parts + 1) + parts * 350
             }
-            Task::Quiz { .. } => summary::PROMPT_OVERHEAD,
+            Task::Quiz { .. } | Task::Cards { .. } | Task::Dialogue { .. } => {
+                summary::PROMPT_OVERHEAD
+            }
             Task::Ask {
                 question,
                 conversation,
@@ -490,6 +517,7 @@ impl Assistant {
         feature: Feature,
         key: Option<String>,
     ) -> Result<(EngineConfig, Arc<dyn LanguageModel>), AiError> {
+        self.check_feature(feature)?;
         let config = self.engine_config(Some(feature));
         let model = self.model_for(&config, key)?;
         Ok((config, model))
@@ -523,7 +551,7 @@ impl Assistant {
         }
     }
 
-    fn budget(&self, info: &ModelInfo) -> u32 {
+    pub(crate) fn budget(&self, info: &ModelInfo) -> u32 {
         if info.external {
             info.context_tokens
         } else {
@@ -533,11 +561,11 @@ impl Assistant {
         }
     }
 
-    fn keeps_local(&self, external: bool) -> bool {
+    pub(crate) fn keeps_local(&self, external: bool) -> bool {
         external || !self.settings().private_local
     }
 
-    fn consent_needed(&self, external: bool, paths: &[String]) -> bool {
+    pub(crate) fn consent_needed(&self, external: bool, paths: &[String]) -> bool {
         if !external {
             return false;
         }
@@ -545,7 +573,7 @@ impl Assistant {
         !lock(&self.consent).covers(mode, paths)
     }
 
-    fn item_ref(&self, path: &str) -> Result<ItemRef, AiError> {
+    pub(crate) fn item_ref(&self, path: &str) -> Result<ItemRef, AiError> {
         let rel = paths::normalize(path)?;
         let item = self.lib.item(&rel)?;
         Ok(ItemRef {
@@ -561,9 +589,22 @@ impl Assistant {
         format: Option<SummaryFormat>,
         key: Option<String>,
     ) -> Result<Plan, AiError> {
+        self.prepare_summary_as(Feature::Summarize, target, format, key)
+    }
+
+    /// [`Self::prepare_summary`] for another feature that reads a whole
+    /// item the same way (quiz questions, cards, note views), so its own
+    /// switch and engine apply.
+    pub(crate) fn prepare_summary_as(
+        &self,
+        feature: Feature,
+        target: &SummaryTarget,
+        format: Option<SummaryFormat>,
+        key: Option<String>,
+    ) -> Result<Plan, AiError> {
         let settings = self.settings();
         let format = format.unwrap_or(settings.summary_format);
-        let (config, model) = self.resolve_model(Feature::Summarize, key)?;
+        let (config, model) = self.resolve_model(feature, key)?;
         let info = model.info();
         let (path, segments) = match target {
             SummaryTarget::Item { path, pages } => {
@@ -619,7 +660,7 @@ impl Assistant {
         }
         let paths = vec![path];
         Ok(Plan {
-            feature: Feature::Summarize,
+            feature,
             needs_consent: self.consent_needed(info.external, &paths),
             engine: info,
             config,
@@ -649,15 +690,7 @@ impl Assistant {
             path: path.to_owned(),
             pages: None,
         };
-        let mut plan = self.prepare_summary(&target, None, key.clone())?;
-        let (config, model) = self.resolve_model(Feature::Quiz, key)?;
-        let info = model.info();
-        plan.needs_consent = self.consent_needed(info.external, &plan.source_paths());
-        plan.budget = self.budget(&info);
-        plan.engine = info;
-        plan.config = config;
-        plan.model = model;
-        plan.feature = Feature::Quiz;
+        let mut plan = self.prepare_summary_as(Feature::Quiz, &target, None, key)?;
         plan.notices.retain(|n| !matches!(n, Notice::InParts(_)));
         plan.task = Task::Quiz {
             count: count.clamp(1, 30),
@@ -919,6 +952,9 @@ impl Assistant {
         if decision == Decision::Cancel {
             return Err(AiError::NoConsent);
         }
+        // The switch may have been turned off since the plan was made.
+        self.check_feature(plan.feature)?;
+        let _running = self.track(cancel);
         let external = plan.engine.external;
         if external {
             if !self.external_allowed() {
@@ -979,6 +1015,84 @@ impl Assistant {
                     &mut summary_send,
                     on_phase,
                 )?
+            }
+            Task::View { spec, language, .. } => {
+                if items.is_empty() {
+                    return Err(AiError::NoText("No text found to make a view from.".into()));
+                }
+                let mut view_send =
+                    |m: Vec<ChatMessage>, t: u32, s: bool| send(m, t, s, &mut *on_text);
+                summary::summarize_with(
+                    &items,
+                    &spec.instruction(),
+                    spec.max_tokens(),
+                    language,
+                    plan.budget,
+                    &mut view_send,
+                    on_phase,
+                )?
+            }
+            Task::Dialogue { language } => {
+                if items.is_empty() {
+                    return Err(AiError::NoText("No text found to talk about.".into()));
+                }
+                let mut used = Vec::new();
+                let mut tokens = summary::PROMPT_OVERHEAD + 1500;
+                for item in &items {
+                    if tokens + item.tokens + 12 > plan.budget && !used.is_empty() {
+                        break;
+                    }
+                    tokens += item.tokens + 12;
+                    used.push(*item);
+                }
+                let reply = send(
+                    vec![
+                        ChatMessage::system(super::listen::dialogue_prompt(language)),
+                        ChatMessage::user(summary::passages_block(&used)),
+                    ],
+                    1500,
+                    true,
+                    &mut *on_text,
+                )?;
+                (
+                    reply.text,
+                    reply.finish,
+                    reply.tokens_in.unwrap_or(0),
+                    reply.tokens_out.unwrap_or(0),
+                )
+            }
+            Task::Cards {
+                count,
+                types,
+                language,
+            } => {
+                if items.is_empty() {
+                    return Err(AiError::NoText("No text found to make cards from.".into()));
+                }
+                let mut used = Vec::new();
+                let mut tokens = summary::PROMPT_OVERHEAD + 2000;
+                for item in &items {
+                    if tokens + item.tokens + 12 > plan.budget && !used.is_empty() {
+                        break;
+                    }
+                    tokens += item.tokens + 12;
+                    used.push(*item);
+                }
+                let reply = send(
+                    vec![
+                        ChatMessage::system(super::cards::cards_prompt(*count, *types, language)),
+                        ChatMessage::user(summary::passages_block(&used)),
+                    ],
+                    2000,
+                    true,
+                    &mut *on_text,
+                )?;
+                (
+                    reply.text,
+                    reply.finish,
+                    reply.tokens_in.unwrap_or(0),
+                    reply.tokens_out.unwrap_or(0),
+                )
             }
             Task::Quiz { count, language } => {
                 if items.is_empty() {
