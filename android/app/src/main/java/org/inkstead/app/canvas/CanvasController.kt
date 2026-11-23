@@ -36,7 +36,7 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.planner.EventBox
 
 /** Short messages the canvas shows after an action (a snackbar on Android). */
-enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut, VideoTooBig, PointsThinned }
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut, VideoTooBig, PointsThinned, CircleSelectTip }
 
 /** The shape panel's styling of one shape kind; the color and width come from the pen (PEN-19). */
 data class ShapeStyling(val fill: String? = null, val heads: String = "none", val lineStyle: LineStyle = LineStyle.Solid) {
@@ -45,6 +45,9 @@ data class ShapeStyling(val fill: String? = null, val heads: String = "none", va
         val Standard = ShapeStyling()
     }
 }
+
+/** How many times circle to lasso explains itself (PEN-35 T15). */
+const val CIRCLE_TIPS = 3
 
 /** A new sticker's side in pt, as on iOS. */
 const val STICKER_SIZE = 96f
@@ -212,6 +215,29 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     fun setShapeFill(fill: String?) = update { it.copy(shapeFill = fill) }
     fun setLineStyle(style: LineStyle) = update { it.copy(lineStyle = style) }
     fun setHeads(heads: String) = update { it.copy(heads = heads) }
+
+    // Circle to lasso (PEN-35)
+
+    /**
+     * At the hold of a stroke (PEN-35 T11): when "Circle to select" is on and the stroke is a closed
+     * loop around ink or objects, selects what it holds by the lasso's own rule and returns true;
+     * the stroke is never committed, so there is nothing to undo. The first [CIRCLE_TIPS] times it
+     * says how it works. False: hold to shape goes on as before.
+     */
+    fun circleToLasso(points: List<org.inkstead.app.ink.InkPoint>, style: PenStyle): Boolean {
+        if (!state.prefs.circleToSelect || points.size < 8) return false
+        val p = page ?: return false
+        val fillMode = style.tool == PenTool.Highlighter && editor.state.highlighterFill
+        val flat = FloatArray(points.size * 2).also { a -> points.forEachIndexed { i, pt -> a[2 * i] = pt.x; a[2 * i + 1] = pt.y } }
+        val sel = runCatching { p.circleToLasso(style.tool, fillMode, flat, editor.lassoMostly, editor.lassoKinds) }.getOrNull()
+        if (sel == null || sel.isEmpty) return false
+        if (!editor.select(sel)) return false
+        if (state.prefs.circleTipsShown < CIRCLE_TIPS) {
+            setPrefs(state.prefs.copy(circleTipsShown = state.prefs.circleTipsShown + 1))
+            notify(CanvasNotice.CircleSelectTip)
+        }
+        return true
+    }
 
     // More shapes (PEN-33)
 

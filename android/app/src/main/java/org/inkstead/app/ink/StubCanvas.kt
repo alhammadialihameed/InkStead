@@ -296,6 +296,11 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         Watercolor.paint(PenStyle.of(s.view.style), id, s.view.outline, darkPage, eInk)
     }
 
+    override fun circleToLasso(tool: PenTool, fillMode: Boolean, points: FloatArray, mostly: Boolean, kinds: SelectKinds): CanvasSelection? {
+        if (!StubCanvasGeometry.circleToLassoAllowed(tool, fillMode) || !StubCanvasGeometry.isLoop(points)) return null
+        return select(points, mostly, kinds).takeIf { !it.isEmpty }
+    }
+
     /** The stub has no reference render (the core's CPU render). */
     override fun watercolorReference(id: String, x: Float, y: Float, width: Int, height: Int, scale: Float, darkPage: Boolean): ByteArray? = null
 

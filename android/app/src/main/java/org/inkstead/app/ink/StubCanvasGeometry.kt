@@ -301,6 +301,43 @@ object StubCanvasGeometry : CanvasGeometry {
         return differ.toFloat() / (a.size / 4)
     }
 
+    override fun circleToLassoAllowed(tool: PenTool, fillMode: Boolean): Boolean = when (tool) {
+        PenTool.Highlighter -> !fillMode
+        PenTool.Tape -> false
+        else -> true
+    }
+
+    override fun circleToLassoClosePt(): Float = PenDefaults.mm(8f)
+
+    /**
+     * Whether a stroke is a closed loop (PEN-35), as the core decides: at least 8 mm across, its ends
+     * within 8 mm (and half its size), turning at least 270° on its way round.
+     */
+    fun isLoop(points: FloatArray): Boolean {
+        val pts = ArrayList<Pair<Float, Float>>()
+        for (i in 0 until points.size / 2) {
+            val p = points[2 * i] to points[2 * i + 1]
+            if (!p.first.isFinite() || !p.second.isFinite()) continue
+            val last = pts.lastOrNull()
+            if (last == null || hypot(last.first - p.first, last.second - p.second) >= 0.5f) pts += p
+        }
+        if (pts.size < 8) return false
+        val diag = hypot(pts.maxOf { it.first } - pts.minOf { it.first }, pts.maxOf { it.second } - pts.minOf { it.second })
+        val gap = hypot(pts.last().first - pts.first().first, pts.last().second - pts.first().second)
+        if (diag < PenDefaults.mm(8f) || gap > circleToLassoClosePt() || gap > diag * 0.5f) return false
+        val kept = arrayListOf(pts[0])
+        for (p in pts.drop(1)) if (hypot(p.first - kept.last().first, p.second - kept.last().second) >= 2f) kept += p
+        var turn = 0.0
+        for (i in 0 until kept.size - 2) {
+            val ax = (kept[i + 1].first - kept[i].first).toDouble()
+            val ay = (kept[i + 1].second - kept[i].second).toDouble()
+            val cx = (kept[i + 2].first - kept[i + 1].first).toDouble()
+            val cy = (kept[i + 2].second - kept[i + 1].second).toDouble()
+            turn += kotlin.math.atan2(ax * cy - ay * cx, ax * cx + ay * cy)
+        }
+        return Math.toDegrees(abs(turn)) >= 270.0
+    }
+
     override fun shapeHandleAt(params: String, x: Float, y: Float, radius: Float): String? =
         shapeHandles(params).map { it to hypot(it.x - x, it.y - y) }.filter { it.second <= radius }.minByOrNull { it.second }?.first?.id
 

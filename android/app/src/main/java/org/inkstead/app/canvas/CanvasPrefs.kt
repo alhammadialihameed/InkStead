@@ -62,6 +62,10 @@ data class CanvasPrefs(
     // Watercolor (PEN-34): how wet (0 Dry, 0.5 Medium, 1 Wet) and the paper texture.
     val watercolorWetness: Float = 0.5f,
     val watercolorTexture: Boolean = true,
+    // Circle to lasso (PEN-35): "Circle to select" in Settings, Pen and handwriting (this device), and how
+    // often its tip showed.
+    val circleToSelect: Boolean = true,
+    val circleTipsShown: Int = 0,
     // Text and objects (PAG-14, PAG-15, PAG-17)
     val typingStartsTextBox: Boolean = true,
     val textFont: String = "system",
@@ -117,6 +121,8 @@ data class CanvasPrefs(
         "nibRatio" to nibRatio.toString(),
         "watercolorWetness" to watercolorWetness.toString(),
         "watercolorTexture" to watercolorTexture.toString(),
+        "circleToSelect" to circleToSelect.toString(),
+        "circleTipsShown" to circleTipsShown.toString(),
         "typingStartsTextBox" to typingStartsTextBox.toString(),
         "textFont" to textFont,
         "textSize" to textSize.toString(),
@@ -183,6 +189,8 @@ data class CanvasPrefs(
                 nibRatio = f("nibRatio", d.nibRatio).coerceIn(1f, 20f),
                 watercolorWetness = f("watercolorWetness", d.watercolorWetness).coerceIn(0f, 1f),
                 watercolorTexture = b("watercolorTexture", d.watercolorTexture),
+                circleToSelect = b("circleToSelect", d.circleToSelect),
+                circleTipsShown = i("circleTipsShown", d.circleTipsShown).coerceAtLeast(0),
                 typingStartsTextBox = b("typingStartsTextBox", d.typingStartsTextBox),
                 textFont = s("textFont", d.textFont, listOf("system", "serif", "mono", "inkstead", "caveat", "naskh", "sans-arabic")),
                 textSize = f("textSize", d.textSize).coerceIn(8f, 96f),

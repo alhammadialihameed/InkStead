@@ -363,4 +363,7 @@
     <string name="cv_watercolor_medium">Medium</string>
     <string name="cv_watercolor_wet">Wet</string>
     <string name="cv_watercolor_texture">Paper texture</string>
+    <!-- Circle to lasso (PEN-35) -->
+    <string name="cv_circle_tip">Hold still to select what’s inside</string>
+    <string name="cv_circle_tip_phone">Hold still to select</string>
 </resources>
