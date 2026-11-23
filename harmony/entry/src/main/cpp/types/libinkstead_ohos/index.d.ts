@@ -2997,6 +2997,8 @@ export interface AiChat {
    * picture of it (the plan then has a 'textOnly' notice). The answer joins this chat.
    */
   prepareSelection(path: string, text: string, hasPicture: boolean, question: string, key: string | null): AiPlan;
+  /** AUD-25 "Ask" during a recording from the live transcript the core keeps; throws when it is off. */
+  prepareLive(notePath: string, recording: string, question: string, key: string | null): AiPlan;
   /** AUD-25 "Ask" during a recording: the transcript so far and the note. */
   prepareRecording(notePath: string, recording: string, lines: AiTranscriptLine[], question: string,
     key: string | null): AiPlan;

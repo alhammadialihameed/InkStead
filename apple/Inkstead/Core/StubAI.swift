@@ -452,6 +452,12 @@ extension StubAIService {
         try prepareSummary(path: notePath, selection: lines.map(\.text).joined(separator: " "), format: nil, key: key)
     }
 
+    func prepareAskLive(chat: AIChatBackend, notePath: String, recording: String, question: String, key: String?) throws
+        -> AIPlanBackend
+    {
+        throw AIFailure.notAvailable("The live transcript is off. Turn it on to ask.")
+    }
+
     func answerTime(_ plan: AIPlanBackend) -> UInt64? { nil }
 
     func saveRecordingQuestions(transcriptPath: String, _ questions: [AIRecordingQuestion]) throws {}

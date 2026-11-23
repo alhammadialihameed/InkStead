@@ -47,6 +47,9 @@ protocol AIAskService: AnyObject {
         chat: AIChatBackend, notePath: String, recording: String, lines: [AITranscriptLine], question: String,
         key: String?
     ) throws -> AIPlanBackend
+    /// Blocking. From the live transcript the core keeps while recording.
+    func prepareAskLive(chat: AIChatBackend, notePath: String, recording: String, question: String, key: String?) throws
+        -> AIPlanBackend
     /// The moment the plan's last answer refers to.
     func answerTime(_ plan: AIPlanBackend) -> UInt64?
     func saveRecordingQuestions(transcriptPath: String, _ questions: [AIRecordingQuestion]) throws

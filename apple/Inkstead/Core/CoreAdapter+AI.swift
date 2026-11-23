@@ -706,6 +706,17 @@ extension CoreAIService {
             })
     }
 
+    func prepareAskLive(chat: AIChatBackend, notePath: String, recording: String, question: String, key: String?) throws
+        -> AIPlanBackend
+    {
+        guard let chat = chat as? CoreAIChat else { throw AIFailure.other("not a chat of the core") }
+        return CoreAIPlan(
+            try ai {
+                try assistant.prepareAskLive(
+                    chat: chat.chat, notePath: notePath, recording: recording, question: question, key: key)
+            })
+    }
+
     func answerTime(_ plan: AIPlanBackend) -> UInt64? {
         (plan as? CoreAIPlan).flatMap { assistant.answerTime(plan: $0.plan) }
     }

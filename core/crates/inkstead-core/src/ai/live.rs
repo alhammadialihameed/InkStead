@@ -56,6 +56,52 @@ pub struct TranscriptLine {
     pub text: String,
 }
 
+/// A pause this long between two words starts a new line.
+const LINE_GAP_MS: u64 = 1_200;
+/// A line holds at most this many words.
+const LINE_WORDS: usize = 18;
+
+/// The live transcript the core keeps while recording (AUD-08 step 8) as
+/// lines: stable words grouped at pauses, then the tentative text at the
+/// end of what was heard.
+pub fn live_lines(live: &crate::speech::live::LiveText) -> Vec<TranscriptLine> {
+    let mut out: Vec<TranscriptLine> = Vec::new();
+    let mut words: Vec<&str> = Vec::new();
+    let mut start = 0u64;
+    let mut last = 0u64;
+    for w in &live.words {
+        let gap = !words.is_empty() && w.at_ms.saturating_sub(last) > LINE_GAP_MS;
+        if gap || words.len() >= LINE_WORDS {
+            out.push(TranscriptLine {
+                start_ms: start,
+                end_ms: last,
+                text: words.join(" "),
+            });
+            words.clear();
+        }
+        if words.is_empty() {
+            start = w.at_ms;
+        }
+        words.push(w.text.as_str());
+        last = w.at_ms;
+    }
+    if !words.is_empty() {
+        out.push(TranscriptLine {
+            start_ms: start,
+            end_ms: last,
+            text: words.join(" "),
+        });
+    }
+    if !live.tentative.trim().is_empty() {
+        out.push(TranscriptLine {
+            start_ms: last.max(live.heard_ms.saturating_sub(3_000)),
+            end_ms: live.heard_ms,
+            text: live.tentative.trim().to_owned(),
+        });
+    }
+    out
+}
+
 /// Passages of the transcript this long, so an answer can point at a
 /// moment.
 const LINE_PASSAGE_TOKENS: u32 = 160;
@@ -426,6 +472,30 @@ impl Assistant {
             model,
             temperature: self.settings().temperature,
         })
+    }
+
+    /// "Ask" during a recording from the live transcript the core keeps
+    /// while recording, so the apps pass no lines. Fails when no live
+    /// transcript is running: "Ask" then offers to turn it on (AUD-25 edge
+    /// case).
+    pub fn prepare_ask_live(
+        &self,
+        conversation: &Conversation,
+        note_path: &str,
+        recording: &str,
+        question: &str,
+        key: Option<String>,
+    ) -> Result<Plan, AiError> {
+        let live = self.lib.live_transcript().ok_or_else(|| {
+            AiError::NotAvailable("The live transcript is off. Turn it on to ask.".into())
+        })?;
+        if live.paused && live.words.is_empty() {
+            return Err(AiError::NotAvailable(
+                "The live transcript is paused for low battery.".into(),
+            ));
+        }
+        let lines = live_lines(&live);
+        self.prepare_ask_recording(conversation, note_path, recording, &lines, question, key)
     }
 
     /// Keeps the questions of a recording in its transcript file (the
