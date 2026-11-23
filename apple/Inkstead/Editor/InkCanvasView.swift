@@ -480,6 +480,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
                     let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
                     scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: top), animated: false)
                 }
+                // The page number bottom right says the opened page, as the title bar does (PAG-09).
+                showFlowPageNumber(for: page.id)
             }
             pageView.refreshSharp()
         }
@@ -2227,9 +2229,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if art?.hotspots.contains(where: { $0.rect.contains(point) }) == true { return true }
         if events.contains(where: { $0.rect.contains(point) }) { return true }
         let hit = objectHit(at: point)
+        // An open sticky note is no target of a single tap: a double tap types in it (PAG-26 T2), so
+        // the one-finger double tap must get its touches. A folded note opens on a tap, and a
+        // checkbox or link on a note is a target of its own.
+        let targets = hit.objects.filter { id in
+            guard let object = objects[id], object.isSticky else { return true }
+            return StickyNote(object)?.folded != false
+        }
         // Ink written while a video played: a finger tap on it plays the video from there (#401), also
         // while the finger draws.
-        return !hit.objects.isEmpty || hit.strokes.contains { strokes[$0]?.style.tool == .tape }
+        return !targets.isEmpty || hit.strokes.contains { strokes[$0]?.style.tool == .tape }
             || delegate?.canvasHasVideoTime(at: point) == true
     }
 

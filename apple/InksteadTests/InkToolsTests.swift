@@ -151,6 +151,48 @@ final class InkToolsTests: XCTestCase {
         XCTAssertFalse(model.longPress(atMS: 1600))
     }
 
+    /// #247: a scroll that starts slowly, or after a slight hold, scrolls: no long press, and a
+    /// finger on its way is not the held finger when the pen lands (no Straight line chip). The
+    /// same with the core and the stub.
+    func testASlowStartOrASlightHoldScrollsAndIsNeitherALongPressNorHeld() {
+        func creep(_ model: PageTouchModel, from: Double, to: Double, pt: CGFloat, y: CGFloat) -> (meanings: [PageTouchMeaning], pressed: Bool) {
+            var meanings: [PageTouchMeaning] = []
+            var pressed = false
+            var t = from
+            var dy: CGFloat = 0
+            while t + 50 <= to {
+                t += 50
+                dy += pt
+                meanings.append(model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 300, y: y - dy), radius: 12, timeMS: t, onObject: false))
+                if t >= 500 { pressed = model.longPress(atMS: t + 5) || pressed }
+            }
+            return (meanings, pressed)
+        }
+        // A slow start.
+        var model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 300, y: 500), radius: 12, timeMS: 0, onObject: true)
+        var run = creep(model, from: 0, to: 900, pt: 0.75, y: 500)
+        XCTAssertFalse(run.pressed, "a slow start became a long press")
+        XCTAssertTrue(run.meanings.allSatisfy { $0 == .scroll }, "\(run.meanings)")
+        // A slight hold, then a slow start.
+        model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 300, y: 500), radius: 12, timeMS: 0, onObject: true)
+        _ = model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 300.5, y: 500), radius: 12, timeMS: 120, onObject: false)
+        run = creep(model, from: 300, to: 1100, pt: 0.75, y: 500)
+        XCTAssertFalse(run.pressed, "a slight hold then a slow start became a long press")
+        XCTAssertTrue(run.meanings.allSatisfy { $0 == .scroll }, "\(run.meanings)")
+        // A finger on its way when the pen lands.
+        model = PageTouches.makeModel()
+        model.setRules(PageTouchRules())
+        _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 300, y: 600), radius: 12, timeMS: 0, onObject: false)
+        _ = creep(model, from: 0, to: 200, pt: 1.25, y: 600)
+        XCTAssertEqual(model.touch(id: 2, pointer: .pen, phase: .down, at: CGPoint(x: 100, y: 100), radius: nil, timeMS: 205, onObject: false), .drawingStroke)
+        XCTAssertEqual(model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 300, y: 594), radius: 12, timeMS: 215, onObject: false), .scroll)
+        XCTAssertNil(model.heldFinger, "the scrolling finger became the held finger")
+    }
+
     func testAFingerOnItsOwnScrollsAndAStillOneWhileThePenWritesIsHeld() {
         let model = PageTouches.makeModel()
         model.setRules(PageTouchRules())
