@@ -3111,14 +3111,25 @@ export struct PageCanvas {
       Text($r('app.string.shape_point_hint'))
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurface)
+      // Done finishes the shape at its last point (PEN-33 T10; the phones' Done button).
+      Button($r('app.string.done'), { type: ButtonType.Normal })
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().accent)
+        .backgroundColor(Color.Transparent)
+        .height(Size.hitTarget)
+        .padding({ left: Spacing.s2, right: Spacing.s2 })
+        .id('pointShapeDone')
+        .onClick(() => {
+          this.input?.finishPointShape(false);
+          this.redrawWet();
+        })
     }
-    .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+    .padding({ left: 14, right: 6, top: 0, bottom: 0 })
     .backgroundColor(this.c().surfaceRaised)
     .borderRadius(Radius.full)
     .border({ width: 1, color: this.c().outline })
     .margin({ top: Spacing.s3 })
-    .hitTestBehavior(HitTestMode.Transparent)
-    .accessibilityLevel('yes')
     .transition(InkMotion.fade())
     .id('pointShapeHint')
   }

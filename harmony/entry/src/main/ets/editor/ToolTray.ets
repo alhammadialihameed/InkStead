@@ -375,6 +375,10 @@ export struct PenBox {
   @Prop wetness: number = 0.5;
   onWetness: (wetness: number) => void = () => {
   };
+  /** The watercolor brush's paper texture (PEN-34). */
+  @Prop texture: boolean = true;
+  onTexture: (on: boolean) => void = () => {
+  };
   onFillMode: (fill: boolean) => void = () => {
   };
   onFillGapMm: (mm: number) => void = () => {
@@ -518,6 +522,17 @@ export struct PenBox {
       }
       if (this.canvasTools && this.tool === 'watercolor') {
         this.wetnessRow()
+        Row() {
+          Text($r('app.string.watercolor_texture'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.texture })
+            .selectedColor(this.c().accent)
+            .onChange((on: boolean) => this.onTexture(on))
+            .id('watercolorTexture')
+        }
+        .width('100%')
       }
       if (this.canvasTools && this.tool !== 'highlighter') {
         Row({ space: Spacing.s2 }) {

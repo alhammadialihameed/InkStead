@@ -72,6 +72,8 @@ export struct PenSettingsSection {
         Divider().color(this.c().outline)
         this.toggle($r('app.string.pen_set_lasso_rect'), 'lassoRect', this.defaults.lassoRect, false)
         Divider().color(this.c().outline)
+        this.toggle($r('app.string.pen_set_circle_select'), 'circleToSelect', this.defaults.circleToSelect, false)
+        Divider().color(this.c().outline)
         this.toggle($r('app.string.pen_set_scale_width'), 'scaleWidth', this.defaults.scaleWidth, false)
         Divider().color(this.c().outline)
         this.toggle($r('app.string.pen_set_smart_align'), 'smartAlign', this.defaults.smartAlign, false)

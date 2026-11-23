@@ -95,6 +95,14 @@
     {
       "name": "circle_tip_phone",
       "value": "Hold still to select"
+    },
+    {
+      "name": "watercolor_texture",
+      "value": "Paper texture"
+    },
+    {
+      "name": "pen_set_circle_select",
+      "value": "Circle to select"
     }
   ]
 }

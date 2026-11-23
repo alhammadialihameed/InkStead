@@ -95,6 +95,14 @@
     {
       "name": "circle_tip_phone",
       "value": "Houd stil om te selecteren"
+    },
+    {
+      "name": "watercolor_texture",
+      "value": "Papierstructuur"
+    },
+    {
+      "name": "pen_set_circle_select",
+      "value": "Omcirkelen om te selecteren"
     }
   ]
 }

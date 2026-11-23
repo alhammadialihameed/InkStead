@@ -95,6 +95,14 @@
     {
       "name": "circle_tip_phone",
       "value": "أبقِ القلم ثابتًا للتحديد"
+    },
+    {
+      "name": "watercolor_texture",
+      "value": "ملمس الورق"
+    },
+    {
+      "name": "pen_set_circle_select",
+      "value": "التحديد بالإحاطة"
     }
   ]
 }
