@@ -242,7 +242,7 @@ fn recording_questions_are_saved_in_the_vtt() {
         answer: "The teacher.".into(),
         at_ms: Some(0),
     };
-    a.save_recording_questions("Talk.vtt", &[q.clone()])
+    a.save_recording_questions("Talk.vtt", std::slice::from_ref(&q))
         .unwrap();
     assert_eq!(a.recording_questions("Talk.vtt"), [q]);
 }

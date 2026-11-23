@@ -62,6 +62,7 @@ mod workspace;
 
 pub use ai::*;
 pub use applock::*;
+pub use assistant::*;
 pub use audio::*;
 pub use canvas::*;
 pub use collab::*;
@@ -76,6 +77,7 @@ pub use looks::*;
 pub use media::*;
 pub use planner::*;
 pub use recognize::*;
+pub use selection::*;
 pub use speech::*;
 pub use sync::*;
 pub use transport::*;

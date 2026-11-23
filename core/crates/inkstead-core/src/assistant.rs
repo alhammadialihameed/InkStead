@@ -261,25 +261,42 @@ mod tests {
 
     #[test]
     fn first_lines() {
-        assert_eq!(first_line("---\ntags: [a]\n---\n# Cells\n\nThe **nucleus** holds DNA.\n"), "The nucleus holds DNA.");
+        assert_eq!(
+            first_line("---\ntags: [a]\n---\n# Cells\n\nThe **nucleus** holds DNA.\n"),
+            "The nucleus holds DNA."
+        );
         assert_eq!(first_line("- [ ] Buy milk\n"), "Buy milk");
         assert_eq!(first_line("# Only a title\n"), "");
         assert!(first_line(&"word ".repeat(60)).ends_with('…'));
-        assert_eq!(task_line("  Call   Ana ", Some("2026-12-01")), "- [ ] Call Ana 📅 2026-12-01");
+        assert_eq!(
+            task_line("  Call   Ana ", Some("2026-12-01")),
+            "- [ ] Call Ana 📅 2026-12-01"
+        );
         assert_eq!(task_line("Call Ana", None), "- [ ] Call Ana");
     }
 
     #[test]
     fn notes_are_found_with_their_first_line() {
         let (_d, lib) = library();
-        note(&lib, "Cells", "# Cells\n\nMitochondria make energy for the cell.\n");
+        note(
+            &lib,
+            "Cells",
+            "# Cells\n\nMitochondria make energy for the cell.\n",
+        );
         lib.reindex().unwrap();
         let found = lib.assistant_find_notes("mitochondria", 5).unwrap();
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].title, "Cells");
-        assert_eq!(found[0].first_line, "Mitochondria make energy for the cell.");
+        assert_eq!(
+            found[0].first_line,
+            "Mitochondria make energy for the cell."
+        );
         lib.set_assistant_shows_notes(false).unwrap();
-        assert!(lib.assistant_find_notes("mitochondria", 5).unwrap().is_empty());
+        assert!(
+            lib.assistant_find_notes("mitochondria", 5)
+                .unwrap()
+                .is_empty()
+        );
         assert!(lib.assistant_open_note("Cells.md").is_err());
     }
 
@@ -287,16 +304,24 @@ mod tests {
     fn adding_to_a_note_and_the_lock() {
         let (_d, lib) = library();
         let path = note(&lib, "Lab", "# Lab\n\nFirst.\n");
-        lib.assistant_add_to_note(&path, "Second.", false, false).unwrap();
+        lib.assistant_add_to_note(&path, "Second.", false, false)
+            .unwrap();
         let text = std::fs::read_to_string(lib.root().join(&path)).unwrap();
         assert_eq!(text, "# Lab\n\nFirst.\n\nSecond.\n");
         assert!(matches!(
             lib.assistant_add_to_note(&path, "x", true, false),
             Err(Error::Locked)
         ));
-        lib.assistant_add_to_note(&path, "Third.", true, true).unwrap();
-        assert!(lib.assistant_add_to_note(&path, "  ", false, false).is_err());
-        assert!(lib.assistant_add_to_note("Secret.md.age", "x", false, false).is_err());
+        lib.assistant_add_to_note(&path, "Third.", true, true)
+            .unwrap();
+        assert!(
+            lib.assistant_add_to_note(&path, "  ", false, false)
+                .is_err()
+        );
+        assert!(
+            lib.assistant_add_to_note("Secret.md.age", "x", false, false)
+                .is_err()
+        );
         assert!(lib.hidden_from_assistant("Secret.md.age"));
         assert!(!lib.hidden_from_assistant(&path));
     }
@@ -308,11 +333,16 @@ mod tests {
         assert!(item.path.starts_with("Inbox/"));
         let text = std::fs::read_to_string(lib.root().join(&item.path)).unwrap();
         assert!(text.trim_end().ends_with("Remember the microscope"));
-        let tasks = lib.assistant_add_task("Call Ana", Some("2026-12-01")).unwrap();
+        let tasks = lib
+            .assistant_add_task("Call Ana", Some("2026-12-01"))
+            .unwrap();
         lib.assistant_add_task("Buy slides", None).unwrap();
         assert_eq!(tasks, "Inbox/Tasks.md");
         let text = std::fs::read_to_string(lib.root().join(&tasks)).unwrap();
-        assert!(text.ends_with("- [ ] Call Ana 📅 2026-12-01\n- [ ] Buy slides\n"), "{text}");
+        assert!(
+            text.ends_with("- [ ] Call Ana 📅 2026-12-01\n- [ ] Buy slides\n"),
+            "{text}"
+        );
         assert!(lib.assistant_add_task("x", Some("tomorrow")).is_err());
         // The task list sees them.
         let all = lib.tasks(&Default::default()).unwrap();

@@ -24,9 +24,15 @@ impl InkLibrary {
     /// `kind`: `markdown`, `text-box`, `sticky-note`, `pdf`, `epub` or
     /// `handwriting`.
     #[napi]
-    pub fn selection_tools(&self, path: String, text: String, kind: String) -> Result<SelectionTools> {
-        let kind = core::selection::SelectionKind::parse(&kind)
-            .ok_or_else(|| to_js_error(core::Error::InvalidArgument(format!("unknown kind {kind}"))))?;
+    pub fn selection_tools(
+        &self,
+        path: String,
+        text: String,
+        kind: String,
+    ) -> Result<SelectionTools> {
+        let kind = core::selection::SelectionKind::parse(&kind).ok_or_else(|| {
+            to_js_error(core::Error::InvalidArgument(format!("unknown kind {kind}")))
+        })?;
         let t = self
             .inner
             .selection_tools(&path, &text, kind)

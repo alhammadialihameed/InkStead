@@ -32,7 +32,9 @@ impl InkLibrary {
 
     #[napi]
     pub fn set_assistant_shows_notes(&self, on: bool) -> Result<()> {
-        self.inner.set_assistant_shows_notes(on).map_err(to_js_error)
+        self.inner
+            .set_assistant_shows_notes(on)
+            .map_err(to_js_error)
     }
 
     #[napi]
@@ -48,7 +50,10 @@ impl InkLibrary {
 
     #[napi]
     pub fn assistant_open_note(&self, path: String) -> Result<AssistantNote> {
-        self.inner.assistant_open_note(&path).map(note).map_err(to_js_error)
+        self.inner
+            .assistant_open_note(&path)
+            .map(note)
+            .map_err(to_js_error)
     }
 
     #[napi]

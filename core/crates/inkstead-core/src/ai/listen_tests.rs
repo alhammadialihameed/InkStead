@@ -67,10 +67,7 @@ fn each_piece_has_its_language() {
     );
     assert_eq!(guess_lang("The cell is the unit of life"), "en");
     assert_eq!(guess_lang("1 2 3"), "");
-    let s = script(
-        "# الخلية\n\nالخلية هي وحدة الحياة.\n\nThe cell.\n",
-        "nl",
-    );
+    let s = script("# الخلية\n\nالخلية هي وحدة الحياة.\n\nThe cell.\n", "nl");
     assert_eq!(s[0].lang, "ar");
     assert_eq!(s[2].lang, "en");
     assert_eq!(main_lang(&s), "ar");

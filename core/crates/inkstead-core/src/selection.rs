@@ -143,7 +143,12 @@ impl Library {
     }
 
     /// The selection tools for text selected in the item at `path`.
-    pub fn selection_tools(&self, path: &str, text: &str, kind: SelectionKind) -> Result<SelectionTools> {
+    pub fn selection_tools(
+        &self,
+        path: &str,
+        text: &str,
+        kind: SelectionKind,
+    ) -> Result<SelectionTools> {
         let encrypted = !path.is_empty() && self.in_encrypted(path)?;
         Ok(tools_for(text, kind, encrypted))
     }
@@ -158,7 +163,11 @@ mod tests {
         let t = tools_for("  mitochondria\n", SelectionKind::Markdown, false);
         assert!(t.look_up && t.translate && t.replace && t.search_web && !t.confirm_web);
         assert_eq!(t.text, "mitochondria");
-        let t = tools_for("The cell makes energy from sugar and oxygen.", SelectionKind::PdfText, false);
+        let t = tools_for(
+            "The cell makes energy from sugar and oxygen.",
+            SelectionKind::PdfText,
+            false,
+        );
         assert!(!t.look_up, "too many words to look up");
         assert!(t.translate && !t.replace);
         assert!(!tools_for("x", SelectionKind::Handwriting, false).replace);
@@ -166,7 +175,14 @@ mod tests {
         let none = tools_for(" -- ", SelectionKind::Markdown, false);
         assert!(!none.look_up && !none.translate && !none.search_web);
         assert!(tools_for("secret", SelectionKind::Markdown, true).confirm_web);
-        for k in ["markdown", "text-box", "sticky-note", "pdf", "epub", "handwriting"] {
+        for k in [
+            "markdown",
+            "text-box",
+            "sticky-note",
+            "pdf",
+            "epub",
+            "handwriting",
+        ] {
             assert!(SelectionKind::parse(k).is_some());
         }
     }

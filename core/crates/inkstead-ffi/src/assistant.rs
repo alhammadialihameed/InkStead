@@ -71,7 +71,11 @@ impl InkLibrary {
     }
 
     /// `due` is `YYYY-MM-DD`. Returns the task file's path.
-    pub fn assistant_add_task(&self, text: String, due: Option<String>) -> Result<String, InksteadError> {
+    pub fn assistant_add_task(
+        &self,
+        text: String,
+        due: Option<String>,
+    ) -> Result<String, InksteadError> {
         Ok(self.inner.assistant_add_task(&text, due.as_deref())?)
     }
 }

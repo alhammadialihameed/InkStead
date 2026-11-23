@@ -81,7 +81,7 @@ pub fn transcript_passages(recording: &str, lines: &[TranscriptLine]) -> Vec<Pla
     let mut out: Vec<PlanItem> = Vec::new();
     let mut text = String::new();
     let mut start: Option<u64> = None;
-    let mut flush = |text: &mut String, start: &mut Option<u64>, out: &mut Vec<PlanItem>| {
+    let flush = |text: &mut String, start: &mut Option<u64>, out: &mut Vec<PlanItem>| {
         if let Some(ms) = start.take()
             && !text.trim().is_empty()
         {
@@ -387,7 +387,7 @@ impl Assistant {
             .chain(note_items.iter())
             .map(|p| (words(&p.text).intersection(&q).count(), p.clone()))
             .collect();
-        rest.sort_by(|a, b| b.0.cmp(&a.0));
+        rest.sort_by_key(|r| std::cmp::Reverse(r.0));
         for (score, p) in rest {
             if score == 0 && used > budget / 2 {
                 continue;
