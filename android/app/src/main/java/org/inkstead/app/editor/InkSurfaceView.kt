@@ -557,7 +557,9 @@ class InkSurfaceView(
                 transaction.addTransactionCommittedListener(
                     context.mainExecutor,
                     object : SurfaceControlCompat.TransactionCommittedListener {
-                        override fun onTransactionCommitted() = postOnAnimation(dryApplied)
+                        // The next dry frame may start now (#180, #181): waiting for the next
+                        // animation frame as well allowed one dry frame every second vsync.
+                        override fun onTransactionCommitted() = dryApplied.run()
                     },
                 )
             }.isSuccess

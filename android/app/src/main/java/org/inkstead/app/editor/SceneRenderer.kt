@@ -259,24 +259,57 @@ object SceneRenderer {
             // laid out only within the clip it is recorded with.
             val board = cv != null && cv.whiteboard
             val reach = if (board) BOARD_REACH else 0
+            // A page that fits a texture is kept as one, in screen pixels at the zoom it was
+            // recorded at: a frame that only scrolls draws that texture instead of every stroke
+            // again (#180), and a pinch scales it until the zoom ends (#181).
+            // With a margin around the page for strokes that run past its edge.
+            val k = s.content.scale
+            val margin = kotlin.math.ceil(LAYER_MARGIN_PT * k).toInt()
+            val texW = kotlin.math.ceil(s.pageWidth * k).toInt() + 2 * margin + 1
+            val texH = kotlin.math.ceil(s.pageHeight * k).toInt() + 2 * margin + 1
+            // Highlighter ink blends with what is under it, so the texture holds the paper too;
+            // a page drawn over a PDF (DOC-02) or turned (PAG-28) keeps drawing its strokes.
+            val layer = !board && turn == null && s.backdrop == null && texW <= MAX_LAYER_SIDE && texH <= MAX_LAYER_SIDE && texW.toLong() * texH <= MAX_LAYER_PIXELS
             val node = s.content.node ?: RenderNode("page").also { node ->
-                val w = if (board) 2 * BOARD_REACH else kotlin.math.ceil(s.pageWidth).toInt() + 1
-                val h = if (board) 2 * BOARD_REACH else kotlin.math.ceil(s.pageHeight).toInt() + 1
+                val w = if (board) 2 * BOARD_REACH else if (layer) texW else kotlin.math.ceil(s.pageWidth).toInt() + 1
+                val h = if (board) 2 * BOARD_REACH else if (layer) texH else kotlin.math.ceil(s.pageHeight).toInt() + 1
                 node.setPosition(0, 0, w, h)
-                node.clipToBounds = false
+                node.clipToBounds = layer
                 val recording = node.beginRecording()
                 try {
                     recording.translate(reach.toFloat(), reach.toFloat())
+                    if (layer) {
+                        recording.translate(margin.toFloat(), margin.toFloat())
+                        recording.scale(k, k)
+                        p.fill.color = s.colors.page
+                        recording.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.fill)
+                    }
                     drawContent(recording, s, p, s.content.scale)
                 } finally {
                     node.endRecording()
                 }
+                node.setUseCompositingLayer(layer, null)
                 s.content.node = node
             }
             canvas.save()
-            canvas.translate(-reach.toFloat(), -reach.toFloat())
+            if (layer) {
+                // Back to screen pixels, on whole pixels so the texture is drawn 1:1 and sharp.
+                val t = s.transform
+                canvas.scale(1f / t.scale, 1f / t.scale)
+                canvas.translate(kotlin.math.round(t.offsetX) - t.offsetX, kotlin.math.round(t.offsetY) - t.offsetY)
+                if (t.scale != k) canvas.scale(t.scale / k, t.scale / k)
+                canvas.translate(-margin.toFloat(), -margin.toFloat())
+            } else {
+                canvas.translate(-reach.toFloat(), -reach.toFloat())
+            }
             canvas.drawRenderNode(node)
             canvas.restore()
+            if (layer) {
+                // The texture's paper covers half of the page's hairline edge.
+                p.line.color = s.colors.pageEdge
+                p.line.strokeWidth = 1f / s.transform.scale
+                canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.line)
+            }
         } else {
             drawContent(canvas, s, p, s.transform.scale)
         }
@@ -412,4 +445,11 @@ object SceneRenderer {
 
     /** How far a whiteboard's recording reaches from the origin, pt (the core allows ±500,000). */
     private const val BOARD_REACH = 1 shl 19
+
+    /** The largest page texture: within every GPU's texture size, and at most 48 MB. */
+    private const val MAX_LAYER_SIDE = 4096
+    private const val MAX_LAYER_PIXELS = 12L * 1024 * 1024
+
+    /** Room around the page in its texture, pt. */
+    private const val LAYER_MARGIN_PT = 48f
 }
