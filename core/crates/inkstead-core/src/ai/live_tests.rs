@@ -293,7 +293,9 @@ fn asking_live_needs_the_live_transcript() {
         None,
     );
     assert!(matches!(r, Err(AiError::NotAvailable(_))));
+}
 
+#[test]
 fn a_picture_goes_only_to_an_engine_that_reads_pictures() {
     use super::config::{EngineConfig, EngineKind};
     let (_d, _lib, a, path) = setup();
