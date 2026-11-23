@@ -142,6 +142,13 @@ private class NativeKnowledgeLibrary(private val lib: InkLibrary) : KnowledgeLib
 
     override fun quickCapture(kind: String, via: String): LibraryItem = lib.quickCapture(kind, via).toApp()
 
+    override fun assistantNewNote(text: String): LibraryItem = lib.assistantNewNote(text).toApp()
+
+    override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) =
+        lib.assistantAddToNote(path, text, appLocked, capturesWhileLocked)
+
+    override fun assistantAddTask(text: String, due: String?): String = lib.assistantAddTask(text, due)
+
     override fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef> =
         lib.inkBlockRefs(notePath, text).map { InkBlockRef(it.start.toInt(), it.end.toInt(), it.svgPath, it.inkjPath, it.editable) }
 }

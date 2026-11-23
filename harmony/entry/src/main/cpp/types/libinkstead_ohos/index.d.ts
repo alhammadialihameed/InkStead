@@ -107,6 +107,28 @@ export interface InkLibrary {
   selectionTools(path: string, text: string, kind: string): SelectionTools;
 }
 
+/** ORG-20: a note as the system assistant sees it. */
+export interface AssistantNote {
+  path: string;
+  title: string;
+  firstLine: string;
+}
+
+export interface InkLibrary {
+  /** ORG-20 "Show notes to the system assistant" (synced, on). */
+  assistantShowsNotes(): boolean;
+  setAssistantShowsNotes(on: boolean): void;
+  /** Encrypted notes and locked notebooks are never found or named. */
+  assistantFindNotes(query: string, limit: number): AssistantNote[];
+  assistantOpenNote(path: string): AssistantNote;
+  /** A quick capture in the inbox with `text`. */
+  assistantNewNote(text: string): LibraryItem;
+  /** Throws while the app is locked unless quick capture while locked is on. */
+  assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void;
+  /** `due` is YYYY-MM-DD; returns the task file's path. */
+  assistantAddTask(text: string, due: string | null): string;
+}
+
 export interface InkLibrary {
   id(): string;
   name(): string;

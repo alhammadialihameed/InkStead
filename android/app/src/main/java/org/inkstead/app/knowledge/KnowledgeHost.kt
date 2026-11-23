@@ -152,6 +152,21 @@ fun KnowledgeAppEffects(repository: InkRepository, openPath: (String, Int?) -> U
                     repository.changed()
                     openPath(it.path, null)
                 }
+                // ORG-20: links are followed once the app is open and unlocked.
+                is KnowledgeRoutes.Link.NewNote -> runCatching { repository.know { assistantNewNote(l.text) } }.onSuccess {
+                    repository.changed()
+                    openPath(it.path, null)
+                }
+                is KnowledgeRoutes.Link.AddToNote -> runCatching {
+                    repository.know { assistantAddToNote(l.path, l.text, appLocked = false, capturesWhileLocked = true) }
+                }.onSuccess {
+                    repository.changed()
+                    openPath(l.path, null)
+                }
+                is KnowledgeRoutes.Link.AddTask -> runCatching { repository.know { assistantAddTask(l.text, l.due) } }.onSuccess {
+                    repository.changed()
+                    go(Place.Tasks)
+                }
                 null -> Unit
             }
         }

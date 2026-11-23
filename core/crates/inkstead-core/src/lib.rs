@@ -10,6 +10,7 @@
 
 pub mod ai;
 pub mod applock;
+pub mod assistant;
 pub mod assets;
 pub mod audio;
 pub mod backup;

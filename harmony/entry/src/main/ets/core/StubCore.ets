@@ -4,6 +4,7 @@ import {
   Affine,
   ListenLang,
   SelectionTools,
+  AssistantNote,
   AuthorSpan,
   HandwritingHeading,
   PagePaper,
@@ -5327,6 +5328,42 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       text: clean
     };
     return tools;
+  }
+
+  // ORG-20: the system assistant's actions on the stub library.
+
+  assistantShowsNotes(): boolean {
+    return true;
+  }
+
+  setAssistantShowsNotes(on: boolean): void {
+  }
+
+  assistantFindNotes(query: string, limit: number): AssistantNote[] {
+    return this.search(query, limit).map((h: SearchHit) => {
+      const n: AssistantNote = { path: h.path, title: h.title, firstLine: h.snippet };
+      return n;
+    });
+  }
+
+  assistantOpenNote(path: string): AssistantNote {
+    const item = this.item(path);
+    const n: AssistantNote = { path: item.path, title: item.name, firstLine: '' };
+    return n;
+  }
+
+  assistantNewNote(text: string): LibraryItem {
+    return this.quickCapture('note', 'assistant');
+  }
+
+  assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void {
+    if (appLocked && !capturesWhileLocked) {
+      throw new Error('locked');
+    }
+  }
+
+  assistantAddTask(text: string, due: string | null): string {
+    return this.quickCapture('note', 'assistant').path;
   }
 
   aiAssistant(): AiAssistant {
