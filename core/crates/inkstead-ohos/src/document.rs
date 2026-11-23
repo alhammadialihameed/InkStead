@@ -719,7 +719,12 @@ impl napi_ohos::Task for WebNoteTask {
     fn compute(&mut self) -> Result<Self::Output> {
         let pictures = self.lib.web_pictures();
         self.lib
-            .save_web_note(&self.url, &self.parent, pictures, &doc::webnote::HttpFetcher)
+            .save_web_note(
+                &self.url,
+                &self.parent,
+                pictures,
+                &doc::webnote::HttpFetcher,
+            )
             .map_err(to_js_error)
     }
 
@@ -766,7 +771,10 @@ impl InkLibrary {
 
     /// The note's new text, to compare before replacing it.
     #[napi(ts_return_type = "Promise<string>")]
-    pub fn refresh_web_note(&self, path: String) -> napi_ohos::bindgen_prelude::AsyncTask<WebRefreshTask> {
+    pub fn refresh_web_note(
+        &self,
+        path: String,
+    ) -> napi_ohos::bindgen_prelude::AsyncTask<WebRefreshTask> {
         napi_ohos::bindgen_prelude::AsyncTask::new(WebRefreshTask {
             lib: Arc::clone(&self.inner),
             path,
@@ -775,7 +783,9 @@ impl InkLibrary {
 
     #[napi]
     pub fn queue_web_page(&self, url: String, parent: String) -> Result<()> {
-        self.inner.queue_web_page(&url, &parent).map_err(to_js_error)
+        self.inner
+            .queue_web_page(&url, &parent)
+            .map_err(to_js_error)
     }
 
     #[napi]

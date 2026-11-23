@@ -66,7 +66,13 @@ fn the_readable_part_leaves_out_menus_ads_and_comments() {
     assert!(!a.partial);
     assert!(a.text.contains("mitochondria"));
     assert!(a.text.contains("electron transport chain"));
-    for gone in ["Buy the new microscope", "Most read", "Great article", "All rights reserved", "Share"] {
+    for gone in [
+        "Buy the new microscope",
+        "Most read",
+        "Great article",
+        "All rights reserved",
+        "Share",
+    ] {
         assert!(!a.text.contains(gone), "{gone} is in {}", a.text);
     }
 }
@@ -86,19 +92,34 @@ fn a_page_becomes_a_markdown_note_with_its_pictures() {
     assert_eq!(note.missing_pictures, 0);
     assert!(note.path.starts_with("Reading/How cells make energy"));
     let text = std::fs::read_to_string(lib.root().join(&note.path)).unwrap();
-    assert!(text.starts_with(&format!("---\nsource: \"{url}\"\nsite: \"The Daily Lab\"\nsaved: ")), "{text}");
+    assert!(
+        text.starts_with(&format!(
+            "---\nsource: \"{url}\"\nsite: \"The Daily Lab\"\nsaved: "
+        )),
+        "{text}"
+    );
     assert!(text.contains("author: \"Mira Tan\""));
     assert!(text.contains("\n# How cells make energy\n"));
     // The page's own h1 is not repeated.
     assert_eq!(text.matches("How cells make energy").count(), 2, "{text}");
     assert!(text.contains("## The steps"));
-    assert!(text.contains("1. Glycolysis splits glucose in the cytoplasm."), "{text}");
-    assert!(text.contains("[which fuel to burn](https://dailylab.example/science/fuel)"), "{text}");
+    assert!(
+        text.contains("1. Glycolysis splits glucose in the cytoplasm."),
+        "{text}"
+    );
+    assert!(
+        text.contains("[which fuel to burn](https://dailylab.example/science/fuel)"),
+        "{text}"
+    );
     // Pictures in order, saved next to the note.
-    let pic = text.find("![A mitochondrion](<_media/web-").expect("picture");
+    let pic = text
+        .find("![A mitochondrion](<_media/web-")
+        .expect("picture");
     assert!(text.find("electron transport chain").unwrap() < pic);
     assert!(pic < text.find("which fuel").unwrap());
-    let media: Vec<_> = std::fs::read_dir(lib.root().join("Reading/_media")).unwrap().collect();
+    let media: Vec<_> = std::fs::read_dir(lib.root().join("Reading/_media"))
+        .unwrap()
+        .collect();
     assert_eq!(media.len(), 1);
     assert!(!text.contains("Great article"));
 }
@@ -111,7 +132,10 @@ fn pictures_can_stay_on_the_web() {
     let note = lib.save_web_note(url, "", false, &web).unwrap();
     assert_eq!(note.pictures, 0);
     let text = std::fs::read_to_string(lib.root().join(&note.path)).unwrap();
-    assert!(text.contains("](<https://dailylab.example/images/mito.png>)"), "{text}");
+    assert!(
+        text.contains("](<https://dailylab.example/images/mito.png>)"),
+        "{text}"
+    );
     assert_eq!(web.asked.lock().unwrap().len(), 1);
     // A picture that fails keeps its address.
     let (_d2, lib2) = library();
@@ -129,7 +153,9 @@ fn arabic_pages_keep_their_direction() {
     assert!(!a.text.contains("مقالات أخرى"));
     let (_d, lib) = library();
     let web = Saved::new(&[("https://ulum.example/cell", ARABIC.as_bytes(), "text/html")]);
-    let note = lib.save_web_note("https://ulum.example/cell", "", true, &web).unwrap();
+    let note = lib
+        .save_web_note("https://ulum.example/cell", "", true, &web)
+        .unwrap();
     let text = std::fs::read_to_string(lib.root().join(&note.path)).unwrap();
     assert!(text.contains("\ndir: rtl\n"));
 }
@@ -150,7 +176,9 @@ fn a_page_of_script_has_no_readable_part() {
     assert!(readable(SCRIPT, "https://app.example/").is_none());
     let (_d, lib) = library();
     let web = Saved::new(&[("https://app.example/", SCRIPT.as_bytes(), "text/html")]);
-    let err = lib.save_web_note("https://app.example/", "", true, &web).unwrap_err();
+    let err = lib
+        .save_web_note("https://app.example/", "", true, &web)
+        .unwrap_err();
     assert!(err.to_string().contains("no-readable-part"), "{err}");
 }
 
@@ -168,7 +196,10 @@ fn refresh_reads_the_page_again() {
     let url = "https://cells.example/compare";
     let web = Saved::new(&[(url, TABLE.as_bytes(), "text/html")]);
     let note = lib.save_web_note(url, "", true, &web).unwrap();
-    let changed = TABLE.replace("Animal cells use small vesicles.", "Animal cells use many small vesicles.");
+    let changed = TABLE.replace(
+        "Animal cells use small vesicles.",
+        "Animal cells use many small vesicles.",
+    );
     let web2 = Saved::new(&[(url, changed.as_bytes(), "text/html")]);
     let fresh = lib.refresh_web_note(&note.path, true, &web2).unwrap();
     assert!(fresh.contains("many small vesicles"));
@@ -181,12 +212,27 @@ fn refresh_reads_the_page_again() {
 fn addresses() {
     let base = "https://www.example.org/a/b/page.html?x=1#top";
     assert_eq!(host_of(base), "example.org");
-    assert_eq!(absolute(base, "/img/x.png"), "https://www.example.org/img/x.png");
+    assert_eq!(
+        absolute(base, "/img/x.png"),
+        "https://www.example.org/img/x.png"
+    );
     assert_eq!(absolute(base, "c.png"), "https://www.example.org/a/b/c.png");
-    assert_eq!(absolute(base, "../c.png"), "https://www.example.org/a/c.png");
-    assert_eq!(absolute(base, "//cdn.example/p.jpg"), "https://cdn.example/p.jpg");
-    assert_eq!(absolute(base, "https://other.example/"), "https://other.example/");
-    assert_eq!(absolute(base, "#part"), "https://www.example.org/a/b/page.html?x=1#part");
+    assert_eq!(
+        absolute(base, "../c.png"),
+        "https://www.example.org/a/c.png"
+    );
+    assert_eq!(
+        absolute(base, "//cdn.example/p.jpg"),
+        "https://cdn.example/p.jpg"
+    );
+    assert_eq!(
+        absolute(base, "https://other.example/"),
+        "https://other.example/"
+    );
+    assert_eq!(
+        absolute(base, "#part"),
+        "https://www.example.org/a/b/page.html?x=1#part"
+    );
 }
 
 #[test]
@@ -209,7 +255,11 @@ fn links_wait_for_the_network() {
     lib.queue_web_page(url, "").unwrap();
     assert_eq!(lib.pending_web_pages().len(), 1);
     // Still offline: the link stays.
-    assert!(lib.save_pending_web_pages(true, &offline).unwrap().is_empty());
+    assert!(
+        lib.save_pending_web_pages(true, &offline)
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(lib.pending_web_pages().len(), 1);
     let online = Saved::new(&[(url, TABLE.as_bytes(), "text/html")]);
     let saved = lib.save_pending_web_pages(true, &online).unwrap();

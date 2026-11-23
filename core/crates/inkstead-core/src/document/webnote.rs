@@ -84,11 +84,7 @@ impl PageFetcher for HttpFetcher {
                 .unwrap_or("")
                 .to_owned();
             let mut bytes = Vec::new();
-            while let Some(chunk) = resp
-                .chunk()
-                .await
-                .map_err(|e| net(e.to_string()))?
-            {
+            while let Some(chunk) = resp.chunk().await.map_err(|e| net(e.to_string()))? {
                 bytes.extend_from_slice(&chunk);
                 if bytes.len() > max {
                     return Err(Error::InvalidArgument("the page is too large".into()));
@@ -264,9 +260,33 @@ fn build(html: &str) -> Vec<El> {
 }
 
 const UNLIKELY: &[&str] = &[
-    "comment", "sidebar", "footer", "masthead", "menu", "nav", "advert", "ad-", "ads", "promo",
-    "share", "social", "related", "subscribe", "newsletter", "cookie", "banner", "popup", "modal",
-    "breadcrumb", "pagination", "sponsor", "widget", "skip", "toolbar", "outbrain", "taboola",
+    "comment",
+    "sidebar",
+    "footer",
+    "masthead",
+    "menu",
+    "nav",
+    "advert",
+    "ad-",
+    "ads",
+    "promo",
+    "share",
+    "social",
+    "related",
+    "subscribe",
+    "newsletter",
+    "cookie",
+    "banner",
+    "popup",
+    "modal",
+    "breadcrumb",
+    "pagination",
+    "sponsor",
+    "widget",
+    "skip",
+    "toolbar",
+    "outbrain",
+    "taboola",
 ];
 const LIKELY: &[&str] = &[
     "article", "body", "content", "entry", "main", "page", "post", "text", "story", "blog",
@@ -297,8 +317,7 @@ fn unlikely(el: &El) -> bool {
     let n = names(&el.raw);
     let hidden = attr_of(&el.raw, "hidden").is_some()
         || attr_of(&el.raw, "aria-hidden").as_deref() == Some("true")
-        || attr_of(&el.raw, "style")
-            .is_some_and(|s| s.replace(' ', "").contains("display:none"));
+        || attr_of(&el.raw, "style").is_some_and(|s| s.replace(' ', "").contains("display:none"));
     hidden || (has_word(&n, UNLIKELY) && !has_word(&n, LIKELY))
 }
 
@@ -327,7 +346,11 @@ fn removed(els: &[El]) -> Vec<bool> {
 fn best(els: &[El], gone: &[bool]) -> Option<usize> {
     let mut score: HashMap<usize, f64> = HashMap::new();
     for (i, el) in els.iter().enumerate() {
-        if gone[i] || !matches!(el.name.as_str(), "p" | "pre" | "td" | "blockquote" | "li" | "dd")
+        if gone[i]
+            || !matches!(
+                el.name.as_str(),
+                "p" | "pre" | "td" | "blockquote" | "li" | "dd"
+            )
         {
             continue;
         }
@@ -351,8 +374,7 @@ fn best(els: &[El], gone: &[bool]) -> Option<usize> {
                     "h1" | "h2" | "h3" | "th" => -5.0,
                     _ => 0.0,
                 };
-                tag + class_weight(&els[p].raw)
-                    + if els[p].name == "article" { 10.0 } else { 0.0 }
+                tag + class_weight(&els[p].raw) + if els[p].name == "article" { 10.0 } else { 0.0 }
             });
             score.insert(p, base + points * factor);
             factor = if factor == 1.0 { 0.5 } else { factor / 3.0 };
@@ -533,7 +555,11 @@ pub fn readable(html: &str, url: &str) -> Option<Article> {
             })
             .map(|(_, e)| text_of(html, e))
             .filter(|t| !t.is_empty() && t.chars().count() < 100)
-            .map(|t| t.trim_start_matches("By ").trim_start_matches("by ").to_owned())
+            .map(|t| {
+                t.trim_start_matches("By ")
+                    .trim_start_matches("by ")
+                    .to_owned()
+            })
     });
     let published = meta(
         &els,
@@ -631,9 +657,18 @@ pub fn article_markdown(
     let converted = to_md::to_markdown(&article.html, &mut r);
     let mut md = converted.markdown.trim().to_owned();
     // The title is the note's own heading.
-    let first = md.lines().next().unwrap_or("").trim_start_matches('#').trim();
+    let first = md
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim_start_matches('#')
+        .trim();
     if md.starts_with('#') && collapse(first).eq_ignore_ascii_case(&article.title) {
-        md = md.split_once('\n').map_or("", |(_, r)| r).trim_start().to_owned();
+        md = md
+            .split_once('\n')
+            .map_or("", |(_, r)| r)
+            .trim_start()
+            .to_owned();
     }
     md
 }
@@ -676,7 +711,9 @@ pub struct WebNote {
 
 /// Why a page could not be saved as a note.
 pub fn no_readable_part() -> Error {
-    Error::InvalidArgument("no-readable-part: the page has no readable text; save it as a PDF instead".into())
+    Error::InvalidArgument(
+        "no-readable-part: the page has no readable text; save it as a PDF instead".into(),
+    )
 }
 
 fn picture_ext(url: &str, content_type: &str) -> &'static str {
