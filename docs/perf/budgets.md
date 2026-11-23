@@ -281,6 +281,31 @@ A measuring trap: argent reads the accessibility tree after each gesture sequenc
 busy for 70 to 300 ms (the page's accessibility value includes its recognized handwriting). Those late frames come at
 the end of each sequence, not at a page change; leave them out.
 
+## UIKit's focus pass (#261) and opening a notebook (#183), iPad simulator, 24 November 2026
+
+Release build of main `744ba421` without coverage counters, iPad Air 11 (M2) simulator, real touch input (argent).
+`-perf.frames` now also times UIKit's focus updates (`uikit: focus update`, when longer than 2 ms). Each run below was
+taken while the 1-minute load stayed under 12; a first run at a load of 17 to 22 was left out.
+
+| Measurement | Load (1 min) | Result |
+|---|---|---|
+| The page being edited changes at the end of a scroll (performance notebook, 6 scrolls) | 5.9 to 7.9 | the page change's pass 16 to 25 ms (the page opens in 4 to 9 ms): one late frame of 33 to 42 ms each time; a focus update of 6 to 11 ms right after, in a pass of its own |
+| Focus updates while nothing is touched, after a scroll or a navigation | 5.9 to 8.4 | about one a second for a few seconds, 5 to 16 ms each; those of 14 ms or more are a late frame (33 ms) by themselves |
+| Back (#183), 4 times | 6.5 to 8.4 | 32 ms (budget 100 ms); its frame 43 to 48 ms, and another late frame of 34 to 38 ms about 0.9 s later |
+| Open a notebook again (#183), 3 times (the sample notebook) | 6.5 to 7.7 | 35 to 37 ms (budget 200 ms); worst frame 67 to 90 ms, then one of 27 to 44 ms |
+
+What this says:
+1. **The focus pass is in every navigation, not only scrolling.** After a scroll, Back or opening a notebook, UIKit
+   re-evaluates focus and then keeps doing so from its throttle timer about once a second for a few seconds. Each pass
+   walks the editor's views; many are SwiftUI's, whose focusable items it asks for. Most of the late frames left on
+   these paths with nothing else going on are these passes.
+2. **Back and opening a notebook are within their budgets** in time. What can feel glitchy is the frame they leave
+   late (43 to 90 ms) and the focus passes after them.
+3. **Whether the passes happen on a device is still open.** The simulator has a hardware keyboard connected, which
+   turns keyboard focus on; #261 found the passes also with it disconnected. Keeping the editor out of the focus
+   search would also take it away from keyboard navigation (Full Keyboard Access), so nothing is changed until a
+   Time Profiler trace on a real iPad (without a keyboard, and with one) shows the passes there.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
