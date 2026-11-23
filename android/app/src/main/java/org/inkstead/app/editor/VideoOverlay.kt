@@ -58,7 +58,8 @@ fun VideoOverlay(screen: CanvasScreenState) {
                     player = this
                 }
             },
-            update = { view -> from?.let { ms -> if (kotlin.math.abs(view.currentPosition - ms) > 1000) view.seekTo(ms.toInt()) } },
+            // A tap on ink tied to the video plays it from that ink's time (#405).
+            update = { view -> from?.let { ms -> if (kotlin.math.abs(view.currentPosition - ms) > 1000) view.playFrom(ms) } },
             onRelease = { view ->
                 view.release()
                 canvas.videoTime(id, 0, false)
@@ -100,8 +101,13 @@ internal class PageVideoPlayer(context: Context, private val path: String, priva
         }
     }
 
-    fun seekTo(ms: Int) {
-        runCatching { media?.seekTo(ms) }
+    /** Plays from [ms], on that exact frame: a plain seek lands on the keyframe before it, seconds early. */
+    fun playFrom(ms: Long) {
+        val m = media ?: return
+        runCatching {
+            m.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+            m.start()
+        }
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
@@ -112,7 +118,7 @@ internal class PageVideoPlayer(context: Context, private val path: String, priva
                 setSurface(s)
                 setDataSource(path)
                 setOnPreparedListener { mp ->
-                    startAt?.let { mp.seekTo(it.toInt()) }
+                    startAt?.let { mp.seekTo(it, MediaPlayer.SEEK_CLOSEST) }
                     mp.start()
                 }
                 prepareAsync()
