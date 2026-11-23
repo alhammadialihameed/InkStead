@@ -1430,7 +1430,7 @@ extension NotebookEditorModel {
     }
 
     func canvasPanelShape(in rect: CGRect) -> InkShapeFit? {
-        libraryCanvas?.panelShape(kind: shapeKind.rawValue, rect: rect)
+        panelShapeOnPage(in: rect)
     }
 
     func canvasAddShape(_ fit: InkShapeFit, style: InkPenStyle) -> InkPageChange {

@@ -111,6 +111,20 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasDoubleTap(at point: CGPoint) -> Bool
     /// Whether the ink at a page point was written while a video played (PAG-27).
     func canvasHasVideoTime(at point: CGPoint) -> Bool
+
+
+    // M12 (PEN-33). The editor answers in NotebookEditorModel+Shapes.swift.
+
+    /// The shape tool makes a polyline, closed polyline or curve tap by tap.
+    var canvasDrawsPointShape: Bool { get }
+    var canvasPointShapePoints: [CGPoint] { get }
+    /// A tap with the shape tool while it makes a shape point by point: the shape so far, nil when done.
+    func canvasPointShapeTap(at point: CGPoint, doubleTap: Bool) -> InkShapeFit?
+    /// The handles of a selected shape stroke; nil when it has none to show.
+    func canvasShapeHandles(for stroke: InkStroke) -> ShapeHandleFrame?
+    func canvasShapeHandle(of stroke: InkStroke, frame: ShapeHandleFrame, at point: CGPoint, radius: CGFloat) -> String?
+    func canvasDragShapeHandle(of stroke: InkStroke, frame: ShapeHandleFrame, id: String, to point: CGPoint, all: Bool) -> InkShapeHandleDrag?
+    func canvasReshape(_ id: String, fit: InkShapeFit) -> InkPageChange
 }
 
 extension InkCanvasDelegate {
@@ -1133,6 +1147,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// A pen stroke from the zoom window is down (reported to the touch model).
     private var externalPenDown = false
 
+    // More shapes (PEN-33): the last tap of a shape made point by point, the handles of the one
+    // selected shape and the handle being dragged.
+    private var lastPointTap: (time: CFTimeInterval, point: CGPoint)?
+    private var shapeHandleFrame: ShapeHandleFrame?
+    private var handleDrag: (stroke: InkStroke, id: String, drag: InkShapeHandleDrag?)?
+
     // Hold to snap (PEN-18).
     private var holdTimer: Timer?
     /// When the pen will have rested long enough.
@@ -1174,6 +1194,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     private enum Gesture {
         case none, ink, erase, lasso, move, scale, rotate, shapePanel, text, laser, space, connector, tap
+        /// A handle of the selected shape (PEN-33).
+        case shapeHandle
     }
 
     var isPenDown: Bool { activeTouch != nil || gesture != .none }
@@ -2439,6 +2461,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if gesture == .move || gesture == .scale || gesture == .rotate {
             setSelectionTransform(.identity)
         }
+        if gesture == .shapeHandle { endHandleDrag(commit: false) }
         gesture = .none
     }
 
@@ -2579,7 +2602,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             updateErase(at: startPoint)
         case .lasso:
             let fingerLasso = gestureBehavior == .addToSelection || gestureBehavior == .removeFromSelection
-            if !fingerLasso, !selection.isEmpty, rotateHandleHit(startPoint) {
+            if !fingerLasso, let hit = shapeHandleHit(startPoint) {
+                // A handle of the selected shape reshapes it (PEN-33).
+                gesture = .shapeHandle
+                handleDrag = (hit.stroke, hit.id, nil)
+            } else if !fingerLasso, !selection.isEmpty, rotateHandleHit(startPoint) {
                 gesture = .rotate
                 rotateCenter = CGPoint(x: selectionBounds.midX, y: selectionBounds.midY)
                 rotateStartAngle = atan2(startPoint.y - rotateCenter.y, startPoint.x - rotateCenter.x)
@@ -2663,6 +2690,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 .concatenating(CGAffineTransform(rotationAngle: angle))
                 .concatenating(CGAffineTransform(translationX: rotateCenter.x, y: rotateCenter.y))
             setSelectionTransform(t)
+        case .shapePanel where delegate?.canvasDrawsPointShape == true:
+            // Point by point: the pen's lift puts the point down (PEN-33).
+            break
+        case .shapeHandle:
+            dragHandle(to: point)
         case .shapePanel:
             // A held finger keeps the proportions (circle, square) or grows from the centre (PEN-31).
             let rect = ShapeDrag.rect(from: startPoint, to: point, behavior: gestureBehavior == .nothing ? heldBehavior : gestureBehavior)
@@ -2807,11 +2839,20 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             } else {
                 setSelectionTransform(.identity)
             }
+        case .shapePanel where delegate.canvasDrawsPointShape:
+            // Each pen tap adds a point and the shape follows at once (PEN-33, shapes T10).
+            let now = CACurrentMediaTime()
+            let doubleTap = lastPointTap.map { now - $0.time < 0.35 && hypot($0.point.x - location.x, $0.point.y - location.y) < 22 } ?? false
+            lastPointTap = doubleTap ? nil : (now, location)
+            let fit = delegate.canvasPointShapeTap(at: location, doubleTap: doubleTap)
+            showPointShape(fit, points: delegate.canvasPointShapePoints)
         case .shapePanel:
             if let fit = currentPreviewFit {
                 apply(delegate.canvasAddShape(fit, style: delegate.activePenStyle))
             }
             clearPreview()
+        case .shapeHandle:
+            endHandleDrag(commit: true)
         case .text:
             let hit = delegate.canvasHit(at: startPoint, radius: 6 / max(zoom, 0.25))
             let width: CGFloat? = maxTravel > 40 ? abs(location.x - startPoint.x) : nil
@@ -3080,6 +3121,103 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func clearPreview() {
         currentPreviewFit = nil
         setPath(previewLayer, nil)
+    }
+
+    // MARK: More shapes (PEN-33)
+
+    /// The shape made point by point so far, with a dot on each point so the first one can be found
+    /// again to close it (shapes T10). Nil and no points: nothing.
+    func showPointShape(_ fit: InkShapeFit?, points: [CGPoint]) {
+        currentPreviewFit = nil
+        guard !points.isEmpty else {
+            lastPointTap = nil
+            setPath(previewLayer, nil)
+            return
+        }
+        if let delegate {
+            previewLayer.strokeColor = fillColor(delegate.activeStyle, opacity: 1)
+            previewLayer.lineWidth = CGFloat(delegate.activeStyle.width)
+        }
+        let path = CGMutablePath()
+        if let fit, fit.outline.count >= 4 {
+            path.addLines(between: InkGeometry.points(fit.outline))
+        }
+        let r = max(previewLayer.lineWidth, 3 / max(zoom, 0.01))
+        for p in points {
+            path.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+        }
+        setPath(previewLayer, path)
+    }
+
+    /// The selected shape's handle under `point`: a 44 pt target around each (HIG).
+    private func shapeHandleHit(_ point: CGPoint) -> (stroke: InkStroke, id: String)? {
+        guard let frame = shapeHandleFrame, selectionTransform.isIdentity, !selectionIsLocked, let delegate,
+              selection.strokes.count == 1, let stroke = strokes[selection.strokes[0]],
+              let id = delegate.canvasShapeHandle(of: stroke, frame: frame, at: point, radius: 22 / max(zoom, 0.01))
+        else { return nil }
+        return (stroke, id)
+    }
+
+    /// The shape follows the handle; a pie's 5 % steps and a wave's quarter waves tap lightly.
+    private func dragHandle(to point: CGPoint) {
+        guard let current = handleDrag, let frame = shapeHandleFrame, let delegate else { return }
+        let all = touchState.isHeld
+        guard let drag = delegate.canvasDragShapeHandle(of: current.stroke, frame: frame, id: current.id, to: point, all: all) else { return }
+        if let before = current.drag, before.valueKind != "none", before.valueKind != "cornerRadius", before.value != drag.value {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        handleDrag = (current.stroke, current.id, drag)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        selectionContentLayer.isHidden = true
+        previewLayer.strokeColor = fillColor(current.stroke.style, opacity: 1)
+        previewLayer.lineWidth = CGFloat(current.stroke.style.width)
+        let outline = frame.pageOutline(drag.fit)
+        let path = CGMutablePath()
+        if outline.count >= 4 { path.addLines(between: InkGeometry.points(outline)) }
+        previewLayer.path = path
+        CATransaction.commit()
+        updateSelectionBox()
+        if let label = drag.label { showHandleValue(label, near: point) }
+    }
+
+    /// "60 % · 40 %" or "Corner 40" next to the pen, in the selection's tag.
+    private func showHandleValue(_ text: String, near point: CGPoint) {
+        let label = selectionTag
+        label.text = text
+        label.accessibilityLabel = text
+        let font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12, weight: .medium), maximumPointSize: 17)
+        label.font = font
+        let size = (text as NSString).size(withAttributes: [.font: font])
+        let tagSize = CGSize(width: ceil(size.width) + 20, height: ceil(size.height) + 10)
+        let scale = 1 / max(zoom, 0.01)
+        label.transform = .identity
+        label.bounds = CGRect(origin: .zero, size: tagSize)
+        label.transform = CGAffineTransform(scaleX: scale, y: scale)
+        label.center = CGPoint(x: point.x, y: point.y - (32 + tagSize.height / 2) * scale)
+        label.isHidden = false
+        if label.superview == nil { addSubview(label) }
+        bringSubviewToFront(label)
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    /// The handle let go: the new shape in one undo step, and the shape stays selected.
+    private func endHandleDrag(commit: Bool) {
+        let ended = handleDrag
+        handleDrag = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previewLayer.path = nil
+        selectionContentLayer.isHidden = false
+        CATransaction.commit()
+        guard commit, let ended, let fit = ended.drag?.fit, let delegate else {
+            updateSelectionBox()
+            return
+        }
+        let change = delegate.canvasReshape(ended.stroke.id, fit: fit)
+        selection = .empty  // keep apply() from clearing and notifying
+        apply(change)
+        select(InkSelection(strokes: strokes[ended.stroke.id] == nil ? [] : [ended.stroke.id]))
     }
 
     private func setPath(_ layer: CAShapeLayer, _ path: CGPath?) {
@@ -3507,6 +3645,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         selectionTransform = .identity
         let boxes = present.strokes.compactMap { strokes[$0]?.bbox } + present.objects.compactMap { objects[$0].map { itemBounds(of: $0) } }
         selectionBounds = InkGeometry.union(boxes)
+        shapeHandleFrame = present.objects.isEmpty && present.strokes.count == 1
+            ? strokes[present.strokes[0]].flatMap { delegate?.canvasShapeHandles(for: $0) } : nil
         setHidden(Set(present.ids))
         renderSelectionContent()
         updateSelectionBox()
@@ -3517,6 +3657,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func clearSelection(notify: Bool) {
         let had = !selection.isEmpty
         selection = .empty
+        shapeHandleFrame = nil
         selectionBounds = .null
         selectionTransform = .identity
         CATransaction.begin()
@@ -3608,6 +3749,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             path.move(to: top)
             path.addLine(to: handle)
             path.addEllipse(in: CGRect(x: handle.x - r, y: handle.y - r, width: 2 * r, height: 2 * r))
+            // The selected shape's own handles, as small squares (PEN-33, shapes T11).
+            if let frame = shapeHandleFrame, selectionTransform.isIdentity, handleDrag == nil {
+                let side = r * 1.4
+                for h in frame.handles {
+                    let p = frame.pagePoint(h)
+                    path.addRect(CGRect(x: p.x - side / 2, y: p.y - side / 2, width: side, height: side))
+                }
+            }
         }
         selectionBoxLayer.path = path
     }
