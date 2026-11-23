@@ -121,6 +121,8 @@ pub enum Feature {
     Test,
     /// Note views (AUD-23), on this device only.
     NoteViews,
+    /// Cards from a whole note (LRN-16).
+    Cards,
 }
 
 impl Feature {
@@ -133,6 +135,7 @@ impl Feature {
             Feature::Transcribe => "transcribe",
             Feature::Test => "test",
             Feature::NoteViews => "note-views",
+            Feature::Cards => "cards",
         }
     }
 
@@ -144,6 +147,7 @@ impl Feature {
             "transcribe" => Feature::Transcribe,
             "test" => Feature::Test,
             "note-views" => Feature::NoteViews,
+            "cards" => Feature::Cards,
             _ => return None,
         })
     }

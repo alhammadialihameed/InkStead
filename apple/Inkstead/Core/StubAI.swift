@@ -417,3 +417,19 @@ extension StubAIService {
 
     func setViewsSettings(_ settings: AIViewsSettings) throws {}
 }
+
+// MARK: - LRN-16: the stub makes no cards; the core's tests cover them.
+
+extension StubAIService {
+    func prepareCards(path: String, key: String?) throws -> AIPlanBackend {
+        throw AIFailure.notAvailable("This build of the core makes no cards.")
+    }
+
+    func cardDrafts(_ plan: AIPlanBackend, deckFile: String?) throws -> AICardDrafts { AICardDrafts() }
+
+    func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 { 0 }
+
+    var cardsSettings: AICardsSettings { AICardsSettings() }
+
+    func setCardsSettings(_ settings: AICardsSettings) throws {}
+}

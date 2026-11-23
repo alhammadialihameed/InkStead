@@ -11,6 +11,9 @@ import org.inkstead.app.ai.AiFailure
 import org.inkstead.app.ai.AiFeature
 import org.inkstead.app.ai.AiPlan
 import org.inkstead.app.ai.AiService
+import org.inkstead.app.ai.CardDraft
+import org.inkstead.app.ai.CardDrafts
+import org.inkstead.app.ai.CardsSettings
 import org.inkstead.app.ai.SavedView
 import org.inkstead.app.ai.ViewSpec
 import org.inkstead.app.ai.ViewsSettings
@@ -64,6 +67,8 @@ import org.inkstead.core.AiScope as FfiScope
 import org.inkstead.core.AiSettings as FfiSettings
 import org.inkstead.core.AiSourceKind as FfiSourceKind
 import org.inkstead.core.AiStreamObserver
+import org.inkstead.core.AiCardDraft as FfiCardDraft
+import org.inkstead.core.AiCardsSettings as FfiCardsSettings
 import org.inkstead.core.AiViewSpec as FfiViewSpec
 import org.inkstead.core.AiViewsSettings as FfiViewsSettings
 import org.inkstead.core.LanguageModelAdapter
@@ -296,6 +301,33 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
 
 private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     fun attachSystemModel(adapter: LanguageModelAdapter?) = assistant.setSystemModel(adapter)
+
+    // LRN-16 cards from a note, always a draft first.
+    override fun prepareCards(path: String, key: String?): AiPlan = ai { NativePlan(assistant.prepareCards(path, key)) }
+
+    override fun cardDrafts(plan: AiPlan, deckFile: String?): CardDrafts = ai {
+        val p = (plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a plan of the core")).plan
+        val d = assistant.cardDrafts(p, deckFile)
+        CardDrafts(
+            d.cards.map { CardDraft(it.cloze, it.question, it.answer, it.source, it.sourceLabel, it.alreadyInDeck, it.keep) },
+            d.dropped.toInt(),
+        )
+    }
+
+    override fun keepCards(deckFile: String, deckName: String, cards: List<CardDraft>): Int = ai {
+        assistant.keepCards(
+            deckFile,
+            deckName,
+            cards.map { FfiCardDraft(it.cloze, it.question, it.answer, it.source, it.sourceLabel, it.alreadyInDeck, it.keep) },
+        ).toInt()
+    }
+
+    override val cardsSettings: CardsSettings
+        get() = assistant.cardsSettings().let { CardsSettings(it.perThousandWords.toInt(), it.types) }
+
+    override fun setCardsSettings(settings: CardsSettings) = ai {
+        assistant.setCardsSettings(FfiCardsSettings(settings.perThousandWords.coerceAtLeast(1).toUInt(), settings.types))
+    }
 
     // AUD-23 note views, made on this device only.
     override fun viewSpecs(): List<ViewSpec> = assistant.viewSpecs().map { ViewSpec(it.view, it.name, it.instruction) }
