@@ -67,6 +67,7 @@ mod relink;
 mod remote;
 pub mod render;
 pub mod resolve;
+pub mod selection;
 pub mod shapes;
 pub mod slides;
 pub mod smartink;

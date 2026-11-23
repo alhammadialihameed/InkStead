@@ -648,6 +648,9 @@ dependencies {
     if (!fdroidBuild) {
         implementation(libs.mlkit.document.scanner)
         implementation(libs.mlkit.text.recognition)
+        // UI-28: translate a selection on the device.
+        implementation(libs.mlkit.translate)
+        implementation(libs.mlkit.language.id)
     }
 
     // The design system's elements (#240); screens use them instead of raw controls.
