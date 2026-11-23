@@ -1835,9 +1835,11 @@ impl AiAssistant {
         plan: Arc<AiPlan>,
         deck_file: Option<String>,
     ) -> Result<AiCardDrafts, AiError> {
-        let outcome = lock(&plan.outcome).clone().ok_or_else(|| AiError::Invalid {
-            detail: "nothing to read yet".into(),
-        })?;
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to read yet".into(),
+            })?;
         let p = lock(&plan.inner);
         let d = self.inner.card_drafts(&p, &outcome, deck_file.as_deref())?;
         Ok(AiCardDrafts {

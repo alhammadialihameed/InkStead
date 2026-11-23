@@ -223,10 +223,7 @@ fn same_key(question: &str) -> String {
         let Some(j) = q[i..].find("]]") else { break };
         q.replace_range(i..i + j + 2, "");
     }
-    let cleaned = q
-        .replace("{{", "")
-        .replace("}}", "")
-        .replace("==", "");
+    let cleaned = q.replace("{{", "").replace("}}", "").replace("==", "");
     words_of(&cleaned).join(" ")
 }
 
