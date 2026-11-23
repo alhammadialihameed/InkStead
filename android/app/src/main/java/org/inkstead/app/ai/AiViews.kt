@@ -49,6 +49,8 @@ interface AiViewsService {
     /** Writes the last answer of [plan]; returns the view's path. */
     fun saveView(plan: AiPlan): String
     fun viewsOf(path: String): List<SavedView>
+    /** Blocking: updates the note's out-of-date views when the core's rule allows. Returns how many. */
+    fun updateStaleViews(path: String, quietMs: Long, charging: Boolean): Int
     val viewsSettings: ViewsSettings
     fun setViewsSettings(settings: ViewsSettings)
 }

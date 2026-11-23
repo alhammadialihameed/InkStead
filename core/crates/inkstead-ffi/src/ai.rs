@@ -2131,3 +2131,24 @@ impl InkLibrary {
             })
     }
 }
+
+// AUD-23 step 4: "Keep views up to date".
+
+#[uniffi::export]
+impl AiAssistant {
+    /// Updates the note's out-of-date views when "Keep views up to date"
+    /// is on, the note has been quiet for `quiet_ms` (a minute) and, for a
+    /// note over 20,000 words, the device is charging. Blocking: call it in
+    /// the background. Returns how many views were updated.
+    pub fn update_stale_views(
+        &self,
+        path: String,
+        quiet_ms: u64,
+        charging: bool,
+        cancel: Arc<AiCancel>,
+    ) -> Result<u32, AiError> {
+        Ok(self
+            .inner
+            .update_stale_views(&path, quiet_ms, charging, &cancel.inner)?)
+    }
+}

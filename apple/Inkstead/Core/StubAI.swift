@@ -413,6 +413,8 @@ extension StubAIService {
 
     func viewsOf(_ path: String) throws -> [AISavedView] { [] }
 
+    func updateStaleViews(path: String, quietMs: UInt64, charging: Bool) throws -> UInt32 { 0 }
+
     var viewsSettings: AIViewsSettings { AIViewsSettings() }
 
     func setViewsSettings(_ settings: AIViewsSettings) throws {}

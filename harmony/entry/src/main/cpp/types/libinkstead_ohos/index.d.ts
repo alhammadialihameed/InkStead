@@ -3126,6 +3126,8 @@ export interface AiAssistant {
   saveView(plan: AiPlan): string;
   viewsOf(path: string): AiSavedView[];
   noteVersion(path: string): string;
+  /** AUD-23 "Keep views up to date": updates the note's out-of-date views when the core's rule allows. */
+  updateStaleViews(path: string, quietMs: number, charging: boolean): Promise<number>;
   viewsSettings(): AiViewsSettings;
   setViewsSettings(settings: AiViewsSettings): void;
   /** The deterministic test model for CI, as the local engine. */
