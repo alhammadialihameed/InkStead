@@ -596,6 +596,32 @@ extension StubPageBackend: CanvasPageBackend {
         fit
     }
 
+    /// The core's layers without the pools: enough to see the brush without the core.
+    func watercolorPaint(_ id: String, darkPage: Bool, eInk: Bool) throws -> InkWatercolorPaint? {
+        locked {
+            guard let stroke = store.strokes.first(where: { $0.id == id }), stroke.style.tool == .watercolor else { return nil }
+            let width = max(stroke.style.width, 0.5)
+            var color = stroke.style.color
+            if darkPage, let c = InkColor(hex: color) {
+                func mix(_ v: Double) -> Double { v + (1 - v) * 0.45 }
+                color = InkColor(red: mix(c.red), green: mix(c.green), blue: mix(c.blue), alpha: c.alpha).hex
+            }
+            if eInk {
+                return InkWatercolorPaint(color: color, bodyAlpha: 0.45, edgeAlpha: 0, edgeWidthPt: 0, bleedPt: 0, bleedAlpha: 0,
+                                          textureStrength: 0, stamps: [])
+            }
+            let w: Float = 0.5
+            return InkWatercolorPaint(
+                color: color, bodyAlpha: 0.42 - 0.12 * w, edgeAlpha: 0.16 + 0.20 * w, edgeWidthPt: width * (0.10 + 0.08 * w),
+                bleedPt: width * (0.04 + 0.16 * w), bleedAlpha: 0.10 + 0.10 * w, textureStrength: 0.35, stamps: []
+            )
+        }
+    }
+
+    func watercolorReference(_ id: String, origin: CGPoint, width: Int, height: Int, scale: Float, darkPage: Bool) throws -> Data? {
+        nil
+    }
+
     func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange {
         try locked {
             guard let old = store.strokes.first(where: { $0.id == id }), old.extra.shape != nil else {
@@ -1398,6 +1424,25 @@ extension StubLibraryBackend: CanvasLibraryBackend {
 
     func panelShape(kind: String, rect: CGRect) -> InkShapeFit {
         StubShapes.panel(kind: kind, rect: rect)
+    }
+
+    func watercolorTile() -> InkWatercolorTile {
+        .flat
+    }
+
+    func watercolorWetnessSteps() -> [Float] {
+        [0, 0.5, 1]
+    }
+
+    func watercolorImageDiff(_ a: Data, _ b: Data, tolerance: UInt8) -> Float {
+        guard a.count == b.count, !a.isEmpty else { return 1 }
+        var differ = 0
+        for i in stride(from: 0, to: a.count - 3, by: 4) where (0..<4).contains(where: { k in
+            abs(Int(a[a.startIndex + i + k]) - Int(b[b.startIndex + i + k])) > Int(tolerance)
+        }) {
+            differ += 1
+        }
+        return Float(differ) / Float(a.count / 4)
     }
 
     func shapePanelGroups() -> [InkShapePanelGroup] {

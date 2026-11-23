@@ -30,6 +30,10 @@ struct CanvasRenderContext {
     var replayOpacity: [String: Float] = [:]
     /// The page is dark: highlights are screened onto it, so they stay visible (Highlighter T3).
     var darkPage = false
+    /// How to draw a watercolor stroke (PEN-34), by its id, on a dark page or not.
+    var watercolorPaint: ((String, Bool) -> InkWatercolorPaint?)?
+    /// The paper under the watercolor, from the core.
+    var watercolorTile = InkWatercolorTile.flat
 }
 
 enum CanvasItem {
@@ -176,6 +180,11 @@ enum CanvasRenderer {
             ctx.setFillColor(cgColor(stroke.style.color, opacity: Double(stroke.opacity)))
             ctx.fill(box)
             ctx.restoreGState()
+        case .watercolor:
+            // The core's layers: bleed, body, rim, pools and paper (watercolor T2, T5).
+            let dark = context.darkPage
+            let key = "\(stroke.id)|\(stroke.style.color)|\(stroke.style.width)|\(stroke.bbox)|\(stroke.outline.count)|\(dark)|\(DisplaySettings.shared.eink)"
+            WatercolorRenderer.draw(stroke, paint: { context.watercolorPaint?(stroke.id, dark) }, tile: context.watercolorTile, key: key, in: ctx)
         case .softpaint:
             // Feathered edge: the fill blurred outward by half the width.
             ctx.saveGState()

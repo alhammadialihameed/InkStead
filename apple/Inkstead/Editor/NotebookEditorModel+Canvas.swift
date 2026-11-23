@@ -106,6 +106,11 @@ extension NotebookEditorModel {
             // A sticker drawn as ink: an `.inkj` fragment, drawn through its SVG.
             text.hasPrefix("{") ? (try? board?.fragmentSVG(text)) : nil
         }
+        // The watercolor brush (PEN-34): the core's layers per stroke, on a dark page lightened.
+        context.watercolorPaint = { id, darkPage in
+            (try? board?.watercolorPaint(id, darkPage: darkPage, eInk: DisplaySettings.shared.eink)) ?? nil
+        }
+        context.watercolorTile = watercolorTile
         return context
     }
 
@@ -143,6 +148,8 @@ extension NotebookEditorModel {
             .calligraphy: InkStyle(tool: .calligraphy, color: InkPalette.pens[0].hex, width: Float(Units.mm(2))),
             .softpaint: InkStyle(tool: .softpaint, color: InkPalette.pens[2].hex, width: Float(Units.mm(6))),
             .brush: InkStyle(tool: .brush, color: InkPalette.pens[0].hex, width: Float(Units.mm(2))),
+            // The watercolor brush (PEN-34): 14 mm on the design, Medium wetness, paper texture on.
+            .watercolor: InkStyle(tool: .watercolor, color: InkPalette.pens[2].hex, width: Float(Units.mm(14))),
             .tape: InkStyle(tool: .tape, color: InkColor.normalized(settings.tapeColor), width: Float(Units.mm(settings.tapeWidthMM))),
         ]
     }

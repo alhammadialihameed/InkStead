@@ -46,10 +46,14 @@ struct InkPenStyle: Equatable, Hashable, Codable {
     var heads: String = "none"
     /// Tape pattern: solid, stripes, dots, checks, washi.
     var pattern: String = "solid"
+    /// Watercolor (PEN-34): how wet, 0 (Dry) to 1 (Wet), and the paper texture.
+    var wetness: Float = 0.5
+    var texture: Bool = true
 
     init(
         tool: InkTool, color: String, width: Float, lineStyle: InkLineStyle = .solid, opacity: Float = 1,
-        nibAngle: Float = 30, ratio: Float = 6, fill: String? = nil, heads: String = "none", pattern: String = "solid"
+        nibAngle: Float = 30, ratio: Float = 6, fill: String? = nil, heads: String = "none", pattern: String = "solid",
+        wetness: Float = 0.5, texture: Bool = true
     ) {
         self.tool = tool
         self.color = color
@@ -61,6 +65,8 @@ struct InkPenStyle: Equatable, Hashable, Codable {
         self.fill = fill
         self.heads = heads
         self.pattern = pattern
+        self.wetness = wetness
+        self.texture = texture
     }
 
     init(_ style: InkStyle) {
@@ -563,6 +569,11 @@ protocol CanvasLibraryBackend: AnyObject {
     func recognizeShape(style: InkPenStyle, points: [InkSample], always: Bool) -> InkShapeFit?
     func adjustShape(_ fit: InkShapeFit, x: Float, y: Float) -> InkShapeFit
     func panelShape(kind: String, rect: CGRect) -> InkShapeFit
+    /// The watercolor brush (PEN-34): the paper tile, the wetness steps (Dry, Medium, Wet) and the
+    /// share of pixels that differ between two RGBA images.
+    func watercolorTile() -> InkWatercolorTile
+    func watercolorWetnessSteps() -> [Float]
+    func watercolorImageDiff(_ a: Data, _ b: Data, tolerance: UInt8) -> Float
     /// The shape panel's groups and the shapes it rings as new (PEN-33).
     func shapePanelGroups() -> [InkShapePanelGroup]
     func shapeNewKinds() -> [InkShapeKind]
@@ -647,6 +658,10 @@ protocol CanvasPageBackend: AnyObject {
     func addShape(style: InkPenStyle, fit: InkShapeFit) throws -> InkPageChange
     /// A panel shape fitted to the page: a wave started on coordinate axes runs along them (PEN-33).
     func fitShapeToPage(_ fit: InkShapeFit) -> InkShapeFit
+    /// How to draw watercolor stroke `id`; nil for any other stroke (PEN-34).
+    func watercolorPaint(_ id: String, darkPage: Bool, eInk: Bool) throws -> InkWatercolorPaint?
+    /// The core's reference render of a watercolor stroke on white paper: RGBA, top row first.
+    func watercolorReference(_ id: String, origin: CGPoint, width: Int, height: Int, scale: Float, darkPage: Bool) throws -> Data?
     /// A shape stroke's new shape after a handle drag. One undo step.
     func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange
     func measure(ids: [String], scale: Float) throws -> InkMeasurement?
