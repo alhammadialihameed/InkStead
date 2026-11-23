@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! AUD-24 and AUD-25: asking about a selection and during a recording.
+
+use std::sync::Arc;
+
+use super::Assistant;
+use super::ask::Conversation;
+use super::live::{
+    RecordingQuestion, Suggestion, TranscriptLine, answer_time, keep_questions, questions_in,
+    transcript_passages, with_questions,
+};
+use super::model::{AiError, Cancel};
+use super::plan::{Decision, Notice};
+use super::sources::Anchor;
+use super::switches::AiSwitch;
+use crate::library::Library;
+
+fn setup() -> (tempfile::TempDir, Arc<Library>, Assistant, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Arc::new(Library::open(dir.path()).unwrap());
+    let item = lib.create_note("", "Lecture").unwrap();
+    let note = lib.open_note(&item.path).unwrap();
+    note.set_text("# Lecture\n\nThe exam covers chapters one to four.\n");
+    note.save().unwrap();
+    let a = Assistant::new(Arc::clone(&lib));
+    a.use_test_model().unwrap();
+    a.set_ai_enabled(true).unwrap();
+    (dir, lib, a, item.path)
+}
+
+fn lines() -> Vec<TranscriptLine> {
+    let said = [
+        "Welcome to the lecture on cell biology.",
+        "Today we look at how cells divide.",
+        "Mitosis gives two identical cells.",
+        "Meiosis gives four cells with half the chromosomes.",
+        "The deadline for the essay is Friday the twelfth.",
+        "Please hand it in through the course page.",
+    ];
+    said.iter()
+        .enumerate()
+        .map(|(i, t)| TranscriptLine {
+            start_ms: i as u64 * 20_000,
+            end_ms: i as u64 * 20_000 + 15_000,
+            text: (*t).to_owned(),
+        })
+        .collect()
+}
+
+#[test]
+fn a_selection_is_asked_about_as_its_text() {
+    let (_d, _lib, a, path) = setup();
+    let plan = a
+        .prepare_ask_selection(
+            &Conversation::default(),
+            &path,
+            "x^2 + 2x + 1 = (x + 1)^2",
+            true,
+            Suggestion::Check.question(),
+            None,
+        )
+        .unwrap();
+    assert_eq!(plan.items.len(), 1);
+    assert_eq!(plan.items[0].anchor, Anchor::Selection);
+    assert!(plan.notices.contains(&Notice::TextOnly));
+    assert!(!plan.needs_consent);
+    let out = a
+        .run(&plan, Decision::Send, &mut |_| {}, &mut |_, _| {}, &Cancel::new())
+        .unwrap();
+    assert!(!out.text.is_empty());
+    assert_eq!(plan.question(), Some("Check this for mistakes, step by step."));
+}
+
+#[test]
+fn nothing_readable_in_a_selection() {
+    let (_d, _lib, a, path) = setup();
+    let r = a.prepare_ask_selection(&Conversation::default(), &path, "  ", true, "What is this?", None);
+    assert!(matches!(r, Err(AiError::NoText(_))));
+    assert!(matches!(
+        a.prepare_ask_selection(&Conversation::default(), &path, "x", false, " ", None),
+        Err(AiError::Invalid(_))
+    ));
+}
+
+#[test]
+fn asking_needs_each_switch() {
+    let (_d, _lib, a, path) = setup();
+    a.set_feature_switch(AiSwitch::AskSelection, false).unwrap();
+    assert!(
+        a.prepare_ask_selection(&Conversation::default(), &path, "x", false, "Why?", None)
+            .is_err()
+    );
+    assert!(
+        a.prepare_ask_recording(&Conversation::default(), &path, "Lecture.m4a", &lines(), "Why?", None)
+            .is_ok()
+    );
+    a.set_feature_switch(AiSwitch::AskRecording, false).unwrap();
+    assert!(
+        a.prepare_ask_recording(&Conversation::default(), &path, "Lecture.m4a", &lines(), "Why?", None)
+            .is_err()
+    );
+}
+
+#[test]
+fn a_recording_answer_says_when_it_was_said() {
+    let (_d, _lib, a, path) = setup();
+    let plan = a
+        .prepare_ask_recording(
+            &Conversation::default(),
+            &path,
+            "Lecture.m4a",
+            &lines(),
+            "When is the essay deadline?",
+            None,
+        )
+        .unwrap();
+    // The note and the transcript, the note first.
+    assert_eq!(plan.items[0].path, path);
+    assert!(plan.items.iter().any(|i| matches!(i.anchor, Anchor::Time { .. })));
+    let out = a
+        .run(&plan, Decision::Send, &mut |_| {}, &mut |_, _| {}, &Cancel::new())
+        .unwrap();
+    let at = answer_time(&out);
+    assert!(at.is_some(), "{out:#?}");
+}
+
+#[test]
+fn transcript_passages_keep_their_time() {
+    let mut long = lines();
+    for i in 0..60 {
+        long.push(TranscriptLine {
+            start_ms: 200_000 + i * 5_000,
+            end_ms: 204_000 + i * 5_000,
+            text: format!("More about chromosomes and how they pair, part {i}."),
+        });
+    }
+    let p = transcript_passages("Lecture.m4a", &long);
+    assert!(p.len() > 2);
+    assert_eq!(p[0].label, "0:00");
+    assert!(matches!(p[1].anchor, Anchor::Time { ms, .. } if ms > 0));
+    let mut ns: Vec<u32> = p.iter().map(|i| i.n).collect();
+    ns.dedup();
+    assert_eq!(ns.len(), p.len());
+}
+
+#[test]
+fn questions_are_kept_in_the_transcript() {
+    let vtt = "WEBVTT\n\nNOTE inkstead engine=local model=small lang=en created=2026-11-23T10:00:00Z\n\n00:00:00.000 --> 00:00:05.000\nWelcome.\n\n00:00:05.000 --> 00:00:09.000\nThe deadline is Friday.\n";
+    let qs = vec![
+        RecordingQuestion {
+            question: "When is the deadline?".into(),
+            answer: "On Friday.".into(),
+            at_ms: Some(5_000),
+        },
+        RecordingQuestion {
+            question: "Any homework?\nReally?".into(),
+            answer: "None --> yet.".into(),
+            at_ms: None,
+        },
+    ];
+    let with = with_questions(vtt, &qs);
+    assert!(with.contains("\n\nNOTE Questions\nQ: When is the deadline?\nA: [00:00:05.000] On Friday.\n"), "{with}");
+    let back = questions_in(&with);
+    assert_eq!(back[0], qs[0]);
+    assert_eq!(back[1].question, "Any homework? Really?");
+    assert!(!with.split("NOTE Questions").nth(1).unwrap().split("\n\n").next().unwrap().contains("-->"));
+    // Still a transcript with the same cues.
+    let t = crate::speech::transcript::Transcript::from_vtt(&with, &Default::default()).unwrap();
+    assert_eq!(t.cues.len(), 2);
+    // An edit of the transcript keeps them; replacing them works.
+    let edited = keep_questions(&with, &t.to_vtt());
+    assert_eq!(questions_in(&edited).len(), 2);
+    assert_eq!(questions_in(&with_questions(&with, &qs[..1])).len(), 1);
+    assert!(questions_in(&with_questions(&with, &[])).is_empty());
+}
+
+#[test]
+fn recording_questions_are_saved_in_the_vtt() {
+    let (_d, lib, a, _) = setup();
+    std::fs::write(
+        lib.root().join("Talk.vtt"),
+        "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello.\n",
+    )
+    .unwrap();
+    let q = RecordingQuestion {
+        question: "Who spoke?".into(),
+        answer: "The teacher.".into(),
+        at_ms: Some(0),
+    };
+    a.save_recording_questions("Talk.vtt", &[q.clone()]).unwrap();
+    assert_eq!(a.recording_questions("Talk.vtt"), [q]);
+}

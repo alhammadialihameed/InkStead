@@ -47,6 +47,7 @@ pub mod http;
 pub mod index;
 #[cfg(feature = "llama")]
 pub mod llama;
+pub mod live;
 pub mod local;
 pub mod log;
 pub mod model;
@@ -62,6 +63,8 @@ mod card_tests;
 mod local_tests;
 #[cfg(test)]
 mod switch_tests;
+#[cfg(test)]
+mod live_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

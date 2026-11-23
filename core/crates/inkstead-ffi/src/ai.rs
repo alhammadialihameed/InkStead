@@ -497,6 +497,8 @@ pub enum AiNotice {
     Excluded { count: u32 },
     /// Summarized in this many parts.
     InParts { parts: u32 },
+    /// The engine reads text only, not the picture of the selection.
+    TextOnly,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -929,6 +931,7 @@ impl AiPlan {
                 plan::Notice::KeywordsOnly => AiNotice::KeywordsOnly,
                 plan::Notice::Excluded(count) => AiNotice::Excluded { count: *count },
                 plan::Notice::InParts(parts) => AiNotice::InParts { parts: *parts },
+                plan::Notice::TextOnly => AiNotice::TextOnly,
             })
             .collect()
     }
@@ -1876,5 +1879,115 @@ impl AiAssistant {
             per_thousand_words: settings.per_thousand_words,
             types,
         })?)
+    }
+}
+
+// AUD-24 and AUD-25: asking about a selection and during a recording.
+
+/// A line of the live transcript.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiTranscriptLine {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+}
+
+/// A question asked during a recording, kept in its `.vtt`.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiRecordingQuestion {
+    pub question: String,
+    pub answer: String,
+    pub at_ms: Option<u64>,
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// "Ask" on a selection (AUD-24): its recognized text and maths;
+    /// `has_picture` when the app has a picture of it. The answer joins
+    /// `chat`, so "Continue in Ask" carries on there.
+    pub fn prepare_ask_selection(
+        &self,
+        chat: Arc<AiChat>,
+        path: String,
+        text: String,
+        has_picture: bool,
+        question: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        let p = self.inner.prepare_ask_selection(
+            &conversation,
+            &path,
+            &text,
+            has_picture,
+            &question,
+            key,
+        )?;
+        Ok(self.plan(p, Some(chat)))
+    }
+
+    /// "Ask" during a recording (AUD-25): from the transcript so far and
+    /// the note.
+    pub fn prepare_ask_recording(
+        &self,
+        chat: Arc<AiChat>,
+        note_path: String,
+        recording: String,
+        lines: Vec<AiTranscriptLine>,
+        question: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        let lines: Vec<ai::live::TranscriptLine> = lines
+            .into_iter()
+            .map(|l| ai::live::TranscriptLine {
+                start_ms: l.start_ms,
+                end_ms: l.end_ms,
+                text: l.text,
+            })
+            .collect();
+        let p = self.inner.prepare_ask_recording(
+            &conversation,
+            &note_path,
+            &recording,
+            &lines,
+            &question,
+            key,
+        )?;
+        Ok(self.plan(p, Some(chat)))
+    }
+
+    /// The moment the plan's last answer refers to, to play from there.
+    pub fn answer_time(&self, plan: Arc<AiPlan>) -> Option<u64> {
+        lock(&plan.outcome).as_ref().and_then(ai::live::answer_time)
+    }
+
+    /// Keeps the recording's questions in its transcript file.
+    pub fn save_recording_questions(
+        &self,
+        transcript_path: String,
+        questions: Vec<AiRecordingQuestion>,
+    ) -> Result<(), AiError> {
+        let qs: Vec<ai::live::RecordingQuestion> = questions
+            .into_iter()
+            .map(|q| ai::live::RecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms,
+            })
+            .collect();
+        Ok(self.inner.save_recording_questions(&transcript_path, &qs)?)
+    }
+
+    pub fn recording_questions(&self, transcript_path: String) -> Vec<AiRecordingQuestion> {
+        self.inner
+            .recording_questions(&transcript_path)
+            .into_iter()
+            .map(|q| AiRecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms,
+            })
+            .collect()
     }
 }

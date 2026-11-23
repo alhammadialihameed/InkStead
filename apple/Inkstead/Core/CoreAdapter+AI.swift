@@ -251,6 +251,7 @@ final class CoreAIPlan: AIPlanBackend {
             case .keywordsOnly: .keywordsOnly
             case .excluded(let count): .excluded(count)
             case .inParts(let parts): .inParts(parts)
+            case .textOnly: .textOnly
             }
         }
     }
@@ -669,6 +670,50 @@ extension CoreAIService {
         try ai {
             try assistant.setCardsSettings(
                 settings: AiCardsSettings(perThousandWords: settings.perThousandWords, types: settings.types))
+        }
+    }
+}
+
+// MARK: - AUD-24 and AUD-25
+
+extension CoreAIService {
+    func prepareAskSelection(
+        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+    ) throws -> AIPlanBackend {
+        guard let chat = chat as? CoreAIChat else { throw AIFailure.other("not a chat of the core") }
+        return CoreAIPlan(
+            try ai {
+                try assistant.prepareAskSelection(
+                    chat: chat.chat, path: path, text: text, hasPicture: hasPicture, question: question, key: key)
+            })
+    }
+
+    func prepareAskRecording(
+        chat: AIChatBackend, notePath: String, recording: String, lines: [AITranscriptLine], question: String,
+        key: String?
+    ) throws -> AIPlanBackend {
+        guard let chat = chat as? CoreAIChat else { throw AIFailure.other("not a chat of the core") }
+        let core = lines.map { AiTranscriptLine(startMs: $0.startMs, endMs: $0.endMs, text: $0.text) }
+        return CoreAIPlan(
+            try ai {
+                try assistant.prepareAskRecording(
+                    chat: chat.chat, notePath: notePath, recording: recording, lines: core, question: question,
+                    key: key)
+            })
+    }
+
+    func answerTime(_ plan: AIPlanBackend) -> UInt64? {
+        (plan as? CoreAIPlan).flatMap { assistant.answerTime(plan: $0.plan) }
+    }
+
+    func saveRecordingQuestions(transcriptPath: String, _ questions: [AIRecordingQuestion]) throws {
+        let core = questions.map { AiRecordingQuestion(question: $0.question, answer: $0.answer, atMs: $0.atMs) }
+        try ai { try assistant.saveRecordingQuestions(transcriptPath: transcriptPath, questions: core) }
+    }
+
+    func recordingQuestions(transcriptPath: String) -> [AIRecordingQuestion] {
+        assistant.recordingQuestions(transcriptPath: transcriptPath).map {
+            AIRecordingQuestion(question: $0.question, answer: $0.answer, atMs: $0.atMs)
         }
     }
 }

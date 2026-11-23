@@ -123,6 +123,10 @@ pub enum Feature {
     NoteViews,
     /// Cards from a whole note (LRN-16).
     Cards,
+    /// Ask about a selection (AUD-24).
+    AskSelection,
+    /// Ask during a recording (AUD-25).
+    AskRecording,
 }
 
 impl Feature {
@@ -136,6 +140,8 @@ impl Feature {
             Feature::Test => "test",
             Feature::NoteViews => "note-views",
             Feature::Cards => "cards",
+            Feature::AskSelection => "ask-selection",
+            Feature::AskRecording => "ask-recording",
         }
     }
 
@@ -148,6 +154,8 @@ impl Feature {
             "test" => Feature::Test,
             "note-views" => Feature::NoteViews,
             "cards" => Feature::Cards,
+            "ask-selection" => Feature::AskSelection,
+            "ask-recording" => Feature::AskRecording,
             _ => return None,
         })
     }

@@ -433,3 +433,26 @@ extension StubAIService {
 
     func setCardsSettings(_ settings: AICardsSettings) throws {}
 }
+
+// MARK: - AUD-24 and AUD-25: the stub answers a selection like a note.
+
+extension StubAIService {
+    func prepareAskSelection(
+        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+    ) throws -> AIPlanBackend {
+        try prepareSummary(path: path, selection: text, format: nil, key: key)
+    }
+
+    func prepareAskRecording(
+        chat: AIChatBackend, notePath: String, recording: String, lines: [AITranscriptLine], question: String,
+        key: String?
+    ) throws -> AIPlanBackend {
+        try prepareSummary(path: notePath, selection: lines.map(\.text).joined(separator: " "), format: nil, key: key)
+    }
+
+    func answerTime(_ plan: AIPlanBackend) -> UInt64? { nil }
+
+    func saveRecordingQuestions(transcriptPath: String, _ questions: [AIRecordingQuestion]) throws {}
+
+    func recordingQuestions(transcriptPath: String) -> [AIRecordingQuestion] { [] }
+}
