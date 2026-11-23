@@ -494,8 +494,11 @@ class InkSurfaceView(
             postDelayed(dropResizeCover, RESIZE_COVER_MAX_MS)
             invalidate()
         }
-        fittedFor = null
+        val keep = SurfaceFit.keepsView(oldw, w, rowFlow = flow?.isRow == true, zoomedIn = transform.scale > fitScale * 1.001f)
+        if (!keep) fittedFor = null
         rebuildDry(force = true)
+        // Kept: only clamped to the new size.
+        if (keep) setTransform(transform)
         // The pen's edge band follows the pen again from its next event (P7).
         shieldedAt = null
         systemGestureExclusionRects = emptyList()
