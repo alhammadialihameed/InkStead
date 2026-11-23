@@ -2079,6 +2079,8 @@ export interface InkLibrary {
   /** To the library trash; restoreTrash brings it back. */
   deleteRecording(notebookId: string, rec: string, removeTimestamps: boolean): TrashEntry;
   /** M4A (AAC-LC) or ADTS-AAC, kept as it is. */
+  /** AUD-26 "Save as recording": the spoken version as a normal recording with `spoken: true`. */
+  importSpokenRecording(notebookId: string, path: string, title: string): RecordingInfo;
   importRecording(notebookId: string, path: string, title: string): RecordingInfo;
   audioUsage(): AudioUsage[];
   playbackPosition(rec: string): number | null;
@@ -3017,7 +3019,49 @@ export interface AiCardsSettings {
   types: string;
 }
 
+/** AUD-26: one piece a voice reads. */
+export interface AiUtterance {
+  text: string;
+  /** 'ar', 'nl', 'en', or empty for the note's language. */
+  lang: string;
+  /** 0 or 1: the voice in a conversation. */
+  speaker: number;
+  heading: boolean;
+}
+
+export interface AiVoice {
+  id: string;
+  /** BCP 47. */
+  lang: string;
+  quality: number;
+}
+
+/** AUD-26: voice and speed of one language (device data). */
+export interface ListenLang {
+  lang: string;
+  voice: string;
+  speed: number;
+}
+
+/** AUD-26: the script of a Markdown text (a view, a summary). */
+export function aiListenScriptOf(markdown: string, noteLang: string): AiUtterance[];
+/** AUD-26: the voice for a language, or null when none is installed. */
+export function aiPickVoice(lang: string, voices: AiVoice[], chosen: string | null, region: string): string | null;
+export function aiConversationVoices(lang: string, voices: AiVoice[], region: string): string[];
+/** LaTeX read as words ('en', 'nl', 'ar'). */
+export function aiLatexWords(latex: string, lang: string): string;
+
+export interface InkLibrary {
+  listenSettings(): ListenLang[];
+  setListenSettings(langs: ListenLang[]): void;
+}
+
 export interface AiAssistant {
+  /** AUD-26: what "Listen" reads; not an AI feature. */
+  listenScript(path: string): AiUtterance[];
+  /** "Listen as a conversation" (switch 'listen'): run, then `conversationScript`. */
+  prepareListenConversation(path: string, key: string | null): AiPlan;
+  conversationScript(plan: AiPlan, noteLang: string): AiUtterance[];
   /** AUD-25: keeps the recording's questions in its transcript file (`.vtt`). */
   saveRecordingQuestions(transcriptPath: string, questions: AiRecordingQuestion[]): void;
   recordingQuestions(transcriptPath: string): AiRecordingQuestion[];

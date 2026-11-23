@@ -45,6 +45,7 @@ pub mod double;
 pub mod exclude;
 pub mod http;
 pub mod index;
+pub mod listen;
 pub mod live;
 #[cfg(feature = "llama")]
 pub mod llama;
@@ -59,6 +60,8 @@ pub mod views;
 
 #[cfg(test)]
 mod card_tests;
+#[cfg(test)]
+mod listen_tests;
 #[cfg(test)]
 mod live_tests;
 #[cfg(test)]

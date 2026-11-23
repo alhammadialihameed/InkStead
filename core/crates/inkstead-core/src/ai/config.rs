@@ -127,6 +127,8 @@ pub enum Feature {
     AskSelection,
     /// Ask during a recording (AUD-25).
     AskRecording,
+    /// "Listen as a conversation" (AUD-26).
+    Listen,
 }
 
 impl Feature {
@@ -142,6 +144,7 @@ impl Feature {
             Feature::Cards => "cards",
             Feature::AskSelection => "ask-selection",
             Feature::AskRecording => "ask-recording",
+            Feature::Listen => "listen",
         }
     }
 
@@ -156,6 +159,7 @@ impl Feature {
             "cards" => Feature::Cards,
             "ask-selection" => Feature::AskSelection,
             "ask-recording" => Feature::AskRecording,
+            "listen" => Feature::Listen,
             _ => return None,
         })
     }

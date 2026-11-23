@@ -116,6 +116,17 @@ fn answer(system: &str, user: &str) -> String {
             .collect();
         return format!("| Point |\n| --- |\n{rows}");
     }
+    if system.contains("conversation between two people") {
+        return passages
+            .iter()
+            .enumerate()
+            .map(|(i, (_, t))| {
+                let who = if i % 2 == 0 { "A" } else { "B" };
+                format!("{who}: {}.", first_sentence(t))
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
     if system.contains("flashcards") {
         // Question-and-answer cards, and cloze cards from every other
         // passage when cloze cards are asked for.

@@ -431,6 +431,21 @@ impl InkLibrary {
             .map(Into::into)
     }
 
+    /// "Save as recording" (AUD-26): the spoken version as a normal
+    /// recording with `spoken: true`.
+    #[napi]
+    pub fn import_spoken_recording(
+        &self,
+        notebook_id: String,
+        path: String,
+        title: String,
+    ) -> Result<RecordingInfo> {
+        let notebook = parse_notebook(&notebook_id)?;
+        self.with(|lib| lib.import_spoken_recording(&notebook, Path::new(&path), &title))
+            .js()
+            .map(Into::into)
+    }
+
     #[napi]
     pub fn import_recording(
         &self,

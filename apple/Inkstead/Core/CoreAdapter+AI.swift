@@ -717,4 +717,27 @@ extension CoreAIService {
         }
     }
 }
+
+// MARK: - AUD-26
+
+extension ListenUtterance {
+    init(_ u: AiUtterance) {
+        self.init(text: u.text, lang: u.lang, speaker: u.speaker, heading: u.heading)
+    }
+}
+
+extension CoreAIService {
+    func listenScript(_ path: String) throws -> [ListenUtterance] {
+        try ai { try assistant.listenScript(path: path) }.map(ListenUtterance.init)
+    }
+
+    func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
+        CoreAIPlan(try ai { try assistant.prepareListenConversation(path: path, key: key) })
+    }
+
+    func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] {
+        guard let plan = plan as? CoreAIPlan else { return [] }
+        return assistant.conversationScript(plan: plan.plan, noteLang: noteLang).map(ListenUtterance.init)
+    }
+}
 #endif

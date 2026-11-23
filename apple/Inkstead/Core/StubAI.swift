@@ -456,3 +456,21 @@ extension StubAIService {
 
     func recordingQuestions(transcriptPath: String) -> [AIRecordingQuestion] { [] }
 }
+
+// MARK: - AUD-26: the stub reads the note's paragraphs as they are.
+
+extension StubAIService {
+    func listenScript(_ path: String) throws -> [ListenUtterance] {
+        let text = (try? library.openNote(path).text()) ?? ""
+        return text.components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("---") }
+            .map { ListenUtterance(text: $0.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), lang: "") }
+    }
+
+    func prepareListenConversation(path: String, key: String?) throws -> AIPlanBackend {
+        throw AIFailure.notAvailable("This build of the core writes no conversations.")
+    }
+
+    func conversationScript(_ plan: AIPlanBackend, noteLang: String) -> [ListenUtterance] { [] }
+}
