@@ -16,6 +16,10 @@
 //! `ai.views.custom` and mirrored to `.inkstead/ai/views/<name>.md` with an
 //! `instruction:` property; files put there by hand count too.
 //!
+//! Views of an encrypted note (SYN-23) are encrypted notes in an encrypted
+//! `.views` folder, so their text is sealed before it is written, and they
+//! are only made while the encrypted notes are unlocked.
+//!
 //! Privacy: views are made on this device only, by the local model or the
 //! system model (Apple Foundation Models, ML Kit GenAI with Gemini Nano).
 //! An external engine is refused, so nothing about the note leaves the
@@ -261,8 +265,10 @@ struct CustomView {
 /// `Biology/Cells.md` and `Biology/Cells.ink` give `Biology/Cells.views`,
 /// a recording `Lecture.m4a` gives `Lecture.m4a.views`.
 pub fn views_folder(note_path: &str) -> String {
+    // An encrypted note keeps its views folder: `Cells.md.age` has `Cells.views`.
     let stem = note_path
-        .strip_suffix(".md")
+        .strip_suffix(".md.age")
+        .or_else(|| note_path.strip_suffix(".md"))
         .or_else(|| note_path.strip_suffix(".ink"))
         .unwrap_or(note_path);
     format!("{stem}{VIEWS_SUFFIX}")
@@ -273,7 +279,11 @@ pub fn views_folder(note_path: &str) -> String {
 pub fn owners_of(name: &str) -> Vec<String> {
     match name.strip_suffix(VIEWS_SUFFIX) {
         Some(stem) if !stem.is_empty() => {
-            let mut out = vec![format!("{stem}.md"), format!("{stem}.ink")];
+            let mut out = vec![
+                format!("{stem}.md"),
+                format!("{stem}.md.age"),
+                format!("{stem}.ink"),
+            ];
             if stem.contains('.') {
                 out.push(stem.to_owned());
             }
@@ -560,6 +570,19 @@ impl Assistant {
         Ok((item, segs))
     }
 
+    /// Whether the note is encrypted; fails while it is locked, since views
+    /// of an encrypted note are only made while it is unlocked.
+    fn check_unlocked_for(&self, note: &str) -> Result<bool, AiError> {
+        let rel = paths::normalize(note)?;
+        let encrypted = self.lib.is_encrypted(&rel)? || self.lib.in_encrypted_folder(&rel);
+        if encrypted && !self.lib.encryption_unlocked() {
+            return Err(AiError::Blocked(
+                "Unlock the encrypted notes to make or update their views.".into(),
+            ));
+        }
+        Ok(encrypted)
+    }
+
     /// The version of the note's text now, to compare with a view's
     /// `from`.
     pub fn note_version(&self, path: &str) -> Result<String, AiError> {
@@ -574,6 +597,7 @@ impl Assistant {
             path: path.to_owned(),
             pages: None,
         };
+        self.check_unlocked_for(path)?;
         let mut plan = self.prepare_summary_as(Feature::NoteViews, &target, None, None)?;
         if plan.engine.external {
             return Err(AiError::Blocked(
@@ -606,18 +630,32 @@ impl Assistant {
             .into_iter()
             .next()
             .ok_or_else(|| AiError::Invalid("the view has no note".into()))?;
+        let encrypted = self.check_unlocked_for(&note)?;
         let folder = views_folder(&note);
         if self.lib.item(&folder).is_err() {
             let parent = paths::parent(&folder);
             self.lib.create_folder(parent, paths::name(&folder))?;
         }
+        // The folder is encrypted before any view is written into it, so a
+        // new view is sealed from its first byte.
+        if encrypted && !self.lib.in_encrypted_folder(&folder) {
+            self.lib.encrypt_item(&folder)?;
+        }
         let text = view_markdown(spec, outcome, version, &summary::today());
-        let file = paths::join(&folder, &format!("{}.md", spec.name()));
-        let path = match self.lib.item(&file) {
+        let plain = paths::join(&folder, &format!("{}.md", spec.name()));
+        let sealed = format!("{plain}{}", crate::vault::ENCRYPTED_EXT);
+        let path = match self.lib.item(&sealed).or_else(|_| self.lib.item(&plain)) {
             Ok(item) => item.path,
             Err(_) => self.lib.create_note(&folder, &spec.name())?.path,
         };
-        self.lib.edit_text(&path, |_| Some(text))?;
+        if encrypted && !path.ends_with(crate::vault::ENCRYPTED_EXT) {
+            return Err(AiError::Blocked(
+                "The view would not be encrypted, so it was not saved.".into(),
+            ));
+        }
+        let note = self.lib.open_note(&path)?;
+        note.set_text(&text);
+        note.save()?;
         Ok(path)
     }
 
@@ -626,33 +664,37 @@ impl Assistant {
     pub fn views_of(&self, path: &str) -> Result<Vec<SavedView>, AiError> {
         let rel = paths::normalize(path)?;
         let folder = views_folder(&rel);
-        let dir = paths::fs_path(self.lib.root(), &folder);
-        let Ok(entries) = std::fs::read_dir(&dir) else {
+        let Ok(items) = self
+            .lib
+            .list_folder(&folder, crate::tree::SortOrder::default())
+        else {
             return Ok(Vec::new());
         };
         let current = self.note_version(&rel).ok();
         let mut out = Vec::new();
-        let mut files: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-        files.sort();
-        for file in files {
-            let Some(name) = file
-                .file_name()
-                .and_then(|n| n.to_str())
-                .and_then(|n| n.strip_suffix(".md"))
+        for item in items {
+            let file_name = paths::name(&item.path).to_owned();
+            let Some(name) = file_name
+                .strip_suffix(".md.age")
+                .or_else(|| file_name.strip_suffix(".md"))
+                .map(str::to_owned)
             else {
                 continue;
             };
-            let Ok(text) = std::fs::read_to_string(&file) else {
-                continue;
-            };
+            // A locked view shows by name only.
+            let text = self
+                .lib
+                .open_note(&item.path)
+                .map(|n| n.text())
+                .unwrap_or_default();
             let props = properties(&text);
             let from = property(&props, "from");
             out.push(SavedView {
-                name: name.to_owned(),
-                path: paths::join(&folder, &format!("{name}.md")),
+                name,
+                path: item.path.clone(),
                 view: property(&props, "view"),
                 made: property(&props, "made"),
-                out_of_date: current.as_deref().is_some_and(|c| c != from),
+                out_of_date: !from.is_empty() && current.as_deref().is_some_and(|c| c != from),
                 from,
                 engine: property(&props, "engine"),
             });

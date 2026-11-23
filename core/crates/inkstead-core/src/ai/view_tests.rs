@@ -249,7 +249,12 @@ fn settings_helpers_and_copy() {
     assert_eq!(views_folder("Lecture.m4a"), "Lecture.m4a.views");
     assert_eq!(
         owners_of("Lecture.m4a.views"),
-        ["Lecture.m4a.md", "Lecture.m4a.ink", "Lecture.m4a"]
+        [
+            "Lecture.m4a.md",
+            "Lecture.m4a.md.age",
+            "Lecture.m4a.ink",
+            "Lecture.m4a"
+        ]
     );
     assert!(owners_of("Plain").is_empty());
 }

@@ -173,6 +173,15 @@ impl TextSource for MarkdownSource {
         if !matches!(item.kind, ItemKind::Note | ItemKind::Text) {
             return Ok(Vec::new());
         }
+        // An encrypted note (SYN-23) is read through its document, which
+        // only opens while the encrypted notes are unlocked.
+        if crate::vault::is_encrypted_path(&item.path) {
+            let text = lib
+                .open_note(&item.path)
+                .map(|n| n.text())
+                .unwrap_or_default();
+            return Ok(markdown_segments(&text));
+        }
         let abs = paths::fs_path(lib.root(), &item.path);
         let Ok(text) = std::fs::read_to_string(&abs) else {
             return Ok(Vec::new());

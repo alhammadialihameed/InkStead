@@ -438,6 +438,11 @@ impl Library {
         self.notify(ChangeKind::Settings, Some(SETTING.to_owned()));
     }
 
+    /// Whether the encrypted notes are unlocked on this device now.
+    pub fn encryption_unlocked(&self) -> bool {
+        self.log().vault().is_unlocked()
+    }
+
     /// True for an encrypted note and for an encrypted folder.
     pub fn is_encrypted(&self, path: &str) -> Result<bool> {
         let rel = paths::normalize(path)?;
@@ -478,6 +483,33 @@ impl Library {
     /// notes created in it later). Needs the library to be unlocked.
     /// Returns the item as it is now.
     pub fn encrypt_item(&self, path: &str) -> Result<LibraryItem> {
+        let item = self.encrypt_item_only(path)?;
+        // A note's views (AUD-23) are encrypted with it.
+        if item.kind == ItemKind::Note {
+            self.views_follow(&item.path, true)?;
+        }
+        Ok(item)
+    }
+
+    /// The `.views` folder of a note, encrypted or decrypted with it.
+    fn views_follow(&self, note: &str, encrypt: bool) -> Result<()> {
+        let folder = crate::ai::views::views_folder(note);
+        let Ok(views) = self.item(&folder) else {
+            return Ok(());
+        };
+        if views.kind != ItemKind::Folder {
+            return Ok(());
+        }
+        let encrypted = self.in_encrypted_folder(&folder);
+        if encrypt && !encrypted {
+            self.encrypt_item_only(&folder)?;
+        } else if !encrypt && encrypted && !self.in_encrypted_folder(paths::parent(&folder)) {
+            self.decrypt_item_only(&folder)?;
+        }
+        Ok(())
+    }
+
+    fn encrypt_item_only(&self, path: &str) -> Result<LibraryItem> {
         let rel = paths::normalize(path)?;
         self.require_setting()?;
         if !self.log().vault().is_unlocked() {
@@ -541,6 +573,14 @@ impl Library {
     /// Removes the encryption from a note, or from a folder and every note
     /// in it. Needs the library to be unlocked.
     pub fn decrypt_item(&self, path: &str) -> Result<LibraryItem> {
+        let item = self.decrypt_item_only(path)?;
+        if item.kind == ItemKind::Note {
+            self.views_follow(&item.path, false)?;
+        }
+        Ok(item)
+    }
+
+    fn decrypt_item_only(&self, path: &str) -> Result<LibraryItem> {
         let rel = paths::normalize(path)?;
         self.require_setting()?;
         if !self.log().vault().is_unlocked() {
