@@ -52,6 +52,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -97,6 +98,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.window.core.layout.WindowSizeClass
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -115,12 +121,11 @@ import org.inkstead.app.design.inkSlideOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.tasks.TextFiles
+import org.inkstead.app.ui.FabClearance
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.NewFab
+import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.TipId
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /*
  * Bases (MD-19): a `.base` file or a `base` block as a table, kanban, list or cards. The core
@@ -297,7 +302,15 @@ private class FileChoices(
 
 /** A `.base` file, full screen (flow 3, Views A1): the folder over the base's name, search and share. */
 @Composable
-fun BaseScreen(repository: InkRepository, path: String, onBack: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun BaseScreen(
+    repository: InkRepository,
+    path: String,
+    onBack: () -> Unit,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    // On a phone New is a FAB (P3 A, #312; design `base-phone`).
+    newAsFab: Boolean = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
@@ -346,6 +359,7 @@ fun BaseScreen(repository: InkRepository, path: String, onBack: () -> Unit, onOp
             BaseBody(
                 repository, state, compact = false, onOpen = onOpen, onChanged = { revision++ }, snackbar = snackbar,
                 query = query, fileName = LibraryPaths.fileName(path),
+                newAsFab = newAsFab,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -390,6 +404,7 @@ private fun BaseBody(
     query: String = "",
     fileName: String? = null,
     onEditSource: (() -> Unit)? = null,
+    newAsFab: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -508,6 +523,7 @@ private fun BaseBody(
                     rows = state.rows,
                     choices = choices,
                     writable = writable,
+                    showNew = !newAsFab,
                     onView = { state.view = it },
                     onNew = { newIn = "" },
                 )
@@ -549,9 +565,12 @@ private fun BaseBody(
             visible = tips?.showing == TipId.BaseCellEdit && current?.kind == "table",
             enter = inkSlideIn(InkEdge.Bottom, Motion.toast),
             exit = inkSlideOut(InkEdge.Bottom, Motion.toast),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.s6),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (newAsFab && writable) Spacing.s6 + FabClearance else Spacing.s6),
         ) {
             BasePill(stringResource(R.string.f3_base_tip), icon = R.drawable.ic_info, tag = "baseTip") { tips?.dismiss() }
+        }
+        if (newAsFab && writable) {
+            NewFab(listOf(NewFabItem(R.drawable.ic_plus, stringResource(R.string.kb_base_new_note), "new-Note") { newIn = "" }))
         }
     }
 
@@ -646,6 +665,7 @@ private fun BaseToolbar(
     rows: List<BaseRow>,
     choices: ViewChoices,
     writable: Boolean,
+    showNew: Boolean,
     onView: (String) -> Unit,
     onNew: () -> Unit,
 ) {
@@ -769,7 +789,7 @@ private fun BaseToolbar(
                 }
             }
         }
-        if (writable) {
+        if (writable && showNew) {
             Button(
                 onClick = onNew,
                 colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
