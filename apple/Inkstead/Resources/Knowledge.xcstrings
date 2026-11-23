@@ -1249,6 +1249,29 @@
         }
       }
     },
+    "Add a task" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a task"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een taak toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "إضافة مهمة"
+          }
+        }
+      }
+    },
     "Add a task, like “(A) Call Sam +work due:2026-11-02”" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1452,6 +1475,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إضافة تاريخ الإنشاء"
+          }
+        }
+      }
+    },
+    "Add to a note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to a note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toevoegen aan een notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "إضافة إلى ملاحظة"
           }
         }
       }
@@ -3361,6 +3407,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المرشّحات"
+          }
+        }
+      }
+    },
+    "Find notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notities zoeken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "البحث في الملاحظات"
           }
         }
       }
@@ -5518,6 +5587,29 @@
         }
       }
     },
+    "Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ملاحظة"
+          }
+        }
+      }
+    },
     "Notebooks" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5836,6 +5928,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "فتح المهام"
+          }
+        }
+      }
+    },
+    "Open a note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een notitie openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "فتح ملاحظة"
           }
         }
       }
@@ -6990,6 +7105,29 @@
         }
       }
     },
+    "Search for" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken naar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "البحث عن"
+          }
+        }
+      }
+    },
     "Search in this view" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7722,6 +7860,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ابدأ ملاحظة بخط اليد أو مكتوبة بنقرة واحدة."
+          }
+        }
+      }
+    },
+    "Start a recording" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a recording"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een opname starten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "بدء تسجيل"
           }
         }
       }
