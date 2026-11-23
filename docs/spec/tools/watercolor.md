@@ -53,19 +53,25 @@ No watercolor item: the brush is new in M12.
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 pen box and panel | `display` toolbar tools include `watercolor`; `ink::modifier` (the held finger draws a straight line, as with every pen) | see the PR | see the PR | the panel's Wetness and Paper texture controls wait for the design system approval (#308–#341) |
-| T2 layers, build up | `ink::watercolor` `the_reference_render_shows_the_layers`, `two_strokes_build_up_where_they_cross_one_never_on_itself` | | | an image diff of two crossing strokes on the iPad and iPhone simulators and the Android emulators |
+| T1 pen box and panel | `display` toolbar tools include `watercolor`; `ink::modifier` (the held finger draws a straight line, as with every pen) | `WatercolorTests.testTheBrushIsInThePenBoxAndMoreTools` | `WatercolorTest.theBrushHasItsPlaceInTheApp`, `theWetnessStepsAndTheBlurRadius` | the panel's Wetness and Paper texture controls wait for the design system approval (#308–#341) |
+| T2 layers, build up | `ink::watercolor` `the_reference_render_shows_the_layers`, `two_strokes_build_up_where_they_cross_one_never_on_itself` | `WatercolorTests.testTheRimIsDarkerThanTheMiddleAndTheBleedShowsOutside`, `testPoolsDarkenOnlyInsideAndThePaperChangesTheAlpha`, `testTheBlurSpreadsEvenlyAndKeepsThePaint` | `WatercolorTest.theTextureMaskKeepsTheFactorAndTheLayerScalesItBack` | an image diff of two crossing strokes on the iPad and iPhone simulators and the Android emulators |
 | T3 pressure and tilt | `ink::geometry` (watercolor radius), `pressure_changes_width_per_pen` | | | a tilted Pencil and Android pen on a device |
-| T4 wetness | `wetter_paint_is_paler_runs_further_and_has_a_darker_rim` | | | |
-| T5 same everywhere | `the_same_stroke_has_the_same_pools_everywhere`, `the_tile_repeats_without_a_seam_and_has_fixed_values`, `image_diff_counts_differing_pixels` | | | the < 2 % image diff of each app's render against `watercolor_reference` on the simulators, emulators and a HarmonyOS device |
+| T4 wetness | `wetter_paint_is_paler_runs_further_and_has_a_darker_rim` | | `WatercolorTest.wetterPaintIsPalerRunsFurtherAndHasADarkerRim` | |
+| T5 same everywhere | `the_same_stroke_has_the_same_pools_everywhere`, `the_tile_repeats_without_a_seam_and_has_fixed_values`, `image_diff_counts_differing_pixels` | `WatercolorTests.testTheTileRepeatsFromThePageCorner`, `testTheRenderIsWithinTwoPercentOfTheCoresReference` (runs on the simulator) | `WatercolorTest.theTileIsTheCoresSeamlessTile`, `theSameStrokeHasTheSamePoolsInsideItsOutline`; instrumented `WatercolorRenderTest.aMediumStrokeOnPaperMatchesTheCore`, `dryAndWetStrokesWithoutPaperMatchTheCore` (run on the emulator) | the < 2 % image diff of each app's render against `watercolor_reference` on the simulators, emulators and a HarmonyOS device |
 | T6 latency | `tests/wet_ink.rs` (watercolor in `styles()`), `tests/m12_tools.rs` `a_watercolor_strokes_paint_is_made_within_the_frame_after_pen_up` | | | frame times while painting on a device |
-| T7 e-ink, dark pages | `e_ink_and_dark_pages` | | | |
+| T7 e-ink, dark pages | `e_ink_and_dark_pages` | | `WatercolorTest.eInkIsAFlatTintAndADarkPageLightensThePaint` | |
 | T8 export | `pdf::notebook` `a_watercolor_stroke_has_its_rim_pools_and_paper_in_the_pdf` | | | |
-| T9 preset | `ink::watercolor` `wetness`/`texture_on` read the stroke's brush; the FFI `PenStyle` carries both | | | |
+| T9 preset | `ink::watercolor` `wetness`/`texture_on` read the stroke's brush; the FFI `PenStyle` carries both | `WatercolorTests.testWetnessAndTextureAreThePensAndGoToTheCore` | `WatercolorTest.strokesCarryWetnessAndTextureAndTheStubPaintsThem` | the apps keep wetness and texture per device: their pen box presets hold tool, color and width only (a follow-up) | |
+
+HarmonyOS: local tests in `harmony/entry/src/test/Watercolor.test.ets` (the tile's reference values, wetness, e-ink and
+dark pages, pools, the texture, the renderer's blur and size, the brush's place and width); the < 2 % image diff
+needs a device.
 
 ## Questions for the owner
 
 - **SVG.** PEN-34 says the texture is a pattern in SVG and PDF exports. The PDF has it; the SVG written next to each
   page (a preview, not an export the person picks) has the flat tint. Add the pattern there too?
+- **Haptics on HarmonyOS.** The HarmonyOS app has no vibration permission today, so no haptic anywhere (also not
+  for circle to lasso or a pie's steps). HDS asks for timely feedback; add the permission?
 - **Wetness steps.** The design shows Dry · Medium · Wet with "Very wet" at the scale's end; the core stores any
   value from 0 to 1 and the panel offers three steps (0, 0.5, 1). Keep three steps?
