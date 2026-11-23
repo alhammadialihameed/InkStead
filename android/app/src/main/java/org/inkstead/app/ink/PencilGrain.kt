@@ -39,3 +39,45 @@ object PencilGrain {
         return (h ushr 8).toFloat() / 16_777_215f
     }
 }
+
+/**
+ * The pencil's grain as a shader (pencil T3): one alpha pixel per grain cell of the stroke's box,
+ * drawn with the stroke's color and no filtering, so each cell is the core's grain for that cell,
+ * as in the PDF and on the other platforms. Made once per stroke; a stroke too big for a grain
+ * image (more than [MAX_CELLS] cells) gets null and is filled plainly.
+ */
+object PencilGrainShader {
+    const val MAX_CELLS = 1_000_000
+
+    private val cache = android.util.LruCache<String, android.graphics.BitmapShader>(300)
+
+    fun forStroke(strokeId: String, box: InkRect): android.graphics.BitmapShader? {
+        if (box.width <= 0f || box.height <= 0f || !box.x.isFinite() || !box.y.isFinite()) return null
+        val cell = PencilGrain.CELL_PT
+        val x0 = Math.floor(box.x / cell).toInt()
+        val y0 = Math.floor(box.y / cell).toInt()
+        val w = Math.floor((box.x + box.width) / cell).toInt() - x0 + 1
+        val h = Math.floor((box.y + box.height) / cell).toInt() - y0 + 1
+        if (w <= 0 || h <= 0 || w.toLong() * h > MAX_CELLS) return null
+        val key = "$strokeId|$x0|$y0|$w|$h"
+        cache.get(key)?.let { return it }
+        val seed = PencilGrain.seed(strokeId)
+        val alphas = ByteArray(w * h)
+        for (j in 0 until h) {
+            val y = (y0 + j + 0.5) * cell
+            for (i in 0 until w) {
+                alphas[j * w + i] = Math.round(PencilGrain.at(seed, (x0 + i + 0.5) * cell, y) * 255f).toByte()
+            }
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ALPHA_8)
+        bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(alphas))
+        val shader = android.graphics.BitmapShader(bitmap, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+        // A bitmap pixel is a cell: scaled to 0.5 pt and put at the box's first cell.
+        shader.setLocalMatrix(android.graphics.Matrix().apply {
+            setScale(cell.toFloat(), cell.toFloat())
+            postTranslate((x0 * cell).toFloat(), (y0 * cell).toFloat())
+        })
+        cache.put(key, shader)
+        return shader
+    }
+}

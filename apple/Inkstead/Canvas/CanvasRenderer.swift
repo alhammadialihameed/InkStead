@@ -163,6 +163,19 @@ enum CanvasRenderer {
         switch stroke.style.tool {
         case .tape:
             drawTape(stroke, path: path, open: context.openTape.contains(stroke.id), in: ctx)
+        case .pencil:
+            // The pencil's grain (pencil T3): the fill through the core's grain, cell by cell, so
+            // the paper's tooth shows as it does in the PDF and on the other platforms.
+            ctx.saveGState()
+            ctx.addPath(path)
+            ctx.clip(using: .winding)
+            let box = path.boundingBoxOfPath
+            if let grain = PencilGrain.mask(strokeId: stroke.id, box: box) {
+                ctx.clip(to: grain.rect, mask: grain.image)
+            }
+            ctx.setFillColor(cgColor(stroke.style.color, opacity: Double(stroke.opacity)))
+            ctx.fill(box)
+            ctx.restoreGState()
         case .softpaint:
             // Feathered edge: the fill blurred outward by half the width.
             ctx.saveGState()
