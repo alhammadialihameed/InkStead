@@ -41,6 +41,8 @@ data class EngineConfig(
     val model: String = "",
     /** Empty for OpenAI-compatible, `anthropic`, or a custom adapter. */
     val adapter: String = "",
+    /** The model reads pictures (AUD-24). */
+    val pictures: Boolean = false,
 )
 
 /** `ai.settings`, synced. */

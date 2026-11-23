@@ -290,14 +290,15 @@ pub fn keep_questions(old_vtt: &str, new_vtt: &str) -> String {
 
 impl Assistant {
     /// "Ask" on a selection (AUD-24): `text` is the selection's recognized
-    /// text and maths; `has_picture` when the app has a picture of it. The
+    /// text and maths, and its picture (PNG or JPEG), which goes along
+    /// only to an engine that reads pictures. The
     /// answer cites the selection as [1].
     pub fn prepare_ask_selection(
         &self,
         conversation: &Conversation,
         path: &str,
         text: &str,
-        has_picture: bool,
+        picture: Option<Vec<u8>>,
         question: &str,
         key: Option<String>,
     ) -> Result<Plan, AiError> {
@@ -307,7 +308,14 @@ impl Assistant {
         }
         let (config, model) = self.resolve_model(Feature::AskSelection, key)?;
         let info = model.info();
-        if text.trim().is_empty() {
+        let has_picture = picture.is_some();
+        // The picture goes along only to an engine that reads pictures.
+        let images: Vec<super::model::ChatImage> = picture
+            .filter(|_| model.reads_pictures())
+            .and_then(super::model::ChatImage::from_bytes)
+            .into_iter()
+            .collect();
+        if text.trim().is_empty() && images.is_empty() {
             return Err(AiError::NoText(
                 "Only text can be read here. A drawing needs an engine that reads pictures.".into(),
             ));
@@ -320,6 +328,11 @@ impl Assistant {
         if !rel.is_empty() {
             self.refuse_private(&rel, info.external)?;
         }
+        let text = if text.trim().is_empty() {
+            "(a picture: see the attached picture)"
+        } else {
+            text
+        };
         let item = PlanItem {
             id: "selection".into(),
             n: 1,
@@ -332,7 +345,7 @@ impl Assistant {
             included: true,
         };
         let mut notices = Vec::new();
-        if has_picture {
+        if has_picture && images.is_empty() {
             notices.push(Notice::TextOnly);
         }
         let paths = vec![rel];
@@ -351,6 +364,7 @@ impl Assistant {
             },
             model,
             temperature: self.settings().temperature,
+            images,
         })
     }
 
@@ -471,6 +485,7 @@ impl Assistant {
             },
             model,
             temperature: self.settings().temperature,
+            images: Vec::new(),
         })
     }
 

@@ -274,6 +274,7 @@ fn external(lib: &Arc<Library>, base: &str, adapter: &str) -> Assistant {
             base_url: base.into(),
             model: "test-model".into(),
             adapter: adapter.into(),
+            pictures: false,
         }),
     )
     .unwrap();
@@ -388,6 +389,7 @@ fn settings_engines_and_adapters() {
         base_url: "https://api.example.com/v1/".into(),
         model: "m".into(),
         adapter: String::new(),
+        pictures: false,
     };
     ai.set_engine_config(None, Some(&cfg)).unwrap();
     let stored = ai.engine_config(Some(Feature::Ask));

@@ -181,9 +181,9 @@ private fun FfiConsent.app(): ConsentMode = when (this) {
     FfiConsent.NOTE -> ConsentMode.Note
 }
 
-private fun EngineConfig.ffi() = FfiEngineConfig(engine.ffi(), name, baseUrl, model, adapter)
+private fun EngineConfig.ffi() = FfiEngineConfig(engine.ffi(), name, baseUrl, model, adapter, pictures)
 
-private fun FfiEngineConfig.app() = EngineConfig(engine.app(), name, baseUrl, model, adapter)
+private fun FfiEngineConfig.app() = EngineConfig(engine.app(), name, baseUrl, model, adapter, pictures)
 
 private fun FfiEngineInfo.app() = EngineInfo(engine, name, baseUrl, model, external, contextTokens.toInt())
 
@@ -490,9 +490,9 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         }.orEmpty()
 
     // AUD-24 and AUD-25.
-    override fun prepareAskSelection(chat: AiChat, path: String, text: String, hasPicture: Boolean, question: String, key: String?): AiPlan = ai {
+    override fun prepareAskSelection(chat: AiChat, path: String, text: String, picture: ByteArray?, question: String, key: String?): AiPlan = ai {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
-        NativePlan(assistant.prepareAskSelection(native.chat, path, text, hasPicture, question, key))
+        NativePlan(assistant.prepareAskSelection(native.chat, path, text, picture, question, key))
     }
 
     override fun prepareAskRecording(

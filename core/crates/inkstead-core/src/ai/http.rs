@@ -41,6 +41,7 @@ pub struct HttpModel {
     model: String,
     key: Option<String>,
     client: reqwest::Client,
+    pictures: bool,
 }
 
 impl std::fmt::Debug for HttpModel {
@@ -92,6 +93,7 @@ impl HttpModel {
             model: config.model.clone(),
             key,
             client,
+            pictures: config.pictures,
         })
     }
 
@@ -126,6 +128,27 @@ impl HttpModel {
         Ok(map)
     }
 
+    /// A message with pictures as content parts, in the format of the
+    /// adapter.
+    fn parts(&self, m: &super::model::ChatMessage) -> Value {
+        let mut parts = Vec::new();
+        for img in &m.images {
+            if self.spec.name == super::adapter::ANTHROPIC {
+                parts.push(json!({
+                    "type": "image",
+                    "source": { "type": "base64", "media_type": img.mime, "data": img.base64() }
+                }));
+            } else {
+                parts.push(json!({
+                    "type": "image_url",
+                    "image_url": { "url": format!("data:{};base64,{}", img.mime, img.base64()) }
+                }));
+            }
+        }
+        parts.push(json!({ "type": "text", "text": m.content }));
+        Value::Array(parts)
+    }
+
     /// The JSON body of a chat request.
     pub(crate) fn chat_body(&self, request: &ChatRequest, stream: bool) -> Value {
         let c = &self.spec.chat;
@@ -136,6 +159,8 @@ impl HttpModel {
         for m in &request.messages {
             if m.role == Role::System && c.system_field.is_some() {
                 system.push(m.content.clone());
+            } else if !m.images.is_empty() && self.reads_pictures() {
+                messages.push(json!({ "role": m.role.as_str(), "content": self.parts(m) }));
             } else {
                 messages.push(json!({ "role": m.role.as_str(), "content": m.content }));
             }
@@ -375,6 +400,12 @@ impl HttpModel {
 }
 
 impl LanguageModel for HttpModel {
+    fn reads_pictures(&self) -> bool {
+        self.pictures
+            && (self.spec.name == super::adapter::OPENAI
+                || self.spec.name == super::adapter::ANTHROPIC)
+    }
+
     fn info(&self) -> ModelInfo {
         ModelInfo {
             engine: if self.spec.name == super::adapter::OPENAI {

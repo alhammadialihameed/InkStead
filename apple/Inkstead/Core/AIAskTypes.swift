@@ -38,9 +38,10 @@ struct AIRecordingQuestion: Equatable {
 }
 
 protocol AIAskService: AnyObject {
-    /// Blocking. `text` is the selection's recognized text and maths.
+    /// Blocking. `text` is the selection's recognized text and maths; `picture` (PNG or JPEG) goes
+    /// only to an engine that reads pictures.
     func prepareAskSelection(
-        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+        chat: AIChatBackend, path: String, text: String, picture: Data?, question: String, key: String?
     ) throws -> AIPlanBackend
     /// Blocking. From the transcript so far and the note.
     func prepareAskRecording(

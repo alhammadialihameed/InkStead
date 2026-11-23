@@ -113,6 +113,10 @@ pub struct AiEngineConfig {
     pub model: String,
     /// Empty for OpenAI-compatible, `anthropic`, or a custom adapter.
     pub adapter: String,
+    /// The person says the model reads pictures (AUD-24); only the
+    /// OpenAI-compatible and Anthropic formats send them.
+    #[uniffi(default = false)]
+    pub pictures: bool,
 }
 
 impl From<config::EngineConfig> for AiEngineConfig {
@@ -123,6 +127,7 @@ impl From<config::EngineConfig> for AiEngineConfig {
             base_url: c.base_url,
             model: c.model,
             adapter: c.adapter,
+            pictures: c.pictures,
         }
     }
 }
@@ -135,6 +140,7 @@ impl From<AiEngineConfig> for config::EngineConfig {
             base_url: c.base_url,
             model: c.model,
             adapter: c.adapter,
+            pictures: c.pictures,
         }
     }
 }
@@ -1427,6 +1433,7 @@ mod tests {
             base_url: "http://192.168.1.5:8080/v1".into(),
             model: "qwen".into(),
             adapter: String::new(),
+            pictures: true,
         };
         ai.set_engine_config(None, Some(cfg.clone())).unwrap();
         assert_eq!(ai.engine_config(Some(AiFeature::Ask)), cfg);
@@ -1902,15 +1909,16 @@ pub struct AiRecordingQuestion {
 
 #[uniffi::export]
 impl AiAssistant {
-    /// "Ask" on a selection (AUD-24): its recognized text and maths;
-    /// `has_picture` when the app has a picture of it. The answer joins
+    /// "Ask" on a selection (AUD-24): its recognized text and maths, and
+    /// its picture (PNG or JPEG), which goes along only to an engine that
+    /// reads pictures. The answer joins
     /// `chat`, so "Continue in Ask" carries on there.
     pub fn prepare_ask_selection(
         &self,
         chat: Arc<AiChat>,
         path: String,
         text: String,
-        has_picture: bool,
+        picture: Option<Vec<u8>>,
         question: String,
         key: Option<String>,
     ) -> Result<Arc<AiPlan>, AiError> {
@@ -1919,7 +1927,7 @@ impl AiAssistant {
             &conversation,
             &path,
             &text,
-            has_picture,
+            picture,
             &question,
             key,
         )?;

@@ -53,6 +53,8 @@ struct AIEngineConfig: Equatable, Hashable {
     var model = ""
     /// Empty for OpenAI-compatible, `anthropic`, or a custom adapter.
     var adapter = ""
+    /// The model reads pictures (AUD-24).
+    var pictures = false
 }
 
 /// `ai.settings`, synced.

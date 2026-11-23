@@ -101,11 +101,14 @@ extension AIConsentMode {
 
 extension AIEngineConfig {
     init(_ c: AiEngineConfig) {
-        self.init(engine: AIEngineKind(c.engine), name: c.name, baseURL: c.baseUrl, model: c.model, adapter: c.adapter)
+        self.init(
+            engine: AIEngineKind(c.engine), name: c.name, baseURL: c.baseUrl, model: c.model, adapter: c.adapter,
+            pictures: c.pictures)
     }
 
     var core: AiEngineConfig {
-        AiEngineConfig(engine: engine.core, name: name, baseUrl: baseURL, model: model, adapter: adapter)
+        AiEngineConfig(
+            engine: engine.core, name: name, baseUrl: baseURL, model: model, adapter: adapter, pictures: pictures)
     }
 }
 
@@ -682,13 +685,13 @@ extension CoreAIService {
 
 extension CoreAIService {
     func prepareAskSelection(
-        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+        chat: AIChatBackend, path: String, text: String, picture: Data?, question: String, key: String?
     ) throws -> AIPlanBackend {
         guard let chat = chat as? CoreAIChat else { throw AIFailure.other("not a chat of the core") }
         return CoreAIPlan(
             try ai {
                 try assistant.prepareAskSelection(
-                    chat: chat.chat, path: path, text: text, hasPicture: hasPicture, question: question, key: key)
+                    chat: chat.chat, path: path, text: text, picture: picture, question: question, key: key)
             })
     }
 

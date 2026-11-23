@@ -184,6 +184,7 @@ fn views_are_made_on_this_device_only() {
         base_url: "http://127.0.0.1:9/v1".into(),
         model: "m".into(),
         adapter: String::new(),
+        pictures: false,
     };
     a.set_engine_config(Some(super::config::Feature::NoteViews), Some(&external))
         .unwrap();

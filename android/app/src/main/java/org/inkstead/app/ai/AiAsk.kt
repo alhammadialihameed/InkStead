@@ -21,8 +21,8 @@ data class TranscriptLine(val startMs: Long, val endMs: Long, val text: String)
 data class RecordingQuestion(val question: String, val answer: String, val atMs: Long? = null)
 
 interface AiAskService {
-    /** Blocking. [text] is the selection's recognized text and maths. */
-    fun prepareAskSelection(chat: AiChat, path: String, text: String, hasPicture: Boolean, question: String, key: String?): AiPlan
+    /** Blocking. [text] is the selection's recognized text and maths; [picture] (PNG or JPEG) goes only to an engine that reads pictures. */
+    fun prepareAskSelection(chat: AiChat, path: String, text: String, picture: ByteArray?, question: String, key: String?): AiPlan
 
     /** Blocking. From the transcript so far and the note. */
     fun prepareAskRecording(
