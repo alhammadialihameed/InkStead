@@ -1053,3 +1053,102 @@ fn a_locked_notebook_is_not_counted_as_waiting_for_recognition() {
     d.lib.reindex().unwrap();
     assert_eq!(d.lib.search_all("Quartz", 10).unwrap().pending_pages, 0);
 }
+
+/// A library in an `Arc` (for the AI assistant) with one note holding
+/// `SECRET`.
+fn shared_with_note() -> (
+    tempfile::TempDir,
+    tempfile::TempDir,
+    std::sync::Arc<Library>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = std::sync::Arc::new(open(dir.path(), data.path()));
+    lib.create_folder("", "Private").unwrap();
+    let item = lib.create_note("Private", "Diary").unwrap();
+    let note = lib.open_note(&item.path).unwrap();
+    note.set_text(&format!("# Diary\n\n{SECRET}\n"));
+    note.save().unwrap();
+    lib.checkpoint_note(&item.path).unwrap();
+    (dir, data, lib)
+}
+
+fn assistant(lib: &std::sync::Arc<Library>) -> crate::ai::Assistant {
+    let a = crate::ai::Assistant::new(std::sync::Arc::clone(lib));
+    a.use_test_model().unwrap();
+    a.set_ai_enabled(true).unwrap();
+    a
+}
+
+fn make_view(
+    a: &crate::ai::Assistant,
+    note: &str,
+    kind: crate::ai::ViewKind,
+) -> Result<String, crate::ai::AiError> {
+    let spec = crate::ai::ViewSpec::BuiltIn(kind);
+    let plan = a.prepare_view(note, &spec)?;
+    let out = a.run(
+        &plan,
+        crate::ai::Decision::Send,
+        &mut |_| {},
+        &mut |_, _| {},
+        &crate::ai::Cancel::new(),
+    )?;
+    a.save_view(&plan, &out)
+}
+
+/// AUD-23: the views of an encrypted note are encrypted too and are only
+/// made while it is unlocked; nothing of them is ever readable on disk.
+#[test]
+fn views_of_an_encrypted_note_are_never_plain() {
+    use crate::ai::ViewKind;
+    set_work_factor_for_test(10);
+    let (dir, data, lib) = shared_with_note();
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    let note = lib.encrypt_item("Private/Diary.md").unwrap().path;
+    assert_eq!(note, "Private/Diary.md.age");
+    let a = assistant(&lib);
+    let view = make_view(&a, &note, ViewKind::KeyPoints).unwrap();
+    assert_eq!(view, "Private/Diary.views/Key points.md.age");
+    assert!(lib.in_encrypted_folder("Private/Diary.views"));
+    // Readable through the library while unlocked, never on disk.
+    let text = lib.open_note(&view).unwrap().text();
+    assert!(text.contains(SECRET), "{text}");
+    let views = a.views_of(&note).unwrap();
+    assert_eq!(views.len(), 1);
+    assert_eq!(views[0].view, "key-points");
+    assert!(!readable_anywhere(dir.path(), SECRET));
+    assert!(!readable_anywhere(data.path(), SECRET));
+    // Locked: no view is made or updated, and the list shows names only.
+    lib.lock_encryption().unwrap();
+    assert!(make_view(&a, &note, ViewKind::KeyPoints).is_err());
+    assert!(make_view(&a, &note, ViewKind::Overview).is_err());
+    let locked = a.views_of(&note).unwrap();
+    assert_eq!(locked.len(), 1);
+    assert_eq!(locked[0].name, "Key points");
+    assert!(locked[0].view.is_empty());
+    assert!(!readable_anywhere(dir.path(), SECRET));
+    assert!(!readable_anywhere(data.path(), SECRET));
+}
+
+/// AUD-23: views made before a note was encrypted are encrypted with it,
+/// and decrypted with it again.
+#[test]
+fn views_follow_their_note_in_and_out_of_encryption() {
+    use crate::ai::ViewKind;
+    set_work_factor_for_test(10);
+    let (dir, _data, lib) = shared_with_note();
+    let a = assistant(&lib);
+    let view = make_view(&a, "Private/Diary.md", ViewKind::Overview).unwrap();
+    assert_eq!(view, "Private/Diary.views/Overview.md");
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    let note = lib.encrypt_item("Private/Diary.md").unwrap().path;
+    assert!(lib.item("Private/Diary.views/Overview.md.age").is_ok());
+    assert!(lib.item("Private/Diary.views/Overview.md").is_err());
+    assert_eq!(a.views_of(&note).unwrap()[0].view, "overview");
+    lib.checkpoint_note(&note).ok();
+    assert!(!readable_anywhere(&dir.path().join("Private"), SECRET));
+    lib.decrypt_item(&note).unwrap();
+    assert!(lib.item("Private/Diary.views/Overview.md").is_ok());
+    assert!(!lib.in_encrypted_folder("Private/Diary.views"));
+}
