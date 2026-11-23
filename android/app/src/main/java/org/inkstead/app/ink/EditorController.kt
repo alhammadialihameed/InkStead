@@ -753,6 +753,20 @@ class EditorController(
         refreshPages(selectId = state.currentPage.id)
     }
 
+    /**
+     * Turns pages a quarter, clockwise when [quarters] is positive (PAG-28, Rotate left and Rotate
+     * right in the overview and the page menu); everything on them turns with them. Returns the pages
+     * that turned (whiteboards don't); turning them by `-quarters` undoes it.
+     */
+    fun rotatePages(ids: List<String>, quarters: Int): List<String> {
+        val turnable = state.pages.filter { it.id in ids && !it.isWhiteboard }.map { it.id }
+        if (turnable.isEmpty() || Math.floorMod(quarters, 4) == 0) return emptyList()
+        for (id in turnable) openPages[id]?.let { runCatching { it.save() } }
+        notebook.rotatePages(turnable, quarters)
+        refreshPages(selectId = state.currentPage.id)
+        return turnable
+    }
+
     /** Bookmarks several pages, or removes their bookmarks (the overview's Bookmark). */
     fun setBookmarks(ids: List<String>, on: Boolean) {
         for (p in state.pages) if (p.id in ids && p.bookmarked != on) notebook.setBookmark(p.id, on)

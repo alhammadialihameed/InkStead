@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M12 canvas tools: rotating pages (PAG-28), sticky notes (PAG-26) and videos on the page (PAG-27). -->
+<resources>
+    <string name="m12_rotate_left">Rotate left</string>
+    <string name="m12_rotate_right">Rotate right</string>
+    <string name="m12_page_turned">Page %1$d turned</string>
+    <string name="m12_pages_turned">%1$d pages turned</string>
+</resources>

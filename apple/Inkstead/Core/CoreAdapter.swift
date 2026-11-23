@@ -84,7 +84,8 @@ extension InkPageInfo {
             width: CGFloat(summary.width),
             height: CGFloat(summary.height),
             bookmarked: summary.bookmarked,
-            modifiedMs: summary.modifiedMs
+            modifiedMs: summary.modifiedMs,
+            rotation: Int(summary.rotation)
         )
         applyCanvasFields(summary)
     }
@@ -253,6 +254,10 @@ final class CoreNotebookBackend: NotebookBackend {
 
     func setBookmark(pageID: String, bookmarked: Bool) throws {
         try notebook.setBookmark(pageId: pageID, bookmarked: bookmarked)
+    }
+
+    func rotatePages(ids: [String], quarters: Int) throws -> [InkPageInfo] {
+        try notebook.rotatePages(pageIds: ids, quarters: Int32(quarters)).map(InkPageInfo.init)
     }
 
     func openPage(id: String) throws -> PageBackend {

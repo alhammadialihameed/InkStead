@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "m12_rotate_left",
+      "value": "تدوير لليسار"
+    },
+    {
+      "name": "m12_rotate_right",
+      "value": "تدوير لليمين"
+    },
+    {
+      "name": "m12_page_turned",
+      "value": "تم تدوير الصفحة %d"
+    },
+    {
+      "name": "m12_pages_turned",
+      "value": "تم تدوير %d صفحات"
+    }
+  ]
+}

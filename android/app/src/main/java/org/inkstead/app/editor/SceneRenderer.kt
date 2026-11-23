@@ -177,8 +177,15 @@ object SceneRenderer {
 
     private fun Canvas.applyTransform(t: ViewTransform) {
         val m = scratchMatrix.get()!!
-        m.setScale(t.scale, t.scale)
-        m.postTranslate(t.offsetX, t.offsetY)
+        val turn = t.turn
+        if (turn != null && turn.isTurned) {
+            // A turned page (PAG-28): the page is drawn through its turn, then the view.
+            val a = t.pageToScreen
+            m.setValues(floatArrayOf(a.a, a.c, a.tx, a.b, a.d, a.ty, 0f, 0f, 1f))
+        } else {
+            m.setScale(t.scale, t.scale)
+            m.postTranslate(t.offsetX, t.offsetY)
+        }
         concat(m)
     }
 
@@ -210,7 +217,10 @@ object SceneRenderer {
         val p = paints.get()!!
         canvas.drawColor(s.colors.desk, PorterDuff.Mode.SRC)
         canvas.save()
-        canvas.applyTransform(s.transform)
+        // The pages around a turned page are not turned: they are drawn first, then the live page
+        // through its turn (PAG-28).
+        val turn = s.transform.turn?.takeIf { it.isTurned }
+        canvas.applyTransform(if (turn != null) s.transform.copy(turn = null) else s.transform)
 
         // Paper, hairline edge and template. A whiteboard is all paper, with a dot grid (PAG-13).
         val cv = s.canvas
@@ -229,6 +239,10 @@ object SceneRenderer {
                 p.line.color = s.colors.pageEdge
                 p.line.strokeWidth = 1f / s.transform.scale
                 canvas.drawRect(r, p.line)
+            }
+            if (turn != null) {
+                val v = turn.toView
+                canvas.concat(Matrix().apply { setValues(floatArrayOf(v.a, v.c, v.tx, v.b, v.d, v.ty, 0f, 0f, 1f)) })
             }
             p.fill.color = s.colors.page
             canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.fill)

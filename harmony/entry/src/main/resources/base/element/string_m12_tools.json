@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "m12_rotate_left",
+      "value": "Rotate left"
+    },
+    {
+      "name": "m12_rotate_right",
+      "value": "Rotate right"
+    },
+    {
+      "name": "m12_page_turned",
+      "value": "Page %d turned"
+    },
+    {
+      "name": "m12_pages_turned",
+      "value": "%d pages turned"
+    }
+  ]
+}

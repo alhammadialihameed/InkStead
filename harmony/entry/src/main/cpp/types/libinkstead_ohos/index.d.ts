@@ -4180,3 +4180,26 @@ export interface PageFlowLayout {
 export const pageFlowGap: () => number;
 export const newPageFlow: (sizes: PageFlowSlot[], gap: number) => PageFlowLayout;
 export const newPageFlowRow: (sizes: PageFlowSlot[], gap: number, rtl: boolean) => PageFlowLayout;
+
+// M12: rotating pages (PAG-28).
+
+export interface PageSummary {
+  /** How the page is shown, clockwise: 0, 90, 180 or 270. width and height stay the page's own size. */
+  rotation?: number;
+}
+
+/** How a turned page is shown: the outline as shown and the transforms to and from the screen. */
+export interface PageTurnInfo {
+  rotation: number;
+  width: number;
+  height: number;
+  toView: Affine;
+  toPage: Affine;
+}
+
+export const pageTurn: (rotation: number, width: number, height: number) => PageTurnInfo;
+
+export interface InkNotebook {
+  /** Turns pages quarters quarter turns, clockwise when positive; returns them. Turning back undoes it. */
+  rotatePages(pageIds: string[], quarters: number): PageSummary[];
+}

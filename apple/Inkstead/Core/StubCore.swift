@@ -254,6 +254,20 @@ final class StubNotebookBackend: NotebookBackend {
         }
     }
 
+    func rotatePages(ids: [String], quarters: Int) throws -> [InkPageInfo] {
+        try locked {
+            var turned: [InkPageInfo] = []
+            for id in ids {
+                let page = try store(id)
+                guard page.kind != "whiteboard" else { continue }
+                page.rotation = PageTurn.turned(page.rotation, by: quarters)
+                page.touch()
+                turned.append(page.info(index: order.firstIndex { $0 === page } ?? 0))
+            }
+            return turned
+        }
+    }
+
     func openPage(id: String) throws -> PageBackend {
         try locked { try StubPageBackend(store: store(id), notebook: self) }
     }
@@ -331,6 +345,8 @@ final class StubPageStore {
     var sizeName = "A4"
     var orientation = "portrait"
     var paperColor = ""
+    /// PAG-28: 0, 90, 180 or 270.
+    var rotation = 0
 
     init(template: String) {
         id = newID("p")
@@ -347,7 +363,7 @@ final class StubPageStore {
             id: id, index: index, template: template,
             width: size.width, height: size.height,
             bookmarked: bookmarked, modifiedMs: modifiedMs,
-            kind: kind, locked: locked, plannerDate: plannerDate
+            kind: kind, locked: locked, plannerDate: plannerDate, rotation: rotation
         )
     }
 
@@ -357,6 +373,7 @@ final class StubPageStore {
         copy.sizeName = sizeName
         copy.orientation = orientation
         copy.paperColor = paperColor
+        copy.rotation = rotation
         copy.strokes = strokes.map { stroke in
             var stroke = stroke
             stroke.id = newID("s")

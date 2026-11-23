@@ -351,6 +351,7 @@ pub fn block_summary(editor: &PageEditor) -> crate::doc::notebook::PageSummary {
         kind: "paper".to_owned(),
         locked: editor.is_locked(),
         planner_date: None,
+        rotation: 0,
     }
 }
 

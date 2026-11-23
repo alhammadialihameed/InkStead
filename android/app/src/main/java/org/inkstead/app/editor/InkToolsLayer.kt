@@ -371,7 +371,7 @@ private fun LiveMathAnswerNodes(ui: LiveMathUi, t: ViewTransform) {
             val label = context.getString(R.string.live_math_answer, l.answer)
             Box(
                 Modifier
-                    .absoluteOffset { IntOffset(t.toScreenX(r.x).roundToInt(), t.toScreenY(r.y).roundToInt()) }
+                    .absoluteOffset { t.toScreenRect(r).let { s -> IntOffset(s.x.roundToInt(), s.y.roundToInt()) } }
                     .size(with(density) { (r.width * t.scale).toDp() }, with(density) { (r.height * t.scale).toDp() })
                     .semantics {
                         contentDescription = label

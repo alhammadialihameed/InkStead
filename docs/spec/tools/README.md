@@ -27,6 +27,7 @@ owner decides otherwise.
 | Live math | [live-math.md](live-math.md) | AUD-21 | #172, #248 |
 | Held finger | [held-finger.md](held-finger.md) | PEN-31, PEN-04 | #247 |
 | The note's menu ("!" / ⋯ menu) | [note-menu.md](note-menu.md) | UI-02, PAG-12, PAG-20, AUD-21 | #174 |
+| Rotating pages (M12) | [rotate-pages.md](rotate-pages.md) | PAG-28, PAG-08, PEN-14 | #287 |
 
 The owner's feedback is the table in PR #251 (Phase 0), which reproduced every item of the first beta's feedback on
 the simulators and named where its test lives.

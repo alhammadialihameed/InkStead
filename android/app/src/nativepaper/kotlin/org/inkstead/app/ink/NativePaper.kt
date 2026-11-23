@@ -52,6 +52,7 @@ object NativePaper : PaperFactory {
         kind = kind,
         locked = locked,
         plannerDate = plannerDate,
+        rotation = rotation.toInt(),
     )
 
     private fun PagePaper.toFfi() = FfiPagePaper(template, size, orientation, color)

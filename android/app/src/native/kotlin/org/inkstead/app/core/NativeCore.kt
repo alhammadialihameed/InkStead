@@ -416,6 +416,9 @@ internal class NativeNotebook(internal val nb: InkNotebook) : InkNotebookHandle 
 
     override fun setBookmark(pageId: String, bookmarked: Boolean) = nb.setBookmark(pageId, bookmarked)
 
+    override fun rotatePages(pageIds: List<String>, quarters: Int): List<PageSummary> =
+        nb.rotatePages(pageIds, quarters).map { it.toApp() }
+
     override fun openPage(pageId: String): InkPageHandle = NativePage(nb.openPage(pageId))
 
     override fun pageSvg(pageId: String): String = nb.pageSvg(pageId)
@@ -509,6 +512,7 @@ private fun FfiPageSummary.toApp() = PageSummary(
     height = height,
     bookmarked = bookmarked,
     modifiedMs = modifiedMs,
+    rotation = rotation.toInt(),
 )
 
 private fun FfiPenPreset.toApp() = PenPreset(id = id, name = name, style = style.toApp())

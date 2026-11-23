@@ -271,6 +271,9 @@ pub struct PageEditor {
     rtl: bool,
     /// Paper color `#RRGGBBAA` when it is not white (flow 2, Templates A1).
     paper_color: Option<String>,
+    /// How the page is shown (PAG-28): 0, 90, 180 or 270, for the SVG
+    /// preview. The page's own coordinates never turn.
+    rotation: u32,
     pub(crate) entries: HashMap<StrokeId, Entry>,
     pub(crate) objects: HashMap<String, ObjEntry>,
     index: RTree<Item>,
@@ -313,6 +316,7 @@ impl PageEditor {
             template: template.to_owned(),
             rtl,
             paper_color: None,
+            rotation: 0,
             entries: HashMap::new(),
             objects: HashMap::new(),
             index: RTree::new(),
@@ -402,6 +406,15 @@ impl PageEditor {
     }
 
     /// Sets the reading direction used by the SVG preview (the margin side).
+    /// The page's rotation (PAG-28), 0, 90, 180 or 270.
+    pub fn rotation(&self) -> u32 {
+        self.rotation
+    }
+
+    pub fn set_rotation(&mut self, rotation: u32) {
+        self.rotation = crate::turn::normalize(f64::from(rotation));
+    }
+
     pub fn set_rtl(&mut self, rtl: bool) {
         self.rtl = rtl;
     }
@@ -1240,7 +1253,8 @@ impl PageEditor {
             self.paper_color.as_deref(),
             &items,
         );
-        crate::math::live::with_overlay(page, &self.live_math.svg)
+        let page = crate::math::live::with_overlay(page, &self.live_math.svg);
+        crate::turn::turn_svg(page, self.rotation, width, height)
     }
 
     /// Strokes and objects in one draw order: layers by order, then

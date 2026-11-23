@@ -317,6 +317,32 @@ export class EditorController implements InkHost, QueueEditor {
     this.onStateChanged();
   }
 
+  /**
+   * Turns pages a quarter, clockwise when quarters is positive (PAG-28, Rotate left and Rotate right in
+   * the overview and the page menu). Everything on them turns with them. Returns the pages that turned
+   * (whiteboards don't); turning them by -quarters undoes it.
+   */
+  rotatePages(pageIds: string[], quarters: number): string[] {
+    const book = this.notebook;
+    const turnable = this.pages.filter((p: PageSummary) => pageIds.indexOf(p.id) >= 0 && p.kind !== 'whiteboard')
+      .map((p: PageSummary) => p.id);
+    if (book === undefined || turnable.length === 0 || ((quarters % 4) + 4) % 4 === 0) {
+      return [];
+    }
+    const currentId = this.currentPageId();
+    this.saveNow();
+    try {
+      book.rotatePages(turnable, quarters);
+      this.reloadPages();
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+    } catch (e) {
+      this.fail('rotate pages', e as Error);
+      return [];
+    }
+    this.onStateChanged();
+    return turnable;
+  }
+
   /** Bookmarks several pages, or removes their bookmarks (the overview's Bookmark). */
   setBookmarks(pageIds: string[], on: boolean): void {
     const book = this.notebook;

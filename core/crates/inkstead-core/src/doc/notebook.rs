@@ -78,6 +78,10 @@ pub struct PageSummary {
     pub locked: bool,
     /// The day of a planner page, `YYYY-MM-DD` (M4, PAG-24).
     pub planner_date: Option<String>,
+    /// How the page is shown, clockwise: 0, 90, 180 or 270 (M12, PAG-28).
+    /// `width` and `height` stay the page's own size; see
+    /// [`crate::turn::PageTurn`] for the outline as shown.
+    pub rotation: u32,
 }
 
 /// A page in the notebook's Deleted pages (PAG-08).
@@ -388,6 +392,11 @@ impl Notebook {
                 .get("plannerDate")
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned),
+            rotation: if entry.size == crate::whiteboard::SIZE {
+                0
+            } else {
+                crate::turn::rotation_of(entry)
+            },
         }
     }
 
@@ -632,6 +641,7 @@ impl Notebook {
         let mut editor =
             PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
         editor.set_paper_color(crate::paper::color_of(&entry));
+        editor.set_rotation(crate::turn::rotation_of(&entry));
         editor.save()?;
         let copy = PageEntry {
             id: new_id.clone(),
@@ -811,6 +821,7 @@ impl Notebook {
                 target.is_rtl(),
             );
             editor.set_paper_color(crate::paper::color_of(&entry));
+            editor.set_rotation(crate::turn::rotation_of(&entry));
             editor.save()?;
             let live = target.pages();
             let order = target.key_at(&live, live.len())?;
@@ -912,6 +923,52 @@ impl Notebook {
         }
     }
 
+    /// Turns pages a quarter at a time (PAG-28): `quarters` clockwise, or
+    /// counterclockwise when negative. Each page turns from its own
+    /// rotation, with everything on it; the page's coordinates stay. All
+    /// pages turn in one change, which syncs like moving a page. Turning
+    /// the other way undoes it. Whiteboards don't turn.
+    pub fn rotate_pages(&self, ids: &[PageId], quarters: i32) -> Result<Vec<PageSummary>> {
+        let mut entries = Vec::with_capacity(ids.len());
+        for id in ids {
+            let (_, entry) = self.live_entry(id)?;
+            if entry.size != crate::whiteboard::SIZE {
+                entries.push(entry);
+            }
+        }
+        if quarters.rem_euclid(4) != 0 && !entries.is_empty() {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            for entry in &entries {
+                let now = crate::turn::turned(crate::turn::rotation_of(entry), quarters);
+                if let Some(Out::YMap(m)) = self.pages.get(&txn, entry.id.as_str()) {
+                    if now == 0 {
+                        m.remove(&mut txn, crate::turn::KEY);
+                    } else {
+                        m.insert(&mut txn, crate::turn::KEY, Any::from(f64::from(now)));
+                    }
+                }
+            }
+        }
+        self.save()?;
+        let mut out = Vec::with_capacity(entries.len());
+        for entry in &entries {
+            let rotation = crate::turn::turned(crate::turn::rotation_of(entry), quarters);
+            match self.cached_editor(&entry.id) {
+                Some(editor) => {
+                    let mut editor = editor.lock().unwrap_or_else(|e| e.into_inner());
+                    editor.set_rotation(rotation);
+                    editor.write_svg()?;
+                }
+                None => {
+                    let template = entry.template.as_deref().unwrap_or("");
+                    self.fresh_editor(&entry.id, template)?.write_svg()?;
+                }
+            }
+            out.push(self.page_summary(&entry.id)?);
+        }
+        Ok(out)
+    }
+
     /// Sets or clears the bookmark of a page. Setting keeps an existing
     /// bookmark's name and color.
     pub fn set_bookmark(&self, id: &PageId, bookmarked: bool) -> Result<()> {
@@ -961,6 +1018,7 @@ impl Notebook {
         editor.set_layers(self.layer_states(id));
         if let Ok((_, entry)) = self.live_entry(id) {
             editor.set_paper_color(crate::paper::color_of(&entry));
+            editor.set_rotation(crate::turn::rotation_of(&entry));
         }
         Ok(editor)
     }
@@ -979,6 +1037,7 @@ impl Notebook {
             PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
         new_editor.set_layers(self.layer_states(id));
         new_editor.set_paper_color(crate::paper::color_of(&entry));
+        new_editor.set_rotation(crate::turn::rotation_of(&entry));
         new_editor.set_locked(self.page_locked(id));
         if let Some(recorder) = &self.recorder {
             new_editor.set_audio_source(recorder.clone(), self.id.clone());
@@ -1272,8 +1331,9 @@ fn read_layer_m4<T: yrs::ReadTxn>(
 }
 
 /// Page fields with their own keys since M4.
-const PAGE_M4: [&str; 4] = [
+const PAGE_M4: [&str; 5] = [
     "locked",
+    crate::turn::KEY,
     "plannerDate",
     crate::math::live::KEY,
     crate::paper::PAPER_COLOR_KEY,

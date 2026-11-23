@@ -527,7 +527,7 @@ struct PageThumbnail: View {
     @Environment(\.inkColors) private var colors
 
     private var size: CGSize {
-        CGSize(width: 108, height: 108 * page.height / max(page.width, 1))
+        CGSize(width: 108, height: 108 * page.shownSize.height / max(page.shownSize.width, 1))
     }
 
     var body: some View {
@@ -539,7 +539,7 @@ struct PageThumbnail: View {
                     .interpolation(.high)
             }
         }
-        .aspectRatio(page.width / max(page.height, 1), contentMode: .fit)
+        .aspectRatio(page.shownSize.width / max(page.shownSize.height, 1), contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .task(id: "\(page.id)-\(page.modifiedMs)-\(page.template)-\(model.pagePapers[page.id]?.color ?? "")-\(model.notebookDirection)") {
             load()

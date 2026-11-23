@@ -280,6 +280,12 @@ interface InkNotebookHandle {
 
     fun setBookmark(pageId: String, bookmarked: Boolean)
 
+    /**
+     * Turns pages [quarters] quarter turns, clockwise when positive (PAG-28); returns them. Turning
+     * back the other way undoes it. Whiteboards don't turn.
+     */
+    fun rotatePages(pageIds: List<String>, quarters: Int): List<PageSummary> = emptyList()
+
     fun openPage(pageId: String): InkPageHandle
 
     /** The saved SVG preview of a page, for thumbnails. Empty when there is none yet. */

@@ -51,7 +51,7 @@ fun Minimap(canvas: CanvasController, transform: ViewTransform, viewW: Float, vi
     val ink = LocalInkColors.current
     val scene = canvas.editor.scene
     val content = scene.contentBounds() ?: InkRect(0f, 0f, 1f, 1f)
-    val view = InkRect(transform.toPageX(0f), transform.toPageY(0f), viewW / transform.scale, viewH / transform.scale)
+    val view = transform.toPageRect(0f, 0f, viewW, viewH)
     val label = stringResource(R.string.cv_minimap)
     val density = LocalDensity.current
     val wPx = with(density) { 160.dp.toPx() }

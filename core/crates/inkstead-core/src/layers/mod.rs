@@ -353,6 +353,7 @@ impl Notebook {
                     let mut ed =
                         PageEditor::new(page, entry.template.as_deref().unwrap_or(""), false);
                     ed.set_paper_color(crate::paper::color_of(&entry));
+                    ed.set_rotation(crate::turn::rotation_of(&entry));
                     ed.set_layers(self.layer_states(&entry.id));
                     f(&entry.id, &mut ed)?;
                     ed.save()?;

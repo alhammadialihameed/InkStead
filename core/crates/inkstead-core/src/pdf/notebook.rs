@@ -826,6 +826,8 @@ fn decode_image(bytes: &[u8]) -> Option<Image> {
 struct PageOut {
     width: f64,
     height: f64,
+    /// The page's rotation (PAG-28), written as `/Rotate`.
+    rotation: u32,
     canvas: Canvas,
 }
 
@@ -1326,6 +1328,7 @@ impl Ctx<'_> {
         Ok(PageOut {
             width,
             height,
+            rotation: if board { 0 } else { summary.rotation },
             canvas: c,
         })
     }
@@ -1536,9 +1539,14 @@ impl Notebook {
             w.object(
                 *page,
                 &format!(
-                    "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {} {}] /Resources {res} /Contents {contents} 0 R >>",
+                    "<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {} {}]{} /Resources {res} /Contents {contents} 0 R >>",
                     num(out.width),
-                    num(out.height)
+                    num(out.height),
+                    if out.rotation == 0 {
+                        String::new()
+                    } else {
+                        format!(" /Rotate {}", out.rotation)
+                    }
                 ),
             );
             w.stream(*contents, "", out.canvas.ops.as_bytes());

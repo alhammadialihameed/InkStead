@@ -153,9 +153,11 @@ fun SelectionCountTag(strokes: Int, objects: Int, lockedSkipped: Int, bounds: In
     var w by remember { mutableStateOf(0) }
     var h by remember { mutableStateOf(0) }
     val gap = with(density) { 34.dp.toPx() }
-    val cx = transform.toScreenX(bounds.x + bounds.width / 2)
-    val top = transform.toScreenY(bounds.y)
-    val bottom = transform.toScreenY(bounds.y + bounds.height)
+    // On screen, through a turned page's turn (PAG-28).
+    val shown = transform.toScreenRect(bounds)
+    val cx = shown.x + shown.width / 2
+    val top = shown.y
+    val bottom = shown.bottom
     val y = if (top - gap - h > 0) top - gap - h else bottom + gap / 2
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

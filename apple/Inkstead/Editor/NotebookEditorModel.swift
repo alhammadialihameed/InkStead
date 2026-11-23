@@ -802,6 +802,47 @@ final class NotebookEditorModel {
         }
     }
 
+    /// Turns pages a quarter, clockwise when `quarters` is positive (PAG-28, the overview's and
+    /// the page menu's Rotate left and Rotate right). Everything on them turns with them; the
+    /// toast's Undo turns them back the way they came.
+    func rotatePages(_ ids: [String], quarters: Int) {
+        let turnable = ids.filter { id in pages.first { $0.id == id }?.isWhiteboard == false }
+        guard !turnable.isEmpty, quarters % 4 != 0 else { return }
+        do {
+            saveNow()
+            _ = try notebook.rotatePages(ids: turnable, quarters: quarters)
+            try reloadPages()
+            if let current = currentPage?.id, turnable.contains(current) {
+                // The live page is shown again, turned.
+                page = nil
+                try open(index: currentIndex)
+            }
+            let message = turnable.count == 1
+                ? L10n.tr("Page \((pages.firstIndex { $0.id == turnable[0] } ?? 0) + 1) turned")
+                : L10n.tr("\(turnable.count) pages turned")
+            toast = EditorToast(message: message, actionTitle: L10n.tr("Undo")) { [weak self] in
+                self?.unrotatePages(turnable, quarters: quarters)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Undo for `rotatePages`: one step back, without a new toast.
+    private func unrotatePages(_ ids: [String], quarters: Int) {
+        do {
+            saveNow()
+            _ = try notebook.rotatePages(ids: ids, quarters: -quarters)
+            try reloadPages()
+            if let current = currentPage?.id, ids.contains(current) {
+                page = nil
+                try open(index: currentIndex)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
     /// Bookmarks several pages, or removes their bookmarks (the overview's Bookmark).
     func setBookmarks(_ ids: [String], on: Bool) {
         do {

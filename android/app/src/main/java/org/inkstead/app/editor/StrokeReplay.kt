@@ -149,7 +149,7 @@ internal fun StrokeReplayOverlay(state: StrokeReplayState, transform: ViewTransf
         val dot = if (state.time > 0) state.timeline.dot(state.time) else null
         if (dot != null && transform != null) {
             Canvas(Modifier.fillMaxSize()) {
-                val at = Offset(transform.toScreenX(dot.x), transform.toScreenY(dot.y))
+                val at = transform.toScreen(dot.x, dot.y).let { (x, y) -> Offset(x, y) }
                 drawCircle(Color.White, radius = 7.dp.toPx(), center = at)
                 drawCircle(accent, radius = 5.dp.toPx(), center = at)
             }

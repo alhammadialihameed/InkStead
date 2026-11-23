@@ -3,6 +3,7 @@
 import { DeletedPage, NotebookSummary, PageSummary } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
+import { TurnIcons } from '../canvas/PageTurn';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { plural } from '../study/StudyText';
@@ -32,6 +33,9 @@ export struct PageOverviewScreen {
   onOpen: (index: number) => void = () => {
   };
   onClose: () => void = () => {
+  };
+  /** Rotate left (-1) and Rotate right (1), PAG-28. */
+  onRotate: (pageIds: string[], quarters: number) => void = () => {
   };
   onDuplicate: (pageIds: string[]) => void = () => {
   };
@@ -239,6 +243,13 @@ export struct PageOverviewScreen {
   @Builder
   bar() {
     Row() {
+      // PAG-28 (`Pages: rotate`): Rotate left and Rotate right come first.
+      this.barAction(TurnIcons.left, $r('app.string.m12_rotate_left'), 'overviewRotateLeft', false, () => {
+        this.onRotate(chosenInOrder(this.pages, this.chosen), -1);
+      })
+      this.barAction(TurnIcons.right, $r('app.string.m12_rotate_right'), 'overviewRotateRight', false, () => {
+        this.onRotate(chosenInOrder(this.pages, this.chosen), 1);
+      })
       this.barAction(IconPaths.copy, $r('app.string.ov_duplicate'), 'overviewDuplicate', false, () => {
         this.onDuplicate(chosenInOrder(this.pages, this.chosen));
         this.chosen = [];

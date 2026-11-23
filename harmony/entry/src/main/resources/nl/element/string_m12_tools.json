@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "m12_rotate_left",
+      "value": "Linksom draaien"
+    },
+    {
+      "name": "m12_rotate_right",
+      "value": "Rechtsom draaien"
+    },
+    {
+      "name": "m12_page_turned",
+      "value": "Pagina %d gedraaid"
+    },
+    {
+      "name": "m12_pages_turned",
+      "value": "%d pagina's gedraaid"
+    }
+  ]
+}

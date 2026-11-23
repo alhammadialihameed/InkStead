@@ -132,7 +132,12 @@ class InkSurfaceView(
     private var colors: CanvasColors = CanvasColors(0xFFE9EEEE.toInt(), -1, 0x14000000, 0xFFDCE6E8.toInt(), 0xFF00687A.toInt(), 0xFF00687A.toInt(), -1)
     private val density = resources.displayMetrics.density
 
+    /** The live page's turn (PAG-28): every transform of the live page carries it. */
+    private var liveTurn: org.inkstead.app.ink.PageTurn? = null
     private var transform = ViewTransform(1f, 0f, 0f)
+        set(value) {
+            field = if (value.turn == liveTurn) value else value.copy(turn = liveTurn)
+        }
     private var fitScale = 1f
     /** The page, view width and page flow the view was last fitted for. */
     private data class FitKey(val pageId: String, val width: Int, val row: Boolean?)
@@ -381,7 +386,7 @@ class InkSurfaceView(
     fun fitToWidth() {
         val page = controller?.scene?.summary ?: return
         if (width == 0) return
-        transform = ViewTransform.fitWidth(width.toFloat(), page.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+        transform = ViewTransform.fitWidth(width.toFloat(), page.turn.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
         fitScale = transform.scale
         rebuildDry(force = true)
     }
@@ -741,7 +746,7 @@ class InkSurfaceView(
         var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
         var i = 0
         while (i + 1 < body.size) {
-            val x = transform.toScreenX(body[i]); val y = transform.toScreenY(body[i + 1])
+            val (x, y) = transform.toScreen(body[i], body[i + 1])
             l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
             i += 2
         }
@@ -828,10 +833,8 @@ class InkSurfaceView(
                 item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
                 else -> context.getString(R.string.a11y_image, item.text)
             }
-            val local = Rect(
-                transform.toScreenX(rect.x).toInt(), transform.toScreenY(rect.y).toInt(),
-                transform.toScreenX(rect.right).toInt(), transform.toScreenY(rect.bottom).toInt(),
-            )
+            val shown = transform.toScreenRect(rect)
+            val local = Rect(shown.x.toInt(), shown.y.toInt(), shown.right.toInt(), shown.bottom.toInt())
             if (item.isTape) {
                 // Covered or revealed for TalkBack; a tap reveals or covers it; 48 dp even for a thin strip.
                 val (top, bottom) = PageObjectA11y.touchSpan(local.top, local.bottom, (48 * density).toInt())
@@ -913,7 +916,7 @@ class InkSurfaceView(
             fittedFor = fitKey
             val kept = keepTransformFor == page.id
             keepTransformFor = null
-            val widthFit = ViewTransform.fitWidth(width.toFloat(), page.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+            val widthFit = ViewTransform.fitWidth(width.toFloat(), page.turn.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
             transform = when {
                 // Made live by the page flow: the page stays where it is on screen.
                 kept -> transform
@@ -992,13 +995,13 @@ class InkSurfaceView(
         }
         when (e.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
-                if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x), pageY(e.y), presenceTool(c.state.tool))
+                if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x, e.y), pageY(e.x, e.y), presenceTool(c.state.tool))
                 val cc = canvasController
                 val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
                 val g = gestures
                 if (c.state.tool == EditorTool.Laser && g != null && penPointerId == NO_POINTER) {
                     // The laser's dot follows the hovering pen (Laser T5).
-                    val dot = g.laserHover(pageX(e.x), pageY(e.y), e.eventTime)
+                    val dot = g.laserHover(pageX(e.x, e.y), pageY(e.x, e.y), e.eventTime)
                     if (!dot.isEmpty) {
                         hover = dot
                         renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
@@ -1008,12 +1011,12 @@ class InkSurfaceView(
                     // A tilted pencil shows the wider line the tilt will give (Pencil T4).
                     val altitude = if (hasTilt(e)) StrokeInput.altitudeAzimuth(e.getAxisValue(MotionEvent.AXIS_TILT), e.orientation).first else StrokeInput.UNKNOWN
                     val width = PencilTilt.hoverWidth(c.state.tool.pen, style.width, altitude)
-                    val dot = HoverPreview.dot(pageX(e.x), pageY(e.y), width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
+                    val dot = HoverPreview.dot(pageX(e.x, e.y), pageY(e.x, e.y), width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
                     hover = Overlay(listOf(dot))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 } else if (cc?.state?.prefs?.hoverPreview == true && c.state.tool == EditorTool.Eraser && !cc.state.readMode && penPointerId == NO_POINTER) {
                     // The eraser shows its circle before it touches (Eraser T5).
-                    val ring = HoverPreview.eraserRing(pageX(e.x), pageY(e.y), c.state.eraserSize, colors.accent, transform.scale, density)
+                    val ring = HoverPreview.eraserRing(pageX(e.x, e.y), pageY(e.x, e.y), c.state.eraserSize, colors.accent, transform.scale, density)
                     hover = Overlay(listOf(ring))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 }
@@ -1143,7 +1146,7 @@ class InkSurfaceView(
                 if (meaning == TouchMeaning.ObjectTap && fingers.keys.singleOrNull() == id && gestureMaxFingers == 1 && gestureByFinger) {
                     // A quick tap on an object acts on it, by the core's rule (#193): up to 500 ms.
                     lastTap = null
-                    onTap?.invoke(pageX(startCx), pageY(startCy))
+                    onTap?.invoke(pageX(startCx, startCy), pageY(startCx, startCy))
                     endFingerGesture(cancelled = false)
                 } else if (rulerDrag && fingers.containsKey(id)) {
                     fingers.remove(id)
@@ -1179,13 +1182,11 @@ class InkSurfaceView(
         return true
     }
 
-    private fun rulerFingers(): List<Pair<Float, Float>> = fingers.values.map { pageX(it[0]) to pageY(it[1]) }
+    private fun rulerFingers(): List<Pair<Float, Float>> = fingers.values.map { pageX(it[0], it[1]) to pageY(it[0], it[1]) }
 
     /** The part of the page on screen, in page pt. */
     private fun visiblePage(): org.inkstead.app.ink.InkRect {
-        val x0 = pageX(0f)
-        val y0 = pageY(0f)
-        return org.inkstead.app.ink.InkRect(x0, y0, pageX(width.toFloat()) - x0, pageY(height.toFloat()) - y0)
+        return transform.toPageRect(0f, 0f, width.toFloat(), height.toFloat())
     }
 
     /** The pen (or the mouse) lands and draws; a finger resting still as it lands is the held finger (PEN-31). */
@@ -1222,7 +1223,7 @@ class InkSurfaceView(
         val reading = canvasController?.state?.readMode == true
         val selection = c.state.selection
         val g = gestures
-        if (g != null && penPointerId == NO_POINTER && (rulerDrag || (fingers.isEmpty() && g.rulerHit(pageX(e.getX(i)), pageY(e.getY(i)))))) {
+        if (g != null && penPointerId == NO_POINTER && (rulerDrag || (fingers.isEmpty() && g.rulerHit(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)))))) {
             // Fingers on the ruler move and turn it (PEN-21).
             fingers[e.getPointerId(i)] = floatArrayOf(e.getX(i), e.getY(i))
             rulerDrag = true
@@ -1282,7 +1283,7 @@ class InkSurfaceView(
         }
         // Screen dp: the move and palm limits are sizes on the glass.
         val radius = if (pointer == TouchPointer.Finger) e.getTouchMajor(i).takeIf { it > 0f }?.let { it / 2f / density } else null
-        val onObject = phase == TouchPhase.Down && hasTapTarget?.invoke(pageX(e.getX(i)), pageY(e.getY(i))) == true
+        val onObject = phase == TouchPhase.Down && hasTapTarget?.invoke(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i))) == true
         return touchModel.touch(id.toLong(), pointer, phase, e.getX(i) / density, e.getY(i) / density, radius, e.eventTime.toDouble(), onObject)
     }
 
@@ -1357,7 +1358,7 @@ class InkSurfaceView(
     private fun startFill(c: EditorController, wholeStroke: Boolean) {
         val pts = input.points
         val first = pts.firstOrNull() ?: return
-        val view = InkRect(pageX(0f), pageY(0f), width / transform.scale, height / transform.scale)
+        val view = transform.toPageRect(0f, 0f, width.toFloat(), height.toFloat())
         val session = c.beginFill(first.x, first.y, view)
         if (session == null || !session.canPaint) {
             behavior = org.inkstead.app.inktools.FingerModifiers.NOTHING
@@ -1426,13 +1427,14 @@ class InkSurfaceView(
         val c = controller ?: return false
         if (c.state.currentPage.isWhiteboard) return false
         val page = c.scene.summary ?: return false
-        val x = pageX(sx)
-        val y = pageY(sy)
+        val x = pageX(sx, sy)
+        val y = pageY(sx, sy)
         return x < 0f || y < 0f || x > page.width || y > page.height
     }
 
-    private fun pageX(sx: Float) = transform.toPageX(sx)
-    private fun pageY(sy: Float) = transform.toPageY(sy)
+    // A screen point on the page, through the live page's turn (PAG-28).
+    private fun pageX(sx: Float, sy: Float) = transform.toPage(sx, sy).first
+    private fun pageY(sx: Float, sy: Float) = transform.toPage(sx, sy).second
 
     private fun addSample(e: MotionEvent, i: Int, historical: Int) {
         val sx: Float
@@ -1465,7 +1467,7 @@ class InkSurfaceView(
         // Fingers and pens without a real pressure axis report unknown pressure, so the core
         // simulates it from speed (PEN-03). A real pressure goes through this device's curve.
         val p = if (stylus && hasPressure(e)) PenPressure.map(pressure.coerceIn(0f, 1f)) else StrokeInput.UNKNOWN
-        input.add(pageX(sx), pageY(sy), p, altitude, azimuth, time)
+        input.add(pageX(sx, sy), pageY(sx, sy), p, altitude, azimuth, time)
     }
 
     private fun hasPressure(e: MotionEvent): Boolean {
@@ -1528,18 +1530,18 @@ class InkSurfaceView(
         hover = null
         when (mode) {
             Mode.MoveSelection -> {
-                dragStartX = pageX(sx); dragStartY = pageY(sy); dragMatrix = Affine.Identity
+                dragStartX = pageX(sx, sy); dragStartY = pageY(sx, sy); dragMatrix = Affine.Identity
             }
             Mode.ScaleSelection -> {
                 val (ax, ay) = oppositeCorner(selection!!.bounds, hitsHandle(selection.bounds, sx, sy)!!)
                 scaleAnchorX = ax; scaleAnchorY = ay
-                scaleStartDist = maxOf(1f, hypot(pageX(sx) - ax, pageY(sy) - ay))
+                scaleStartDist = maxOf(1f, hypot(pageX(sx, sy) - ax, pageY(sx, sy) - ay))
                 dragMatrix = Affine.Identity
             }
             Mode.RotateSelection -> {
                 val b = selection!!.bounds
                 scaleAnchorX = b.x + b.width / 2; scaleAnchorY = b.y + b.height / 2
-                rotateStartAngle = atan2(pageY(sy) - scaleAnchorY, pageX(sx) - scaleAnchorX)
+                rotateStartAngle = atan2(pageY(sx, sy) - scaleAnchorY, pageX(sx, sy) - scaleAnchorX)
                 rotateSnapped = 0f
                 dragMatrix = Affine.Identity
             }
@@ -1566,7 +1568,7 @@ class InkSurfaceView(
                         presenceStroke = true
                         presenceSent = 0
                     }
-                    gestures?.inkDown(pageX(sx), pageY(sy), e.eventTime)
+                    gestures?.inkDown(pageX(sx, sy), pageY(sx, sy), e.eventTime)
                     shapeTried = false
                     removeCallbacks(holdCheck)
                     postDelayed(holdCheck, HOLD_POLL_MS)
@@ -1580,7 +1582,7 @@ class InkSurfaceView(
                 if (selection != null) c.clearSelection()
                 removeCallbacks(laserFrame)
                 val g = gestures!!
-                renderWet(WetFrame(transform, colors = colors, density = density, overlay = g.down(tool, pageX(sx), pageY(sy), e.eventTime)))
+                renderWet(WetFrame(transform, colors = colors, density = density, overlay = g.down(tool, pageX(sx, sy), pageY(sx, sy), e.eventTime)))
                 // The finger is still held from the last shape (PEN-31).
                 if (modifierFinger != NO_POINTER && !isFinger) startModifier(c, e)
             }
@@ -1603,8 +1605,8 @@ class InkSurfaceView(
                 if (now - fingerDownAt < LONG_PRESS_MS * 2) postDelayed(this, HOLD_POLL_MS)
                 return
             }
-            val x = pageX(fingerDownX)
-            val y = pageY(fingerDownY)
+            val x = pageX(fingerDownX, fingerDownY)
+            val y = pageY(fingerDownX, fingerDownY)
             abandonPen()
             longPressed(c, x, y)
         }
@@ -1665,23 +1667,23 @@ class InkSurfaceView(
                 updateWet(c)
             }
             Mode.MoveSelection -> {
-                dragMatrix = Affine.translate(pageX(e.getX(i)) - dragStartX, pageY(e.getY(i)) - dragStartY)
+                dragMatrix = Affine.translate(pageX(e.getX(i), e.getY(i)) - dragStartX, pageY(e.getX(i), e.getY(i)) - dragStartY)
                 rebuildDry(force = true)
             }
             Mode.Canvas -> {
                 val g = gestures ?: return
                 var o: Overlay = Overlay.Empty
-                for (h in 0 until e.historySize) o = g.move(pageX(e.getHistoricalX(i, h)), pageY(e.getHistoricalY(i, h)), e.getHistoricalEventTime(h))
-                o = g.move(pageX(e.getX(i)), pageY(e.getY(i)), e.eventTime)
+                for (h in 0 until e.historySize) o = g.move(pageX(e.getHistoricalX(i, h), e.getHistoricalY(i, h)), pageY(e.getHistoricalX(i, h), e.getHistoricalY(i, h)), e.getHistoricalEventTime(h))
+                o = g.move(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)), e.eventTime)
                 renderWet(WetFrame(transform, colors = colors, density = density, overlay = o))
             }
             Mode.ScaleSelection -> {
                 // Corner handles keep proportions (PEN-13).
-                dragMatrix = SelectionDrag.cornerScale(scaleAnchorX, scaleAnchorY, scaleStartDist, pageX(e.getX(i)), pageY(e.getY(i)))
+                dragMatrix = SelectionDrag.cornerScale(scaleAnchorX, scaleAnchorY, scaleStartDist, pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)))
                 rebuildDry(force = true)
             }
             Mode.RotateSelection -> {
-                val raw = atan2(pageY(e.getY(i)) - scaleAnchorY, pageX(e.getX(i)) - scaleAnchorX) - rotateStartAngle
+                val raw = atan2(pageY(e.getX(i), e.getY(i)) - scaleAnchorY, pageX(e.getX(i), e.getY(i)) - scaleAnchorX) - rotateStartAngle
                 // Snaps every 15° with a tick unless snapping is off; a second finger rotates freely (PEN-13).
                 val free = e.pointerCount > 1 || canvasController?.state?.prefs?.snapRotate == false
                 val angle = SelectionDrag.rotation(raw, free)
@@ -1704,7 +1706,7 @@ class InkSurfaceView(
             penIsFinger = false
             if (g != null) {
                 val left = try {
-                    g.up(pageX(e.getX(i)), pageY(e.getY(i)), e.eventTime)
+                    g.up(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)), e.eventTime)
                 } catch (ex: Exception) {
                     Log.e(TAG, "Canvas edit failed", ex)
                     Overlay.Empty
@@ -1947,10 +1949,8 @@ class InkSurfaceView(
 
     private fun selectionRectPx(b: InkRect): FloatArray {
         val pad = SceneRenderer.SELECTION_PADDING_DP * density
-        return floatArrayOf(
-            transform.toScreenX(b.x) - pad, transform.toScreenY(b.y) - pad,
-            transform.toScreenX(b.right) + pad, transform.toScreenY(b.bottom) + pad,
-        )
+        val shown = transform.toScreenRect(b)
+        return floatArrayOf(shown.x - pad, shown.y - pad, shown.right + pad, shown.bottom + pad)
     }
 
     private fun hitsSelection(b: InkRect, sx: Float, sy: Float): Boolean {
@@ -2014,24 +2014,30 @@ class InkSurfaceView(
     private var flowSwipeFrom = -1
 
     private fun layOutFlow(c: EditorController, page: PageSummary) {
+        val turn = page.turn.takeIf { it.isTurned && !page.isWhiteboard }
+        if (turn != liveTurn) {
+            liveTurn = turn
+            transform = transform.copy(turn = turn)
+        }
         val st = c.state
         if (!pageFlowEnabled || page.isWhiteboard) {
             flow = null
             flowPages = emptyList()
             flowKey = null
-            liveSlot = InkRect(0f, 0f, page.width, page.height)
+            liveSlot = InkRect(0f, 0f, page.turn.width, page.turn.height)
             return
         }
         // Whiteboards are not in the flow; the live page as it is now (an endless page grows).
         val pages = st.pages.filter { !it.isWhiteboard }.map { if (it.id == page.id) page else it }
-        val key = Triple(pages.map { Triple(it.id, it.width, it.height) }, st.flowDirection, st.direction)
+        // A turned page takes its turned outline in the flow (PAG-28).
+        val key = Triple(pages.map { Triple(it.id, it.turn.width, it.turn.height) }, st.flowDirection, st.direction)
         if (key != flowKey || flow == null) {
             flowKey = key
-            flow = PageFlows.layout(pages.map { it.width to it.height }, st.flowDirection, st.direction == "rtl")
+            flow = PageFlows.layout(pages.map { it.turn.width to it.turn.height }, st.flowDirection, st.direction == "rtl")
         }
         flowPages = pages
         val k = flowPages.indexOfFirst { it.id == page.id }
-        liveSlot = flow?.slots?.getOrNull(k) ?: InkRect(0f, 0f, page.width, page.height)
+        liveSlot = flow?.slots?.getOrNull(k) ?: InkRect(0f, 0f, page.turn.width, page.turn.height)
     }
 
     /** The view in flow coordinates: `screen = flow * scale + offset`. */
@@ -2046,12 +2052,12 @@ class InkSurfaceView(
 
     /** Side by side, the page fits the screen above the tool tray (PAG-09), centred, at the largest page's zoom. */
     private fun rowFit(page: PageSummary): ViewTransform {
-        val w = flowPages.maxOfOrNull { it.width } ?: page.width
-        val h = flowPages.maxOfOrNull { it.height } ?: page.height
+        val w = flowPages.maxOfOrNull { it.turn.width } ?: page.turn.width
+        val h = flowPages.maxOfOrNull { it.turn.height } ?: page.turn.height
         val top = TOP_MARGIN_DP * density
         val bottom = BOTTOM_MARGIN_DP * density
         val scale = ViewTransform.fitPage(width.toFloat(), height.toFloat(), w, h, SIDE_MARGIN_DP * density, top, bottom).scale
-        return ViewTransform(scale, (width - page.width * scale) / 2, top + (height - top - bottom - page.height * scale) / 2)
+        return ViewTransform(scale, (width - page.turn.width * scale) / 2, top + (height - top - bottom - page.turn.height * scale) / 2)
     }
 
     /** Keeps the view on the flow: below each other as a page is kept, side by side with room to centre the outer pages. */
@@ -2148,8 +2154,8 @@ class InkSurfaceView(
     private fun activateFlowPageAt(sx: Float, sy: Float) {
         val f = flow ?: return
         val page = controller?.scene?.summary ?: return
-        val x = pageX(sx)
-        val y = pageY(sy)
+        val x = pageX(sx, sy)
+        val y = pageY(sx, sy)
         if (x in 0f..page.width && y in 0f..page.height) return
         val fx = x + liveSlot.x
         val fy = y + liveSlot.y
@@ -2256,8 +2262,8 @@ class InkSurfaceView(
                 if (now - gestureStart < LONG_PRESS_MS * 2) postDelayed(this, HOLD_POLL_MS)
                 return
             }
-            val x = pageX(startCx)
-            val y = pageY(startCy)
+            val x = pageX(startCx, startCy)
+            val y = pageY(startCx, startCy)
             // The finger no longer scrolls or taps.
             fingers.clear()
             gestureMoved = true
@@ -2344,7 +2350,7 @@ class InkSurfaceView(
             val quick = now - gestureStart <= settings.tapTimeoutMs
             if (quick && !gestureMoved) {
                 // Read mode: a pen or mouse tap acts on what it touches, as a one-finger tap.
-                if (gestureByFinger) fingerTapped(c, gestureMaxFingers, now) else onTap?.invoke(pageX(startCx), pageY(startCy))
+                if (gestureByFinger) fingerTapped(c, gestureMaxFingers, now) else onTap?.invoke(pageX(startCx, startCy), pageY(startCx, startCy))
             }
             val dx = lastCx - startCx
             val dy = lastCy - startCy
@@ -2402,7 +2408,7 @@ class InkSurfaceView(
             PageTapAction.Redo -> c.redo()
             else -> if (count == 1) {
                 // A tap that acted on something (a link, a checkbox) is not the first of a double tap.
-                val acted = onTap?.invoke(pageX(startCx), pageY(startCy)) == true
+                val acted = onTap?.invoke(pageX(startCx, startCy), pageY(startCx, startCy)) == true
                 if (!acted && count == touchModel.doubleTapFingers) lastTap = LastTap(count, now, gestureStart, startCx, startCy)
             } else if (count == touchModel.doubleTapFingers) {
                 lastTap = LastTap(count, now, gestureStart, startCx, startCy)
@@ -2519,7 +2525,7 @@ class InkSurfaceView(
             page.isWhiteboard -> t
             f != null -> clampFlow(t, f)
             else -> t.clamp(
-                width.toFloat(), height.toFloat(), page.width, page.height,
+                width.toFloat(), height.toFloat(), page.turn.width, page.turn.height,
                 side = SIDE_MARGIN_DP * density, top = TOP_MARGIN_DP * density, bottom = BOTTOM_MARGIN_DP * density,
             )
         }

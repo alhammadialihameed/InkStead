@@ -531,6 +531,27 @@ fun NotebookEditorScreen(
             .onFailure { show(context.getString(R.string.toast_edit_failed)) }
     }
 
+    // Rotate left and Rotate right (PAG-28): the pages turn, and the snackbar's Undo turns them back.
+    fun rotatePages(ids: List<String>, quarters: Int) {
+        runCatching { controller.rotatePages(ids, quarters) }
+            .onSuccess { turned ->
+                if (turned.isEmpty()) return@onSuccess
+                val text = if (turned.size == 1) {
+                    context.getString(R.string.m12_page_turned, controller.state.pages.indexOfFirst { it.id == turned[0] } + 1)
+                } else {
+                    context.getString(R.string.m12_pages_turned, turned.size)
+                }
+                show(
+                    text,
+                    context.getString(R.string.undo) to {
+                        runCatching { controller.rotatePages(turned, -quarters) }.onFailure { show(context.getString(R.string.toast_edit_failed)) }
+                        Unit
+                    },
+                )
+            }
+            .onFailure { show(context.getString(R.string.toast_edit_failed)) }
+    }
+
     fun guarded(action: () -> Unit) {
         try {
             action()
@@ -1402,6 +1423,7 @@ fun NotebookEditorScreen(
                 title = state.notebookTitle,
                 actions = pageActions,
                 overview = OverviewActions(
+                    onRotate = { ids, quarters -> rotatePages(ids, quarters) },
                     onDuplicate = { ids -> guarded { controller.duplicatePages(ids) } },
                     onPaper = { indices ->
                         if (indices.isNotEmpty()) paper = PaperRequest(forNewPage = false, pageIndex = indices.first(), more = indices.drop(1))

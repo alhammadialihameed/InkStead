@@ -102,8 +102,52 @@ data class PageSummary(
     val locked: Boolean = false,
     /** M4: the planner date of the page: `2027`, `2027-03`, `2027-W11` or `2027-03-15`. */
     val plannerDate: String? = null,
+    /** M12: how the page is shown, clockwise: 0, 90, 180 or 270 (PAG-28). `width` and `height` stay the page's own size. */
+    val rotation: Int = 0,
 ) {
     val isWhiteboard: Boolean get() = kind == "whiteboard"
+
+    /** How the page is shown (PAG-28): its turned outline and the transforms to and from the screen. */
+    val turn: PageTurn get() = PageTurn(rotation, width, height)
+}
+
+/**
+ * How a turned page is shown (PAG-28), the core's `turn::PageTurn`. The page keeps its own coordinates;
+ * the editor draws it through [toView] and sends every touch through [toPage] before the core sees it.
+ */
+data class PageTurn(val requested: Int, val pageWidth: Float, val pageHeight: Float) {
+    /** 0, 90, 180 or 270. */
+    val rotation: Int = Math.floorMod(Math.round(requested / 90f), 4) * 90
+    val isTurned: Boolean get() = rotation != 0
+
+    /** The outline as shown: width and height swap at 90 and 270. */
+    val width: Float get() = if (rotation % 180 == 0) pageWidth else pageHeight
+    val height: Float get() = if (rotation % 180 == 0) pageHeight else pageWidth
+
+    /** From page coordinates to the turned page as shown, origin top left. */
+    val toView: Affine get() = when (rotation) {
+        90 -> Affine(0f, 1f, -1f, 0f, pageHeight, 0f)
+        180 -> Affine(-1f, 0f, 0f, -1f, pageWidth, pageHeight)
+        270 -> Affine(0f, -1f, 1f, 0f, 0f, pageWidth)
+        else -> Affine(1f, 0f, 0f, 1f, 0f, 0f)
+    }
+
+    /** From the turned page as shown back to page coordinates: where a touch lands. */
+    val toPage: Affine get() = when (rotation) {
+        90 -> Affine(0f, -1f, 1f, 0f, 0f, pageHeight)
+        180 -> Affine(-1f, 0f, 0f, -1f, pageWidth, pageHeight)
+        270 -> Affine(0f, 1f, -1f, 0f, pageWidth, 0f)
+        else -> Affine(1f, 0f, 0f, 1f, 0f, 0f)
+    }
+
+    fun viewPoint(x: Float, y: Float): Pair<Float, Float> = toView.let { m -> (m.a * x + m.c * y + m.tx) to (m.b * x + m.d * y + m.ty) }
+
+    fun pagePoint(x: Float, y: Float): Pair<Float, Float> = toPage.let { m -> (m.a * x + m.c * y + m.tx) to (m.b * x + m.d * y + m.ty) }
+
+    companion object {
+        /** The rotation after [quarters] quarter turns, clockwise when positive. */
+        fun turned(rotation: Int, quarters: Int): Int = Math.floorMod(rotation / 90 + quarters, 4) * 90
+    }
 }
 
 data class PenPreset(val id: String, val name: String, val style: StrokeStyle)
