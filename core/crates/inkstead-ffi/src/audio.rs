@@ -495,6 +495,20 @@ impl InkLibrary {
             .into())
     }
 
+    /// "Save as recording" (AUD-26): the spoken version the app made with
+    /// its own voices, as a normal recording with `spoken: true`.
+    pub fn import_spoken_recording(
+        &self,
+        notebook_id: String,
+        path: String,
+        title: String,
+    ) -> Result<RecordingInfo, InksteadError> {
+        let notebook = parse_notebook(&notebook_id)?;
+        Ok(self
+            .with(|lib| lib.import_spoken_recording(&notebook, Path::new(&path), &title))?
+            .into())
+    }
+
     /// Audio on this device per notebook, largest first.
     pub fn audio_usage(&self) -> Vec<AudioUsage> {
         self.with(|lib| lib.audio_usage())

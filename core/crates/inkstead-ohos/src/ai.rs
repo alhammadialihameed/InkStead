@@ -1683,3 +1683,143 @@ impl AiAssistant {
             .collect()
     }
 }
+
+// AUD-26: listen to a note. Reading aloud is not an AI feature; only
+// "Listen as a conversation" needs the switch.
+
+#[napi(object)]
+pub struct AiUtterance {
+    pub text: String,
+    pub lang: String,
+    pub speaker: u32,
+    pub heading: bool,
+}
+
+fn utterance(u: ai::listen::Utterance) -> AiUtterance {
+    AiUtterance {
+        text: u.text,
+        lang: u.lang,
+        speaker: u32::from(u.speaker),
+        heading: u.heading,
+    }
+}
+
+#[napi(object)]
+pub struct AiVoice {
+    pub id: String,
+    pub lang: String,
+    pub quality: u32,
+}
+
+fn voices_of(v: Vec<AiVoice>) -> Vec<ai::listen::Voice> {
+    v.into_iter()
+        .map(|v| ai::listen::Voice {
+            id: v.id,
+            lang: v.lang,
+            quality: v.quality,
+        })
+        .collect()
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn listen_script(&self, path: String) -> Result<Vec<AiUtterance>> {
+        Ok(ai_result(self.inner.listen_script(&path))?
+            .into_iter()
+            .map(utterance)
+            .collect())
+    }
+
+    #[napi]
+    pub fn prepare_listen_conversation(&self, path: String, key: Option<String>) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_listen_conversation(&path, key))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
+    #[napi]
+    pub fn conversation_script(&self, plan: &AiPlan, note_lang: String) -> Vec<AiUtterance> {
+        lock(&plan.outcome)
+            .as_ref()
+            .map(|o| self.inner.conversation_script(o, &note_lang))
+            .unwrap_or_default()
+            .into_iter()
+            .map(utterance)
+            .collect()
+    }
+}
+
+#[napi]
+pub fn ai_listen_script_of(markdown: String, note_lang: String) -> Vec<AiUtterance> {
+    ai::listen::script(&markdown, &note_lang)
+        .into_iter()
+        .map(utterance)
+        .collect()
+}
+
+#[napi]
+pub fn ai_pick_voice(
+    lang: String,
+    voices: Vec<AiVoice>,
+    chosen: Option<String>,
+    region: String,
+) -> Option<String> {
+    ai::listen::pick_voice(&lang, &voices_of(voices), chosen.as_deref(), &region)
+}
+
+#[napi]
+pub fn ai_conversation_voices(lang: String, voices: Vec<AiVoice>, region: String) -> Vec<String> {
+    ai::listen::conversation_voices(&lang, &voices_of(voices), &region)
+        .map(|(a, b)| vec![a, b])
+        .unwrap_or_default()
+}
+
+#[napi]
+pub fn ai_latex_words(latex: String, lang: String) -> String {
+    ai::listen::latex_words(&latex, &lang)
+}
+
+/// Voice and speed of one language (device data, never synced).
+#[napi(object)]
+pub struct ListenLang {
+    pub lang: String,
+    /// Empty for the system default.
+    pub voice: String,
+    /// 0.5 to 2.0; 0 for the system default.
+    pub speed: f64,
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi]
+    pub fn listen_settings(&self) -> Vec<ListenLang> {
+        let s = self.inner.listen_settings();
+        let mut langs: Vec<String> = s.voices.keys().chain(s.speeds.keys()).cloned().collect();
+        langs.sort();
+        langs.dedup();
+        langs
+            .into_iter()
+            .map(|l| ListenLang {
+                voice: s.voices.get(&l).cloned().unwrap_or_default(),
+                speed: s.speeds.get(&l).map_or(0.0, |v| f64::from(*v)),
+                lang: l,
+            })
+            .collect()
+    }
+
+    #[napi]
+    pub fn set_listen_settings(&self, langs: Vec<ListenLang>) -> Result<()> {
+        let mut s = ai::listen::ListenSettings::default();
+        for l in langs {
+            if !l.voice.is_empty() {
+                s.voices.insert(l.lang.clone(), l.voice);
+            }
+            if l.speed > 0.0 {
+                s.speeds.insert(l.lang, l.speed as f32);
+            }
+        }
+        self.inner
+            .set_listen_settings(&s)
+            .map_err(|e| Error::from_reason(format!("library|{e}")))
+    }
+}

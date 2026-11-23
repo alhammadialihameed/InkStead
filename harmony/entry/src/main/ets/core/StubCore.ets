@@ -2,6 +2,7 @@
 
 import {
   Affine,
+  ListenLang,
   AuthorSpan,
   HandwritingHeading,
   PagePaper,
@@ -4684,6 +4685,21 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   deleteRecording(notebookId: string, rec: string, removeTimestamps: boolean): TrashEntry {
     throw new Error('Recording not found.');
+  }
+
+  // AUD-26: "Save as recording" keeps the spoken version like an imported file.
+  importSpokenRecording(notebookId: string, path: string, title: string): RecordingInfo {
+    return this.importRecording(notebookId, path, title);
+  }
+
+  private listenLangs: ListenLang[] = [];
+
+  listenSettings(): ListenLang[] {
+    return this.listenLangs.slice();
+  }
+
+  setListenSettings(langs: ListenLang[]): void {
+    this.listenLangs = langs.slice();
   }
 
   importRecording(notebookId: string, path: string, title: string): RecordingInfo {

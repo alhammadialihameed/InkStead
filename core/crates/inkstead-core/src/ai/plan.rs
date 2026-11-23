@@ -78,6 +78,8 @@ pub(crate) enum Task {
     },
     /// Quiz questions from a note (LRN-08), always saved as a draft.
     Quiz { count: u32, language: String },
+    /// A conversation about the note to listen to (AUD-26).
+    Dialogue { language: String },
     /// Cards from a whole note (LRN-16), always a draft.
     Cards {
         count: u32,
@@ -138,9 +140,11 @@ impl Plan {
     pub fn question(&self) -> Option<&str> {
         match &self.task {
             Task::Ask { question, .. } => Some(question),
-            Task::Summary { .. } | Task::Quiz { .. } | Task::View { .. } | Task::Cards { .. } => {
-                None
-            }
+            Task::Summary { .. }
+            | Task::Quiz { .. }
+            | Task::View { .. }
+            | Task::Cards { .. }
+            | Task::Dialogue { .. } => None,
         }
     }
 
@@ -148,9 +152,11 @@ impl Plan {
     pub fn preview(&self) -> String {
         let block = summary::passages_block(&self.included());
         match &self.task {
-            Task::Summary { .. } | Task::Quiz { .. } | Task::View { .. } | Task::Cards { .. } => {
-                block
-            }
+            Task::Summary { .. }
+            | Task::Quiz { .. }
+            | Task::View { .. }
+            | Task::Cards { .. }
+            | Task::Dialogue { .. } => block,
             Task::Ask { question, .. } => format!("{block}{}", question.trim()),
         }
     }
@@ -171,7 +177,9 @@ impl Plan {
                 // Each part, and the summaries of the parts once more.
                 summary::PROMPT_OVERHEAD * (parts + 1) + parts * 350
             }
-            Task::Quiz { .. } | Task::Cards { .. } => summary::PROMPT_OVERHEAD,
+            Task::Quiz { .. } | Task::Cards { .. } | Task::Dialogue { .. } => {
+                summary::PROMPT_OVERHEAD
+            }
             Task::Ask {
                 question,
                 conversation,
@@ -1023,6 +1031,35 @@ impl Assistant {
                     &mut view_send,
                     on_phase,
                 )?
+            }
+            Task::Dialogue { language } => {
+                if items.is_empty() {
+                    return Err(AiError::NoText("No text found to talk about.".into()));
+                }
+                let mut used = Vec::new();
+                let mut tokens = summary::PROMPT_OVERHEAD + 1500;
+                for item in &items {
+                    if tokens + item.tokens + 12 > plan.budget && !used.is_empty() {
+                        break;
+                    }
+                    tokens += item.tokens + 12;
+                    used.push(*item);
+                }
+                let reply = send(
+                    vec![
+                        ChatMessage::system(super::listen::dialogue_prompt(language)),
+                        ChatMessage::user(summary::passages_block(&used)),
+                    ],
+                    1500,
+                    true,
+                    &mut *on_text,
+                )?;
+                (
+                    reply.text,
+                    reply.finish,
+                    reply.tokens_in.unwrap_or(0),
+                    reply.tokens_out.unwrap_or(0),
+                )
             }
             Task::Cards {
                 count,

@@ -93,6 +93,7 @@ impl Feature {
             Feature::NoteViews => Some(AiSwitch::NoteViews),
             Feature::AskSelection => Some(AiSwitch::AskSelection),
             Feature::AskRecording => Some(AiSwitch::AskRecording),
+            Feature::Listen => Some(AiSwitch::Listen),
             Feature::Transcribe | Feature::Test => None,
         }
     }

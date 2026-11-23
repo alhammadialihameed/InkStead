@@ -1991,3 +1991,143 @@ impl AiAssistant {
             .collect()
     }
 }
+
+// AUD-26: listen to a note. Reading aloud is not an AI feature; only
+// "Listen as a conversation" needs the switch.
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiUtterance {
+    pub text: String,
+    /// `ar`, `nl`, `en`, or empty for the note's language.
+    pub lang: String,
+    /// 0 or 1: the voice in a conversation.
+    pub speaker: u8,
+    pub heading: bool,
+}
+
+impl From<ai::listen::Utterance> for AiUtterance {
+    fn from(u: ai::listen::Utterance) -> Self {
+        AiUtterance {
+            text: u.text,
+            lang: u.lang,
+            speaker: u.speaker,
+            heading: u.heading,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiVoice {
+    pub id: String,
+    pub lang: String,
+    pub quality: u32,
+}
+
+fn voices_of(v: Vec<AiVoice>) -> Vec<ai::listen::Voice> {
+    v.into_iter()
+        .map(|v| ai::listen::Voice {
+            id: v.id,
+            lang: v.lang,
+            quality: v.quality,
+        })
+        .collect()
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// What "Listen" reads for a note, notebook or PDF.
+    pub fn listen_script(&self, path: String) -> Result<Vec<AiUtterance>, AiError> {
+        Ok(self
+            .inner
+            .listen_script(&path)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// "Listen as a conversation": step one; run it, then
+    /// `conversation_script`.
+    pub fn prepare_listen_conversation(
+        &self,
+        path: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        Ok(self.plan(self.inner.prepare_listen_conversation(&path, key)?, None))
+    }
+
+    pub fn conversation_script(&self, plan: Arc<AiPlan>, note_lang: String) -> Vec<AiUtterance> {
+        lock(&plan.outcome)
+            .as_ref()
+            .map(|o| self.inner.conversation_script(o, &note_lang))
+            .unwrap_or_default()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+}
+
+/// The script of a Markdown text (a view, a summary).
+#[uniffi::export]
+pub fn ai_listen_script_of(markdown: String, note_lang: String) -> Vec<AiUtterance> {
+    ai::listen::script(&markdown, &note_lang)
+        .into_iter()
+        .map(Into::into)
+        .collect()
+}
+
+/// The voice for `lang`: the chosen one, else the best of this device;
+/// `None` when none is installed (say so, link to the voice settings).
+#[uniffi::export]
+pub fn ai_pick_voice(
+    lang: String,
+    voices: Vec<AiVoice>,
+    chosen: Option<String>,
+    region: String,
+) -> Option<String> {
+    ai::listen::pick_voice(&lang, &voices_of(voices), chosen.as_deref(), &region)
+}
+
+/// Two voices for a conversation (the same one twice when there is one).
+#[uniffi::export]
+pub fn ai_conversation_voices(lang: String, voices: Vec<AiVoice>, region: String) -> Vec<String> {
+    ai::listen::conversation_voices(&lang, &voices_of(voices), &region)
+        .map(|(a, b)| vec![a, b])
+        .unwrap_or_default()
+}
+
+/// LaTeX read as words, for `en`, `nl` or `ar`.
+#[uniffi::export]
+pub fn ai_latex_words(latex: String, lang: String) -> String {
+    ai::listen::latex_words(&latex, &lang)
+}
+
+/// Voice and speed per language (device data, never synced).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ListenSettings {
+    /// Language (`nl`) to voice id.
+    pub voices: std::collections::HashMap<String, String>,
+    /// Language to speed, 0.5 to 2.0.
+    pub speeds: std::collections::HashMap<String, f32>,
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    pub fn listen_settings(&self) -> ListenSettings {
+        let s = self.inner.listen_settings();
+        ListenSettings {
+            voices: s.voices.into_iter().collect(),
+            speeds: s.speeds.into_iter().collect(),
+        }
+    }
+
+    pub fn set_listen_settings(&self, settings: ListenSettings) -> Result<(), AiError> {
+        self.inner
+            .set_listen_settings(&ai::listen::ListenSettings {
+                voices: settings.voices.into_iter().collect(),
+                speeds: settings.speeds.into_iter().collect(),
+            })
+            .map_err(|e| AiError::Library {
+                detail: e.to_string(),
+            })
+    }
+}
