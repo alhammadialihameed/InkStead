@@ -27,6 +27,66 @@ impl Role {
 pub struct ChatMessage {
     pub role: Role,
     pub content: String,
+    /// Pictures with the message, for engines that read pictures (AUD-24).
+    pub images: Vec<ChatImage>,
+}
+
+/// A picture sent with a message: a PNG or JPEG.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ChatImage {
+    /// `image/png` or `image/jpeg`.
+    pub mime: String,
+    pub data: Vec<u8>,
+}
+
+impl std::fmt::Debug for ChatImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ChatImage({}, {} bytes)", self.mime, self.data.len())
+    }
+}
+
+impl ChatImage {
+    /// A picture from its bytes; `None` when it is not a PNG or JPEG.
+    pub fn from_bytes(data: Vec<u8>) -> Option<Self> {
+        let mime = if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+            "image/png"
+        } else if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            "image/jpeg"
+        } else {
+            return None;
+        };
+        Some(ChatImage {
+            mime: mime.to_owned(),
+            data,
+        })
+    }
+
+    /// Base64, for the JSON of an HTTP engine.
+    pub fn base64(&self) -> String {
+        const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::with_capacity(self.data.len().div_ceil(3) * 4);
+        for chunk in self.data.chunks(3) {
+            let b = [
+                chunk[0],
+                *chunk.get(1).unwrap_or(&0),
+                *chunk.get(2).unwrap_or(&0),
+            ];
+            let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+            out.push(A[(n >> 18) as usize & 63] as char);
+            out.push(A[(n >> 12) as usize & 63] as char);
+            out.push(if chunk.len() > 1 {
+                A[(n >> 6) as usize & 63] as char
+            } else {
+                '='
+            });
+            out.push(if chunk.len() > 2 {
+                A[n as usize & 63] as char
+            } else {
+                '='
+            });
+        }
+        out
+    }
 }
 
 impl ChatMessage {
@@ -34,6 +94,7 @@ impl ChatMessage {
         ChatMessage {
             role: Role::System,
             content: content.into(),
+            images: Vec::new(),
         }
     }
 
@@ -41,6 +102,7 @@ impl ChatMessage {
         ChatMessage {
             role: Role::User,
             content: content.into(),
+            images: Vec::new(),
         }
     }
 
@@ -48,6 +110,7 @@ impl ChatMessage {
         ChatMessage {
             role: Role::Assistant,
             content: content.into(),
+            images: Vec::new(),
         }
     }
 }
@@ -175,6 +238,11 @@ pub trait LanguageModel: Send + Sync {
         on_text: &mut dyn FnMut(&str),
         cancel: &Cancel,
     ) -> Result<ChatReply, AiError>;
+
+    /// The engine reads pictures sent with a message (AUD-24).
+    fn reads_pictures(&self) -> bool {
+        false
+    }
 
     /// Vectors for `texts`, for engines with an embedding model.
     fn embed(&self, texts: &[String], cancel: &Cancel) -> Result<Vec<Vec<f32>>, AiError> {

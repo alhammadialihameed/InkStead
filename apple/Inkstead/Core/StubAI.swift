@@ -438,7 +438,7 @@ extension StubAIService {
 
 extension StubAIService {
     func prepareAskSelection(
-        chat: AIChatBackend, path: String, text: String, hasPicture: Bool, question: String, key: String?
+        chat: AIChatBackend, path: String, text: String, picture: Data?, question: String, key: String?
     ) throws -> AIPlanBackend {
         try prepareSummary(path: path, selection: text, format: nil, key: key)
     }

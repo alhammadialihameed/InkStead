@@ -78,6 +78,10 @@ pub struct EngineConfig {
     /// `anthropic`, or the name of a custom adapter.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub adapter: String,
+    /// The person says this model reads pictures; only the built-in
+    /// OpenAI-compatible and Anthropic formats can send them (AUD-24).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pictures: bool,
 }
 
 impl EngineConfig {

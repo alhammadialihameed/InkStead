@@ -60,6 +60,8 @@ pub struct AiEngineConfig {
     pub base_url: String,
     pub model: String,
     pub adapter: String,
+    /// The model reads pictures (AUD-24); false when missing.
+    pub pictures: Option<bool>,
 }
 
 impl From<config::EngineConfig> for AiEngineConfig {
@@ -70,6 +72,7 @@ impl From<config::EngineConfig> for AiEngineConfig {
             base_url: c.base_url,
             model: c.model,
             adapter: c.adapter,
+            pictures: Some(c.pictures),
         }
     }
 }
@@ -83,6 +86,7 @@ impl AiEngineConfig {
             base_url: self.base_url.clone(),
             model: self.model.clone(),
             adapter: self.adapter.clone(),
+            pictures: self.pictures.unwrap_or(false),
         })
     }
 }
@@ -1591,7 +1595,7 @@ impl AiChat {
         &self,
         path: String,
         text: String,
-        has_picture: bool,
+        picture: Option<napi_ohos::bindgen_prelude::Buffer>,
         question: String,
         key: Option<String>,
     ) -> Result<AiPlan> {
@@ -1600,7 +1604,7 @@ impl AiChat {
             &conversation,
             &path,
             &text,
-            has_picture,
+            picture.map(|b| b.to_vec()),
             &question,
             key,
         ))?;

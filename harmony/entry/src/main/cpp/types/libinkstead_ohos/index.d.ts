@@ -2795,6 +2795,8 @@ export interface AiEngineConfig {
   baseUrl: string;
   model: string;
   adapter: string;
+  /** AUD-24: the model reads pictures; only the OpenAI-compatible and Anthropic formats send them. */
+  pictures?: boolean;
 }
 
 /** summaryLanguage: 'source', 'nl', 'en' or 'ar'. askChunks 4, 8 or 16. */
@@ -2962,10 +2964,11 @@ export interface AiRecordingQuestion {
 
 export interface AiChat {
   /**
-   * AUD-24 "Ask" on a selection: its recognized text and maths; `hasPicture` when the app has a
-   * picture of it (the plan then has a 'textOnly' notice). The answer joins this chat.
+   * AUD-24 "Ask" on a selection: its recognized text and maths, and its picture (PNG or JPEG),
+   * which goes only to an engine that reads pictures; otherwise the plan has a 'textOnly' notice.
+   * The answer joins this chat.
    */
-  prepareSelection(path: string, text: string, hasPicture: boolean, question: string, key: string | null): AiPlan;
+  prepareSelection(path: string, text: string, picture: ArrayBuffer | null, question: string, key: string | null): AiPlan;
   /** AUD-25 "Ask" during a recording from the live transcript the core keeps; throws when it is off. */
   prepareLive(notePath: string, recording: string, question: string, key: string | null): AiPlan;
   /** AUD-25 "Ask" during a recording: the transcript so far and the note. */

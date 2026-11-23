@@ -16,6 +16,9 @@ use super::sources::Anchor;
 use super::switches::AiSwitch;
 use crate::library::Library;
 
+/// The start of a PNG: enough for a picture to be recognized as one.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nIHDR fake picture";
+
 fn setup() -> (tempfile::TempDir, Arc<Library>, Assistant, String) {
     let dir = tempfile::tempdir().unwrap();
     let lib = Arc::new(Library::open(dir.path()).unwrap());
@@ -56,7 +59,7 @@ fn a_selection_is_asked_about_as_its_text() {
             &Conversation::default(),
             &path,
             "x^2 + 2x + 1 = (x + 1)^2",
-            true,
+            Some(PNG.to_vec()),
             Suggestion::Check.question(),
             None,
         )
@@ -88,13 +91,13 @@ fn nothing_readable_in_a_selection() {
         &Conversation::default(),
         &path,
         "  ",
-        true,
+        Some(PNG.to_vec()),
         "What is this?",
         None,
     );
     assert!(matches!(r, Err(AiError::NoText(_))));
     assert!(matches!(
-        a.prepare_ask_selection(&Conversation::default(), &path, "x", false, " ", None),
+        a.prepare_ask_selection(&Conversation::default(), &path, "x", None, " ", None),
         Err(AiError::Invalid(_))
     ));
 }
@@ -104,7 +107,7 @@ fn asking_needs_each_switch() {
     let (_d, _lib, a, path) = setup();
     a.set_feature_switch(AiSwitch::AskSelection, false).unwrap();
     assert!(
-        a.prepare_ask_selection(&Conversation::default(), &path, "x", false, "Why?", None)
+        a.prepare_ask_selection(&Conversation::default(), &path, "x", None, "Why?", None)
             .is_err()
     );
     assert!(
@@ -290,4 +293,137 @@ fn asking_live_needs_the_live_transcript() {
         None,
     );
     assert!(matches!(r, Err(AiError::NotAvailable(_))));
+
+fn a_picture_goes_only_to_an_engine_that_reads_pictures() {
+    use super::config::{EngineConfig, EngineKind};
+    let (_d, _lib, a, path) = setup();
+    // The local test model reads text only.
+    let local = a
+        .prepare_ask_selection(
+            &Conversation::default(),
+            &path,
+            "",
+            None,
+            "What is this?",
+            None,
+        )
+        .unwrap_err();
+    assert!(matches!(local, AiError::NoText(_)));
+    let own = EngineConfig {
+        engine: EngineKind::OwnServer,
+        name: "Home".into(),
+        base_url: "http://127.0.0.1:9/v1".into(),
+        model: "vision-model".into(),
+        adapter: String::new(),
+        pictures: true,
+    };
+    a.set_engine_config(Some(super::config::Feature::AskSelection), Some(&own))
+        .unwrap();
+    let plan = a
+        .prepare_ask_selection(
+            &Conversation::default(),
+            &path,
+            "",
+            Some(PNG.to_vec()),
+            "What is this?",
+            None,
+        )
+        .unwrap();
+    assert_eq!(plan.images.len(), 1);
+    assert!(!plan.notices.contains(&Notice::TextOnly));
+    assert!(plan.needs_consent);
+    assert!(plan.preview().contains("[1 picture of the selection]"));
+    // The same engine without pictures: text only, and a drawing alone is refused.
+    let own_text = EngineConfig {
+        pictures: false,
+        ..own
+    };
+    a.set_engine_config(Some(super::config::Feature::AskSelection), Some(&own_text))
+        .unwrap();
+    let plan = a
+        .prepare_ask_selection(
+            &Conversation::default(),
+            &path,
+            "x",
+            Some(PNG.to_vec()),
+            "Why?",
+            None,
+        )
+        .unwrap();
+    assert!(plan.images.is_empty());
+    assert!(plan.notices.contains(&Notice::TextOnly));
+}
+
+#[test]
+fn pictures_are_sent_in_the_format_of_the_adapter() {
+    use super::adapter::{anthropic, openai_compatible};
+    use super::config::{EngineConfig, EngineKind};
+    use super::http::HttpModel;
+    use super::model::{ChatImage, ChatMessage, ChatRequest, LanguageModel};
+    let image = ChatImage::from_bytes(PNG.to_vec()).unwrap();
+    assert_eq!(image.mime, "image/png");
+    assert!(ChatImage::from_bytes(b"GIF89a".to_vec()).is_none());
+    assert_eq!(
+        ChatImage {
+            mime: "x".into(),
+            data: b"Man".to_vec()
+        }
+        .base64(),
+        "TWFu"
+    );
+    assert_eq!(
+        ChatImage {
+            mime: "x".into(),
+            data: b"Ma".to_vec()
+        }
+        .base64(),
+        "TWE="
+    );
+    let mut msg = ChatMessage::user("What is this?");
+    msg.images = vec![image];
+    let request = ChatRequest {
+        messages: vec![msg],
+        temperature: 0.3,
+        max_tokens: 100,
+    };
+    let config = EngineConfig {
+        engine: EngineKind::OwnServer,
+        name: "Home".into(),
+        base_url: "http://127.0.0.1:9/v1".into(),
+        model: "m".into(),
+        adapter: String::new(),
+        pictures: true,
+    };
+    let openai = HttpModel::new(&config, openai_compatible(), None).unwrap();
+    assert!(openai.reads_pictures());
+    let body = openai.chat_body(&request, false);
+    let parts = &body["messages"][0]["content"];
+    assert_eq!(parts[0]["type"], "image_url");
+    assert!(
+        parts[0]["image_url"]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("data:image/png;base64,iVBORw0K")
+    );
+    assert_eq!(parts[1]["text"], "What is this?");
+    let claude = HttpModel::new(&config, anthropic(), None).unwrap();
+    let body = claude.chat_body(&request, false);
+    let parts = &body["messages"][0]["content"];
+    assert_eq!(parts[0]["type"], "image");
+    assert_eq!(parts[0]["source"]["media_type"], "image/png");
+    // Without "reads pictures", only the text goes.
+    let text_only = HttpModel::new(
+        &EngineConfig {
+            pictures: false,
+            ..config
+        },
+        openai_compatible(),
+        None,
+    )
+    .unwrap();
+    assert!(!text_only.reads_pictures());
+    assert_eq!(
+        text_only.chat_body(&request, false)["messages"][0]["content"],
+        "What is this?"
+    );
 }

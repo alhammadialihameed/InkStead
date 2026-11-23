@@ -109,6 +109,9 @@ pub struct Plan {
     pub(crate) model: Arc<dyn LanguageModel>,
     pub(crate) budget: u32,
     pub(crate) temperature: f32,
+    /// Pictures sent with the question (AUD-24), only to an engine that
+    /// reads them.
+    pub(crate) images: Vec<super::model::ChatImage>,
 }
 
 impl std::fmt::Debug for Plan {
@@ -157,6 +160,11 @@ impl Plan {
             | Task::View { .. }
             | Task::Cards { .. }
             | Task::Dialogue { .. } => block,
+            Task::Ask { question, .. } if !self.images.is_empty() => format!(
+                "{block}{}\n\n[{} picture of the selection]",
+                question.trim(),
+                self.images.len()
+            ),
             Task::Ask { question, .. } => format!("{block}{}", question.trim()),
         }
     }
@@ -674,6 +682,7 @@ impl Assistant {
             model,
             budget,
             temperature: settings.temperature,
+            images: Vec::new(),
         })
     }
 
@@ -884,6 +893,7 @@ impl Assistant {
             },
             model,
             temperature: settings.temperature,
+            images: Vec::new(),
         })
     }
 
@@ -1134,7 +1144,12 @@ impl Assistant {
                 if items.is_empty() {
                     return Ok(self.outcome(plan, NOT_FOUND, Finish::Done, 0, 0, &valid));
                 }
-                let messages = conversation.messages(question, &items);
+                let mut messages = conversation.messages(question, &items);
+                if !plan.images.is_empty()
+                    && let Some(last) = messages.last_mut()
+                {
+                    last.images = plan.images.clone();
+                }
                 let mut filter = NoneFilter {
                     held: String::new(),
                     open: false,
@@ -1226,6 +1241,7 @@ impl Assistant {
                 model,
                 budget: 0,
                 temperature: 0.0,
+                images: Vec::new(),
             };
             self.log_request(&plan, &request, &result);
         }
