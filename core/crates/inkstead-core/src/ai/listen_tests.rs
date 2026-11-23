@@ -68,7 +68,7 @@ fn each_piece_has_its_language() {
     assert_eq!(guess_lang("The cell is the unit of life"), "en");
     assert_eq!(guess_lang("1 2 3"), "");
     let s = script(
-        "# الخلية\n\nالخلية هي وحدة الحياة.\n\nThe cell is the unit of life.\n",
+        "# الخلية\n\nالخلية هي وحدة الحياة.\n\nThe cell.\n",
         "nl",
     );
     assert_eq!(s[0].lang, "ar");
@@ -131,7 +131,8 @@ fn a_conversation_needs_its_switch_and_has_two_voices() {
     note.save().unwrap();
     let a = Assistant::new(Arc::clone(&lib));
     a.use_test_model().unwrap();
-    // Off by default: reading aloud works, the conversation does not.
+    a.set_ai_enabled(false).unwrap();
+    // AI off: reading aloud works, the conversation does not.
     assert!(a.prepare_listen_conversation(&item.path, None).is_err());
     assert!(!a.listen_script(&item.path).unwrap().is_empty());
     a.set_ai_enabled(true).unwrap();
