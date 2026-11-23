@@ -1,22 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Rect } from 'libinkstead_ohos.so';
+import { Rect, ShapePanelGroup } from 'libinkstead_ohos.so';
 
-// The 24 shapes of the shape panel (PEN-19), in the panel's order, and a simple outline for each.
-// The core computes the real geometry (panelShape); these outlines draw the panel's icons and
-// stand in for the core in the stub, so both look alike.
+// The 32 shapes of the shape panel (PEN-19, PEN-33), in the panel's groups and order, and a simple
+// outline for each. The core computes the real geometry (panelShape, pointShape); these outlines
+// draw the panel's icons and stand in for the core in the stub, so both look alike.
 
-/** Panel order. The names are the core's shape kinds. */
-export const SHAPE_KINDS: string[] = [
-  'line', 'arrow', 'doubleArrow', 'curvedArrow', 'rectangle', 'roundedRectangle', 'square', 'circle',
-  'ellipse', 'triangle', 'rightTriangle', 'diamond', 'parallelogram', 'trapezoid', 'pentagon', 'hexagon',
-  'octagon', 'star', 'heart', 'cloud', 'speechBubble', 'cylinder', 'cube', 'axes'
+/**
+ * The panel's three groups (PEN-33 T9), as the core's shapes::PANEL_GROUPS: "Basic", "Lines and
+ * curves" and "Marks". The names are the core's shape kinds. The core's own list wins when it has one.
+ */
+export const SHAPE_GROUPS: ShapePanelGroup[] = [
+  {
+    id: 'basic',
+    kinds: ['line', 'arrow', 'doubleArrow', 'curvedArrow', 'rectangle', 'roundedRectangle', 'square', 'circle',
+      'ellipse', 'triangle', 'rightTriangle', 'diamond', 'parallelogram', 'trapezoid', 'pentagon', 'hexagon',
+      'octagon', 'star', 'heart', 'cloud', 'cylinder', 'cube']
+  },
+  { id: 'lines', kinds: ['polyline', 'polygon', 'curve', 'arc', 'sine', 'axes'] },
+  { id: 'marks', kinds: ['pie', 'brace', 'callout', 'speechBubble'] }
 ];
+
+/** The shapes new in M12 (PEN-33), which the panel rings; the core's shapes::NEW_IN_M12. */
+export const NEW_SHAPE_KINDS: string[] = ['polyline', 'polygon', 'curve', 'arc', 'sine', 'pie', 'brace', 'callout'];
+
+/** Panel order: the groups one after the other. */
+export const SHAPE_KINDS: string[] = SHAPE_GROUPS[0].kinds.concat(SHAPE_GROUPS[1].kinds, SHAPE_GROUPS[2].kinds);
 
 /** Shapes drawn as open lines: no fill, and their outline is a polyline, not a closed path. */
 export function isOpenShape(kind: string): boolean {
   return kind === 'line' || kind === 'arrow' || kind === 'doubleArrow' || kind === 'curvedArrow' ||
-    kind === 'axes';
+    kind === 'axes' || kind === 'polyline' || kind === 'curve' || kind === 'arc' || kind === 'sine' ||
+    kind === 'brace';
+}
+
+/** Polyline, closed polyline and curve are made point by point (PEN-33 T10), not dragged. */
+export function isPointKindLocal(kind: string): boolean {
+  return kind === 'polyline' || kind === 'polygon' || kind === 'curve';
+}
+
+/** The string resource name of a panel group's header: shape_group_basic, _lines or _marks. */
+export function shapeGroupLabelKey(id: string): string {
+  return `shape_group_${id}`;
 }
 
 /** The string resource name for a shape's label (canvas strings). */
@@ -174,6 +199,60 @@ export function shapeOutline(kind: string, r: Rect): number[] {
       const d = Math.min(w, h) * 0.25;
       return [x0, y0 + d, x0 + d, y0, x1, y0, x1, y1 - d, x1 - d, y1, x0, y1, x0, y0 + d, x1 - d, y0 + d,
         x1 - d, y1, x1 - d, y0 + d, x1, y0];
+    }
+    case 'polyline':
+      return [x0, y1, x0 + w * 0.33, y0 + h * 0.2, x0 + w * 0.66, y1 - h * 0.2, x1, y0];
+    case 'polygon':
+      return [x0 + w * 0.1, y0 + h * 0.35, x0 + w * 0.6, y0, x1, y0 + h * 0.6, x0 + w * 0.35, y1];
+    case 'curve': {
+      const out: number[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        out.push(x0 + w * t, cy + Math.sin(t * Math.PI * 1.5 + Math.PI / 2) * h * 0.4 * (1 - t * 0.3));
+      }
+      return out;
+    }
+    case 'arc': {
+      const out: number[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI + i / 24 * Math.PI;
+        out.push(cx + Math.cos(a) * w / 2, y1 + Math.sin(a) * h);
+      }
+      return out;
+    }
+    case 'sine': {
+      const out: number[] = [];
+      for (let i = 0; i <= 36; i++) {
+        const t = i / 36;
+        out.push(x0 + w * t, cy - Math.sin(t * Math.PI * 3) * h * 0.4);
+      }
+      return out;
+    }
+    case 'pie': {
+      const s = Math.min(w, h) / 2;
+      const out: number[] = [cx, cy];
+      // The slice of 75 %, from twelve o'clock clockwise.
+      for (let i = 0; i <= 27; i++) {
+        const a = -Math.PI / 2 + i / 27 * Math.PI * 1.5;
+        out.push(cx + Math.cos(a) * s, cy + Math.sin(a) * s);
+      }
+      return out;
+    }
+    case 'brace': {
+      const out: number[] = [];
+      const bx = cx + w * 0.15;
+      for (let i = 0; i <= 32; i++) {
+        const t = i / 32;
+        // A left brace: two bows meeting at the middle point on the left.
+        const bow = Math.sin(t * Math.PI * 2) * w * 0.12;
+        const tip = Math.max(0, 1 - Math.abs(t - 0.5) * 8) * w * 0.25;
+        out.push(bx + Math.abs(bow) - tip, y0 + h * t);
+      }
+      return out;
+    }
+    case 'callout': {
+      const body = y0 + h * 0.7;
+      return [x0, y0, x1, y0, x1, body, x1 - w * 0.3, body, x1 - w * 0.05, y1, x1 - w * 0.45, body, x0, body];
     }
     case 'axes':
       return [x0, cy, x1, cy, x1 - w * 0.06, cy - h * 0.04, x1, cy, x1 - w * 0.06, cy + h * 0.04, x1, cy, cx, cy,

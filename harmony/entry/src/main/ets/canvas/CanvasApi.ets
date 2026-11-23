@@ -95,6 +95,10 @@ export type PageSummaryM4 = PageSummary;
 export interface CanvasPage {
   commit(style: PenStyle, points: InkPoint[], opts: CommitOptions): CommitResult;
   addShape(style: PenStyle, fit: ShapeFit): PageChangeM4;
+  /** PEN-33: a panel shape fitted to the page (a wave started on axes lies on them). */
+  fitShapeToPage(fit: ShapeFit): ShapeFit;
+  /** PEN-33: a shape stroke takes the shape of a handle drag. One undo step. */
+  reshape(id: string, fit: ShapeFit): PageChangeM4;
   measure(ids: string[], scale: number): Measurement | null;
   objects(): CanvasObject[];
   objectsIn(rect: Rect): CanvasObject[];

@@ -850,6 +850,29 @@ class StubPage implements InkPage, CanvasPage {
     return this.commitEdit(edit);
   }
 
+  /** The stub has no coordinate axes to put a wave on: the shape stays as it is. */
+  fitShapeToPage(fit: ShapeFit): ShapeFit {
+    return fit;
+  }
+
+  /** A shape stroke takes the shape of a handle drag (PEN-33); same id, one undo step. */
+  reshape(id: string, fit: ShapeFit): PageChangeM4 {
+    const before = this.data.strokes.find((s: StubStroke) => s.id === id);
+    if (before === undefined || before.shape === undefined) {
+      throw new Error(`stroke ${id} is no shape`);
+    }
+    if (!this.editable(before.layer)) {
+      throw new Error(`stroke ${id} is on a locked or hidden layer`);
+    }
+    const after = before.derive(id, outlinePoints(fit.outline, false), before.style);
+    after.shape = fit.params;
+    after.closedShape = fitClosed(fit);
+    const edit = new StubEdit();
+    edit.removed.push(before);
+    edit.added.push(after);
+    return this.commitEdit(edit);
+  }
+
   measure(ids: string[], scale: number): Measurement | null {
     const picked = this.data.strokes.filter((s: StubStroke) => ids.indexOf(s.id) >= 0);
     if (picked.length === 0) {

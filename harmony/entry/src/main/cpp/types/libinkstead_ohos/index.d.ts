@@ -4297,3 +4297,62 @@ export interface InkLibrary {
   keptFonts?: () => KeptFont[];
   removeUnusedFonts?: () => number;
 }
+
+// --- M12 more shapes (PEN-33) ---
+// The shape panel's groups, shapes made point by point, a shape's own handles and reshaping
+// (inkstead-ohos/src/shapes.rs). Points are flat lists x0, y0, x1, y1, ... in pt; handles are in the
+// shape's own coordinates, before the stroke's transform.
+
+/** id: 'basic' | 'lines' ("Lines and curves") | 'marks'; kinds in panel order. */
+export interface ShapePanelGroup {
+  id: string;
+  kinds: string[];
+}
+
+/** thinned: over 500 points were thinned; say so once. */
+export interface PointShape {
+  fit: ShapeFit;
+  thinned: boolean;
+}
+
+export interface ShapeHandle {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** valueKind: 'none' | 'percent' (a pie: value and 100 - value) | 'cornerRadius' | 'periods'. */
+export interface ShapeHandleDrag {
+  fit: ShapeFit;
+  valueKind: string;
+  value: number;
+}
+
+export interface InkPage {
+  /** A panel shape fitted to this page: a wave started on coordinate axes is drawn on them. */
+  fitShapeToPage(fit: ShapeFit): ShapeFit;
+  /** Replaces a shape stroke's shape after a handle drag. One undo step. */
+  reshape(id: string, fit: ShapeFit): PageChange;
+}
+
+export const shapePanelGroups: () => ShapePanelGroup[];
+/** The eight shapes new in M12, which the panel rings. */
+export const shapeNewKinds: () => string[];
+/** The core's name for a kind; kebab case, 'wave', 'braces' and 'closedPolyline' are accepted. */
+export const canonicalShapeKind: (kind: string) => string;
+/** Polyline, closed polyline and curve are made point by point. */
+export const shapeIsPointKind: (kind: string) => boolean;
+/** null for fewer than two different points. */
+export const pointShape: (kind: string, points: number[], closed: boolean) => PointShape | null;
+/** 'add' | 'close' (on the first point, three or more) | 'finish' (a double tap, or on the last point). */
+export const pointShapeTap: (points: number[], x: number, y: number, doubleTap: boolean) => string;
+export const shapeHandles: (paramsJson: string) => ShapeHandle[];
+/** The handle within radius pt of a point, nearest first. */
+export const shapeHandleAt: (paramsJson: string, x: number, y: number, radius: number) => string | null;
+/** all: a held finger on a corner gives every corner the radius. */
+export const dragShapeHandle: (paramsJson: string, id: string, x: number, y: number, all: boolean) =>
+  ShapeHandleDrag | null;
+/** An arc from a to b through m. */
+export const arcThrough: (ax: number, ay: number, mx: number, my: number, bx: number, by: number) =>
+  ShapeFit | null;
+// --- end M12 more shapes ---
