@@ -143,11 +143,16 @@ final class StubPageTouchModel: PageTouchModel {
     private var palmMS: Double?
     private let pageWidthTolerance: CGFloat = 0.02
     private var down: [(id: UInt64, pointer: PageTouchPointer, meaning: PageTouchMeaning, start: CGPoint, startMS: Double,
-                        travelled: Bool, farthest: CGFloat, onObject: Bool, crowded: Bool, restAt: CGPoint, restMS: Double)] = []
+                        travelled: Bool, farthest: CGFloat, onObject: Bool, crowded: Bool, restAt: CGPoint, restMS: Double,
+                        stillAt: CGPoint, stillMS: Double)] = []
     private var pen: UInt64?
     private var penUpMS: Double?
     private let guardMS: Double = 300
     private let moveLimit: CGFloat = 10
+    /// A finger is resting while its end moves less than this (pt), and on its way when it moved
+    /// within `stillMS`: then it is no long press and not the held finger (#247).
+    private let stillSlop: CGFloat = 2
+    private let stillMS: Double = 150
 
     func setRules(_ rules: PageTouchRules) {
         self.rules = rules
@@ -178,7 +183,7 @@ final class StubPageTouchModel: PageTouchModel {
                     crowded = true
                 }
             }
-            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded, point, timeMS))
+            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded, point, timeMS, point, timeMS))
         case .move:
             guard let index else { return .palm }
             let distance = hypot(point.x - down[index].start.x, point.y - down[index].start.y)
@@ -186,6 +191,10 @@ final class StubPageTouchModel: PageTouchModel {
             if hypot(point.x - down[index].restAt.x, point.y - down[index].restAt.y) > 3 {
                 down[index].restAt = point
                 down[index].restMS = timeMS
+            }
+            if hypot(point.x - down[index].stillAt.x, point.y - down[index].stillAt.y) > stillSlop {
+                down[index].stillAt = point
+                down[index].stillMS = timeMS
             }
             if distance > moveLimit {
                 down[index].travelled = true
@@ -226,8 +235,9 @@ final class StubPageTouchModel: PageTouchModel {
         switch pointer {
         case .pen:
             pen = id
-            // A finger resting still when the pen lands is the held finger now.
-            if heldFinger == nil, let k = down.firstIndex(where: { $0.meaning == .scroll && !$0.travelled }) {
+            // A finger resting still when the pen lands is the held finger now; one on its way
+            // stays a scroll (#247).
+            if heldFinger == nil, let k = down.firstIndex(where: { $0.meaning == .scroll && !$0.travelled && resting($0.startMS, $0.stillMS, timeMS) }) {
                 down[k].meaning = .heldFinger
             }
             return .drawingStroke
@@ -242,6 +252,11 @@ final class StubPageTouchModel: PageTouchModel {
             }
             return .scroll
         }
+    }
+
+    /// Not on its way: it hasn't moved more than `stillSlop` since it landed, or not lately.
+    private func resting(_ startMS: Double, _ stillMSAt: Double, _ now: Double) -> Bool {
+        stillMSAt == startMS || now - stillMSAt >= stillMS
     }
 
     private func justLifted(_ timeMS: Double) -> Bool {
@@ -266,7 +281,7 @@ final class StubPageTouchModel: PageTouchModel {
         guard fingers.count == 1, let i = fingers.first else { return false }
         let d = down[i]
         guard !d.crowded, !d.travelled, d.farthest <= moveLimit, d.meaning == .scroll || d.meaning == .drawingStroke,
-              now - d.startMS >= 500 else { return false }
+              resting(d.startMS, d.stillMS, now), now - d.startMS >= 500 else { return false }
         down[i].meaning = .longPress
         return true
     }

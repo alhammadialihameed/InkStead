@@ -182,6 +182,12 @@ class StubPageTouchModel : PageTouchModel {
         var restX = startX
         var restY = startY
         var restMs = startMs
+        var stillX = startX
+        var stillY = startY
+        var stillMs = startMs
+
+        /** Not on its way: it hasn't moved more than [STILL_SLOP] since it landed, or not lately (#247). */
+        fun resting(nowMs: Double): Boolean = stillMs == startMs || nowMs - stillMs >= STILL_MS
     }
 
     private var rules = PageTouchRules()
@@ -262,6 +268,11 @@ class StubPageTouchModel : PageTouchModel {
             d.restY = y
             d.restMs = timeMs
         }
+        if (hypot(x - d.stillX, y - d.stillY) > STILL_SLOP) {
+            d.stillX = x
+            d.stillY = y
+            d.stillMs = timeMs
+        }
         if (distance > MOVE_LIMIT) d.travelled = true
         val current = d.meaning
         if ((current == TouchMeaning.Scroll || current == TouchMeaning.HeldFinger) &&
@@ -280,8 +291,11 @@ class StubPageTouchModel : PageTouchModel {
         return when (pointer) {
             TouchPointer.Pen -> {
                 pen = id
-                // A finger resting still when the pen lands is the held finger now.
-                if (heldFinger == null) down.firstOrNull { it.meaning == TouchMeaning.Scroll && !it.travelled }?.meaning = TouchMeaning.HeldFinger
+                // A finger resting still when the pen lands is the held finger now; one on its
+                // way stays a scroll (#247).
+                if (heldFinger == null) {
+                    down.firstOrNull { it.meaning == TouchMeaning.Scroll && !it.travelled && it.resting(timeMs) }?.meaning = TouchMeaning.HeldFinger
+                }
                 TouchMeaning.DrawingStroke
             }
             TouchPointer.Mouse -> TouchMeaning.DrawingStroke
@@ -318,7 +332,7 @@ class StubPageTouchModel : PageTouchModel {
         if (rules.readMode || pen != null || justLifted(nowMs)) return false
         val fingers = down.filter { it.pointer == TouchPointer.Finger && it.meaning != TouchMeaning.Palm }
         val d = fingers.singleOrNull() ?: return false
-        if (d.crowded || d.travelled || d.farthest > MOVE_LIMIT) return false
+        if (d.crowded || d.travelled || d.farthest > MOVE_LIMIT || !d.resting(nowMs)) return false
         if (d.meaning != TouchMeaning.Scroll && d.meaning != TouchMeaning.DrawingStroke) return false
         if (nowMs - d.startMs < 500) return false
         d.meaning = TouchMeaning.LongPress
@@ -375,6 +389,10 @@ class StubPageTouchModel : PageTouchModel {
     private companion object {
         const val GUARD_MS = 300.0
         const val MOVE_LIMIT = 10f
+        /** A finger is resting while its end moves less than this (dp) (#247). */
+        const val STILL_SLOP = 2f
+        /** A finger that moved within this time (ms) is on its way: no long press, not held. */
+        const val STILL_MS = 150.0
         const val PAGE_WIDTH_TOLERANCE = 0.02f
     }
 }
