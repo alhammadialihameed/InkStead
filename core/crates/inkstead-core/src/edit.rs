@@ -22,6 +22,7 @@
 
 pub mod audio;
 pub mod canvas;
+pub mod circle;
 pub mod erase;
 pub mod fill;
 pub mod fragment;

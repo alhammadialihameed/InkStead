@@ -2,7 +2,7 @@
 
 Feature specs: PEN-13 (select and edit), PEN-24 (smart alignment), PEN-35 (circle to lasso, M12), PAG-19 (objects).
 Designs: `e2-lasso` (tablets) and the lasso in the phone bar of `e2-phone-write`; flow 12 `f12-lasso` (lasso then
-Math).
+Math); M12 (`f12-m12`, `f12-m12-phone`): "Circle to lasso: hold" and "Circle to lasso: selected".
 
 ## Behaviour
 
@@ -24,6 +24,23 @@ Math).
 - **T9 Rectangle mode** selects with a rectangle, handy for tables and text boxes.
 - **T10 Held finger adds to the selection** (PEN-31): see [held-finger.md](held-finger.md).
 
+### Circle to lasso (PEN-35, M12)
+
+- **T11 Loop and hold.** With a pen, pencil, brush or the highlighter, a loop drawn around ink or objects and held
+  still at its end for the hold of hold to shape (0.5 s by default, PEN-18) selects what it holds, by T1's rule (more
+  than half of a stroke inside). The loop's ink disappears and the box with its handles and the lasso's menu appear,
+  as after a lasso loop (`f12-m12` "Circle to lasso: selected").
+- **T12 Only real loops, only around something.** The loop must close (end within 8 mm of where it started), be at
+  least 8 mm across and turn at least 270° on its way round. A loop that holds nothing goes on to hold to shape as
+  before (it becomes a circle or an ellipse); a loop that is not closed is ink or a shape as before.
+- **T13 Never while filling.** The highlighter in "Fill within lines" (PEN-32) never selects, since filling moves in
+  loops; tape never does.
+- **T14 Nothing to undo.** Undo after a circle to lasso puts nothing back: nothing was drawn. The selection is
+  cleared as any lasso selection is.
+- **T15 The tip and the setting.** The first three times the hold could select, a short tip shows above the loop:
+  "Hold still to select what's inside" (phones: "Hold still to select"); it can be turned off. "Circle to select" in
+  Settings › Pen and handwriting is on by default and belongs to the device.
+
 ## Platform guidelines
 
 - **Apple**: the action menu is the system edit menu (`UIEditMenuInteraction`), so it looks, reads with VoiceOver
@@ -36,6 +53,17 @@ Math).
 - **HarmonyOS** (HDS *菜单*): most-used actions on top; 48 vp targets recommended, 40 vp minimum (HDS *通用应用 UX
   体验标准*); drag uses the ArkUI drag API, whose long-press lift vibrates (HDS *拖拽*). HDS has no haptics page of its
   own; the snap tick follows the stylus principle of timely feedback (HDS *平板*).
+
+### Circle to lasso (PEN-35)
+
+- **Apple** (HIG *Apple Pencil and Scribble*): selecting by the pen's own gesture keeps the Pencil in the hand, with
+  no mode switch first; the result shows in the system edit menu as after any lasso (T5). HIG *Playing haptics*: the
+  moment the loop turns into a selection gives the same light impact as hold to shape's snap.
+- **Android** (Material 3 *Gestures*): the selection appears in real time at the hold; haptics through
+  `performHapticFeedback` with `GESTURE_THRESHOLD_ACTIVATE` (API 34; `CONFIRM` before), which the person's vibration
+  setting can turn off.
+- **HarmonyOS** (HDS *Touchscreen gestures*): a custom gesture is fine for drawing but never the only way: the lasso
+  tool stays the visible way to select. HDS *即时反馈*: the tip is short and goes by itself.
 
 ## Owner's feedback (#251)
 
@@ -56,6 +84,11 @@ No lasso item in the owner's feedback. The lasso's Math action is part of the fo
 | T8 locked left out | | `LassoToolTests.testALoopAroundALockedObjectLeavesItOutAndSaysSo` | `CanvasControllerTest.aLoopAroundALockedObjectLeavesItOutAndSaysSo` | |
 | T9 rectangle | | `LassoToolTests.testTheRectangleSelectsWhatIsInsideIt`, `LassoToolUITests.testTheRectangleSelectsAndShowsTheMenu` | `CanvasControllerTest.theRectangleLassoSelectsWhatIsInsideIt`, `LassoToolTest.theRectangleSelectsWithAStraightDrag`, `aStraightDragWithTheFreeformLassoSelectsNothing` | |
 | T10 held finger | | `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` (the rule) | | see held-finger.md |
+| T11 loop and hold | `edit::circle` `loops_around_ink_select_it_and_empty_loops_never_do` (95 % of loops around ink, 0 % of empty loops), `a_loop_around_part_of_a_word_follows_the_lasso_rule`; `tests/m12_tools.rs` `circle_to_lasso_decides_within_the_frame_after_the_hold_on_a_full_page` | see the PR | see the PR | a held loop with a recorded pen path on the simulators and emulators |
+| T12 only real loops | `only_closed_loops_that_turn_round_count` | | | |
+| T13 never while filling | `the_tools_it_works_with` | | | |
+| T14 nothing to undo | (nothing is committed) | see the PR | see the PR | |
+| T15 tip and setting | | | | the tip's look and the Settings switch wait for the design system approval (#308–#341) |
 
 HarmonyOS: nothing for the lasso in Phase 2; its screens need a device.
 

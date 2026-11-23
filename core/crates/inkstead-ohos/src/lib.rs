@@ -23,6 +23,7 @@ mod applock;
 mod audio;
 mod backup;
 mod canvas;
+mod circle;
 mod cloudfolder;
 mod collab;
 mod crash;

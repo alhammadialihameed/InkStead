@@ -138,3 +138,54 @@ fn a_watercolor_strokes_paint_is_made_within_the_frame_after_pen_up() {
     println!("paper tile: {t:?}");
     assert!(t < bound(PER_HOLD), "{t:?}");
 }
+
+#[test]
+fn circle_to_lasso_decides_within_the_frame_after_the_hold_on_a_full_page() {
+    use inkstead_core::edit::select::SelectKinds;
+    use inkstead_core::{Color, InkPoint, Library, NotebookId, StrokeStyle, Tool};
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let summary = lib.create_notebook("Full page").unwrap();
+    let book = lib
+        .open_notebook(&NotebookId::parse(&summary.id).unwrap())
+        .unwrap();
+    let page = book.pages()[0].id.clone();
+    let editor = book.open_editor(&page).unwrap();
+    let mut ed = editor.lock().unwrap();
+    let pen = StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.4);
+    // A full page of handwriting: 40 lines of 50 words.
+    for line in 0..40 {
+        for w in 0..50 {
+            let (x, y) = (20.0 + 11.0 * f64::from(w), 30.0 + 19.0 * f64::from(line));
+            let pts: Vec<InkPoint> = (0..=12)
+                .map(|i| {
+                    let t = f64::from(i) / 12.0;
+                    InkPoint::new(x + 9.0 * t, y - 3.0 * (t * 9.0).sin(), i as u32 * 8)
+                })
+                .collect();
+            ed.add_stroke(pen.clone(), pts).unwrap();
+        }
+    }
+    // A loop around a paragraph in the middle, 240 samples.
+    let lp: Vec<(f64, f64)> = (0..240)
+        .map(|k| {
+            let a = std::f64::consts::TAU * f64::from(k) / 236.0;
+            (300.0 + 120.0 * a.cos(), 400.0 + 80.0 * a.sin())
+        })
+        .collect();
+    let picked = ed
+        .circle_to_lasso(&Tool::Ballpoint, false, &lp, true, SelectKinds::default())
+        .unwrap();
+    assert!(picked.strokes.len() > 50, "{}", picked.strokes.len());
+    let t = median(21, || {
+        std::hint::black_box(ed.circle_to_lasso(
+            &Tool::Ballpoint,
+            false,
+            &lp,
+            true,
+            SelectKinds::default(),
+        ));
+    });
+    println!("circle to lasso on a page of 2,000 strokes: {t:?}");
+    assert!(t < bound(PER_HOLD), "{t:?}");
+}
