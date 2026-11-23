@@ -26,6 +26,11 @@ struct ShapePanel: View {
                         }
                     }
 
+                    Text(canvas: "Ringed shapes are new. Hold the pen still at the end of a stroke to draw one by hand.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+
                     ShapeOptions(model: model)
                 }
                 .padding(Tokens.Spacing.s4)
@@ -42,7 +47,8 @@ struct ShapePanel: View {
     }
 
     private func grid(_ kinds: [InkShapeKind]) -> some View {
-        LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
+        let new = model.newShapeKinds
+        return LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
             ForEach(kinds) { kind in
                 Button {
                     model.shapeKind = kind
@@ -53,6 +59,9 @@ struct ShapePanel: View {
                         ShapePreview(fit: model.libraryCanvas?.panelShape(kind: kind.coreName, rect: CGRect(x: 4, y: 4, width: 32, height: 32)))
                             .stroke(colors.onSurface, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                             .frame(width: 40, height: 40)
+                            // New in M12: ringed (PEN-33, shapes T9).
+                            .padding(3)
+                            .overlay(Circle().strokeBorder(new.contains(kind) ? colors.accent : Color.clear, lineWidth: 1.5))
                         Text(verbatim: kind.title)
                             .font(.caption2)
                             .lineLimit(2)

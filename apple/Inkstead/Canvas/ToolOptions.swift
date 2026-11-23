@@ -150,6 +150,44 @@ struct TapeOptions: View {
     }
 }
 
+/// The watercolor brush's Wetness (Dry · Medium · Wet) and Paper texture (PEN-34).
+struct WatercolorOptions: View {
+    @Bindable var model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+
+    private var pen: InkPenStyle { model.activePenStyleValue }
+
+    static func title(_ wetness: Float) -> String {
+        wetness < 0.25 ? CanvasL10n.tr("Dry") : wetness > 0.75 ? CanvasL10n.tr("Wet") : CanvasL10n.tr("Medium")
+    }
+
+    var body: some View {
+        Menu {
+            Picker(selection: Binding(get: { pen.wetness }, set: { value in model.updatePenExtras { $0.wetness = value } })) {
+                ForEach(model.libraryCanvas?.watercolorWetnessSteps() ?? [0, 0.5, 1], id: \.self) { step in
+                    Text(verbatim: Self.title(step)).tag(step)
+                }
+            } label: {
+                Text(canvas: "Wetness")
+            }
+            Toggle(isOn: Binding(get: { pen.texture }, set: { value in model.updatePenExtras { $0.texture = value } })) {
+                Text(canvas: "Paper texture")
+            }
+        } label: {
+            Text(verbatim: Self.title(pen.wetness))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+                .padding(.horizontal, Tokens.Spacing.s2)
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .background(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        }
+        .accessibilityLabel(CanvasL10n.tr("Wetness"))
+        .accessibilityValue(Text(verbatim: Self.title(pen.wetness)))
+        .accessibilityIdentifier("pen.watercolor")
+    }
+}
+
 /// The calligraphy nib angle and contrast (PEN-28).
 struct NibOptions: View {
     @Bindable var model: NotebookEditorModel

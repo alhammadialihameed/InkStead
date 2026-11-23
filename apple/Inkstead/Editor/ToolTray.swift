@@ -237,6 +237,9 @@ private struct ToolOptionsContent: View {
                 if pen == .calligraphy || pen == .brush {
                     NibOptions(model: model)
                 }
+                if pen == .watercolor {
+                    WatercolorOptions(model: model)
+                }
                 PenBoxButton(model: model)
             }
             .frame(maxHeight: .infinity)

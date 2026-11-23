@@ -456,6 +456,16 @@ struct NotebookEditorView: View {
                     QuickModeBar(model: model)
                         .transition(.inkPop(anchor: .bottom))
                 }
+                if isCompact, !model.pointShapePoints.isEmpty {
+                    Button {
+                        model.finishPointShape()
+                    } label: {
+                        Text(canvas: "Done")
+                    }
+                    .buttonStyle(.inkBarProminent)
+                    .accessibilityIdentifier("shape.pointDone")
+                    .transition(.inkPop(anchor: .bottom))
+                }
                 if !model.selection.isEmpty, !model.isReadOnly {
                     LassoBar(model: model)
                         .transition(.inkPop(anchor: .bottom))

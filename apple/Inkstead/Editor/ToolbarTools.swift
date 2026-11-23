@@ -101,7 +101,7 @@ extension NotebookEditorModel {
 
     /// Whether the active tool has options to show beside a side rail.
     var hasRailOptions: Bool {
-        if case .pen(let pen) = tool { return pen == .tape || pen == .calligraphy || pen == .brush }
+        if case .pen(let pen) = tool { return pen == .tape || pen == .calligraphy || pen == .brush || pen == .watercolor }
         return true
     }
 

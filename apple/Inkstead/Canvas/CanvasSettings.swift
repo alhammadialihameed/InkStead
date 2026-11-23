@@ -348,6 +348,8 @@ struct CanvasSettingsView: View {
                     Text(canvas: "Hold to shape")
                 }
                 .accessibilityIdentifier("settings.holdToShape")
+                toggle("Circle to select", $settings.circleToSelect)
+                    .accessibilityIdentifier("settings.circleToSelect")
                 toggle("Snap to angles", $settings.snapAngles)
                 toggle("Scribble to erase", $settings.scribbleToErase)
             } header: {
