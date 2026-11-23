@@ -200,6 +200,43 @@ So the 2.5 s of Phase 1 (#258) does not show any more: the first screen is on th
 the restored notebook's ink by about 0.9 s. The coverage counters cost about 10 % here. These are simulator numbers on
 the Mac; the budget is for a reference tablet, so it is measured again on Ali's iPad.
 
+## Late frames on iOS after the Pencil test (#180, #181), 23 November 2026
+
+Release build of main `b9312051` without coverage counters, iPad Air 11 (M2) and iPhone 17 simulators, the performance
+notebook, real touch input (argent). Other sessions were compiling: the load was 7 to 14 while measuring, and runs
+taken above that were dropped.
+
+`-perf.frames` now also logs each late frame (`late frame N ms`) and each pass of the main run loop that kept the thread
+busy for longer than a frame (`main thread busy N ms`), so a late frame can be told apart as work on the main thread or
+elsewhere.
+
+What was found:
+1. **The work put off to the next frame came back into the same frame.** When the main thread runs past a frame's
+   start, the display link fires as soon as it is free, in the same pass of the run loop, so `afterNextFrame` work
+   lands in the late frame. New `FrameClock.inFrameAfterNext` waits one more tick. The page drawn after the flow's
+   picture (#180) and the bitmap drawn after a zoom (#181) use it.
+2. **The layout after a page change drew the page at once.** `layoutSubviews` calls `updateResolution`, and with the
+   flow's picture still showing there was no bitmap, so it drew the page straight away, in the page change's frame.
+   It now leaves the drawing to the frame after next.
+3. **The end of a zoom-in drew the sharp part twice.** `viewportDidChange` drew the visible part sharp at the old
+   scale, 12 to 14 ms, and the redraw at the new scale followed. It now waits for that redraw.
+
+| Measurement | Before (main `b9312051`) | After |
+|---|---|---|
+| iPad, the page being edited changes at the end of a scroll | one pass of 25 to 29 ms with the page drawn in it; one late frame of 33 to 47 ms | the page drawn in its own pass (6 to 9 ms); the page change's pass 17 to 28 ms, one late frame of 34 to 45 ms |
+| iPad, pinch zoom (moderate zoom, in and out) | one late frame of 36 to 45 ms after each zoom-in, the redraw in it | no late frames in six pinches; at the strongest zoom one of 33 ms (the 4096-pixel bitmap, 14 ms) |
+| iPad, ink sharp again after a zoom | the frame after the zoom | the frame after next (sharp part 6 ms) |
+| iPhone, page change | | the page change's pass 16 to 18 ms, one late frame of 33 to 35 ms; the page drawn in its own pass (13 to 19 ms at 3× pixels) |
+| iPhone, pinch zoom | | the redraw after a zoom 14 to 21 ms in its own pass: one late frame of 33 to 39 ms |
+
+Still over budget: the page change's own pass on both (the page opens in 4 to 10 ms; the rest is the interface
+following the new page), and on the iPhone the redraw after a zoom, which is larger than a frame by itself. A trace
+with stacks needs a device: the simulator's Instruments traces here could not be symbolicated.
+
+A measuring trap: argent reads the accessibility tree after each gesture sequence, and that read keeps the main thread
+busy for 70 to 300 ms (the page's accessibility value includes its recognized handwriting). Those late frames come at
+the end of each sequence, not at a page change; leave them out.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.

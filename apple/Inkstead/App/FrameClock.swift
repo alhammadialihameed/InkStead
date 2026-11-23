@@ -20,6 +20,8 @@ final class FrameClock: NSObject {
 
     private var link: CADisplayLink?
     private var waiting: [() -> Void] = []
+    /// Work for the tick after the next (`inFrameAfterNext`).
+    private var waitingLater: [() -> Void] = []
     private var lastTimestamp: CFTimeInterval = 0
     /// Touch timestamps whose ink waits for its frame.
     private var pendingInk: [TimeInterval] = []
@@ -45,9 +47,42 @@ final class FrameClock: NSObject {
         start()
     }
 
+    /// Runs `body` in a frame of its own, after the one being built now.
+    /// When the main thread runs past a frame's start, the display link
+    /// fires as soon as it is free, in the same pass of the run loop, so
+    /// work put off with `afterNextFrame` lands in the same late frame.
+    /// Waiting one more tick puts it in the next frame (#180, #181).
+    func inFrameAfterNext(_ body: @escaping () -> Void) {
+        waitingLater.append(body)
+        start()
+    }
+
     /// Starts counting frames for the whole run (`-perf.frames`).
     func startIfMeasuring() {
-        if isMeasuring { start() }
+        guard isMeasuring else { return }
+        start()
+        watchMainThread()
+    }
+
+    /// When the main thread last woke up.
+    private var passStart: CFAbsoluteTime = 0
+
+    /// Logs each pass of the main run loop that kept the thread busy for
+    /// longer than a frame at 60 Hz: next to `late frame`, it tells work on
+    /// the main thread from work elsewhere (the render server, the GPU).
+    private func watchMainThread() {
+        let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self] _, activity in
+            guard let self else { return }
+            let now = CFAbsoluteTimeGetCurrent()
+            if activity == .afterWaiting {
+                self.passStart = now
+            } else if self.passStart > 0 {
+                let ms = (now - self.passStart) * 1000
+                if ms > 16 { Perf.log.notice("main thread busy \(Int(ms.rounded()), privacy: .public) ms") }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 
     private func start() {
@@ -66,13 +101,14 @@ final class FrameClock: NSObject {
             for t in pendingInk { inkLatencies.append((link.targetTimestamp - t) * 1000) }
             pendingInk.removeAll()
         }
-        if !waiting.isEmpty {
+        if !waiting.isEmpty || !waitingLater.isEmpty {
             let run = waiting
-            waiting.removeAll()
+            waiting = waitingLater
+            waitingLater.removeAll()
             run.forEach { $0() }
         }
         guard isMeasuring else {
-            if waiting.isEmpty { stop() }
+            if waiting.isEmpty, waitingLater.isEmpty { stop() }
             return
         }
         if !launchLogged {
@@ -90,7 +126,11 @@ final class FrameClock: NSObject {
             worstFrameMS = max(worstFrameMS, interval * 1000)
             // A frame that took more than one and a half refresh intervals
             // left the previous one on screen: a hitch.
-            if expected > 0, interval > expected * 1.5 { hitches += 1 }
+            if expected > 0, interval > expected * 1.5 {
+                hitches += 1
+                // Each one with its time, to line up with the work logged around it.
+                Perf.log.notice("late frame \(Int((interval * 1000).rounded()), privacy: .public) ms")
+            }
         } else {
             windowStart = link.timestamp
         }

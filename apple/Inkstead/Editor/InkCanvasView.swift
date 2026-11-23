@@ -662,20 +662,26 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
-        centerPage()
-        pageView.zoomDidChange(scrollView.zoomScale)
+        Perf.measure("zoom: frame") {
+            centerPage()
+            pageView.zoomDidChange(scrollView.zoomScale)
+        }
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
-        flowDidEndZooming()
-        pageView.updateResolution(zoom: scale)
-        pageView.viewportDidChange()
-        reportViewport()
+        Perf.measure("zoom: end") {
+            flowDidEndZooming()
+            pageView.updateResolution(zoom: scale)
+            pageView.viewportDidChange()
+            reportViewport()
+        }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        pageView.viewportDidScroll()
-        flowDidScroll()
+        Perf.measure("scroll: frame") {
+            pageView.viewportDidScroll()
+            flowDidScroll()
+        }
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
@@ -737,7 +743,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
         if scrollView.pinchGestureRecognizer?.state == .began {
             flowKeepsLive = false
-            onUserMove?()
+            Perf.measure("zoom: begin") { onUserMove?() }
         }
     }
 
@@ -1097,6 +1103,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Raised by every load, so a draw put off by `showUntilDrawn` is
     /// dropped once another page loaded.
     private var drawTicket = 0
+    /// The page is drawn in the frame after next: `showUntilDrawn` shows the
+    /// flow's picture until then, or the end of a zoom shows the bitmap
+    /// scaled (#180, #181).
+    private var drawPending = false
     /// Raised by every full redraw, so a sharp part put off by
     /// `renderAll(sharpAfterFrame:)` is dropped once the page was drawn again.
     private var sharpTicket = 0
@@ -1399,6 +1409,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         endTextEditing(notify: true)
         clearSelection(notify: true)
         drawTicket += 1
+        drawPending = false
         self.template = template
         self.pageSize = size
         self.origin = origin
@@ -1803,14 +1814,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             renderAll()
         } else if dryContext == nil {
             renderScale = wanted
-            renderAll()
+            // A page made live from the flow is drawn in a frame of its own,
+            // at this scale; drawing it here, in the layout after the page
+            // change, put it back in the page change's frame (#180).
+            if !drawPending { renderAll() }
         } else if abs(wanted - renderScale) / renderScale > 0.1 {
             // The bitmap shown while the pinch zoomed stays for this frame;
             // the page at the new scale comes in the next, its sharp part in
             // the one after: one piece of work per frame (#181).
             sharpTicket += 1
+            drawPending = true
             let ticket = sharpTicket
-            FrameClock.shared.afterNextFrame { [weak self] in
+            FrameClock.shared.inFrameAfterNext { [weak self] in
                 guard let self, self.sharpTicket == ticket else { return }
                 self.renderScale = self.scale(forZoom: self.zoom, size: self.bounds.size)
                 Perf.measure("render: after the zoom") { self.renderAll(sharpAfterFrame: true) }
@@ -1881,8 +1896,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         dryLayer.contents = picture
         CATransaction.commit()
         drawTicket += 1
+        drawPending = true
         let ticket = drawTicket
-        FrameClock.shared.afterNextFrame { [weak self] in
+        FrameClock.shared.inFrameAfterNext { [weak self] in
             guard let self, self.drawTicket == ticket, self.dryContext == nil else { return }
             Perf.measure("render: after the picture") { self.renderAll() }
         }
@@ -1892,6 +1908,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// `sharpAfterFrame`, the sharp part is drawn once this frame is on
     /// screen (the end of a zoom), so the two are not in one frame.
     private func renderAll(sharpAfterFrame: Bool = false) {
+        drawPending = false
         let rect = renderRect
         guard rect.width > 0, rect.height > 0, let ctx = makeContext(size: rect.size, scale: renderScale, opaque: true) else { return }
         ctx.translateBy(x: -rect.minX, y: -rect.minY)
@@ -1902,7 +1919,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         guard !whiteboard else { return }
         if sharpAfterFrame {
             let ticket = sharpTicket
-            FrameClock.shared.afterNextFrame { [weak self] in
+            FrameClock.shared.inFrameAfterNext { [weak self] in
                 guard let self, self.sharpTicket == ticket else { return }
                 Perf.measure("render: sharp after the frame") { self.renderSharp() }
             }
@@ -1952,7 +1969,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Draws the sharp part again when the view left it (a scroll, a page
     /// load, a rotation) or the zoom no longer needs it.
     func refreshSharp() {
-        guard !whiteboard else { return }
+        // A full redraw in a later frame draws the sharp part too.
+        guard !whiteboard, !drawPending else { return }
         let stale = sharpWanted ? !sharpRect.contains(sharpVisibleRect) : sharpContext != nil
         if stale { renderSharp() }
     }
