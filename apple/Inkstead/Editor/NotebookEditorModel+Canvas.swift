@@ -397,12 +397,12 @@ extension NotebookEditorModel {
 
     // MARK: Pen commit (PEN-12, PEN-18, PEN-21, PEN-29)
 
-    func commitStroke(style: InkPenStyle, points: [InkSample]) -> InkPageChange? {
+    func commitStroke(style: InkPenStyle, points: [InkSample], strokeId: String? = nil) -> InkPageChange? {
         guard let board, !points.isEmpty else { return nil }
         guard ensureWritableLayer() else { return InkPageChange() }
         let options = InkCommitOptions(
             scribble: CanvasSettings.shared.scribbleToErase && style.tool != .tape && style.tool != .highlighter,
-            mirror: mirror, ruler: ruler
+            mirror: mirror, ruler: ruler, strokeId: strokeId
         )
         do {
             let result = try Perf.measure("pen-up: core commit") { try board.commit(style: style, points: points, options: options) }
@@ -1430,8 +1430,8 @@ extension NotebookEditorModel {
     var mirrorAxis: InkMirror? { mirror }
     var rulerPose: InkRulerPose? { ruler }
 
-    func canvasCommit(style: InkPenStyle, points: [InkSample]) -> InkPageChange? {
-        commitStroke(style: style, points: points)
+    func canvasCommit(style: InkPenStyle, points: [InkSample], strokeId: String?) -> InkPageChange? {
+        commitStroke(style: style, points: points, strokeId: strokeId)
     }
 
     func canvasRecognizeShape(style: InkPenStyle, points: [InkSample]) -> InkShapeFit? {

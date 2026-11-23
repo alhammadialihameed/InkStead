@@ -277,6 +277,17 @@ pub struct CommitOptions {
     pub mirror: Option<MirrorAxis>,
     /// The ruler on screen; strokes near its edge snap to it.
     pub ruler: Option<RulerPose>,
+    /// The id the new stroke gets, from `new_stroke_id` at pen-down, so the
+    /// wet stroke already shows the pencil's grain (pencil T3). Empty: the
+    /// core makes one.
+    pub id: Option<String>,
+}
+
+/// A fresh stroke id, for the stroke the pen starts (pencil T3): its grain
+/// seed while it is written, and its id once committed with it.
+#[napi]
+pub fn new_stroke_id() -> String {
+    core::ids::StrokeId::generate().to_string()
 }
 
 impl CommitOptions {
@@ -290,6 +301,10 @@ impl CommitOptions {
                 angle_deg: m.angle_deg,
             }),
             ruler: self.ruler.as_ref().map(RulerPose::to_core),
+            id: self
+                .id
+                .as_deref()
+                .and_then(|id| core::ids::StrokeId::parse(id).ok()),
         }
     }
 }

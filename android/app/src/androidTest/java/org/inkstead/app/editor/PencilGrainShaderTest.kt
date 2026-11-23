@@ -6,10 +6,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.PencilGrain
 import org.inkstead.app.ink.PencilGrainShader
+import org.inkstead.app.ink.WetPencilGrain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -41,4 +43,28 @@ class PencilGrainShaderTest {
     fun aStrokeTooBigForAGrainImageIsFilledPlainly() {
         assertEquals(null, PencilGrainShader.forStroke("s-big", InkRect(0f, 0f, 2000f, 2000f)))
     }
+
+    /**
+     * The wet pencil (pencil T3): a band across the border of two grain blocks shows each cell's
+     * grain on both sides, with no seam, as the kept stroke will.
+     */
+    @Test
+    fun theWetPencilShowsEachCellsGrainAcrossBlocks() {
+        val grain = WetPencilGrain(PencilGrain.seed("s-wet"))
+        val bitmap = Bitmap.createBitmap(200, 80, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.scale(2f, 2f)
+        val band = Path().apply { addRect(50f, 10f, 90f, 30f, Path.Direction.CW) }
+        grain.draw(canvas, band, Color.BLACK)
+        assertEquals(2, grain.blockCount)
+        val seed = PencilGrain.seed("s-wet")
+        for ((x, y) in listOf(55.25 to 12.25, 63.75 to 20.25, 64.25 to 20.25, 80.75 to 28.75)) {
+            val expected = PencilGrain.at(seed, x, y)
+            val alpha = Color.alpha(bitmap.getPixel((x * 2).toInt(), (y * 2).toInt())) / 255f
+            assertEquals("cell at ($x, $y)", expected, alpha, 0.03f)
+        }
+        // Outside the band nothing is drawn.
+        assertEquals(0, Color.alpha(bitmap.getPixel(2 * 40, 2 * 20)))
+    }
 }
+

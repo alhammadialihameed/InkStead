@@ -68,6 +68,7 @@ import org.inkstead.core.shapeNewKinds as ffiShapeNewKinds
 import org.inkstead.core.shapePanelGroups as ffiShapePanelGroups
 import org.inkstead.core.watercolorImageDiff as ffiWatercolorImageDiff
 import org.inkstead.core.watercolorTile as ffiWatercolorTile
+import org.inkstead.core.newStrokeId as ffiNewStrokeId
 import org.inkstead.core.watercolorTileCellPt as ffiWatercolorTileCellPt
 import org.inkstead.core.watercolorWetnessSteps as ffiWatercolorWetnessSteps
 import org.inkstead.core.fragmentSvg as ffiFragmentSvg
@@ -183,6 +184,8 @@ private class NativeCanvasPage(private val page: InkPage) : CanvasPage {
     override fun delete(ids: List<String>): PageChange = page.delete(ids).toCanvas()
 
     // Pen
+
+    override fun newStrokeId(): String = ffiNewStrokeId()
 
     override fun commit(style: PenStyle, points: List<InkPoint>, opts: CommitOptions): CommitResult =
         page.commit(style.toFfi(), points.map { it.toFfi() }, opts.toFfi()).let {
@@ -472,7 +475,7 @@ private fun MirrorAxis.toFfi() = FfiMirrorAxis(kind = kind, x = x, y = y, angleD
 
 private fun RulerPose.toFfi() = FfiRulerPose(kind = kind, x = x, y = y, angleDeg = angleDeg, scale = scale)
 
-private fun CommitOptions.toFfi() = FfiCommitOptions(scribble = scribble, mirror = mirror?.toFfi(), ruler = ruler?.toFfi())
+private fun CommitOptions.toFfi() = FfiCommitOptions(scribble = scribble, mirror = mirror?.toFfi(), ruler = ruler?.toFfi(), id = strokeId)
 
 /** A stroke with the M4 fields (layer, z-order, shape, fill, tape pattern, mirror, group). */
 private fun FfiStrokeView.toCanvas() = StrokeView(
