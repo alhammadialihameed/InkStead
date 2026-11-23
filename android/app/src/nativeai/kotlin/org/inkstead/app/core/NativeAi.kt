@@ -504,6 +504,11 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         NativePlan(assistant.prepareAskRecording(native.chat, notePath, recording, core, question, key))
     }
 
+    override fun prepareAskLive(chat: AiChat, notePath: String, recording: String, question: String, key: String?): AiPlan = ai {
+        val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        NativePlan(assistant.prepareAskLive(native.chat, notePath, recording, question, key))
+    }
+
     override fun answerTime(plan: AiPlan): Long? = (plan as? NativePlan)?.let { assistant.answerTime(it.plan)?.toLong() }
 
     override fun saveRecordingQuestions(transcriptPath: String, questions: List<RecordingQuestion>) = ai {

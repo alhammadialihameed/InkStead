@@ -34,6 +34,9 @@ interface AiAskService {
         key: String?,
     ): AiPlan
 
+    /** Blocking. From the live transcript the core keeps while recording. */
+    fun prepareAskLive(chat: AiChat, notePath: String, recording: String, question: String, key: String?): AiPlan
+
     /** The moment the plan's last answer refers to. */
     fun answerTime(plan: AiPlan): Long?
     fun saveRecordingQuestions(transcriptPath: String, questions: List<RecordingQuestion>)

@@ -1957,6 +1957,23 @@ impl AiAssistant {
         Ok(self.plan(p, Some(chat)))
     }
 
+    /// "Ask" during a recording from the live transcript the core keeps
+    /// while recording; fails with `NotAvailable` when it is off.
+    pub fn prepare_ask_live(
+        &self,
+        chat: Arc<AiChat>,
+        note_path: String,
+        recording: String,
+        question: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        let p = self
+            .inner
+            .prepare_ask_live(&conversation, &note_path, &recording, &question, key)?;
+        Ok(self.plan(p, Some(chat)))
+    }
+
     /// The moment the plan's last answer refers to, to play from there.
     pub fn answer_time(&self, plan: Arc<AiPlan>) -> Option<u64> {
         lock(&plan.outcome).as_ref().and_then(ai::live::answer_time)

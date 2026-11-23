@@ -246,3 +246,48 @@ fn recording_questions_are_saved_in_the_vtt() {
         .unwrap();
     assert_eq!(a.recording_questions("Talk.vtt"), [q]);
 }
+
+#[test]
+fn the_live_transcript_becomes_lines() {
+    use crate::speech::live::LiveText;
+    use crate::speech::transcript::Word;
+    let w = |text: &str, at_ms: u64| Word {
+        text: text.into(),
+        at_ms,
+        conf: 1.0,
+    };
+    let live = LiveText {
+        stable: String::new(),
+        tentative: "and then the".into(),
+        words: vec![
+            w("The", 0),
+            w("deadline", 400),
+            w("is", 800),
+            w("Friday.", 1_100),
+            w("Questions?", 4_000),
+        ],
+        heard_ms: 6_000,
+        paused: false,
+    };
+    let lines = super::live::live_lines(&live);
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0].text, "The deadline is Friday.");
+    assert_eq!((lines[0].start_ms, lines[0].end_ms), (0, 1_100));
+    assert_eq!(lines[1].text, "Questions?");
+    assert_eq!(lines[1].start_ms, 4_000);
+    assert_eq!(lines[2].text, "and then the");
+    assert_eq!(lines[2].end_ms, 6_000);
+}
+
+#[test]
+fn asking_live_needs_the_live_transcript() {
+    let (_d, _lib, a, path) = setup();
+    let r = a.prepare_ask_live(
+        &Conversation::default(),
+        &path,
+        "Lecture.m4a",
+        "When?",
+        None,
+    );
+    assert!(matches!(r, Err(AiError::NotAvailable(_))));
+}

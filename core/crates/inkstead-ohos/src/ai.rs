@@ -1607,6 +1607,27 @@ impl AiChat {
         Ok(wrap_plan(&self.ai, p, Some(Arc::clone(&self.inner))))
     }
 
+    /// "Ask" during a recording from the live transcript the core keeps
+    /// while recording.
+    #[napi]
+    pub fn prepare_live(
+        &self,
+        note_path: String,
+        recording: String,
+        question: String,
+        key: Option<String>,
+    ) -> Result<AiPlan> {
+        let conversation = lock(&self.inner).clone();
+        let p = ai_result(self.ai.prepare_ask_live(
+            &conversation,
+            &note_path,
+            &recording,
+            &question,
+            key,
+        ))?;
+        Ok(wrap_plan(&self.ai, p, Some(Arc::clone(&self.inner))))
+    }
+
     /// "Ask" during a recording (AUD-25): the transcript so far and the
     /// note.
     #[napi]
