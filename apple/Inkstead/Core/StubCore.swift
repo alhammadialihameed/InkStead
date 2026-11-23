@@ -347,6 +347,9 @@ final class StubPageStore {
     var paperColor = ""
     /// PAG-28: 0, 90, 180 or 270.
     var rotation = 0
+    /// PAG-27: the video playing on the page and where it is, and the ink tied to a video time.
+    var videoClock: (media: String, atMs: UInt64)?
+    var videoTimes: [String: InkVideoTime] = [:]
 
     init(template: String) {
         id = newID("p")

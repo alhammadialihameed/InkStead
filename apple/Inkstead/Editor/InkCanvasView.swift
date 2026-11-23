@@ -109,10 +109,13 @@ protocol InkCanvasDelegate: AnyObject {
     /// A double tap at a page point: true when it was taken (typing in a sticky note, PAG-26)
     /// instead of zooming.
     func canvasDoubleTap(at point: CGPoint) -> Bool
+    /// Whether the ink at a page point was written while a video played (PAG-27).
+    func canvasHasVideoTime(at point: CGPoint) -> Bool
 }
 
 extension InkCanvasDelegate {
     func canvasDoubleTap(at point: CGPoint) -> Bool { false }
+    func canvasHasVideoTime(at point: CGPoint) -> Bool { false }
     var canvasFlowPages: [InkPageInfo] { [] }
     var canvasFlowDirection: FlowDirection { .vertical }
     var canvasFlowRightToLeft: Bool { false }
@@ -2169,7 +2172,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if art?.hotspots.contains(where: { $0.rect.contains(point) }) == true { return true }
         if events.contains(where: { $0.rect.contains(point) }) { return true }
         let hit = objectHit(at: point)
+        // Ink written while a video played: a finger tap on it plays the video from there (#401), also
+        // while the finger draws.
         return !hit.objects.isEmpty || hit.strokes.contains { strokes[$0]?.style.tool == .tape }
+            || delegate?.canvasHasVideoTime(at: point) == true
     }
 
     /// Reports a touch to the touch model and answers what it is; nil for

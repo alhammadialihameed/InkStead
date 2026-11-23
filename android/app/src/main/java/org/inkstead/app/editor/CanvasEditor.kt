@@ -209,6 +209,9 @@ fun canvasTapTarget(screen: CanvasScreenState, x: Float, y: Float): Boolean {
     if (canvas.linkAt(x, y) != null || scene.tapeAt(x, y) != null) return true
     if (canvas.stickyAt(x, y)?.second?.folded == true) return true
     if (scene.objects().any { org.inkstead.app.ink.PageVideo.of(it) != null && it.bounds.contains(x, y) }) return true
+    // Ink written while a video played: a finger tap on it plays the video from there (#401), also while
+    // the finger draws.
+    if (canvas.hasVideoTimeAt(x, y, org.inkstead.app.canvas.CanvasGestures.TOUCH_PX / screen.transform.scale)) return true
     return tappableObject(screen, x, y) != null
 }
 
