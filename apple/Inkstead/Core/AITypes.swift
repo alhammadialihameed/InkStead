@@ -303,7 +303,7 @@ protocol AICancelToken: AnyObject {
 
 /// The AI features of one library on this device. Blocking calls are
 /// marked; call them off the main thread.
-protocol AIService: AISwitchService {
+protocol AIService: AISwitchService, AIViewsService {
     var settings: AISettingsValues { get }
     func setSettings(_ settings: AISettingsValues) throws
     /// A feature's engine, or the shared one for `nil`.

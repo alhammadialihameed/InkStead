@@ -220,7 +220,7 @@ data class LocalStatus(
 )
 
 /** The AI features of one library on this device. Blocking calls: never on the main thread. */
-interface AiService : AiSwitchService {
+interface AiService : AiSwitchService, AiViewsService {
     val settings: AiValues
     fun setSettings(values: AiValues)
     /** A feature's engine, or the shared one for null. */

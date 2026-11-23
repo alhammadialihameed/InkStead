@@ -11,6 +11,9 @@ import org.inkstead.app.ai.AiFailure
 import org.inkstead.app.ai.AiFeature
 import org.inkstead.app.ai.AiPlan
 import org.inkstead.app.ai.AiService
+import org.inkstead.app.ai.SavedView
+import org.inkstead.app.ai.ViewSpec
+import org.inkstead.app.ai.ViewsSettings
 import org.inkstead.app.ai.AiState
 import org.inkstead.app.ai.AiSwitch
 import org.inkstead.app.ai.AiSupport
@@ -61,6 +64,9 @@ import org.inkstead.core.AiScope as FfiScope
 import org.inkstead.core.AiSettings as FfiSettings
 import org.inkstead.core.AiSourceKind as FfiSourceKind
 import org.inkstead.core.AiStreamObserver
+import org.inkstead.core.AiViewSpec as FfiViewSpec
+import org.inkstead.core.AiViewsSettings as FfiViewsSettings
+import org.inkstead.core.LanguageModelAdapter
 import org.inkstead.core.AiSummaryFormat as FfiFormat
 import org.inkstead.core.AiSwitch as FfiSwitch
 import org.inkstead.core.ModelDownloadState as FfiModelDownloadState
@@ -80,6 +86,8 @@ object NativeAi : AiSupport {
                 // Loads the downloaded local models and brings the vectors up to date, off the
                 // main thread. The memory is not known here: the models were checked on download.
                 thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
+                    // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
+                    runCatching { service.attachSystemModel(systemModel()) }
                     runCatching {
                         if (service.loadLocalModels(0).embed != null) service.updateIndex()
                     }
@@ -87,6 +95,20 @@ object NativeAi : AiSupport {
             }
         }
     }
+}
+
+/** The system model of this build: Gemini Nano in the Play build, none in the F-Droid build. */
+interface SystemModelProvider {
+    /** Blocking; `null` when the device has no system model ready. */
+    fun adapter(): LanguageModelAdapter?
+}
+
+private fun systemModel(): LanguageModelAdapter? = try {
+    (Class.forName("org.inkstead.app.core.GeminiNano").getField("INSTANCE").get(null) as SystemModelProvider).adapter()
+} catch (e: ReflectiveOperationException) {
+    null
+} catch (e: LinkageError) {
+    null
 }
 
 private fun EngineKind.ffi(): FfiEngineKind = when (this) {
@@ -273,6 +295,36 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
 }
 
 private class NativeAiService(private val assistant: FfiAssistant) : AiService {
+    fun attachSystemModel(adapter: LanguageModelAdapter?) = assistant.setSystemModel(adapter)
+
+    // AUD-23 note views, made on this device only.
+    override fun viewSpecs(): List<ViewSpec> = assistant.viewSpecs().map { ViewSpec(it.view, it.name, it.instruction) }
+
+    override fun saveCustomView(name: String, instruction: String): ViewSpec = ai {
+        assistant.saveCustomView(name, instruction).let { ViewSpec(it.view, it.name, it.instruction) }
+    }
+
+    override fun removeCustomView(name: String) = ai { assistant.removeCustomView(name) }
+
+    override fun prepareView(path: String, spec: ViewSpec): AiPlan = ai {
+        NativePlan(assistant.prepareView(path, FfiViewSpec(spec.view, spec.name, spec.instruction)))
+    }
+
+    override fun saveView(plan: AiPlan): String = ai {
+        assistant.saveView((plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a plan of the core")).plan)
+    }
+
+    override fun viewsOf(path: String): List<SavedView> = ai {
+        assistant.viewsOf(path).map { SavedView(it.name, it.path, it.view, it.made, it.from, it.engine, it.outOfDate) }
+    }
+
+    override val viewsSettings: ViewsSettings
+        get() = assistant.viewsSettings().let { ViewsSettings(it.keepUpToDate, it.defaults) }
+
+    override fun setViewsSettings(settings: ViewsSettings) = ai {
+        assistant.setViewsSettings(FfiViewsSettings(settings.keepUpToDate, settings.defaults))
+    }
+
     // AUD-22 switches.
     override val aiState: AiState
         get() {

@@ -2928,7 +2928,60 @@ export interface AiState {
   showCard: boolean;
 }
 
+/**
+ * AUD-23: a note view. `view` is a built-in name ('overview', 'key-points', 'action-items',
+ * 'cornell', 'outline', 'timeline', 'glossary', 'questions', 'mind-map', 'compare', 'pros-cons',
+ * 'study-guide') or 'custom'.
+ */
+export interface AiViewSpec {
+  view: string;
+  /** The file and tab name. */
+  name: string;
+  /** Empty for built-in views. */
+  instruction: string;
+}
+
+export interface AiSavedView {
+  name: string;
+  path: string;
+  view: string;
+  made: string;
+  from: string;
+  engine: string;
+  /** "Out of date · Update". */
+  outOfDate: boolean;
+}
+
+export interface AiViewsSettings {
+  keepUpToDate: boolean;
+  defaults: string[];
+}
+
+/** Whether open views should update by themselves now (quiet a minute; long notes while charging). */
+export function aiViewsShouldUpdate(keep: boolean, words: number, quietMs: number, charging: boolean): boolean;
+/** "Copy to notes": the view, or a part of it, as a callout. */
+export function aiViewCallout(viewName: string, text: string): string;
+/** The action items of a view, for "Make a task". */
+export function aiViewActionItems(viewText: string): string[];
+
 export interface AiAssistant {
+  /**
+   * AUD-23 note views, Markdown files in `<Note>.views/`, made on this device only (local model).
+   * The built-in views, then the person's own.
+   */
+  viewSpecs(): AiViewSpec[];
+  saveCustomView(name: string, instruction: string): AiViewSpec;
+  removeCustomView(name: string): void;
+  /** Step one of a view; `run` the plan, then `saveView`. */
+  prepareView(path: string, spec: AiViewSpec): AiPlan;
+  /** Writes the plan's last answer into `<Note>.views/<name>.md`; returns its path. */
+  saveView(plan: AiPlan): string;
+  viewsOf(path: string): AiSavedView[];
+  noteVersion(path: string): string;
+  viewsSettings(): AiViewsSettings;
+  setViewsSettings(settings: AiViewsSettings): void;
+  /** The deterministic test model for CI, as the local engine. */
+  useTestModel(): void;
   /** AUD-22: the AI features switch, off by default, and one switch per feature (synced). */
   aiState(): AiState;
   /** Off stops what this device is generating. */

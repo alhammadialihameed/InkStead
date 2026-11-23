@@ -381,3 +381,39 @@ final class StubAIService: AIService {
 extension StubLibraryBackend: AILibraryBackend {
     var ai: AIService { StubAIService.shared }
 }
+
+// MARK: - AUD-23 note views: the stub lists the built-in views and makes
+// none; the core's tests cover making and saving them.
+
+extension StubAIService {
+    static let builtInViews: [(String, String)] = [
+        ("overview", "Overview"), ("key-points", "Key points"), ("action-items", "Action items"),
+        ("cornell", "Cornell sheet"), ("outline", "Outline"), ("timeline", "Timeline"), ("glossary", "Glossary"),
+        ("questions", "Questions to review"), ("mind-map", "Mind map"), ("compare", "Compare"),
+        ("pros-cons", "Pros and cons"), ("study-guide", "Study guide"),
+    ]
+
+    func viewSpecs() -> [AIViewSpec] {
+        Self.builtInViews.map { AIViewSpec(view: $0.0, name: $0.1) }
+    }
+
+    func saveCustomView(name: String, instruction: String) throws -> AIViewSpec {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func removeCustomView(_ name: String) throws {}
+
+    func prepareView(path: String, spec: AIViewSpec) throws -> AIPlanBackend {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func saveView(_ plan: AIPlanBackend) throws -> String {
+        throw AIFailure.notAvailable("This build of the core has no note views.")
+    }
+
+    func viewsOf(_ path: String) throws -> [AISavedView] { [] }
+
+    var viewsSettings: AIViewsSettings { AIViewsSettings() }
+
+    func setViewsSettings(_ settings: AIViewsSettings) throws {}
+}

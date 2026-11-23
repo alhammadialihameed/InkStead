@@ -449,7 +449,9 @@ impl Library {
 
     /// The visible items of a folder, sorted, pinned items first (M9).
     /// Hidden entries (names starting with `.`, `.inksteadignore` matches,
-    /// symbolic links, PDF and EPUB companions) are left out.
+    /// symbolic links, PDF and EPUB companions) are left out, and so is a
+    /// note's `X.views/` folder while the note is there (AUD-23); it stays
+    /// in the tree, so it syncs like any folder.
     pub fn list_folder(&self, path: &str, sort: SortOrder) -> Result<Vec<LibraryItem>> {
         let (rel, _) = self.folder_dir(path)?;
         let mut items = Vec::new();
@@ -457,6 +459,16 @@ impl Library {
             // Handwriting blocks show as their .svg (M4).
             if kind == ItemKind::InkBlock {
                 continue;
+            }
+            // A note's views (AUD-23) belong to the note while it is there.
+            if kind == ItemKind::Folder {
+                let parent = paths::parent(&child);
+                let owned = crate::ai::views::owners_of(paths::name(&child))
+                    .iter()
+                    .any(|n| self.tree().id_at(&paths::join(parent, n)).is_some());
+                if owned {
+                    continue;
+                }
             }
             // An entry removed while listing is skipped.
             if let Ok(item) = self.make_item(&child, &abs, kind) {
