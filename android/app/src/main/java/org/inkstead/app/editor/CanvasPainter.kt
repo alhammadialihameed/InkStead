@@ -165,6 +165,8 @@ object CanvasPainter {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val soft = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        /** The pencil through its grain: crisp cells, so no bitmap filtering. */
+        val grain = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; isFilterBitmap = false }
         val image = Paint(Paint.FILTER_BITMAP_FLAG)
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
     }
@@ -386,6 +388,15 @@ object CanvasPainter {
                 p.soft.maskFilter = BlurMaskFilter(maxOf(0.1f, blur), BlurMaskFilter.Blur.NORMAL)
                 canvas.drawPath(r.path, p.soft)
                 p.soft.maskFilter = null
+            }
+            PenTool.Pencil -> {
+                // The pencil's grain (pencil T3): the fill through the core's grain, cell by cell.
+                val shader = if (eraseLayer) null else org.inkstead.app.ink.PencilGrainShader.forStroke(v.id, v.bbox)
+                val paint = if (shader != null) p.grain else p.fill
+                paint.color = color
+                paint.shader = shader
+                canvas.drawPath(r.path, paint)
+                paint.shader = null
             }
             else -> {
                 val paint = if (r.highlighter && !eraseLayer) highlighter else p.fill
