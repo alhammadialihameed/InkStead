@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
+import { strokeStartsAt } from '../main/ets/canvas/PageEdge';
 import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
 import {
   CanvasObject,
@@ -578,6 +579,22 @@ export default function canvasInputTest() {
       expect(host.strokes.length).assertEqual(0);
       const sel = emptySelection();
       expect(sel.strokes.length).assertEqual(0);
+    });
+
+    it('thePenWritesNothingOnTheGreyAroundThePage', 0, () => {
+      // An A4 page: below it (a phone) and beside it (a tablet) is grey.
+      expect(strokeStartsAt(300, 400, 595, 842, 'ballpoint', false)).assertTrue();
+      expect(strokeStartsAt(300, 900, 595, 842, 'ballpoint', false)).assertFalse();
+      expect(strokeStartsAt(-20, 400, 595, 842, 'ballpoint', false)).assertFalse();
+      expect(strokeStartsAt(620, 400, 595, 842, 'shapes', false)).assertFalse();
+      // The edge itself is on the page.
+      expect(strokeStartsAt(595, 842, 595, 842, 'highlighter', false)).assertTrue();
+      // The lasso, the eraser and the laser act on what is there and may start off the page.
+      expect(strokeStartsAt(300, 900, 595, 842, 'lasso', false)).assertTrue();
+      expect(strokeStartsAt(300, 900, 595, 842, 'eraser', false)).assertTrue();
+      expect(strokeStartsAt(300, 900, 595, 842, 'laser', false)).assertTrue();
+      // A whiteboard has no edge.
+      expect(strokeStartsAt(5000, -300, 595, 842, 'ballpoint', true)).assertTrue();
     });
 
     it('aFingerTapActsOnObjectsWhateverTheTool', 0, () => {
