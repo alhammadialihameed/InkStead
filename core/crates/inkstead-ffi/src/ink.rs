@@ -281,6 +281,11 @@ pub struct PageSummary {
     /// The period of a planner page: `2027`, `2027-03`, `2027-W11` or
     /// `2027-03-15` (M4).
     pub planner_date: Option<String>,
+    /// How the page is shown, clockwise: 0, 90, 180 or 270 (M12, PAG-28).
+    /// `width` and `height` stay the page's own size; [`page_turn`] gives
+    /// the outline as shown and the transforms.
+    #[uniffi(default = 0)]
+    pub rotation: u32,
 }
 
 /// A page in the notebook's Deleted pages (PAG-08).
@@ -317,7 +322,44 @@ impl From<core::PageSummary> for PageSummary {
             kind: p.kind,
             locked: p.locked,
             planner_date: p.planner_date,
+            rotation: p.rotation,
         }
+    }
+}
+
+/// How a turned page is shown (PAG-28): the outline as shown, and the
+/// transforms from the page to the view and back. Draw the page through
+/// `to_view`; send every touch through `to_page` before the core sees it.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct PageTurn {
+    pub rotation: u32,
+    pub width: f32,
+    pub height: f32,
+    pub to_view: Affine,
+    pub to_page: Affine,
+}
+
+fn affine_of(m: &[f64; 6]) -> Affine {
+    Affine {
+        a: m[0] as f32,
+        b: m[1] as f32,
+        c: m[2] as f32,
+        d: m[3] as f32,
+        tx: m[4] as f32,
+        ty: m[5] as f32,
+    }
+}
+
+/// How a page of `width` × `height` pt is shown at `rotation` (PAG-28).
+#[uniffi::export]
+pub fn page_turn(rotation: u32, width: f32, height: f32) -> PageTurn {
+    let t = core::turn::PageTurn::new(rotation, f64::from(width), f64::from(height));
+    PageTurn {
+        rotation: t.rotation,
+        width: t.width as f32,
+        height: t.height as f32,
+        to_view: affine_of(&t.to_view),
+        to_page: affine_of(&t.to_page),
     }
 }
 
@@ -508,6 +550,25 @@ impl InkNotebook {
     pub fn set_bookmark(&self, page_id: String, bookmarked: bool) -> Result<(), InksteadError> {
         let id = self::page_id(&page_id)?;
         Ok(lock(&self.inner).set_bookmark(&id, bookmarked)?)
+    }
+
+    /// Turns pages `quarters` quarter turns clockwise, or counterclockwise
+    /// when negative (PAG-28); returns the turned pages. Turning back
+    /// undoes it. Whiteboards don't turn.
+    pub fn rotate_pages(
+        &self,
+        page_ids: Vec<String>,
+        quarters: i32,
+    ) -> Result<Vec<PageSummary>, InksteadError> {
+        let ids = page_ids
+            .iter()
+            .map(|p| self::page_id(p))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(lock(&self.inner)
+            .rotate_pages(&ids, quarters)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 
     /// Opens a page for drawing. Opening the same page again returns an

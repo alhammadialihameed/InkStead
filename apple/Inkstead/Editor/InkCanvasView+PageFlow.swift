@@ -21,7 +21,8 @@ extension InkCanvasView {
             flowPages = []
             return
         }
-        var sizes = pages.map { $0.width > 0 && $0.height > 0 ? $0.size : Units.a4 }
+        // A turned page takes its turned outline in the flow (PAG-28).
+        var sizes = pages.map { $0.width > 0 && $0.height > 0 ? $0.shownSize : Units.a4 }
         sizes[live] = size
         flowPages = pages
         flow = PageFlow.layout(
@@ -53,7 +54,20 @@ extension InkCanvasView {
         flowView.bounds = CGRect(origin: .zero, size: size)
         flowView.center = CGPoint(x: size.width * zoom / 2, y: size.height * zoom / 2)
         scrollView.contentSize = CGSize(width: size.width * zoom, height: size.height * zoom)
-        pageView.frame = liveSlot ?? CGRect(origin: .zero, size: pageSize)
+        placeLivePage(in: liveSlot ?? CGRect(origin: .zero, size: pageTurn.shownSize))
+    }
+
+    /// The page view keeps the page's own size and turns about the slot's center (PAG-28):
+    /// the slot has the turned outline, and UIKit maps every touch back through the turn.
+    private func placeLivePage(in slot: CGRect) {
+        pageView.transform = .identity
+        guard pageTurn.isTurned else {
+            pageView.frame = slot
+            return
+        }
+        pageView.bounds = CGRect(origin: pageView.bounds.origin, size: pageSize)
+        pageView.center = CGPoint(x: slot.midX, y: slot.midY)
+        pageView.transform = pageTurn.viewTransform
     }
 
     /// The visible part of the flow, in flow points.
@@ -222,7 +236,9 @@ extension InkCanvasView {
     /// The page that is being left keeps its picture as it was drawn, until
     /// the core's picture of it is new enough.
     func keepFlowSnapshot(leavingFor page: InkPageInfo) {
-        guard let leaving = livePageID, leaving != page.id, flow != nil, let image = pageView.pageImage else { return }
+        // A turned page's picture is not turned: its slot waits for the core's turned one.
+        guard let leaving = livePageID, leaving != page.id, flow != nil, !pageTurn.isTurned,
+              let image = pageView.pageImage else { return }
         flowSnapshot = (leaving, UIImage(cgImage: image), pageSize)
     }
 
@@ -234,7 +250,7 @@ extension InkCanvasView {
         let wasPaged = isHorizontalFlow
         let visible = visibleFlowRect
         let fromLive = CGPoint(x: visible.minX - pageView.frame.minX, y: visible.minY - pageView.frame.minY)
-        layOutFlow(around: page, size: pageSize)
+        layOutFlow(around: page, size: pageTurn.shownSize)
         placeFlow()
         if isHorizontalFlow != wasPaged {
             refit()

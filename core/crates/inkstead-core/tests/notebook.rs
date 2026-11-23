@@ -369,3 +369,124 @@ fn pen_box_defaults_and_changes() {
             .is_err()
     );
 }
+
+// PAG-28: rotating pages.
+
+#[test]
+fn a_page_turns_a_quarter_at_a_time_and_keeps_its_ink() {
+    let (dir, lib, book) = open_book();
+    let id = ids(&book)[0].clone();
+    let editor = book.open_editor(&id).unwrap();
+    let stroke = editor
+        .lock()
+        .unwrap()
+        .add_stroke(pen(), line(100.0))
+        .unwrap();
+    editor.lock().unwrap().save().unwrap();
+
+    let turned = book.rotate_pages(std::slice::from_ref(&id), 1).unwrap();
+    assert_eq!(turned.len(), 1);
+    assert_eq!(turned[0].rotation, 90);
+    // The page keeps its own size and coordinates; only the view turns.
+    assert_eq!((turned[0].width, turned[0].height), (595.28, 841.89));
+    let turn = inkstead_core::turn::PageTurn::new(90, 595.28, 841.89);
+    assert_eq!(
+        (turn.width, turn.height),
+        (841.89, 595.28),
+        "A4 portrait shows as landscape"
+    );
+    let ed = editor.lock().unwrap();
+    assert_eq!(ed.strokes()[0].id, stroke.id);
+    assert_eq!(
+        ed.strokes()[0].bbox,
+        stroke.bbox,
+        "the ink stays where it is"
+    );
+    drop(ed);
+
+    // The preview turns with the page, template lines and all.
+    let svg = fs::read_to_string(svg_path(&book.dir().join(format!("{id}.inkj")))).unwrap();
+    assert!(svg.contains("viewBox=\"0 0 841.89 595.28\""), "{svg}");
+    assert!(svg.contains("<g transform=\"matrix(0 1 -1 0 841.89 0)\">"));
+    let book_json = fs::read_to_string(book.dir().join("book.json")).unwrap();
+    assert!(book_json.contains("\"rotation\": 90"), "{book_json}");
+
+    // Left twice from 90 is 270; turning back the way it came undoes it.
+    assert_eq!(
+        book.rotate_pages(std::slice::from_ref(&id), -2).unwrap()[0].rotation,
+        270
+    );
+    assert_eq!(
+        book.rotate_pages(std::slice::from_ref(&id), 2).unwrap()[0].rotation,
+        90
+    );
+
+    // A reopen reads the same turn back.
+    drop(editor);
+    drop(book);
+    let book = lib
+        .open_notebook(&NotebookId::parse(&lib.list_notebooks().unwrap()[0].id).unwrap())
+        .unwrap();
+    assert_eq!(book.page_summary(&id).unwrap().rotation, 90);
+    let svg = book.page_svg(&id).unwrap();
+    assert!(svg.contains("viewBox=\"0 0 841.89 595.28\""));
+
+    // Back to 0 leaves no key behind.
+    book.rotate_pages(std::slice::from_ref(&id), -1).unwrap();
+    assert_eq!(book.page_summary(&id).unwrap().rotation, 0);
+    let book_json = fs::read_to_string(book.dir().join("book.json")).unwrap();
+    assert!(!book_json.contains("\"rotation\""));
+    let svg = book.page_svg(&id).unwrap();
+    assert!(svg.contains("viewBox=\"0 0 595.28 841.89\"") && !svg.contains("<g transform"));
+    drop(dir);
+}
+
+#[test]
+fn several_pages_turn_together_each_from_its_own_rotation() {
+    let (_dir, _lib, book) = open_book();
+    let first = ids(&book)[0].clone();
+    let second = book.insert_page(1, "grid").unwrap().id;
+    let third = book.insert_page(2, "dotted").unwrap().id;
+    book.rotate_pages(std::slice::from_ref(&second), 1).unwrap();
+    let turned = book
+        .rotate_pages(&[first.clone(), second.clone()], 1)
+        .unwrap();
+    assert_eq!(
+        turned.iter().map(|p| p.rotation).collect::<Vec<_>>(),
+        vec![90, 180]
+    );
+    assert_eq!(
+        book.page_summary(&third).unwrap().rotation,
+        0,
+        "unselected pages stay"
+    );
+    // A whole turn changes nothing.
+    book.rotate_pages(std::slice::from_ref(&first), 4).unwrap();
+    assert_eq!(book.page_summary(&first).unwrap().rotation, 90);
+    // A duplicate keeps the turn.
+    let copy = book.duplicate_page(&second).unwrap();
+    assert_eq!(copy.rotation, 180);
+}
+
+#[test]
+fn a_rotated_page_exports_with_rotate_and_syncs_as_one_change() {
+    use inkstead_core::pdf::notebook::PdfOptions;
+    let (_dir, lib, book) = open_book();
+    let id = ids(&book)[0].clone();
+    let other = lib
+        .open_notebook(&NotebookId::parse(&lib.list_notebooks().unwrap()[0].id).unwrap())
+        .unwrap();
+    let before = other.state_vector();
+    book.rotate_pages(std::slice::from_ref(&id), -1).unwrap();
+    let pdf = book.pdf_bytes(&PdfOptions::default()).unwrap();
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/MediaBox [0 0 595.28 841.89] /Rotate 270"),
+        "the page keeps its box and turns"
+    );
+
+    other
+        .apply_update(&book.encode_since(&before).unwrap())
+        .unwrap();
+    assert_eq!(other.page_summary(&id).unwrap().rotation, 270);
+}

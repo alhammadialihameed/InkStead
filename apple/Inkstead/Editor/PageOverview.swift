@@ -166,6 +166,13 @@ struct PageOverviewView: View {
         let none = selected.isEmpty
         let allMarked = !none && chosen.allSatisfy { id in model.pages.first { $0.id == id }?.bookmarked == true }
         return HStack(spacing: 0) {
+            // PAG-28 (`Pages: rotate`): the pages turn in place and the toast offers Undo.
+            barButton("Rotate left", symbol: "rotate.left", id: "overview.rotateLeft") {
+                model.rotatePages(chosen, quarters: -1)
+            }
+            barButton("Rotate right", symbol: "rotate.right", id: "overview.rotateRight") {
+                model.rotatePages(chosen, quarters: 1)
+            }
             barButton("Duplicate", symbol: "plus.square.on.square", id: "overview.duplicate") {
                 model.duplicatePages(chosen)
                 selected = []

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="m12_rotate_left">تدوير لليسار</string>
+    <string name="m12_rotate_right">تدوير لليمين</string>
+    <string name="m12_page_turned">تم تدوير الصفحة %1$d</string>
+    <string name="m12_pages_turned">تم تدوير %1$d صفحات</string>
+</resources>

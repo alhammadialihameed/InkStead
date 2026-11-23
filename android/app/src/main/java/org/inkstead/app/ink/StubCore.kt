@@ -565,6 +565,14 @@ internal class StubNotebook(override val id: String, title: String) : InkNoteboo
     }
 
     @Synchronized
+    override fun rotatePages(pageIds: List<String>, quarters: Int): List<PageSummary> =
+        pageIds.map(::find).filter { it.kind != "whiteboard" }.map { page ->
+            page.rotation = PageTurn.turned(page.rotation, quarters)
+            touch()
+            page.summary(pages.indexOf(page))
+        }
+
+    @Synchronized
     override fun openPage(pageId: String): InkPageHandle = find(pageId).also { it.notebook = this }
 
     @Synchronized
@@ -592,6 +600,9 @@ internal class StubPage(val id: String, var template: String) : InkPageHandle {
     internal var locked = false
     internal var plannerDate: String? = null
 
+    /** PAG-28: 0, 90, 180 or 270. */
+    internal var rotation = 0
+
     /** Paper options (Paper.kt). */
     internal var sizeName = "A4"
     internal var orientation = PagePaper.PORTRAIT
@@ -609,7 +620,7 @@ internal class StubPage(val id: String, var template: String) : InkPageHandle {
     private val redoStack = ArrayDeque<Step>()
 
     fun summary(index: Int) = PageSummary(
-        id, index, template, width, height, bookmarked, modified, kind, locked, plannerDate,
+        id, index, template, width, height, bookmarked, modified, kind, locked, plannerDate, rotation,
     )
 
     @Synchronized
@@ -626,6 +637,7 @@ internal class StubPage(val id: String, var template: String) : InkPageHandle {
         width = other.width
         height = other.height
         kind = other.kind
+        rotation = other.rotation
     }
 
     @Synchronized

@@ -119,9 +119,59 @@ struct InkPageInfo: Identifiable, Equatable, Hashable {
     var locked: Bool = false
     /// `2027`, `2027-03`, `2027-W11` or `2027-03-15` on planner pages (PAG-22).
     var plannerDate: String?
+    /// How the page is shown, clockwise: 0, 90, 180 or 270 (PAG-28). `width` and `height`
+    /// stay the page's own size.
+    var rotation: Int = 0
 
     var size: CGSize { CGSize(width: width, height: height) }
     var isWhiteboard: Bool { kind == "whiteboard" }
+    /// The page as shown: width and height swap at 90 and 270 (a turned A4 portrait page
+    /// shows as landscape).
+    var shownSize: CGSize { InkPageTurn(rotation: rotation, size: size).shownSize }
+}
+
+/// How a turned page is shown (PAG-28), the core's `turn::PageTurn` for UIKit. The page view
+/// keeps the page's own size and turns about its center, so UIKit sends every touch through
+/// the turn: the core only ever sees page coordinates.
+struct InkPageTurn: Equatable {
+    /// 0, 90, 180 or 270.
+    let rotation: Int
+    let size: CGSize
+
+    init(rotation: Int, size: CGSize) {
+        self.rotation = ((Int((Double(rotation) / 90).rounded()) % 4 + 4) % 4) * 90
+        self.size = size
+    }
+
+    var isTurned: Bool { rotation != 0 }
+
+    var shownSize: CGSize {
+        rotation % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
+    }
+
+    /// The turn about the page's center, for `UIView.transform`.
+    var viewTransform: CGAffineTransform {
+        CGAffineTransform(rotationAngle: CGFloat(rotation) * .pi / 180)
+    }
+
+    /// From page coordinates to the turned page as shown, origin top left.
+    var toView: CGAffineTransform {
+        let (w, h) = (size.width, size.height)
+        switch rotation {
+        case 90: return CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: h, ty: 0)
+        case 180: return CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: w, ty: h)
+        case 270: return CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: w)
+        default: return .identity
+        }
+    }
+
+    /// From the turned page as shown back to page coordinates: where a touch lands.
+    var toPage: CGAffineTransform { toView.inverted() }
+
+    /// The rotation after `quarters` quarter turns, clockwise when positive.
+    static func turned(_ rotation: Int, by quarters: Int) -> Int {
+        ((((rotation / 90) + quarters) % 4 + 4) % 4) * 90
+    }
 }
 
 /// A page in the notebook's Deleted pages (PAG-08), kept 30 days.
@@ -275,6 +325,9 @@ protocol NotebookBackend: AnyObject {
     func restorePage(id: String) throws -> InkPageInfo
     func setTemplate(pageID: String, template: String) throws
     func setBookmark(pageID: String, bookmarked: Bool) throws
+    /// Turns pages `quarters` quarter turns, clockwise when positive (PAG-28); returns them.
+    /// Turning back the other way undoes it. Whiteboards don't turn.
+    func rotatePages(ids: [String], quarters: Int) throws -> [InkPageInfo]
     func openPage(id: String) throws -> PageBackend
     /// The saved SVG preview of a page.
     func pageSVG(pageID: String) throws -> String

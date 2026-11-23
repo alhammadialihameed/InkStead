@@ -252,18 +252,21 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// catches up with what was written on it.
     var flowSnapshot: (id: String, image: UIImage, size: CGSize)?
     /// Every page's size; the width of the widest.
-    var contentSize: CGSize { flow?.size ?? pageSize }
+    var contentSize: CGSize { flow?.size ?? pageTurn.shownSize }
     /// Side by side: where a swipe that lifted comes to rest (content offset x).
     var flowRestX: CGFloat?
     /// Side by side: the page a swipe started on (the one the view was on).
     var flowSwipeFrom: Int?
     /// The largest page: the widest width and the tallest height.
     var largestPage: CGSize {
-        guard let slots = flow?.slots, !slots.isEmpty else { return pageSize }
+        guard let slots = flow?.slots, !slots.isEmpty else { return pageTurn.shownSize }
         return CGSize(width: slots.map(\.width).max() ?? 0, height: slots.map(\.height).max() ?? 0)
     }
 
     private(set) var pageSize = Units.a4
+    /// How the live page is shown (PAG-28). The page view keeps `pageSize` and turns about its
+    /// center, so its touches reach it in page coordinates.
+    private(set) var pageTurn = InkPageTurn(rotation: 0, size: Units.a4)
     private var didFitInitially = false
     /// The fitting zoom at the last layout (page width; side by side the
     /// whole page). A page shown fitting keeps fitting when the view's size
@@ -408,8 +411,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let picture = !isActivatingFlowPage || samePage || isWhiteboard ? nil : flowSlotViews[page.id]?.image?.cgImage
         keepFlowSnapshot(leavingFor: page)
         pageSize = size
+        pageTurn = InkPageTurn(rotation: isWhiteboard ? 0 : page.rotation, size: size)
         livePageID = page.id
-        layOutFlow(around: page, size: size)
+        layOutFlow(around: page, size: pageTurn.shownSize)
         let sizeChanged = largestPage.width != oldWidth || wasWhiteboard != isWhiteboard
             || (isWhiteboard && contentSize != oldContent)
         backgroundColor = appearance.surface

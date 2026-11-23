@@ -73,6 +73,8 @@ import org.inkstead.app.ink.EditorState
 
 /** What the overview's selection bar does with the chosen pages (ids in page order). */
 class OverviewActions(
+    /** Rotate left (-1) and Rotate right (1), PAG-28. */
+    val onRotate: (List<String>, Int) -> Unit = { _, _ -> },
     val onDuplicate: (List<String>) -> Unit,
     val onPaper: (List<Int>) -> Unit,
     val onBookmark: (List<String>, Boolean) -> Unit,
@@ -239,6 +241,7 @@ internal fun PageOverview(
                         enabled = chosen.isNotEmpty(),
                         allMarked = chosen.isNotEmpty() && chosen.all { id -> state.pages.firstOrNull { it.id == id }?.bookmarked == true },
                         overview = overview,
+                        onRotate = { quarters -> overview.onRotate(chosen, quarters) },
                         onDuplicate = {
                             overview.onDuplicate(chosen)
                             selected = emptySet()
@@ -363,6 +366,7 @@ private fun SelectionBar(
     enabled: Boolean,
     allMarked: Boolean,
     overview: OverviewActions,
+    onRotate: (Int) -> Unit,
     onDuplicate: () -> Unit,
     onPaper: () -> Unit,
     onBookmark: (Boolean) -> Unit,
@@ -380,6 +384,9 @@ private fun SelectionBar(
         modifier = Modifier.testTag("overviewBar"),
     ) {
         Row(Modifier.padding(horizontal = Spacing.s2)) {
+            // PAG-28 (`Pages: rotate`): Rotate left and Rotate right come first.
+            BarAction(R.drawable.ic_rotate, R.string.m12_rotate_left, "overviewRotateLeft", enabled) { onRotate(-1) }
+            BarAction(R.drawable.ic_rotate_right, R.string.m12_rotate_right, "overviewRotateRight", enabled) { onRotate(1) }
             BarAction(R.drawable.ic_duplicate, R.string.ov_duplicate, "overviewDuplicate", enabled, onClick = onDuplicate)
             BarAction(R.drawable.ic_paper, R.string.paper, "overviewPaper", enabled, onClick = onPaper)
             BarAction(

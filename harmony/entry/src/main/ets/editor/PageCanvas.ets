@@ -53,6 +53,7 @@ import { CanvasPrefs } from '../canvas/CanvasPrefs';
 import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
+import { PageTurn, TurnPoint } from '../canvas/PageTurn';
 import { IconPaths } from '../design/IconPaths';
 import {
   easternDigits,
@@ -298,6 +299,11 @@ export struct PageCanvas {
   private oy: number = 0;
   private pageW: number = 595.28;
   private pageH: number = 841.89;
+  /** How the page is shown (PAG-28): drawn through its turn, touches mapped back through it. */
+  private turn: PageTurn = new PageTurn(0, 595.28, 841.89);
+  /** The page as shown: width and height swap at 90 and 270. Layout and zoom use these. */
+  private shownW: number = 595.28;
+  private shownH: number = 841.89;
   private template: string = 'blank';
   private shownPageId: string = '';
   private art: TemplateArt | undefined = undefined;
@@ -400,7 +406,8 @@ export struct PageCanvas {
         this.redrawAll();
       };
       this.handle.toView = (x: number, y: number) => {
-        return [x * this.viewScale + this.ox, y * this.viewScale + this.oy];
+        const v = this.toScreen(x, y);
+        return [v.x, v.y];
       };
       this.handle.fitContent = () => {
         this.fitContent();
@@ -996,6 +1003,9 @@ export struct PageCanvas {
     this.template = page.template;
     this.pageW = page.width > 0 ? page.width : 595.28;
     this.pageH = page.height > 0 ? page.height : 841.89;
+    this.turn = new PageTurn(page.kind === 'whiteboard' ? 0 : (page.rotation ?? 0), this.pageW, this.pageH);
+    this.shownW = this.turn.width();
+    this.shownH = this.turn.height();
     const input = this.input;
     if (input !== undefined) {
       input.pageW = this.pageW;
@@ -1136,17 +1146,17 @@ export struct PageCanvas {
     const fit = this.fitScale;
     this.viewScale = fit * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
     if (reset) {
-      this.ox = (this.viewW - this.pageW * this.viewScale) / 2;
+      this.ox = (this.viewW - this.shownW * this.viewScale) / 2;
       // A page opens from its top; in the horizontal flow it rests centred, the whole page in view.
-      this.oy = this.horizontal ? (this.viewH - this.pageH * this.viewScale) / 2 : PAGE_MARGIN_VP;
+      this.oy = this.horizontal ? (this.viewH - this.shownH * this.viewScale) / 2 : PAGE_MARGIN_VP;
     }
     this.clampView();
   }
 
   /** Page width, and the zoom pages open at: page width, or the whole page in the horizontal flow. */
   private updateFitScales(): void {
-    const width = Math.max(0.05, (this.viewW - 2 * PAGE_MARGIN_VP) / this.pageW);
-    const whole = Math.max(0.05, Math.min(width, (this.viewH - 2 * PAGE_MARGIN_VP) / this.pageH));
+    const width = Math.max(0.05, (this.viewW - 2 * PAGE_MARGIN_VP) / this.shownW);
+    const whole = Math.max(0.05, Math.min(width, (this.viewH - 2 * PAGE_MARGIN_VP) / this.shownH));
     this.pageWidthScale = width;
     this.fitScale = this.horizontal ? whole : width;
   }
@@ -1198,7 +1208,7 @@ export struct PageCanvas {
       this.oy += live.y * k;
       return;
     }
-    this.clampBox(this.pageW * this.viewScale, this.pageH * this.viewScale, PAGE_MARGIN_VP);
+    this.clampBox(this.shownW * this.viewScale, this.shownH * this.viewScale, PAGE_MARGIN_VP);
   }
 
   /** Clamps ox, oy for content w by h vp at ox, oy, with padX vp of room left and right. */
@@ -1277,19 +1287,45 @@ export struct PageCanvas {
     event.setResult(DragResult.DRAG_SUCCESSFUL);
   }
 
+  /** A view point on the page, back through the page's turn (PAG-28). */
   private toPage(x: number, y: number): ScreenPoint {
-    return { x: (x - this.ox) / this.viewScale, y: (y - this.oy) / this.viewScale };
+    const shown: ScreenPoint = { x: (x - this.ox) / this.viewScale, y: (y - this.oy) / this.viewScale };
+    if (!this.turn.isTurned()) {
+      return shown;
+    }
+    const p = this.turn.pagePoint(shown.x, shown.y);
+    return { x: p.x, y: p.y };
+  }
+
+  /** The view transform of the page: zoom and scroll, then the page's turn. */
+  private setPageTransform(ctx: CanvasRenderingContext2D): void {
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    if (this.turn.isTurned()) {
+      const m = this.turn.toView();
+      ctx.transform(m.a, m.b, m.c, m.d, m.tx, m.ty);
+    }
   }
 
   private viewRectOf(r: Rect): Rect {
-    return { x: r.x * this.viewScale + this.ox, y: r.y * this.viewScale + this.oy, width: r.width * this.viewScale,
-      height: r.height * this.viewScale };
+    const corners = [[r.x, r.y], [r.x + r.width, r.y], [r.x, r.y + r.height], [r.x + r.width, r.y + r.height]]
+      .map((c: number[]) => this.turn.viewPoint(c[0], c[1]));
+    const xs = corners.map((c: TurnPoint) => c.x);
+    const ys = corners.map((c: TurnPoint) => c.y);
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    return { x: x0 * this.viewScale + this.ox, y: y0 * this.viewScale + this.oy,
+      width: (Math.max(...xs) - x0) * this.viewScale, height: (Math.max(...ys) - y0) * this.viewScale };
   }
 
   /** The visible part of the page, in pt. */
   private visibleRect(): Rect {
-    const a = this.toPage(0, 0);
-    return { x: a.x, y: a.y, width: this.viewW / this.viewScale, height: this.viewH / this.viewScale };
+    const corners = [this.toPage(0, 0), this.toPage(this.viewW, 0), this.toPage(0, this.viewH),
+      this.toPage(this.viewW, this.viewH)];
+    const xs = corners.map((c: ScreenPoint) => c.x);
+    const ys = corners.map((c: ScreenPoint) => c.y);
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    return { x: x0, y: y0, width: Math.max(...xs) - x0, height: Math.max(...ys) - y0 };
   }
 
   // Drawing
@@ -1338,7 +1374,7 @@ export struct PageCanvas {
     if (colors.size === 0) {
       return;
     }
-    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    this.setPageTransform(ctx);
     for (const s of c.strokes) {
       const argb = colors.get(s.id);
       if (argb === undefined || s.outline.length < 6) {
@@ -1363,7 +1399,7 @@ export struct PageCanvas {
     this.applyFollow();
     this.drawAuthors(ctx);
     if (this.replayDot.length === 2) {
-      ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+      this.setPageTransform(ctx);
       const k = 1 / this.viewScale;
       ctx.fillStyle = this.c().accent;
       ctx.beginPath();
@@ -1378,7 +1414,7 @@ export struct PageCanvas {
     if (peers.length === 0) {
       return;
     }
-    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    this.setPageTransform(ctx);
     const k = 1 / this.viewScale;
     for (const p of peers) {
       const stroke = p.stroke;
@@ -1529,7 +1565,7 @@ export struct PageCanvas {
       ctx.fillStyle = paint.page;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
     }
-    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    this.setPageTransform(ctx);
     if (!board) {
       // Paper with a hairline edge.
       ctx.fillStyle = paint.page;
@@ -1636,7 +1672,7 @@ export struct PageCanvas {
     const ctx = this.wet;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.viewW, this.viewH);
-    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    this.setPageTransform(ctx);
     const input = this.input;
     if (input === undefined) {
       return;
@@ -2025,8 +2061,9 @@ export struct PageCanvas {
     let r = -Number.MAX_VALUE;
     let b = -Number.MAX_VALUE;
     for (let i = 0; i + 1 < corners.length; i += 2) {
-      const x = corners[i] * this.viewScale + this.ox;
-      const y = corners[i + 1] * this.viewScale + this.oy;
+      const v = this.toScreen(corners[i], corners[i + 1]);
+      const x = v.x;
+      const y = v.y;
       l = Math.min(l, x);
       r = Math.max(r, x);
       t = Math.min(t, y);
@@ -2424,8 +2461,10 @@ export struct PageCanvas {
     }
   }
 
+  /** A page point on the view, through the page's turn (PAG-28). */
   private toScreen(x: number, y: number): ScreenPoint {
-    return { x: x * this.viewScale + this.ox, y: y * this.viewScale + this.oy };
+    const p = this.turn.viewPoint(x, y);
+    return { x: p.x * this.viewScale + this.ox, y: p.y * this.viewScale + this.oy };
   }
 
   // M10: finger modifiers (PEN-31), fill within lines (PEN-32) and live math (AUD-21)
@@ -2991,7 +3030,9 @@ export struct PageCanvas {
     c.pages.forEach((p: PageSummary, i: number) => {
       if (p.kind !== 'whiteboard') {
         index.push(i);
-        sizes.push(pageSize(p.width > 0 ? p.width : 595.28, p.height > 0 ? p.height : 841.89));
+        // A turned page takes its turned outline in the flow (PAG-28).
+        const shown = new PageTurn(p.rotation ?? 0, p.width > 0 ? p.width : 595.28, p.height > 0 ? p.height : 841.89);
+        sizes.push(pageSize(shown.width(), shown.height()));
       }
     });
     const key = `${this.horizontal}|${c.direction}|${index.join(',')}|` +

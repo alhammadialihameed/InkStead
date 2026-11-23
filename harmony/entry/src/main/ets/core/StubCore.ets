@@ -132,6 +132,7 @@ import {
 import { jArr, jBool, Json, jNum, jNums, jObj, jStr, parseJson, tableOf } from '../canvas/CanvasObjects';
 import { keyBetween } from '../canvas/OrderKey';
 import { rotationAbout } from '../canvas/SelectionMath';
+import { turnedRotation } from '../canvas/PageTurn';
 import { shapeOutline } from '../canvas/ShapeCatalog';
 import { fitClosed, outlinePoints } from '../canvas/StubShapes';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
@@ -527,6 +528,8 @@ class StubPageData {
   kind: string = 'paper';
   locked: boolean = false;
   plannerDate: string | undefined = undefined;
+  /** PAG-28: 0, 90, 180 or 270. */
+  rotation: number = 0;
   width: number = A4_WIDTH;
   height: number = A4_HEIGHT;
   /** Paper options (flow 2): size name, orientation and color ('' for white). */
@@ -2410,6 +2413,7 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     copy.sizeName = source.sizeName;
     copy.orientation = source.orientation;
     copy.paperColor = source.paperColor;
+    copy.rotation = source.rotation;
     copy.width = source.width;
     copy.height = source.height;
     copy.strokes = source.strokes.map((s: StubStroke) => s.derive(newId('s'), s.points.slice(), s.style));
@@ -2494,6 +2498,20 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     this.list[this.indexOf(pageId)].bookmarked = bookmarked;
   }
 
+  rotatePages(pageIds: string[], quarters: number): PageSummary[] {
+    const out: PageSummary[] = [];
+    for (const id of pageIds) {
+      const page = this.list[this.indexOf(id)];
+      if (page.kind === 'whiteboard') {
+        continue;
+      }
+      page.rotation = turnedRotation(page.rotation, quarters);
+      page.modifiedMs = Date.now();
+      out.push(this.summaryOf(page));
+    }
+    return out;
+  }
+
   openPage(pageId: string): InkPage {
     return this.stubPage(pageId);
   }
@@ -2555,7 +2573,8 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
       modifiedMs: page.modifiedMs,
       kind: page.kind,
       locked: page.locked,
-      plannerDate: page.plannerDate ?? null
+      plannerDate: page.plannerDate ?? null,
+      rotation: board ? 0 : page.rotation
     };
   }
 

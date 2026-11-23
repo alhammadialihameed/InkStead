@@ -2931,6 +2931,7 @@ export struct NotebookEditor {
       onClose: () => {
         this.overviewShown = false;
       },
+      onRotate: (ids: string[], quarters: number) => this.rotatePages(ids, quarters),
       onDuplicate: (ids: string[]) => this.controller?.duplicatePages(ids),
       onPaper: (ids: string[]) => {
         this.overviewShown = false;
@@ -4801,6 +4802,21 @@ export struct NotebookEditor {
     } catch (e) {
       return fallback;
     }
+  }
+
+  /**
+   * Rotate left and Rotate right (PAG-28). HDS toasts carry no button: the toast says what turned, and
+   * turning the other way undoes it.
+   */
+  private rotatePages(ids: string[], quarters: number): void {
+    const turned = this.controller?.rotatePages(ids, quarters) ?? [];
+    if (turned.length === 0) {
+      return;
+    }
+    const rm = getContext(this).resourceManager;
+    const index = (this.controller?.pages ?? []).findIndex((p: PageSummary) => p.id === turned[0]);
+    this.toast(turned.length === 1 ? rm.getStringSync($r('app.string.m12_page_turned').id, index + 1) :
+      rm.getStringSync($r('app.string.m12_pages_turned').id, turned.length));
   }
 
   private toast(message: ResourceStr): void {

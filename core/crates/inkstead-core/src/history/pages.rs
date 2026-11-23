@@ -190,6 +190,7 @@ impl Notebook {
         );
         editor.set_layers(self.layer_states(id));
         editor.set_paper_color(crate::paper::color_of(&entry));
+        editor.set_rotation(crate::turn::rotation_of(&entry));
         Ok(editor.svg())
     }
 

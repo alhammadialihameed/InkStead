@@ -3,17 +3,49 @@
 package org.inkstead.app.ink
 
 /**
- * Maps page points to view pixels: `screen = page * scale + offset`. Immutable; every gesture
- * returns a new value.
+ * Maps page points to view pixels: `screen = shown * scale + offset`, where `shown` is the page as
+ * shown: the page itself, or the page turned by [turn] (PAG-28, a turned page keeps its own
+ * coordinates). Immutable; every gesture returns a new value.
  */
-data class ViewTransform(val scale: Float, val offsetX: Float, val offsetY: Float) {
+data class ViewTransform(val scale: Float, val offsetX: Float, val offsetY: Float, val turn: PageTurn? = null) {
 
+    private val turned: Boolean get() = turn?.isTurned == true
+
+    /** Only for an unturned page: the screen x of page x. Turned pages use [toScreen]. */
     fun toScreenX(x: Float) = x * scale + offsetX
     fun toScreenY(y: Float) = y * scale + offsetY
+    /** Only for an unturned page: the page x of screen x. Turned pages use [toPage]. */
     fun toPageX(sx: Float) = (sx - offsetX) / scale
     fun toPageY(sy: Float) = (sy - offsetY) / scale
 
-    val pageToScreen: Affine get() = Affine(a = scale, d = scale, tx = offsetX, ty = offsetY)
+    /** A page point on screen, through the page's turn. */
+    fun toScreen(x: Float, y: Float): Pair<Float, Float> {
+        val t = turn
+        if (t == null || !t.isTurned) return toScreenX(x) to toScreenY(y)
+        val (vx, vy) = t.viewPoint(x, y)
+        return toScreenX(vx) to toScreenY(vy)
+    }
+
+    /** A screen point on the page, back through the page's turn: where a touch lands. */
+    fun toPage(sx: Float, sy: Float): Pair<Float, Float> {
+        val t = turn
+        if (t == null || !t.isTurned) return toPageX(sx) to toPageY(sy)
+        return t.pagePoint(toPageX(sx), toPageY(sy))
+    }
+
+    /** The page rectangle that covers a screen rectangle. */
+    fun toPageRect(sx: Float, sy: Float, sw: Float, sh: Float): InkRect {
+        val shown = InkRect(toPageX(sx), toPageY(sy), sw / scale, sh / scale)
+        return if (turned) turn!!.toPage.mapRect(shown) else shown
+    }
+
+    /** The screen rectangle that covers a page rectangle. */
+    fun toScreenRect(r: InkRect): InkRect = pageToScreen.mapRect(r)
+
+    val pageToScreen: Affine get() {
+        val view = Affine(a = scale, d = scale, tx = offsetX, ty = offsetY)
+        return if (turned) view.after(turn!!.toView) else view
+    }
 
     fun pan(dx: Float, dy: Float) = copy(offsetX = offsetX + dx, offsetY = offsetY + dy)
 
@@ -21,7 +53,7 @@ data class ViewTransform(val scale: Float, val offsetX: Float, val offsetY: Floa
     fun zoom(factor: Float, fx: Float, fy: Float, minScale: Float, maxScale: Float): ViewTransform {
         val newScale = (scale * factor).coerceIn(minScale, maxScale)
         val f = newScale / scale
-        return ViewTransform(newScale, fx - (fx - offsetX) * f, fy - (fy - offsetY) * f)
+        return copy(scale = newScale, offsetX = fx - (fx - offsetX) * f, offsetY = fy - (fy - offsetY) * f)
     }
 
     /**
@@ -34,7 +66,7 @@ data class ViewTransform(val scale: Float, val offsetX: Float, val offsetY: Floa
         val h = pageH * scale
         val x = if (w + 2 * side <= viewW) (viewW - w) / 2 else offsetX.coerceIn(viewW - w - side, side)
         val y = offsetY.coerceIn(minOf(top, viewH - h - bottom), top)
-        return ViewTransform(scale, x, y)
+        return copy(offsetX = x, offsetY = y)
     }
 
     companion object {

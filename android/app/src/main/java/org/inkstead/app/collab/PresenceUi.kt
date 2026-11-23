@@ -224,10 +224,10 @@ fun NotebookPeersOverlay(peers: List<Peer>, transform: ViewTransform?, modifier:
                 val xy = CollabText.strokeXY(stroke.points)
                 if (xy.size >= 4) {
                     val path = Path()
-                    path.moveTo(transform.toScreenX(xy[0]), transform.toScreenY(xy[1]))
+                    transform.toScreen(xy[0], xy[1]).let { (x, y) -> path.moveTo(x, y) }
                     var i = 2
                     while (i + 1 < xy.size) {
-                        path.lineTo(transform.toScreenX(xy[i]), transform.toScreenY(xy[i + 1]))
+                        transform.toScreen(xy[i], xy[i + 1]).let { (x, y) -> path.lineTo(x, y) }
                         i += 2
                     }
                     drawPath(
@@ -238,7 +238,7 @@ fun NotebookPeersOverlay(peers: List<Peer>, transform: ViewTransform?, modifier:
                 }
             }
             peer.pointer?.let { p ->
-                val at = Offset(transform.toScreenX(p.x), transform.toScreenY(p.y))
+                val at = transform.toScreen(p.x, p.y).let { (x, y) -> Offset(x, y) }
                 drawCircle(Color.White, radius = 6.dp.toPx(), center = at)
                 drawCircle(color, radius = 4.5.dp.toPx(), center = at)
                 nameLabel(measurer, peer.name, color, Offset(at.x + 8.dp.toPx(), at.y - 4.dp.toPx()))
@@ -450,10 +450,10 @@ fun NotebookAuthorsOverlay(strokes: List<StrokeView>, colors: Map<String, Int>, 
             val o = stroke.outline
             if (o.size < 6) continue
             val path = Path()
-            path.moveTo(transform.toScreenX(o[0]), transform.toScreenY(o[1]))
+            transform.toScreen(o[0], o[1]).let { (x, y) -> path.moveTo(x, y) }
             var i = 2
             while (i + 1 < o.size) {
-                path.lineTo(transform.toScreenX(o[i]), transform.toScreenY(o[i + 1]))
+                transform.toScreen(o[i], o[i + 1]).let { (x, y) -> path.lineTo(x, y) }
                 i += 2
             }
             path.close()

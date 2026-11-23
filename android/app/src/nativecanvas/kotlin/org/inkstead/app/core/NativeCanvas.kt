@@ -433,6 +433,7 @@ private fun FfiPageSummary.toCanvas() = PageSummary(
     kind = kind,
     locked = locked,
     plannerDate = plannerDate,
+    rotation = rotation.toInt(),
 )
 
 private fun FfiObjectKind.toApp(): ObjectKind = when (this) {

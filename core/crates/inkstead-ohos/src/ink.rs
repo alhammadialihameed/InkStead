@@ -264,6 +264,43 @@ pub struct PageSummary {
     pub kind: String,
     pub locked: bool,
     pub planner_date: Option<String>,
+    /// How the page is shown, clockwise: 0, 90, 180 or 270 (M12, PAG-28).
+    pub rotation: u32,
+}
+
+/// How a turned page is shown (PAG-28): the outline as shown, and the
+/// transforms from the page to the view and back.
+#[napi(object)]
+pub struct PageTurn {
+    pub rotation: u32,
+    pub width: f64,
+    pub height: f64,
+    pub to_view: Affine,
+    pub to_page: Affine,
+}
+
+fn affine_of(m: &[f64; 6]) -> Affine {
+    Affine {
+        a: m[0],
+        b: m[1],
+        c: m[2],
+        d: m[3],
+        tx: m[4],
+        ty: m[5],
+    }
+}
+
+/// How a page of `width` × `height` pt is shown at `rotation` (PAG-28).
+#[napi]
+pub fn page_turn(rotation: u32, width: f64, height: f64) -> PageTurn {
+    let t = core::turn::PageTurn::new(rotation, width, height);
+    PageTurn {
+        rotation: t.rotation,
+        width: t.width,
+        height: t.height,
+        to_view: affine_of(&t.to_view),
+        to_page: affine_of(&t.to_page),
+    }
 }
 
 /// A page in the notebook's Deleted pages (PAG-08).
@@ -299,6 +336,7 @@ impl From<core::PageSummary> for PageSummary {
             kind: p.kind,
             locked: p.locked,
             planner_date: p.planner_date,
+            rotation: p.rotation,
         }
     }
 }
@@ -447,6 +485,22 @@ impl InkNotebook {
         lock(&self.inner)
             .set_bookmark(&id, bookmarked)
             .map_err(to_js_error)
+    }
+
+    /// Turns pages `quarters` quarter turns clockwise, or counterclockwise
+    /// when negative (PAG-28); returns the turned pages.
+    #[napi]
+    pub fn rotate_pages(&self, page_ids: Vec<String>, quarters: i32) -> Result<Vec<PageSummary>> {
+        let ids = page_ids
+            .iter()
+            .map(|p| self::page_id(p))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(lock(&self.inner)
+            .rotate_pages(&ids, quarters)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 
     #[napi]

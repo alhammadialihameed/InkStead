@@ -101,9 +101,9 @@ class CanvasScreenState(val canvas: CanvasController) {
 
     /** The middle of what is on screen, in page coordinates: where inserted things go. */
     fun viewCentre(): Pair<Float, Float> =
-        if (viewW <= 0f) 200f to 200f else transform.toPageX(viewW / 2) to transform.toPageY(viewH / 2)
+        if (viewW <= 0f) 200f to 200f else transform.toPage(viewW / 2, viewH / 2)
 
-    fun visibleRect(): InkRect = InkRect(transform.toPageX(0f), transform.toPageY(0f), viewW / transform.scale, viewH / transform.scale)
+    fun visibleRect(): InkRect = transform.toPageRect(0f, 0f, viewW, viewH)
 
     /** Where the long press menu opened (#194), page coordinates; null while it is closed. */
     var longPressAt by mutableStateOf<Pair<Float, Float>?>(null)
@@ -240,8 +240,7 @@ fun LongPressMenu(screen: CanvasScreenState, pickers: CanvasPickers) {
     val at = screen.longPressAt ?: return
     val canvas = screen.canvas
     val context = LocalContext.current
-    val sx = screen.transform.toScreenX(at.first)
-    val sy = screen.transform.toScreenY(at.second)
+    val (sx, sy) = screen.transform.toScreen(at.first, at.second)
     val close = { screen.longPressAt = null }
     // In the canvas's own box, from its top left also in right-to-left.
     Box(
