@@ -93,6 +93,14 @@ Animation Hitches template while drawing with the pencil.
 tools/perf/android-baseline.sh [serial]
 ```
 
+The window's frames (`dumpsys gfxinfo`, `PerfFrames`) do not include the page: on Android the page is drawn
+in a SurfaceView (`MultiBufferedLayer`, the front-buffered renderer's dry layer). Count the page's own frames
+with SurfaceFlinger: find the layer with `adb shell dumpsys SurfaceFlinger --list | grep MultiBufferedLayer`,
+clear it with `--latency-clear "MultiBufferedLayer#N"` before a gesture and read the present times with
+`--latency "MultiBufferedLayer#N"` after it. Two traps on the emulator: on a fresh library Draw with finger is
+on, so finger swipes write instead of scrolling (turn it off in the editor bar first), and argent's
+`gesture-pinch` does not zoom; a two-finger `gesture-custom` does.
+
 **HarmonyOS** (a device; there is no emulator for phone or tablet outside China):
 
 ```sh
