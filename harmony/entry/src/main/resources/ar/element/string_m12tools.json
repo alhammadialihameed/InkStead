@@ -67,6 +67,26 @@
     {
       "name": "shape_percent_sign",
       "value": "٪"
+    },
+    {
+      "name": "tool_watercolor",
+      "value": "ألوان مائية"
+    },
+    {
+      "name": "watercolor_wetness",
+      "value": "الرطوبة"
+    },
+    {
+      "name": "watercolor_dry",
+      "value": "جاف"
+    },
+    {
+      "name": "watercolor_medium",
+      "value": "متوسط"
+    },
+    {
+      "name": "watercolor_wet",
+      "value": "رطب"
     }
   ]
 }

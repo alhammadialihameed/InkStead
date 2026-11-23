@@ -11,13 +11,17 @@ import { MM_PT, TAPE_COLORS, TAPE_DEFAULT_WIDTH_MM } from './ToolsMath';
 /** Tools beyond the M1 pens, eraser and lasso. */
 export const CANVAS_TOOLS: string[] = ['shape', 'connector', 'text', 'tape', 'laser', 'measure', 'space'];
 /** All pens, M1 and M4. */
-export const ALL_PENS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'softpaint', 'brush'];
+export const ALL_PENS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'softpaint', 'brush',
+  'watercolor'];
 
 export class ToolSettings {
   // Pens (PEN-28)
   nibAngle: number = 30;
   ratio: number = 6;
   lineStyle: LineStyle = 'solid';
+  /** Watercolor (PEN-34): wetness, 0 Dry, 0.5 Medium, 1 Wet; and the paper texture. Kept on this device. */
+  watercolorWetness: number = 0.5;
+  watercolorTexture: boolean = true;
 
   // Shapes (PEN-18, PEN-19, PAG-21)
   /** A panel shape, or 'auto' for "Always shapes" (every stroke is recognized). */

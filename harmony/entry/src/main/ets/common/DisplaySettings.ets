@@ -26,7 +26,8 @@ export const EYE_COMFORT_KEY: string = 'eyeComfort';
 
 /** Every tool of the HarmonyOS tray. "more" opens the tools panel, so it always stays. */
 export const TOOLBAR_OFFER: ToolbarOffer = {
-  available: ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'softpaint', 'brush', 'tape', 'eraser',
+  available: ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'softpaint', 'brush', 'watercolor', 'tape',
+    'eraser',
     'lasso', 'laser', 'connector', 'measure', 'space', 'more'],
   defaults: ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'eraser', 'lasso', 'more'],
   required: ['more']

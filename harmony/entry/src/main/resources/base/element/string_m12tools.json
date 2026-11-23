@@ -67,6 +67,26 @@
     {
       "name": "shape_percent_sign",
       "value": "%"
+    },
+    {
+      "name": "tool_watercolor",
+      "value": "Watercolor"
+    },
+    {
+      "name": "watercolor_wetness",
+      "value": "Wetness"
+    },
+    {
+      "name": "watercolor_dry",
+      "value": "Dry"
+    },
+    {
+      "name": "watercolor_medium",
+      "value": "Medium"
+    },
+    {
+      "name": "watercolor_wet",
+      "value": "Wet"
     }
   ]
 }

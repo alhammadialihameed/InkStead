@@ -228,6 +228,7 @@ export struct NotebookEditor {
   @State artPen: string = 'calligraphy';
   @State rulerOn: boolean = false;
   @State nibAngle: number = 30;
+  @State watercolorWetness: number = 0.5;
   @State nibRatio: number = 6;
   @State lineStyle: string = 'solid';
   @State eraseFilter: EraseFilter = { ink: false, highlights: false, shapes: false, tape: false };
@@ -428,6 +429,7 @@ export struct NotebookEditor {
     CanvasPrefs.load(context);
     CanvasPrefs.applyTo(this.settings);
     this.scribble = this.settings.scribble;
+    this.watercolorWetness = this.settings.watercolorWetness;
     AudioPrefs.load(context);
     this.leadInS = AudioPrefs.leadInS();
     const c = new EditorController(this.library, context.cacheDir);
@@ -3293,6 +3295,13 @@ export struct NotebookEditor {
         canFill: this.canvasTools && hasNativeInkTools(),
         fillMode: this.fillMode,
         fillGapMm: this.fillGapMm,
+        wetness: this.watercolorWetness,
+        onWetness: (w: number) => {
+          // Kept on this device: the pen box's saved pens carry tool, color and width only (PEN-34).
+          this.watercolorWetness = w;
+          this.settings.watercolorWetness = w;
+          CanvasPrefs.set('watercolorWetness', w);
+        },
         onFillMode: (fill: boolean) => {
           this.fillMode = fill;
         },

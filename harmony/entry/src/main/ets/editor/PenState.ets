@@ -12,10 +12,10 @@ import { coreColor } from './InkGeometry';
 export const TRAY_TOOLS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'art', 'eraser', 'lasso'];
 /** Every pen, M1 and M4 (PEN-28). Colors and widths are kept per pen in this order. */
 export const PEN_TOOLS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'softpaint',
-  'brush'];
+  'brush', 'watercolor'];
 /** The pens of the pen box's type row: the classic ones and the art pens. */
 export const CLASSIC_PENS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter'];
-export const ART_PENS: string[] = ['calligraphy', 'softpaint', 'brush'];
+export const ART_PENS: string[] = ['calligraphy', 'softpaint', 'brush', 'watercolor'];
 /** Tools that are not pens, shown in the tools popover (PEN-19 to PEN-25, PAG-21). */
 export const MORE_TOOLS: string[] = ['tape', 'laser', 'connector', 'measure', 'space'];
 
@@ -23,6 +23,8 @@ export const MORE_TOOLS: string[] = ['tape', 'laser', 'connector', 'measure', 's
 export const WIDTHS_PT: number[] = [1.4, 2.2, 3.4, 5, 7];
 export const WIDTH_LABELS_MM: string[] = ['0.3', '0.5', '0.7', '1.0', '1.4'];
 export const HIGHLIGHTER_FACTOR = 4;
+/** The watercolor brush is broad (PEN-34): eight times the steps, 4 to 20 mm, 14 mm by default. */
+export const WATERCOLOR_FACTOR = 8;
 
 /** Quick colors in the tray, and the full row in the pen box (flow 2 prototype). */
 export const TRAY_COLORS: string[] = [Ink.inkBlack, Ink.inkBlue, Ink.inkRed];
@@ -37,9 +39,9 @@ export const ERASER_RADII: number[] = [4, 8, 16];
 /** Starting color and width per pen, as in the prototype. Index follows PEN_TOOLS. */
 export const DEFAULT_PEN_COLORS: string[] = [
   coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkGray), coreColor(Ink.hlYellow),
-  coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkRed)
+  coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkRed), coreColor(Ink.inkBlue)
 ];
-export const DEFAULT_PEN_WIDTHS: number[] = [2.2, 3.4, 2.6, 16, 3.4, 7, 5];
+export const DEFAULT_PEN_WIDTHS: number[] = [2.2, 3.4, 2.6, 16, 3.4, 7, 5, 5 * WATERCOLOR_FACTOR];
 
 export function isPenTool(tool: string): boolean {
   return PEN_TOOLS.indexOf(tool) >= 0;
@@ -71,6 +73,8 @@ export function toolIcon(tool: string): string {
       return CanvasIcons.softpaint;
     case 'brush':
       return CanvasIcons.brush;
+    case 'watercolor':
+      return CanvasIcons.watercolor;
     case 'ruler':
       return CanvasIcons.ruler;
     case 'tools':
@@ -112,6 +116,8 @@ export function toolLabel(tool: string): Resource {
       return $r('app.string.tool_softpaint');
     case 'brush':
       return $r('app.string.tool_brush');
+    case 'watercolor':
+      return $r('app.string.tool_watercolor');
     case 'ruler':
       return $r('app.string.tool_ruler');
     case 'tools':
@@ -135,9 +141,17 @@ export function toolLabel(tool: string): Resource {
   }
 }
 
+/** How much broader than the pen box's steps a pen's widths are: the highlighter 4, watercolor 8. */
+export function widthFactor(tool: string): number {
+  if (tool === 'highlighter') {
+    return HIGHLIGHTER_FACTOR;
+  }
+  return tool === 'watercolor' ? WATERCOLOR_FACTOR : 1;
+}
+
 /** The width step closest to a pen's width, for the pen box. */
 export function widthStep(tool: string, width: number): number {
-  const base = tool === 'highlighter' ? width / HIGHLIGHTER_FACTOR : width;
+  const base = width / widthFactor(tool);
   let best = 0;
   for (let i = 1; i < WIDTHS_PT.length; i++) {
     if (Math.abs(WIDTHS_PT[i] - base) < Math.abs(WIDTHS_PT[best] - base)) {

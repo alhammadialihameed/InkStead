@@ -42,7 +42,8 @@ import {
   Sticker,
   StickerPack,
   StrokeView,
-  TemplateArt
+  TemplateArt,
+  WatercolorPaint
 } from 'libinkstead_ohos.so';
 
 // The M4 part of the core's API (pen and canvas), as the core exports it through napi-ohos:
@@ -99,6 +100,8 @@ export interface CanvasPage {
   fitShapeToPage(fit: ShapeFit): ShapeFit;
   /** PEN-33: a shape stroke takes the shape of a handle drag. One undo step. */
   reshape(id: string, fit: ShapeFit): PageChangeM4;
+  /** PEN-34: how to draw watercolor stroke `id`; null for any other stroke. */
+  watercolorPaint(id: string, darkPage: boolean, eInk: boolean): WatercolorPaint | null;
   measure(ids: string[], scale: number): Measurement | null;
   objects(): CanvasObject[];
   objectsIn(rect: Rect): CanvasObject[];

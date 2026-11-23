@@ -53,6 +53,9 @@ export class CanvasIcons {
   static readonly calligraphy: string = 'M 5 19 L 15 5 L 19 9 Z M 15 5 L 17 3 L 21 7 L 19 9 M 4 21 L 8 21';
   static readonly softpaint: string = 'M 12 3.5 C 15 8 18 11 18 14.5 C 18 17.814 15.314 20.5 12 20.5 C 8.686 20.5 6 ' +
     '17.814 6 14.5 C 6 11 9 8 12 3.5 Z';
+  /** The watercolor brush (PEN-34): a round brush with a drop of paint. */
+  static readonly watercolor: string = 'M 15 4 L 20 9 L 13 16 L 8 11 Z M 8 11 C 6 13 6.5 15.5 8.5 17.5 L 13 16 ' +
+    'M 5 15 C 3.5 17 3.5 19 5 20.5 C 6.5 19 6.5 17 5 15 Z';
   static readonly brush: string = 'M 14 4 L 20 10 L 12 18 L 6 12 Z M 6 12 C 3.5 14 3.5 17 4 20 C 7 20.5 10 20.5 ' +
     '12 18';
 }

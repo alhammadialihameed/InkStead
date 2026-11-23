@@ -17,6 +17,7 @@ import {
   stubShapeHandles
 } from './StubMoreShapes';
 import { stubAdjust, stubFragmentSvg, stubPanelShape, stubRecognize } from './StubShapes';
+import { TILE_CELL_PT, tileLocal, WETNESS_STEPS } from './Watercolor';
 import { alongRuler, rotateRuler, rulerCorners, snapAngleLocal } from './ToolsMath';
 
 // The M4 free functions of the core (shape recognition and the ruler snap), declared in the M4
@@ -247,4 +248,57 @@ export function dragShapeHandle(paramsJson: string, id: string, x: number, y: nu
     }
   }
   return stubDragShapeHandle(paramsJson, id, x, y);
+}
+
+// The watercolor brush (PEN-34): the paper tile and the wetness steps, from the core, or the app's
+// port of them (Watercolor.ets) without it.
+
+let tileCache: number[] | undefined = undefined;
+
+/** The paper tile, 64 × 64 values 0 to 255, row by row; asked for once. */
+export function watercolorTile(): number[] {
+  const hit = tileCache;
+  if (hit !== undefined) {
+    return hit;
+  }
+  let tile: number[] = [];
+  if (core() && typeof inkstead.watercolorTile === 'function') {
+    try {
+      tile = inkstead.watercolorTile();
+    } catch (e) {
+      tile = [];
+    }
+  }
+  if (tile.length === 0) {
+    tile = tileLocal();
+  }
+  tileCache = tile;
+  return tile;
+}
+
+/** One tile cell on the paper, in pt. */
+export function watercolorTileCellPt(): number {
+  if (core() && typeof inkstead.watercolorTileCellPt === 'function') {
+    try {
+      return inkstead.watercolorTileCellPt();
+    } catch (e) {
+      // fall through
+    }
+  }
+  return TILE_CELL_PT;
+}
+
+/** The pen panel's wetness steps: Dry, Medium, Wet. */
+export function watercolorWetnessSteps(): number[] {
+  if (core() && typeof inkstead.watercolorWetnessSteps === 'function') {
+    try {
+      const steps = inkstead.watercolorWetnessSteps();
+      if (steps.length > 0) {
+        return steps;
+      }
+    } catch (e) {
+      // fall through
+    }
+  }
+  return WETNESS_STEPS;
 }

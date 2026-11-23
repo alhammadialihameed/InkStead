@@ -52,7 +52,17 @@ import {
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
 import { drawOrder, objectRect } from '../canvas/CanvasObjects';
-import { drawItems, drawTemplateArt, GrainImage, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
+import {
+  drawItems,
+  drawTemplateArt,
+  GrainImage,
+  outlinePath,
+  RenderEnv,
+  watercolorDensity,
+  WatercolorImage
+} from '../canvas/CanvasRenderer';
+import { watercolorTile, watercolorTileCellPt } from '../canvas/CanvasBridge';
+import { WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
@@ -84,6 +94,7 @@ import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { isDarkPage, paintOnPaper } from './Paper';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
@@ -351,6 +362,9 @@ export struct PageCanvas {
   private paths: Map<string, Path2D> = new Map();
   /** The pencil's grain images, by stroke id and color (pencil T3). */
   private grains: Map<string, GrainImage> = new Map();
+  /** Watercolor strokes drawn once in their layers (PEN-34), dropped with the stroke or the page. */
+  private watercolors: Map<string, WatercolorImage> = new Map();
+  private watercolorsMade: string = '';
   private images: Map<string, image.PixelMap | null> = new Map();
 
   // Drawing pointer
@@ -1087,6 +1101,7 @@ export struct PageCanvas {
       this.shownPageId = page.id;
       this.paths.clear();
       this.grains.clear();
+      this.watercolors.clear();
       this.cancelPointer();
       input?.clearSelection();
       input?.tape.reset();
@@ -1640,6 +1655,21 @@ export struct PageCanvas {
     env.scale = this.viewScale;
     env.paths = this.paths;
     env.grains = this.grains;
+    // Watercolor (PEN-34): the core's paint per stroke, asked for when its image is made.
+    const dark = isDarkPage(this.paint().page);
+    const eInk = DisplaySettings.eink();
+    env.watercolors = this.watercolors;
+    env.watercolorTile = watercolorTile();
+    env.watercolorCellPt = watercolorTileCellPt();
+    env.watercolorDensity = watercolorDensity(this.viewScale, vp2px(1));
+    env.watercolorSurface = `${dark ? 'dark' : 'light'}${eInk ? '-eink' : ''}`;
+    const made = `${env.watercolorSurface}|${env.watercolorDensity}`;
+    if (made !== this.watercolorsMade) {
+      // Another page color, screen or zoom step: the images are made again as strokes are drawn.
+      this.watercolors.clear();
+      this.watercolorsMade = made;
+    }
+    env.watercolorPaint = (s: StrokeViewM4) => this.controller?.canvas.watercolorPaint(s.id, dark, eInk);
     const c = this.controller;
     if (c !== undefined) {
       env.layers = c.canvas.layers;
@@ -1750,6 +1780,13 @@ export struct PageCanvas {
       }
     });
     staleGrains.forEach((key: string) => this.grains.delete(key));
+    const staleWatercolors: string[] = [];
+    this.watercolors.forEach((_: WatercolorImage, key: string) => {
+      if (!live.has(key.substring(0, key.indexOf('|')))) {
+        staleWatercolors.push(key);
+      }
+    });
+    staleWatercolors.forEach((key: string) => this.watercolors.delete(key));
   }
 
   /** Draws a decoded image, or starts decoding it and draws nothing yet. */
@@ -1926,6 +1963,10 @@ export struct PageCanvas {
   private liveOpacity(tool: string): number {
     if (tool === 'highlighter') {
       return 0.35;
+    }
+    if (tool === 'watercolor') {
+      // While the pen is down a watercolor stroke is its plain see-through body (PEN-34 T6).
+      return WATERCOLOR_WET_OPACITY;
     }
     return tool === 'pencil' ? 0.9 : 1;
   }

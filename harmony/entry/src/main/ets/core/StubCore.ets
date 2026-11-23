@@ -3,6 +3,7 @@
 import {
   Affine,
   AuthorSpan,
+  WatercolorPaint,
   HandwritingHeading,
   PagePaper,
   PaperOfPage,
@@ -135,6 +136,7 @@ import { rotationAbout } from '../canvas/SelectionMath';
 import { turnedRotation } from '../canvas/PageTurn';
 import { shapeOutline } from '../canvas/ShapeCatalog';
 import { fitClosed, outlinePoints } from '../canvas/StubShapes';
+import { paintOf, WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
@@ -257,6 +259,9 @@ export function stubOpacity(tool: string): number {
   if (tool === 'highlighter') {
     return 0.35;
   }
+  if (tool === 'watercolor') {
+    return WATERCOLOR_WET_OPACITY;
+  }
   return tool === 'pencil' ? 0.9 : 1;
 }
 
@@ -368,6 +373,9 @@ class StubStroke {
   group: string | undefined = undefined;
   /** Points before Restyle or straighten, until the notebook closes (PEN-27). */
   original: InkPoint[] | undefined = undefined;
+  /** Watercolor (PEN-34): the brush's wetness and paper texture. */
+  wetness: number = 0.5;
+  texture: boolean = true;
 
   constructor(id: string, style: StrokeStyle, points: InkPoint[]) {
     this.id = id;
@@ -389,6 +397,8 @@ class StubStroke {
     s.mirrorOf = this.mirrorOf;
     s.group = this.group;
     s.original = this.original;
+    s.wetness = this.wetness;
+    s.texture = this.texture;
     return s;
   }
 
@@ -809,6 +819,10 @@ class StubPage implements InkPage, CanvasPage {
     }
     const stroke = this.newStroke(style.tool, this.strokeStyleOf(style), pts);
     stroke.pattern = (style.tool as string) === 'tape' ? style.pattern : undefined;
+    if ((style.tool as string) === 'watercolor') {
+      stroke.wetness = style.wetness ?? 0.5;
+      stroke.texture = style.texture ?? true;
+    }
     if (kind === 'ruled') {
       const n = pts.length - 1;
       stroke.shape = `{"type":"line","points":[[${pts[0].x},${pts[0].y}],[${pts[n].x},${pts[n].y}]]}`;
@@ -848,6 +862,21 @@ class StubPage implements InkPage, CanvasPage {
     const edit = new StubEdit();
     edit.added.push(stroke);
     return this.commitEdit(edit);
+  }
+
+  /** The paint of a watercolor stroke, from the app's port of the core's numbers (PEN-34). */
+  watercolorPaint(id: string, darkPage: boolean, eInk: boolean): WatercolorPaint | null {
+    const s = this.data.strokes.find((x: StubStroke) => x.id === id);
+    if (s === undefined || (s.tool as string) !== 'watercolor') {
+      return null;
+    }
+    return paintOf(s.style.color, s.style.width, s.wetness, s.texture, 1, s.id, s.view().outline, darkPage, eInk);
+  }
+
+  /** The core's reference render needs the core; the stub has none. */
+  watercolorReference(id: string, x: number, y: number, width: number, height: number, scale: number,
+    darkPage: boolean): number[] | null {
+    return null;
   }
 
   /** The stub has no coordinate axes to put a wave on: the shape stays as it is. */

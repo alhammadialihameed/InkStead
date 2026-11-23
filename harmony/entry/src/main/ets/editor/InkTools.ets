@@ -92,6 +92,7 @@ function groupOf(tool: string): string {
     case 'calligraphy':
     case 'softpaint':
     case 'brush':
+    case 'watercolor':
       return 'pen';
     case 'eraser':
     case 'lasso':
