@@ -947,6 +947,32 @@ class StubPage implements InkPage, CanvasPage {
     return this.commitEdit(edit);
   }
 
+  /** The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place. */
+  ungroupSticky(id: string): PageChangeM4 {
+    const o = this.objectById(id);
+    if (o === undefined || o.type !== 'sticky' || o.locked) {
+      return emptyChange();
+    }
+    const edit = new StubEdit();
+    edit.removedObjects.push(o);
+    const text = jStr(o.data, 'md', '');
+    if (text.length > 0) {
+      const box: Json = {};
+      box['id'] = newId('o');
+      box['type'] = 'text';
+      box['layer'] = jStr(o.data, 'layer', this.activeLayer);
+      box['z'] = keyBetween(this.data.topZ(), '');
+      box['x'] = jNum(o.data, 'x', 0) + 8;
+      box['y'] = jNum(o.data, 'y', 0) + 8;
+      box['w'] = jNum(o.data, 'w', 170) - 16;
+      box['h'] = null;
+      box['rot'] = jNum(o.data, 'rot', 0);
+      box['md'] = text;
+      edit.addedObjects.push(new StubObject(box));
+    }
+    return this.commitEdit(edit);
+  }
+
   toggleCheckbox(id: string): PageChangeM4 {
     const o = this.objectById(id);
     if (o === undefined || o.type !== 'checkbox' || o.locked) {

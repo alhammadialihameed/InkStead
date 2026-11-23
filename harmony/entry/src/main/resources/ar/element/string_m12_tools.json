@@ -15,6 +15,22 @@
     {
       "name": "m12_pages_turned",
       "value": "تم تدوير %d صفحات"
+    },
+    {
+      "name": "m12_insert_sticky",
+      "value": "ملاحظة لاصقة"
+    },
+    {
+      "name": "m12_sticky_open_a11y",
+      "value": "ملاحظة لاصقة: %s، مفتوحة"
+    },
+    {
+      "name": "m12_sticky_folded_a11y",
+      "value": "ملاحظة لاصقة: %s، مطوية"
+    },
+    {
+      "name": "m12_sticky_empty",
+      "value": "فارغة"
     }
   ]
 }

@@ -62,7 +62,14 @@ object PageDescription {
 }
 
 /** A text box or an image on an ink page as its own element (UI-20 item 8). */
-data class PageObjectA11y(val isImage: Boolean, val text: String, val tapeId: String? = null, val open: Boolean = false) {
+data class PageObjectA11y(
+    val isImage: Boolean,
+    val text: String,
+    val tapeId: String? = null,
+    val open: Boolean = false,
+    /** A sticky note (PAG-26): [text] is its first line, [open] whether it is open. */
+    val isSticky: Boolean = false,
+) {
     /** A tape strip (PEN-22): a button whose state says covered or revealed; its text is never read. */
     val isTape: Boolean get() = tapeId != null
 
@@ -87,6 +94,11 @@ data class PageObjectA11y(val isImage: Boolean, val text: String, val tapeId: St
                 ObjectKind.Text -> PageDescription.spoken(((fields["md"] as? String).orEmpty()).replace(MARKERS, ""))
                     .takeIf { it.isNotEmpty() }?.let { PageObjectA11y(isImage = false, text = it) }
                 ObjectKind.Image, ObjectKind.Sticker -> PageObjectA11y(isImage = true, text = (fields["alt"] as? String).orEmpty().trim())
+                ObjectKind.Unknown -> if (fields["type"] == "sticky") {
+                    org.inkstead.app.ink.StickyNote.fromJson("", json)?.let { PageObjectA11y(isImage = false, text = it.firstLine, open = !it.folded, isSticky = true) }
+                } else {
+                    null
+                }
                 else -> null
             }
         }

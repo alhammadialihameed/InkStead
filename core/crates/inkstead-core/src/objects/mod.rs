@@ -22,6 +22,7 @@
 //! each object is a nested map with one key per field (see [`store`]), so
 //! a move on one device and a recolor on another both survive.
 
+pub mod sticky;
 pub mod store;
 pub mod table;
 pub mod text;
@@ -56,6 +57,9 @@ pub enum ObjectKind {
     /// A fill within lines (PEN-32): `color`, `opacity`, `paths` and
     /// `bbox`; see [`crate::ink::fill`].
     Fill,
+    /// A sticky note (PAG-26): `color`, `folded` and `children`; see
+    /// [`sticky`].
+    Sticky,
     /// A type from a newer version: shown as a gray box, kept, can only be
     /// moved.
     Unknown,
@@ -76,6 +80,7 @@ impl ObjectKind {
             "math" => ObjectKind::Math,
             "graph" => ObjectKind::Graph,
             "fill" => ObjectKind::Fill,
+            "sticky" => ObjectKind::Sticky,
             _ => ObjectKind::Unknown,
         }
     }
@@ -94,6 +99,7 @@ impl ObjectKind {
             ObjectKind::Math => "math",
             ObjectKind::Graph => "graph",
             ObjectKind::Fill => "fill",
+            ObjectKind::Sticky => "sticky",
             ObjectKind::Unknown => "unknown",
         }
     }
@@ -204,6 +210,7 @@ pub fn rect_of(obj: &ObjectJson) -> (f64, f64, f64, f64) {
             let w = get_f64(obj, "w").unwrap_or(200.0);
             (x, y, w, text_height(obj))
         }
+        ObjectKind::Sticky => sticky::rect(obj),
         _ => (
             x,
             y,
@@ -315,6 +322,15 @@ pub fn transform(obj: &mut ObjectJson, m: &[f64; 6]) {
     let (nw, nh) = (w * su, h * sv);
     match kind {
         ObjectKind::Table => table::scale(obj, su, sv),
+        ObjectKind::Sticky => {
+            // The open size scales, whatever is shown now (a folded note
+            // keeps its open size for when it opens).
+            let ow = get_f64(obj, "w").unwrap_or(sticky::SIDE);
+            let oh = get_f64(obj, "h").unwrap_or(sticky::SIDE);
+            obj.insert("w".into(), num(ow * su));
+            obj.insert("h".into(), num(oh * sv));
+            sticky::scale_children(obj, su, sv);
+        }
         ObjectKind::Text if obj.get("h").is_none_or(Value::is_null) => {
             obj.insert("w".into(), num(nw));
         }
@@ -366,6 +382,7 @@ pub fn normalize_new(obj: &mut ObjectJson) {
             obj.entry("w").or_insert_with(|| json!(100));
             obj.entry("h").or_insert_with(|| json!(100));
         }
+        ObjectKind::Sticky => sticky::normalize(obj),
         ObjectKind::Math => {
             obj.entry("latex").or_insert_with(|| json!(""));
             obj.entry("w").or_insert_with(|| json!(160));

@@ -7,6 +7,7 @@ import org.inkstead.app.ink.CanvasNotebook
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.CanvasPage
 import org.inkstead.app.ink.CanvasSelection
+import org.inkstead.app.ink.StickyNote
 import org.inkstead.app.ink.CommitOptions
 import org.inkstead.app.ink.CommitResult
 import org.inkstead.app.ink.EditorController
@@ -671,6 +672,67 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     /** An object from the core's JSON (formulas and graphs, M5). */
     fun addObjectJson(json: String): CanvasObject? = add(json)
+
+    // Sticky notes (PAG-26, docs/spec/tools/sticky-notes.md).
+
+    /** The color of the next note: the last one used, yellow at first. */
+    var stickyColor: String = StickyNote.COLORS[0]
+
+    /** "New sticky notes start folded" (off by default). */
+    var stickiesStartFolded: Boolean = false
+
+    /** The note a tap opened: the next tap elsewhere folds it back. */
+    private var stickyOpenedByTap: String? = null
+
+    /** Insert › Sticky note: a 60 mm note centred at the page point ([x], [y]). */
+    fun addStickyNote(x: Float, y: Float): CanvasObject? =
+        add(StickyNote.newJson(x - StickyNote.SIDE / 2, y - StickyNote.SIDE / 2, stickyColor, stickiesStartFolded))
+
+    /** Opens or folds a note; one opened [byTap] folds back on the next tap elsewhere. */
+    fun setStickyFolded(id: String, folded: Boolean, byTap: Boolean = false) {
+        if (refuseLocked()) return
+        stickyOpenedByTap = if (!folded && byTap) id else null
+        updateObject(id, "folded" to folded)
+    }
+
+    /** A paper color for notes; the next new note takes it too. */
+    fun setStickyColor(ids: List<String>, color: String) {
+        if (color !in StickyNote.COLORS) return
+        stickyColor = color
+        ids.forEach { updateObject(it, "color" to color) }
+    }
+
+    /** Ungroup (the lasso bar): the note's text and pictures become loose objects, its ink loose ink. */
+    fun ungroupSticky(id: String) {
+        if (refuseLocked()) return
+        editor.clearSelection()
+        apply(guarded { page?.ungroupSticky(id) })
+    }
+
+    /** The topmost sticky note whose shown box holds the page point. */
+    fun stickyAt(x: Float, y: Float): Pair<CanvasObject, StickyNote>? =
+        editor.scene.objects().asReversed().firstNotNullOfOrNull { o ->
+            StickyNote.of(o)?.takeIf { StickyNote.shownRect(o, it).contains(x, y) }?.let { o to it }
+        }
+
+    /**
+     * A tap on the page: opens a folded note under it, and folds back the note a tap opened when the
+     * tap is elsewhere. Returns whether the tap did something.
+     */
+    fun stickyTap(x: Float, y: Float): Boolean {
+        val hit = stickyAt(x, y)
+        stickyOpenedByTap?.let { opened ->
+            if (hit?.first?.id != opened) {
+                stickyOpenedByTap = null
+                val now = editor.scene.objectOf(opened)?.let(StickyNote::of)
+                if (now != null && !now.folded) updateObject(opened, "folded" to true)
+            }
+        }
+        val (o, note) = hit ?: return false
+        if (!note.folded || o.locked) return false
+        setStickyFolded(o.id, folded = false, byTap = true)
+        return true
+    }
 
     /** Stores the image once and places it (PAG-17); the caller has already scaled and stripped it. */
     fun addImage(bytes: ByteArray, ext: String, rect: InkRect, alt: String = ""): CanvasObject? {

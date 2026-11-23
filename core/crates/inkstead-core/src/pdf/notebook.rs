@@ -976,9 +976,16 @@ impl Ctx<'_> {
         } else {
             o.h
         };
+        // A sticky note exports open (PAG-26): its box is the open note's.
+        let (bx, bw, h) = if o.kind == ObjectKind::Sticky {
+            let r = crate::objects::sticky::open_rect(&m);
+            (r.0, r.2, r.3)
+        } else {
+            (o.x, o.w, h)
+        };
         c.ops.push_str("q\n");
         if o.rot != 0.0 && !matches!(o.kind, ObjectKind::Connector | ObjectKind::Fill) {
-            let (cx, cy) = (o.x + o.w / 2.0, o.y + h / 2.0);
+            let (cx, cy) = (bx + bw / 2.0, o.y + h / 2.0);
             let (s, k) = o.rot.to_radians().sin_cos();
             let _ = writeln!(
                 c.ops,
@@ -992,6 +999,31 @@ impl Ctx<'_> {
             );
         }
         match o.kind {
+            ObjectKind::Sticky => {
+                c.rect(
+                    bx,
+                    o.y,
+                    bw,
+                    h,
+                    None,
+                    Some(crate::objects::sticky::color(&m)),
+                );
+                let md = crate::objects::sticky::text(&m);
+                if !md.is_empty() {
+                    let pad = crate::objects::sticky::PADDING;
+                    let text = crate::objects::text::rich(&md);
+                    self.glyphs.rich_paragraph(
+                        c,
+                        bx + pad,
+                        o.y + pad,
+                        bw - 2.0 * pad,
+                        crate::objects::sticky::TEXT_SIZE,
+                        "#1A1A1AFF",
+                        &text,
+                        "auto",
+                    );
+                }
+            }
             ObjectKind::Text => {
                 if let Some(bg) = sget("bg").and_then(Value::as_str) {
                     c.rect(o.x, o.y, o.w, h, None, Some(bg));
@@ -1228,8 +1260,9 @@ impl Ctx<'_> {
                 None => state.visible && !state.deleted,
             }
         };
+        // Folded sticky notes export open, with their ink (PAG-26).
         let views: Vec<_> = ed
-            .strokes()
+            .strokes_unfolded()
             .into_iter()
             .filter(|v| layer_ok(v.layer.as_str()))
             .filter(|v| {

@@ -67,6 +67,7 @@ import { CollabCenter } from '../collab/CollabCenter';
 import { PeerAvatars } from '../collab/PeerAvatars';
 import { concerns, lastChangeFrom } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
+import { STICKY_SIDE, StickyNote } from '../canvas/StickyNote';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
@@ -2537,6 +2538,9 @@ export struct NotebookEditor {
           this.pickTool('shape');
           this.toolPanel = 'shapes';
         })
+      // PAG-26 (`Insert: sticky note and video`).
+      MenuItem({ content: $r('app.string.m12_insert_sticky') })
+        .onClick(() => this.insertStickyNote())
       MenuItem({ content: $r('app.string.canvas_insert_image') })
         .onClick(() => this.insertImage())
       MenuItem({ content: $r('app.string.insert_sticker') })
@@ -3990,6 +3994,15 @@ export struct NotebookEditor {
     if (o !== undefined) {
       this.pickTool('text');
     }
+  }
+
+  /** The color of the next sticky note: the last one used (PAG-26). */
+  private stickyColor: string = '';
+
+  /** Insert › Sticky note: a 60 mm note in the middle of the view (PAG-26). */
+  private insertStickyNote(): void {
+    const at = this.placeFor(STICKY_SIDE, STICKY_SIDE);
+    this.controller?.canvas.addObject(StickyNote.newJson(at[0], at[1], this.stickyColor, false));
   }
 
   private insertCheckbox(): void {

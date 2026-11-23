@@ -109,6 +109,8 @@ export interface CanvasPage {
   tableMarkdown(id: string): string;
   tableTsv(id: string): string;
   toggleCheckbox(id: string): PageChangeM4;
+  /** Ungroup on a sticky note (PAG-26): its text and pictures loose objects, its ink loose ink. */
+  ungroupSticky(id: string): PageChangeM4;
   anchors(id: string): Anchor[];
   connect(from: ConnectorEnd, to: ConnectorEnd, route: string, heads: string): CanvasObject;
   mermaid(sel: Selection): string;

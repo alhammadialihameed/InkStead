@@ -318,18 +318,51 @@ fn write_object(out: &mut String, o: &CanvasObject) {
     } else {
         o.h
     };
+    // A sticky note shows open in the preview (PAG-26).
+    let (bw, h) = if o.kind == ObjectKind::Sticky {
+        let r = crate::objects::sticky::open_rect(&m);
+        (r.2, r.3)
+    } else {
+        (o.w, h)
+    };
     let _ = write!(out, "<g data-id=\"{}\"", escape(&o.id));
     if o.rot != 0.0 && !matches!(o.kind, ObjectKind::Connector | ObjectKind::Fill) {
         let _ = write!(
             out,
             " transform=\"rotate({} {} {})\"",
             num(o.rot),
-            num(o.x + o.w / 2.0),
+            num(o.x + bw / 2.0),
             num(o.y + h / 2.0)
         );
     }
     out.push('>');
     match o.kind {
+        ObjectKind::Sticky => {
+            let (rgb, _) = split_color(crate::objects::sticky::color(&m));
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{rgb}\"/>",
+                num(o.x),
+                num(o.y),
+                num(bw),
+                num(h)
+            );
+            let md = crate::objects::sticky::text(&m);
+            if !md.is_empty() {
+                let pad = crate::objects::sticky::PADDING;
+                let text = crate::objects::text::rich(&md);
+                write_rich(
+                    out,
+                    o.x + pad,
+                    o.y + pad,
+                    bw - 2.0 * pad,
+                    crate::objects::sticky::TEXT_SIZE,
+                    "#1A1A1AFF",
+                    &text,
+                    "auto",
+                );
+            }
+        }
         ObjectKind::Text => {
             if let Some(bg) = sget("bg").and_then(|v| v.as_str()) {
                 let (rgb, a) = split_color(bg);

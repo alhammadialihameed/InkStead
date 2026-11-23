@@ -27,6 +27,7 @@ import {
   StrokeViewM4
 } from './CanvasApi';
 import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
+import { StickyNote } from './StickyNote';
 import { pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
@@ -1119,6 +1120,9 @@ export class CanvasInput {
       }
     }
     const objects = s.objectsAt(x, y);
+    if (this.stickyTap(objects.length > 0 ? objects[0] : undefined, !s.readMode && !s.pageLocked)) {
+      return true;
+    }
     if (objects.length > 0) {
       const top = objects[0];
       const target = linkTargetOf(top, parseJson(top.json));
@@ -1170,6 +1174,37 @@ export class CanvasInput {
     return false;
   }
 
+  /** The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26). */
+  stickyOpenedByTap: string = '';
+
+  /**
+   * Sticky notes (PAG-26): a folded note opens, the one a tap opened folds back on a tap elsewhere, and
+   * an open note types like a text box (#203). True when the tap was for a note.
+   */
+  stickyTap(top: CanvasObject | undefined, editing: boolean): boolean {
+    const s = this.session;
+    const note = top !== undefined ? StickyNote.of(top) : undefined;
+    const opened = this.stickyOpenedByTap;
+    if (opened.length > 0 && (note === undefined || note.id !== opened)) {
+      this.stickyOpenedByTap = '';
+      const before = s.objects.find((o: CanvasObject) => o.id === opened);
+      const state = before !== undefined ? StickyNote.of(before) : undefined;
+      if (state !== undefined && !state.folded) {
+        s.updateObject(opened, '{"folded":true}');
+      }
+    }
+    if (note === undefined || top === undefined || !editing || top.locked) {
+      return false;
+    }
+    if (note.folded) {
+      this.stickyOpenedByTap = note.id;
+      s.updateObject(note.id, '{"folded":false}');
+      return true;
+    }
+    this.onOpenObject(top, '');
+    return true;
+  }
+
   /** A tap on the page; true when it did something. */
   tap(x: number, y: number): boolean {
     const s = this.session;
@@ -1179,6 +1214,9 @@ export class CanvasInput {
     const objects = s.objectsAt(x, y);
     const top: CanvasObject | undefined = objects.length > 0 ? objects[0] : undefined;
     const editing = !s.readMode && !s.pageLocked;
+    if (this.stickyTap(top, editing)) {
+      return true;
+    }
     if (this.tool === 'text' && editing) {
       if (top !== undefined && (top.kind === 'text' || top.kind === 'table')) {
         this.onOpenObject(top, top.kind === 'table' ? tableCellAt(top, x, y) : '');

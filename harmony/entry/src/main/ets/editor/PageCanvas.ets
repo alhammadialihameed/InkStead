@@ -54,6 +54,7 @@ import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/P
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
+import { StickyNote, stickyShownRect } from '../canvas/StickyNote';
 import { IconPaths } from '../design/IconPaths';
 import {
   easternDigits,
@@ -966,6 +967,17 @@ export struct PageCanvas {
     const context = getContext(this);
     const found: PageObjectElement[] = [];
     for (const o of c.canvas.objects) {
+      const note = StickyNote.of(o);
+      if (note !== undefined) {
+        // "Sticky note: <first line>, folded" (PAG-26).
+        const rm = context.resourceManager;
+        const line = note.firstLine().length > 0 ? note.firstLine() : rm.getStringSync($r('app.string.m12_sticky_empty').id);
+        const shown = stickyShownRect(o, note);
+        const v = this.viewRectOf({ x: shown[0], y: shown[1], width: shown[2], height: shown[3] });
+        found.push({ id: o.id, label: rm.getStringSync(note.folded ? $r('app.string.m12_sticky_folded_a11y').id :
+          $r('app.string.m12_sticky_open_a11y').id, line), x: v.x, y: v.y, width: v.width, height: v.height });
+        continue;
+      }
       const fields = parseJson(o.json);
       const item = pageObjectText(o.kind, jStr(fields, 'md', ''), jStr(fields, 'alt', ''));
       if (item === undefined) {

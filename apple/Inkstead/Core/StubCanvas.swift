@@ -672,6 +672,22 @@ extension StubPageBackend: CanvasPageBackend {
         }
     }
 
+    /// The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place.
+    func ungroupSticky(_ id: String) throws -> InkPageChange {
+        try locked {
+            guard let note = store.objects.first(where: { $0.id == id }), note.isSticky else { throw StubError.notFound(id) }
+            var added: [InkObject] = []
+            let text = note.string("md") ?? ""
+            if !text.isEmpty, let box = InkObject(fields: [
+                "id": "o-" + UUID().uuidString.lowercased(), "type": "text", "layer": note.layer, "z": StubZ.next(),
+                "x": Double(note.x) + 8, "y": Double(note.y) + 8, "w": Double(note.w) - 16, "md": text, "rot": Double(note.rot),
+            ]) {
+                added.append(box)
+            }
+            return store.apply(.init(removed: [], added: [], removedObjects: [note], addedObjects: added))
+        }
+    }
+
     func toggleCheckbox(_ id: String) throws -> InkPageChange {
         let checked = try locked {
             guard let object = store.objects.first(where: { $0.id == id }) else { throw StubError.notFound(id) }

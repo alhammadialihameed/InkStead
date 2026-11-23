@@ -337,7 +337,8 @@ impl From<core::objects::ObjectKind> for ObjectKind {
             // M5 formulas and graphs and M10 fills reach the apps as
             // `unknown` with their `type` in the JSON (a fill also has its
             // outline in `path`), so older app code keeps compiling.
-            K::Math | K::Graph | K::Fill | K::Unknown => ObjectKind::Unknown,
+            // M12 sticky notes (PAG-26) too.
+            K::Math | K::Graph | K::Fill | K::Sticky | K::Unknown => ObjectKind::Unknown,
         }
     }
 }
@@ -741,6 +742,12 @@ impl InkPage {
     /// Ticks or clears a checkbox. One undo step.
     pub fn toggle_checkbox(&self, id: String) -> Result<PageChange, InksteadError> {
         Ok(self.editor().toggle_checkbox(&id)?.into())
+    }
+
+    /// Ungroup on a sticky note (PAG-26): its text and pictures become
+    /// loose objects, its ink loose ink, in place. One undo step.
+    pub fn ungroup_sticky(&self, id: String) -> Result<PageChange, InksteadError> {
+        Ok(self.editor().ungroup_sticky(&id)?.into())
     }
 
     /// Connector anchors of an object or shape stroke.

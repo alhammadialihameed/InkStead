@@ -160,6 +160,8 @@ private class NativeCanvasPage(private val page: InkPage) : CanvasPage {
 
     override fun toggleCheckbox(id: String): PageChange = page.toggleCheckbox(id).toCanvas()
 
+    override fun ungroupSticky(id: String): PageChange = page.ungroupSticky(id).toCanvas()
+
     override fun tableMarkdown(id: String): String = page.tableMarkdown(id)
 
     override fun tableTsv(id: String): String = page.tableTsv(id)

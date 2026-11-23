@@ -1495,6 +1495,8 @@ extension NotebookEditorModel {
 
     func canvasTap(at point: CGPoint, hit: InkSelection) -> Bool {
         let objects = hit.objects.compactMap { canvas?.pageView.object($0) }
+        // A folded sticky note opens; the one a tap opened folds back on a tap elsewhere (PAG-26).
+        if !isReadOnly, stickyTap(objects: objects) { return true }
         let followsLinks = isReadOnly || CanvasSettings.shared.penFollowsLinks
         for object in objects.reversed() {
             if object.kind == .checkbox, !isReadOnly {
@@ -1516,7 +1518,10 @@ extension NotebookEditorModel {
     func canvasTextTap(at point: CGPoint, hit: InkSelection, width: CGFloat?) {
         guard hasCanvas, !isReadOnly else { return }
         let objects = hit.objects.compactMap { canvas?.pageView.object($0) }
-        if let text = objects.last(where: { $0.kind == .text }) {
+        if let note = objects.last(where: { $0.isSticky }), StickyNote(note)?.folded == false {
+            // The text tool types in an open sticky note, as in a text box (PAG-26).
+            beginStickyEditing(note)
+        } else if let text = objects.last(where: { $0.kind == .text }) {
             guard !text.locked else {
                 toast = EditorToast(message: CanvasL10n.tr("This text box is locked"))
                 return
