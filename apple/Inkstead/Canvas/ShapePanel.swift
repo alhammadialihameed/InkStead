@@ -2,8 +2,8 @@
 
 import SwiftUI
 
-/// The shape panel (PEN-19): 24 shapes, fill, arrowheads and line style. The
-/// shape tool then draws the chosen shape by dragging.
+/// The shape panel (PEN-19, PEN-33): the shapes in three groups, fill, arrowheads and line style.
+/// The shape tool then draws the chosen shape by dragging, or tap by tap for the polylines and curve.
 struct ShapePanel: View {
     @Bindable var model: NotebookEditorModel
     @Environment(\.dismiss) private var dismiss
@@ -15,33 +15,14 @@ struct ShapePanel: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                    LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
-                        ForEach(InkShapeKind.allCases) { kind in
-                            Button {
-                                model.shapeKind = kind
-                                model.selectTool(.shape)
-                                dismiss()
-                            } label: {
-                                VStack(spacing: Tokens.Spacing.s1) {
-                                    ShapePreview(fit: model.libraryCanvas?.panelShape(kind: kind.rawValue, rect: CGRect(x: 4, y: 4, width: 32, height: 32)))
-                                        .stroke(colors.onSurface, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                                        .frame(width: 40, height: 40)
-                                    Text(verbatim: kind.title)
-                                        .font(.caption2)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.center)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 72)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                                        .fill(model.shapeKind == kind ? colors.accentContainer : colors.surface)
-                                )
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(kind.title)
-                            .accessibilityIdentifier("shape.\(kind.rawValue)")
-                            .accessibilityAddTraits(model.shapeKind == kind ? .isSelected : [])
+                    // Three groups in the core's order (PEN-33, shapes T9).
+                    ForEach(model.shapePanelGroups) { group in
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                            Text(verbatim: group.title)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityAddTraits(.isHeader)
+                            grid(group.kinds)
                         }
                     }
 
@@ -56,6 +37,38 @@ struct ShapePanel: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(CanvasL10n.tr("Done")) { dismiss() }
                 }
+            }
+        }
+    }
+
+    private func grid(_ kinds: [InkShapeKind]) -> some View {
+        LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
+            ForEach(kinds) { kind in
+                Button {
+                    model.shapeKind = kind
+                    model.selectTool(.shape)
+                    dismiss()
+                } label: {
+                    VStack(spacing: Tokens.Spacing.s1) {
+                        ShapePreview(fit: model.libraryCanvas?.panelShape(kind: kind.coreName, rect: CGRect(x: 4, y: 4, width: 32, height: 32)))
+                            .stroke(colors.onSurface, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                            .frame(width: 40, height: 40)
+                        Text(verbatim: kind.title)
+                            .font(.caption2)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 72)
+                    .background(
+                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                            .fill(model.shapeKind == kind ? colors.accentContainer : colors.surface)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(kind.title)
+                .accessibilityIdentifier("shape.\(kind.rawValue)")
+                .accessibilityAddTraits(model.shapeKind == kind ? .isSelected : [])
             }
         }
     }

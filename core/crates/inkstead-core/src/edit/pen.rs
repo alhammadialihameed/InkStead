@@ -300,6 +300,7 @@ impl PageEditor {
                 "stroke width must be positive".into(),
             ));
         }
+        let fit = &self.fit_to_page(fit);
         let params = fit
             .params_map()
             .ok_or_else(|| Error::InvalidArgument("shape params must be a JSON object".into()))?;
@@ -315,6 +316,125 @@ impl PageEditor {
         Self::apply_extras(&mut s, extras);
         self.stamp_stroke(&mut s);
         Ok(self.commit(Vec::new(), vec![s]))
+    }
+
+    /// How to draw a watercolor stroke (PEN-34): `None` for a stroke that
+    /// is no watercolor.
+    pub fn watercolor_paint(
+        &self,
+        id: &StrokeId,
+        surface: crate::ink::watercolor::Surface,
+    ) -> Option<crate::ink::watercolor::Paint> {
+        let e = self.entries.get(id)?;
+        if e.stroke.style.tool != Tool::Watercolor {
+            return None;
+        }
+        // A scaled stroke paints as wide as it is drawn.
+        let mut style = e.stroke.style.clone();
+        style.width = (e.half_width * 2.0).max(0.1);
+        Some(crate::ink::watercolor::paint(
+            &style,
+            e.stroke.id.as_str(),
+            &e.view.outline,
+            surface,
+        ))
+    }
+
+    /// The core's reference render of a watercolor stroke (PEN-34 "Done
+    /// when"): RGBA bytes of `w` × `h` pixels, `scale` pixels per pt, the
+    /// top left corner at page point `origin`.
+    pub fn watercolor_reference(
+        &self,
+        id: &StrokeId,
+        origin: (f64, f64),
+        size: (usize, usize),
+        scale: f64,
+        surface: crate::ink::watercolor::Surface,
+    ) -> Option<Vec<u8>> {
+        let paint = self.watercolor_paint(id, surface)?;
+        let e = self.entries.get(id)?;
+        if size.0 == 0 || size.1 == 0 || size.0 * size.1 > 4_000_000 || !scale.is_finite() {
+            return None;
+        }
+        Some(crate::ink::watercolor::reference_rgba(
+            &paint,
+            &e.view.outline,
+            origin,
+            size.0,
+            size.1,
+            scale,
+        ))
+    }
+
+    /// A panel shape fitted to the page (PEN-33): a wave that starts on
+    /// the origin of coordinate axes on this page is drawn on them. Other
+    /// shapes come back as they are. For the preview while dragging and
+    /// for [`Self::add_shape`].
+    pub fn fit_to_page(&self, fit: &ShapeFit) -> ShapeFit {
+        if fit.kind != "sine" {
+            return fit.clone();
+        }
+        let Some(params) = fit.params_map() else {
+            return fit.clone();
+        };
+        let mut sorted = self.sorted();
+        // The topmost axes first.
+        sorted.reverse();
+        for e in sorted {
+            let layer = self.layer_state(&e.stroke.layer);
+            if !layer.visible || layer.deleted {
+                continue;
+            }
+            let Some(axes) = e.stroke.shape() else {
+                continue;
+            };
+            if let Some(m) = crate::shapes::sine_on_axes(&params, axes, e.stroke.transform.as_ref())
+            {
+                return ShapeFit::from_params(m);
+            }
+        }
+        fit.clone()
+    }
+
+    /// Replaces a shape stroke's shape after its handles were dragged
+    /// (PEN-33): the new `shape` fields and the matching centerline. The
+    /// stroke keeps its id, style, transform and everything else. One undo
+    /// step.
+    pub fn reshape(&mut self, id: &StrokeId, fit: &ShapeFit) -> Result<PageChange> {
+        self.check_unlocked()?;
+        let e = self
+            .entries
+            .get(id)
+            .ok_or_else(|| Error::NotFound(format!("stroke {id}")))?;
+        if e.stroke.shape().is_none() {
+            return Err(Error::InvalidArgument(format!("stroke {id} is no shape")));
+        }
+        if !self.editable_layer(&e.stroke.layer) {
+            return Err(Error::InvalidArgument(format!(
+                "stroke {id} is on a locked or hidden layer"
+            )));
+        }
+        let params = fit
+            .params_map()
+            .ok_or_else(|| Error::InvalidArgument("shape params must be a JSON object".into()))?;
+        if render::centerlines(&params).is_empty() {
+            return Err(Error::InvalidArgument(format!(
+                "unknown shape {:?}",
+                fit.kind
+            )));
+        }
+        let before = e.stroke.clone();
+        let fresh = self.shape_stroke(
+            &before.layer,
+            before.z.clone(),
+            before.style.clone(),
+            &params,
+            &before.points,
+        );
+        let mut after = before.clone();
+        after.points = fresh.points;
+        after.set_field(fields::SHAPE, Some(Value::Object(params)));
+        Ok(self.commit(vec![before], vec![after]))
     }
 
     /// "Convert to shape" in the lasso menu (PEN-18 step 6): recognizes
@@ -559,6 +679,81 @@ mod tests {
                 .iter()
                 .all(|v| v.fill_color.is_none() && v.shape.is_none())
         );
+    }
+
+    /// PEN-33: a handle drag changes the shape in one undo step; the
+    /// stroke keeps its id and style.
+    #[test]
+    fn a_dragged_handle_reshapes_in_one_undo_step() {
+        let (_dir, mut ed) = editor();
+        let fit = crate::shapes::panel_shape("rectangle", (100.0, 100.0, 200.0, 120.0)).unwrap();
+        let id = ed
+            .add_shape(pen(), &PenExtras::default(), &fit)
+            .unwrap()
+            .added[0]
+            .id
+            .clone();
+        let params = fit.params_map().unwrap();
+        let h = crate::shapes::handles::handles(&params)
+            .into_iter()
+            .find(|h| h.id == "c0")
+            .unwrap();
+        let drag =
+            crate::shapes::handles::drag(&params, "c0", h.x + 20.0, h.y + 20.0, true).unwrap();
+        let change = ed.reshape(&id, &drag.fit).unwrap();
+        assert_eq!(change.added[0].id, id);
+        let shape = ed.stroke(&id).unwrap().shape().unwrap().clone();
+        assert_eq!(shape["radii"].as_array().map(Vec::len), Some(4));
+        // The stored points follow the rounded corners.
+        assert!(ed.stroke(&id).unwrap().points.len() > 5);
+        ed.undo();
+        assert!(
+            ed.stroke(&id)
+                .unwrap()
+                .shape()
+                .unwrap()
+                .get("radii")
+                .is_none()
+        );
+        // A stroke that is no shape can't be reshaped.
+        let plain = ed
+            .commit_stroke(
+                pen(),
+                &PenExtras::default(),
+                horizontal(400.0),
+                &Default::default(),
+            )
+            .unwrap()
+            .change
+            .added[0]
+            .id
+            .clone();
+        assert!(ed.reshape(&plain, &drag.fit).is_err());
+    }
+
+    /// PEN-33: a wave started on coordinate axes is drawn on them.
+    #[test]
+    fn a_wave_started_on_the_axes_sits_on_them() {
+        let (_dir, mut ed) = editor();
+        let axes = crate::shapes::panel_shape("axes", (100.0, 100.0, 200.0, 200.0)).unwrap();
+        ed.add_shape(pen(), &PenExtras::default(), &axes).unwrap();
+        // Started 8 pt off the origin (200, 200), a little crooked.
+        let wave = crate::shapes::panel_shape("sine", (206.0, 186.0, 90.0, 20.0)).unwrap();
+        let fitted = ed.fit_to_page(&wave);
+        let pts = crate::shapes::read_points(&fitted.params_map().unwrap());
+        assert_eq!(pts[0], (200.0, 200.0));
+        assert_eq!(pts[1], (290.0, 200.0));
+        let added = ed.add_shape(pen(), &PenExtras::default(), &wave).unwrap();
+        assert!(
+            added.added[0]
+                .shape
+                .as_deref()
+                .unwrap()
+                .contains("[200,200]")
+        );
+        // Far from the origin it stays where it was drawn.
+        let away = crate::shapes::panel_shape("sine", (400.0, 400.0, 90.0, 20.0)).unwrap();
+        assert_eq!(ed.fit_to_page(&away), away);
     }
 }
 

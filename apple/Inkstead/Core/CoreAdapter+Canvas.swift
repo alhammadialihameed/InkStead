@@ -76,7 +76,7 @@ extension InkPenStyle {
             tool: tool.core, color: color, width: width, lineStyle: lineStyle.core, opacity: opacity,
             nibAngle: nibAngle, ratio: ratio, fill: fill,
             // An empty value lets the core use the shape's own heads (an arrow keeps its head).
-            heads: heads == "none" ? "" : heads, pattern: pattern
+            heads: heads == "none" ? "" : heads, pattern: pattern, wetness: wetness, texture: texture
         )
     }
 }
@@ -217,8 +217,52 @@ extension CoreLibraryBackend: CanvasLibraryBackend {
         InkShapeFit(InksteadCore.panelShape(kind: kind, rect: rect(r)))
     }
 
+    func shapePanelGroups() -> [InkShapePanelGroup] {
+        InksteadCore.shapePanelGroups().map { group in
+            InkShapePanelGroup(id: group.id, kinds: group.kinds.compactMap { InkShapeKind(coreName: $0) })
+        }
+    }
+
+    func shapeNewKinds() -> [InkShapeKind] {
+        InksteadCore.shapeNewKinds().compactMap { InkShapeKind(coreName: $0) }
+    }
+
+    func pointShapeTap(points: [Float], x: Float, y: Float, doubleTap: Bool) -> InkPointTap {
+        InkPointTap(rawValue: InksteadCore.pointShapeTap(points: points, x: x, y: y, doubleTap: doubleTap)) ?? .add
+    }
+
+    func pointShape(kind: InkShapeKind, points: [Float], closed: Bool) -> InkPointShape? {
+        InksteadCore.pointShape(kind: kind.coreName, points: points, closed: closed)
+            .map { InkPointShape(fit: InkShapeFit($0.fit), thinned: $0.thinned) }
+    }
+
+    func shapeHandles(params: String) -> [InkShapeHandle] {
+        InksteadCore.shapeHandles(paramsJson: params).map { InkShapeHandle(id: $0.id, x: $0.x, y: $0.y) }
+    }
+
+    func shapeHandle(params: String, at point: CGPoint, radius: Float) -> String? {
+        InksteadCore.shapeHandleAt(paramsJson: params, x: Float(point.x), y: Float(point.y), radius: radius)
+    }
+
+    func dragShapeHandle(params: String, id: String, to point: CGPoint, all: Bool) -> InkShapeHandleDrag? {
+        InksteadCore.dragShapeHandle(paramsJson: params, id: id, x: Float(point.x), y: Float(point.y), all: all)
+            .map { InkShapeHandleDrag(fit: InkShapeFit($0.fit), valueKind: $0.valueKind, value: $0.value) }
+    }
+
     func snapRulerAngle(_ degrees: Float) -> Float {
         InksteadCore.snapRulerAngle(deg: degrees)
+    }
+
+    func watercolorTile() -> InkWatercolorTile {
+        InkWatercolorTile(values: [UInt8](InksteadCore.watercolorTile()), cellPt: Double(InksteadCore.watercolorTileCellPt()))
+    }
+
+    func watercolorWetnessSteps() -> [Float] {
+        InksteadCore.watercolorWetnessSteps()
+    }
+
+    func watercolorImageDiff(_ a: Data, _ b: Data, tolerance: UInt8) -> Float {
+        InksteadCore.watercolorImageDiff(a: a, b: b, tolerance: tolerance)
     }
 
     func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
@@ -450,6 +494,29 @@ extension CorePageBackend: CanvasPageBackend {
         try InkPageChange(page.addShape(style: style.core, fit: fit.core))
     }
 
+    func fitShapeToPage(_ fit: InkShapeFit) -> InkShapeFit {
+        InkShapeFit(page.fitShapeToPage(fit: fit.core))
+    }
+
+    func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange {
+        try InkPageChange(page.reshape(id: id, fit: fit.core))
+    }
+
+    func watercolorPaint(_ id: String, darkPage: Bool, eInk: Bool) throws -> InkWatercolorPaint? {
+        try page.watercolorPaint(id: id, darkPage: darkPage, eInk: eInk).map {
+            InkWatercolorPaint(
+                color: $0.color, bodyAlpha: $0.bodyAlpha, edgeAlpha: $0.edgeAlpha, edgeWidthPt: $0.edgeWidthPt,
+                bleedPt: $0.bleedPt, bleedAlpha: $0.bleedAlpha, textureStrength: $0.textureStrength, stamps: $0.stamps
+            )
+        }
+    }
+
+    func watercolorReference(_ id: String, origin: CGPoint, width: Int, height: Int, scale: Float, darkPage: Bool) throws -> Data? {
+        try page.watercolorReference(
+            id: id, x: Float(origin.x), y: Float(origin.y), width: u32(width), height: u32(height), scale: scale, darkPage: darkPage
+        )
+    }
+
     func measure(ids: [String], scale: Float) throws -> InkMeasurement? {
         page.measure(ids: ids, scale: scale).map { InkMeasurement(kind: $0.kind, value: $0.value, label: $0.label) }
     }
@@ -479,8 +546,8 @@ extension CorePageBackend: CanvasPageBackend {
     }
 
     /// `start` and `length` count UTF-16 units, as NSRange does and as the core expects.
-    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws {
-        _ = try page.editObjectText(id: id, cell: cell, start: u32(start), len: u32(length), text: text)
+    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws -> InkPageChange {
+        try InkPageChange(page.editObjectText(id: id, cell: cell, start: u32(start), len: u32(length), text: text))
     }
 
     func toggleCheckbox(_ id: String) throws -> InkPageChange {
@@ -531,6 +598,10 @@ extension CorePageBackend: CanvasPageBackend {
 
     func selectRect(_ r: CGRect, mostly: Bool, kinds: InkSelectKinds) throws -> InkSelection {
         InkSelection(page.selectRect(rect: rect(r), mostly: mostly, kinds: kinds.core))
+    }
+
+    func circleToLasso(tool: InkTool, fillMode: Bool, points: [Float], mostly: Bool, kinds: InkSelectKinds) -> InkSelection? {
+        page.circleToLasso(tool: tool.core, fillMode: fillMode, points: points, mostly: mostly, kinds: kinds.core).map(InkSelection.init)
     }
 
     func hit(x: Float, y: Float, radius: Float) throws -> InkSelection {

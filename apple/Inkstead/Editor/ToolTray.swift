@@ -194,7 +194,7 @@ private struct ToolOptionsContent: View {
                 Button {
                     model.canvasSheet = .shapes
                 } label: {
-                    ShapePreview(fit: model.libraryCanvas?.panelShape(kind: model.shapeKind.rawValue, rect: CGRect(x: 0, y: 0, width: 24, height: 24)))
+                    ShapePreview(fit: model.libraryCanvas?.panelShape(kind: model.shapeKind.coreName, rect: CGRect(x: 0, y: 0, width: 24, height: 24)))
                         .stroke(colors.onSurface, lineWidth: 1.6)
                         .frame(width: 26, height: 26)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
@@ -207,6 +207,14 @@ private struct ToolOptionsContent: View {
                     ColorSwatch(entry: entry, isSelected: InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
                         model.setShapeColor(entry.hex)
                     }
+                }
+                if model.shapeKind.isPointKind {
+                    // Point by point (PEN-33, shapes T10): the hint above the page on a tablet.
+                    Text(canvas: "Tap the first point to close · Done")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(2)
+                        .frame(maxWidth: 220)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -614,7 +622,7 @@ private struct ToolButton: View {
 
 /// The tray objects of flow 2, in the prototype's 34 by 100 grid (the same drawing as Android's).
 enum TrayGlyph {
-    case ballpoint, fountain, pencil, highlighter, eraser, lasso, calligraphy, brush, softPaint, tape, shapes, text, laser, measure, space
+    case ballpoint, fountain, pencil, highlighter, eraser, lasso, calligraphy, brush, softPaint, tape, shapes, text, laser, measure, space, watercolor
     /// The PDF reader's Excerpt pen (flow 4): a marker with a dashed frame over its tip.
     case excerpt
 
@@ -629,6 +637,7 @@ enum TrayGlyph {
         case .calligraphy: self = .calligraphy
         case .brush: self = .brush
         case .softpaint: self = .softPaint
+        case .watercolor: self = .watercolor
         case .tape: self = .tape
         case .shapes: self = .shapes
         case .text: self = .text
@@ -738,7 +747,7 @@ struct TrayObject: View {
             ctx.fill(rect(10, 26, 14, 2), with: .color(Self.ring))
             ctx.stroke(circle(17, 11, 6.5), with: ink, style: StrokeStyle(lineWidth: 1.5, dash: [2.4, 2.2]))
             ctx.fill(rect(10, 42, 14, 3), with: ink)
-        case .brush, .softPaint:
+        case .brush, .softPaint, .watercolor:
             ctx.fill(rect(11, 34, 12, 67), with: across(Self.wood, 11, 12))
             ctx.fill(rect(10, 22, 14, 13), with: across(Self.metal, 10, 14))
             var tip = Path()
@@ -746,7 +755,11 @@ struct TrayObject: View {
             tip.addCurve(to: CGPoint(x: 17, y: glyph == .brush ? 2 : 5), control1: CGPoint(x: 10, y: 14), control2: CGPoint(x: 14, y: 6))
             tip.addCurve(to: CGPoint(x: 23.5, y: 22.5), control1: CGPoint(x: 20, y: 6), control2: CGPoint(x: 24, y: 14))
             tip.closeSubpath()
-            ctx.fill(tip, with: .color(glyph == .softPaint ? color.opacity(0.7) : color))
+            ctx.fill(tip, with: .color(glyph == .softPaint ? color.opacity(0.7) : glyph == .watercolor ? color.opacity(0.45) : color))
+            if glyph == .watercolor {
+                // A wet pool under the tip.
+                ctx.fill(circle(17, 26, 3), with: .color(color.opacity(0.35)))
+            }
             ctx.fill(rect(11, 46, 12, 3), with: ink)
         case .tape:
             ctx.fill(circle(17, 40, 14), with: across(Self.barrel, 3, 28))

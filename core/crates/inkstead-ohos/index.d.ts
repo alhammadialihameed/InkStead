@@ -1057,7 +1057,7 @@ export interface InkLibrary {
 // Advanced pen and canvas. Interfaces below merge with the ones above (new fields and
 // methods). PenStyle.tool takes the wider PenToolM4; StrokeView.style.tool can now also
 // carry one of the four new pens.
-export type PenToolM4 = PenTool | 'calligraphy' | 'softpaint' | 'brush' | 'tape';
+export type PenToolM4 = PenTool | 'calligraphy' | 'softpaint' | 'brush' | 'tape' | 'watercolor';
 export type LineStyle = 'solid' | 'dashed' | 'dotted';
 
 /**
@@ -1076,6 +1076,10 @@ export interface PenStyle {
   fill?: string | null;
   heads: string;
   pattern: string;
+  /** Watercolor only (PEN-34): 0 (dry) to 1 (wet); medium when missing. */
+  wetness?: number | null;
+  /** Watercolor only: the paper texture; on when missing. */
+  texture?: boolean | null;
 }
 
 export interface StrokeView {
@@ -3420,3 +3424,117 @@ export function crashLog(event: string, code?: string | null): void;
 export function installCrashReporting(dir: string, context: CrashContext, nowMs: number): CrashReports;
 /** A deliberate panic in the core. */
 export function crashTestPanic(): void;
+
+// --- M12 more shapes (PEN-33) ---
+// The shape panel's groups, shapes made point by point, a shape's own handles and reshaping
+// (inkstead-ohos/src/shapes.rs). Points are flat lists x0, y0, x1, y1, ... in pt; handles are in the
+// shape's own coordinates, before the stroke's transform.
+
+/** id: 'basic' | 'lines' ("Lines and curves") | 'marks'; kinds in panel order. */
+export interface ShapePanelGroup {
+  id: string;
+  kinds: string[];
+}
+
+/** thinned: over 500 points were thinned; say so once. */
+export interface PointShape {
+  fit: ShapeFit;
+  thinned: boolean;
+}
+
+export interface ShapeHandle {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** valueKind: 'none' | 'percent' (a pie: value and 100 - value) | 'cornerRadius' | 'periods'. */
+export interface ShapeHandleDrag {
+  fit: ShapeFit;
+  valueKind: string;
+  value: number;
+}
+
+export interface InkPage {
+  /** A panel shape fitted to this page: a wave started on coordinate axes is drawn on them. */
+  fitShapeToPage(fit: ShapeFit): ShapeFit;
+  /** Replaces a shape stroke's shape after a handle drag. One undo step. */
+  reshape(id: string, fit: ShapeFit): PageChange;
+}
+
+export const shapePanelGroups: () => ShapePanelGroup[];
+/** The eight shapes new in M12, which the panel rings. */
+export const shapeNewKinds: () => string[];
+/** The core's name for a kind; kebab case, 'wave', 'braces' and 'closedPolyline' are accepted. */
+export const canonicalShapeKind: (kind: string) => string;
+/** Polyline, closed polyline and curve are made point by point. */
+export const shapeIsPointKind: (kind: string) => boolean;
+/** null for fewer than two different points. */
+export const pointShape: (kind: string, points: number[], closed: boolean) => PointShape | null;
+/** 'add' | 'close' (on the first point, three or more) | 'finish' (a double tap, or on the last point). */
+export const pointShapeTap: (points: number[], x: number, y: number, doubleTap: boolean) => string;
+export const shapeHandles: (paramsJson: string) => ShapeHandle[];
+/** The handle within radius pt of a point, nearest first. */
+export const shapeHandleAt: (paramsJson: string, x: number, y: number, radius: number) => string | null;
+/** all: a held finger on a corner gives every corner the radius. */
+export const dragShapeHandle: (paramsJson: string, id: string, x: number, y: number, all: boolean) =>
+  ShapeHandleDrag | null;
+/** An arc from a to b through m. */
+export const arcThrough: (ax: number, ay: number, mx: number, my: number, bx: number, by: number) =>
+  ShapeFit | null;
+// --- end M12 more shapes ---
+
+// --- M12 watercolor brush (PEN-34) ---
+// inkstead-ohos/src/watercolor.rs. PenStyle.tool may be 'watercolor' (PenToolM4) and carries the
+// brush's wetness (0 dry to 1 wet, medium when missing) and paper texture (on when missing). Draw a
+// stroke in the paint's layers: the outline blurred by bleedPt at bleedAlpha, outside the body only;
+// the outline filled once at bodyAlpha; a band edgeWidthPt deep inside the outline, blurred by half
+// that, at edgeAlpha; the stamps (x, y, radius, alpha each: soft pools); all of it times
+// 1 + textureStrength * (t - 0.5) * 2 with t the paper tile's value under the point.
+
+export interface WatercolorPaint {
+  /** '#RRGGBBAA', lightened on a dark page. */
+  color: string;
+  bodyAlpha: number;
+  edgeAlpha: number;
+  edgeWidthPt: number;
+  bleedPt: number;
+  bleedAlpha: number;
+  /** 0 when the texture is off, and in e-ink mode. */
+  textureStrength: number;
+  stamps: number[];
+}
+
+export interface InkPage {
+  /** How to draw watercolor stroke id; null for any other stroke. */
+  watercolorPaint(id: string, darkPage: boolean, eInk: boolean): WatercolorPaint | null;
+  /** The core's reference render on white paper: RGBA bytes (0 to 255), width × height px, scale px per pt. */
+  watercolorReference(id: string, x: number, y: number, width: number, height: number, scale: number,
+    darkPage: boolean): number[] | null;
+}
+
+/** The paper tile: 64 × 64 values 0 to 255, row by row, repeating from the page's corner. */
+export const watercolorTile: () => number[];
+/** One tile cell on the paper, in pt. */
+export const watercolorTileCellPt: () => number;
+/** The wetness steps of the pen's panel: Dry, Medium, Wet. */
+export const watercolorWetnessSteps: () => number[];
+/** The share of pixels that differ by more than tolerance between two RGBA images (bytes 0 to 255). */
+export const watercolorImageDiff: (a: number[], b: number[], tolerance: number) => number;
+// --- end M12 watercolor brush ---
+
+// --- M12 circle to lasso (PEN-35) ---
+// inkstead-ohos/src/circle.rs. At the moment hold to shape fires: a closed loop drawn with a tool that
+// allows it selects what it holds by the lasso's rule (mostly, kinds); null: hold to shape goes on.
+
+export interface InkPage {
+  /** points: x0, y0, x1, y1, ... in page pt. */
+  circleToLasso(tool: PenToolM4, fillMode: boolean, points: number[], mostly: boolean, kinds: SelectKinds):
+    Selection | null;
+}
+
+/** How far (pt) a loop may end from where it started and still close. */
+export const circleToLassoClosePt: () => number;
+/** Not tape; not the highlighter while it fills within lines. */
+export const circleToLassoAllowed: (tool: PenToolM4, fillMode: boolean) => boolean;
+// --- end M12 circle to lasso ---

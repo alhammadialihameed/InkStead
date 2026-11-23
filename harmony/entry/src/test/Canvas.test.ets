@@ -280,8 +280,8 @@ export default function canvasTest() {
   });
 
   describe('Shapes', () => {
-    it('hasTwentyFourShapesWithOutlines', 0, () => {
-      expect(SHAPE_KINDS.length).assertEqual(24);
+    it('hasThirtyTwoShapesWithOutlines', 0, () => {
+      expect(SHAPE_KINDS.length).assertEqual(32);
       for (const k of SHAPE_KINDS) {
         expect(shapeOutline(k, { x: 0, y: 0, width: 40, height: 30 }).length >= 4).assertTrue();
       }

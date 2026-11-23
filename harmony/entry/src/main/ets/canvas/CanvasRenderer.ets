@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ItemReplay, Rect } from 'libinkstead_ohos.so';
+import { ItemReplay, Rect, WatercolorPaint } from 'libinkstead_ohos.so';
 import { ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint } from '../editor/DarkPages';
 import { canvasColor } from '../editor/InkGeometry';
@@ -29,6 +29,7 @@ import { drawVideoFrame } from './PageVideo';
 import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
 import { tapeBandColor, TapeState } from './ToolsMath';
 import { GRAIN_CELL_PT, grainGrid, GrainGrid } from './PencilGrain';
+import { applyTexture, paintMargin, TILE_CELL_PT } from './Watercolor';
 
 // Draws strokes and objects on the page's canvas (PEN-15 step 8, PAG-15 to PAG-21) and the
 // computed planner templates (PAG-22). The page canvas sets up the page-to-view transform; all
@@ -49,6 +50,16 @@ export class RenderEnv {
   /** The pencil's grain per stroke and color (pencil T3), drawn under the outline as a clip. */
   grains: Map<string, GrainImage> = new Map();
   hidden: Set<string> = new Set();
+  /** Watercolor strokes drawn in their layers (PEN-34), by watercolorKey. */
+  watercolors: Map<string, WatercolorImage> = new Map();
+  /** The core's paint of a watercolor stroke; undefined draws the plain body. */
+  watercolorPaint: (s: StrokeViewM4) => WatercolorPaint | undefined = () => undefined;
+  watercolorTile: number[] = [];
+  watercolorCellPt: number = TILE_CELL_PT;
+  /** Pixels per pt the watercolor images are made at (watercolorDensity). */
+  watercolorDensity: number = 2;
+  /** The page and screen the paint is for ('dark', 'eink'), part of the cache key. */
+  watercolorSurface: string = '';
   tape: TapeState = new TapeState();
   /** Replay visibility, opacity and highlight per item while playing (AUD-03). */
   replay: Map<string, ItemReplay> = new Map();
@@ -202,6 +213,8 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: 
     ctx.stroke(path);
   } else if (tool === 'pencil' && drawGrain(ctx, s, path, color, env)) {
     // Drawn with its grain.
+  } else if (tool === 'watercolor' && drawWatercolor(ctx, s, env)) {
+    // Drawn in the core's layers (PEN-34).
   } else {
     ctx.fillStyle = color;
     ctx.fill(path);
@@ -223,6 +236,179 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: 
   if (env.stamped.has(s.id)) {
     drawStampedUnderline(ctx, s, env);
   }
+}
+
+/** A watercolor stroke drawn once in its layers (PEN-34): the image and where it sits on the page (pt). */
+export class WatercolorImage {
+  image: ImageBitmap;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+
+  constructor(image: ImageBitmap, x: number, y: number, w: number, h: number) {
+    this.image = image;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+  }
+}
+
+/** At most this many pixels in one stroke's watercolor image; a bigger stroke is drawn coarser. */
+const MAX_WATERCOLOR_PX = 4000000;
+
+/**
+ * The pixels per pt a watercolor image is made at for a view scale (vp per pt): the screen's
+ * pixels, rounded up to a power of two so a zoom doesn't remake every stroke, at most 8.
+ */
+export function watercolorDensity(scaleVp: number, pxPerVp: number): number {
+  const want = Math.max(1, scaleVp * pxPerVp);
+  return Math.min(8, Math.pow(2, Math.ceil(Math.log2(want) - 1e-9)));
+}
+
+/** The cache key of a stroke's watercolor image: it changes when the stroke, its place or the page does. */
+export function watercolorKey(s: StrokeViewM4, density: number, surface: string): string {
+  const b = s.bbox;
+  return `${s.id}|${s.style.color}|${Math.round(b.x * 10)},${Math.round(b.y * 10)},${Math.round(b.width * 10)},` +
+    `${Math.round(b.height * 10)}|${density}|${surface}`;
+}
+
+/** 'rgba(r,g,b,a)' of a '#RRGGBBAA' color with its own alpha times `alpha`. */
+function rgbaOf(hex: string, alpha: number): string {
+  return canvasColor(hex, alpha);
+}
+
+/**
+ * Draws one watercolor stroke from the core's paint (PEN-34 T2), in the core's order: the bleed,
+ * outside the body only; the body, filled once; the rim, a band edgeWidthPt deep inside the outline,
+ * blurred; the pigment pools; then the paper texture on the alpha of all of it. Made once per stroke
+ * in its own image, so paint builds up between strokes but never within one.
+ */
+export function renderWatercolor(s: StrokeViewM4, p: WatercolorPaint, tile: number[], cellPt: number,
+  density: number): WatercolorImage | undefined {
+  if (s.outline.length < 6) {
+    return undefined;
+  }
+  const m = paintMargin(p);
+  const b = s.bbox;
+  const x0 = b.x - m;
+  const y0 = b.y - m;
+  const wPt = b.width + 2 * m;
+  const hPt = b.height + 2 * m;
+  let k = density;
+  while (k > 0.25 && wPt * k * hPt * k > MAX_WATERCOLOR_PX) {
+    k /= 2;
+  }
+  const wPx = Math.max(1, Math.ceil(wPt * k));
+  const hPx = Math.max(1, Math.ceil(hPt * k));
+  // Canvas sizes and drawing are in vp; kv is vp per pt.
+  const kv = px2vp(k);
+  const off = new OffscreenCanvas(px2vp(wPx), px2vp(hPx));
+  const o = off.getContext('2d');
+  o.setTransform(kv, 0, 0, kv, -x0 * kv, -y0 * kv);
+  const path = outlinePath(s.outline);
+  const color = rgbaOf(p.color, 1);
+  // 1. The bleed: the outline blurred, then cleared inside the body.
+  if (p.bleedPt > 0 && p.bleedAlpha > 0) {
+    o.save();
+    o.filter = `blur(${referenceBlur(p.bleedPt * k)}px)`;
+    o.globalAlpha = p.bleedAlpha;
+    o.fillStyle = color;
+    o.fill(path, 'nonzero');
+    o.restore();
+    o.save();
+    o.globalCompositeOperation = 'destination-out';
+    o.fillStyle = color;
+    o.globalAlpha = 1;
+    o.fill(path, 'nonzero');
+    o.restore();
+  }
+  // 2. The body, once.
+  o.save();
+  o.globalAlpha = p.bodyAlpha;
+  o.fillStyle = color;
+  o.fill(path, 'nonzero');
+  o.restore();
+  // 3. The rim: the band edgeWidthPt deep inside the outline, blurred by half that, kept inside.
+  if (p.edgeWidthPt > 0 && p.edgeAlpha > 0) {
+    const band = new OffscreenCanvas(px2vp(wPx), px2vp(hPx));
+    const bo = band.getContext('2d');
+    bo.setTransform(kv, 0, 0, kv, -x0 * kv, -y0 * kv);
+    bo.clip(path, 'nonzero');
+    bo.strokeStyle = color;
+    bo.lineWidth = p.edgeWidthPt * 2;
+    bo.lineJoin = 'round';
+    bo.stroke(path);
+    const rim = band.transferToImageBitmap();
+    o.save();
+    o.clip(path, 'nonzero');
+    o.filter = `blur(${referenceBlur(p.edgeWidthPt / 2 * k)}px)`;
+    o.globalAlpha = p.edgeAlpha;
+    o.drawImage(rim, x0, y0, wPx / k, hPx / k);
+    o.restore();
+  }
+  // 4. Pools of pigment: soft discs, full in the middle and clear at the rim, inside the stroke.
+  if (p.stamps.length >= 4) {
+    o.save();
+    o.clip(path, 'nonzero');
+    for (let i = 0; i + 3 < p.stamps.length; i += 4) {
+      const sx = p.stamps[i];
+      const sy = p.stamps[i + 1];
+      const r = p.stamps[i + 2];
+      const a = p.stamps[i + 3];
+      if (r <= 0 || a <= 0) {
+        continue;
+      }
+      const g = o.createRadialGradient(sx, sy, 0, sx, sy, r);
+      g.addColorStop(0, rgbaOf(p.color, a));
+      g.addColorStop(1, rgbaOf(p.color, 0));
+      o.fillStyle = g;
+      o.beginPath();
+      o.arc(sx, sy, r, 0, Math.PI * 2);
+      o.fill();
+    }
+    o.restore();
+  }
+  // 5. The paper texture: the alpha of all of it times the tile, at the page point of each pixel.
+  if (p.textureStrength > 0 && tile.length > 0) {
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    const data = o.getImageData(0, 0, px2vp(wPx), px2vp(hPx));
+    applyTexture(data.data, data.width, data.height, x0, y0, data.width / wPt, p.textureStrength, tile, cellPt);
+    o.putImageData(data, 0, 0);
+  }
+  return new WatercolorImage(off.transferToImageBitmap(), x0, y0, wPx / k, hPx / k);
+}
+
+/**
+ * The canvas blur (a Gaussian's standard deviation, px) that matches the core's reference blur of
+ * `sigmaPx`: three box blurs of radius r = round(sigma * √3), whose spread is √(r (r + 1)).
+ */
+export function referenceBlur(sigmaPx: number): number {
+  if (sigmaPx < 0.5) {
+    return 0;
+  }
+  const r = Math.max(1, Math.round(sigmaPx * Math.sqrt(3)));
+  return Math.sqrt(r * (r + 1));
+}
+
+/** A watercolor stroke from its cached image, made at pen-up from the core's paint (PEN-34). */
+function drawWatercolor(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: RenderEnv): boolean {
+  const key = watercolorKey(s, env.watercolorDensity, env.watercolorSurface);
+  let img = env.watercolors.get(key);
+  if (img === undefined) {
+    const paint = env.watercolorPaint(s);
+    if (paint === undefined) {
+      return false;
+    }
+    img = renderWatercolor(s, paint, env.watercolorTile, env.watercolorCellPt, env.watercolorDensity);
+    if (img === undefined) {
+      return false;
+    }
+    env.watercolors.set(key, img);
+  }
+  ctx.drawImage(img.image, img.x, img.y, img.w, img.h);
+  return true;
 }
 
 /** A pencil stroke: its grain cells, clipped to the outline (nonzero, as the outline is filled). */

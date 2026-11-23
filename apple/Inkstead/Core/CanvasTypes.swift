@@ -46,10 +46,14 @@ struct InkPenStyle: Equatable, Hashable, Codable {
     var heads: String = "none"
     /// Tape pattern: solid, stripes, dots, checks, washi.
     var pattern: String = "solid"
+    /// Watercolor (PEN-34): how wet, 0 (Dry) to 1 (Wet), and the paper texture.
+    var wetness: Float = 0.5
+    var texture: Bool = true
 
     init(
         tool: InkTool, color: String, width: Float, lineStyle: InkLineStyle = .solid, opacity: Float = 1,
-        nibAngle: Float = 30, ratio: Float = 6, fill: String? = nil, heads: String = "none", pattern: String = "solid"
+        nibAngle: Float = 30, ratio: Float = 6, fill: String? = nil, heads: String = "none", pattern: String = "solid",
+        wetness: Float = 0.5, texture: Bool = true
     ) {
         self.tool = tool
         self.color = color
@@ -61,6 +65,8 @@ struct InkPenStyle: Equatable, Hashable, Codable {
         self.fill = fill
         self.heads = heads
         self.pattern = pattern
+        self.wetness = wetness
+        self.texture = texture
     }
 
     init(_ style: InkStyle) {
@@ -81,15 +87,40 @@ struct InkShapeFit: Equatable {
     var outline: [Float]
 }
 
-/// The 24 shapes of the shape panel (PEN-19), by their core names.
+/// The shapes of the shape panel (PEN-19, PEN-33). The raw values are the app's own
+/// (kebab case, kept for saved choices); `coreName` is the core's.
 enum InkShapeKind: String, CaseIterable, Identifiable {
     case line, arrow, doubleArrow = "double-arrow", curvedArrow = "curved-arrow"
     case rectangle, roundedRectangle = "rounded-rectangle", square, circle, ellipse
     case triangle, rightTriangle = "right-triangle", diamond, parallelogram, trapezoid
     case pentagon, hexagon, octagon, star, heart, cloud, speechBubble = "speech-bubble"
     case cylinder, cube, axes
+    // M12 (PEN-33).
+    case polyline, polygon, curve, arc, sine, pie, brace, callout
 
     var id: String { rawValue }
+
+    /// The core's name: camel case (`doubleArrow`).
+    var coreName: String {
+        let parts = rawValue.split(separator: "-")
+        return parts.enumerated().map { i, part in i == 0 ? String(part) : part.prefix(1).uppercased() + part.dropFirst() }.joined()
+    }
+
+    /// The kind for a core name (or one of the app's own spellings); nil for one this app doesn't know.
+    init?(coreName: String) {
+        if let kind = InkShapeKind.allCases.first(where: { $0.coreName == coreName || $0.rawValue == coreName }) {
+            self = kind
+        } else {
+            return nil
+        }
+    }
+
+    /// Polyline, closed polyline and curve are made tap by tap (PEN-33, shapes T10).
+    var isPointKind: Bool { [.polyline, .polygon, .curve].contains(self) }
+
+    /// The shapes new in M12, ringed in the panel (shapes T9). The core's `shape_new_kinds` says
+    /// the same; this is the stub's answer.
+    static let newInM12: [InkShapeKind] = [.polyline, .polygon, .curve, .arc, .sine, .pie, .brace, .callout]
 
     var title: String {
         switch self {
@@ -117,11 +148,87 @@ enum InkShapeKind: String, CaseIterable, Identifiable {
         case .cylinder: CanvasL10n.tr("Cylinder")
         case .cube: CanvasL10n.tr("Cube")
         case .axes: CanvasL10n.tr("Coordinate axes")
+        case .polyline: CanvasL10n.tr("Polyline")
+        case .polygon: CanvasL10n.tr("Closed polyline")
+        case .curve: CanvasL10n.tr("Curve")
+        case .arc: CanvasL10n.tr("Arc")
+        case .sine: CanvasL10n.tr("Wave")
+        case .pie: CanvasL10n.tr("Pie")
+        case .brace: CanvasL10n.tr("Braces")
+        case .callout: CanvasL10n.tr("Callout")
         }
     }
 
     /// Lines are drawn start to end; the others corner to corner.
     var isLine: Bool { [.line, .arrow, .doubleArrow, .curvedArrow].contains(self) }
+}
+
+/// A group of the shape panel (shapes T9): `basic`, `lines` or `marks`, its shapes in panel order.
+struct InkShapePanelGroup: Equatable, Identifiable {
+    var id: String
+    var kinds: [InkShapeKind]
+
+    var title: String {
+        switch id {
+        case "basic": CanvasL10n.tr("Basic")
+        case "lines": CanvasL10n.tr("Lines and curves")
+        case "marks": CanvasL10n.tr("Marks")
+        default: id
+        }
+    }
+
+    /// The groups as the core has them (`shapes::PANEL_GROUPS`), for the stub.
+    static let standard: [InkShapePanelGroup] = [
+        InkShapePanelGroup(id: "basic", kinds: [
+            .line, .arrow, .doubleArrow, .curvedArrow, .rectangle, .roundedRectangle, .square, .circle, .ellipse,
+            .triangle, .rightTriangle, .diamond, .parallelogram, .trapezoid, .pentagon, .hexagon, .octagon,
+            .star, .heart, .cloud, .cylinder, .cube,
+        ]),
+        InkShapePanelGroup(id: "lines", kinds: [.polyline, .polygon, .curve, .arc, .sine, .axes]),
+        InkShapePanelGroup(id: "marks", kinds: [.pie, .brace, .callout, .speechBubble]),
+    ]
+}
+
+/// A polyline, closed polyline or curve made tap by tap, and whether its points were thinned
+/// (over 500: said once).
+struct InkPointShape: Equatable {
+    var fit: InkShapeFit
+    var thinned: Bool
+}
+
+/// What a tap does while a shape is made point by point (shapes T10).
+enum InkPointTap: String {
+    case add, close, finish
+}
+
+/// One handle of a shape, in the shape's own coordinates (before the stroke's transform).
+struct InkShapeHandle: Equatable {
+    var id: String
+    var x: Float
+    var y: Float
+
+    var point: CGPoint { CGPoint(x: CGFloat(x), y: CGFloat(y)) }
+}
+
+/// A shape after a handle drag, and what to show next to the pen (shapes T11, T12).
+struct InkShapeHandleDrag: Equatable {
+    var fit: InkShapeFit
+    /// none, percent (a pie), cornerRadius or periods (a wave).
+    var valueKind: String
+    var value: Float
+
+    /// "60 % · 40 %", "Corner 40"; nil when there is nothing to show.
+    var label: String? {
+        switch valueKind {
+        case "percent":
+            let part = Int(value.rounded())
+            return CanvasL10n.format("%lld %% · %lld %%", part, 100 - part)
+        case "cornerRadius":
+            return CanvasL10n.format("Corner %lld", Int(value.rounded()))
+        default:
+            return nil
+        }
+    }
 }
 
 /// Mirrored ink (PEN-29): the axis through (x, y), turned by `angleDeg`.
@@ -462,6 +569,23 @@ protocol CanvasLibraryBackend: AnyObject {
     func recognizeShape(style: InkPenStyle, points: [InkSample], always: Bool) -> InkShapeFit?
     func adjustShape(_ fit: InkShapeFit, x: Float, y: Float) -> InkShapeFit
     func panelShape(kind: String, rect: CGRect) -> InkShapeFit
+    /// The watercolor brush (PEN-34): the paper tile, the wetness steps (Dry, Medium, Wet) and the
+    /// share of pixels that differ between two RGBA images.
+    func watercolorTile() -> InkWatercolorTile
+    func watercolorWetnessSteps() -> [Float]
+    func watercolorImageDiff(_ a: Data, _ b: Data, tolerance: UInt8) -> Float
+    /// The shape panel's groups and the shapes it rings as new (PEN-33).
+    func shapePanelGroups() -> [InkShapePanelGroup]
+    func shapeNewKinds() -> [InkShapeKind]
+    /// What a tap at (x, y) does to a shape made point by point (`points` x0, y0, ...).
+    func pointShapeTap(points: [Float], x: Float, y: Float, doubleTap: Bool) -> InkPointTap
+    /// The polyline, closed polyline or curve through `points`; nil for fewer than two points.
+    func pointShape(kind: InkShapeKind, points: [Float], closed: Bool) -> InkPointShape?
+    /// A shape's handles (its `params` JSON), in its own coordinates.
+    func shapeHandles(params: String) -> [InkShapeHandle]
+    func shapeHandle(params: String, at point: CGPoint, radius: Float) -> String?
+    /// Handle `id` moved to `point`; `all`: a held finger gives every corner the radius.
+    func dragShapeHandle(params: String, id: String, to point: CGPoint, all: Bool) -> InkShapeHandleDrag?
     func snapRulerAngle(_ degrees: Float) -> Float
     /// The ruler's body in page points; its edges are the ones strokes snap to (#168).
     func rulerOutline(_ pose: InkRulerPose) -> [CGPoint]
@@ -532,6 +656,14 @@ protocol CanvasNotebookBackend: AnyObject {
 protocol CanvasPageBackend: AnyObject {
     func commit(style: InkPenStyle, points: [InkSample], options: InkCommitOptions) throws -> InkCommitResult
     func addShape(style: InkPenStyle, fit: InkShapeFit) throws -> InkPageChange
+    /// A panel shape fitted to the page: a wave started on coordinate axes runs along them (PEN-33).
+    func fitShapeToPage(_ fit: InkShapeFit) -> InkShapeFit
+    /// How to draw watercolor stroke `id`; nil for any other stroke (PEN-34).
+    func watercolorPaint(_ id: String, darkPage: Bool, eInk: Bool) throws -> InkWatercolorPaint?
+    /// The core's reference render of a watercolor stroke on white paper: RGBA, top row first.
+    func watercolorReference(_ id: String, origin: CGPoint, width: Int, height: Int, scale: Float, darkPage: Bool) throws -> Data?
+    /// A shape stroke's new shape after a handle drag. One undo step.
+    func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange
     func measure(ids: [String], scale: Float) throws -> InkMeasurement?
 
     func objects() throws -> [InkObject]
@@ -540,7 +672,9 @@ protocol CanvasPageBackend: AnyObject {
     func addObject(json: String) throws -> InkObject
     func updateObject(_ id: String, patch: String) throws -> InkPageChange
     func objectText(_ id: String, cell: String?) throws -> String
-    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws
+    /// One typed edit of a text box, table cell, sticky note, label or frame name (PAG-15): the
+    /// object as it is now, so the page, VoiceOver and other views follow the typing.
+    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws -> InkPageChange
     /// Ticks or clears a checkbox (PAG-21). One undo step.
     func toggleCheckbox(_ id: String) throws -> InkPageChange
     /// Ungroup on a sticky note (PAG-26): its text and pictures become loose objects, its ink
@@ -561,6 +695,10 @@ protocol CanvasPageBackend: AnyObject {
     func select(polygon: [Float], mostly: Bool, kinds: InkSelectKinds) throws -> InkSelection
     func selectRect(_ rect: CGRect, mostly: Bool, kinds: InkSelectKinds) throws -> InkSelection
     func hit(x: Float, y: Float, radius: Float) throws -> InkSelection
+    /// Circle to lasso (PEN-35): at the hold of a stroke, what its loop holds by the lasso's rule
+    /// (`points` x0, y0, ... in page points); nil when it is no closed loop around something, or
+    /// `tool` never selects (tape, the highlighter while it fills).
+    func circleToLasso(tool: InkTool, fillMode: Bool, points: [Float], mostly: Bool, kinds: InkSelectKinds) -> InkSelection?
     func mirrorGroup(_ id: String) throws -> InkSelection
 
     func transformItems(_ selection: InkSelection, by transform: CGAffineTransform) throws -> InkPageChange

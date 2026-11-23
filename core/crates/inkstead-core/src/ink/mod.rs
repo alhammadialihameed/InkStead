@@ -13,6 +13,7 @@ pub mod modifier;
 pub mod points;
 pub mod pressure;
 pub mod svg;
+pub mod watercolor;
 pub mod wet;
 
 use std::fmt;
@@ -193,6 +194,8 @@ open_enum!(
         Brush => "brush",
         /// Masking tape (PEN-22), M4.
         Tape => "tape",
+        /// Watercolor brush (PEN-34), M12.
+        Watercolor => "watercolor",
     }
 );
 

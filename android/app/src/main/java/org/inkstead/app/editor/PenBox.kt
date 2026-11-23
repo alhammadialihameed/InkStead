@@ -102,6 +102,9 @@ class PenBoxActions(
     val onHighlighterFill: ((Boolean) -> Unit)? = null,
     val fillGapMm: Float = 2f,
     val onFillGapMm: ((Float) -> Unit)? = null,
+    /** The watercolor brush's wetness, 0 (dry) to 1 (wet) (PEN-34, flow 12 "Watercolor: the brush"). */
+    val watercolorWetness: Float = 0.5f,
+    val onWatercolorWetness: ((Float) -> Unit)? = null,
 )
 
 /** Width in pt shown in mm with one or two decimals. */
@@ -315,6 +318,8 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
     }
     val onFill = actions.onHighlighterFill
     if (pen == PenTool.Highlighter && onFill != null) HighlighterFill(state, actions, onFill)
+    val onWet = actions.onWatercolorWetness
+    if (pen == PenTool.Watercolor && onWet != null) WatercolorWetness(actions.watercolorWetness, onWet)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         val palette = PenDefaults.paletteFor(pen)
         palette.forEach { c ->
@@ -358,6 +363,19 @@ private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: 
         Text(stringResource(R.string.fill_under_ink), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     } else {
         Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    }
+}
+
+/** Wetness: Dry · Medium · Wet, the core's three steps (PEN-34 T4). */
+@Composable
+private fun WatercolorWetness(wetness: Float, onWetness: (Float) -> Unit) {
+    val ink = LocalInkColors.current
+    val steps = org.inkstead.app.ink.Watercolor.WETNESS_STEPS
+    val on = org.inkstead.app.ink.Watercolor.wetnessStep(wetness, steps)
+    val names = listOf(R.string.cv_watercolor_dry, R.string.cv_watercolor_medium, R.string.cv_watercolor_wet)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("watercolorWetness")) {
+        Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.padding(end = Spacing.s2))
+        steps.forEachIndexed { i, w -> Chip(stringResource(names[i]), i == on) { onWetness(w) } }
     }
 }
 

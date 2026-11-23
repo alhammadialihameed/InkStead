@@ -21,7 +21,7 @@ final class DisplaySettings {
     /// always stays.
     static let toolbarChoices = ToolbarChoices(
         available: [
-            "ballpoint", "fountain", "pencil", "highlighter", "calligraphy", "softpaint", "brush", "tape",
+            "ballpoint", "fountain", "pencil", "highlighter", "calligraphy", "softpaint", "brush", "watercolor", "tape",
             "eraser", "lasso", "shapes", "text", "connector", "space", "laser", "more",
         ],
         defaults: ["ballpoint", "fountain", "pencil", "highlighter", "eraser", "lasso", "more"],

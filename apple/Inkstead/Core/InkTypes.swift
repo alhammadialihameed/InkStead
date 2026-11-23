@@ -13,6 +13,8 @@ import Foundation
 enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
     case ballpoint, fountain, pencil, highlighter
     case calligraphy, softpaint, brush, tape
+    /// The watercolor brush (PEN-34, M12).
+    case watercolor
 
     var id: String { rawValue }
 
@@ -21,7 +23,7 @@ enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
     static var allCases: [InkTool] { [.ballpoint, .fountain, .pencil, .highlighter] }
 
     /// Every pen the notebook editor offers (PEN-07 and PEN-28). Tape has its own tool.
-    static let notebookPens: [InkTool] = [.ballpoint, .fountain, .pencil, .highlighter, .calligraphy, .softpaint, .brush]
+    static let notebookPens: [InkTool] = [.ballpoint, .fountain, .pencil, .highlighter, .calligraphy, .softpaint, .brush, .watercolor]
 
     var name: String {
         switch self {
@@ -33,6 +35,7 @@ enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
         case .softpaint: CanvasL10n.tr("SoftPaint")
         case .brush: CanvasL10n.tr("Brush")
         case .tape: CanvasL10n.tr("Tape")
+        case .watercolor: CanvasL10n.tr("Watercolor")
         }
     }
 
@@ -55,6 +58,7 @@ enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
         case .softpaint: [2, 4, 6, 10, 16]
         case .brush: [1, 2, 4, 6, 10]
         case .tape: [3, 5, 8, 12, 20]
+        case .watercolor: [4, 8, 10, 14, 20]
         }
     }
 }

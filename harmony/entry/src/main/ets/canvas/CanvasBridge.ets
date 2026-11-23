@@ -1,6 +1,23 @@
-import inkstead, { InkPoint, Rect } from 'libinkstead_ohos.so';
+import inkstead, {
+  InkPoint,
+  PointShape,
+  Rect,
+  ShapeHandle,
+  ShapeHandleDrag,
+  ShapePanelGroup
+} from 'libinkstead_ohos.so';
 import { PenStyle, RulerPose, ShapeFit } from './CanvasApi';
+import { isPointKindLocal, NEW_SHAPE_KINDS, SHAPE_GROUPS } from './ShapeCatalog';
+import {
+  canonicalKindLocal,
+  stubDragShapeHandle,
+  stubPointShape,
+  stubPointTap,
+  stubShapeHandleAt,
+  stubShapeHandles
+} from './StubMoreShapes';
 import { stubAdjust, stubFragmentSvg, stubPanelShape, stubRecognize } from './StubShapes';
+import { TILE_CELL_PT, tileLocal, WETNESS_STEPS } from './Watercolor';
 import { alongRuler, rotateRuler, rulerCorners, snapAngleLocal } from './ToolsMath';
 
 // The M4 free functions of the core (shape recognition and the ruler snap), declared in the M4
@@ -125,4 +142,163 @@ export function fragmentSvg(fragment: string): string {
     }
   }
   return stubFragmentSvg(fragment);
+}
+
+// More shapes (PEN-33): the panel's groups, point-by-point shapes and a shape's own handles. The
+// stub's versions (StubMoreShapes) answer without the core.
+
+/** The shape panel's groups (T9); the app's copy of the core's list without the core. */
+export function shapePanelGroups(): ShapePanelGroup[] {
+  if (core() && typeof inkstead.shapePanelGroups === 'function') {
+    try {
+      const groups = inkstead.shapePanelGroups();
+      if (groups.length > 0) {
+        return groups;
+      }
+    } catch (e) {
+      // fall through
+    }
+  }
+  return SHAPE_GROUPS;
+}
+
+/** The shapes the panel rings as new. */
+export function shapeNewKinds(): string[] {
+  if (core() && typeof inkstead.shapeNewKinds === 'function') {
+    try {
+      return inkstead.shapeNewKinds();
+    } catch (e) {
+      // fall through
+    }
+  }
+  return NEW_SHAPE_KINDS;
+}
+
+/** True for polyline, closed polyline and curve, which are made tap by tap (T10). */
+export function isPointShapeKind(kind: string): boolean {
+  if (core() && typeof inkstead.shapeIsPointKind === 'function') {
+    try {
+      return inkstead.shapeIsPointKind(kind);
+    } catch (e) {
+      // fall through
+    }
+  }
+  return isPointKindLocal(canonicalKindLocal(kind));
+}
+
+/** A polyline, closed polyline or curve through flat points; undefined for fewer than two. */
+export function pointShape(kind: string, points: number[], closed: boolean): PointShape | undefined {
+  if (core() && typeof inkstead.pointShape === 'function') {
+    try {
+      const s = inkstead.pointShape(kind, points, closed);
+      return s === null ? undefined : s;
+    } catch (e) {
+      // fall through
+    }
+  }
+  return stubPointShape(kind, points, closed);
+}
+
+/** What a tap does while a point-by-point shape is made: 'add', 'close' or 'finish'. */
+export function pointShapeTap(points: number[], x: number, y: number, doubleTap: boolean): string {
+  if (core() && typeof inkstead.pointShapeTap === 'function') {
+    try {
+      return inkstead.pointShapeTap(points, x, y, doubleTap);
+    } catch (e) {
+      // fall through
+    }
+  }
+  return stubPointTap(points, x, y, doubleTap);
+}
+
+/** A shape's own handles (T11, T12), in the shape's coordinates. */
+export function shapeHandles(paramsJson: string): ShapeHandle[] {
+  if (core() && typeof inkstead.shapeHandles === 'function') {
+    try {
+      return inkstead.shapeHandles(paramsJson);
+    } catch (e) {
+      // fall through
+    }
+  }
+  return stubShapeHandles(paramsJson);
+}
+
+/** The handle within `radius` pt of a point (shape coordinates), nearest first. */
+export function shapeHandleAt(paramsJson: string, x: number, y: number, radius: number): string | undefined {
+  if (core() && typeof inkstead.shapeHandleAt === 'function') {
+    try {
+      const id = inkstead.shapeHandleAt(paramsJson, x, y, radius);
+      return id === null ? undefined : id;
+    } catch (e) {
+      // fall through
+    }
+  }
+  return stubShapeHandleAt(paramsJson, x, y, radius);
+}
+
+/** The shape with handle `id` at (x, y); `all`: a held finger gives every corner the radius. */
+export function dragShapeHandle(paramsJson: string, id: string, x: number, y: number,
+  all: boolean): ShapeHandleDrag | undefined {
+  if (core() && typeof inkstead.dragShapeHandle === 'function') {
+    try {
+      const d = inkstead.dragShapeHandle(paramsJson, id, x, y, all);
+      return d === null ? undefined : d;
+    } catch (e) {
+      // fall through
+    }
+  }
+  return stubDragShapeHandle(paramsJson, id, x, y);
+}
+
+// The watercolor brush (PEN-34): the paper tile and the wetness steps, from the core, or the app's
+// port of them (Watercolor.ets) without it.
+
+let tileCache: number[] | undefined = undefined;
+
+/** The paper tile, 64 × 64 values 0 to 255, row by row; asked for once. */
+export function watercolorTile(): number[] {
+  const hit = tileCache;
+  if (hit !== undefined) {
+    return hit;
+  }
+  let tile: number[] = [];
+  if (core() && typeof inkstead.watercolorTile === 'function') {
+    try {
+      tile = inkstead.watercolorTile();
+    } catch (e) {
+      tile = [];
+    }
+  }
+  if (tile.length === 0) {
+    tile = tileLocal();
+  }
+  tileCache = tile;
+  return tile;
+}
+
+/** One tile cell on the paper, in pt. */
+export function watercolorTileCellPt(): number {
+  if (core() && typeof inkstead.watercolorTileCellPt === 'function') {
+    try {
+      return inkstead.watercolorTileCellPt();
+    } catch (e) {
+      // fall through
+    }
+  }
+  return TILE_CELL_PT;
+}
+
+/** The pen panel's wetness steps: Dry, Medium, Wet. */
+export function watercolorWetnessSteps(): number[] {
+  if (core() && typeof inkstead.watercolorWetnessSteps === 'function') {
+    try {
+      const steps = inkstead.watercolorWetnessSteps();
+      if (steps.length > 0) {
+        return steps;
+      }
+    } catch (e) {
+      // fall through
+    }
+  }
+  return WETNESS_STEPS;
 }

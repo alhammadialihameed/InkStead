@@ -162,7 +162,7 @@ class InkSurfaceView(
     private var builtVersion = -1
 
     // Pen state
-    private enum class Mode { None, Ink, Erase, Lasso, MoveSelection, ScaleSelection, RotateSelection, Canvas }
+    private enum class Mode { None, Ink, Erase, Lasso, MoveSelection, ScaleSelection, RotateSelection, Canvas, ShapeHandle }
 
     private var mode = Mode.None
     private var penPointerId = NO_POINTER
@@ -342,7 +342,14 @@ class InkSurfaceView(
         if (canvasController === canvas) return
         canvasController?.removeListener(canvasListener)
         canvasController = canvas
-        gestures = canvas?.let { CanvasGestures(it).apply { accent = colors.accent; darkPage = LaserLook.isDark(colors.page) } }
+        gestures = canvas?.let {
+            CanvasGestures(it).apply {
+                accent = colors.accent
+                darkPage = LaserLook.isDark(colors.page)
+                density = resources.displayMetrics.density
+                handleLabel = { kind, value -> shapeHandleLabel(kind, value) }
+            }
+        }
         images?.shutdown()
         images = canvas?.let { cc ->
             ImageCache(
@@ -376,6 +383,14 @@ class InkSurfaceView(
 
     /** Draws the dry layer again, for example when the backdrop has new tiles. */
     fun refresh() = rebuildDry(force = true)
+
+    /** E-ink mode (M9): watercolor is a flat tint there (PEN-34 T7). */
+    var eInk: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            rebuildDry(force = true)
+        }
 
     fun setColors(colors: CanvasColors) {
         if (colors == this.colors) return
@@ -719,6 +734,13 @@ class InkSurfaceView(
     private var a11yRuler: org.inkstead.app.ink.RulerPose? = null
     private val rulerNode get() = if (a11yRuler != null) pageObjects.size else NO_OBJECT
 
+    /** The label next to a dragged shape handle (PEN-33): "60 % · 40 %" or "Corner 40". */
+    private fun shapeHandleLabel(kind: String, value: Float): String? = when (kind) {
+        "percent" -> Math.round(value).let { context.getString(R.string.cv_shape_pie_share, it, 100 - it) }
+        "cornerRadius" -> context.getString(R.string.cv_shape_corner, Math.round(value))
+        else -> null
+    }
+
     private fun rulerName(kind: String): String = context.getString(
         when (kind) {
             "setsquare" -> R.string.cv_set_square
@@ -945,6 +967,8 @@ class InkSurfaceView(
         builtVersion = scene.version
         dryBuilds++
         val ordered = scene.renderOrder()
+        // The watercolor paint of new strokes, from the core, before the render thread draws them (PEN-34).
+        WatercolorRenderer.prefetch(ordered, c.canvasPage, c.canvas?.geometry, LaserLook.isDark(colors.page), eInk)
         val keep = HashMap<StrokeView, RenderStroke>(ordered.size * 2)
         val strokes = ordered.map { v -> pathCache[v] ?: SceneRenderer.renderStroke(v) }.onEach { keep[it.view] = it }
         pathCache.clear()
@@ -957,7 +981,12 @@ class InkSurfaceView(
             pattern = Templates.pattern(page.template, page.width, page.height, colors.rtl),
             strokes = strokes,
             colors = colors,
-            hidden = if (mode == Mode.Erase) HashSet(eraseHidden) else emptySet(),
+            hidden = when (mode) {
+                Mode.Erase -> HashSet(eraseHidden)
+                // The dragged shape stands in for its stroke (PEN-33).
+                Mode.ShapeHandle -> setOfNotNull(gestures?.draggedShape)
+                else -> emptySet()
+            },
             movingIds = if (moving) c.state.selection?.ids?.toSet().orEmpty() else emptySet(),
             moving = dragMatrix,
             eraseTrail = if (mode == Mode.Erase) eraseTrail?.let { Path(it) } else null,
@@ -1526,6 +1555,8 @@ class InkSurfaceView(
         val selection = c.state.selection
         val tool = if (isFinger && type == MotionEvent.TOOL_TYPE_FINGER) c.state.tool else effectiveTool(c, e, i)
         mode = when {
+            // The selected shape's own handles first; corner handles sit clear of the box's (PEN-33).
+            selection != null && gestures?.handleDown(pageX(sx, sy), pageY(sx, sy)) == true -> Mode.ShapeHandle
             selection != null && hitsRotateHandle(selection.bounds, sx, sy) -> Mode.RotateSelection
             selection != null && hitsHandle(selection.bounds, sx, sy) != null -> Mode.ScaleSelection
             selection != null && hitsSelection(selection.bounds, sx, sy) -> Mode.MoveSelection
@@ -1552,6 +1583,7 @@ class InkSurfaceView(
                 scaleStartDist = maxOf(1f, hypot(pageX(sx, sy) - ax, pageY(sx, sy) - ay))
                 dragMatrix = Affine.Identity
             }
+            Mode.ShapeHandle -> rebuildDry(force = true)
             Mode.RotateSelection -> {
                 val b = selection!!.bounds
                 scaleAnchorX = b.x + b.width / 2; scaleAnchorY = b.y + b.height / 2
@@ -1649,6 +1681,13 @@ class InkSurfaceView(
             if (shapeTried) return
             shapeTried = true
             val style = canvasController?.penStyle(c.state.penStyle) ?: return
+            // Circle to lasso (PEN-35): a loop around something selects it, with hold to shape's haptic;
+            // the loop's ink goes and nothing is committed.
+            if (g.inkCircle(input.points, style)) {
+                performHapticFeedback(ShapeSnapHaptic.constant(Build.VERSION.SDK_INT))
+                abandonPen()
+                return
+            }
             val shape = g.inkHold(input.points, style) ?: return
             // The system's confirm haptic when the shape snaps (PEN-06 haptics).
             performHapticFeedback(ShapeSnapHaptic.constant(Build.VERSION.SDK_INT))
@@ -1691,6 +1730,13 @@ class InkSurfaceView(
                 o = g.move(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)), e.eventTime)
                 renderWet(WetFrame(transform, colors = colors, density = density, overlay = o))
             }
+            Mode.ShapeHandle -> {
+                val g = gestures ?: return
+                // A held finger gives every corner the same radius (PEN-31, PEN-33 T12).
+                val step = g.handleMove(pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)), all = modifierFinger != NO_POINTER)
+                if (step.stepped) performHapticFeedback(org.inkstead.app.canvas.SegmentHaptic.constant(Build.VERSION.SDK_INT))
+                renderWet(WetFrame(transform, colors = colors, density = density, overlay = step.overlay))
+            }
             Mode.ScaleSelection -> {
                 // Corner handles keep proportions (PEN-13).
                 dragMatrix = SelectionDrag.cornerScale(scaleAnchorX, scaleAnchorY, scaleStartDist, pageX(e.getX(i), e.getY(i)), pageY(e.getX(i), e.getY(i)))
@@ -1713,6 +1759,19 @@ class InkSurfaceView(
     private fun penUp(c: EditorController, e: MotionEvent, i: Int) {
         removeCallbacks(holdCheck)
         removeCallbacks(fingerHold)
+        if (mode == Mode.ShapeHandle) {
+            mode = Mode.None
+            penPointerId = NO_POINTER
+            penIsFinger = false
+            clearWet()
+            try {
+                gestures?.handleUp()
+            } catch (ex: Exception) {
+                Log.e(TAG, "Reshape failed", ex)
+            }
+            rebuildDry(force = true)
+            return
+        }
         if (mode == Mode.Canvas) {
             val g = gestures
             mode = Mode.None
@@ -1813,7 +1872,7 @@ class InkSurfaceView(
                         else -> rebuildDry(force = true)
                     }
                 }
-                Mode.None, Mode.Canvas -> Unit
+                Mode.None, Mode.Canvas, Mode.ShapeHandle -> Unit
             }
         } catch (ex: Exception) {
             // A failed core call must not take the stroke handling down with it.
@@ -1831,6 +1890,7 @@ class InkSurfaceView(
         removeCallbacks(fingerHold)
         gestures?.inkCancel()
         gestures?.cancel()
+        gestures?.handleCancel()
         mode = Mode.None
         penPointerId = NO_POINTER
         penIsFinger = false

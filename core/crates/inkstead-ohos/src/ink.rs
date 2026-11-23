@@ -35,6 +35,8 @@ pub enum PenTool {
     Brush,
     /// Masking tape (M4).
     Tape,
+    /// Watercolor brush (PEN-34, M12).
+    Watercolor,
 }
 
 impl From<&core::Tool> for PenTool {
@@ -47,6 +49,7 @@ impl From<&core::Tool> for PenTool {
             core::Tool::SoftPaint => PenTool::SoftPaint,
             core::Tool::Brush => PenTool::Brush,
             core::Tool::Tape => PenTool::Tape,
+            core::Tool::Watercolor => PenTool::Watercolor,
             _ => PenTool::Ballpoint,
         }
     }
@@ -63,6 +66,7 @@ impl From<PenTool> for core::Tool {
             PenTool::SoftPaint => core::Tool::SoftPaint,
             PenTool::Brush => core::Tool::Brush,
             PenTool::Tape => core::Tool::Tape,
+            PenTool::Watercolor => core::Tool::Watercolor,
         }
     }
 }
@@ -148,6 +152,7 @@ impl StrokeStyle {
             PenTool::SoftPaint => core::Tool::SoftPaint,
             PenTool::Brush => core::Tool::Brush,
             PenTool::Tape => core::Tool::Tape,
+            PenTool::Watercolor => core::Tool::Watercolor,
         };
         Ok(core::StrokeStyle::for_pen(tool, color, self.width))
     }

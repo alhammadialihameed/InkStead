@@ -74,7 +74,7 @@ data class FingerModifiers(
         /** The group of a toolbar tool id, or null for tools without a second behavior. */
         fun groupOf(tool: String): String? = when (tool) {
             "highlighter" -> "highlighter"
-            "ballpoint", "fountain", "pencil", "calligraphy", "softpaint", "brush", "pen" -> "pen"
+            "ballpoint", "fountain", "pencil", "calligraphy", "softpaint", "brush", "watercolor", "pen" -> "pen"
             "eraser" -> "eraser"
             "lasso" -> "lasso"
             "shapes" -> "shapes"

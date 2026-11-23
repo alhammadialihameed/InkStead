@@ -8,7 +8,7 @@ enum InkIcon: String {
     case pen, fountainPen, pencil, highlighter, eraser, lasso, undo, redo, sidebar, plus, more
     // M4: from design/icons where it has them (ruler, shapes, text, image,
     // lock), the others drawn on the same 24 grid with the same stroke.
-    case calligraphy, brush, softpaint, tape, ruler, shapes, text, image, lock
+    case calligraphy, brush, softpaint, tape, ruler, shapes, text, image, lock, watercolor
     case laser, layers, outline, sticker, table, checkbox, link, zoom, space, connector, mirror, tools
 
     var pathData: String {
@@ -32,6 +32,8 @@ enum InkIcon: String {
         case .brush: "M19.5 4.5c-3 1.5-7 5.5-8.5 8l2 2c2.5-1.5 6.5-5.5 8-8.5z M11 12.5c-2.5 0-4 1.5-4 4 0 1.5-1 2.5-2.5 3 3 1 7.5.5 8.5-3z"
         case .softpaint: "M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"
         case .tape: "M3.5 9.5l15-5 2 6-15 5z M7 8.3l2 6 M11 7l2 6 M15 5.6l2 6 M5.5 15.5l-1 4 4-1.5"
+        // A brush over a drop of paint (PEN-34), on the same 24 grid.
+        case .watercolor: "M20 4c-2.5 1.3-6 4.8-7.3 7l1.8 1.8c2.2-1.3 5.7-4.8 7-7.3z M12.7 11c-2 0-3.2 1.2-3.2 3.2 0 1.2-.8 2-2 2.4 2.4.8 6 .4 6.8-2.4z M6 13.5c-1.2 1.6-2 2.7-2 3.7a2 2 0 0 0 4 0"
         case .ruler: "M3.5 15.5l12-12 5 5-12 12z M7 12l2 2 M9.8 9.2l1.5 1.5 M12.6 6.4l2 2 M6.2 14.8l1.2 1.2"
         case .shapes: "M4 4h7v7H4z M17.5 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z M17.5 3.5l4 7h-8z M4 20.5l7-7"
         case .text: "M5 6.5v-2h14v2 M12 4.5v15 M9 19.5h6"
@@ -64,6 +66,7 @@ enum InkIcon: String {
         case .softpaint: .softpaint
         case .brush: .brush
         case .tape: .tape
+        case .watercolor: .watercolor
         }
     }
 }

@@ -42,11 +42,29 @@ import {
 } from '../canvas/CanvasApi';
 import { rulerOutline, rulerTurned, snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
-import { CanvasInput, canvasClipboard, CanvasToast, newTextBox, selectionOfChange } from '../canvas/CanvasInput';
+import {
+  CanvasInput,
+  canvasClipboard,
+  CanvasToast,
+  newTextBox,
+  selectionOfChange,
+  ShapeTarget
+} from '../canvas/CanvasInput';
 import { encodeImage, PickedImage } from '../canvas/EditorKits';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
 import { drawOrder, objectRect } from '../canvas/CanvasObjects';
-import { drawItems, drawTemplateArt, GrainImage, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
+import {
+  drawItems,
+  drawTemplateArt,
+  GrainImage,
+  outlinePath,
+  RenderEnv,
+  watercolorDensity,
+  WatercolorImage
+} from '../canvas/CanvasRenderer';
+import { watercolorTile, watercolorTileCellPt } from '../canvas/CanvasBridge';
+import { WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
+import { CIRCLE_TIPS } from '../canvas/CircleLasso';
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
@@ -78,6 +96,7 @@ import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { isDarkPage, paintOnPaper } from './Paper';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
@@ -163,6 +182,10 @@ const PAGE_MARGIN_VP = 16;
 const CARD_MARK_EDGE = '#2C8C99';
 const CARD_MARK_FILL = '#E6FFFFFF';
 const HANDLE_VP = 7;
+/** A shape's own handles take a 48 vp region (HDS, PEN-33): 24 vp around their center. */
+const SHAPE_HANDLE_REACH_VP = 24;
+/** Narrower than this, the canvas is on a phone: the shorter circle to lasso tip (PEN-35). */
+const PHONE_MAX_VP = 600;
 const TAP_REACH_VP = 8;
 const ROTATE_GAP_VP = 28;
 /** How often the hold-to-snap and laser timers look. */
@@ -345,6 +368,9 @@ export struct PageCanvas {
   private paths: Map<string, Path2D> = new Map();
   /** The pencil's grain images, by stroke id and color (pencil T3). */
   private grains: Map<string, GrainImage> = new Map();
+  /** Watercolor strokes drawn once in their layers (PEN-34), dropped with the stroke or the page. */
+  private watercolors: Map<string, WatercolorImage> = new Map();
+  private watercolorsMade: string = '';
   private images: Map<string, image.PixelMap | null> = new Map();
 
   // Drawing pointer
@@ -361,6 +387,8 @@ export struct PageCanvas {
   private fingerSettings: FingerModifiers = defaultFingerModifiers();
   private fillGapMm: number = 2;
   @State private chipBehavior: string = '';
+  /** A polyline, closed polyline or curve is being made tap by tap: its hint shows (PEN-33 T10). */
+  @State private pointHint: boolean = false;
   @State private chipX: number = 0;
   @State private chipY: number = 0;
   @State private liveMath: LiveMathPage = noLiveMath();
@@ -427,6 +455,10 @@ export struct PageCanvas {
       input.onFollowLink = (target: string) => this.onFollowLink(target);
       input.onVideo = (o: CanvasObject, fromMs: number) => this.toggleVideo(o, fromMs);
       input.onRedrawDry = () => this.redrawDry();
+      input.onPointShape = (active: boolean) => {
+        this.pointHint = active;
+      };
+      input.onCircleSelect = () => this.circleSelected();
       input.onEmptyTap = (x: number, y: number) => {
         this.pasteAt = canvasClipboard().length > 0 ? [x, y] : [];
       };
@@ -443,6 +475,8 @@ export struct PageCanvas {
       this.handle.visible = () => this.visibleRect();
       this.handle.redraw = () => {
         this.layerList = liveLayers(c.canvas.layers);
+        // Another shape picked in the panel finishes a point-by-point one (PEN-33 T10).
+        input.syncPointShape(this.tool);
         this.redrawAll();
       };
       this.handle.toView = (x: number, y: number) => {
@@ -609,6 +643,9 @@ export struct PageCanvas {
       }
       if (this.chipBehavior.length > 0) {
         this.fingerChip()
+      }
+      if (this.pointHint) {
+        this.pointShapeHint()
       }
       if (this.liveCard !== null) {
         this.liveMathCard(this.liveCard)
@@ -1071,6 +1108,7 @@ export struct PageCanvas {
       this.shownPageId = page.id;
       this.paths.clear();
       this.grains.clear();
+      this.watercolors.clear();
       this.cancelPointer();
       input?.clearSelection();
       input?.tape.reset();
@@ -1142,9 +1180,24 @@ export struct PageCanvas {
 
   onToolChange(): void {
     this.pasteAt = [];
+    // Switching tools finishes a point-by-point shape at its last point (PEN-33 T10).
+    this.input?.syncPointShape(this.tool);
     if (this.tool !== 'lasso') {
       this.input?.clearSelection();
     }
+  }
+
+  /**
+   * A held loop selected what it holds (PEN-35). The hold-to-shape snap has no haptic on HarmonyOS, so
+   * neither has this; the first three times (on this device) a toast says how it works (T15).
+   */
+  private circleSelected(): void {
+    const shown = CanvasPrefs.num('circleTipsShown', 0);
+    if (shown >= CIRCLE_TIPS) {
+      return;
+    }
+    CanvasPrefs.set('circleTipsShown', shown + 1);
+    this.onToast(this.viewW < PHONE_MAX_VP ? $r('app.string.circle_tip_phone') : $r('app.string.circle_tip'));
   }
 
   private selectionChanged(): void {
@@ -1174,6 +1227,9 @@ export struct PageCanvas {
         break;
       case 'lockedSkipped':
         this.onToast($r('app.string.canvas_toast_locked_skipped', Number(arg)));
+        break;
+      case 'pointsThinned':
+        this.onToast($r('app.string.canvas_toast_points_thinned'));
         break;
       default:
         break;
@@ -1619,6 +1675,21 @@ export struct PageCanvas {
     env.scale = this.viewScale;
     env.paths = this.paths;
     env.grains = this.grains;
+    // Watercolor (PEN-34): the core's paint per stroke, asked for when its image is made.
+    const dark = isDarkPage(this.paint().page);
+    const eInk = DisplaySettings.eink();
+    env.watercolors = this.watercolors;
+    env.watercolorTile = watercolorTile();
+    env.watercolorCellPt = watercolorTileCellPt();
+    env.watercolorDensity = watercolorDensity(this.viewScale, vp2px(1));
+    env.watercolorSurface = `${dark ? 'dark' : 'light'}${eInk ? '-eink' : ''}`;
+    const made = `${env.watercolorSurface}|${env.watercolorDensity}`;
+    if (made !== this.watercolorsMade) {
+      // Another page color, screen or zoom step: the images are made again as strokes are drawn.
+      this.watercolors.clear();
+      this.watercolorsMade = made;
+    }
+    env.watercolorPaint = (s: StrokeViewM4) => this.controller?.canvas.watercolorPaint(s.id, dark, eInk);
     const c = this.controller;
     if (c !== undefined) {
       env.layers = c.canvas.layers;
@@ -1729,6 +1800,13 @@ export struct PageCanvas {
       }
     });
     staleGrains.forEach((key: string) => this.grains.delete(key));
+    const staleWatercolors: string[] = [];
+    this.watercolors.forEach((_: WatercolorImage, key: string) => {
+      if (!live.has(key.substring(0, key.indexOf('|')))) {
+        staleWatercolors.push(key);
+      }
+    });
+    staleWatercolors.forEach((key: string) => this.watercolors.delete(key));
   }
 
   /** Draws a decoded image, or starts decoding it and draws nothing yet. */
@@ -1807,6 +1885,9 @@ export struct PageCanvas {
       case 'drag':
         this.drawDragPreview(ctx, input);
         break;
+      case 'shapeHandle':
+        this.drawShapeHandleDrag(ctx, input);
+        break;
       case 'connector':
         this.drawConnectorPreview(ctx, input, colors, hair);
         break;
@@ -1816,6 +1897,7 @@ export struct PageCanvas {
       default:
         break;
     }
+    this.drawPointShape(ctx, input, colors, hair);
     this.drawLaser(ctx, input);
     this.drawCardMarks(ctx, hair);
     this.drawFindMarks(ctx, hair);
@@ -1902,6 +1984,10 @@ export struct PageCanvas {
     if (tool === 'highlighter') {
       return 0.35;
     }
+    if (tool === 'watercolor') {
+      // While the pen is down a watercolor stroke is its plain see-through body (PEN-34 T6).
+      return WATERCOLOR_WET_OPACITY;
+    }
     return tool === 'pencil' ? 0.9 : 1;
   }
 
@@ -1977,6 +2063,132 @@ export struct PageCanvas {
     }
   }
 
+  /**
+   * A selected shape's own handles (PEN-33 T11, T12): small accent dots inside the box, where they
+   * sit on the page (the shape's coordinates moved by how far the stroke was moved).
+   */
+  private drawShapeHandles(ctx: CanvasRenderingContext2D, t: ShapeTarget, colors: ThemeColors, hair: number): void {
+    const r = HANDLE_VP * 0.8 / this.viewScale;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.fillStyle = colors.accent;
+    ctx.strokeStyle = colors.surfaceRaised;
+    ctx.lineWidth = hair * 1.5;
+    for (const h of t.handles) {
+      ctx.beginPath();
+      ctx.arc(h.x + t.dx, h.y + t.dy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** A handle drag: the shape as it will be, and the pie's share or the corner radius by the pen. */
+  private drawShapeHandleDrag(ctx: CanvasRenderingContext2D, input: CanvasInput): void {
+    const t = input.handleTarget;
+    const c = this.controller;
+    if (t === undefined || c === undefined) {
+      return;
+    }
+    const drag = input.handleDrag;
+    const view = c.strokesById([t.strokeId]).map((s: StrokeView) => s as StrokeViewM4);
+    if (drag === undefined || view.length === 0) {
+      // Not moved yet: the stroke as it is.
+      if (view.length > 0) {
+        const env = this.env();
+        env.hidden = new Set<string>();
+        drawItems(ctx, drawOrder(view, [], c.canvas.layers), env);
+      }
+      return;
+    }
+    const style = view[0].style;
+    const outline = drag.fit.outline;
+    ctx.save();
+    ctx.translate(t.dx, t.dy);
+    const fill = view[0].fillColor;
+    if (fill !== undefined && fill !== null && outline.length >= 6) {
+      ctx.fillStyle = inkDisplayColor(fill, 1, 'fill', this.paint(), this.c());
+      ctx.fill(outlinePath(outline));
+    }
+    ctx.strokeStyle = inkDisplayColor(style.color, 1, style.tool, this.paint(), this.c());
+    ctx.lineWidth = Math.max(style.width, 1 / this.viewScale);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (outline.length >= 2) {
+      ctx.moveTo(outline[0], outline[1]);
+      for (let i = 2; i + 1 < outline.length; i += 2) {
+        ctx.lineTo(outline[i], outline[i + 1]);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+    const at = input.handlePenAt();
+    const label = this.handleValueLabel(drag.valueKind, drag.value);
+    if (label.length > 0 && at.length === 2) {
+      this.label(ctx, label, at[0], at[1] - 36 / this.viewScale);
+    }
+  }
+
+  /** "60 % · 40 %" for a pie, "Corner 40" for a corner; nothing for other handles. */
+  private handleValueLabel(kind: string, value: number): string {
+    if (kind === 'percent') {
+      const sign = this.text($r('app.string.shape_percent_sign'));
+      const v = Math.round(value);
+      return `${v} ${sign} · ${100 - v} ${sign}`;
+    }
+    if (kind === 'cornerRadius') {
+      try {
+        return getContext(this).resourceManager.getStringSync($r('app.string.shape_corner').id, Math.round(value));
+      } catch (e) {
+        return `${Math.round(value)}`;
+      }
+    }
+    return '';
+  }
+
+  /**
+   * The polyline, closed polyline or curve being made (PEN-33 T10): the shape so far in the pen's
+   * style, a dot on each point and a ring on the first one, which closes the shape when tapped.
+   */
+  private drawPointShape(ctx: CanvasRenderingContext2D, input: CanvasInput, colors: ThemeColors, hair: number): void {
+    const pts = input.shapePoints;
+    if (pts.length === 0) {
+      return;
+    }
+    const style = input.pointShapeStyle();
+    const fit = input.pointPreview();
+    if (fit !== undefined && fit.outline.length >= 4) {
+      ctx.strokeStyle = inkDisplayColor(style.color, 1, style.tool, this.paint(), colors);
+      ctx.lineWidth = Math.max(style.width, 1 / this.viewScale);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fit.outline[0], fit.outline[1]);
+      for (let i = 2; i + 1 < fit.outline.length; i += 2) {
+        ctx.lineTo(fit.outline[i], fit.outline[i + 1]);
+      }
+      ctx.stroke();
+    }
+    const r = HANDLE_VP * 0.6 / this.viewScale;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.fillStyle = colors.accent;
+    for (let i = 0; i + 1 < pts.length; i += 2) {
+      ctx.beginPath();
+      ctx.arc(pts[i], pts[i + 1], r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (pts.length >= 6) {
+      ctx.strokeStyle = colors.accent;
+      ctx.lineWidth = hair * 1.5;
+      ctx.beginPath();
+      ctx.arc(pts[0], pts[1], r * 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /** A small card at the top right corner of the strokes of each flashcard made from this page. */
   /** Flow 5: the words find matched, boxed; the current match in the accent, the others quieter. */
   private drawFindMarks(ctx: CanvasRenderingContext2D, hair: number): void {
@@ -2047,10 +2259,14 @@ export struct PageCanvas {
     ctx.closePath();
     ctx.stroke();
     ctx.setLineDash([]);
-    if (input.mode === 'drag') {
+    if (input.mode === 'drag' || input.mode === 'shapeHandle') {
       return;
     }
     const r = HANDLE_VP / this.viewScale;
+    const target = input.shapeTarget();
+    if (target !== undefined) {
+      this.drawShapeHandles(ctx, target, colors, hair);
+    }
     ctx.fillStyle = colors.surfaceRaised;
     for (const h of handlesOf(box, ROTATE_GAP_VP / this.viewScale)) {
       if (h.id === 'rotate') {
@@ -2633,6 +2849,12 @@ export struct PageCanvas {
     if (input === undefined || this.drawId < 0) {
       return;
     }
+    if (input.mode === 'shapeHandle') {
+      // A held finger while a corner is dragged: every corner takes the radius (PEN-33 T12).
+      input.holdAllCorners();
+      this.redrawWet();
+      return;
+    }
     // The shape panel keeps proportions or grows from the center; its lines don't take the finger.
     const tool = input.mode === 'erase' ? 'eraser' : input.mode === 'lasso' ? 'lasso' :
       input.mode === 'ink' ? this.tool : input.mode === 'panel' ? 'shapes' : '';
@@ -2898,6 +3120,25 @@ export struct PageCanvas {
     const rm = getContext(this).resourceManager;
     const and = rm.getStringSync($r('app.string.live_math_and_word').id);
     return rm.getStringSync($r('app.string.live_math_uses').id, joinNames(l.uses, and));
+  }
+
+  /** Above the page while a polyline, closed polyline or curve is made tap by tap (PEN-33 T10). */
+  @Builder
+  pointShapeHint() {
+    Row({ space: Spacing.s2 }) {
+      Text($r('app.string.shape_point_hint'))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+    }
+    .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+    .backgroundColor(this.c().surfaceRaised)
+    .borderRadius(Radius.full)
+    .border({ width: 1, color: this.c().outline })
+    .margin({ top: Spacing.s3 })
+    .hitTestBehavior(HitTestMode.Transparent)
+    .accessibilityLevel('yes')
+    .transition(InkMotion.fade())
+    .id('pointShapeHint')
   }
 
   /** The chip above the held finger (chip A1): the behavior's icon in the accent color and its name. */
@@ -3607,6 +3848,7 @@ export struct PageCanvas {
     input.fillMode = this.fillMode;
     input.tapReach = TAP_REACH_VP / this.viewScale;
     input.handleReach = HANDLE_VP * 2 / this.viewScale;
+    input.shapeHandleReach = SHAPE_HANDLE_REACH_VP / this.viewScale;
     input.rotateGap = ROTATE_GAP_VP / this.viewScale;
   }
 
@@ -3701,7 +3943,8 @@ export struct PageCanvas {
   private hitsSelection(x: number, y: number): boolean {
     const input = this.input;
     const box = input?.box;
-    if (input === undefined || box === undefined || this.tool !== 'lasso' || !input.hasSelection()) {
+    if (input === undefined || box === undefined || (this.tool !== 'lasso' && !input.circleSelected) ||
+      !input.hasSelection()) {
       return false;
     }
     const p = this.toPage(x, y);

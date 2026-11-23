@@ -6,8 +6,10 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { coreColor, rgbPart } from '../editor/InkGeometry';
 import { PANEL_COLORS, toolIcon, toolLabel } from '../editor/PenState';
+import { ShapePanelGroup } from 'libinkstead_ohos.so';
 import { MirrorAxis } from './CanvasApi';
-import { isOpenShape, SHAPE_KINDS, shapeIconPath } from './ShapeCatalog';
+import { shapeNewKinds, shapePanelGroups } from './CanvasBridge';
+import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
 import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
@@ -18,6 +20,8 @@ import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
 // not observed.
 
 const PANEL_W = 328;
+/** The shape panel's tallest; it scrolls beyond (PEN-33: 32 shapes in three groups). */
+const SHAPE_PANEL_MAX_H = 560;
 
 @Component
 struct PanelTitle {
@@ -32,7 +36,10 @@ struct PanelTitle {
   }
 }
 
-/** The shape panel (PEN-19): "Always shapes", the 24 shapes, fill, arrow heads and hold-to-snap. */
+/**
+ * The shape panel (PEN-19, PEN-33): "Always shapes", the shapes in the core's three groups (the eight
+ * new ones ringed, with the hint), fill, arrow heads and hold-to-snap.
+ */
 @Component
 export struct ShapePanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -40,111 +47,158 @@ export struct ShapePanel {
   onChanged: () => void = () => {
   };
   @State private v: number = 0;
+  private groups: ShapePanelGroup[] = shapePanelGroups();
+  private newKinds: string[] = shapeNewKinds();
 
   build() {
-    Column({ space: Spacing.s3 }) {
-      PanelTitle({ title: $r('app.string.tool_shapes') })
-      Text($r('app.string.shape_auto'))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.isKind(this.v, 'auto') ? this.c().onAccentContainer : this.c().onSurface)
-        .padding({ left: Spacing.s3, right: Spacing.s3 })
-        .height(36)
-        // A 48 vp touch target around the smaller visual (design/accessibility.md).
-        .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
-        .borderRadius(Radius.full)
-        .backgroundColor(this.isKind(this.v, 'auto') ? this.c().accentContainer : this.c().surface)
-        .border({ width: 1, color: this.c().outline })
-        .onClick(() => this.set(() => {
-          this.settings.shapeKind = 'auto';
-        }))
-      Grid() {
-        ForEach(SHAPE_KINDS, (kind: string) => {
-          GridItem() {
-            Stack() {
-              InkIcon({ path: shapeIconPath(kind),
-                color: this.isKind(this.v, kind) ? this.c().onAccentContainer : this.c().onSurface })
-            }
-            .width(Size.hitTarget)
-            .height(Size.hitTarget)
-            .borderRadius(Radius.m)
-            .backgroundColor(this.isKind(this.v, kind) ? this.c().accentContainer : Color.Transparent)
-            .accessibilityText(this.shapeName(kind))
-            .onClick(() => this.set(() => {
-              this.settings.shapeKind = kind;
-            }))
+    Scroll() {
+      Column({ space: Spacing.s3 }) {
+        PanelTitle({ title: $r('app.string.tool_shapes') })
+        Text($r('app.string.shape_auto'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.isKind(this.v, 'auto') ? this.c().onAccentContainer : this.c().onSurface)
+          .padding({ left: Spacing.s3, right: Spacing.s3 })
+          .height(36)
+          // A 48 vp touch target around the smaller visual (design/accessibility.md).
+          .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
+          .borderRadius(Radius.full)
+          .backgroundColor(this.isKind(this.v, 'auto') ? this.c().accentContainer : this.c().surface)
+          .border({ width: 1, color: this.c().outline })
+          .onClick(() => this.set(() => {
+            this.settings.shapeKind = 'auto';
+          }))
+        // The core's groups (PEN-33 T9): Basic, Lines and curves, Marks; new shapes have a ring.
+        ForEach(this.groups, (g: ShapePanelGroup) => {
+          Text(this.groupName(g.id))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .accessibilityLevel('yes')
+          Grid() {
+            ForEach(g.kinds, (kind: string) => {
+              GridItem() {
+                Stack() {
+                  if (this.newKinds.indexOf(kind) >= 0) {
+                    Circle()
+                      .width(Size.hitTarget - 6)
+                      .height(Size.hitTarget - 6)
+                      .fillOpacity(0)
+                      .stroke(this.c().accent)
+                      .strokeWidth(1.5)
+                  }
+                  InkIcon({ path: shapeIconPath(kind),
+                    color: this.isKind(this.v, kind) ? this.c().onAccentContainer : this.c().onSurface })
+                }
+                .width(Size.hitTarget)
+                .height(Size.hitTarget)
+                .borderRadius(Radius.m)
+                .backgroundColor(this.isKind(this.v, kind) ? this.c().accentContainer : Color.Transparent)
+                .accessibilityText(this.shapeName(kind))
+                .accessibilityDescription(this.newMark(kind))
+                .onClick(() => this.set(() => {
+                  this.settings.shapeKind = kind;
+                }))
+              }
+            }, (kind: string) => kind)
           }
-        }, (kind: string) => kind)
-      }
-      .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr')
-      .rowsGap(Spacing.s1)
-      .height(4 * (Size.hitTarget + Spacing.s1))
-      .width('100%')
+          .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr')
+          .rowsGap(Spacing.s1)
+          .height(Math.ceil(g.kinds.length / 6) * (Size.hitTarget + Spacing.s1))
+          .width('100%')
+        }, (g: ShapePanelGroup) => g.id)
+        Text($r('app.string.shape_new_hint'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
 
-      Text($r('app.string.shape_fill'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      Flex({ wrap: FlexWrap.Wrap }) {
-        Stack() {
-          InkIcon({ path: 'M 6 6 L 18 18', color: this.c().onSurfaceMuted })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .borderRadius(Radius.full)
-        .border({ width: this.fillIs(this.v, '') ? 2 : 1,
-          color: this.fillIs(this.v, '') ? this.c().accent : this.c().outline })
-        .accessibilityText($r('app.string.shape_no_fill'))
-        .onClick(() => this.set(() => {
-          this.settings.shapeFill = '';
-        }))
-        ForEach(PANEL_COLORS.slice(0, 9), (color: string) => {
+        Text($r('app.string.shape_fill'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        Flex({ wrap: FlexWrap.Wrap }) {
           Stack() {
-            Circle()
-              .width(Size.swatch)
-              .height(Size.swatch)
-              .fill(color)
-              .fillOpacity(0.35)
-              .stroke(this.fillIs(this.v, coreColor(color)) ? this.c().accent : this.c().outline)
-              .strokeWidth(this.fillIs(this.v, coreColor(color)) ? 3 : 1)
+            InkIcon({ path: 'M 6 6 L 18 18', color: this.c().onSurfaceMuted })
           }
           .width(Size.hitTarget)
           .height(Size.hitTarget)
+          .borderRadius(Radius.full)
+          .border({ width: this.fillIs(this.v, '') ? 2 : 1,
+            color: this.fillIs(this.v, '') ? this.c().accent : this.c().outline })
+          .accessibilityText($r('app.string.shape_no_fill'))
           .onClick(() => this.set(() => {
-            this.settings.shapeFill = this.fillOf(color);
+            this.settings.shapeFill = '';
           }))
-        }, (color: string) => color)
-      }
-      .width('100%')
-
-      if (this.showsHeads(this.v)) {
-        Row({ space: Spacing.s2 }) {
-          this.chip($r('app.string.heads_none'), 'none')
-          this.chip($r('app.string.heads_end'), 'end')
-          this.chip($r('app.string.heads_both'), 'both')
+          ForEach(PANEL_COLORS.slice(0, 9), (color: string) => {
+            Stack() {
+              Circle()
+                .width(Size.swatch)
+                .height(Size.swatch)
+                .fill(color)
+                .fillOpacity(0.35)
+                .stroke(this.fillIs(this.v, coreColor(color)) ? this.c().accent : this.c().outline)
+                .strokeWidth(this.fillIs(this.v, coreColor(color)) ? 3 : 1)
+            }
+            .width(Size.hitTarget)
+            .height(Size.hitTarget)
+            .onClick(() => this.set(() => {
+              this.settings.shapeFill = this.fillOf(color);
+            }))
+          }, (color: string) => color)
         }
-      }
+        .width('100%')
 
-      Row() {
-        Text($r('app.string.shape_hold_to_snap'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurface)
-          .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.settings.holdToShape !== 'off' })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => this.set(() => {
-            this.settings.holdToShape = on ? 'short' : 'off';
-            CanvasPrefs.set('holdToShape', this.settings.holdToShape);
-          }))
+        if (this.showsHeads(this.v)) {
+          Row({ space: Spacing.s2 }) {
+            this.chip($r('app.string.heads_none'), 'none')
+            this.chip($r('app.string.heads_end'), 'end')
+            this.chip($r('app.string.heads_both'), 'both')
+          }
+        }
+
+        Row() {
+          Text($r('app.string.shape_hold_to_snap'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.settings.holdToShape !== 'off' })
+            .selectedColor(this.c().accent)
+            .onChange((on: boolean) => this.set(() => {
+              this.settings.holdToShape = on ? 'short' : 'off';
+              CanvasPrefs.set('holdToShape', this.settings.holdToShape);
+            }))
+        }
+        .width('100%')
       }
+      .alignItems(HorizontalAlign.Start)
       .width('100%')
+      .padding(Spacing.s4)
     }
-    .alignItems(HorizontalAlign.Start)
+    // Thirty-two shapes in three groups can be taller than a phone in landscape: the panel scrolls.
+    .scrollBar(BarState.Auto)
+    .edgeEffect(EdgeEffect.None)
+    .constraintSize({ maxHeight: SHAPE_PANEL_MAX_H })
     .width(PANEL_W)
-    .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('shapePanel')
+  }
+
+  /** "New" for the screen reader on a ringed shape. */
+  private newMark(kind: string): string {
+    if (this.newKinds.indexOf(kind) < 0) {
+      return '';
+    }
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.shape_new').id);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private groupName(id: string): Resource {
+    if (id === 'lines') {
+      return $r('app.string.shape_group_lines');
+    }
+    return id === 'marks' ? $r('app.string.shape_group_marks') : $r('app.string.shape_group_basic');
   }
 
   @Builder
@@ -240,6 +294,22 @@ export struct ShapePanel {
         return $r('app.string.shape_cylinder');
       case 'cube':
         return $r('app.string.shape_cube');
+      case 'polyline':
+        return $r('app.string.shape_polyline');
+      case 'polygon':
+        return $r('app.string.shape_polygon');
+      case 'curve':
+        return $r('app.string.shape_curve');
+      case 'arc':
+        return $r('app.string.shape_arc');
+      case 'sine':
+        return $r('app.string.shape_sine');
+      case 'pie':
+        return $r('app.string.shape_pie');
+      case 'brace':
+        return $r('app.string.shape_brace');
+      case 'callout':
+        return $r('app.string.shape_callout');
       default:
         return $r('app.string.shape_axes');
     }

@@ -32,6 +32,10 @@ data class PenStyle(
     val heads: String = "none",
     /** Tape pattern: solid, stripes, dots, checks or washi. */
     val pattern: String = "solid",
+    /** Watercolor (PEN-34): how wet, 0 (dry) to 1 (very wet). */
+    val wetness: Float = Watercolor.DEFAULT_WETNESS,
+    /** Watercolor: the paper texture. */
+    val texture: Boolean = true,
 ) {
     val strokeStyle: StrokeStyle get() = StrokeStyle(tool, color, width)
 
@@ -49,6 +53,21 @@ class ShapeFit(val kind: String, val params: String, val outline: FloatArray) {
 
     override fun toString(): String = "ShapeFit($kind, $params)"
 }
+
+/** A group of the shape panel (PEN-33): `basic`, `lines` ("Lines and curves") or `marks`, in panel order. */
+data class ShapePanelGroup(val id: String, val kinds: List<String>)
+
+/** A polyline, closed polyline or curve made point by point; [thinned] when over 500 points were thinned (say so once). */
+data class PointShape(val fit: ShapeFit, val thinned: Boolean)
+
+/** One handle of a shape (PEN-33), in the shape's own coordinates. */
+data class ShapeHandle(val id: String, val x: Float, val y: Float)
+
+/**
+ * A shape after a handle drag, and what to show next to the pen: [valueKind] is `none`, `percent`
+ * (a pie: "60 % · 40 %"), `cornerRadius` ("Corner 40") or `periods` (a wave).
+ */
+data class ShapeHandleDrag(val fit: ShapeFit, val valueKind: String, val value: Float)
 
 /** The mirror axis of PEN-29. [kind] is vertical, horizontal or both. */
 data class MirrorAxis(val kind: String, val x: Float, val y: Float, val angleDeg: Float = 0f)

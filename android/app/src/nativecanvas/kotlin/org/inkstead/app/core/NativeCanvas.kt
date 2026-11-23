@@ -35,10 +35,16 @@ import org.inkstead.app.ink.OutlineItem
 import org.inkstead.app.ink.PageChange
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenStyle
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PlannerSpec
 import org.inkstead.app.ink.RulerPose
 import org.inkstead.app.ink.SelectKinds
 import org.inkstead.app.ink.ShapeFit
+import org.inkstead.app.ink.ShapeHandle
+import org.inkstead.app.ink.ShapeHandleDrag
+import org.inkstead.app.ink.ShapePanelGroup
+import org.inkstead.app.ink.PointShape
+import org.inkstead.app.ink.WatercolorPaint
 import org.inkstead.app.ink.SnapResult
 import org.inkstead.app.ink.Sticker
 import org.inkstead.app.ink.StickerPack
@@ -50,6 +56,20 @@ import org.inkstead.core.InkLibrary
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.adjustShape as ffiAdjustShape
+import org.inkstead.core.circleToLassoAllowed as ffiCircleToLassoAllowed
+import org.inkstead.core.circleToLassoClosePt as ffiCircleToLassoClosePt
+import org.inkstead.core.dragShapeHandle as ffiDragShapeHandle
+import org.inkstead.core.pointShape as ffiPointShape
+import org.inkstead.core.pointShapeTap as ffiPointShapeTap
+import org.inkstead.core.shapeHandleAt as ffiShapeHandleAt
+import org.inkstead.core.shapeHandles as ffiShapeHandles
+import org.inkstead.core.shapeIsPointKind as ffiShapeIsPointKind
+import org.inkstead.core.shapeNewKinds as ffiShapeNewKinds
+import org.inkstead.core.shapePanelGroups as ffiShapePanelGroups
+import org.inkstead.core.watercolorImageDiff as ffiWatercolorImageDiff
+import org.inkstead.core.watercolorTile as ffiWatercolorTile
+import org.inkstead.core.watercolorTileCellPt as ffiWatercolorTileCellPt
+import org.inkstead.core.watercolorWetnessSteps as ffiWatercolorWetnessSteps
 import org.inkstead.core.fragmentSvg as ffiFragmentSvg
 import org.inkstead.core.panelShape as ffiPanelShape
 import org.inkstead.core.recognizeShape as ffiRecognizeShape
@@ -100,6 +120,38 @@ object NativeCanvas : CanvasSupport {
         override fun panelShape(kind: String, rect: InkRect): ShapeFit = ffiPanelShape(kind, rect.toFfi()).toApp()
 
         override fun snapRulerAngle(deg: Float): Float = ffiSnapRulerAngle(deg)
+
+        override fun shapePanelGroups(): List<ShapePanelGroup> = ffiShapePanelGroups().map { ShapePanelGroup(it.id, it.kinds) }
+
+        override fun shapeNewKinds(): List<String> = ffiShapeNewKinds()
+
+        override fun isPointKind(kind: String): Boolean = ffiShapeIsPointKind(kind)
+
+        override fun pointShape(kind: String, points: FloatArray, closed: Boolean): PointShape? =
+            ffiPointShape(kind, points.toList(), closed)?.let { PointShape(it.fit.toApp(), it.thinned) }
+
+        override fun pointShapeTap(points: FloatArray, x: Float, y: Float, doubleTap: Boolean): String =
+            ffiPointShapeTap(points.toList(), x, y, doubleTap)
+
+        override fun shapeHandles(params: String): List<ShapeHandle> = ffiShapeHandles(params).map { ShapeHandle(it.id, it.x, it.y) }
+
+        override fun shapeHandleAt(params: String, x: Float, y: Float, radius: Float): String? = ffiShapeHandleAt(params, x, y, radius)
+
+        override fun dragShapeHandle(params: String, id: String, x: Float, y: Float, all: Boolean): ShapeHandleDrag? =
+            ffiDragShapeHandle(params, id, x, y, all)?.let { ShapeHandleDrag(it.fit.toApp(), it.valueKind, it.value) }
+
+        override fun watercolorTile(): ByteArray = ffiWatercolorTile()
+
+        override fun watercolorTileCellPt(): Float = ffiWatercolorTileCellPt()
+
+        override fun watercolorWetnessSteps(): List<Float> = ffiWatercolorWetnessSteps()
+
+        override fun watercolorImageDiff(a: ByteArray, b: ByteArray, tolerance: Int): Float =
+            ffiWatercolorImageDiff(a, b, tolerance.coerceIn(0, 255).toUByte())
+
+        override fun circleToLassoAllowed(tool: PenTool, fillMode: Boolean): Boolean = ffiCircleToLassoAllowed(tool.toFfi(), fillMode)
+
+        override fun circleToLassoClosePt(): Float = ffiCircleToLassoClosePt()
     }
 
     override fun page(handle: InkPageHandle): CanvasPage? = (handle as? NativePage)?.let { NativeCanvasPage(it.page) }
@@ -138,6 +190,21 @@ private class NativeCanvasPage(private val page: InkPage) : CanvasPage {
         }
 
     override fun addShape(style: PenStyle, fit: ShapeFit): PageChange = page.addShape(style.toFfi(), fit.toFfi()).toCanvas()
+
+    override fun fitShapeToPage(fit: ShapeFit): ShapeFit = page.fitShapeToPage(fit.toFfi()).toApp()
+
+    override fun reshape(id: String, fit: ShapeFit): PageChange = page.reshape(id, fit.toFfi()).toCanvas()
+
+    override fun watercolorPaint(id: String, darkPage: Boolean, eInk: Boolean): WatercolorPaint? =
+        page.watercolorPaint(id, darkPage, eInk)?.let {
+            WatercolorPaint(it.color, it.bodyAlpha, it.edgeAlpha, it.edgeWidthPt, it.bleedPt, it.bleedAlpha, it.textureStrength, it.stamps.toFloatArray())
+        }
+
+    override fun circleToLasso(tool: PenTool, fillMode: Boolean, points: FloatArray, mostly: Boolean, kinds: SelectKinds): CanvasSelection? =
+        page.circleToLasso(tool.toFfi(), fillMode, points.toList(), mostly, kinds.toFfi())?.toApp()
+
+    override fun watercolorReference(id: String, x: Float, y: Float, width: Int, height: Int, scale: Float, darkPage: Boolean): ByteArray? =
+        page.watercolorReference(id, x, y, width.toUInt(), height.toUInt(), scale, darkPage)
 
     override fun measure(ids: List<String>, scale: Float): Measurement? =
         page.measure(ids, scale)?.let { Measurement(kind = it.kind, value = it.value, label = it.label) }
@@ -393,6 +460,8 @@ private fun PenStyle.toFfi() = FfiPenStyle(
     // The core stores no heads field for "none"; empty means the default of the shape.
     heads = heads.takeUnless { it == "none" }.orEmpty(),
     pattern = pattern,
+    wetness = wetness,
+    texture = texture,
 )
 
 private fun ShapeFit.toFfi() = FfiShapeFit(kind = kind, params = params, outline = outline.toList())

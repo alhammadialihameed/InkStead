@@ -75,6 +75,9 @@ pub fn tool_opacity(tool: &Tool) -> f64 {
         Tool::Highlighter => 0.35,
         Tool::Pencil => 0.9,
         Tool::SoftPaint => 0.6,
+        // The body of a watercolor stroke (PEN-34); the full look is drawn
+        // from `ink::watercolor::paint`.
+        Tool::Watercolor => 0.36,
         _ => 1.0,
     }
 }
@@ -90,6 +93,7 @@ pub fn default_smoothing(tool: &Tool) -> u32 {
         Tool::SoftPaint => 40,
         Tool::Brush => 20,
         Tool::Tape => 0,
+        Tool::Watercolor => 35,
         Tool::Other(_) => 25,
     }
 }
@@ -104,6 +108,7 @@ pub fn max_width_factor(tool: &Tool) -> f64 {
         Tool::Calligraphy => 1.1,
         Tool::SoftPaint => 1.3,
         Tool::Brush => 1.8,
+        Tool::Watercolor => 3.3,
         _ => 1.15,
     }
 }
@@ -362,6 +367,18 @@ pub(crate) fn radius(
             (thin + (1.0 - thin) * across) * (0.9 + 0.2 * p)
         }
         Tool::SoftPaint => 0.9 + 0.4 * p,
+        Tool::Watercolor => {
+            // Pressure makes the paint wetter: wider, and more so the wetter
+            // the brush (PEN-34 step 3). Tilt lays the brush on its side.
+            let wet = super::watercolor::wetness(&style.brush);
+            let mut f = (0.75 + 0.5 * p) * (1.0 + 0.3 * wet * p);
+            if let Some(alt) = s.altitude
+                && alt < 40.0
+            {
+                f *= 1.0 + 1.0 * (40.0 - alt) / 40.0;
+            }
+            f
+        }
         Tool::Brush => {
             let f = 0.3 + 1.5 * p;
             f * (1.0 - 0.35 * (speed / FAST).min(1.0))

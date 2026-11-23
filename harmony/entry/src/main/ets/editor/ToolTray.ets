@@ -26,8 +26,11 @@ import {
   TRAY_TOOLS,
   WIDTH_LABELS_MM,
   WIDTHS_PT,
+  widthFactor,
   widthStep
 } from './PenState';
+import { watercolorWetnessSteps } from '../canvas/CanvasBridge';
+import { wetnessStep } from '../canvas/Watercolor';
 import { colorLabel } from '../common/Accessibility';
 import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
@@ -368,6 +371,10 @@ export struct PenBox {
   @Prop canFill: boolean = false;
   @Prop fillMode: boolean = false;
   @Prop fillGapMm: number = 2;
+  /** The watercolor brush's wetness, 0 Dry to 1 Wet (PEN-34, flow 12 "Watercolor: the brush"). */
+  @Prop wetness: number = 0.5;
+  onWetness: (wetness: number) => void = () => {
+  };
   onFillMode: (fill: boolean) => void = () => {
   };
   onFillGapMm: (mm: number) => void = () => {
@@ -509,6 +516,9 @@ export struct PenBox {
       if (this.canFill && this.tool === 'highlighter') {
         this.fillRows()
       }
+      if (this.canvasTools && this.tool === 'watercolor') {
+        this.wetnessRow()
+      }
       if (this.canvasTools && this.tool !== 'highlighter') {
         Row({ space: Spacing.s2 }) {
           ForEach(['solid', 'dashed', 'dotted'], (st: string) => {
@@ -643,7 +653,7 @@ export struct PenBox {
     .borderRadius(12)
     .backgroundColor(widthStep(this.tool, this.penWidth) === i ? this.c().onSurface : this.c().surface)
     .accessibilityText(`${WIDTH_LABELS_MM[i]} mm`)
-    .onClick(() => this.onWidth(this.tool === 'highlighter' ? w * HIGHLIGHTER_FACTOR : w))
+    .onClick(() => this.onWidth(w * widthFactor(this.tool)))
   }
 
   @Builder
@@ -670,6 +680,43 @@ export struct PenBox {
         .width(40)
     }
     .width('100%')
+  }
+
+  /** Wetness: Dry · Medium · Wet, the core's three steps (PEN-34 T4); the same chips as the line styles. */
+  @Builder
+  wetnessRow() {
+    Row({ space: Spacing.s2 }) {
+      Text($r('app.string.watercolor_wetness'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .margin({ end: LengthMetrics.vp(Spacing.s2) })
+      ForEach(watercolorWetnessSteps(), (w: number, i: number) => {
+        Text(this.wetnessLabel(i))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.wetnessIs(i) ? this.c().onAccentContainer : this.c().onSurface)
+          .padding({ left: Spacing.s3, right: Spacing.s3 })
+          .height(32)
+          // A 48 vp touch target around the smaller visual (design/accessibility.md).
+          .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+          .borderRadius(Radius.full)
+          .backgroundColor(this.wetnessIs(i) ? this.c().accentContainer : this.c().surface)
+          .border({ width: 1, color: this.wetnessIs(i) ? this.c().accentContainer : this.c().outline })
+          .onClick(() => this.onWetness(w))
+      }, (w: number) => `${w}`)
+    }
+    .width('100%')
+    .id('watercolorWetness')
+  }
+
+  private wetnessIs(i: number): boolean {
+    return wetnessStep(this.wetness, watercolorWetnessSteps()) === i;
+  }
+
+  private wetnessLabel(i: number): Resource {
+    if (i === 0) {
+      return $r('app.string.watercolor_dry');
+    }
+    return i === 1 ? $r('app.string.watercolor_medium') : $r('app.string.watercolor_wet');
   }
 
   /** Stroke | Fill within lines, then Close gaps 0 to 5 mm (flow 12, fill A1). */
@@ -723,6 +770,10 @@ export struct PenBox {
 
   private widthLabel(): string {
     const label = `${WIDTH_LABELS_MM[widthStep(this.tool, this.penWidth)]} mm`;
+    if (this.tool === 'watercolor') {
+      // A broad brush: its width in whole mm (14 mm by default, PEN-34).
+      return `${Math.round(WIDTHS_PT[widthStep(this.tool, this.penWidth)] * widthFactor(this.tool) / (72 / 25.4))} mm`;
+    }
     return this.tool === 'highlighter' ? `${label} x ${HIGHLIGHTER_FACTOR}` : label;
   }
 

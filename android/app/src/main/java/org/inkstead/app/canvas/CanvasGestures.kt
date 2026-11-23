@@ -19,6 +19,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * What the pen does with the M4 tools, without any Android code. The surface view feeds it page
@@ -32,6 +33,15 @@ import kotlin.math.min
 class CanvasGestures(private val canvas: CanvasController) {
     var accent: Int = 0xFF00687A.toInt()
     var scale: Float = 1f
+
+    /** Screen pixels per dp, for hit regions given in dp (handles: 48 × 48 dp, PEN-33). */
+    var density: Float = 1f
+
+    /**
+     * The text next to the pen while a handle is dragged (PEN-33): a pie's share ("60 % · 40 %") or
+     * a corner's radius ("Corner 40"); null for none. The view sets the translated one.
+     */
+    var handleLabel: (valueKind: String, value: Float) -> String? = ::defaultHandleLabel
 
     private val editor get() = canvas.editor
     private val geometry get() = editor.canvas?.geometry
@@ -100,7 +110,7 @@ class CanvasGestures(private val canvas: CanvasController) {
         val t = tool
         tool = null
         when (t) {
-            EditorTool.Shapes -> finishShape()
+            EditorTool.Shapes -> if (canvas.pointKindPicked) pointTap(x, y, tMs) else finishShape()
             EditorTool.Tape -> finishTape()
             EditorTool.Laser -> {
                 laser.lift(tMs)
@@ -175,8 +185,42 @@ class CanvasGestures(private val canvas: CanvasController) {
         return when {
             kind == "auto" -> if (points.size >= 2) g.recognizeShape(canvas.shapeStyle(), points, true) else null
             !moved -> null
+            // A wave started on coordinate axes lies on them already while it is dragged (PEN-33 T13);
+            // adding the shape fits it to the page again.
+            kind == "sine" -> g.panelShape(kind, dragRect()).let { f -> runCatching { editor.canvasPage?.fitShapeToPage(f) }.getOrNull() ?: f }
             else -> g.panelShape(kind, dragRect())
         }
+    }
+
+    // Point by point (PEN-33 T10): each pen tap adds a point; the shape follows at once.
+
+    private var lastTapMs = Long.MIN_VALUE / 2
+    private var lastTapX = 0f
+    private var lastTapY = 0f
+
+    private fun pointTap(x: Float, y: Float, tMs: Long) {
+        if (editor.refuseLocked()) return
+        val double = tMs - lastTapMs <= DOUBLE_TAP_MS && hypot(x - lastTapX, y - lastTapY) <= DOUBLE_TAP_PT
+        lastTapMs = if (double) Long.MIN_VALUE / 2 else tMs
+        lastTapX = x; lastTapY = y
+        canvas.pointTap(x, y, double)
+    }
+
+    /** The point-by-point shape so far, with the pen as its next point while it is down. */
+    private fun pointShapeOverlay(pen: Pair<Float, Float>?): Overlay {
+        val style = canvas.shapeStyle()
+        val argb = InkColor.toArgb(style.color)
+        val pts = canvas.state.pointShape
+        val items = ArrayList<OverlayItem>()
+        canvas.pointShapePreview(pen)?.let { shape ->
+            items += OverlayItem.Line(shape.fit.outline, argb, widthPt = style.width, dashed = style.lineStyle != org.inkstead.app.ink.LineStyle.Solid)
+        }
+        for (i in 0 until pts.size / 2) {
+            // The first point is where a tap closes the shape: drawn larger once that works.
+            val first = i == 0 && pts.size >= 6
+            items += OverlayItem.Dot(pts[2 * i], pts[2 * i + 1], if (first) HANDLE_DOT_PX * 1.4f else HANDLE_DOT_PX, accent, ring = true)
+        }
+        return Overlay(items)
     }
 
     private fun shapePreview(): Overlay {
@@ -188,6 +232,7 @@ class CanvasGestures(private val canvas: CanvasController) {
             nearestAnchor(x1, y1)?.let { (_, a) -> items += OverlayItem.Dot(a.x, a.y, ANCHOR_PX, accent, ring = true) }
             return Overlay(items)
         }
+        if (canvas.pointKindPicked) return pointShapeOverlay(x1 to y1)
         if (canvas.state.shapeKind == "auto") {
             // The free drawing shows as wet ink until pen-up.
             val xy = FloatArray(points.size * 2).also { a -> points.forEachIndexed { i, p -> a[2 * i] = p.x; a[2 * i + 1] = p.y } }
@@ -362,11 +407,20 @@ class CanvasGestures(private val canvas: CanvasController) {
      */
     fun inkHold(pts: List<InkPoint>, style: PenStyle): Overlay? {
         if (held != null || ruled || !canvas.isAvailable) return null
-        if (style.tool == PenTool.Tape || style.tool == PenTool.SoftPaint || style.tool == PenTool.Brush) return null
+        if (style.tool == PenTool.Tape || style.tool == PenTool.SoftPaint || style.tool == PenTool.Brush || style.tool == PenTool.Watercolor) return null
         if (pts.size < 3) return null
         val fit = geometry?.recognizeShape(style, pts, false) ?: return null
         held = fit
         return shapeOverlay(fit, style)
+    }
+
+    /**
+     * The stroke has rested for hold to shape: a closed loop around ink or objects selects them
+     * instead (circle to lasso, PEN-35). True when it did; the view then drops the wet stroke.
+     */
+    fun inkCircle(pts: List<InkPoint>, style: PenStyle): Boolean {
+        if (held != null || ruled || !canvas.isAvailable) return false
+        return canvas.circleToLasso(pts, style)
     }
 
     /** Pen-up of a stroke: true when the gesture used it (a shape or a ticked checkbox). */
@@ -452,7 +506,78 @@ class CanvasGestures(private val canvas: CanvasController) {
         canvas.state.measurement?.let { m ->
             editor.state.selection?.bounds?.let { b -> items += OverlayItem.Label(b.x + b.width / 2, b.bottom + LABEL_GAP_PX / scale, m.label) }
         }
+        // A point-by-point shape between taps (PEN-33 T10).
+        if (canvas.state.pointShape.isNotEmpty() && tool == null) items += pointShapeOverlay(null).items
+        // The selected shape's own handles (PEN-33 T11, T12), hidden while one is dragged.
+        if (handleId == null) {
+            canvas.shapeTarget()?.let { t ->
+                for (h in t.handles) items += OverlayItem.Dot(h.x + t.dx, h.y + t.dy, HANDLE_DOT_PX, accent, ring = true)
+            }
+        }
         return Overlay(items)
+    }
+
+    // Shape handles (PEN-33 T11, T12): a selected shape's own handles, dragged with the pen.
+
+    private var handleTarget: ShapeTarget? = null
+    private var handleId: String? = null
+    private var handleFit: ShapeFit? = null
+    private var handleValue: Float = Float.NaN
+
+    /** The stroke whose handle is dragged, to hide while the dragged shape stands in for it. */
+    val draggedShape: String? get() = handleTarget?.strokeId?.takeIf { handleId != null }
+
+    /** Pen-down on the selection: true when it landed on a handle of the selected shape (48 × 48 dp). */
+    fun handleDown(x: Float, y: Float): Boolean {
+        val t = canvas.shapeTarget() ?: return false
+        val g = geometry ?: return false
+        val reach = HANDLE_REACH_DP * density / scale
+        val id = runCatching { g.shapeHandleAt(t.params, x - t.dx, y - t.dy, reach) }.getOrNull() ?: return false
+        handleTarget = t
+        handleId = id
+        handleFit = null
+        handleValue = Float.NaN
+        return true
+    }
+
+    /** What a handle drag shows, and whether its value stepped (a pie's 5 %: a haptic tick). */
+    class HandleMove(val overlay: Overlay, val stepped: Boolean)
+
+    /** The pen moved with a handle; [all] is a held finger (PEN-31): every corner takes the radius. */
+    fun handleMove(x: Float, y: Float, all: Boolean): HandleMove {
+        val t = handleTarget ?: return HandleMove(Overlay.Empty, false)
+        val id = handleId ?: return HandleMove(Overlay.Empty, false)
+        val g = geometry ?: return HandleMove(Overlay.Empty, false)
+        val drag = runCatching { g.dragShapeHandle(t.params, id, x - t.dx, y - t.dy, all) }.getOrNull()
+            ?: return HandleMove(handleOverlay(t, handleFit, null), false)
+        handleFit = drag.fit
+        val stepped = drag.valueKind == "percent" && !handleValue.isNaN() && drag.value != handleValue
+        handleValue = drag.value
+        return HandleMove(handleOverlay(t, drag.fit, handleLabel(drag.valueKind, drag.value)?.let { Triple(x, y, it) }), stepped)
+    }
+
+    private fun handleOverlay(t: ShapeTarget, fit: ShapeFit?, label: Triple<Float, Float, String>?): Overlay {
+        if (fit == null) return Overlay.Empty
+        val o = FloatArray(fit.outline.size) { i -> fit.outline[i] + if (i % 2 == 0) t.dx else t.dy }
+        val closed = o.size >= 6 && o[0] == o[o.size - 2] && o[1] == o[o.size - 1]
+        val items = arrayListOf<OverlayItem>(OverlayItem.Line(o, InkColor.toArgb(t.style.color), widthPt = t.style.width, closed = closed))
+        label?.let { (lx, ly, text) -> items += OverlayItem.Label(lx, ly - LABEL_GAP_PX * 2 / scale, text) }
+        return Overlay(items)
+    }
+
+    /** Pen-up: the dragged shape replaces the stroke in one undo step. */
+    fun handleUp() {
+        val t = handleTarget
+        val fit = handleFit
+        handleCancel()
+        if (t != null && fit != null) canvas.reshape(t, fit)
+    }
+
+    fun handleCancel() {
+        handleTarget = null
+        handleId = null
+        handleFit = null
+        handleValue = Float.NaN
     }
 
     // Ruler dragging with fingers (PEN-21): one finger moves it, two fingers turn it.
@@ -549,6 +674,26 @@ class CanvasGestures(private val canvas: CanvasController) {
             }
             else -> plainRect(x0, y0, x1, y1)
         }
+
+        /**
+         * The label next to the pen while a handle is dragged, without translations: a pie's
+         * share and the rest ("60 % · 40 %"), a corner's radius ("Corner 40"); null otherwise.
+         */
+        fun defaultHandleLabel(valueKind: String, value: Float): String? = when (valueKind) {
+            "percent" -> value.roundToInt().let { "$it % · ${100 - it} %" }
+            "cornerRadius" -> "Corner ${value.roundToInt()}"
+            else -> null
+        }
+
+        /** Two taps this close in time (ms) are a double tap, which finishes a point shape. */
+        const val DOUBLE_TAP_MS = 300L
+
+        /** How near (pt) a second tap must be to the first to make a double tap. */
+        const val DOUBLE_TAP_PT = 22f
+
+        /** Half the 48 × 48 dp hit region of a shape handle (Material 3 accessibility). */
+        const val HANDLE_REACH_DP = 24f
+        const val HANDLE_DOT_PX = 6f
 
         const val TAP_SLOP_PX = 10f
         const val TOUCH_PX = 16f

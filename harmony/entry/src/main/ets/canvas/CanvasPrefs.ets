@@ -104,5 +104,8 @@ export class CanvasPrefs {
     s.optimizeImages = CanvasPrefs.bool('optimizeImages', s.optimizeImages);
     s.stripLocation = CanvasPrefs.bool('stripLocation', s.stripLocation);
     s.penFollowsLinks = CanvasPrefs.str('penFollowsLinks', s.penFollowsLinks);
+    s.watercolorWetness = Math.max(0, Math.min(1, CanvasPrefs.num('watercolorWetness', s.watercolorWetness)));
+    s.watercolorTexture = CanvasPrefs.bool('watercolorTexture', s.watercolorTexture);
+    s.circleToSelect = CanvasPrefs.bool('circleToSelect', s.circleToSelect);
   }
 }

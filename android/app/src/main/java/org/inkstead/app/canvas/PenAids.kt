@@ -112,3 +112,12 @@ object ShapeSnapHaptic {
         else -> HapticFeedbackConstants.CLOCK_TICK
     }
 }
+
+/**
+ * The haptic for each 5 % step of a pie's angle handle (PEN-33): the system's segment tick for
+ * discrete steps (Android 14), kept subtle; a clock tick before.
+ */
+object SegmentHaptic {
+    fun constant(sdk: Int): Int =
+        if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
+}

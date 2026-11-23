@@ -338,4 +338,32 @@
     <string name="cv_notice_space_above">Space inserted above</string>
     <string name="cv_insert_space_above">Insert space above</string>
     <string name="cv_share_as_image">Share as image</string>
+    <!-- More shapes (PEN-33) -->
+    <string name="cv_shape_polyline">Polyline</string>
+    <string name="cv_shape_polygon">Closed polyline</string>
+    <string name="cv_shape_curve">Curve</string>
+    <string name="cv_shape_arc">Arc</string>
+    <string name="cv_shape_sine">Wave</string>
+    <string name="cv_shape_pie">Pie</string>
+    <string name="cv_shape_brace">Braces</string>
+    <string name="cv_shape_callout">Callout</string>
+    <string name="cv_shape_group_basic">Basic</string>
+    <string name="cv_shape_group_lines">Lines and curves</string>
+    <string name="cv_shape_group_marks">Marks</string>
+    <string name="cv_shape_new_hint">Ringed shapes are new. Hold the pen still at the end of a stroke to draw one by hand.</string>
+    <string name="cv_shape_new">New</string>
+    <string name="cv_point_shape_hint">Tap the first point to close</string>
+    <string name="cv_notice_points_thinned">Very many points, thinned</string>
+    <string name="cv_shape_corner">Corner %d</string>
+    <string name="cv_shape_pie_share">%1$d %% · %2$d %%</string>
+    <!-- Watercolor brush (PEN-34) -->
+    <string name="cv_tool_watercolor">Watercolor</string>
+    <string name="cv_watercolor_wetness">Wetness</string>
+    <string name="cv_watercolor_dry">Dry</string>
+    <string name="cv_watercolor_medium">Medium</string>
+    <string name="cv_watercolor_wet">Wet</string>
+    <string name="cv_watercolor_texture">Paper texture</string>
+    <!-- Circle to lasso (PEN-35) -->
+    <string name="cv_circle_tip">Hold still to select what’s inside</string>
+    <string name="cv_circle_tip_phone">Hold still to select</string>
 </resources>

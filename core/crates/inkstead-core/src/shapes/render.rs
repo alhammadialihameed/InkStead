@@ -152,6 +152,280 @@ fn nice_step(length: f64) -> f64 {
     10.0 * p
 }
 
+/// A curly brace `{` (PEN-33) spanning the box's height, its point at the
+/// left. `flip` turns it into `}`; `rot` turns it to any side.
+fn brace(x: f64, y: f64, w: f64, h: f64) -> Vec<P> {
+    let k = (w / 2.0).min(h / 4.0);
+    let mx = x + w / 2.0;
+    let my = y + h / 2.0;
+    let n = 8;
+    let mut out = quad((x + w, y), (mx, y), (mx, y + k), n);
+    out.extend(quad((mx, my - k), (mx, my), (x, my), n));
+    out.extend(quad((x, my), (mx, my), (mx, my + k), n).into_iter().skip(1));
+    out.extend(quad((mx, y + h - k), (mx, y + h), (x + w, y + h), n));
+    out
+}
+
+/// The default tail tip of a callout, in fractions of its box: below the
+/// box, a quarter in from the left.
+pub const CALLOUT_TAIL: P = (0.25, 1.4);
+
+/// A rounded box with a tail (PEN-33). `tail` is the tip in fractions of
+/// the box (`[0, 0]` the top left corner, `[1, 1]` the bottom right), so it
+/// turns and scales with the box. The tail leaves the side the tip lies
+/// beyond.
+fn callout(m: &Map<String, Value>, x: f64, y: f64, w: f64, h: f64) -> Vec<P> {
+    let r = f(m, "r", (w.min(h) * 0.2).min(16.0)).clamp(0.0, w.min(h) / 2.0);
+    let t = callout_tail(m);
+    let tip = (x + t.0 * w, y + t.1 * h);
+    // Which side: the one the tip is farthest beyond, measured in box sizes.
+    let beyond = [
+        (-t.1, 0usize), // top
+        (t.0 - 1.0, 1), // right
+        (t.1 - 1.0, 2), // bottom
+        (-t.0, 3),      // left
+    ];
+    let side = beyond
+        .iter()
+        .copied()
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(2, |b| b.1);
+    // The tail's base: a quarter of the side, kept clear of the corners.
+    let along_len = if side % 2 == 0 { w } else { h };
+    let base = (along_len * 0.25).min(along_len - 2.0 * r).max(0.0) / 2.0;
+    let lo = r + base;
+    let hi = (along_len - r - base).max(lo);
+    let corners = rounded_corners(x, y, w, h, r);
+    let mut out = Vec::new();
+    for (i, arc) in corners.iter().enumerate() {
+        out.extend_from_slice(arc);
+        // After corner i comes side (i + 1) % 4: corner 0 is the top right,
+        // so the right side follows it.
+        let s = (i + 1) % 4;
+        if s == side {
+            let (b1, b2) = match side {
+                0 => {
+                    let c = (tip.0 - x).clamp(lo, hi);
+                    ((x + c - base, y), (x + c + base, y))
+                }
+                1 => {
+                    let c = (tip.1 - y).clamp(lo, hi);
+                    ((x + w, y + c - base), (x + w, y + c + base))
+                }
+                2 => {
+                    let c = (tip.0 - x).clamp(lo, hi);
+                    ((x + c + base, y + h), (x + c - base, y + h))
+                }
+                _ => {
+                    let c = (tip.1 - y).clamp(lo, hi);
+                    ((x, y + c + base), (x, y + c - base))
+                }
+            };
+            out.extend([b1, tip, b2]);
+        }
+    }
+    out
+}
+
+/// How many periods a wave has (`periods`, at least a quarter).
+pub(crate) fn sine_periods(m: &Map<String, Value>) -> f64 {
+    f(m, "periods", 2.0).clamp(0.25, 200.0)
+}
+
+/// A sine wave (PEN-33) along the line from `a` to `b`: `periods` whole
+/// waves of amplitude `amp`, positive amplitude first to the left of the
+/// direction of travel (up for a wave drawn left to right).
+pub(crate) fn sine_points(a: P, b: P, amp: f64, periods: f64) -> Vec<P> {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len = dx.hypot(dy);
+    if len < 1e-9 {
+        return vec![a, b];
+    }
+    let (ux, uy) = (dx / len, dy / len);
+    // Left of the direction in a y-down page.
+    let (nx, ny) = (uy, -ux);
+    // About 16 points per wave, at least one per 4 pt of the axis.
+    let n = ((periods * 16.0).max(len / 4.0).ceil() as usize).clamp(16, 2000);
+    (0..=n)
+        .map(|i| {
+            let t = i as f64 / n as f64;
+            let s = amp * (TAU * periods * t).sin();
+            (a.0 + dx * t + nx * s, a.1 + dy * t + ny * s)
+        })
+        .collect()
+}
+
+/// The tail tip of a callout in box fractions.
+pub(crate) fn callout_tail(m: &Map<String, Value>) -> P {
+    m.get("tail")
+        .and_then(Value::as_array)
+        .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)))
+        .filter(|t| t.0.is_finite() && t.1.is_finite())
+        .unwrap_or(CALLOUT_TAIL)
+}
+
+/// The four corner arcs of a rounded box, clockwise from the top right
+/// (top right, bottom right, bottom left, top left). With `r` 0 each arc
+/// is the corner itself.
+fn rounded_corners(x: f64, y: f64, w: f64, h: f64, r: f64) -> [Vec<P>; 4] {
+    let corner = |c: P, a0: f64| -> Vec<P> {
+        if r < 0.01 {
+            return vec![(c.0 + r * a0.cos(), c.1 + r * a0.sin())];
+        }
+        (0..=8)
+            .map(|i| {
+                let a = a0 + PI / 2.0 * f64::from(i) / 8.0;
+                (c.0 + r * a.cos(), c.1 + r * a.sin())
+            })
+            .collect()
+    };
+    if r < 0.01 {
+        return [
+            vec![(x + w, y)],
+            vec![(x + w, y + h)],
+            vec![(x, y + h)],
+            vec![(x, y)],
+        ];
+    }
+    [
+        corner((x + w - r, y + r), -PI / 2.0),
+        corner((x + w - r, y + h - r), 0.0),
+        corner((x + r, y + h - r), PI / 2.0),
+        corner((x + r, y + r), PI),
+    ]
+}
+
+/// Shapes whose corners can each be rounded (PEN-33 step 1, "Rounded
+/// corners per corner").
+pub fn has_corner_radii(kind: &str) -> bool {
+    matches!(
+        kind,
+        "rectangle"
+            | "roundedRectangle"
+            | "square"
+            | "triangle"
+            | "rightTriangle"
+            | "diamond"
+            | "parallelogram"
+            | "trapezoid"
+            | "pentagon"
+            | "hexagon"
+            | "octagon"
+            | "star"
+            | "polygon"
+    )
+}
+
+/// The `radii` field: one radius per corner in the shape's corner order
+/// (a rectangle's is top left, top right, bottom right, bottom left).
+pub(crate) fn read_radii(m: &Map<String, Value>) -> Option<Vec<f64>> {
+    let a = m.get("radii")?.as_array()?;
+    Some(
+        a.iter()
+            .map(|v| v.as_f64().filter(|r| r.is_finite()).unwrap_or(0.0).max(0.0))
+            .collect(),
+    )
+}
+
+/// One corner of a polygon rounded to radius `r`: where the rounding
+/// starts and ends on the two sides, the arc's center, and the radius that
+/// fits (a radius too big for the sides is made smaller).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Fillet {
+    pub(crate) from: P,
+    pub(crate) to: P,
+    pub(crate) center: P,
+    pub(crate) r: f64,
+}
+
+pub(crate) fn fillet(prev: P, corner: P, next: P, r: f64) -> Option<Fillet> {
+    let (ax, ay) = (prev.0 - corner.0, prev.1 - corner.1);
+    let (bx, by) = (next.0 - corner.0, next.1 - corner.1);
+    let (la, lb) = (ax.hypot(ay), bx.hypot(by));
+    if la < 1e-9 || lb < 1e-9 || r < 0.01 {
+        return None;
+    }
+    let (ua, ub) = ((ax / la, ay / la), (bx / lb, by / lb));
+    let cos = (ua.0 * ub.0 + ua.1 * ub.1).clamp(-1.0, 1.0);
+    let theta = cos.acos();
+    if !(1e-3..=PI - 1e-3).contains(&theta) {
+        return None;
+    }
+    let half = theta / 2.0;
+    // Distance from the corner to where the arc touches each side; at most
+    // half of the shorter side, so two rounded corners never overlap.
+    let mut t = r / half.tan();
+    let max_t = la.min(lb) / 2.0;
+    let mut r = r;
+    if t > max_t {
+        t = max_t;
+        r = t * half.tan();
+    }
+    let bis = (ua.0 + ub.0, ua.1 + ub.1);
+    let bl = bis.0.hypot(bis.1).max(1e-12);
+    let d = r / half.sin();
+    Some(Fillet {
+        from: (corner.0 + ua.0 * t, corner.1 + ua.1 * t),
+        to: (corner.0 + ub.0 * t, corner.1 + ub.1 * t),
+        center: (corner.0 + bis.0 / bl * d, corner.1 + bis.1 / bl * d),
+        r,
+    })
+}
+
+/// A closed polygon with each corner rounded by its radius in `radii`
+/// (missing radii are 0).
+pub(crate) fn round_corners(poly: &[P], radii: &[f64]) -> Vec<P> {
+    let n = poly.len();
+    if n < 3 || radii.iter().all(|r| *r < 0.01) {
+        return poly.to_vec();
+    }
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (prev, c, next) = (poly[(i + n - 1) % n], poly[i], poly[(i + 1) % n]);
+        let r = radii.get(i).copied().unwrap_or(0.0);
+        match fillet(prev, c, next, r) {
+            Some(fl) => {
+                let a0 = (fl.from.1 - fl.center.1).atan2(fl.from.0 - fl.center.0);
+                let a1 = (fl.to.1 - fl.center.1).atan2(fl.to.0 - fl.center.0);
+                let mut sweep = a1 - a0;
+                while sweep > PI {
+                    sweep -= TAU;
+                }
+                while sweep < -PI {
+                    sweep += TAU;
+                }
+                let steps = ((fl.r * sweep.abs() / 3.0).ceil() as usize).clamp(3, 16);
+                for s in 0..=steps {
+                    let a = a0 + sweep * s as f64 / steps as f64;
+                    out.push((fl.center.0 + fl.r * a.cos(), fl.center.1 + fl.r * a.sin()));
+                }
+            }
+            None => out.push(c),
+        }
+    }
+    out
+}
+
+/// The corners of a shape before rounding, in page coordinates (after
+/// `rot` and `flip`), for the corner handles. Empty when the shape has no
+/// corners to round.
+pub fn sharp_corners(m: &Map<String, Value>) -> Vec<P> {
+    let kind = m.get("type").and_then(Value::as_str).unwrap_or("");
+    if !has_corner_radii(kind) {
+        return Vec::new();
+    }
+    let mut plain = m.clone();
+    plain.remove("radii");
+    if kind == "roundedRectangle" {
+        plain.insert("type".into(), Value::from("rectangle"));
+    }
+    centerlines(&plain)
+        .into_iter()
+        .find(|p| p.closed)
+        .map(|p| p.points)
+        .unwrap_or_default()
+}
+
 /// The shape's lines in an unrotated box, before `rot` and `flip`.
 fn box_paths(kind: &str, m: &Map<String, Value>, x: f64, y: f64, w: f64, h: f64) -> Vec<Path> {
     match kind {
@@ -177,7 +451,9 @@ fn box_paths(kind: &str, m: &Map<String, Value>, x: f64, y: f64, w: f64, h: f64)
             ])]
         }
         "trapezoid" => {
-            let s = w * 0.2;
+            // `inset`: how far in each top corner is, as a share of the
+            // width (a recognized trapezoid keeps its drawn top).
+            let s = w * f(m, "inset", 0.2).clamp(0.0, 0.49);
             vec![closed(vec![
                 (x + s, y),
                 (x + w - s, y),
@@ -246,6 +522,8 @@ fn box_paths(kind: &str, m: &Map<String, Value>, x: f64, y: f64, w: f64, h: f64)
             }
             vec![closed(body)]
         }
+        "brace" => vec![open(brace(x, y, w, h))],
+        "callout" => vec![closed(callout(m, x, y, w, h))],
         "cylinder" => {
             let e = (h * 0.12).min(w * 0.3);
             let (cx, rx) = (x + w / 2.0, w / 2.0);
@@ -343,11 +621,47 @@ pub fn centerlines(m: &Map<String, Value>) -> Vec<Path> {
             if pts.len() < 2 {
                 return Vec::new();
             }
-            let is_closed = m.get("closed").and_then(Value::as_bool).unwrap_or(true);
+            let is_closed =
+                m.get("closed").and_then(Value::as_bool).unwrap_or(true) && pts.len() >= 3;
+            let points = match read_radii(m) {
+                Some(radii) if is_closed => round_corners(&pts, &radii),
+                _ => pts,
+            };
             vec![Path {
-                points: pts,
-                closed: is_closed && read_points(m).len() >= 3,
+                points,
+                closed: is_closed,
             }]
+        }
+        "polyline" => {
+            let pts = read_points(m);
+            if pts.len() < 2 {
+                return Vec::new();
+            }
+            vec![open(pts)]
+        }
+        "sine" => {
+            let pts = read_points(m);
+            if pts.len() < 2 {
+                return Vec::new();
+            }
+            vec![open(sine_points(
+                pts[0],
+                pts[pts.len() - 1],
+                f(m, "amp", 10.0),
+                sine_periods(m),
+            ))]
+        }
+        "pie" => {
+            let c = (f(m, "cx", 0.0), f(m, "cy", 0.0));
+            let r = f(m, "r", 1.0).abs();
+            let a0 = f(m, "start", -90.0).to_radians();
+            let sweep = f(m, "sweep", 270.0).to_radians().clamp(-TAU, TAU);
+            let n = samples(r * sweep.abs()).max(8);
+            let mut pts = vec![c];
+            pts.extend(ellipse_points(c, r, r, a0, sweep, n));
+            let end = a0 + sweep;
+            pts.push((c.0 + r * end.cos(), c.1 + r * end.sin()));
+            vec![closed(pts)]
         }
         "arc" => {
             let c = (f(m, "cx", 0.0), f(m, "cy", 0.0));
@@ -390,7 +704,28 @@ pub fn centerlines(m: &Map<String, Value>) -> Vec<Path> {
                 }
                 (c.0 + dx * co - dy * s, c.1 + dx * s + dy * co)
             };
-            box_paths(k, m, x, y, w, h)
+            let radii = read_radii(m).filter(|_| has_corner_radii(k));
+            let paths = match &radii {
+                Some(radii) => {
+                    let base = if k == "roundedRectangle" {
+                        "rectangle"
+                    } else {
+                        k
+                    };
+                    box_paths(base, m, x, y, w, h)
+                        .into_iter()
+                        .map(|p| {
+                            if p.closed {
+                                closed(round_corners(&p.points, radii))
+                            } else {
+                                p
+                            }
+                        })
+                        .collect()
+                }
+                None => box_paths(k, m, x, y, w, h),
+            };
+            paths
                 .into_iter()
                 .map(|p| Path {
                     points: p.points.into_iter().map(place).collect(),

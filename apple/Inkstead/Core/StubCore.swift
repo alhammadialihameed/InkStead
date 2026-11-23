@@ -47,6 +47,8 @@ enum StubGeometry {
         case .highlighter: 0.35
         case .softpaint: 0.6
         case .tape: 0.95
+        // See-through while the pen is down; the full paint at pen-up (watercolor T6).
+        case .watercolor: 0.36
         }
     }
 
@@ -63,6 +65,7 @@ enum StubGeometry {
         case .calligraphy: factor = 0.5 + 0.8 * p
         case .softpaint: factor = 0.9 + 0.2 * p
         case .brush: factor = 0.3 + 1.4 * p
+        case .watercolor: factor = 0.8 + 0.5 * p
         }
         return max(0.25, CGFloat(style.width) * factor / 2)
     }

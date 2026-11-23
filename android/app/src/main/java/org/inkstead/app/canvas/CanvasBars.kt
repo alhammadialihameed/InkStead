@@ -5,6 +5,7 @@ package org.inkstead.app.canvas
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -355,42 +358,56 @@ fun shapeLabel(kind: String): Int = when (kind) {
     "speechBubble" -> R.string.cv_shape_speech_bubble
     "cylinder" -> R.string.cv_shape_cylinder
     "cube" -> R.string.cv_shape_cube
+    "polyline" -> R.string.cv_shape_polyline
+    "polygon" -> R.string.cv_shape_polygon
+    "curve" -> R.string.cv_shape_curve
+    "arc" -> R.string.cv_shape_arc
+    "sine" -> R.string.cv_shape_sine
+    "pie" -> R.string.cv_shape_pie
+    "brace" -> R.string.cv_shape_brace
+    "callout" -> R.string.cv_shape_callout
     else -> R.string.cv_shape_axes
 }
 
+/** Strings for the shape panel's groups (PEN-33). */
+fun shapeGroupLabel(id: String): Int = when (id) {
+    "lines" -> R.string.cv_shape_group_lines
+    "marks" -> R.string.cv_shape_group_marks
+    else -> R.string.cv_shape_group_basic
+}
+
 /**
- * The shape panel (PEN-19): automatic, connector and the 24 shapes, each drawn from the same
- * geometry the core uses, then fill, line style and arrow heads.
+ * The shape panel (PEN-19, PEN-33): automatic and connector, then the shapes in the core's three
+ * groups ("Basic", "Lines and curves", "Marks"), each drawn from the same geometry the core uses,
+ * the new ones ringed; then fill, line style and arrow heads.
  */
 @Composable
 fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit) {
     val ink = LocalInkColors.current
-    val kinds = listOf("auto", "connector") + StubCanvasGeometry.panelKinds
+    val groups = remember(canvas) { canvas.shapePanelGroups() }
+    val newKinds = remember(canvas) { canvas.shapeNewKinds() }
+    val newLabel = stringResource(R.string.cv_shape_new)
     CvCard(modifier = Modifier.widthIn(max = 560.dp).testTag("shapePanel"), radius = 22.dp) {
         Column(Modifier.padding(Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cv_shapes), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
             }
-            LazyVerticalGrid(columns = GridCells.Adaptive(52.dp), modifier = Modifier.heightIn(max = 240.dp)) {
-                items(kinds) { kind ->
-                    val on = state.shapeKind == kind
-                    val label = stringResource(shapeLabel(kind))
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .padding(3.dp)
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .then(if (on) Modifier.semantics { selected = true } else Modifier)
-                            .background(if (on) ink.accentContainer else ink.surface)
-                            .clickable { canvas.setShapeKind(kind) }
-                            .semantics { role = Role.Button; contentDescription = label },
-                    ) {
-                        ShapeGlyph(kind, if (on) ink.onAccentContainer else ink.onSurface)
+            LazyVerticalGrid(columns = GridCells.Adaptive(52.dp), modifier = Modifier.heightIn(max = 320.dp)) {
+                items(listOf("auto", "connector")) { kind -> ShapeCell(canvas, state, kind, isNew = false, newLabel) }
+                for (group in groups) {
+                    item(key = "group-${group.id}", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            stringResource(shapeGroupLabel(group.id)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(top = Spacing.s2, bottom = Spacing.s1).semantics { heading() },
+                        )
                     }
+                    items(group.kinds) { kind -> ShapeCell(canvas, state, kind, isNew = kind in newKinds, newLabel) }
                 }
             }
+            Text(stringResource(R.string.cv_shape_new_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.cv_fill), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 CvSwatch(null, state.shapeFill == null, stringResource(R.string.cv_no_fill)) { canvas.setShapeFill(null) }
@@ -407,6 +424,28 @@ fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit
                 CvChip(stringResource(R.string.cv_heads_both), state.heads == "both", { canvas.setHeads("both") })
             }
         }
+    }
+}
+
+/** One shape of the panel; a shape new in M12 has a ring (PEN-33 T9). */
+@Composable
+private fun ShapeCell(canvas: CanvasController, state: CanvasState, kind: String, isNew: Boolean, newLabel: String) {
+    val ink = LocalInkColors.current
+    val on = state.shapeKind == kind
+    val label = stringResource(shapeLabel(kind)).let { if (isNew) "$it, $newLabel" else it }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(3.dp)
+            .size(46.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .then(if (on) Modifier.semantics { selected = true } else Modifier)
+            .background(if (on) ink.accentContainer else ink.surface)
+            .then(if (isNew) Modifier.border(1.5.dp, ink.accent, RoundedCornerShape(10.dp)) else Modifier)
+            .clickable { canvas.setShapeKind(kind) }
+            .semantics { role = Role.Button; contentDescription = label },
+    ) {
+        ShapeGlyph(kind, if (on) ink.onAccentContainer else ink.onSurface)
     }
 }
 
@@ -552,4 +591,9 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)
     CanvasNotice.LockedLeftOut -> context.getString(R.string.cv_locked_skipped, count)
     CanvasNotice.VideoTooBig -> context.getString(R.string.m12_video_too_big)
+    CanvasNotice.PointsThinned -> context.getString(R.string.cv_notice_points_thinned)
+    // Phones have the short tip (PEN-35 T15).
+    CanvasNotice.CircleSelectTip -> context.getString(
+        if (context.resources.configuration.smallestScreenWidthDp < 600) R.string.cv_circle_tip_phone else R.string.cv_circle_tip,
+    )
 }

@@ -246,11 +246,17 @@ final class NotebookEditorModel {
         didSet {
             canvas?.pageView.currentShapeKind = shapeKind
             guard shapeKind != oldValue else { return }
+            // Another shape finishes the one made point by point, never discards it (shapes T10).
+            if !pointShapePoints.isEmpty { finishPointShape(kind: oldValue) }
             // The last styling of each shape comes back with it (PEN-19).
             shapeStylings[oldValue] = shapeStyling
             shapeStyling = shapeStylings[shapeKind] ?? .standard
         }
     }
+    /// The points of the polyline, closed polyline or curve being made tap by tap (PEN-33).
+    var pointShapePoints: [CGPoint] = []
+    /// "Very many points, thinned" was said this session.
+    var pointShapeThinnedSaid = false
     var shapeFill: String?
     var shapeHeads = "none"
     var shapeLineStyle: InkLineStyle = .solid
@@ -471,6 +477,8 @@ final class NotebookEditorModel {
             lassoPicksCards = false
         }
         if next == .lasso, !lassoPicksCards { Tips.shared.show(.lasso) }
+        // Switching tools finishes a shape made point by point at its last point (shapes T10).
+        if !pointShapePoints.isEmpty { finishPointShape() }
         canvas?.endTextEditing()
         if next == .laser || tool == .laser { showsSqueezePalette = false }
         previousTool = tool

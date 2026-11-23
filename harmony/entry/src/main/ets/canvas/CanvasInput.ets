@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, FillStroke, InkPoint, PenTool, Rect, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import {
+  Affine,
+  FillStroke,
+  InkPoint,
+  PenTool,
+  Rect,
+  ShapeHandle,
+  ShapeHandleDrag,
+  StrokeStyle,
+  StrokeView
+} from 'libinkstead_ohos.so';
 import {
   ADD_TO_SELECTION,
   FILL,
@@ -10,7 +20,19 @@ import {
   STRAIGHT_LINE,
   straightenFrom
 } from '../editor/InkTools';
-import { adjustShape, panelShape, recognizeShape, rulerOutline, rulerStroke } from './CanvasBridge';
+import {
+  adjustShape,
+  dragShapeHandle,
+  isPointShapeKind,
+  panelShape,
+  pointShape,
+  pointShapeTap,
+  recognizeShape,
+  rulerOutline,
+  rulerStroke,
+  shapeHandleAt,
+  shapeHandles
+} from './CanvasBridge';
 import {
   CanvasObject,
   CanvasTool,
@@ -59,11 +81,11 @@ import { LaserTrail, mirrorPoints, spaceDelta, TapeState } from './ToolsMath';
 
 /** What the pointer is doing between down and up. */
 export type InputMode = 'none' | 'ink' | 'panel' | 'erase' | 'lasso' | 'drag' | 'connector' | 'laser' | 'space' |
-  'tap';
+  'tap' | 'point' | 'shapeHandle';
 
 /** Messages for the user; PageCanvas maps them to strings. */
 export type CanvasToast = 'layerBlocked' | 'pageLocked' | 'readMode' | 'scribbled' | 'measured' | 'nothingToMeasure' |
-  'lockedSkipped';
+  'lockedSkipped' | 'pointsThinned';
 
 /** What the canvas needs from the editor: the M1 stroke calls as a fallback and the M4 session. */
 export interface InkHost {
@@ -94,6 +116,57 @@ const TAP_MS = 300;
 const HOLD_STILL_PT = 2;
 /** Default text box width in pt. */
 const TEXT_BOX_W = 240;
+/** Two pen taps this close in time are a double tap (finishes a point-by-point shape, PEN-33). */
+const DOUBLE_TAP_MS = 350;
+
+/**
+ * A selected shape whose own handles can be dragged (PEN-33 T11, T12): its stroke, its shape fields,
+ * how far it moved since it was drawn (dx, dy) and its handles in the shape's own coordinates. The
+ * core keeps a shape's fields as drawn and a move in the stroke's transform, which the stroke view
+ * leaves out; a shape that was scaled or turned has no target, and the box handles still work.
+ */
+export class ShapeTarget {
+  strokeId: string;
+  params: string;
+  dx: number;
+  dy: number;
+  handles: ShapeHandle[];
+
+  constructor(strokeId: string, params: string, dx: number, dy: number, handles: ShapeHandle[]) {
+    this.strokeId = strokeId;
+    this.params = params;
+    this.dx = dx;
+    this.dy = dy;
+    this.handles = handles;
+  }
+}
+
+/**
+ * How far a shape stroke moved since it was drawn: its drawn centerline `outline` against the box of
+ * the stroke on the page (`bbox`, `width` wide). Undefined when it was scaled, so handles would miss.
+ */
+export function shapeOffset(outline: number[], bbox: Rect, width: number): number[] | undefined {
+  if (outline.length < 4) {
+    return undefined;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i + 1 < outline.length; i += 2) {
+    minX = Math.min(minX, outline[i]);
+    maxX = Math.max(maxX, outline[i]);
+    minY = Math.min(minY, outline[i + 1]);
+    maxY = Math.max(maxY, outline[i + 1]);
+  }
+  const tolerance = Math.max(width, 1) + 2;
+  const w = maxX - minX + width;
+  const h = maxY - minY + width;
+  if (Math.abs(w - bbox.width) > tolerance || Math.abs(h - bbox.height) > tolerance) {
+    return undefined;
+  }
+  return [bbox.x + bbox.width / 2 - (minX + maxX) / 2, bbox.y + bbox.height / 2 - (minY + maxY) / 2];
+}
 
 /** The kind of ink a stroke is, for the eraser filter and selection (PEN-12). */
 export function strokeKind(s: StrokeViewM4): string {
@@ -158,6 +231,8 @@ export class CanvasInput {
   tapReach: number = 4;
   /** Hit radius of handles and anchors in pt at the current zoom. */
   handleReach: number = 10;
+  /** Hit radius of a shape's own handles in pt: 24 vp, a 48 vp region (HDS, PEN-33). */
+  shapeHandleReach: number = 24;
   /** Gap of the rotation handle above the box in pt at the current zoom. */
   rotateGap: number = 24;
   pageW: number = 595.28;
@@ -191,6 +266,14 @@ export class CanvasInput {
   tape: TapeState = new TapeState();
 
   onToast: (key: CanvasToast, arg: string) => void = () => {
+  };
+  /** A held loop selected what it holds (PEN-35); the canvas plays the snap's feedback and the tip. */
+  onCircleSelect: () => void = () => {
+  };
+  /** The selection came from circle to lasso: the pen moves it as the lasso would, until it goes. */
+  circleSelected: boolean = false;
+  /** A point-by-point shape started (true) or was made or dropped (false); the canvas shows its hint. */
+  onPointShape: (active: boolean) => void = () => {
   };
   onSelection: () => void = () => {
   };
@@ -240,6 +323,25 @@ export class CanvasInput {
   private lassoBefore: Selection = emptySelection();
   /** "Fill within lines" in the highlighter panel (fill A1). */
   fillMode: boolean = false;
+  // More shapes (PEN-33): the points of a polyline, closed polyline or curve being made tap by tap
+  // (page pt, x0, y0, ...), its kind, style and page; they stay between pen-downs.
+  shapePoints: number[] = [];
+  private pointKind: string = '';
+  private pointStyle: PenStyle | undefined = undefined;
+  private pointPageId: string = '';
+  private lastPointTapAt: number = -1;
+  /** Where the pen is while it is down for the next point; empty otherwise. */
+  pointPen: number[] = [];
+  // A shape's own handle being dragged (PEN-33 T11, T12).
+  handleTarget: ShapeTarget | undefined = undefined;
+  handleId: string = '';
+  handleDrag: ShapeHandleDrag | undefined = undefined;
+  /** A held finger while a corner is dragged: every corner takes the radius (T12). */
+  allCorners: boolean = false;
+  private handlePen: number[] = [];
+  private targetOf: StrokeView | undefined = undefined;
+  private targetCache: ShapeTarget | undefined = undefined;
+
   /** Starts a fill at the stroke's first point; the canvas asks the core's page. */
   startFillAt: (x: number, y: number) => FillStroke | undefined = () => undefined;
   /** Keeps a fill as one object under the ink; the canvas hands it to the core. */
@@ -318,12 +420,27 @@ export class CanvasInput {
       default:
         break;
     }
+    if (this.circleSelected && this.isWritingTool() && this.box !== undefined && this.hasSelection()) {
+      // A selection made by circling (PEN-35) moves, scales and turns with the pen as after a lasso loop;
+      // a pen-down elsewhere lets it go and writes.
+      if (hitHandle(this.box, this.rotateGap, p.x, p.y, this.handleReach) !== 'none') {
+        this.startLasso(p);
+        return;
+      }
+      this.clearSelection();
+    }
     if (this.isWritingTool() && s.available && s.activeLayerBlocked()) {
       this.mode = 'tap';
       return;
     }
     this.style = this.styleFor();
     this.points.push(p);
+    if (this.tool === 'shape' && this.settings.shapeKind !== 'auto' && isPointShapeKind(this.settings.shapeKind)) {
+      // Polyline, closed polyline and curve: each pen tap puts a point down (PEN-33 T10).
+      this.mode = 'point';
+      this.pointPen = [p.x, p.y];
+      return;
+    }
     if (this.tool === 'shape' && this.settings.shapeKind !== 'auto') {
       this.mode = 'panel';
       this.panelX = undefined;
@@ -358,6 +475,17 @@ export class CanvasInput {
     }
   }
 
+  /** A held finger while a shape's corner is dragged: every corner takes the radius (PEN-33 T12). */
+  holdAllCorners(): void {
+    if (this.mode !== 'shapeHandle' || this.allCorners) {
+      return;
+    }
+    this.allCorners = true;
+    if (this.handlePen.length === 2) {
+      this.moveShapeHandle(this.handlePen[0], this.handlePen[1]);
+    }
+  }
+
   /** Whether a held finger changes the stroke in progress: panel shapes take it, lines don't. */
   takesFinger(): boolean {
     return this.mode !== 'panel' || !isLineShape(this.settings.shapeKind);
@@ -368,8 +496,10 @@ export class CanvasInput {
     if (this.panelX === undefined || this.panelY === undefined) {
       return;
     }
-    this.fit = panelShape(this.settings.shapeKind,
+    const fit = panelShape(this.settings.shapeKind,
       shapeDragRect(this.settings.shapeKind, this.downX, this.downY, this.panelX, this.panelY, this.behavior));
+    // A wave started on coordinate axes lies on them while it is drawn, as when it is kept (T13).
+    this.fit = fit.kind === 'sine' ? this.session.fitShapeToPage(fit) : fit;
   }
 
   /** The finger moved off: the stroke goes on as it was, without its second behavior. */
@@ -428,6 +558,12 @@ export class CanvasInput {
       case 'erase':
         this.addErasePoint(p);
         break;
+      case 'point':
+        this.pointPen = [p.x, p.y];
+        break;
+      case 'shapeHandle':
+        this.moveShapeHandle(p.x, p.y);
+        break;
       case 'lasso':
         if (this.lassoRect !== undefined) {
           this.lassoRect = rectOf(this.downX, this.downY, p.x, p.y);
@@ -465,6 +601,10 @@ export class CanvasInput {
       return false;
     }
     this.holdTried = true;
+    // Circle to lasso first (PEN-35): a closed loop around ink or objects selects it instead.
+    if (this.circleSelect()) {
+      return true;
+    }
     if (this.style.tool === 'tape' || this.style.tool === 'calligraphy' || this.style.tool === 'brush' ||
       this.style.tool === 'softpaint') {
       return false;
@@ -474,6 +614,34 @@ export class CanvasInput {
       return false;
     }
     this.fit = fit;
+    return true;
+  }
+
+  /**
+   * At the hold: when "Circle to select" is on and the stroke is a closed loop that holds ink or
+   * objects, selects them by the lasso's own rule, as after a lasso loop. The wet stroke goes and
+   * nothing is committed, so there is nothing to undo. False: hold to shape goes on as before.
+   */
+  private circleSelect(): boolean {
+    const s = this.session;
+    if (!this.settings.circleToSelect || !s.available || this.behavior !== NOTHING || this.fill !== undefined ||
+      this.straightFrom >= 0 || this.settings.ruler !== undefined) {
+      return false;
+    }
+    const flat: number[] = [];
+    for (const p of this.points) {
+      flat.push(p.x, p.y);
+    }
+    const fillMode = this.style.tool === 'highlighter' && this.fillMode;
+    const sel = s.circleToLasso(this.style.tool, fillMode, flat, this.settings.lassoKinds);
+    if (sel === undefined) {
+      return false;
+    }
+    this.mode = 'none';
+    this.points = [];
+    this.setSelection(sel);
+    this.circleSelected = true;
+    this.onCircleSelect();
     return true;
   }
 
@@ -501,6 +669,12 @@ export class CanvasInput {
         break;
       case 'erase':
         this.finishErase();
+        break;
+      case 'point':
+        this.pointTap(nowMs);
+        break;
+      case 'shapeHandle':
+        this.finishShapeHandle();
         break;
       case 'lasso':
         this.finishLasso();
@@ -541,6 +715,7 @@ export class CanvasInput {
   }
 
   clearSelection(): void {
+    this.circleSelected = false;
     if (!this.hasSelection()) {
       return;
     }
@@ -781,6 +956,11 @@ export class CanvasInput {
       st.fill = set.shapeFill.length > 0 ? set.shapeFill : null;
       st.heads = set.heads;
     }
+    if (this.tool === 'watercolor') {
+      // The brush's wetness and paper texture go with the stroke (PEN-34 T9).
+      st.wetness = set.watercolorWetness;
+      st.texture = set.watercolorTexture;
+    }
     return st;
   }
 
@@ -913,6 +1093,9 @@ export class CanvasInput {
     const box = this.box;
     if (box !== undefined && this.hasSelection()) {
       const h = hitHandle(box, this.rotateGap, p.x, p.y, this.handleReach);
+      if ((h === 'none' || h === 'move') && this.startShapeHandle(p.x, p.y)) {
+        return;
+      }
       if (h !== 'none') {
         this.mode = 'drag';
         this.handle = h;
@@ -1332,10 +1515,201 @@ export class CanvasInput {
     return false;
   }
 
+  // More shapes (PEN-33)
+
+  /** True while a polyline, closed polyline or curve is being made tap by tap. */
+  makingPointShape(): boolean {
+    return this.shapePoints.length > 0;
+  }
+
+  /** A pen tap while the point-by-point shape is made: add a point, close it or finish it (T10). */
+  private pointTap(nowMs: number): void {
+    if (this.pointPen.length < 2) {
+      return;
+    }
+    const x = this.pointPen[0];
+    const y = this.pointPen[1];
+    if (this.shapePoints.length > 0 && (this.session.pageId !== this.pointPageId ||
+      this.settings.shapeKind !== this.pointKind)) {
+      this.finishPointShape(false);
+    }
+    const n = this.shapePoints.length;
+    const double = n >= 2 && this.lastPointTapAt >= 0 && nowMs - this.lastPointTapAt <= DOUBLE_TAP_MS &&
+      Math.hypot(this.shapePoints[n - 2] - x, this.shapePoints[n - 1] - y) <= this.shapeHandleReach;
+    this.lastPointTapAt = nowMs;
+    const what = n === 0 ? 'add' : pointShapeTap(this.shapePoints, x, y, double);
+    if (what === 'close') {
+      this.finishPointShape(true);
+    } else if (what === 'finish') {
+      this.finishPointShape(false);
+    } else {
+      if (n === 0) {
+        this.pointKind = this.settings.shapeKind;
+        this.pointStyle = this.style;
+        this.pointPageId = this.session.pageId;
+      }
+      this.shapePoints = this.shapePoints.concat([x, y]);
+      if (n === 0) {
+        this.onPointShape(true);
+      }
+    }
+  }
+
+  /**
+   * Makes the point-by-point shape at its last point (`closed`: joined to its first). One point makes
+   * nothing; over 500 points the core thins them and this says so once (T10).
+   */
+  finishPointShape(closed: boolean): void {
+    const pts = this.shapePoints;
+    if (pts.length === 0) {
+      return;
+    }
+    this.shapePoints = [];
+    this.lastPointTapAt = -1;
+    this.onPointShape(false);
+    const s = this.session;
+    if (pts.length < 4 || !s.available || s.pageId !== this.pointPageId) {
+      return;
+    }
+    const shape = pointShape(this.pointKind, pts, closed);
+    const style = this.pointStyle;
+    if (shape === undefined || style === undefined) {
+      return;
+    }
+    s.addShape(style, shape.fit);
+    if (shape.thinned) {
+      this.onToast('pointsThinned', '');
+    }
+  }
+
+  /** Switching tools or shapes finishes a point-by-point shape at its last point, never drops it (T10). */
+  syncPointShape(tool: string): void {
+    if (this.shapePoints.length > 0 && (tool !== 'shape' || this.settings.shapeKind !== this.pointKind)) {
+      this.finishPointShape(false);
+    }
+  }
+
+  /** The shape the points make so far, with the pen as the next point while it is down. */
+  pointPreview(): ShapeFit | undefined {
+    if (this.shapePoints.length === 0) {
+      return undefined;
+    }
+    const pts = this.mode === 'point' && this.pointPen.length === 2 ?
+      this.shapePoints.concat(this.pointPen) : this.shapePoints;
+    if (pts.length < 4) {
+      return undefined;
+    }
+    const shape = pointShape(this.pointKind, pts, false);
+    return shape === undefined ? undefined : shape.fit;
+  }
+
+  /** The style the point-by-point shape is drawn in. */
+  pointShapeStyle(): PenStyle {
+    return this.pointStyle ?? this.style;
+  }
+
+  /** The selected shape whose own handles can be dragged, or undefined (T11, T12). */
+  shapeTarget(): ShapeTarget | undefined {
+    const sel = this.selection;
+    if (sel.strokes.length !== 1 || sel.objects.length > 0) {
+      return undefined;
+    }
+    const view = this.host.strokes.find((s: StrokeView) => s.id === sel.strokes[0]);
+    if (view === undefined) {
+      return undefined;
+    }
+    if (view === this.targetOf) {
+      return this.targetCache;
+    }
+    this.targetOf = view;
+    this.targetCache = this.shapeTargetOf(asM4(view));
+    return this.targetCache;
+  }
+
+  private shapeTargetOf(view: StrokeViewM4): ShapeTarget | undefined {
+    const params = view.shape;
+    if (params === undefined || params === null || params.length === 0) {
+      return undefined;
+    }
+    const handles = shapeHandles(params);
+    if (handles.length === 0) {
+      return undefined;
+    }
+    // The shape as drawn, in its own coordinates: a drag of a handle to where it is.
+    const h = handles[0];
+    const drawn = dragShapeHandle(params, h.id, h.x, h.y, false);
+    if (drawn === undefined) {
+      return undefined;
+    }
+    const off = shapeOffset(drawn.fit.outline, view.bbox, view.style.width);
+    if (off === undefined) {
+      return undefined;
+    }
+    return new ShapeTarget(view.id, params, off[0], off[1], handles);
+  }
+
+  /** A pen-down on one of the selected shape's own handles starts dragging it. */
+  private startShapeHandle(x: number, y: number): boolean {
+    const t = this.shapeTarget();
+    if (t === undefined) {
+      return false;
+    }
+    const id = shapeHandleAt(t.params, x - t.dx, y - t.dy, this.shapeHandleReach);
+    if (id === undefined) {
+      return false;
+    }
+    this.mode = 'shapeHandle';
+    this.handleTarget = t;
+    this.handleId = id;
+    this.handleDrag = undefined;
+    this.allCorners = false;
+    this.handlePen = [x, y];
+    this.hidden.add(t.strokeId);
+    this.onRedrawDry();
+    return true;
+  }
+
+  private moveShapeHandle(x: number, y: number): void {
+    const t = this.handleTarget;
+    if (t === undefined) {
+      return;
+    }
+    this.handlePen = [x, y];
+    const drag = dragShapeHandle(t.params, this.handleId, x - t.dx, y - t.dy, this.allCorners);
+    if (drag !== undefined) {
+      this.handleDrag = drag;
+    }
+  }
+
+  /** The handle drag becomes the shape in one undo step; the shape stays selected. */
+  private finishShapeHandle(): void {
+    const t = this.handleTarget;
+    const drag = this.handleDrag;
+    if (t === undefined || drag === undefined || !this.moved) {
+      return;
+    }
+    this.session.reshape(t.strokeId, drag.fit);
+    this.targetOf = undefined;
+    const sel = emptySelection();
+    sel.strokes = [t.strokeId];
+    this.setSelection(sel);
+  }
+
+  /** Where the pen is during a handle drag, for the value next to it (pie share, corner radius). */
+  handlePenAt(): number[] {
+    return this.handlePen;
+  }
+
   private finish(): void {
     const hadHidden = this.hidden.size > 0;
     this.mode = 'none';
     this.points = [];
+    this.pointPen = [];
+    this.handleTarget = undefined;
+    this.handleId = '';
+    this.handleDrag = undefined;
+    this.allCorners = false;
+    this.handlePen = [];
     this.dropBehavior();
     this.fit = undefined;
     this.lassoPoly = [];

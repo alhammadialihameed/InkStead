@@ -354,4 +354,32 @@
     <string name="cv_notice_space_above">أُدرجت مساحة فوقه</string>
     <string name="cv_insert_space_above">إدراج مساحة فوقه</string>
     <string name="cv_share_as_image">مشاركة كصورة</string>
+    <!-- More shapes (PEN-33) -->
+    <string name="cv_shape_polyline">خط متعدد</string>
+    <string name="cv_shape_polygon">خط متعدد مغلق</string>
+    <string name="cv_shape_curve">منحنى</string>
+    <string name="cv_shape_arc">قوس</string>
+    <string name="cv_shape_sine">موجة</string>
+    <string name="cv_shape_pie">قطاع دائري</string>
+    <string name="cv_shape_brace">أقواس معقوفة</string>
+    <string name="cv_shape_callout">وسيلة شرح</string>
+    <string name="cv_shape_group_basic">أساسية</string>
+    <string name="cv_shape_group_lines">خطوط ومنحنيات</string>
+    <string name="cv_shape_group_marks">علامات</string>
+    <string name="cv_shape_new_hint">الأشكال المحاطة بحلقة جديدة. أبقِ القلم ثابتًا في نهاية الخط لترسم واحدًا بيدك.</string>
+    <string name="cv_shape_new">جديد</string>
+    <string name="cv_point_shape_hint">انقر على النقطة الأولى للإغلاق</string>
+    <string name="cv_notice_points_thinned">نقاط كثيرة جدًا، خُفِّفت</string>
+    <string name="cv_shape_corner">الزاوية %d</string>
+    <string name="cv_shape_pie_share">%1$d٪ · %2$d٪</string>
+    <!-- Watercolor brush (PEN-34) -->
+    <string name="cv_tool_watercolor">ألوان مائية</string>
+    <string name="cv_watercolor_wetness">الرطوبة</string>
+    <string name="cv_watercolor_dry">جاف</string>
+    <string name="cv_watercolor_medium">متوسط</string>
+    <string name="cv_watercolor_wet">رطب</string>
+    <string name="cv_watercolor_texture">ملمس الورق</string>
+    <!-- Circle to lasso (PEN-35) -->
+    <string name="cv_circle_tip">أبقِ القلم ثابتًا لتحديد ما بداخله</string>
+    <string name="cv_circle_tip_phone">أبقِ القلم ثابتًا للتحديد</string>
 </resources>

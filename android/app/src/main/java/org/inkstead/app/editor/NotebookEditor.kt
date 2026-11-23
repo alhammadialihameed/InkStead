@@ -403,6 +403,8 @@ fun NotebookEditorScreen(
         val st = cv?.state ?: return@LaunchedEffect
         val n = st.notice ?: return@LaunchedEffect
         show(noticeText(context, n, st.noticeCount))
+        // The circle to lasso tip counts per device (PEN-35 T15).
+        if (n == org.inkstead.app.canvas.CanvasNotice.CircleSelectTip) org.inkstead.app.canvas.CanvasPrefsStore(context).save(st.prefs)
         cv.canvas.noticeShown()
     }
 
@@ -885,6 +887,7 @@ fun NotebookEditorScreen(
                 if (!(compact && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
+                        val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
                         AndroidView(
                             factory = { ctx ->
                                 // In the system's overscroll stretch at the notebook's ends (M3 Gestures, Scroll and pan).
@@ -952,6 +955,7 @@ fun NotebookEditorScreen(
                                 val view = frame.ink
                                 view.bind(controller)
                                 view.setColors(canvasColors)
+                                view.eInk = einkMode
                                 view.presence = penPresence
                             },
                             onRelease = { frame ->
@@ -1241,6 +1245,14 @@ fun NotebookEditorScreen(
                                         onHighlighterFill = if (cv != null && controller.inkTools.isNative) { f: Boolean -> controller.setHighlighterFill(f) } else null,
                                         fillGapMm = fillGap,
                                         onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
+                                        watercolorWetness = cv?.state?.prefs?.watercolorWetness ?: 0.5f,
+                                        onWatercolorWetness = cv?.let { screen ->
+                                            { w: Float ->
+                                                val next = screen.state.prefs.copy(watercolorWetness = w)
+                                                org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                                                screen.canvas.setPrefs(next)
+                                            }
+                                        },
                                     ),
                                 )
                             }
@@ -1271,6 +1283,11 @@ fun NotebookEditorScreen(
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
                         if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
+                        val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
+                        if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
+                            CanvasHint(stringResource(R.string.cv_point_shape_hint), Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"))
+                        }
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
                         FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
@@ -1876,6 +1893,26 @@ private fun FirstNotebookHint(modifier: Modifier) {
                 modifier = Modifier.padding(start = Spacing.s2),
             )
         }
+    }
+}
+
+/** A short hint above the page while a tool needs one (PEN-33: "Tap the first point to close"). */
+@Composable
+private fun CanvasHint(text: String, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    androidx.compose.material3.Surface(
+        color = ink.surfaceRaised,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        shadowElevation = 3.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+        modifier = modifier.padding(horizontal = Spacing.s4),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurface,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        )
     }
 }
 

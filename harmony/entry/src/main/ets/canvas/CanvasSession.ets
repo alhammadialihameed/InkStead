@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect, VideoTime } from 'libinkstead_ohos.so';
+import {
+  Affine,
+  CoreBytes,
+  InkNotebook,
+  InkPage,
+  InkPoint,
+  PageChange,
+  PageSummary,
+  Rect,
+  VideoTime,
+  WatercolorPaint
+} from 'libinkstead_ohos.so';
 import { StickyNote, stickyShownRect } from './StickyNote';
 import {
   CanvasNotebook,
@@ -8,6 +19,7 @@ import {
   CanvasObject,
   CanvasPage,
   canvasPageOf,
+  CanvasTool,
   changeM4,
   CommitOptions,
   CommitResult,
@@ -135,6 +147,47 @@ export class CanvasSession {
 
   addShape(style: PenStyle, fit: ShapeFit): PageChangeM4 {
     return this.edit('add shape', (p: CanvasPage) => p.addShape(style, fit));
+  }
+
+  /** A panel shape as the page draws it: a wave started on coordinate axes lies on them (PEN-33). */
+  fitShapeToPage(fit: ShapeFit): ShapeFit {
+    const page = this.page;
+    if (page === undefined || typeof page.fitShapeToPage !== 'function') {
+      return fit;
+    }
+    return this.call('fit shape', () => page.fitShapeToPage(fit), fit);
+  }
+
+  /** A shape stroke takes the shape of a handle drag, in one undo step (PEN-33 T11). */
+  reshape(id: string, fit: ShapeFit): PageChangeM4 {
+    return this.edit('reshape', (p: CanvasPage) => p.reshape(id, fit));
+  }
+
+  /** How to draw watercolor stroke `id` (PEN-34); undefined for any other stroke or without a core. */
+  watercolorPaint(id: string, darkPage: boolean, eInk: boolean): WatercolorPaint | undefined {
+    const page = this.page;
+    if (page === undefined || typeof page.watercolorPaint !== 'function') {
+      return undefined;
+    }
+    return this.call('watercolor', () => {
+      const p = page.watercolorPaint(id, darkPage, eInk);
+      return p === null ? undefined : p;
+    }, undefined);
+  }
+
+  /**
+   * Circle to lasso (PEN-35): what the held loop `points` (page pt, flat) selects by the lasso's rule;
+   * undefined when it is no loop, holds nothing or the tool doesn't allow it.
+   */
+  circleToLasso(tool: CanvasTool, fillMode: boolean, points: number[], kinds: SelectKinds): Selection | undefined {
+    const page = this.page;
+    if (page === undefined || typeof page.circleToLasso !== 'function') {
+      return undefined;
+    }
+    return this.call('circle to lasso', () => {
+      const sel = page.circleToLasso(tool, fillMode, points, true, kinds);
+      return sel === null || sel.strokes.length + sel.objects.length === 0 ? undefined : sel;
+    }, undefined);
   }
 
   measure(ids: string[], scale: number): Measurement | undefined {
