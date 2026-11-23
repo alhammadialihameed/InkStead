@@ -127,13 +127,13 @@ struct InkPageInfo: Identifiable, Equatable, Hashable {
     var isWhiteboard: Bool { kind == "whiteboard" }
     /// The page as shown: width and height swap at 90 and 270 (a turned A4 portrait page
     /// shows as landscape).
-    var shownSize: CGSize { PageTurn(rotation: rotation, size: size).shownSize }
+    var shownSize: CGSize { InkPageTurn(rotation: rotation, size: size).shownSize }
 }
 
 /// How a turned page is shown (PAG-28), the core's `turn::PageTurn` for UIKit. The page view
 /// keeps the page's own size and turns about its center, so UIKit sends every touch through
 /// the turn: the core only ever sees page coordinates.
-struct PageTurn: Equatable {
+struct InkPageTurn: Equatable {
     /// 0, 90, 180 or 270.
     let rotation: Int
     let size: CGSize

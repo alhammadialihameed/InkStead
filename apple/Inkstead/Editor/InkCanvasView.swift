@@ -266,7 +266,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     private(set) var pageSize = Units.a4
     /// How the live page is shown (PAG-28). The page view keeps `pageSize` and turns about its
     /// center, so its touches reach it in page coordinates.
-    private(set) var pageTurn = PageTurn(rotation: 0, size: Units.a4)
+    private(set) var pageTurn = InkPageTurn(rotation: 0, size: Units.a4)
     private var didFitInitially = false
     /// The fitting zoom at the last layout (page width; side by side the
     /// whole page). A page shown fitting keeps fitting when the view's size
@@ -411,7 +411,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let picture = !isActivatingFlowPage || samePage || isWhiteboard ? nil : flowSlotViews[page.id]?.image?.cgImage
         keepFlowSnapshot(leavingFor: page)
         pageSize = size
-        pageTurn = PageTurn(rotation: isWhiteboard ? 0 : page.rotation, size: size)
+        pageTurn = InkPageTurn(rotation: isWhiteboard ? 0 : page.rotation, size: size)
         livePageID = page.id
         layOutFlow(around: page, size: pageTurn.shownSize)
         let sizeChanged = largestPage.width != oldWidth || wasWhiteboard != isWhiteboard

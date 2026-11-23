@@ -260,7 +260,7 @@ final class StubNotebookBackend: NotebookBackend {
             for id in ids {
                 let page = try store(id)
                 guard page.kind != "whiteboard" else { continue }
-                page.rotation = PageTurn.turned(page.rotation, by: quarters)
+                page.rotation = InkPageTurn.turned(page.rotation, by: quarters)
                 page.touch()
                 turned.append(page.info(index: order.firstIndex { $0 === page } ?? 0))
             }

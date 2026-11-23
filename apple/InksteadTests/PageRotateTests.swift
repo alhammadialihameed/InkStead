@@ -62,9 +62,9 @@ final class PageRotateTests: XCTestCase {
         let page = InkPageInfo(id: "p-1", index: 0, template: "lined", width: a4.width, height: a4.height,
                                bookmarked: false, modifiedMs: 0, rotation: 90)
         XCTAssertEqual(page.shownSize, CGSize(width: a4.height, height: a4.width))
-        XCTAssertEqual(PageTurn(rotation: 180, size: a4).shownSize, a4)
-        XCTAssertEqual(PageTurn(rotation: -90, size: a4).rotation, 270)
-        XCTAssertEqual(PageTurn.turned(270, by: 1), 0)
+        XCTAssertEqual(InkPageTurn(rotation: 180, size: a4).shownSize, a4)
+        XCTAssertEqual(InkPageTurn(rotation: -90, size: a4).rotation, 270)
+        XCTAssertEqual(InkPageTurn.turned(270, by: 1), 0)
 
         // The live page on the canvas: its slot is landscape, the page view keeps its own size.
         let id = try XCTUnwrap(model.currentPage?.id)
@@ -80,7 +80,7 @@ final class PageRotateTests: XCTestCase {
         model.rotatePages([id], quarters: 1)
         canvas.layoutIfNeeded()
         let slot = canvas.pageView.frame
-        let turn = PageTurn(rotation: 90, size: canvas.pageSize)
+        let turn = InkPageTurn(rotation: 90, size: canvas.pageSize)
         for p in [CGPoint(x: 0, y: 0), CGPoint(x: 100, y: 200), CGPoint(x: 400, y: 700)] {
             // Where the page point shows in the flow: the slot's corner plus the core's turn.
             let shown = p.applying(turn.toView)
