@@ -19,6 +19,25 @@ struct InksteadShortcuts: AppShortcutsProvider {
             shortTitle: LocalizedStringResource("Quick note", table: "Knowledge"),
             systemImageName: "square.and.pencil"
         )
+        // ORG-20: the actions for Siri and Shortcuts.
+        AppShortcut(
+            intent: FindNotesIntent(),
+            phrases: ["Find notes in \(.applicationName)", "Search \(.applicationName)"],
+            shortTitle: LocalizedStringResource("Find notes", table: "Knowledge"),
+            systemImageName: "magnifyingglass"
+        )
+        AppShortcut(
+            intent: AddTaskIntent(),
+            phrases: ["Add a task in \(.applicationName)"],
+            shortTitle: LocalizedStringResource("Add a task", table: "Knowledge"),
+            systemImageName: "checklist"
+        )
+        AppShortcut(
+            intent: StartRecordingIntent(),
+            phrases: ["Start a recording in \(.applicationName)", "Record in \(.applicationName)"],
+            shortTitle: LocalizedStringResource("Start a recording", table: "Knowledge"),
+            systemImageName: "mic"
+        )
     }
 }
 

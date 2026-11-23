@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ORG-20: the actions Inkstead offers Celia and the system (Intents Kit, `insight_intent.json`):
+// New note, Add to a note, Find notes and Add a task run in the background through the core;
+// Open a note and Start a recording open the app, which asks to unlock when app lock is on. The
+// core keeps encrypted notes and locked notebooks out and honours "Show notes to the system
+// assistant".
+//
+// Privacy: the system sees the titles and first lines of the notes it finds, on the device.
+
+import { insightIntent, InsightIntentExecutor } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
+import { AssistantNote, InkLibrary } from 'libinkstead_ohos.so';
+import { openedLibrary } from '../core/CoreBridge';
+import { AppLockCenter } from '../encryption/AppLockCenter';
+
+function done(result: Record<string, Object>): insightIntent.ExecuteResult {
+  const r: insightIntent.ExecuteResult = { code: 0, result: result };
+  return r;
+}
+
+function failed(message: string): insightIntent.ExecuteResult {
+  const r: insightIntent.ExecuteResult = { code: -1, result: { 'error': message } };
+  return r;
+}
+
+function str(param: Record<string, Object>, key: string): string {
+  const v = param[key];
+  return typeof v === 'string' ? v : '';
+}
+
+/** What an action that opens the app asks it to do; the app's frame handles it (Phase 4). */
+export const ASSISTANT_REQUEST_KEY: string = 'assistant.request';
+
+export default class NoteIntents extends InsightIntentExecutor {
+  private library(): InkLibrary {
+    const lib = openedLibrary();
+    if (lib === undefined) {
+      throw new Error('Open Inkstead once first.');
+    }
+    return lib;
+  }
+
+  onExecuteInUIAbilityBackgroundMode(name: string, param: Record<string, Object>): insightIntent.ExecuteResult {
+    try {
+      const lib = this.library();
+      switch (name) {
+        case 'NewNote':
+          return done({ 'path': lib.assistantNewNote(str(param, 'text')).path });
+        case 'AddToNote':
+          lib.assistantAddToNote(str(param, 'path'), str(param, 'text'), AppLockCenter.isLocked(),
+            AppLockCenter.capturesWhileLocked());
+          return done({});
+        case 'FindNotes': {
+          const notes: AssistantNote[] = lib.assistantFindNotes(str(param, 'query'), 20);
+          return done({ 'notes': notes.map((n: AssistantNote) => `${n.title}\n${n.firstLine}`) });
+        }
+        case 'AddTask': {
+          const due = str(param, 'due');
+          return done({ 'path': lib.assistantAddTask(str(param, 'text'), due.length > 0 ? due : null) });
+        }
+        default:
+          return failed(`unknown intent ${name}`);
+      }
+    } catch (e) {
+      return failed((e as Error).message);
+    }
+  }
+
+  onExecuteInUIAbilityForegroundMode(name: string, param: Record<string, Object>,
+    pageLoader: window.WindowStage): insightIntent.ExecuteResult {
+    switch (name) {
+      case 'OpenNote':
+        AppStorage.setOrCreate(ASSISTANT_REQUEST_KEY, `open:${str(param, 'path')}`);
+        return done({});
+      case 'StartRecording':
+        AppStorage.setOrCreate(ASSISTANT_REQUEST_KEY, 'record');
+        return done({});
+      default:
+        return failed(`unknown intent ${name}`);
+    }
+  }
+}

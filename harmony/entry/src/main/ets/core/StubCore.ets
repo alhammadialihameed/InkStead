@@ -2,6 +2,7 @@
 
 import {
   Affine,
+  AssistantNote,
   AuthorSpan,
   HandwritingHeading,
   PagePaper,
@@ -5287,6 +5288,42 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
+
+  // ORG-20: the system assistant's actions on the stub library.
+
+  assistantShowsNotes(): boolean {
+    return true;
+  }
+
+  setAssistantShowsNotes(on: boolean): void {
+  }
+
+  assistantFindNotes(query: string, limit: number): AssistantNote[] {
+    return this.search(query, limit).map((h: SearchHit) => {
+      const n: AssistantNote = { path: h.path, title: h.title, firstLine: h.snippet };
+      return n;
+    });
+  }
+
+  assistantOpenNote(path: string): AssistantNote {
+    const item = this.item(path);
+    const n: AssistantNote = { path: item.path, title: item.name, firstLine: '' };
+    return n;
+  }
+
+  assistantNewNote(text: string): LibraryItem {
+    return this.quickCapture('note', 'assistant');
+  }
+
+  assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void {
+    if (appLocked && !capturesWhileLocked) {
+      throw new Error('locked');
+    }
+  }
+
+  assistantAddTask(text: string, due: string | null): string {
+    return this.quickCapture('note', 'assistant').path;
+  }
 
   aiAssistant(): AiAssistant {
     throw new Error('notAvailable|This build of the core has no AI.');

@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import AppIntents
+import Foundation
+
+// ORG-20: New note, Add to a note, Open a note, Find notes, Start a
+// recording and Add a task, for Siri, Shortcuts and automations. The work is
+// done by the core through `AssistantLibrary`; Open a note and Start a
+// recording open the app (which asks to unlock when app lock is on).
+
+struct NoteEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Note", table: "Knowledge"))
+    static let defaultQuery = NoteQuery()
+
+    let id: String
+    let title: String
+    let firstLine: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(firstLine)")
+    }
+
+    init(_ note: AssistantNoteInfo) {
+        id = note.path
+        title = note.title
+        firstLine = note.firstLine
+    }
+}
+
+struct NoteQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [NoteEntity] {
+        let library = try AssistantLibrary.require()
+        return identifiers.compactMap { try? NoteEntity(library.assistantOpenNote($0)) }
+    }
+
+    func entities(matching string: String) async throws -> [NoteEntity] {
+        try AssistantLibrary.require().assistantFindNotes(string, limit: 20).map(NoteEntity.init)
+    }
+
+    func suggestedEntities() async throws -> [NoteEntity] { [] }
+}
+
+struct NewNoteIntent: AppIntent {
+    static let title = LocalizedStringResource("New note", table: "Knowledge")
+
+    @Parameter(title: LocalizedStringResource("Text", table: "Knowledge"))
+    var text: String?
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let path = try AssistantLibrary.require().assistantNewNote(text: text ?? "")
+        return .result(value: path)
+    }
+}
+
+struct AddToNoteIntent: AppIntent {
+    static let title = LocalizedStringResource("Add to a note", table: "Knowledge")
+
+    @Parameter(title: LocalizedStringResource("Note", table: "Knowledge"))
+    var note: NoteEntity
+
+    @Parameter(title: LocalizedStringResource("Text", table: "Knowledge"))
+    var text: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let lock = AppLockController.shared
+        try AssistantLibrary.require().assistantAddToNote(
+            note.id, text: text, appLocked: lock.isLocked, capturesWhileLocked: lock.capturesWhileLocked)
+        return .result()
+    }
+}
+
+struct FindNotesIntent: AppIntent {
+    static let title = LocalizedStringResource("Find notes", table: "Knowledge")
+
+    @Parameter(title: LocalizedStringResource("Search for", table: "Knowledge"))
+    var query: String
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[NoteEntity]> {
+        .result(value: try AssistantLibrary.require().assistantFindNotes(query, limit: 20).map(NoteEntity.init))
+    }
+}
+
+struct OpenNoteIntent: AppIntent {
+    static let title = LocalizedStringResource("Open a note", table: "Knowledge")
+    static let openAppWhenRun = true
+
+    @Parameter(title: LocalizedStringResource("Note", table: "Knowledge"))
+    var note: NoteEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        AssistantRequests.post(.open(note.id))
+        return .result()
+    }
+}
+
+struct StartRecordingIntent: AppIntent {
+    static let title = LocalizedStringResource("Start a recording", table: "Knowledge")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        AssistantRequests.post(.record)
+        return .result()
+    }
+}
+
+struct AddTaskIntent: AppIntent {
+    static let title = LocalizedStringResource("Add a task", table: "Knowledge")
+
+    @Parameter(title: LocalizedStringResource("Task", table: "Knowledge"))
+    var text: String
+
+    @Parameter(title: LocalizedStringResource("Due", table: "Knowledge"))
+    var due: Date?
+
+    func perform() async throws -> some IntentResult {
+        try AssistantLibrary.require().assistantAddTask(text, due: AssistantLibrary.day(due))
+        return .result()
+    }
+}
+
+/// What an action that opens the app asks the app to do; the app's frame
+/// handles it (Phase 4 shows the recording bar or the note).
+enum AssistantRequest: Equatable {
+    case open(String)
+    case record
+}
+
+enum AssistantRequests {
+    static let posted = Notification.Name("org.inkstead.assistantRequest")
+    @MainActor private(set) static var pending: AssistantRequest?
+
+    @MainActor
+    static func post(_ request: AssistantRequest) {
+        pending = request
+        NotificationCenter.default.post(name: posted, object: nil)
+    }
+
+    @MainActor
+    static func take() -> AssistantRequest? {
+        defer { pending = nil }
+        return pending
+    }
+}

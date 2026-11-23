@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 mod ai;
 mod applock;
+mod assistant;
 mod audio;
 mod backup;
 mod canvas;

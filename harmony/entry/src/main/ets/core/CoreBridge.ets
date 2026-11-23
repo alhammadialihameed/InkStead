@@ -288,6 +288,11 @@ function prepare(lib: InkLibrary, indexDir: string): void {
  * app stays usable, and the failure is logged. A native build without the M2 API also gets the
  * stub.
  */
+/** The library the app has open, or undefined before the app opened one (ORG-20 actions). */
+export function openedLibrary(): InkLibrary | undefined {
+  return library;
+}
+
 export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
   if (library !== undefined) {
     return library;

@@ -1,0 +1,46 @@
+{
+  "insightIntents": [
+    {
+      "intentName": "NewNote",
+      "domain": "Notes",
+      "intentVersion": "1.0.0",
+      "srcEntry": "./ets/insightintents/NoteIntents.ets",
+      "uiAbility": { "ability": "EntryAbility", "executeMode": ["background"] }
+    },
+    {
+      "intentName": "AddToNote",
+      "domain": "Notes",
+      "intentVersion": "1.0.0",
+      "srcEntry": "./ets/insightintents/NoteIntents.ets",
+      "uiAbility": { "ability": "EntryAbility", "executeMode": ["background"] }
+    },
+    {
+      "intentName": "FindNotes",
+      "domain": "Notes",
+      "intentVersion": "1.0.0",
+      "srcEntry": "./ets/insightintents/NoteIntents.ets",
+      "uiAbility": { "ability": "EntryAbility", "executeMode": ["background"] }
+    },
+    {
+      "intentName": "AddTask",
+      "domain": "Notes",
+      "intentVersion": "1.0.0",
+      "srcEntry": "./ets/insightintents/NoteIntents.ets",
+      "uiAbility": { "ability": "EntryAbility", "executeMode": ["background"] }
+    },
+    {
+      "intentName": "OpenNote",
+      "domain": "Notes",
+      "intentVersion": "1.0.0",
+      "srcEntry": "./ets/insightintents/NoteIntents.ets",
+      "uiAbility": { "ability": "EntryAbility", "executeMode": ["foreground"] }
+    },
+    {
+      "intentName": "StartRecording",
+      "domain": "Notes",
+      "intentVersion": "1.0.0",
+      "srcEntry": "./ets/insightintents/NoteIntents.ets",
+      "uiAbility": { "ability": "EntryAbility", "executeMode": ["foreground"] }
+    }
+  ]
+}
