@@ -56,6 +56,21 @@ final class VideoTests: XCTestCase {
         XCTAssertNil(model.videoPlayback, "videos never play by themselves")
     }
 
+    /// Insert › Video crashed: after reading the file the frame went on the page from a background
+    /// thread ("Modifications to the layout engine must not be performed from a background thread").
+    func testInsertingAVideoPutsItsFrameOnThePageFromTheMainThread() async throws {
+        // Not a real video: the frame takes the default 16:9 shape and no poster.
+        let url = folder.appendingPathComponent("clip.mp4")
+        try Data(repeating: 7, count: 1024).write(to: url)
+        let model = self.model!
+        await Task.detached { await model.insertVideo(at: url) }.value
+        let frames = try await MainActor.run { try model.board?.objects().filter(\.isVideo) ?? [] }
+        XCTAssertEqual(frames.count, 1, "no video frame in the notebook")
+        let frame = try XCTUnwrap(frames.first)
+        let shown = await MainActor.run { model.canvas?.pageView.object(frame.id) }
+        XCTAssertNotNil(shown, "the frame is not on the page")
+    }
+
     @MainActor
     func testATapPlaysAndATapPauses() throws {
         let frame = try addFrame()

@@ -9,7 +9,9 @@ import UIKit
 
 extension NotebookEditorModel {
     /// Insert › Video from Files: copies the video into the notebook and puts its frame in the middle of
-    /// the view. A file over 500 MB is not copied (a file link keeps it instead).
+    /// the view. A file over 500 MB is not copied (a file link keeps it instead). On the main actor:
+    /// after reading the video the frame goes on the page, which lays out views.
+    @MainActor
     func insertVideo(at url: URL) async {
         guard let notebookCanvas else { return }
         let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
@@ -22,6 +24,7 @@ extension NotebookEditorModel {
             return
         }
         let info = await VideoPlayback.describe(url)
+        dispatchPrecondition(condition: .onQueue(.main))
         do {
             let ext = url.pathExtension.isEmpty ? "mp4" : url.pathExtension.lowercased()
             let src = try notebookCanvas.addAsset(data, ext: ext)
