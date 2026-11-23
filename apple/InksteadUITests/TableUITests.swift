@@ -41,6 +41,10 @@ final class TableUITests: XCTestCase {
         // right of it. The selection bar sits low on the page, so not there (its Delete is at the
         // bottom right).
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.66)).tap()
+        // The tap on empty paper ends the selection: the selection bar goes.
+        XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !app.otherElements["selectionBar"].firstMatch.exists
+        }, object: nil)], timeout: 5) == .completed, "a tap on empty paper did not end the table's selection")
         sleep(1)
 
         // Follow this page by its label: after a scroll, "first match" can be the next page.

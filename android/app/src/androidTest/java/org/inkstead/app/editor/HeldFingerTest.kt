@@ -49,6 +49,8 @@ class HeldFingerTest {
     @Before
     fun setUp() {
         context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        // Draw with finger: Automatic, so a held finger is the second behavior (another test may have left it on).
+        org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
         // The rectangle lasso: a straight pen drag selects.
         val store = CanvasPrefsStore(context)
         store.save(store.load().copy(lassoRect = true))
@@ -60,6 +62,7 @@ class HeldFingerTest {
         }
         compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
+        compose.runOnUiThread { seeded = controller.scene.strokes().map { it.id }.toSet() }
     }
 
     @After
@@ -68,9 +71,13 @@ class HeldFingerTest {
         store.save(store.load().copy(lassoRect = false))
     }
 
+    /** The strokes on the page before the test (the stub's sample shape): not the test's. */
+    private var seeded = emptySet<String>()
+
+    /** The test's strokes, top to bottom. */
     private fun strokeIds(): List<String> {
         var ids = emptyList<String>()
-        compose.runOnUiThread { ids = controller.scene.strokes().map { it.id } }
+        compose.runOnUiThread { ids = controller.scene.strokes().filter { it.id !in seeded }.sortedBy { it.bbox.y }.map { it.id } }
         return ids
     }
 
@@ -118,14 +125,15 @@ class HeldFingerTest {
     /** T3: with the precise eraser, a held finger erases whole strokes; the chip says "Whole stroke". */
     @Test
     fun theEraserSwitchesToItsOtherModeWhileHeld() {
-        for (y in listOf(0.40f, 0.45f, 0.50f)) write(y)
+        var lift = 0L
+        for (y in listOf(0.40f, 0.45f, 0.50f)) lift = write(y)
         assertEquals(3, strokeIds().size)
         compose.onNodeWithTag("tool-Eraser").performClick()
         compose.waitForIdle()
         var mode: EraserMode? = null
         compose.runOnUiThread { mode = controller.state.eraserMode }
         assertEquals(EraserMode.Precise, mode)
-        SystemClock.sleep(400)
+        touches.waitAfter(lift)
         var shown = 0
         val label = context.getString(R.string.eraser_whole)
         touches.penWithHeldFinger(touches.at(0.85f, 0.65f), touches.line(touches.at(0.5f, 0.36f), touches.at(0.5f, 0.54f))) {
@@ -146,12 +154,15 @@ class HeldFingerTest {
         val (first, second) = strokeIds()
         compose.onNodeWithTag("tool-Lasso").performClick()
         compose.waitForIdle()
-        touches.drag(touches.at(0.25f, 0.31f), touches.at(0.75f, 0.39f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        val lift = touches.drag(touches.at(0.25f, 0.31f), touches.at(0.75f, 0.39f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals(setOf(first), selected())
-        SystemClock.sleep(400)
+        touches.waitAfter(lift)
         var shown = 0
         val label = context.getString(R.string.finger_add_selection)
-        touches.penWithHeldFinger(touches.at(0.9f, 0.65f), touches.line(touches.at(0.25f, 0.46f), touches.at(0.75f, 0.54f))) {
+        // The finger rests left of the page's middle: the selection bar sits on the right after the first lasso.
+        // The new rectangle starts at its bottom right, clear of the selection's box: a pen landing in
+        // the box moves the selection.
+        touches.penWithHeldFinger(touches.at(0.08f, 0.62f), touches.line(touches.at(0.75f, 0.56f), touches.at(0.25f, 0.46f))) {
             shown = chipWith(label).size
         }
         assertTrue("no \"$label\" chip while the finger was held", shown > 0)

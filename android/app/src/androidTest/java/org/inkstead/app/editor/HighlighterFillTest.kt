@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +55,8 @@ class HighlighterFillTest {
         assumeTrue("needs the native core", core.isNative)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        // Draw with finger: Automatic, so a held finger is the second behavior (another test may have left it on).
+        org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
         base = File(context.cacheDir, "highlighter-fill-${System.nanoTime()}")
         val root = File(base, "lib").apply { mkdirs() }
         val data = File(base, "data").apply { mkdirs() }
@@ -82,20 +86,23 @@ class HighlighterFillTest {
         return n
     }
 
-    /** A box in ink with the pen, from 30 % to 70 % across and 25 % to 55 % down. */
-    private fun drawBox() {
+    /** A box in ink with the pen, from 30 % to 70 % across and 25 % to 55 % down; returns the last lift's event time. */
+    private fun drawBox(): Long {
         val corners = listOf(0.3f to 0.25f, 0.7f to 0.25f, 0.7f to 0.55f, 0.3f to 0.55f, 0.3f to 0.25f)
+        var lift = 0L
         for (k in 0 until 4) {
-            touches.drag(touches.at(corners[k].first, corners[k].second), touches.at(corners[k + 1].first, corners[k + 1].second), tool = MotionEvent.TOOL_TYPE_STYLUS)
+            lift = touches.drag(touches.at(corners[k].first, corners[k].second), touches.at(corners[k + 1].first, corners[k + 1].second), tool = MotionEvent.TOOL_TYPE_STYLUS)
         }
+        return lift
     }
 
     /**
-     * A finger rests low on the page, then the pen draws across the inside of the box. [whilePen]
-     * runs halfway, with both still down.
+     * A finger rests on the page left of the box, then the pen draws across the inside of the box.
+     * [whilePen] runs halfway, with both still down. The finger stays clear of the bars at the
+     * bottom of the editor: a touch that lands on them never reaches the page.
      */
     private fun fillWithAHeldFinger(whilePen: () -> Unit) {
-        val (fx, fy) = touches.at(0.5f, 0.85f)
+        val (fx, fy) = touches.at(0.12f, 0.4f)
         val (x0, y) = touches.at(0.38f, 0.4f)
         val (x1, _) = touches.at(0.62f, 0.4f)
         val down = SystemClock.uptimeMillis()
@@ -129,15 +136,16 @@ class HighlighterFillTest {
 
     @Test
     fun aHeldFingerWithTheHighlighterMakesAFillAndShowsTheFillChip() {
-        drawBox()
+        val lift = drawBox()
         val ink = strokes()
         assertEquals("the box is not four strokes", 4, ink)
         compose.runOnUiThread { controller.selectTool(EditorTool.Highlighter) }
         // Past the palm guard after the pen's last stroke.
-        SystemClock.sleep(400)
+        touches.waitAfter(lift)
         val label = compose.activity.getString(R.string.finger_fill)
         var chip = false
-        fillWithAHeldFinger { chip = compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty() }
+        // The chip by its tag: the highlighter's own options also name "Fill".
+        fillWithAHeldFinger { chip = compose.onAllNodes(hasTestTag("fingerChip") and hasAnyDescendant(hasText(label))).fetchSemanticsNodes().isNotEmpty() }
         assertTrue("no \"$label\" chip while the finger was held", chip)
         assertEquals("the fill was kept as a stroke", ink, strokes())
         assertEquals("no fill object", 1, fills().size)
@@ -145,9 +153,9 @@ class HighlighterFillTest {
 
     @Test
     fun theLassoSelectsAFillAndANewColorAppliesToIt() {
-        drawBox()
+        val lift = drawBox()
         compose.runOnUiThread { controller.selectTool(EditorTool.Highlighter) }
-        SystemClock.sleep(400)
+        touches.waitAfter(lift)
         fillWithAHeldFinger {}
         val fill = fills().singleOrNull()
         assertNotNull("no fill to select", fill)

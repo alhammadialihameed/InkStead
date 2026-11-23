@@ -96,8 +96,10 @@ class TextBoxToolTest {
         open()
         compose.runOnUiThread { controller.selectTool(EditorTool.Text) }
         val before = texts().map { it.id }.toSet()
-        val from = onScreen(120f, 520f)
-        val to = onScreen(420f, 540f)
+        // Below the stub's text box and rectangle, and in view on a tablet in landscape, which shows
+        // only the top of the page.
+        val from = onScreen(120f, 240f)
+        val to = onScreen(420f, 260f)
         touches.drag(from, to, tool = MotionEvent.TOOL_TYPE_STYLUS)
         val box = texts().single { it.id !in before }
         assertEquals("the box is not as wide as the drag", 300f, box.w, 4f)

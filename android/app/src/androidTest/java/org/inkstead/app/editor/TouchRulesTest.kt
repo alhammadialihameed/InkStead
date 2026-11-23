@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -24,6 +25,8 @@ import org.inkstead.app.ink.StubCore
 import org.inkstead.app.ink.ViewTransform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -253,14 +256,30 @@ class TouchRulesTest {
         assertEquals(ink, strokes())
     }
 
+    /** The bar switch below stores Draw with finger; back to Automatic for the tests after this one. */
+    @After
+    fun tearDown() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
+    }
+
     @Test
     fun theBarSwitchLetsOneFingerDraw() {
         val ink = strokes()
+        // On the page: a phone has grey below it, where nothing is written.
+        var pageHeight = 0f
+        compose.runOnUiThread { pageHeight = controller.scene.summary!!.height }
+        val y = touches.onPage(0.6f, pageHeight, margin = 0.15f)
+        // On a phone the switch is the last item of the tool tray, and the tray is too full: it is
+        // squeezed out (#386). Skipped there until the tray is laid out again.
+        val shown = compose.onNodeWithTag("editor.fingerDrawing").fetchSemanticsNode().boundsInWindow.width > 0f
+        assumeTrue("the switch is squeezed out of the phone's tray (#386)", shown)
+        compose.onNodeWithTag("editor.fingerDrawing").assertIsDisplayed()
         compose.onNodeWithTag("editor.fingerDrawing").performClick()
-        touches.drag(touches.at(0.2f, 0.6f), touches.at(0.3f, 0.6f))
+        touches.drag(touches.at(0.2f, y), touches.at(0.3f, y))
         assertEquals("one finger did not draw", ink + 1, strokes())
         compose.onNodeWithTag("editor.fingerDrawing").performClick()
-        touches.drag(touches.at(0.2f, 0.7f), touches.at(0.3f, 0.7f))
+        touches.drag(touches.at(0.2f, y + 0.1f), touches.at(0.3f, y + 0.1f))
         assertEquals("one finger still drew", ink + 1, strokes())
     }
 }

@@ -28,8 +28,9 @@ import org.junit.runner.RunWith
 
 /**
  * The pen on the page (docs/spec/tools/pen.md): a pointer the system takes back leaves no stroke
- * (T4), the side button held and the eraser end erase (T5), and the phone tray shows the drawn pens
- * (T8). Synthetic stylus events go through the ink surface.
+ * (T4), the side button held and the eraser end erase (T5), the phone tray shows the drawn pens
+ * (T8), and the pen writes nothing on the grey around the page. Synthetic stylus events go
+ * through the ink surface.
  */
 @RunWith(AndroidJUnit4::class)
 class PenToolTest {
@@ -81,21 +82,37 @@ class PenToolTest {
     }
 
     @Test
-    fun theSideButtonHeldErases() {
+    fun thePenWritesNothingOnTheGreyBelowThePage() {
+        var pageHeight = 0f
+        compose.runOnUiThread { pageHeight = controller.scene.summary!!.height }
+        val y = touches.pageBottom(pageHeight) + 0.05f
+        // A phone shows grey below the page; a tablet in landscape shows only its top.
+        assumeTrue("no grey below the page in view", y < 0.85f)
         val ink = strokes()
+        touches.drag(touches.at(0.3f, y), touches.at(0.7f, y), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        assertEquals("the pen wrote on the grey below the page", ink, strokes())
+        // On the page it writes as usual.
         write()
         assertEquals(ink + 1, strokes())
+    }
+
+    @Test
+    fun theSideButtonHeldErases() {
+        val ink = strokes()
+        // Left of the stub's sample rectangle (360 pt across): a precise cut through it would leave a piece.
+        write(to = 0.5f)
+        assertEquals(ink + 1, strokes())
         // Along the same line and past its ends, with the side button held.
-        write(buttons = MotionEvent.BUTTON_STYLUS_PRIMARY, from = 0.25f, to = 0.75f)
+        write(buttons = MotionEvent.BUTTON_STYLUS_PRIMARY, from = 0.25f, to = 0.55f)
         assertEquals("the side button did not erase", ink, strokes())
     }
 
     @Test
     fun theEraserEndErases() {
         val ink = strokes()
-        write()
+        write(to = 0.5f)
         assertEquals(ink + 1, strokes())
-        write(tool = MotionEvent.TOOL_TYPE_ERASER, from = 0.25f, to = 0.75f)
+        write(tool = MotionEvent.TOOL_TYPE_ERASER, from = 0.25f, to = 0.55f)
         assertEquals("the eraser end did not erase", ink, strokes())
     }
 
