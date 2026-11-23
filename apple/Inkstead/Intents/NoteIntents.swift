@@ -138,6 +138,12 @@ enum AssistantRequests {
         NotificationCenter.default.post(name: posted, object: nil)
     }
 
+    /// Keeps `request` for later without telling the app now.
+    @MainActor
+    static func keep(_ request: AssistantRequest) {
+        pending = request
+    }
+
     @MainActor
     static func take() -> AssistantRequest? {
         defer { pending = nil }

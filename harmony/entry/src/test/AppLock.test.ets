@@ -12,7 +12,7 @@ import {
   NotebookAccess,
   PlainAppLockRules
 } from '../main/ets/encryption/AppLockModel';
-import { asTypedCapture, decodeIntent } from '../main/ets/capture/IntentRouter';
+import { AppIntent, asTypedCapture, decodeIntent, encodeIntent } from '../main/ets/capture/IntentRouter';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 function item(path: string, kind: ItemKind, locked: boolean): LibraryItem {
@@ -92,6 +92,14 @@ export default function appLockTest() {
       expect(lockedIntent(true, false, 'note')).assertEqual('wait');
       expect(lockedIntent(true, true, 'daily')).assertEqual('wait');
       expect(lockedIntent(true, true, 'join')).assertEqual('wait');
+      // ORG-20: opening a note or recording from Celia waits for the unlock.
+      expect(lockedIntent(true, true, 'open')).assertEqual('wait');
+      expect(lockedIntent(true, true, 'record')).assertEqual('wait');
+      expect(lockedIntent(false, false, 'open')).assertEqual('run');
+      const open = new AppIntent();
+      open.kind = 'open';
+      open.value = 'Biology/Cells (1).md';
+      expect(decodeIntent(encodeIntent(open)).value).assertEqual('Biology/Cells (1).md');
       const typed = decodeIntent(asTypedCapture('notebook||widget||1'));
       expect(typed.kind).assertEqual('note');
       expect(typed.value).assertEqual('widget');

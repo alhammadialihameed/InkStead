@@ -12,6 +12,7 @@ import { insightIntent, InsightIntentExecutor } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { AssistantNote, InkLibrary } from 'libinkstead_ohos.so';
 import { openedLibrary } from '../core/CoreBridge';
+import { AppIntent, encodeIntent, INTENT_KEY } from '../capture/IntentRouter';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 
 function done(result: Record<string, Object>): insightIntent.ExecuteResult {
@@ -29,8 +30,13 @@ function str(param: Record<string, Object>, key: string): string {
   return typeof v === 'string' ? v : '';
 }
 
-/** What an action that opens the app asks it to do; the app's frame handles it (Phase 4). */
-export const ASSISTANT_REQUEST_KEY: string = 'assistant.request';
+/** Hands an action that opens the app to Index, through the same key as shortcuts. */
+function request(kind: string, value: string): void {
+  const intent = new AppIntent();
+  intent.kind = kind;
+  intent.value = value;
+  AppStorage.setOrCreate<string>(INTENT_KEY, encodeIntent(intent));
+}
 
 export default class NoteIntents extends InsightIntentExecutor {
   private library(): InkLibrary {
@@ -71,10 +77,10 @@ export default class NoteIntents extends InsightIntentExecutor {
     pageLoader: window.WindowStage): insightIntent.ExecuteResult {
     switch (name) {
       case 'OpenNote':
-        AppStorage.setOrCreate(ASSISTANT_REQUEST_KEY, `open:${str(param, 'path')}`);
+        request('open', str(param, 'path'));
         return done({});
       case 'StartRecording':
-        AppStorage.setOrCreate(ASSISTANT_REQUEST_KEY, 'record');
+        request('record', '');
         return done({});
       default:
         return failed(`unknown intent ${name}`);

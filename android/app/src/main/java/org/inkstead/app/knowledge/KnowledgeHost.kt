@@ -163,6 +163,10 @@ fun KnowledgeAppEffects(repository: InkRepository, openPath: (String, Int?) -> U
                     repository.changed()
                     openPath(l.path, null)
                 }
+                KnowledgeRoutes.Link.Record -> {
+                    org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
+                    go(Place.VoiceNotes)
+                }
                 is KnowledgeRoutes.Link.AddTask -> runCatching { repository.know { assistantAddTask(l.text, l.due) } }.onSuccess {
                     repository.changed()
                     go(Place.Tasks)
