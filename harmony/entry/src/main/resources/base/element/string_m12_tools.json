@@ -31,6 +31,18 @@
     {
       "name": "m12_sticky_empty",
       "value": "Empty"
+    },
+    {
+      "name": "m12_insert_video",
+      "value": "Video"
+    },
+    {
+      "name": "m12_video_a11y",
+      "value": "Video, %s"
+    },
+    {
+      "name": "m12_video_too_big",
+      "value": "This video is over 500 MB. Link to it instead."
     }
   ]
 }

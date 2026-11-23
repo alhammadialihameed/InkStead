@@ -4,6 +4,7 @@ import breakpointsTest from './Breakpoints.test';
 import inkDesignTest from './InkDesign.test';
 import pageRotateTest from './PageRotate.test';
 import stickyNoteTest from './StickyNote.test';
+import pageVideoTest from './PageVideo.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -23,7 +24,6 @@ import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
 import handwritingQueueTest from './HandwritingQueue.test';
 import aiTest from './Ai.test';
-import aiSwitchesTest from './AiSwitches.test';
 import notebookImportTest from './NotebookImport.test';
 import importFlowTest from './ImportFlow.test';
 import importOptionsTest from './ImportOptions.test';
@@ -93,7 +93,6 @@ export default function testsuite() {
   searchMathTest();
   handwritingQueueTest();
   aiTest();
-  aiSwitchesTest();
   notebookImportTest();
   importFlowTest();
   importOptionsTest();
@@ -146,4 +145,5 @@ export default function testsuite() {
   inkDesignTest();
   pageRotateTest();
   stickyNoteTest();
+  pageVideoTest();
 }

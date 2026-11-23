@@ -28,6 +28,7 @@ import {
 } from './CanvasApi';
 import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
 import { StickyNote } from './StickyNote';
+import { PageVideo } from './PageVideo';
 import { pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
@@ -1120,7 +1121,8 @@ export class CanvasInput {
       }
     }
     const objects = s.objectsAt(x, y);
-    if (this.stickyTap(objects.length > 0 ? objects[0] : undefined, !s.readMode && !s.pageLocked)) {
+    if (this.stickyTap(objects.length > 0 ? objects[0] : undefined, !s.readMode && !s.pageLocked) ||
+      this.videoTap(objects.length > 0 ? objects[0] : undefined, x, y)) {
       return true;
     }
     if (objects.length > 0) {
@@ -1174,6 +1176,32 @@ export class CanvasInput {
     return false;
   }
 
+  /** A video to play in place from `fromMs` (-1: where it was), or to stop when it plays (PAG-27). */
+  onVideo: (o: CanvasObject, fromMs: number) => void = () => {
+  };
+
+  /**
+   * Videos (PAG-27): a tap on a frame plays or stops it, a tap on ink written while one played plays it
+   * from there. True when the tap was for a video.
+   */
+  videoTap(top: CanvasObject | undefined, x: number, y: number): boolean {
+    const s = this.session;
+    if (top !== undefined && PageVideo.of(top) !== undefined) {
+      this.onVideo(top, -1);
+      return true;
+    }
+    const t = s.videoTimeAt(x, y, this.tapReach);
+    if (t === undefined) {
+      return false;
+    }
+    const video = s.objects.find((o: CanvasObject) => o.id === t.media);
+    if (video === undefined) {
+      return false;
+    }
+    this.onVideo(video, t.atMs);
+    return true;
+  }
+
   /** The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26). */
   stickyOpenedByTap: string = '';
 
@@ -1214,7 +1242,7 @@ export class CanvasInput {
     const objects = s.objectsAt(x, y);
     const top: CanvasObject | undefined = objects.length > 0 ? objects[0] : undefined;
     const editing = !s.readMode && !s.pageLocked;
-    if (this.stickyTap(top, editing)) {
+    if (this.stickyTap(top, editing) || this.videoTap(top, x, y)) {
       return true;
     }
     if (this.tool === 'text' && editing) {

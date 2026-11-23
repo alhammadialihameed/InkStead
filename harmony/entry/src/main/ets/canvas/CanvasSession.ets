@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect } from 'libinkstead_ohos.so';
+import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect, VideoTime } from 'libinkstead_ohos.so';
 import { StickyNote, stickyShownRect } from './StickyNote';
 import {
   CanvasNotebook,
@@ -181,6 +181,27 @@ export class CanvasSession {
     } catch (e) {
       this.onError('edit text', e as Error);
     }
+  }
+
+  /** Where a video playing on the page is (PAG-27); null when none plays. */
+  setVideoPlaying(media: string | null, atMs: number): void {
+    const page = this.page;
+    if (page !== undefined) {
+      this.call('video time', () => {
+        page.setVideoPlaying(media, Math.max(0, atMs));
+        return true;
+      }, false);
+    }
+  }
+
+  /** The video time of the ink at a page point (PAG-27). */
+  videoTimeAt(x: number, y: number, r: number): VideoTime | undefined {
+    const page = this.page;
+    if (page === undefined) {
+      return undefined;
+    }
+    const t = this.call('video time at', () => page.videoTimeAt(x, y, r), null);
+    return t === null || t === undefined ? undefined : t;
   }
 
   /** Ungroup on a sticky note (PAG-26). */

@@ -7,6 +7,7 @@ import org.inkstead.app.ink.CanvasNotebook
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.CanvasPage
 import org.inkstead.app.ink.CanvasSelection
+import org.inkstead.app.ink.PageVideo
 import org.inkstead.app.ink.StickyNote
 import org.inkstead.app.ink.CommitOptions
 import org.inkstead.app.ink.CommitResult
@@ -35,7 +36,7 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.planner.EventBox
 
 /** Short messages the canvas shows after an action (a snackbar on Android). */
-enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut }
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut, VideoTooBig }
 
 /** The shape panel's styling of one shape kind; the color and width come from the pen (PEN-19). */
 data class ShapeStyling(val fill: String? = null, val heads: String = "none", val lineStyle: LineStyle = LineStyle.Solid) {
@@ -56,6 +57,9 @@ data class TextTarget(val objectId: String, val cell: String? = null)
 
 /** What the M4 tools keep between gestures; everything here is per device and in memory. */
 data class CanvasState(
+    /** The video playing in place (PAG-27), and the ms it starts from when a tap on tied ink started it. */
+    val playingVideo: String? = null,
+    val playFromMs: Long? = null,
     val layers: List<LayerInfo> = emptyList(),
     val activeLayer: String = "",
     val outline: List<OutlineItem> = emptyList(),
@@ -672,6 +676,47 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     /** An object from the core's JSON (formulas and graphs, M5). */
     fun addObjectJson(json: String): CanvasObject? = add(json)
+
+    // Videos (PAG-27, docs/spec/tools/videos.md).
+
+    /** Copies a video into the notebook with its first image and puts its frame centred at ([x], [y]). */
+    fun addVideo(bytes: ByteArray, ext: String, poster: ByteArray?, size: Pair<Float, Float>, duration: Double, title: String, x: Float, y: Float): CanvasObject? {
+        val nb = notebook ?: return null
+        if (refuseLocked()) return null
+        val src = nb.addAsset(bytes, ext)
+        val posterSrc = poster?.let { nb.addAsset(it, "jpg") }
+        return add(PageVideo.newJson(x - size.first / 2, y - size.second / 2, size, src, posterSrc, Math.round(duration * 10) / 10.0, title))
+    }
+
+    /** The file of a video, to play it. */
+    fun videoFile(video: PageVideo): String? = notebook?.assetPath(video.src)
+
+    /** A tap on a video frame: plays it in place, or stops it when it was playing. */
+    fun toggleVideo(id: String) {
+        val next = if (state.playingVideo == id) null else id
+        if (next == null) page?.setVideoPlaying(null, 0)
+        update { it.copy(playingVideo = next, playFromMs = null) }
+    }
+
+    /** The player reports where the video is: ink written meanwhile is tied to that time. */
+    fun videoTime(id: String, atMs: Long, playing: Boolean) {
+        page?.setVideoPlaying(if (playing) id else null, atMs)
+    }
+
+    /** Stops the video playing on the page (leaving it). */
+    fun stopVideo() {
+        if (state.playingVideo == null) return
+        page?.setVideoPlaying(null, 0)
+        update { it.copy(playingVideo = null, playFromMs = null) }
+    }
+
+    /** A tap on ink written while a video played: plays the video from there. False when the ink has no video time. */
+    fun videoTimeTap(x: Float, y: Float, r: Float): Boolean {
+        val (id, at) = page?.videoTimeAt(x, y, r) ?: return false
+        if (editor.scene.objectOf(id) == null) return false
+        update { it.copy(playingVideo = id, playFromMs = at) }
+        return true
+    }
 
     // Sticky notes (PAG-26, docs/spec/tools/sticky-notes.md).
 

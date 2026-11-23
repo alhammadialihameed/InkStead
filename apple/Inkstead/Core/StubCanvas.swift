@@ -672,6 +672,11 @@ extension StubPageBackend: CanvasPageBackend {
         }
     }
 
+    /// The stub has no video clock: ink is never tied to a video here.
+    func setVideoPlaying(_ media: String?, atMs: UInt64) throws {}
+
+    func videoTime(at point: CGPoint, radius: CGFloat) -> InkVideoTime? { nil }
+
     /// The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place.
     func ungroupSticky(_ id: String) throws -> InkPageChange {
         try locked {

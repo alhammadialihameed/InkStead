@@ -12,13 +12,18 @@ struct CanvasEditorSheets: ViewModifier {
 
     private var sheetBinding: Binding<CanvasSheet?> {
         Binding(
-            get: { model.canvasSheet.flatMap { $0 == .files ? nil : $0 } },
+            get: { model.canvasSheet.flatMap { $0 == .files || $0 == .videos ? nil : $0 } },
             set: { model.canvasSheet = $0 }
         )
     }
 
     private var filesBinding: Binding<Bool> {
         Binding(get: { model.canvasSheet == .files }, set: { if !$0 { model.canvasSheet = nil } })
+    }
+
+    /// Insert › Video (PAG-27): a video from Files.
+    private var videosBinding: Binding<Bool> {
+        Binding(get: { model.canvasSheet == .videos }, set: { if !$0 { model.canvasSheet = nil } })
     }
 
     /// The phone's detents. On an iPad a medium sheet floated low over the pen
@@ -76,11 +81,19 @@ struct CanvasEditorSheets: ViewModifier {
                     case .graph(let id, let isNew):
                         GraphSheet(model: model, objectID: id, isNew: isNew)
                             .presentationDetents([.large])
-                    case .files:
+                    case .files, .videos:
                         EmptyView()
                     }
                 }
                 .inkThemed()
+            }
+            .fileImporter(isPresented: videosBinding, allowedContentTypes: [.movie]) { result in
+                guard case .success(let url) = result else { return }
+                Task { @MainActor in
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    await model.insertVideo(at: url)
+                }
             }
             .fileImporter(isPresented: filesBinding, allowedContentTypes: [.image]) { result in
                 guard case .success(let url) = result else { return }

@@ -490,7 +490,6 @@ impl Assistant {
         feature: Feature,
         key: Option<String>,
     ) -> Result<(EngineConfig, Arc<dyn LanguageModel>), AiError> {
-        self.check_feature(feature)?;
         let config = self.engine_config(Some(feature));
         let model = self.model_for(&config, key)?;
         Ok((config, model))
@@ -562,22 +561,9 @@ impl Assistant {
         format: Option<SummaryFormat>,
         key: Option<String>,
     ) -> Result<Plan, AiError> {
-        self.prepare_summary_as(Feature::Summarize, target, format, key)
-    }
-
-    /// [`Self::prepare_summary`] for another feature that reads a whole
-    /// item the same way (quiz questions, cards, note views), so its own
-    /// switch and engine apply.
-    pub(crate) fn prepare_summary_as(
-        &self,
-        feature: Feature,
-        target: &SummaryTarget,
-        format: Option<SummaryFormat>,
-        key: Option<String>,
-    ) -> Result<Plan, AiError> {
         let settings = self.settings();
         let format = format.unwrap_or(settings.summary_format);
-        let (config, model) = self.resolve_model(feature, key)?;
+        let (config, model) = self.resolve_model(Feature::Summarize, key)?;
         let info = model.info();
         let (path, segments) = match target {
             SummaryTarget::Item { path, pages } => {
@@ -633,7 +619,7 @@ impl Assistant {
         }
         let paths = vec![path];
         Ok(Plan {
-            feature,
+            feature: Feature::Summarize,
             needs_consent: self.consent_needed(info.external, &paths),
             engine: info,
             config,
@@ -663,7 +649,15 @@ impl Assistant {
             path: path.to_owned(),
             pages: None,
         };
-        let mut plan = self.prepare_summary_as(Feature::Quiz, &target, None, key)?;
+        let mut plan = self.prepare_summary(&target, None, key.clone())?;
+        let (config, model) = self.resolve_model(Feature::Quiz, key)?;
+        let info = model.info();
+        plan.needs_consent = self.consent_needed(info.external, &plan.source_paths());
+        plan.budget = self.budget(&info);
+        plan.engine = info;
+        plan.config = config;
+        plan.model = model;
+        plan.feature = Feature::Quiz;
         plan.notices.retain(|n| !matches!(n, Notice::InParts(_)));
         plan.task = Task::Quiz {
             count: count.clamp(1, 30),
@@ -925,9 +919,6 @@ impl Assistant {
         if decision == Decision::Cancel {
             return Err(AiError::NoConsent);
         }
-        // The switch may have been turned off since the plan was made.
-        self.check_feature(plan.feature)?;
-        let _running = self.track(cancel);
         let external = plan.engine.external;
         if external {
             if !self.external_allowed() {

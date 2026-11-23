@@ -80,56 +80,6 @@ final class StubAIService: AIService {
         return try body()
     }
 
-    // MARK: AUD-22 switches, as the core keeps them
-
-    private var enabledSetting: Bool?
-    private var switches: [AISwitch: Bool] = [:]
-    private var managedOff = false
-    private var cardClosed = false
-
-    var aiState: AIState {
-        let state: AIState = locked {
-            // A library that chose an engine before AUD-22 keeps AI on.
-            let legacy = (engines[""].map { $0.engine != .off }) ?? false
-            let enabled = !managedOff && (enabledSetting ?? legacy)
-            var features: [AISwitch: Bool] = [:]
-            for f in AISwitch.allCases { features[f] = switches[f] ?? true }
-            let engine = engines[""]?.engine ?? .off
-            let ready = engine.isExternal ? externalAllowed : false
-            return AIState(
-                enabled: enabled, managedOff: managedOff, features: features,
-                waitingForModel: enabled && !ready, showCard: !enabled && !managedOff && !cardClosed)
-        }
-        AIWritingTools.update(state)
-        return state
-    }
-
-    func setAIEnabled(_ on: Bool) throws {
-        try locked {
-            if on && managedOff { throw AIFailure.blocked("AI features are turned off on this device") }
-            enabledSetting = on
-        }
-        _ = aiState
-    }
-
-    func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
-        locked { switches[feature] = on }
-        _ = aiState
-    }
-
-    func setManagedOff(_ off: Bool) {
-        locked { managedOff = off }
-        _ = aiState
-    }
-
-    func closeAICard() throws {
-        locked { cardClosed = true }
-    }
-
-    var downloadedModelsBytes: UInt64 { 0 }
-
-    func removeDownloadedModels() throws -> UInt32 { 0 }
-
     var settings: AISettingsValues { locked { values } }
 
     func setSettings(_ settings: AISettingsValues) throws {
@@ -175,9 +125,6 @@ final class StubAIService: AIService {
     }
 
     private func engine(for feature: AIFeature, key: String?) throws -> AIEngineInfo {
-        if let gate = feature.aiSwitch, !aiState.shows(gate) {
-            throw AIFailure.notAvailable("AI features are off")
-        }
         let config = engineConfig(feature)
         switch config.engine {
         case .off: throw AIFailure.notAvailable("AI features are off")

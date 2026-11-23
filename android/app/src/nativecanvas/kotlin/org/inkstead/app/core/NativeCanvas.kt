@@ -162,6 +162,11 @@ private class NativeCanvasPage(private val page: InkPage) : CanvasPage {
 
     override fun ungroupSticky(id: String): PageChange = page.ungroupSticky(id).toCanvas()
 
+    override fun setVideoPlaying(media: String?, atMs: Long) = page.setVideoPlaying(media, atMs.coerceAtLeast(0).toULong())
+
+    override fun videoTimeAt(x: Float, y: Float, r: Float): Pair<String, Long>? =
+        page.videoTimeAt(x, y, r)?.let { it.media to it.atMs.toLong() }
+
     override fun tableMarkdown(id: String): String = page.tableMarkdown(id)
 
     override fun tableTsv(id: String): String = page.tableTsv(id)

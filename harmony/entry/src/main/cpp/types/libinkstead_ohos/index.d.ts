@@ -2906,41 +2906,7 @@ export interface AiChat {
   save(title: string, notFound: string): string;
 }
 
-/**
- * AUD-22: a feature behind the AI switch, in the order Settings lists them. Recognition
- * (handwriting, OCR, transcription, maths) is not behind it.
- */
-export type AiSwitch = 'summaries' | 'ask' | 'noteViews' | 'askSelection' | 'askRecording' | 'listen' |
-  'generateCards' | 'writingTools';
-
-export interface AiSwitchValue {
-  switch: AiSwitch;
-  on: boolean;
-}
-
-/** What to show or hide. Off means gone. */
-export interface AiState {
-  enabled: boolean;
-  /** A managed setting turned AI off: hide the switch too. */
-  managedOff: boolean;
-  features: AiSwitchValue[];
-  waitingForModel: boolean;
-  showCard: boolean;
-}
-
 export interface AiAssistant {
-  /** AUD-22: the AI features switch, off by default, and one switch per feature (synced). */
-  aiState(): AiState;
-  /** Off stops what this device is generating. */
-  setAiEnabled(on: boolean): void;
-  featureOn(feature: AiSwitch): boolean;
-  setFeatureSwitch(feature: AiSwitch, on: boolean): void;
-  setManagedOff(off: boolean): void;
-  closeAiCard(): void;
-  /** 'off' until AI features are on, then 'local' when a model fits. */
-  defaultEngine(ramBytes: number): AiEngineKind;
-  downloadedModelsBytes(): number;
-  removeDownloadedModels(): number;
   settings(): AiSettings;
   setSettings(settings: AiSettings): void;
   engineConfig(feature: AiFeature | null): AiEngineConfig;
@@ -4243,4 +4209,19 @@ export interface InkNotebook {
 export interface InkPage {
   /** Ungroup on a sticky note: its text and pictures become loose objects, its ink loose ink. One undo step. */
   ungroupSticky(id: string): PageChange;
+}
+
+// M12: videos on the page (PAG-27). Videos reach the app as objects of kind 'unknown' with type 'video'.
+
+/** Where ink written while a video played was in the video. */
+export interface VideoTime {
+  media: string;
+  atMs: number;
+}
+
+export interface InkPage {
+  /** A video on the page plays from atMs, or none plays (null): ink written meanwhile is tied to its time. */
+  setVideoPlaying(media: string | null, atMs: number): void;
+  /** The video time of the ink at a page point (pt) within r. */
+  videoTimeAt(x: number, y: number, r: number): VideoTime | null;
 }

@@ -11,8 +11,6 @@ import org.inkstead.app.ai.AiFailure
 import org.inkstead.app.ai.AiFeature
 import org.inkstead.app.ai.AiPlan
 import org.inkstead.app.ai.AiService
-import org.inkstead.app.ai.AiState
-import org.inkstead.app.ai.AiSwitch
 import org.inkstead.app.ai.AiSupport
 import org.inkstead.app.ai.AiValues
 import org.inkstead.app.ai.Anchor
@@ -62,7 +60,6 @@ import org.inkstead.core.AiSettings as FfiSettings
 import org.inkstead.core.AiSourceKind as FfiSourceKind
 import org.inkstead.core.AiStreamObserver
 import org.inkstead.core.AiSummaryFormat as FfiFormat
-import org.inkstead.core.AiSwitch as FfiSwitch
 import org.inkstead.core.ModelDownloadState as FfiModelDownloadState
 import org.inkstead.core.aiKeyId as ffiAiKeyId
 
@@ -273,31 +270,6 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
 }
 
 private class NativeAiService(private val assistant: FfiAssistant) : AiService {
-    // AUD-22 switches.
-    override val aiState: AiState
-        get() {
-            val s = assistant.aiState()
-            return AiState(
-                enabled = s.enabled,
-                managedOff = s.managedOff,
-                features = s.features.associate { it.switch.app() to it.on },
-                waitingForModel = s.waitingForModel,
-                showCard = s.showCard,
-            )
-        }
-
-    override fun setAiEnabled(on: Boolean) = ai { assistant.setAiEnabled(on) }
-
-    override fun setFeatureSwitch(feature: AiSwitch, on: Boolean) = ai { assistant.setFeatureSwitch(feature.ffi(), on) }
-
-    override fun setManagedOff(off: Boolean) = assistant.setManagedOff(off)
-
-    override fun closeAiCard() = ai { assistant.closeAiCard() }
-
-    override val downloadedModelsBytes: Long get() = assistant.downloadedModelsBytes().toLong()
-
-    override fun removeDownloadedModels(): Int = ai { assistant.removeDownloadedModels().toInt() }
-
     override val settings: AiValues
         get() {
             val s = assistant.settings()
@@ -475,26 +447,4 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         assistant.loadLocalModels(ramBytes.coerceAtLeast(0).toULong()).let { LocalStatus(it.runtime, it.chat, it.embed, it.error) }
 
     override fun updateIndex() = ai { assistant.updateIndex(FfiCancel()); Unit }
-}
-
-private fun FfiSwitch.app(): AiSwitch = when (this) {
-    FfiSwitch.SUMMARIES -> AiSwitch.Summaries
-    FfiSwitch.ASK -> AiSwitch.Ask
-    FfiSwitch.NOTE_VIEWS -> AiSwitch.NoteViews
-    FfiSwitch.ASK_SELECTION -> AiSwitch.AskSelection
-    FfiSwitch.ASK_RECORDING -> AiSwitch.AskRecording
-    FfiSwitch.LISTEN -> AiSwitch.Listen
-    FfiSwitch.GENERATE_CARDS -> AiSwitch.GenerateCards
-    FfiSwitch.WRITING_TOOLS -> AiSwitch.WritingTools
-}
-
-private fun AiSwitch.ffi(): FfiSwitch = when (this) {
-    AiSwitch.Summaries -> FfiSwitch.SUMMARIES
-    AiSwitch.Ask -> FfiSwitch.ASK
-    AiSwitch.NoteViews -> FfiSwitch.NOTE_VIEWS
-    AiSwitch.AskSelection -> FfiSwitch.ASK_SELECTION
-    AiSwitch.AskRecording -> FfiSwitch.ASK_RECORDING
-    AiSwitch.Listen -> FfiSwitch.LISTEN
-    AiSwitch.GenerateCards -> FfiSwitch.GENERATE_CARDS
-    AiSwitch.WritingTools -> FfiSwitch.WRITING_TOOLS
 }
