@@ -101,12 +101,17 @@ internal class PageVideoPlayer(context: Context, private val path: String, priva
         }
     }
 
-    /** Plays from [ms], on that exact frame: a plain seek lands on the keyframe before it, seconds early. */
+    /** Plays from [ms] (a tap on tied ink), on that exact frame. */
     fun playFrom(ms: Long) {
         val m = media ?: return
         runCatching {
-            m.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
-            m.start()
+            VideoSeek.playFrom(
+                object : VideoSeek.Player {
+                    override fun seekTo(ms: Long, mode: Int) = m.seekTo(ms, mode)
+                    override fun start() = m.start()
+                },
+                ms,
+            )
         }
     }
 
@@ -140,6 +145,23 @@ internal class PageVideoPlayer(context: Context, private val path: String, priva
         media = null
         surface?.release()
         surface = null
+    }
+}
+
+/**
+ * Playing from a time: on the closest frame, not the keyframe before it (a plain seek can land seconds
+ * early: 0:00 for 0:08 in a clip with a keyframe every 8 s), and playing, also when the video was paused.
+ */
+internal object VideoSeek {
+    /** What [playFrom] needs of a player, so it can be tested without a device. */
+    interface Player {
+        fun seekTo(ms: Long, mode: Int)
+        fun start()
+    }
+
+    fun playFrom(player: Player, ms: Long) {
+        player.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+        player.start()
     }
 }
 
