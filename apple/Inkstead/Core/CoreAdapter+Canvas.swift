@@ -479,8 +479,8 @@ extension CorePageBackend: CanvasPageBackend {
     }
 
     /// `start` and `length` count UTF-16 units, as NSRange does and as the core expects.
-    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws {
-        _ = try page.editObjectText(id: id, cell: cell, start: u32(start), len: u32(length), text: text)
+    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws -> InkPageChange {
+        try InkPageChange(page.editObjectText(id: id, cell: cell, start: u32(start), len: u32(length), text: text))
     }
 
     func toggleCheckbox(_ id: String) throws -> InkPageChange {

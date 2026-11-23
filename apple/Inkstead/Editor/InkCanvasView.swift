@@ -1555,6 +1555,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if !selection.isEmpty, selection.ids.contains(where: { removed.contains($0) || removedObjects.contains($0) }) {
             clearSelection(notify: true)
         }
+        // Typing in a text box or note that keeps its place: the page isn't drawing that object
+        // while its editor is open, so only the copy and VoiceOver follow, without a redraw.
+        if let typing = renderContext.editingObject, !objectsMoved, change.removed.isEmpty, change.added.isEmpty,
+           change.addedObjects.map(\.id) == [typing], change.removedObjects.allSatisfy({ $0 == typing }) {
+            updateAccessibilityValue()
+            return
+        }
         if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
             Perf.measure("pen-up: draw dry") { for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) } }
             Perf.measure("pen-up: dry image") { commitDryImage() }

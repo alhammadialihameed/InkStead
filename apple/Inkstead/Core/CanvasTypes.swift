@@ -540,7 +540,9 @@ protocol CanvasPageBackend: AnyObject {
     func addObject(json: String) throws -> InkObject
     func updateObject(_ id: String, patch: String) throws -> InkPageChange
     func objectText(_ id: String, cell: String?) throws -> String
-    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws
+    /// One typed edit of a text box, table cell, sticky note, label or frame name (PAG-15): the
+    /// object as it is now, so the page, VoiceOver and other views follow the typing.
+    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws -> InkPageChange
     /// Ticks or clears a checkbox (PAG-21). One undo step.
     func toggleCheckbox(_ id: String) throws -> InkPageChange
     /// Ungroup on a sticky note (PAG-26): its text and pictures become loose objects, its ink

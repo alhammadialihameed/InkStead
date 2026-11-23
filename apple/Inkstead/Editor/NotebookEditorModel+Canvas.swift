@@ -957,7 +957,13 @@ extension NotebookEditorModel {
     func textEdited(_ id: String, cell: String?, range: NSRange, text: String) {
         guard let board else { return }
         do {
-            try board.editObjectText(id, cell: cell, start: range.location, length: range.length, text: text)
+            // The page's copy follows each edit, not only the end of typing: VoiceOver reads a
+            // sticky note's first line from it, and the page draws the text under the editor
+            // (as Android and HarmonyOS do).
+            let change = try board.editObjectText(id, cell: cell, start: range.location, length: range.length, text: text)
+            // Only the object as it is now, as at the end of typing: it keeps its place in the
+            // drawing order.
+            canvas?.apply(InkPageChange(addedObjects: change.addedObjects.filter { $0.id == id }))
             refreshUndoState()
             markEdited()
         } catch {
