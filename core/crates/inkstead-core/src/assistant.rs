@@ -199,7 +199,8 @@ impl Library {
             t.push_str(&body);
             t.push('\n');
             Some(t)
-        })
+        })?;
+        Ok(())
     }
 
     /// Add a task: a task line in `Tasks.md` in the inbox folder, made
