@@ -1097,6 +1097,10 @@ impl AiPlan {
                     kind: "inParts".into(),
                     count: *parts,
                 },
+                plan::Notice::TextOnly => AiNotice {
+                    kind: "textOnly".into(),
+                    count: 0,
+                },
             })
             .collect()
     }
@@ -1558,5 +1562,124 @@ impl AiAssistant {
             per_thousand_words: settings.per_thousand_words,
             types,
         }))
+    }
+}
+
+// AUD-24 and AUD-25: asking about a selection and during a recording.
+
+#[napi(object)]
+pub struct AiTranscriptLine {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+}
+
+/// A question asked during a recording, kept in its `.vtt`.
+#[napi(object)]
+pub struct AiRecordingQuestion {
+    pub question: String,
+    pub answer: String,
+    pub at_ms: Option<i64>,
+}
+
+#[napi]
+impl AiChat {
+    /// "Ask" on a selection (AUD-24): its recognized text and maths. The
+    /// answer joins this chat, so "Continue in Ask" carries on here.
+    #[napi]
+    pub fn prepare_selection(
+        &self,
+        path: String,
+        text: String,
+        has_picture: bool,
+        question: String,
+        key: Option<String>,
+    ) -> Result<AiPlan> {
+        let conversation = lock(&self.inner).clone();
+        let p = ai_result(self.ai.prepare_ask_selection(
+            &conversation,
+            &path,
+            &text,
+            has_picture,
+            &question,
+            key,
+        ))?;
+        Ok(wrap_plan(&self.ai, p, Some(Arc::clone(&self.inner))))
+    }
+
+    /// "Ask" during a recording (AUD-25): the transcript so far and the
+    /// note.
+    #[napi]
+    pub fn prepare_recording(
+        &self,
+        note_path: String,
+        recording: String,
+        lines: Vec<AiTranscriptLine>,
+        question: String,
+        key: Option<String>,
+    ) -> Result<AiPlan> {
+        let conversation = lock(&self.inner).clone();
+        let lines: Vec<ai::live::TranscriptLine> = lines
+            .into_iter()
+            .map(|l| ai::live::TranscriptLine {
+                start_ms: l.start_ms.max(0) as u64,
+                end_ms: l.end_ms.max(0) as u64,
+                text: l.text,
+            })
+            .collect();
+        let p = ai_result(self.ai.prepare_ask_recording(
+            &conversation,
+            &note_path,
+            &recording,
+            &lines,
+            &question,
+            key,
+        ))?;
+        Ok(wrap_plan(&self.ai, p, Some(Arc::clone(&self.inner))))
+    }
+}
+
+#[napi]
+impl AiPlan {
+    /// The moment the last answer refers to (ms), to play from there.
+    #[napi]
+    pub fn answer_time(&self) -> Option<i64> {
+        lock(&self.outcome)
+            .as_ref()
+            .and_then(ai::live::answer_time)
+            .map(|ms| ms as i64)
+    }
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn save_recording_questions(
+        &self,
+        transcript_path: String,
+        questions: Vec<AiRecordingQuestion>,
+    ) -> Result<()> {
+        let qs: Vec<ai::live::RecordingQuestion> = questions
+            .into_iter()
+            .map(|q| ai::live::RecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms.map(|v| v.max(0) as u64),
+            })
+            .collect();
+        ai_result(self.inner.save_recording_questions(&transcript_path, &qs))
+    }
+
+    #[napi]
+    pub fn recording_questions(&self, transcript_path: String) -> Vec<AiRecordingQuestion> {
+        self.inner
+            .recording_questions(&transcript_path)
+            .into_iter()
+            .map(|q| AiRecordingQuestion {
+                question: q.question,
+                answer: q.answer,
+                at_ms: q.at_ms.map(|v| v as i64),
+            })
+            .collect()
     }
 }

@@ -109,6 +109,9 @@ sealed interface Notice {
     data object KeywordsOnly : Notice
     data class Excluded(val count: Int) : Notice
     data class InParts(val parts: Int) : Notice
+
+    /** The engine reads text only, not the picture of the selection (AUD-24). */
+    data object TextOnly : Notice
 }
 
 data class ExcludedItem(val path: String, val tag: String?, val folder: String?)
@@ -220,7 +223,7 @@ data class LocalStatus(
 )
 
 /** The AI features of one library on this device. Blocking calls: never on the main thread. */
-interface AiService : AiSwitchService, AiViewsService, AiCardsService {
+interface AiService : AiSwitchService, AiViewsService, AiCardsService, AiAskService {
     val settings: AiValues
     fun setSettings(values: AiValues)
     /** A feature's engine, or the shared one for null. */

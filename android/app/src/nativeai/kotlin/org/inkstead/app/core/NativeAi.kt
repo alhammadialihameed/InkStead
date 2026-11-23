@@ -11,6 +11,8 @@ import org.inkstead.app.ai.AiFailure
 import org.inkstead.app.ai.AiFeature
 import org.inkstead.app.ai.AiPlan
 import org.inkstead.app.ai.AiService
+import org.inkstead.app.ai.RecordingQuestion
+import org.inkstead.app.ai.TranscriptLine
 import org.inkstead.app.ai.CardDraft
 import org.inkstead.app.ai.CardDrafts
 import org.inkstead.app.ai.CardsSettings
@@ -67,6 +69,8 @@ import org.inkstead.core.AiScope as FfiScope
 import org.inkstead.core.AiSettings as FfiSettings
 import org.inkstead.core.AiSourceKind as FfiSourceKind
 import org.inkstead.core.AiStreamObserver
+import org.inkstead.core.AiRecordingQuestion as FfiRecordingQuestion
+import org.inkstead.core.AiTranscriptLine as FfiTranscriptLine
 import org.inkstead.core.AiCardDraft as FfiCardDraft
 import org.inkstead.core.AiCardsSettings as FfiCardsSettings
 import org.inkstead.core.AiViewSpec as FfiViewSpec
@@ -270,6 +274,7 @@ private class NativePlan(val plan: FfiPlan) : AiPlan {
                 is FfiNotice.KeywordsOnly -> Notice.KeywordsOnly
                 is FfiNotice.Excluded -> Notice.Excluded(n.count.toInt())
                 is FfiNotice.InParts -> Notice.InParts(n.parts.toInt())
+                is FfiNotice.TextOnly -> Notice.TextOnly
             }
         }
     override val excluded: List<ExcludedItem> get() = plan.excluded().map { ExcludedItem(it.path, it.tag, it.folder) }
@@ -465,6 +470,37 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
         NativePlan(assistant.prepareAsk(native.chat, question, scope.ffi(), path, key))
     }
+
+    // AUD-24 and AUD-25.
+    override fun prepareAskSelection(chat: AiChat, path: String, text: String, hasPicture: Boolean, question: String, key: String?): AiPlan = ai {
+        val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        NativePlan(assistant.prepareAskSelection(native.chat, path, text, hasPicture, question, key))
+    }
+
+    override fun prepareAskRecording(
+        chat: AiChat,
+        notePath: String,
+        recording: String,
+        lines: List<TranscriptLine>,
+        question: String,
+        key: String?,
+    ): AiPlan = ai {
+        val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        val core = lines.map { FfiTranscriptLine(it.startMs.coerceAtLeast(0).toULong(), it.endMs.coerceAtLeast(0).toULong(), it.text) }
+        NativePlan(assistant.prepareAskRecording(native.chat, notePath, recording, core, question, key))
+    }
+
+    override fun answerTime(plan: AiPlan): Long? = (plan as? NativePlan)?.let { assistant.answerTime(it.plan)?.toLong() }
+
+    override fun saveRecordingQuestions(transcriptPath: String, questions: List<RecordingQuestion>) = ai {
+        assistant.saveRecordingQuestions(
+            transcriptPath,
+            questions.map { FfiRecordingQuestion(it.question, it.answer, it.atMs?.coerceAtLeast(0)?.toULong()) },
+        )
+    }
+
+    override fun recordingQuestions(transcriptPath: String): List<RecordingQuestion> =
+        assistant.recordingQuestions(transcriptPath).map { RecordingQuestion(it.question, it.answer, it.atMs?.toLong()) }
 
     override fun newCancel(): AiCancel = NativeCancel()
 

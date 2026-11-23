@@ -2808,7 +2808,10 @@ export interface AiPassage {
   included: boolean;
 }
 
-/** kind: 'shortText' | 'keywordsOnly' | 'excluded' (count items stay here) | 'inParts' (count parts). */
+/**
+ * kind: 'shortText' | 'keywordsOnly' | 'excluded' (count items stay here) | 'inParts' (count parts) |
+ * 'textOnly' (the engine reads text only, not the picture of the selection, AUD-24).
+ */
 export interface AiNotice { kind: string; count: number; }
 export interface AiExcludedItem { path: string; tag?: string | null; folder?: string | null; }
 /** style: 'paragraph' | 'heading' | 'bullet' | 'task'. */
@@ -2878,6 +2881,8 @@ export interface AiLocalStatus {
 export interface AiTurn { question: string; outcome: AiOutcome; }
 
 export interface AiPlan {
+  /** AUD-25: the moment (ms) the last answer refers to, to play from there. */
+  answerTime(): number | null;
   engine(): AiEngineInfo;
   readonly needsConsent: boolean;
   passages(): AiPassage[];
@@ -2897,7 +2902,29 @@ export interface AiPlan {
   summaryNote(sourcePath: string, title: string): string;
 }
 
+/** AUD-25: a line of the live transcript. */
+export interface AiTranscriptLine {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+/** AUD-25: a question asked during a recording, kept in its `.vtt` as `NOTE Questions`. */
+export interface AiRecordingQuestion {
+  question: string;
+  answer: string;
+  atMs: number | null;
+}
+
 export interface AiChat {
+  /**
+   * AUD-24 "Ask" on a selection: its recognized text and maths; `hasPicture` when the app has a
+   * picture of it (the plan then has a 'textOnly' notice). The answer joins this chat.
+   */
+  prepareSelection(path: string, text: string, hasPicture: boolean, question: string, key: string | null): AiPlan;
+  /** AUD-25 "Ask" during a recording: the transcript so far and the note. */
+  prepareRecording(notePath: string, recording: string, lines: AiTranscriptLine[], question: string,
+    key: string | null): AiPlan;
   /** scope 'note' | 'folder' | 'library'; path is the note or folder. */
   prepare(question: string, scope: string, path: string, key: string | null): Promise<AiPlan>;
   clear(): void;
@@ -2991,6 +3018,9 @@ export interface AiCardsSettings {
 }
 
 export interface AiAssistant {
+  /** AUD-25: keeps the recording's questions in its transcript file (`.vtt`). */
+  saveRecordingQuestions(transcriptPath: string, questions: AiRecordingQuestion[]): void;
+  recordingQuestions(transcriptPath: string): AiRecordingQuestion[];
   /** LRN-16: "Make cards from this note". `run` the plan, then `cardDrafts`; nothing joins a deck before `keepCards`. */
   prepareCards(path: string, key: string | null): AiPlan;
   cardDrafts(plan: AiPlan, deckFile: string | null): AiCardDrafts;

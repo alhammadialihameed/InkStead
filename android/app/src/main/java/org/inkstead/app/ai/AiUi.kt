@@ -201,6 +201,8 @@ private fun noticeText(notice: Notice, summary: Boolean): String? = when (notice
     Notice.KeywordsOnly -> stringResource(R.string.ai_keywords_only)
     is Notice.Excluded -> stringResource(R.string.ai_private_left_out, notice.count)
     is Notice.InParts -> if (summary) stringResource(R.string.ai_in_parts, notice.parts) else null
+    // Said by the "Ask" card on a selection (Phase 4).
+    Notice.TextOnly -> null
 }
 
 /** Which engine answers, with the cloud for one that leaves the device. */

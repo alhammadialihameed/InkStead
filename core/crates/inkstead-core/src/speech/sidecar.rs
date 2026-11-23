@@ -214,7 +214,12 @@ pub fn write(audio: &Path, stored: &Stored) -> Result<bool> {
         ..Sidecar::default()
     };
     let json = serde_json::to_value(&side).unwrap_or(serde_json::Value::Null);
-    let mut changed = write_if_changed(&vtt_path, t.to_vtt().as_bytes())?;
+    // Questions asked during the recording (AUD-25) stay with it.
+    let vtt = match std::fs::read_to_string(&vtt_path) {
+        Ok(old) => crate::ai::live::keep_questions(&old, &t.to_vtt()),
+        Err(_) => t.to_vtt(),
+    };
+    let mut changed = write_if_changed(&vtt_path, vtt.as_bytes())?;
     changed |= write_if_changed(&json_path, crate::util::to_pretty_json(&json).as_bytes())?;
     Ok(changed)
 }

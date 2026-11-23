@@ -138,6 +138,8 @@ enum AINotice: Equatable, Hashable {
     case keywordsOnly
     case excluded(UInt32)
     case inParts(UInt32)
+    /// The engine reads text only, not the picture of the selection (AUD-24).
+    case textOnly
 }
 
 struct AIExcludedItem: Equatable {
@@ -303,7 +305,7 @@ protocol AICancelToken: AnyObject {
 
 /// The AI features of one library on this device. Blocking calls are
 /// marked; call them off the main thread.
-protocol AIService: AISwitchService, AIViewsService, AICardsService {
+protocol AIService: AISwitchService, AIViewsService, AICardsService, AIAskService {
     var settings: AISettingsValues { get }
     func setSettings(_ settings: AISettingsValues) throws
     /// A feature's engine, or the shared one for `nil`.

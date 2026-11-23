@@ -91,6 +91,8 @@ impl Feature {
             Feature::Ask => Some(AiSwitch::Ask),
             Feature::Quiz | Feature::Cards => Some(AiSwitch::GenerateCards),
             Feature::NoteViews => Some(AiSwitch::NoteViews),
+            Feature::AskSelection => Some(AiSwitch::AskSelection),
+            Feature::AskRecording => Some(AiSwitch::AskRecording),
             Feature::Transcribe | Feature::Test => None,
         }
     }

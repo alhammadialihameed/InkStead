@@ -61,6 +61,9 @@ pub enum Notice {
     Excluded(u32),
     /// The text is longer than the context: it is summarized in parts.
     InParts(u32),
+    /// The app had a picture of the selection, but the engine reads text
+    /// only (AUD-24).
+    TextOnly,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -540,7 +543,7 @@ impl Assistant {
         }
     }
 
-    fn budget(&self, info: &ModelInfo) -> u32 {
+    pub(crate) fn budget(&self, info: &ModelInfo) -> u32 {
         if info.external {
             info.context_tokens
         } else {
@@ -550,11 +553,11 @@ impl Assistant {
         }
     }
 
-    fn keeps_local(&self, external: bool) -> bool {
+    pub(crate) fn keeps_local(&self, external: bool) -> bool {
         external || !self.settings().private_local
     }
 
-    fn consent_needed(&self, external: bool, paths: &[String]) -> bool {
+    pub(crate) fn consent_needed(&self, external: bool, paths: &[String]) -> bool {
         if !external {
             return false;
         }
@@ -562,7 +565,7 @@ impl Assistant {
         !lock(&self.consent).covers(mode, paths)
     }
 
-    fn item_ref(&self, path: &str) -> Result<ItemRef, AiError> {
+    pub(crate) fn item_ref(&self, path: &str) -> Result<ItemRef, AiError> {
         let rel = paths::normalize(path)?;
         let item = self.lib.item(&rel)?;
         Ok(ItemRef {
