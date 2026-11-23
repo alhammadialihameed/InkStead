@@ -127,7 +127,8 @@ class FlowPicture {
 @Component
 struct FlowPictureView {
   @ObjectLink pic: FlowPicture;
-  @Prop paper: string = '#FFFFFF';
+  // The page's paper colour; always given by PageCanvas.
+  @Prop paper: string = '';
 
   build() {
     Image(this.pic.uri)
