@@ -1301,3 +1301,160 @@ impl AiAssistant {
         ai_result(self.inner.remove_downloaded_models())
     }
 }
+
+// AUD-23: note views, Markdown files in `<Note>.views/` next to the note,
+// made on this device only (local model; HarmonyOS has no system model the
+// app can call yet).
+
+/// `view` is a built-in name (`overview`, `key-points`, …) or `custom`.
+#[napi(object)]
+pub struct AiViewSpec {
+    pub view: String,
+    pub name: String,
+    pub instruction: String,
+}
+
+impl From<ai::ViewSpec> for AiViewSpec {
+    fn from(s: ai::ViewSpec) -> Self {
+        AiViewSpec {
+            view: s.id().to_owned(),
+            name: s.name(),
+            instruction: match &s {
+                ai::ViewSpec::BuiltIn(_) => String::new(),
+                ai::ViewSpec::Custom { instruction, .. } => instruction.clone(),
+            },
+        }
+    }
+}
+
+fn view_spec_of(s: &AiViewSpec) -> Result<ai::ViewSpec> {
+    if s.view == "custom" {
+        return Ok(ai::ViewSpec::Custom {
+            name: s.name.clone(),
+            instruction: s.instruction.clone(),
+        });
+    }
+    ai::ViewKind::parse(&s.view)
+        .map(ai::ViewSpec::BuiltIn)
+        .ok_or_else(|| invalid("unknown view"))
+}
+
+#[napi(object)]
+pub struct AiSavedView {
+    pub name: String,
+    pub path: String,
+    pub view: String,
+    pub made: String,
+    pub from: String,
+    pub engine: String,
+    pub out_of_date: bool,
+}
+
+#[napi(object)]
+pub struct AiViewsSettings {
+    pub keep_up_to_date: bool,
+    pub defaults: Vec<String>,
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn view_specs(&self) -> Vec<AiViewSpec> {
+        self.inner
+            .view_specs()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    #[napi]
+    pub fn save_custom_view(&self, name: String, instruction: String) -> Result<AiViewSpec> {
+        ai_result(self.inner.save_custom_view(&name, &instruction)).map(Into::into)
+    }
+
+    #[napi]
+    pub fn remove_custom_view(&self, name: String) -> Result<()> {
+        ai_result(self.inner.remove_custom_view(&name))
+    }
+
+    /// Step one of a view; `run` it, then `saveView`.
+    #[napi]
+    pub fn prepare_view(&self, path: String, spec: AiViewSpec) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_view(&path, &view_spec_of(&spec)?))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
+    /// Writes the last answer of `plan` into `<Note>.views/<name>.md`.
+    #[napi]
+    pub fn save_view(&self, plan: &AiPlan) -> Result<String> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| invalid("nothing to save yet"))?;
+        let p = lock(&plan.inner);
+        ai_result(self.inner.save_view(&p, &outcome))
+    }
+
+    #[napi]
+    pub fn views_of(&self, path: String) -> Result<Vec<AiSavedView>> {
+        Ok(ai_result(self.inner.views_of(&path))?
+            .into_iter()
+            .map(|v| AiSavedView {
+                name: v.name,
+                path: v.path,
+                view: v.view,
+                made: v.made,
+                from: v.from,
+                engine: v.engine,
+                out_of_date: v.out_of_date,
+            })
+            .collect())
+    }
+
+    #[napi]
+    pub fn note_version(&self, path: String) -> Result<String> {
+        ai_result(self.inner.note_version(&path))
+    }
+
+    #[napi]
+    pub fn views_settings(&self) -> AiViewsSettings {
+        let s = self.inner.views_settings();
+        AiViewsSettings {
+            keep_up_to_date: s.keep_up_to_date,
+            defaults: s.defaults,
+        }
+    }
+
+    #[napi]
+    pub fn set_views_settings(&self, settings: AiViewsSettings) -> Result<()> {
+        ai_result(self.inner.set_views_settings(&ai::ViewsSettings {
+            keep_up_to_date: settings.keep_up_to_date,
+            defaults: settings.defaults,
+        }))
+    }
+
+    /// The deterministic test model for CI, as the local engine.
+    #[napi]
+    pub fn use_test_model(&self) -> Result<()> {
+        ai_result(self.inner.use_test_model())
+    }
+}
+
+#[napi]
+pub fn ai_views_should_update(keep: bool, words: i64, quiet_ms: i64, charging: bool) -> bool {
+    ai::views::should_update(
+        keep,
+        words.max(0) as usize,
+        quiet_ms.max(0) as u64,
+        charging,
+    )
+}
+
+#[napi]
+pub fn ai_view_callout(view_name: String, text: String) -> String {
+    ai::views::view_callout(&view_name, &text)
+}
+
+#[napi]
+pub fn ai_view_action_items(view_text: String) -> Vec<String> {
+    ai::views::action_items(&view_text)
+}

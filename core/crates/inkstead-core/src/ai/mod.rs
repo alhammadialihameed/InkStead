@@ -40,6 +40,7 @@ pub mod ask;
 pub mod chunk;
 pub mod config;
 pub mod consent;
+pub mod double;
 pub mod exclude;
 pub mod http;
 pub mod index;
@@ -52,6 +53,7 @@ pub mod plan;
 pub mod sources;
 pub mod summary;
 pub mod switches;
+pub mod views;
 
 #[cfg(test)]
 mod local_tests;
@@ -59,6 +61,8 @@ mod local_tests;
 mod switch_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod view_tests;
 
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
@@ -71,6 +75,7 @@ pub use model::{
 pub use plan::{Decision, Outcome, Plan, PlanItem};
 pub use sources::{Anchor, Segment, SourceKind, TextSource};
 pub use switches::{AiState, AiSwitch};
+pub use views::{SavedView, ViewKind, ViewSpec, ViewsSettings};
 
 use crate::library::Library;
 
@@ -167,6 +172,17 @@ impl Assistant {
             .write()
             .unwrap_or_else(|e| e.into_inner())
             .push(source);
+    }
+
+    /// The test double for CI ([`double::TestModel`]) as the local model,
+    /// and "Local model" as the shared engine. Never sends anything.
+    pub fn use_test_model(&self) -> Result<(), AiError> {
+        self.set_local_model(Some(Arc::new(double::TestModel)));
+        let config = EngineConfig {
+            engine: EngineKind::Local,
+            ..EngineConfig::default()
+        };
+        self.set_engine_config(None, Some(&config))
     }
 
     /// Whether a local model is there (for the "Local model" default).

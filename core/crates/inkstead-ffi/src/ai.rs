@@ -1583,3 +1583,179 @@ impl AiAssistant {
         Ok(self.inner.remove_downloaded_models()?)
     }
 }
+
+// AUD-23: note views, Markdown files in `<Note>.views/` next to the note,
+// made on this device only (local or system model).
+
+/// A view to make: a built-in one by its `view` name (`overview`,
+/// `key-points`, `action-items`, `cornell`, `outline`, `timeline`,
+/// `glossary`, `questions`, `mind-map`, `compare`, `pros-cons`,
+/// `study-guide`), or an own view with its instruction.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewSpec {
+    /// The built-in name, or `custom`.
+    pub view: String,
+    /// The file and tab name.
+    pub name: String,
+    /// Empty for built-in views.
+    pub instruction: String,
+}
+
+impl From<ai::ViewSpec> for AiViewSpec {
+    fn from(s: ai::ViewSpec) -> Self {
+        AiViewSpec {
+            view: s.id().to_owned(),
+            name: s.name(),
+            instruction: match &s {
+                ai::ViewSpec::BuiltIn(_) => String::new(),
+                ai::ViewSpec::Custom { instruction, .. } => instruction.clone(),
+            },
+        }
+    }
+}
+
+impl AiViewSpec {
+    fn to_core(&self) -> Result<ai::ViewSpec, AiError> {
+        if self.view == "custom" {
+            return Ok(ai::ViewSpec::Custom {
+                name: self.name.clone(),
+                instruction: self.instruction.clone(),
+            });
+        }
+        ai::ViewKind::parse(&self.view)
+            .map(ai::ViewSpec::BuiltIn)
+            .ok_or_else(|| AiError::Invalid {
+                detail: format!("there is no view called {:?}", self.view),
+            })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiSavedView {
+    pub name: String,
+    pub path: String,
+    pub view: String,
+    pub made: String,
+    pub from: String,
+    pub engine: String,
+    /// "Out of date · Update".
+    pub out_of_date: bool,
+}
+
+impl From<ai::SavedView> for AiSavedView {
+    fn from(v: ai::SavedView) -> Self {
+        AiSavedView {
+            name: v.name,
+            path: v.path,
+            view: v.view,
+            made: v.made,
+            from: v.from,
+            engine: v.engine,
+            out_of_date: v.out_of_date,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiViewsSettings {
+    /// "Keep views up to date", on by default.
+    pub keep_up_to_date: bool,
+    /// Default views for new notes, by `view` name; none by default.
+    pub defaults: Vec<String>,
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    /// The built-in views, then the person's own: what "Add view" lists.
+    pub fn view_specs(&self) -> Vec<AiViewSpec> {
+        self.inner
+            .view_specs()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// "New view": saves an own view as a template (synced).
+    pub fn save_custom_view(
+        &self,
+        name: String,
+        instruction: String,
+    ) -> Result<AiViewSpec, AiError> {
+        Ok(self.inner.save_custom_view(&name, &instruction)?.into())
+    }
+
+    pub fn remove_custom_view(&self, name: String) -> Result<(), AiError> {
+        Ok(self.inner.remove_custom_view(&name)?)
+    }
+
+    /// Step one of a view; run it with [`Self::run`], then [`Self::save_view`].
+    pub fn prepare_view(&self, path: String, spec: AiViewSpec) -> Result<Arc<AiPlan>, AiError> {
+        let p = self.inner.prepare_view(&path, &spec.to_core()?)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// Writes the last answer of `plan` into `<Note>.views/<name>.md`;
+    /// returns its path. The note itself is never changed.
+    pub fn save_view(&self, plan: Arc<AiPlan>) -> Result<String, AiError> {
+        let outcome = lock(&plan.outcome)
+            .clone()
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to save yet".into(),
+            })?;
+        let p = lock(&plan.inner);
+        Ok(self.inner.save_view(&p, &outcome)?)
+    }
+
+    /// The views saved next to the note, and which are out of date.
+    pub fn views_of(&self, path: String) -> Result<Vec<AiSavedView>, AiError> {
+        Ok(self
+            .inner
+            .views_of(&path)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn note_version(&self, path: String) -> Result<String, AiError> {
+        Ok(self.inner.note_version(&path)?)
+    }
+
+    pub fn views_settings(&self) -> AiViewsSettings {
+        let s = self.inner.views_settings();
+        AiViewsSettings {
+            keep_up_to_date: s.keep_up_to_date,
+            defaults: s.defaults,
+        }
+    }
+
+    pub fn set_views_settings(&self, settings: AiViewsSettings) -> Result<(), AiError> {
+        Ok(self.inner.set_views_settings(&ai::ViewsSettings {
+            keep_up_to_date: settings.keep_up_to_date,
+            defaults: settings.defaults,
+        })?)
+    }
+
+    /// The deterministic test model for CI, as the local engine. It reads
+    /// nothing from the network and needs no download.
+    pub fn use_test_model(&self) -> Result<(), AiError> {
+        Ok(self.inner.use_test_model()?)
+    }
+}
+
+/// Whether open views should update by themselves now.
+#[uniffi::export]
+pub fn ai_views_should_update(keep: bool, words: u64, quiet_ms: u64, charging: bool) -> bool {
+    ai::views::should_update(keep, words as usize, quiet_ms, charging)
+}
+
+/// "Copy to notes": the view, or a part of it, as a callout.
+#[uniffi::export]
+pub fn ai_view_callout(view_name: String, text: String) -> String {
+    ai::views::view_callout(&view_name, &text)
+}
+
+/// The action items of a view, for "Make a task".
+#[uniffi::export]
+pub fn ai_view_action_items(view_text: String) -> Vec<String> {
+    ai::views::action_items(&view_text)
+}

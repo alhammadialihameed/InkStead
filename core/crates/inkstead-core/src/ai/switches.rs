@@ -90,6 +90,7 @@ impl Feature {
             Feature::Summarize => Some(AiSwitch::Summaries),
             Feature::Ask => Some(AiSwitch::Ask),
             Feature::Quiz => Some(AiSwitch::GenerateCards),
+            Feature::NoteViews => Some(AiSwitch::NoteViews),
             Feature::Transcribe | Feature::Test => None,
         }
     }

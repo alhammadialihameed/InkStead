@@ -526,6 +526,7 @@ extension CoreLibraryBackend: AILibraryBackend {
         if let service = CoreAIRegistry.services[key] { return service }
         let service = CoreAIService(library.aiAssistant())
         service.setExternalAllowed(!AIManaged.externalDisabled)
+        service.attachSystemModel()
         CoreAIRegistry.services[key] = service
         AIWork.prepareLocal(service)
         return service
@@ -574,4 +575,57 @@ extension AIState {
     }
 }
 
+
+// MARK: - AUD-23 note views
+
+extension AIViewSpec {
+    init(_ s: AiViewSpec) {
+        self.init(view: s.view, name: s.name, instruction: s.instruction)
+    }
+
+    var core: AiViewSpec { AiViewSpec(view: view, name: name, instruction: instruction) }
+}
+
+extension CoreAIService {
+    func viewSpecs() -> [AIViewSpec] {
+        assistant.viewSpecs().map(AIViewSpec.init)
+    }
+
+    func saveCustomView(name: String, instruction: String) throws -> AIViewSpec {
+        AIViewSpec(try ai { try assistant.saveCustomView(name: name, instruction: instruction) })
+    }
+
+    func removeCustomView(_ name: String) throws {
+        try ai { try assistant.removeCustomView(name: name) }
+    }
+
+    func prepareView(path: String, spec: AIViewSpec) throws -> AIPlanBackend {
+        CoreAIPlan(try ai { try assistant.prepareView(path: path, spec: spec.core) })
+    }
+
+    func saveView(_ plan: AIPlanBackend) throws -> String {
+        guard let plan = plan as? CoreAIPlan else { throw AIFailure.other("not a plan of the core") }
+        return try ai { try assistant.saveView(plan: plan.plan) }
+    }
+
+    func viewsOf(_ path: String) throws -> [AISavedView] {
+        try ai { try assistant.viewsOf(path: path) }.map {
+            AISavedView(
+                name: $0.name, path: $0.path, view: $0.view, made: $0.made, from: $0.from, engine: $0.engine,
+                outOfDate: $0.outOfDate)
+        }
+    }
+
+    var viewsSettings: AIViewsSettings {
+        let s = assistant.viewsSettings()
+        return AIViewsSettings(keepUpToDate: s.keepUpToDate, defaults: s.defaults)
+    }
+
+    func setViewsSettings(_ settings: AIViewsSettings) throws {
+        try ai {
+            try assistant.setViewsSettings(
+                settings: AiViewsSettings(keepUpToDate: settings.keepUpToDate, defaults: settings.defaults))
+        }
+    }
+}
 #endif

@@ -75,6 +75,12 @@ pub(crate) enum Task {
     },
     /// Quiz questions from a note (LRN-08), always saved as a draft.
     Quiz { count: u32, language: String },
+    /// A note view (AUD-23); `version` is the note's text it is made from.
+    View {
+        spec: super::views::ViewSpec,
+        language: String,
+        version: String,
+    },
 }
 
 /// A request ready to send.
@@ -123,7 +129,7 @@ impl Plan {
     pub fn question(&self) -> Option<&str> {
         match &self.task {
             Task::Ask { question, .. } => Some(question),
-            Task::Summary { .. } | Task::Quiz { .. } => None,
+            Task::Summary { .. } | Task::Quiz { .. } | Task::View { .. } => None,
         }
     }
 
@@ -131,7 +137,7 @@ impl Plan {
     pub fn preview(&self) -> String {
         let block = summary::passages_block(&self.included());
         match &self.task {
-            Task::Summary { .. } | Task::Quiz { .. } => block,
+            Task::Summary { .. } | Task::Quiz { .. } | Task::View { .. } => block,
             Task::Ask { question, .. } => format!("{block}{}", question.trim()),
         }
     }
@@ -140,7 +146,7 @@ impl Plan {
     pub fn tokens_to_send(&self) -> u32 {
         let items: u32 = self.included().iter().map(|i| i.tokens + 12).sum();
         let extra = match &self.task {
-            Task::Summary { .. } => {
+            Task::Summary { .. } | Task::View { .. } => {
                 let parts = self
                     .notices
                     .iter()
@@ -986,6 +992,22 @@ impl Assistant {
                     language,
                     plan.budget,
                     &mut summary_send,
+                    on_phase,
+                )?
+            }
+            Task::View { spec, language, .. } => {
+                if items.is_empty() {
+                    return Err(AiError::NoText("No text found to make a view from.".into()));
+                }
+                let mut view_send =
+                    |m: Vec<ChatMessage>, t: u32, s: bool| send(m, t, s, &mut *on_text);
+                summary::summarize_with(
+                    &items,
+                    &spec.instruction(),
+                    spec.max_tokens(),
+                    language,
+                    plan.budget,
+                    &mut view_send,
                     on_phase,
                 )?
             }

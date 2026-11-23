@@ -119,6 +119,8 @@ pub enum Feature {
     Transcribe,
     /// "Test connection".
     Test,
+    /// Note views (AUD-23), on this device only.
+    NoteViews,
 }
 
 impl Feature {
@@ -130,6 +132,7 @@ impl Feature {
             Feature::Quiz => "quiz",
             Feature::Transcribe => "transcribe",
             Feature::Test => "test",
+            Feature::NoteViews => "note-views",
         }
     }
 
@@ -140,6 +143,7 @@ impl Feature {
             "quiz" => Feature::Quiz,
             "transcribe" => Feature::Transcribe,
             "test" => Feature::Test,
+            "note-views" => Feature::NoteViews,
             _ => return None,
         })
     }

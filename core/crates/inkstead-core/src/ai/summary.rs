@@ -62,9 +62,14 @@ pub fn passages_block(items: &[&PlanItem]) -> String {
 }
 
 pub fn system_prompt(format: SummaryFormat, language: &str) -> String {
+    system_prompt_for(format_instruction(format), language)
+}
+
+/// The prompt for the whole text at once, with the instruction of a
+/// summary format or a note view (AUD-23).
+pub fn system_prompt_for(instruction: &str, language: &str) -> String {
     format!(
-        "You summarize the user's notes. Use only the numbered passages you are given. {CITE} {} {} Reply with the summary only.",
-        format_instruction(format),
+        "You summarize the user's notes. Use only the numbered passages you are given. {CITE} {instruction} {} Reply with the result only.",
         language_instruction(language)
     )
 }
@@ -76,10 +81,9 @@ fn map_prompt(language: &str) -> String {
     )
 }
 
-fn reduce_prompt(format: SummaryFormat, language: &str) -> String {
+fn reduce_prompt(instruction: &str, language: &str) -> String {
     format!(
-        "You combine partial summaries of one set of notes into a single summary. Keep the passage numbers in square brackets that support each point, and do not add numbers. {} {} Reply with the summary only.",
-        format_instruction(format),
+        "You combine partial summaries of one set of notes into a single result. Keep the passage numbers in square brackets that support each point, and do not add numbers. {instruction} {} Reply with the result only.",
         language_instruction(language)
     )
 }
@@ -103,16 +107,39 @@ pub fn summarize(
     send: &mut SendFn<'_>,
     phase: &mut dyn FnMut(u32, u32),
 ) -> Result<Summarized, AiError> {
+    summarize_with(
+        items,
+        format_instruction(format),
+        max_tokens(format),
+        language,
+        budget,
+        send,
+        phase,
+    )
+}
+
+/// [`summarize`] with the instruction for the final result and its
+/// longest answer given directly, for note views (AUD-23).
+pub fn summarize_with(
+    items: &[&PlanItem],
+    instruction: &str,
+    max_answer: u32,
+    language: &str,
+    budget: u32,
+    send: &mut SendFn<'_>,
+    phase: &mut dyn FnMut(u32, u32),
+) -> Result<Summarized, AiError> {
+    let key_points = format_instruction(SummaryFormat::KeyPoints);
     let total: u32 = items.iter().map(|i| i.tokens + 12).sum();
     let mut tin = 0;
     let mut tout = 0;
     if total + PROMPT_OVERHEAD <= budget {
         let reply = send(
             vec![
-                ChatMessage::system(system_prompt(format, language)),
+                ChatMessage::system(system_prompt_for(instruction, language)),
                 ChatMessage::user(passages_block(items)),
             ],
-            max_tokens(format),
+            max_answer,
             true,
         )?;
         return Ok((
@@ -164,10 +191,10 @@ pub fn summarize(
         if joined + PROMPT_OVERHEAD <= budget || partial.len() <= 1 {
             let reply = send(
                 vec![
-                    ChatMessage::system(reduce_prompt(format, language)),
+                    ChatMessage::system(reduce_prompt(instruction, language)),
                     ChatMessage::user(partial.join("\n\n")),
                 ],
-                max_tokens(format),
+                max_answer,
                 true,
             )?;
             return Ok((
@@ -193,7 +220,7 @@ pub fn summarize(
         for g in groups {
             let reply = send(
                 vec![
-                    ChatMessage::system(reduce_prompt(SummaryFormat::KeyPoints, language)),
+                    ChatMessage::system(reduce_prompt(key_points, language)),
                     ChatMessage::user(g.join("\n\n")),
                 ],
                 700,
