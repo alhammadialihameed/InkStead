@@ -282,6 +282,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// Room under the page for the tool tray, and the zoom window when open.
     private var bottomClearance: CGFloat { Self.trayClearance + (zoomWindow == nil ? 0 : zoomWindowHeight) }
 
+    /// How far the on-screen keyboard reaches over the canvas. It only adds room at the
+    /// bottom, so a box being typed in can scroll above the keyboard (HIG: keep the field
+    /// being edited in view); it never changes the zoom.
+    private var keyboardOverlap: CGFloat = 0
+
     // Ruler moving (PEN-21): one or two fingers on the ruler.
     private let rulerPan = UIPanGestureRecognizer()
     private let rulerRotate = UIRotationGestureRecognizer()
@@ -305,6 +310,9 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     private func setUp() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        center.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
         scrollView.delegate = self
         scrollView.delaysContentTouches = false
         scrollView.canCancelContentTouches = true
@@ -543,7 +551,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         guard bounds.width > 0, bounds.height > 0 else { return }
         if isWhiteboard {
             setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: 1, wholePage: nil))
-            scrollView.contentInset = .zero
+            scrollView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: keyboardOverlap, right: 0)
             if !didFitInitially {
                 didFitInitially = true
                 scrollView.zoomScale = 1
@@ -593,7 +601,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
             scrollView.contentInset = UIEdgeInsets(
                 top: vertical, left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
-                bottom: vertical + bottomClearance, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
+                bottom: vertical + bottomClearance + keyboardOverlap, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
             )
             return
         }
@@ -601,7 +609,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let horizontal = max(0, (scrollView.bounds.width - content.width) / 2)
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
-        let bottom = vertical + bottomClearance
+        let bottom = vertical + bottomClearance + keyboardOverlap
         scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
     }
 
@@ -901,6 +909,53 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     // MARK: Text editing
 
+    // MARK: Keyboard (PAG-15: the box being typed in stays in view)
+
+    @objc private func keyboardChanged(_ note: Notification) {
+        let overlap: CGFloat
+        if note.name == UIResponder.keyboardWillHideNotification {
+            overlap = 0
+        } else if let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+                  let window {
+            // The keyboard's frame is in screen coordinates; a floating or undocked keyboard that
+            // doesn't reach the bottom covers nothing to scroll away from.
+            let mine = convert(bounds, to: window.coordinateSpace)
+            let keyboard = window.convert(end, from: window.screen.coordinateSpace)
+            overlap = keyboard.maxY >= mine.maxY - 1 ? max(0, mine.maxY - keyboard.minY) : 0
+        } else {
+            overlap = 0
+        }
+        guard abs(overlap - keyboardOverlap) > 0.5 else {
+            revealTextEditor()
+            return
+        }
+        keyboardOverlap = overlap
+        setNeedsLayout()
+        layoutIfNeeded()
+        revealTextEditor()
+    }
+
+    /// Scrolls the box or cell being typed in above the keyboard and the tool tray, when it is
+    /// under them; only as far as needed.
+    func revealTextEditor() {
+        guard let editor = pageView.activeTextEditor, keyboardOverlap > 0 else { return }
+        let box = scrollView.convert(editor.bounds, from: editor)
+        let margin = Tokens.Spacing.s4
+        let visibleBottom = scrollView.contentOffset.y + scrollView.bounds.height - keyboardOverlap - margin
+        let visibleTop = scrollView.contentOffset.y + margin
+        var y = scrollView.contentOffset.y
+        if box.maxY > visibleBottom {
+            // Keep its top in view when it is taller than the room above the keyboard.
+            y += min(box.maxY - visibleBottom, max(0, box.minY - visibleTop))
+        } else if box.minY < visibleTop {
+            y -= visibleTop - box.minY
+        } else {
+            return
+        }
+        let maxY = max(-scrollView.contentInset.top, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(max(-scrollView.contentInset.top, y), maxY)), animated: true)
+    }
+
     func beginTextEditing(object: InkObject, cell: String?, text: String, frame: CGRect, rightToLeft: Bool) {
         pageView.beginTextEditing(object: object, cell: cell, text: text, frame: frame, rightToLeft: rightToLeft)
     }
@@ -1097,6 +1152,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // Text editing.
     private var textEditor: TextBoxEditorView?
+    /// The box or cell being typed in, for the canvas to keep it above the keyboard.
+    var activeTextEditor: TextBoxEditorView? { textEditor }
     private(set) var editingID: String?
     private(set) var editingCell: String?
 
@@ -3637,6 +3694,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         editor.onEdit = { [weak self] range, replacement in
             guard let self, let id = self.editingID else { return }
             self.delegate?.canvasTextEdited(id, cell: self.editingCell, range: range, text: replacement)
+            // A box that grows with its text stays above the keyboard.
+            DispatchQueue.main.async { self.canvas?.revealTextEditor() }
         }
         editor.onEnd = { [weak self] in
             self?.endTextEditing(notify: true)
@@ -3650,6 +3709,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         addSubview(editor)
         textEditor = editor
         editor.becomeFirstResponder()
+        // With the keyboard already up (from the box before), keep this one in view too.
+        canvas?.revealTextEditor()
     }
 
     func endTextEditing(notify: Bool) {
