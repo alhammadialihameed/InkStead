@@ -225,7 +225,9 @@ extension NotebookEditorModel {
 
 extension NotebookEditorModel {
     /// "Convert to text": the handwriting read on the device replaces the ink
-    /// as a text box in the same place (flow 2, Lasso A2).
+    /// as a text box in the same place (flow 2, Lasso A2). On the main actor:
+    /// after reading, it changes the page, which lays out views.
+    @MainActor
     func convertSelectionToText() async {
         guard let box = selectionBounds, !canvasSelection.strokes.isEmpty else { return }
         guard !selectionIsLocked else {
