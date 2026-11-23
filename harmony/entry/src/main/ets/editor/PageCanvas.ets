@@ -108,7 +108,12 @@ interface ScreenPoint {
   y: number;
 }
 
-/** A page of the flow near the view, shown as its saved picture (PAG-09, #203); vp on screen. */
+/**
+ * A page of the flow near the view, shown as its saved picture (PAG-09, #203); vp on screen.
+ * Observed: the picture of a page stays the same object while the flow scrolls or zooms and only
+ * its place changes, which ForEach (keyed by page) would not pass on to a plain object (#180).
+ */
+@Observed
 class FlowPicture {
   id: string = '';
   uri: string = '';
@@ -116,6 +121,24 @@ class FlowPicture {
   y: number = 0;
   w: number = 0;
   h: number = 0;
+}
+
+/** One picture of the flow, following its [FlowPicture] as the page moves. */
+@Component
+struct FlowPictureView {
+  @ObjectLink pic: FlowPicture;
+  @Prop paper: string = '#FFFFFF';
+
+  build() {
+    Image(this.pic.uri)
+      .position({ x: this.pic.x, y: this.pic.y })
+      .width(this.pic.w)
+      .height(this.pic.h)
+      .objectFit(ImageFit.Fill)
+      .backgroundColor(this.paper)
+      .hitTestBehavior(HitTestMode.None)
+      .accessibilityLevel('no')
+  }
 }
 
 /** The page number shows this long after the flow stops moving (PAG-09). */
@@ -438,14 +461,7 @@ export struct PageCanvas {
     Stack({ alignContent: Alignment.Top }) {
       // The pages of the flow near the view, under the live page (PAG-09, #203).
       ForEach(this.flowPages, (f: FlowPicture) => {
-        Image(f.uri)
-          .position({ x: f.x, y: f.y })
-          .width(f.w)
-          .height(f.h)
-          .objectFit(ImageFit.Fill)
-          .backgroundColor(this.paint().page)
-          .hitTestBehavior(HitTestMode.None)
-          .accessibilityLevel('no')
+        FlowPictureView({ pic: f, paper: this.paint().page })
       }, (f: FlowPicture) => `${f.id}:${f.uri}`)
 
       Canvas(this.dry)
@@ -3045,6 +3061,9 @@ export struct PageCanvas {
     const slots = flow.slots();
     const o = this.flowOrigin();
     const k = this.viewScale;
+    // The pictures already shown move in place; the list changes only when pages come or go.
+    const shown = new Map<string, FlowPicture>();
+    this.flowPages.forEach((f: FlowPicture) => shown.set(`${f.id}:${f.uri}`, f));
     const list: FlowPicture[] = [];
     for (let i = near.start; i < near.end && i < slots.length; i++) {
       const page = c.pages[this.flowIndex[i]];
@@ -3056,16 +3075,22 @@ export struct PageCanvas {
         uri = c.thumbnailUri(page.id);
         this.flowUris.set(page.id, uri);
       }
-      const f = new FlowPicture();
-      f.id = page.id;
-      f.uri = uri;
+      let f = shown.get(`${page.id}:${uri}`);
+      if (f === undefined) {
+        f = new FlowPicture();
+        f.id = page.id;
+        f.uri = uri;
+      }
       f.x = o.x + slots[i].x * k;
       f.y = o.y + slots[i].y * k;
       f.w = slots[i].width * k;
       f.h = slots[i].height * k;
       list.push(f);
     }
-    this.flowPages = list;
+    const same = list.length === this.flowPages.length && list.every((f: FlowPicture, i: number) => f === this.flowPages[i]);
+    if (!same) {
+      this.flowPages = list;
+    }
   }
 
   /** While the flow moves: the page number, and how fast it goes along a horizontal flow. */
