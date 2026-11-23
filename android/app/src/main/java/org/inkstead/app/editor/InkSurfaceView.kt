@@ -134,6 +134,8 @@ class InkSurfaceView(
 
     /** The live page's turn (PAG-28): every transform of the live page carries it. */
     private var liveTurn: org.inkstead.app.ink.PageTurn? = null
+    // Its own JVM name: setTransform(t) below clamps a transform and sets it.
+    @set:JvmName("setTransformWithTurn")
     private var transform = ViewTransform(1f, 0f, 0f)
         set(value) {
             field = if (value.turn == liveTurn) value else value.copy(turn = liveTurn)
