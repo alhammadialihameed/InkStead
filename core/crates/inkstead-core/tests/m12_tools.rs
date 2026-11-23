@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Core timings of M12's canvas tools (PEN-33, PEN-34, PEN-35), against
+//! `docs/perf/budgets.md`: the work behind each pen event or handle drag
+//! must stay far below one frame (8.3 ms at 120 Hz), so the app keeps its
+//! ink budget. Release numbers are the ones that count
+//! (`cargo test --release --test m12_tools -- --nocapture`); a debug build
+//! is checked against a bound twenty times looser.
+
+use std::time::{Duration, Instant};
+
+use inkstead_core::shapes::{self, handles};
+
+/// The release bound for work done once per pen event or handle move.
+const PER_EVENT: Duration = Duration::from_micros(500);
+/// The release bound for work done once when the pen rests (hold to shape,
+/// circle to lasso): within the frame after the hold.
+const PER_HOLD: Duration = Duration::from_millis(2);
+
+fn bound(release: Duration) -> Duration {
+    if cfg!(debug_assertions) {
+        release * 20
+    } else {
+        release
+    }
+}
+
+/// The median of `runs` timings of `f`.
+fn median(runs: usize, mut f: impl FnMut()) -> Duration {
+    let mut t: Vec<Duration> = (0..runs)
+        .map(|_| {
+            let began = Instant::now();
+            f();
+            began.elapsed()
+        })
+        .collect();
+    t.sort();
+    t[t.len() / 2]
+}
+
+#[test]
+fn shape_handles_and_point_shapes_are_quick() {
+    // A rectangle with rounded corners, a wave of 40 periods and a
+    // polyline of 500 points: the heaviest of each kind of handle.
+    let rect = shapes::panel_shape("rectangle", (100.0, 100.0, 400.0, 300.0))
+        .unwrap()
+        .params_map()
+        .unwrap();
+    let mut wave = shapes::panel_shape("sine", (100.0, 100.0, 600.0, 80.0))
+        .unwrap()
+        .params_map()
+        .unwrap();
+    wave.insert("periods".into(), 40.into());
+    let pts: Vec<(f64, f64)> = (0..500)
+        .map(|i| {
+            (
+                f64::from(i) * 2.0,
+                300.0 + 50.0 * (f64::from(i) * 0.3).sin(),
+            )
+        })
+        .collect();
+    let line = shapes::point_shape("polyline", &pts, false).unwrap().fit;
+    let line = line.params_map().unwrap();
+    for (name, m, id) in [
+        ("corner", &rect, "c0"),
+        ("wave end", &wave, "end"),
+        ("point", &line, "p250"),
+    ] {
+        let t = median(51, || {
+            std::hint::black_box(handles::drag(m, id, 160.0, 160.0, true));
+        });
+        println!("handle drag ({name}): {t:?}");
+        assert!(t < bound(PER_EVENT), "{name}: {t:?}");
+    }
+    // Adding a point to a 500-point polyline (the preview after each tap).
+    let t = median(51, || {
+        std::hint::black_box(shapes::point_shape("polyline", &pts, false));
+    });
+    println!("point shape of 500 points: {t:?}");
+    assert!(t < bound(PER_EVENT), "{t:?}");
+}
+
+#[test]
+fn recognizing_a_held_stroke_fits_in_the_frame_after_the_hold() {
+    use inkstead_core::{Color, InkPoint, StrokeStyle, Tool};
+    let pen = StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.4);
+    // A hand-drawn heart of 600 samples (about 2.5 s at 240 Hz), the
+    // slowest loop to recognize (it is checked against the template).
+    let heart: Vec<InkPoint> = (0..600)
+        .map(|k| {
+            let t = std::f64::consts::TAU * f64::from(k) / 599.0;
+            let hx = 16.0 * t.sin().powi(3);
+            let hy =
+                13.0 * t.cos() - 5.0 * (2.0 * t).cos() - 2.0 * (3.0 * t).cos() - (4.0 * t).cos();
+            InkPoint::new(300.0 + hx * 5.0, 300.0 - hy * 5.0, k as u32 * 4)
+        })
+        .collect();
+    let t = median(21, || {
+        std::hint::black_box(shapes::recognize::recognize(&pen, &heart, false));
+    });
+    println!("recognize a heart of 600 samples: {t:?}");
+    assert_eq!(
+        shapes::recognize::recognize(&pen, &heart, false).map(|f| f.kind),
+        Some("heart".into())
+    );
+    assert!(t < bound(PER_HOLD), "{t:?}");
+}

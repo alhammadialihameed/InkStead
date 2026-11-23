@@ -26,6 +26,32 @@ interface CanvasGeometry {
 
     /** Snaps to 0, 15, 30, 45, 60 and 90 degrees (and their mirrors) when close. */
     fun snapRulerAngle(deg: Float): Float
+
+    // More shapes (PEN-33)
+
+    /** The shape panel's groups, in the core's order. */
+    fun shapePanelGroups(): List<ShapePanelGroup>
+
+    /** The shapes new in M12, which the panel rings. */
+    fun shapeNewKinds(): List<String>
+
+    /** Polyline, closed polyline and curve are made point by point. */
+    fun isPointKind(kind: String): Boolean
+
+    /** A point-by-point shape through [points] (`x0, y0, ...` pt); null for fewer than two different points. */
+    fun pointShape(kind: String, points: FloatArray, closed: Boolean): PointShape?
+
+    /** What a tap does while a point-by-point shape is made: `add`, `close` or `finish`. */
+    fun pointShapeTap(points: FloatArray, x: Float, y: Float, doubleTap: Boolean): String
+
+    /** The handles of a shape (its `.inkj` shape JSON), in the shape's own coordinates. */
+    fun shapeHandles(params: String): List<ShapeHandle>
+
+    /** The handle within [radius] pt of a point, nearest first. */
+    fun shapeHandleAt(params: String, x: Float, y: Float, radius: Float): String?
+
+    /** The shape with handle [id] moved to ([x], [y]); [all] is a held finger on a corner (every corner). */
+    fun dragShapeHandle(params: String, id: String, x: Float, y: Float, all: Boolean): ShapeHandleDrag?
 }
 
 /**
@@ -53,6 +79,12 @@ interface CanvasPage {
     /** Commits a finished stroke: scribble to erase, mirroring and ruled lines happen here. */
     fun commit(style: PenStyle, points: List<InkPoint>, opts: CommitOptions): CommitResult
     fun addShape(style: PenStyle, fit: ShapeFit): PageChange
+
+    /** A panel shape fitted to this page: a wave started on coordinate axes lies on them (PEN-33). */
+    fun fitShapeToPage(fit: ShapeFit): ShapeFit
+
+    /** Replaces a shape stroke's shape after a handle drag (PEN-33). One undo step. */
+    fun reshape(id: String, fit: ShapeFit): PageChange
     fun measure(ids: List<String>, scale: Float): Measurement?
 
     // Objects

@@ -2,7 +2,8 @@
 
 Feature specs: PEN-18 (shape recognition, hold to shape), PEN-19 (shape tools), PEN-33 (more shapes, M12),
 PEN-31 (held finger keeps proportions).
-Designs: `e2-shapes` (tablets); the shape panel in More tools on phones (`e2-moretools`, `e2-phone-more`).
+Designs: `e2-shapes` (tablets); the shape panel in More tools on phones (`e2-moretools`, `e2-phone-more`); M12 (flow
+12, `f12-m12` and `f12-m12-phone`): "Shapes: the new shapes", "Polyline: drawing", "Pie and corners".
 
 ## Behaviour
 
@@ -23,6 +24,32 @@ Designs: `e2-shapes` (tablets); the shape panel in More tools on phones (`e2-mor
   core decides).
 - **T8 Convert to shape** in the lasso menu does T1 for strokes already on the page.
 
+### More shapes (PEN-33, M12)
+
+- **T9 Three groups.** The panel shows its shapes in three groups, "Basic", "Lines and curves" (polyline, closed
+  polyline, curve, arc, wave, axes) and "Marks" (pie, braces, callout, speech bubble), in the core's order
+  (`shapes::PANEL_GROUPS`). The eight new shapes are ringed, with the hint "Ringed shapes are new. Hold the pen still
+  at the end of a stroke to draw one by hand."
+- **T10 Point by point.** With polyline, closed polyline or curve picked, each pen tap adds a point and the shape
+  follows at once; the hint above the page reads "Tap the first point to close · Done" (phones: a Done button). A
+  tap on the first point (three points or more) closes it; a double tap, a tap on the last point or Done finishes it.
+  Switching tools finishes it at the last point, never discards it. One point makes nothing. Over 500 points the core
+  thins them and the app says so once. A curve keeps a handle on every point.
+- **T11 Their own handles.** Selected with the lasso, a new shape shows its handles (the core's
+  `shapes::handles`): an arc's start, end and radius; a pie's angle (snapping to 5 %, the label "60 % · 40 %" next
+  to the pen) and radius; a wave's amplitude, wavelength and end (quarter waves); a callout's tail tip. Braces are
+  sized and turned with the selection box, and mirrored into `}`. A drag changes the shape in one undo step.
+- **T12 Corners one by one.** Rectangle, rounded rectangle, square, triangle, diamond, parallelogram, trapezoid,
+  the regular polygons, star and closed polyline get a radius handle on each corner ("Corner 40" while dragging);
+  with a held finger (PEN-31) every corner takes the same radius.
+- **T13 A wave on the axes.** A wave that starts within 12 pt of the origin of coordinate axes on the page starts at
+  the origin and runs along their x-axis.
+- **T14 Recognition learns four more.** Hold to shape also gives an arc, a polyline (three or more straight segments
+  in one stroke, each at least 5 mm), a heart and a trapezoid; of the 300 drawings in the test set at least 90 % come
+  out right, and none of the 300 handwritten words becomes a shape.
+- **T15 Same shape everywhere.** Each new shape has one golden test in the core (points, box and area); the apps
+  draw the outline the core returns. An older app draws the shape from its stored points.
+
 ## Platform guidelines
 
 - **Apple** (HIG *Playing haptics*): an impact haptic fits "snaps into place", so the snap is a short impact on
@@ -34,6 +61,20 @@ Designs: `e2-shapes` (tablets); the shape panel in More tools on phones (`e2-mor
 - **HarmonyOS** (HDS *Touchscreen gestures*, *平板*): the shape tool and panel are the visible way in, with timely
   visual and haptic feedback on the snap; hold to shape is the shortcut. HarmonyOS Pen
   Kit's own instant shape is not used, so the result matches the other platforms (T7).
+
+### More shapes (PEN-33)
+
+- **Apple** (HIG *Apple Pencil and Scribble*): a pen tap puts a point down at once, with no mode to switch first;
+  double tap on the Pencil keeps the person's own setting and is not used to finish a polyline (a double tap on the
+  screen is). HIG *Accessibility* and *Buttons*: handles are drawn small but take a 44 × 44 pt hit region (22 pt
+  around their center). HIG *Playing haptics*: each 5 % step of a pie and a corner that reaches a whole radius give
+  the same light impact as a snap.
+- **Android** (Material 3 *Accessibility*; Make apps more accessible): handle hit regions of at least 48 × 48 dp.
+  Android haptics: a pie's 5 % steps use `SEGMENT_TICK` (discrete steps, kept subtle), through
+  `performHapticFeedback`. Material 3 *Gestures*: the shape follows each tap and drag in real time.
+- **HarmonyOS** (HDS *通用应用 UX 体验标准*): handle hit regions 48 × 48 vp recommended, 40 × 40 vp at least; HDS
+  *平板* (stylus): timely visual feedback for every tap and drag; HDS *即时反馈*: "Very many points, thinned" is a
+  toast without buttons, at most 3 s.
 
 ## Owner's feedback (#251)
 
@@ -53,5 +94,30 @@ and T3 hold on iPad, iPhone and Android with the tests below.
 | T6 styling | `shapes::filled_rectangle_area`, `dashes_split_a_line` | `ShapeToolTests.testTheLastStylingPerShapeIsRemembered` | `CanvasControllerTest.theLastStylingPerShapeIsRemembered` | kept for the session; across launches and devices (PEN-19 "Synced") needs a synced setting in the core |
 | T7 same everywhere | `shapes::same_points_same_shape` | | | |
 | T8 convert | | `ShapeToolUITests.testConvertToShapesInTheLassoMenu` | `CanvasControllerTest.convertToShapeReplacesARoughRectangle` | |
+| T9 three groups | `shapes::the_panel_has_three_groups_and_every_new_shape`, `the_apps_spellings_name_the_same_shapes` | `MoreShapesTests.testThePanelHasThreeGroupsAndRingsTheEightNewShapes`, `testTheAppsKindsHaveTheCoresNames`, `testTheCoresPanelMatchesTheApps` | `MoreShapesTest.thePanelHasThreeGroupsWithEveryNewShapeAndAName` | the ring on new shapes and the hint wait for the design system approval (#308–#341) |
+| T10 point by point | `a_point_shape_is_made_tap_by_tap`, `very_many_points_are_thinned_once`; `tests/m12_tools.rs` `shape_handles_and_point_shapes_are_quick` | `MoreShapesTests.testAPolylineIsMadeTapByTapAndClosesOnItsFirstPoint`, `testADoubleTapOrAnotherToolFinishesItAndOnePointMakesNothing`, `testAnotherShapeFinishesTheOneInHand`, `testVeryManyPointsAreThinnedAndSaidOnce` | `MoreShapesTest.aClosedPolylineIsMadeTapByTapAndClosesOnItsFirstPoint`, `aTapOnTheLastPointOrADoubleTapFinishesAndOnePointMakesNothing`, `switchingToolsOrShapesFinishesTheShapeAtItsLastPoint`, `overFiveHundredPointsAreThinnedAndSaidOnce` | taps with a recorded pen on the simulators and emulators; the Done button (phones) waits for #308–#341 |
+| T11 handles | `shapes::handles` (`point_shapes_have_a_handle_per_point_and_move_it`, `arc_handles_change_the_sweep_and_the_radius`, `the_pie_angle_snaps_to_five_percent_and_shows_it`, `wave_handles_set_amplitude_wavelength_and_periods`, `the_callout_tail_tip_follows_the_handle_and_turns_with_the_box`, `handle_at_finds_the_nearest`), `edit::pen` `a_dragged_handle_reshapes_in_one_undo_step` | `MoreShapesTests.testTheLabelsNextToThePen`, `testHandlesFollowAMovedShapeAndNotAScaledOne`, `testADraggedHandleReshapesInOneUndoStep`, `testAStrokeThatIsNoShapeCannotBeReshaped` | `MoreShapesTest.aPiesAngleHandleSnapsShowsItsShareAndReshapesInOneUndoStep`, `aMovedShapeKeepsItsHandlesOnItAndAScaledOneHasNone`, `handleLabelsAndTheSegmentTick` | dragging handles with the pen on the simulators and emulators |
+| T12 corners | `each_corner_takes_its_own_radius_and_a_held_finger_sets_all`, `triangles_stars_and_polygons_have_corner_handles_too` | | | a held finger while dragging a corner (two touches) on a device |
+| T13 wave on axes | `edit::pen` `a_wave_started_on_the_axes_sits_on_them`, `braces_callouts_and_waves_draw_what_they_say` | | | |
+| T14 recognition | `recognizes_shapes_and_leaves_words` (300 drawings, ≥ 90 %), `arcs_polylines_hearts_and_trapezoids_are_recognized`, `a_zigzag_of_handwriting_is_no_polyline`, `a_trapezoid_keeps_its_top_and_lies_on_its_base`; `tests/m12_tools.rs` `recognizing_a_held_stroke_fits_in_the_frame_after_the_hold` | | | |
+| T15 golden | `shapes::golden_new_shapes`, `an_arc_through_three_points` | | | |
 
-HarmonyOS: nothing for shapes in Phase 2; the same core decides the shape (T7), and the screens need a device.
+HarmonyOS: the same core decides the shape (T7); M12's shapes have local tests in `harmony/entry/src/test/MoreShapes.test.ets` (groups, spellings, point by point, thinning, handles and reshaping); the screens need a device.
+
+## Questions for the owner
+
+- **PEN-33 data names.** PEN-33 lists `polygon-free` for the freeform polygon. The core already stored closed
+  polygons as `polygon` (recognized triangles and polygons), so the panel's "Closed polyline" is a `polygon` with
+  `closed: true`; the core also reads `polygon-free` (and the panel's own names, `wave`, `braces`). Keep `polygon`,
+  or write `polygon-free`?
+- **Pie labels.** The design shows "62 % · 38 %"; PEN-33 says the pie snaps to 5 %, so the label reads in 5 % steps
+  ("60 % · 40 %"). Keep the snap?
+- **Braces.** PEN-33 gives no handles of their own to braces; they are sized and turned with the selection box and
+  mirrored into `}`. Is that enough?
+- **Handles on scaled or turned shapes.** The apps place a shape's handles from its `shape` fields and its box; a
+  shape that was only moved shows them, one that was scaled or turned keeps only the selection box until the core
+  hands the stroke's transform to the apps (a follow-up).
+- **Done on tablets.** The design writes "Tap the first point to close · Done" as one hint; the apps make Done a
+  text button in the hint (phones and tablets alike). It is a new control, so it waits for #308–#341 with the ring
+  and the hint text on the iPad.
+

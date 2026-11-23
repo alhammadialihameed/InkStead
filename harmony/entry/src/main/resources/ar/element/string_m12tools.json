@@ -1,0 +1,72 @@
+{
+  "string": [
+    {
+      "name": "shape_polyline",
+      "value": "خط متعدد"
+    },
+    {
+      "name": "shape_polygon",
+      "value": "خط متعدد مغلق"
+    },
+    {
+      "name": "shape_curve",
+      "value": "منحنى"
+    },
+    {
+      "name": "shape_arc",
+      "value": "قوس"
+    },
+    {
+      "name": "shape_sine",
+      "value": "موجة"
+    },
+    {
+      "name": "shape_pie",
+      "value": "قطاع دائري"
+    },
+    {
+      "name": "shape_brace",
+      "value": "أقواس معقوفة"
+    },
+    {
+      "name": "shape_callout",
+      "value": "وسيلة شرح"
+    },
+    {
+      "name": "shape_group_basic",
+      "value": "أساسية"
+    },
+    {
+      "name": "shape_group_lines",
+      "value": "خطوط ومنحنيات"
+    },
+    {
+      "name": "shape_group_marks",
+      "value": "علامات"
+    },
+    {
+      "name": "shape_new_hint",
+      "value": "الأشكال المحاطة بحلقة جديدة. أبقِ القلم ثابتًا في نهاية الخط لترسم واحدًا بيدك."
+    },
+    {
+      "name": "shape_new",
+      "value": "جديد"
+    },
+    {
+      "name": "shape_point_hint",
+      "value": "انقر على النقطة الأولى للإغلاق"
+    },
+    {
+      "name": "canvas_toast_points_thinned",
+      "value": "نقاط كثيرة جدًا، خُفِّفت"
+    },
+    {
+      "name": "shape_corner",
+      "value": "الزاوية %d"
+    },
+    {
+      "name": "shape_percent_sign",
+      "value": "٪"
+    }
+  ]
+}

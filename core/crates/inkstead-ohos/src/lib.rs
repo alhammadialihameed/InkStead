@@ -51,6 +51,7 @@ mod planner;
 mod recognize;
 mod search;
 mod selection;
+mod shapes;
 mod slides;
 mod speech;
 mod study;

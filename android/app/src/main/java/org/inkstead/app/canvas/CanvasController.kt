@@ -36,7 +36,7 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.planner.EventBox
 
 /** Short messages the canvas shows after an action (a snackbar on Android). */
-enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut, VideoTooBig }
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape, Cut, Duplicated, Straightened, MovedToLayer, SpaceAbove, LockedLeftOut, VideoTooBig, PointsThinned }
 
 /** The shape panel's styling of one shape kind; the color and width come from the pen (PEN-19). */
 data class ShapeStyling(val fill: String? = null, val heads: String = "none", val lineStyle: LineStyle = LineStyle.Solid) {
@@ -87,6 +87,12 @@ data class CanvasState(
     val art: TemplateArt? = null,
     val events: List<EventBox> = emptyList(),
     val backlinks: List<LinkRef> = emptyList(),
+    /**
+     * The points of a polyline, closed polyline or curve being made tap by tap (PEN-33), `x0, y0,
+     * ...` in page pt on [pointShapePage]; empty when none is being made.
+     */
+    val pointShape: List<Float> = emptyList(),
+    val pointShapePage: String = "",
     val notice: CanvasNotice? = null,
     val noticeCount: Int = 0,
     val prefs: CanvasPrefs = CanvasPrefs(),
@@ -130,6 +136,8 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
             }
         }
         editor.addStateListener(pageWatch)
+        // Switching tools finishes a point-by-point shape at its last point, never discards it (PEN-33 T10).
+        editor.addStateListener { s -> if (state.pointShape.isNotEmpty() && s.tool != EditorTool.Shapes) finishPointShape() }
         // The editor can have its page open already; without this the first page of a planner
         // showed no template art until another page was opened.
         pageWatch(editor.state)
@@ -188,15 +196,125 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     }
 
     /** Picks a shape kind; its last styling (fill, heads, line style) comes back with it (PEN-19). */
-    fun setShapeKind(kind: String) = update {
-        if (kind == it.shapeKind) return@update it
+    fun setShapeKind(kind: String) {
+        if (kind == state.shapeKind) return
+        // Picking another shape finishes a point-by-point one at its last point (PEN-33 T10).
+        if (state.pointShape.isNotEmpty()) finishPointShape()
+        update { setShapeKindOf(it, kind) }
+    }
+
+    private fun setShapeKindOf(it: CanvasState, kind: String): CanvasState {
         val kept = it.shapeStylings + (it.shapeKind to ShapeStyling(it.shapeFill, it.heads, it.lineStyle))
         val next = kept[kind] ?: ShapeStyling.Standard
-        it.copy(shapeKind = kind, shapeStylings = kept, shapeFill = next.fill, heads = next.heads, lineStyle = next.lineStyle)
+        return it.copy(shapeKind = kind, shapeStylings = kept, shapeFill = next.fill, heads = next.heads, lineStyle = next.lineStyle)
     }
     fun setShapeFill(fill: String?) = update { it.copy(shapeFill = fill) }
     fun setLineStyle(style: LineStyle) = update { it.copy(lineStyle = style) }
     fun setHeads(heads: String) = update { it.copy(heads = heads) }
+
+    // More shapes (PEN-33)
+
+    /** The shape panel's groups from the core (the stub's copy without it). */
+    fun shapePanelGroups(): List<org.inkstead.app.ink.ShapePanelGroup> =
+        runCatching { editor.canvas?.geometry?.shapePanelGroups() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: org.inkstead.app.ink.StubCanvasGeometry.panelGroups
+
+    /** The shapes the panel rings as new. */
+    fun shapeNewKinds(): Set<String> =
+        (runCatching { editor.canvas?.geometry?.shapeNewKinds() }.getOrNull() ?: org.inkstead.app.ink.StubCanvasGeometry.newKinds).toSet()
+
+    /** True when the picked shape is made point by point (polyline, closed polyline, curve). */
+    val pointKindPicked: Boolean
+        get() = runCatching { editor.canvas?.geometry?.isPointKind(state.shapeKind) }.getOrNull() == true
+
+    /**
+     * A pen tap while a point-by-point shape is made (PEN-33 T10): adds a point, closes the shape on
+     * its first point or finishes it on its last point or with a double tap. Returns what it did.
+     */
+    fun pointTap(x: Float, y: Float, doubleTap: Boolean): String {
+        val g = editor.canvas?.geometry ?: return "add"
+        val pts = if (state.pointShapePage == pageId) state.pointShape else emptyList()
+        val what = runCatching { g.pointShapeTap(pts.toFloatArray(), x, y, doubleTap) }.getOrDefault("add")
+        when (what) {
+            "close" -> finishPointShape(closed = true)
+            "finish" -> finishPointShape()
+            else -> update { it.copy(pointShape = pts + listOf(x, y), pointShapePage = pageId) }
+        }
+        return what
+    }
+
+    /** The shape the points made so far draw, with [extra] (the pen) at the end; null with fewer than two. */
+    fun pointShapePreview(extra: Pair<Float, Float>? = null): org.inkstead.app.ink.PointShape? {
+        val g = editor.canvas?.geometry ?: return null
+        val pts = if (state.pointShapePage == pageId) state.pointShape else emptyList()
+        val all = if (extra != null) pts + listOf(extra.first, extra.second) else pts
+        if (all.size < 4) return null
+        return runCatching { g.pointShape(state.shapeKind, all.toFloatArray(), false) }.getOrNull()
+    }
+
+    /**
+     * Makes the point-by-point shape at its last point ([closed]: joined to its first). One point
+     * makes nothing; over 500 points the core thins them and this says so once.
+     */
+    fun finishPointShape(closed: Boolean = false) {
+        val pts = state.pointShape
+        val onPage = state.pointShapePage == pageId
+        update { it.copy(pointShape = emptyList(), pointShapePage = "") }
+        if (!onPage || pts.size < 4) return
+        val g = editor.canvas?.geometry ?: return
+        val p = page ?: return
+        if (editor.refuseLocked()) return
+        val shape = runCatching { g.pointShape(state.shapeKind, pts.toFloatArray(), closed) }.getOrNull() ?: return
+        guarded { apply(p.addShape(shapeStyle(), shape.fit)) } ?: return
+        if (shape.thinned) notify(CanvasNotice.PointsThinned)
+    }
+
+    /**
+     * The selected shape whose handles can be dragged (PEN-33 T11, T12): one shape stroke with
+     * handles, unturned and unscaled since it was drawn, with how far it was moved ([ShapeTarget.dx],
+     * [ShapeTarget.dy]): the core keeps a shape's fields as drawn and its moves in the stroke's
+     * transform, which the stroke view leaves out. Null otherwise; the box handles still work then.
+     */
+    fun shapeTarget(): ShapeTarget? {
+        val sel = editor.state.selection ?: return null
+        if (sel.ids.size != 1 || sel.objects.isNotEmpty()) return null
+        val view = editor.scene[sel.ids[0]] ?: return null
+        val params = view.shape ?: return null
+        targetCache?.let { (v, t) -> if (v === view) return t }
+        val t = shapeTargetOf(view, params)
+        targetCache = view to t
+        return t
+    }
+
+    private var targetCache: Pair<StrokeView, ShapeTarget?>? = null
+
+    private fun shapeTargetOf(view: StrokeView, params: String): ShapeTarget? {
+        val g = editor.canvas?.geometry ?: return null
+        val handles = runCatching { g.shapeHandles(params) }.getOrNull().orEmpty()
+        if (handles.isEmpty()) return null
+        val h = handles[0]
+        val drawn = runCatching { g.dragShapeHandle(params, h.id, h.x, h.y, false) }.getOrNull()?.fit ?: return null
+        val (dx, dy) = shapeOffset(drawn.outline, view.bbox, view.style.width) ?: return null
+        return ShapeTarget(view.id, params, dx, dy, handles, view.style)
+    }
+
+    /**
+     * Commits a handle drag (PEN-33 T11): the stroke takes [fit] in one undo step and stays
+     * selected. False when the core refused it (a locked layer).
+     */
+    fun reshape(target: ShapeTarget, fit: org.inkstead.app.ink.ShapeFit): Boolean {
+        val p = page ?: return false
+        if (editor.refuseLocked()) return false
+        val change = try {
+            p.reshape(target.strokeId, fit)
+        } catch (e: Exception) {
+            notify(CanvasNotice.LayerLocked)
+            return false
+        }
+        apply(change)
+        editor.reselect(Selection(listOf(target.strokeId), InkRect(0f, 0f, 0f, 0f)))
+        return true
+    }
 
     // Page changes
 
@@ -1156,4 +1274,31 @@ internal fun fragmentPoints(fragment: String, box: InkRect): List<org.inkstead.a
         out += org.inkstead.app.ink.InkPoint(px.toFloat(), py.toFloat(), pressure, -1f, -1f, t)
     }
     return out
+}
+
+/**
+ * A selected shape whose handles can be dragged (PEN-33): its stroke, its `.inkj` shape fields,
+ * how far it moved since it was drawn and its handles in the shape's own coordinates.
+ */
+data class ShapeTarget(
+    val strokeId: String,
+    val params: String,
+    val dx: Float,
+    val dy: Float,
+    val handles: List<org.inkstead.app.ink.ShapeHandle>,
+    val style: StrokeStyle,
+)
+
+/**
+ * How far a shape stroke moved since it was drawn: its drawn centre line [outline] against the box
+ * of the stroke on the page ([bbox], [width] wide). Null when the stroke was scaled (or turned off
+ * its box), where the handles would not sit on the shape.
+ */
+internal fun shapeOffset(outline: FloatArray, bbox: InkRect, width: Float): Pair<Float, Float>? {
+    val drawn = org.inkstead.app.ink.Geometry.boundsOf(outline) ?: return null
+    val tolerance = maxOf(width, 1f) + 2f
+    val w = drawn.width + width
+    val h = drawn.height + width
+    if (kotlin.math.abs(w - bbox.width) > tolerance || kotlin.math.abs(h - bbox.height) > tolerance) return null
+    return (bbox.x + bbox.width / 2 - (drawn.x + drawn.width / 2)) to (bbox.y + bbox.height / 2 - (drawn.y + drawn.height / 2))
 }

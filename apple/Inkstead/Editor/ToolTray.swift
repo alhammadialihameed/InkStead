@@ -194,7 +194,7 @@ private struct ToolOptionsContent: View {
                 Button {
                     model.canvasSheet = .shapes
                 } label: {
-                    ShapePreview(fit: model.libraryCanvas?.panelShape(kind: model.shapeKind.rawValue, rect: CGRect(x: 0, y: 0, width: 24, height: 24)))
+                    ShapePreview(fit: model.libraryCanvas?.panelShape(kind: model.shapeKind.coreName, rect: CGRect(x: 0, y: 0, width: 24, height: 24)))
                         .stroke(colors.onSurface, lineWidth: 1.6)
                         .frame(width: 26, height: 26)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
@@ -207,6 +207,14 @@ private struct ToolOptionsContent: View {
                     ColorSwatch(entry: entry, isSelected: InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
                         model.setShapeColor(entry.hex)
                     }
+                }
+                if model.shapeKind.isPointKind {
+                    // Point by point (PEN-33, shapes T10): the hint above the page on a tablet.
+                    Text(canvas: "Tap the first point to close · Done")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(2)
+                        .frame(maxWidth: 220)
                 }
             }
             .frame(maxHeight: .infinity)

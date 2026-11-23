@@ -217,6 +217,38 @@ extension CoreLibraryBackend: CanvasLibraryBackend {
         InkShapeFit(InksteadCore.panelShape(kind: kind, rect: rect(r)))
     }
 
+    func shapePanelGroups() -> [InkShapePanelGroup] {
+        InksteadCore.shapePanelGroups().map { group in
+            InkShapePanelGroup(id: group.id, kinds: group.kinds.compactMap { InkShapeKind(coreName: $0) })
+        }
+    }
+
+    func shapeNewKinds() -> [InkShapeKind] {
+        InksteadCore.shapeNewKinds().compactMap { InkShapeKind(coreName: $0) }
+    }
+
+    func pointShapeTap(points: [Float], x: Float, y: Float, doubleTap: Bool) -> InkPointTap {
+        InkPointTap(rawValue: InksteadCore.pointShapeTap(points: points, x: x, y: y, doubleTap: doubleTap)) ?? .add
+    }
+
+    func pointShape(kind: InkShapeKind, points: [Float], closed: Bool) -> InkPointShape? {
+        InksteadCore.pointShape(kind: kind.coreName, points: points, closed: closed)
+            .map { InkPointShape(fit: InkShapeFit($0.fit), thinned: $0.thinned) }
+    }
+
+    func shapeHandles(params: String) -> [InkShapeHandle] {
+        InksteadCore.shapeHandles(paramsJson: params).map { InkShapeHandle(id: $0.id, x: $0.x, y: $0.y) }
+    }
+
+    func shapeHandle(params: String, at point: CGPoint, radius: Float) -> String? {
+        InksteadCore.shapeHandleAt(paramsJson: params, x: Float(point.x), y: Float(point.y), radius: radius)
+    }
+
+    func dragShapeHandle(params: String, id: String, to point: CGPoint, all: Bool) -> InkShapeHandleDrag? {
+        InksteadCore.dragShapeHandle(paramsJson: params, id: id, x: Float(point.x), y: Float(point.y), all: all)
+            .map { InkShapeHandleDrag(fit: InkShapeFit($0.fit), valueKind: $0.valueKind, value: $0.value) }
+    }
+
     func snapRulerAngle(_ degrees: Float) -> Float {
         InksteadCore.snapRulerAngle(deg: degrees)
     }
@@ -448,6 +480,14 @@ extension CorePageBackend: CanvasPageBackend {
 
     func addShape(style: InkPenStyle, fit: InkShapeFit) throws -> InkPageChange {
         try InkPageChange(page.addShape(style: style.core, fit: fit.core))
+    }
+
+    func fitShapeToPage(_ fit: InkShapeFit) -> InkShapeFit {
+        InkShapeFit(page.fitShapeToPage(fit: fit.core))
+    }
+
+    func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange {
+        try InkPageChange(page.reshape(id: id, fit: fit.core))
     }
 
     func measure(ids: [String], scale: Float) throws -> InkMeasurement? {

@@ -1,0 +1,72 @@
+{
+  "string": [
+    {
+      "name": "shape_polyline",
+      "value": "Polylijn"
+    },
+    {
+      "name": "shape_polygon",
+      "value": "Gesloten polylijn"
+    },
+    {
+      "name": "shape_curve",
+      "value": "Kromme"
+    },
+    {
+      "name": "shape_arc",
+      "value": "Boog"
+    },
+    {
+      "name": "shape_sine",
+      "value": "Golf"
+    },
+    {
+      "name": "shape_pie",
+      "value": "Taart"
+    },
+    {
+      "name": "shape_brace",
+      "value": "Accolades"
+    },
+    {
+      "name": "shape_callout",
+      "value": "Callout"
+    },
+    {
+      "name": "shape_group_basic",
+      "value": "Basis"
+    },
+    {
+      "name": "shape_group_lines",
+      "value": "Lijnen en krommen"
+    },
+    {
+      "name": "shape_group_marks",
+      "value": "Markeringen"
+    },
+    {
+      "name": "shape_new_hint",
+      "value": "Vormen met een ring zijn nieuw. Houd de pen stil aan het eind van een streek om er een met de hand te tekenen."
+    },
+    {
+      "name": "shape_new",
+      "value": "Nieuw"
+    },
+    {
+      "name": "shape_point_hint",
+      "value": "Tik op het eerste punt om te sluiten"
+    },
+    {
+      "name": "canvas_toast_points_thinned",
+      "value": "Heel veel punten, uitgedund"
+    },
+    {
+      "name": "shape_corner",
+      "value": "Hoek %d"
+    },
+    {
+      "name": "shape_percent_sign",
+      "value": "%"
+    }
+  ]
+}

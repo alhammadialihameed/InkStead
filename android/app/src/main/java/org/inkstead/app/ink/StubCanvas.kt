@@ -273,6 +273,22 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         page.apply(StubPage.Step(removed = emptyList(), added = listOf(s)))
     }
 
+    /** The stub has no coordinate axes rule: the shape stays as drawn. */
+    override fun fitShapeToPage(fit: ShapeFit): ShapeFit = fit
+
+    override fun reshape(id: String, fit: ShapeFit): PageChange = synchronized(page) {
+        val s = page.strokes[id] ?: throw IllegalArgumentException("stroke $id")
+        require(s.view.shape != null) { "stroke $id is no shape" }
+        check(editable(s)) { "stroke $id is on a locked or hidden layer" }
+        val like = StrokeView(
+            s.view.id, s.view.style, s.view.bbox, s.view.outline, s.view.opacity,
+            layer = s.view.layer, z = s.view.z, shape = fit.params, fillColor = s.view.fillColor,
+            pattern = s.view.pattern, mirrorOf = s.view.mirrorOf, group = s.view.group,
+        )
+        val after = page.makeStroke(s.view.style, StubCanvasGeometry.samples(fit), id = s.view.id, like = like)
+        page.apply(StubPage.Step(removed = listOf(s), added = listOf(after)))
+    }
+
     override fun measure(ids: List<String>, scale: Float): Measurement? = synchronized(page) {
         val picked = ids.mapNotNull { page.strokes[it] }
         val cmPerPt = 2.54f / 72f * scale

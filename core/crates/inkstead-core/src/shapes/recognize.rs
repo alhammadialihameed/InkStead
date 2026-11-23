@@ -17,6 +17,10 @@ pub const MIN_SIZE: f64 = 8.0 * 72.0 / 25.4;
 
 const SAMPLES: usize = 64;
 
+/// The shortest segment of a recognized polyline (about 5 mm): the teeth
+/// of handwriting are shorter.
+const MIN_SEGMENT_PT: f64 = 15.0;
+
 pub(crate) fn path_length(pts: &[P]) -> f64 {
     pts.windows(2)
         .map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1))
@@ -106,6 +110,37 @@ fn simplify(pts: &[P], eps: f64) -> Vec<usize> {
     rec(pts, 0, pts.len() - 1, eps, &mut out);
     out.push(pts.len() - 1);
     out
+}
+
+/// [`simplify`] without recursion, for long point lists (a polyline of
+/// thousands of taps): the kept indices in order.
+pub(crate) fn simplify_indices(pts: &[P], eps: f64) -> Vec<usize> {
+    if pts.len() < 3 {
+        return (0..pts.len()).collect();
+    }
+    let mut keep = vec![false; pts.len()];
+    keep[0] = true;
+    keep[pts.len() - 1] = true;
+    let mut stack = vec![(0, pts.len() - 1)];
+    while let Some((lo, hi)) = stack.pop() {
+        if hi <= lo + 1 {
+            continue;
+        }
+        let (mut best, mut at) = (0.0, lo);
+        for i in lo + 1..hi {
+            let d = seg_dist(pts[i], pts[lo], pts[hi]);
+            if d > best {
+                best = d;
+                at = i;
+            }
+        }
+        if best > eps {
+            keep[at] = true;
+            stack.push((lo, at));
+            stack.push((at, hi));
+        }
+    }
+    (0..pts.len()).filter(|&i| keep[i]).collect()
 }
 
 /// Turning angles between consecutive segments, radians, signed.
@@ -371,7 +406,179 @@ fn quad_fit(pts: &[P], corners: &[P]) -> Option<ShapeFit> {
             "w": r2(b[2] - b[0]), "h": r2(b[3] - b[1]), "rot": 0,
         })));
     }
+    trapezoid_fit(pts, corners)
+}
+
+/// The direction of a side in degrees, modulo 180.
+fn side_dir(a: P, b: P) -> f64 {
+    (b.1 - a.1).atan2(b.0 - a.0).to_degrees().rem_euclid(180.0)
+}
+
+fn dir_diff(a: f64, b: f64) -> f64 {
+    let d = (a - b).rem_euclid(180.0);
+    d.min(180.0 - d)
+}
+
+/// A four-cornered loop with one pair of parallel sides (PEN-33): a
+/// trapezoid, its longer parallel side as the base. The panel's trapezoid
+/// is symmetric, so the top side is centered over the base with the drawn
+/// top's length (`inset` is how far in each top corner is, as a share of
+/// the width).
+fn trapezoid_fit(pts: &[P], corners: &[P]) -> Option<ShapeFit> {
+    let side = |i: usize| (corners[i], corners[(i + 1) % 4]);
+    for pair in [(0usize, 2usize), (1, 3)] {
+        let (a, b) = (side(pair.0), side(pair.1));
+        let (other1, other2) = (side((pair.0 + 1) % 4), side((pair.1 + 1) % 4));
+        let parallel = dir_diff(side_dir(a.0, a.1), side_dir(b.0, b.1)) < 9.0;
+        let legs_parallel =
+            dir_diff(side_dir(other1.0, other1.1), side_dir(other2.0, other2.1)) < 9.0;
+        if !parallel || legs_parallel {
+            continue;
+        }
+        let (la, lb) = (dist(a.0, a.1), dist(b.0, b.1));
+        let (base, top) = if la >= lb { (a, b) } else { (b, a) };
+        if dist(top.0, top.1) > 0.92 * dist(base.0, base.1) {
+            continue;
+        }
+        // The base runs left to right in the shape's frame, the top above it.
+        let mid_base = ((base.0.0 + base.1.0) / 2.0, (base.0.1 + base.1.1) / 2.0);
+        let mid_top = ((top.0.0 + top.1.0) / 2.0, (top.0.1 + top.1.1) / 2.0);
+        let mut ang = (base.1.1 - base.0.1).atan2(base.1.0 - base.0.0);
+        // The top must be "up" (negative local y): turn half a turn if not.
+        let up = (mid_top.0 - mid_base.0, mid_top.1 - mid_base.1);
+        let (s, c) = ang.sin_cos();
+        if -up.0 * s + up.1 * c > 0.0 {
+            ang += std::f64::consts::PI;
+        }
+        let mut rot = ang.to_degrees();
+        rot = (rot + 180.0).rem_euclid(360.0) - 180.0;
+        // Within 5° of upright, on its side or upside down: snapped.
+        let quarter = (rot / 90.0).round() * 90.0;
+        if (rot - quarter).abs() < 5.0 {
+            rot = if quarter == -180.0 { 180.0 } else { quarter };
+        }
+        let (s, c) = rot.to_radians().sin_cos();
+        let local: Vec<P> = pts
+            .iter()
+            .map(|p| (p.0 * c + p.1 * s, -p.0 * s + p.1 * c))
+            .collect();
+        let bb = bbox(&local);
+        let (w, h) = (bb[2] - bb[0], bb[3] - bb[1]);
+        if w < 1.0 || h < 1.0 {
+            continue;
+        }
+        let lc = ((bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0);
+        let center = (lc.0 * c - lc.1 * s, lc.0 * s + lc.1 * c);
+        // The top's length from the drawn area: a trapezoid of base w and
+        // height h with top t covers (w + t) / 2 * h. Robust to where the
+        // corners were sampled.
+        let n = pts.len();
+        let area = ((0..n)
+            .map(|i| {
+                let (p, q) = (pts[i], pts[(i + 1) % n]);
+                p.0 * q.1 - q.0 * p.1
+            })
+            .sum::<f64>()
+            / 2.0)
+            .abs();
+        let top_len = (2.0 * area / h - w).clamp(0.0, w);
+        let inset = ((1.0 - top_len / w) / 2.0).clamp(0.02, 0.48);
+        return Some(fit(json!({
+            "type": "trapezoid", "x": r2(center.0 - w / 2.0), "y": r2(center.1 - h / 2.0),
+            "w": r2(w), "h": r2(h), "rot": r2(rot), "inset": r2(inset),
+        })));
+    }
     None
+}
+
+/// How close a loop must be to the heart (mean distance as a share of the
+/// diagonal, measured both ways).
+const HEART_ERROR: f64 = 0.03;
+
+/// The heart of the shape panel in the box `b`, as a loop of `n` points.
+fn heart_template(b: [f64; 4], n: usize) -> Vec<P> {
+    let mut m = Map::new();
+    m.insert("type".into(), json!("heart"));
+    m.insert("x".into(), json!(b[0]));
+    m.insert("y".into(), json!(b[1]));
+    m.insert("w".into(), json!(b[2] - b[0]));
+    m.insert("h".into(), json!(b[3] - b[1]));
+    let pts = super::render::centerlines(&m)
+        .into_iter()
+        .next()
+        .map(|p| p.points)
+        .unwrap_or_default();
+    let mut ring = pts.clone();
+    if let Some(&f0) = pts.first() {
+        ring.push(f0);
+    }
+    resample(&ring, n)
+}
+
+/// Mean distance from each point of `a` to the loop `b`.
+fn mean_loop_distance(a: &[P], b: &[P]) -> f64 {
+    let k = b.len();
+    a.iter()
+        .map(|p| {
+            (0..k)
+                .map(|i| seg_dist(*p, b[i], b[(i + 1) % k]))
+                .fold(f64::MAX, f64::min)
+        })
+        .sum::<f64>()
+        / a.len().max(1) as f64
+}
+
+/// A heart drawn upright (PEN-33): the closed loop lies close to the
+/// panel's heart in the same box, both ways round. Returns the fit and
+/// how far it is, as a share of the box diagonal.
+fn heart_fit(ring: &[P]) -> Option<(ShapeFit, f64)> {
+    let b = bbox(ring);
+    let (w, h) = (b[2] - b[0], b[3] - b[1]);
+    let diag = w.hypot(h);
+    if diag < MIN_SIZE || w / h > 1.8 || h / w > 1.8 {
+        return None;
+    }
+    let tpl = heart_template(b, SAMPLES);
+    let err = mean_loop_distance(ring, &tpl).max(mean_loop_distance(&tpl, ring)) / diag;
+    Some((
+        fit(json!({
+            "type": "heart", "x": r2(b[0]), "y": r2(b[1]), "w": r2(w), "h": r2(h), "rot": 0,
+        })),
+        err,
+    ))
+}
+
+/// An open stroke of three or more straight segments (PEN-33): a
+/// polyline through its corners. Each segment must be straight and long
+/// enough that a zigzag of handwriting ("www") never qualifies.
+fn polyline_fit(pts: &[P], diag: f64) -> Option<ShapeFit> {
+    let idx = simplify_indices(pts, 0.03 * diag);
+    let corners: Vec<P> = idx.iter().map(|&i| pts[i]).collect();
+    if corners.len() < 4 {
+        return None;
+    }
+    let len = path_length(pts);
+    for w in idx.windows(2) {
+        let (a, b) = (pts[w[0]], pts[w[1]]);
+        let seg = dist(a, b);
+        if seg < MIN_SEGMENT_PT || seg < 0.08 * len {
+            return None;
+        }
+        // Straight: the drawn points between two corners stay close to
+        // the line between them.
+        if max_line_deviation(&pts[w[0]..=w[1]], a, b) > 0.018 * diag {
+            return None;
+        }
+    }
+    for t in turns(&corners) {
+        if t.abs() < 25f64.to_radians() {
+            return None;
+        }
+    }
+    let pts_v: Vec<P> = corners.iter().map(|p| (r2(p.0), r2(p.1))).collect();
+    Some(fit(
+        json!({ "type": "polyline", "points": points_value(&pts_v) }),
+    ))
 }
 
 fn star_fit(corners: &[P]) -> Option<ShapeFit> {
@@ -582,14 +789,22 @@ pub fn recognize(style: &StrokeStyle, points: &[InkPoint], always: bool) -> Opti
         let ring = &ring[..SAMPLES];
         let wrapped: Vec<P> = ring.iter().chain(&ring[..2]).copied().collect();
         let total_turn: f64 = turns(&wrapped).iter().sum::<f64>().abs().to_degrees();
-        if total_turn > 250.0
-            && let Some(f) = closed_fit(ring, diag)
-        {
-            return Some(f);
+        if total_turn > 250.0 {
+            if let Some((heart, err)) = heart_fit(ring)
+                && err < HEART_ERROR
+            {
+                return Some(heart);
+            }
+            if let Some(f) = closed_fit(ring, diag) {
+                return Some(f);
+            }
         }
     }
     if let Some(a) = arc_fit(&pts) {
         return Some(a);
+    }
+    if let Some(p) = polyline_fit(&pts, diag) {
+        return Some(p);
     }
     if always {
         return curve_fit(&pts, diag);
@@ -680,7 +895,8 @@ pub(crate) mod tests {
             .collect()
     }
 
-    /// 200 synthetic hand-drawn shapes with the kind each must become.
+    /// 300 synthetic hand-drawn shapes with the kind each must become: the
+    /// 200 of PEN-18 and 100 of PEN-33.
     pub(crate) fn shape_fixtures() -> Vec<(&'static str, Vec<P>)> {
         let mut rng = Rng::new(7);
         let mut out = Vec::new();
@@ -778,6 +994,66 @@ pub(crate) mod tests {
             };
             out.push((kind, wobble(&pts, &mut rng, noise)));
         }
+        // PEN-33: 100 more, with polylines, hearts and trapezoids.
+        for i in 0..100 {
+            let size = rng.range(60.0, 220.0);
+            let c = (rng.range(150.0, 400.0), rng.range(150.0, 600.0));
+            let noise = size * rng.range(0.004, 0.010);
+            let (kind, pts): (&str, Vec<P>) = match i % 3 {
+                0 => {
+                    // Three or four segments, each turning 40° to 140°.
+                    let segs = 3 + (i / 3) % 2;
+                    let mut dir = rng.range(0.0, std::f64::consts::TAU);
+                    let mut p = (c.0 - size / 2.0, c.1);
+                    let mut corners = vec![p];
+                    // Turning left and right in turn, like a graph or a
+                    // zigzag, so it doesn't come back to where it started.
+                    let side = if rng.next() < 0.5 { 1.0 } else { -1.0 };
+                    for k in 0..segs {
+                        let l = size * rng.range(0.45, 0.8);
+                        p = (p.0 + l * dir.cos(), p.1 + l * dir.sin());
+                        corners.push(p);
+                        let turn = rng.range(40.0, 140.0f64).to_radians();
+                        dir += if k % 2 == 0 {
+                            side * turn
+                        } else {
+                            -side * turn
+                        };
+                    }
+                    ("polyline", polyline(&corners, 18, false))
+                }
+                1 => {
+                    let (w, h) = (size, size * rng.range(0.85, 1.05));
+                    let over = rng.range(-0.02, 0.06);
+                    let n = 90;
+                    let pts = (0..=n)
+                        .map(|k| {
+                            let t = (std::f64::consts::TAU + over) * f64::from(k) / f64::from(n);
+                            let hx = 16.0 * t.sin().powi(3);
+                            let hy = 13.0 * t.cos()
+                                - 5.0 * (2.0 * t).cos()
+                                - 2.0 * (3.0 * t).cos()
+                                - (4.0 * t).cos();
+                            (c.0 + hx / 32.0 * w, c.1 - (hy + 2.5) / 29.0 * h)
+                        })
+                        .collect();
+                    ("heart", pts)
+                }
+                _ => {
+                    let (w, h) = (size, size * rng.range(0.4, 0.7));
+                    let inset = w * rng.range(0.15, 0.3);
+                    let corners = [
+                        (c.0 - w / 2.0, c.1 + h / 2.0),
+                        (c.0 + w / 2.0, c.1 + h / 2.0),
+                        (c.0 + w / 2.0 - inset, c.1 - h / 2.0),
+                        (c.0 - w / 2.0 + inset, c.1 - h / 2.0),
+                    ];
+                    let rot = rng.range(-3.0, 3.0);
+                    ("trapezoid", rotate(&polyline(&corners, 20, true), c, rot))
+                }
+            };
+            out.push((kind, wobble(&pts, &mut rng, noise)));
+        }
         out
     }
 
@@ -853,7 +1129,7 @@ pub(crate) mod tests {
     #[test]
     fn recognizes_shapes_and_leaves_words() {
         let shapes = shape_fixtures();
-        assert_eq!(shapes.len(), 200);
+        assert_eq!(shapes.len(), 300);
         let mut ok = 0;
         let mut misses = Vec::new();
         for (kind, pts) in &shapes {
@@ -862,7 +1138,8 @@ pub(crate) mod tests {
                 other => misses.push((*kind, other.map(|f| f.kind))),
             }
         }
-        assert!(ok >= 180, "{ok} of 200 recognized; misses: {misses:?}");
+        // PEN-33 "Done when": 90 % of the 300.
+        assert!(ok >= 270, "{ok} of 300 recognized; misses: {misses:?}");
         let words = word_fixtures();
         assert_eq!(words.len(), 300);
         for (i, w) in words.iter().enumerate() {
@@ -905,6 +1182,72 @@ pub(crate) mod tests {
                 tries.len()
             );
         }
+    }
+
+    /// PEN-33 step 2: arcs, polylines, hearts and trapezoids are each
+    /// recognized on their own, at least 9 times in 10.
+    #[test]
+    fn arcs_polylines_hearts_and_trapezoids_are_recognized() {
+        let shapes = shape_fixtures();
+        for kind in ["arc", "polyline", "heart", "trapezoid"] {
+            let tries: Vec<&Vec<P>> = shapes
+                .iter()
+                .filter(|(k, _)| *k == kind)
+                .map(|(_, pts)| pts)
+                .collect();
+            let got: Vec<Option<String>> = tries
+                .iter()
+                .map(|pts| recognize(&pen(), &ink(pts), false).map(|f| f.kind))
+                .collect();
+            let ok = got.iter().filter(|g| g.as_deref() == Some(kind)).count();
+            assert!(
+                ok * 10 >= tries.len() * 9,
+                "{kind}: {ok} of {} recognized: {got:?}",
+                tries.len()
+            );
+        }
+    }
+
+    #[test]
+    fn a_zigzag_of_handwriting_is_no_polyline() {
+        // "www" and Arabic teeth: straight strokes, but each far shorter
+        // than a drawn segment.
+        let teeth: Vec<P> = (0..12)
+            .map(|i| {
+                (
+                    100.0 + 5.0 * f64::from(i),
+                    if i % 2 == 0 { 200.0 } else { 190.0 },
+                )
+            })
+            .collect();
+        let pts = polyline(&teeth, 6, false);
+        assert!(recognize(&pen(), &ink(&pts), false).is_none());
+    }
+
+    #[test]
+    fn a_trapezoid_keeps_its_top_and_lies_on_its_base() {
+        let corners = [
+            (100.0, 300.0),
+            (300.0, 300.0),
+            (250.0, 200.0),
+            (150.0, 200.0),
+        ];
+        let f = recognize(&pen(), &ink(&polyline(&corners, 20, true)), false).unwrap();
+        assert_eq!(f.kind, "trapezoid", "{}", f.params);
+        let m = f.params_map().unwrap();
+        assert_eq!(m["rot"].as_f64(), Some(0.0));
+        let inset = m["inset"].as_f64().unwrap();
+        assert!((inset - 0.25).abs() < 0.015, "inset {inset}");
+        let (w, h) = (m["w"].as_f64().unwrap(), m["h"].as_f64().unwrap());
+        assert!(
+            (w - 200.0).abs() < 2.5 && (h - 100.0).abs() < 2.5,
+            "{w} x {h}"
+        );
+        // Upside down (the long side on top): turned half a turn.
+        let flipped: Vec<P> = corners.iter().map(|p| (p.0, 500.0 - p.1)).collect();
+        let f = recognize(&pen(), &ink(&polyline(&flipped, 20, true)), false).unwrap();
+        assert_eq!(f.kind, "trapezoid");
+        assert_eq!(f.params_map().unwrap()["rot"].as_f64(), Some(180.0));
     }
 
     #[test]

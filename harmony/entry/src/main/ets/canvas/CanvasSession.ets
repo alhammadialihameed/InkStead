@@ -137,6 +137,20 @@ export class CanvasSession {
     return this.edit('add shape', (p: CanvasPage) => p.addShape(style, fit));
   }
 
+  /** A panel shape as the page draws it: a wave started on coordinate axes lies on them (PEN-33). */
+  fitShapeToPage(fit: ShapeFit): ShapeFit {
+    const page = this.page;
+    if (page === undefined || typeof page.fitShapeToPage !== 'function') {
+      return fit;
+    }
+    return this.call('fit shape', () => page.fitShapeToPage(fit), fit);
+  }
+
+  /** A shape stroke takes the shape of a handle drag, in one undo step (PEN-33 T11). */
+  reshape(id: string, fit: ShapeFit): PageChangeM4 {
+    return this.edit('reshape', (p: CanvasPage) => p.reshape(id, fit));
+  }
+
   measure(ids: string[], scale: number): Measurement | undefined {
     return this.call('measure', () => {
       const m = this.page === undefined ? undefined : this.page.measure(ids, scale);

@@ -592,6 +592,23 @@ extension StubPageBackend: CanvasPageBackend {
         }
     }
 
+    func fitShapeToPage(_ fit: InkShapeFit) -> InkShapeFit {
+        fit
+    }
+
+    func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange {
+        try locked {
+            guard let old = store.strokes.first(where: { $0.id == id }), old.extra.shape != nil else {
+                throw StubError.invalid("stroke \(id) is no shape")
+            }
+            guard !isLayerLocked(old.extra.layer) else { throw StubError.invalid(CanvasL10n.tr("Layer is locked")) }
+            var new = old
+            new.points = StubCanvasMath.samples(fit.outline)
+            new.extra.shape = fit.params
+            return store.apply(.init(removed: [old], added: [new]))
+        }
+    }
+
     func measure(ids: [String], scale: Float) throws -> InkMeasurement? {
         locked {
             let wanted = Set(ids)
@@ -1383,6 +1400,37 @@ extension StubLibraryBackend: CanvasLibraryBackend {
         StubShapes.panel(kind: kind, rect: rect)
     }
 
+    func shapePanelGroups() -> [InkShapePanelGroup] {
+        InkShapePanelGroup.standard
+    }
+
+    func shapeNewKinds() -> [InkShapeKind] {
+        InkShapeKind.newInM12
+    }
+
+    func pointShapeTap(points: [Float], x: Float, y: Float, doubleTap: Bool) -> InkPointTap {
+        StubShapes.pointTap(InkGeometry.points(points), at: CGPoint(x: CGFloat(x), y: CGFloat(y)), doubleTap: doubleTap)
+    }
+
+    func pointShape(kind: InkShapeKind, points: [Float], closed: Bool) -> InkPointShape? {
+        StubShapes.pointShape(kind: kind, points: InkGeometry.points(points), closed: closed)
+    }
+
+    func shapeHandles(params: String) -> [InkShapeHandle] {
+        StubShapes.handles(params)
+    }
+
+    func shapeHandle(params: String, at point: CGPoint, radius: Float) -> String? {
+        StubShapes.handles(params)
+            .map { ($0.id, hypot($0.point.x - point.x, $0.point.y - point.y)) }
+            .filter { $0.1 <= CGFloat(radius) }
+            .min { $0.1 < $1.1 }?.0
+    }
+
+    func dragShapeHandle(params: String, id: String, to point: CGPoint, all: Bool) -> InkShapeHandleDrag? {
+        StubShapes.drag(params, id: id, to: point)
+    }
+
     func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
         StubCanvasMath.rulerOutline(pose)
     }
@@ -1839,11 +1887,109 @@ enum StubShapes {
                              CGPoint(x: r.minX + side, y: r.minY + side), CGPoint(x: r.minX, y: r.minY + side)])
         case "axes":
             points = [CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.minX, y: r.minY)]
+        case "polyline", "polygon", "curve":
+            // A zigzag, an irregular polygon and an S curve that fill the box, as the core draws them.
+            func at(_ fx: CGFloat, _ fy: CGFloat) -> CGPoint { CGPoint(x: r.minX + fx * r.width, y: r.minY + fy * r.height) }
+            let pts: [CGPoint] = switch kind {
+            case "polyline": [at(0, 1), at(0.35, 0.2), at(0.65, 0.8), at(1, 0)]
+            case "polygon": [at(0.1, 0), at(1, 0.25), at(0.8, 1), at(0, 0.7)]
+            default: [at(0, 0.8), at(0.33, 0.1), at(0.66, 0.9), at(1, 0.2)]
+            }
+            return fit(type: kind, points: pts, closed: kind == "polygon")
+        case "arc":
+            points = (0...24).map { i in
+                let a = CGFloat.pi + CGFloat.pi * CGFloat(i) / 24
+                return CGPoint(x: r.midX + cos(a) * r.width / 2, y: r.maxY + sin(a) * r.height)
+            }
+        case "sine":
+            points = (0...48).map { i in
+                let t = CGFloat(i) / 48
+                return CGPoint(x: r.minX + t * r.width, y: r.midY - sin(t * 4 * .pi) * r.height / 2)
+            }
+        case "pie":
+            let side = min(r.width, r.height)
+            let c = CGPoint(x: r.minX + side / 2, y: r.minY + side / 2)
+            points = [c] + (0...36).map { i in
+                let a = -CGFloat.pi / 2 + 1.5 * CGFloat.pi * CGFloat(i) / 36
+                return CGPoint(x: c.x + cos(a) * side / 2, y: c.y + sin(a) * side / 2)
+            } + [c]
+        case "brace":
+            points = [CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.midX, y: r.minY + r.height * 0.1),
+                      CGPoint(x: r.midX, y: r.midY - r.height * 0.05), CGPoint(x: r.minX, y: r.midY),
+                      CGPoint(x: r.midX, y: r.midY + r.height * 0.05), CGPoint(x: r.midX, y: r.maxY - r.height * 0.1),
+                      CGPoint(x: r.maxX, y: r.maxY)]
         default:
             points = closed([CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
                              CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)])
         }
         return InkShapeFit(kind: kind, params: params(kind, rect), outline: InkGeometry.flatten(points))
+    }
+
+    // MARK: Point by point and handles (PEN-33): the core's rules, kept small.
+
+    /// The 44 pt touch target's half width, as the core's `POINT_HIT_PT`.
+    static let pointHit: CGFloat = 22
+
+    static func pointTap(_ points: [CGPoint], at tap: CGPoint, doubleTap: Bool) -> InkPointTap {
+        func near(_ p: CGPoint) -> Bool { hypot(p.x - tap.x, p.y - tap.y) <= pointHit }
+        if doubleTap { return .finish }
+        if points.count >= 3, let first = points.first, near(first) { return .close }
+        if points.count >= 2, let last = points.last, near(last) { return .finish }
+        return .add
+    }
+
+    /// The core keeps at most 500 points of a shape made point by point.
+    static let maxPoints = 500
+
+    static func pointShape(kind: InkShapeKind, points: [CGPoint], closed: Bool) -> InkPointShape? {
+        var pts: [CGPoint] = []
+        for p in points where p.x.isFinite && p.y.isFinite {
+            if let last = pts.last, hypot(p.x - last.x, p.y - last.y) < 0.01 { continue }
+            pts.append(p)
+        }
+        guard pts.count >= 2 else { return nil }
+        let thinned = pts.count > maxPoints
+        if thinned {
+            let step = Double(pts.count - 1) / Double(maxPoints - 1)
+            pts = (0..<maxPoints).map { pts[Int((Double($0) * step).rounded())] }
+        }
+        let isClosed = (closed || kind == .polygon) && pts.count >= 3
+        let type = kind == .curve ? "curve" : isClosed ? "polygon" : "polyline"
+        return InkPointShape(fit: fit(type: type, points: pts, closed: isClosed), thinned: thinned)
+    }
+
+    private static func fit(type: String, points: [CGPoint], closed: Bool) -> InkShapeFit {
+        let list = points.map { "[\($0.x),\($0.y)]" }.joined(separator: ",")
+        let params = "{\"closed\":\(closed),\"points\":[\(list)],\"type\":\"\(type)\"}"
+        return InkShapeFit(kind: type, params: params, outline: InkGeometry.flatten(closed ? self.closed(points) : points))
+    }
+
+    private static func parse(_ params: String) -> [String: Any]? {
+        guard let data = params.data(using: .utf8) else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    private static func points(of fields: [String: Any]) -> [CGPoint] {
+        (fields["points"] as? [[NSNumber]] ?? []).compactMap { pair in
+            pair.count == 2 ? CGPoint(x: pair[0].doubleValue, y: pair[1].doubleValue) : nil
+        }
+    }
+
+    /// One handle per point of a polyline, closed polyline or curve; the stub has no others.
+    static func handles(_ params: String) -> [InkShapeHandle] {
+        guard let fields = parse(params), let type = fields["type"] as? String,
+              ["polyline", "polygon", "curve"].contains(type) else { return [] }
+        return points(of: fields).enumerated().map { InkShapeHandle(id: "p\($0.offset)", x: Float($0.element.x), y: Float($0.element.y)) }
+    }
+
+    static func drag(_ params: String, id: String, to point: CGPoint) -> InkShapeHandleDrag? {
+        guard let fields = parse(params), let type = fields["type"] as? String, id.hasPrefix("p"),
+              let index = Int(id.dropFirst()) else { return nil }
+        var pts = points(of: fields)
+        guard pts.indices.contains(index) else { return nil }
+        pts[index] = point
+        let closed = (fields["closed"] as? Bool) ?? (type == "polygon")
+        return InkShapeHandleDrag(fit: fit(type: type, points: pts, closed: closed), valueKind: "none", value: 0)
     }
 
     /// Lines and closed loops only, larger than 8 mm (PEN-18).

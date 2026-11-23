@@ -338,4 +338,22 @@
     <string name="cv_notice_space_above">Ruimte erboven ingevoegd</string>
     <string name="cv_insert_space_above">Ruimte erboven invoegen</string>
     <string name="cv_share_as_image">Delen als afbeelding</string>
+    <!-- More shapes (PEN-33) -->
+    <string name="cv_shape_polyline">Polylijn</string>
+    <string name="cv_shape_polygon">Gesloten polylijn</string>
+    <string name="cv_shape_curve">Kromme</string>
+    <string name="cv_shape_arc">Boog</string>
+    <string name="cv_shape_sine">Golf</string>
+    <string name="cv_shape_pie">Taart</string>
+    <string name="cv_shape_brace">Accolades</string>
+    <string name="cv_shape_callout">Callout</string>
+    <string name="cv_shape_group_basic">Basis</string>
+    <string name="cv_shape_group_lines">Lijnen en krommen</string>
+    <string name="cv_shape_group_marks">Markeringen</string>
+    <string name="cv_shape_new_hint">Vormen met een ring zijn nieuw. Houd de pen stil aan het eind van een streek om er een met de hand te tekenen.</string>
+    <string name="cv_shape_new">Nieuw</string>
+    <string name="cv_point_shape_hint">Tik op het eerste punt om te sluiten</string>
+    <string name="cv_notice_points_thinned">Heel veel punten, uitgedund</string>
+    <string name="cv_shape_corner">Hoek %d</string>
+    <string name="cv_shape_pie_share">%1$d %% · %2$d %%</string>
 </resources>
