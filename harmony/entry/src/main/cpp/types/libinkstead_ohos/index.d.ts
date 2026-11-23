@@ -2914,7 +2914,7 @@ export type AiSwitch = 'summaries' | 'ask' | 'noteViews' | 'askSelection' | 'ask
   'generateCards' | 'writingTools';
 
 export interface AiSwitchValue {
-  switch: AiSwitch;
+  feature: AiSwitch;
   on: boolean;
 }
 

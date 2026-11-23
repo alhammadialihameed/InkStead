@@ -17,7 +17,7 @@ export default function aiSwitchesTest() {
       const state: AiState = aiStateOff();
       state.enabled = true;
       state.features = state.features.map((v) => {
-        v.on = v.switch !== 'noteViews';
+        v.on = v.feature !== 'noteViews';
         return v;
       });
       expect(aiShows(state, 'noteViews')).assertFalse();

@@ -21,7 +21,7 @@ export function aiStateOff(): AiState {
     enabled: false,
     managedOff: false,
     features: AI_SWITCHES.map((s: AiSwitch) => {
-      const v: AiSwitchValue = { switch: s, on: true };
+      const v: AiSwitchValue = { feature: s, on: true };
       return v;
     }),
     waitingForModel: false,
@@ -34,7 +34,7 @@ export function aiShows(state: AiState, feature: AiSwitch): boolean {
   if (!state.enabled || feature === 'writingTools') {
     return false;
   }
-  const value = state.features.find((v: AiSwitchValue) => v.switch === feature);
+  const value = state.features.find((v: AiSwitchValue) => v.feature === feature);
   return value === undefined ? true : value.on;
 }
 

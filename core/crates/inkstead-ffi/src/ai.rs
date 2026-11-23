@@ -1502,7 +1502,7 @@ impl From<ai::AiSwitch> for AiSwitch {
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct AiSwitchValue {
-    pub switch: AiSwitch,
+    pub feature: AiSwitch,
     pub on: bool,
 }
 
@@ -1530,7 +1530,7 @@ impl From<ai::AiState> for AiState {
                 .features
                 .into_iter()
                 .map(|(f, on)| AiSwitchValue {
-                    switch: f.into(),
+                    feature: f.into(),
                     on,
                 })
                 .collect(),
@@ -1552,12 +1552,12 @@ impl AiAssistant {
     }
 
     /// The master switch and the feature's own.
-    pub fn feature_on(&self, switch: AiSwitch) -> bool {
-        self.inner.feature_on(switch.into())
+    pub fn feature_on(&self, feature: AiSwitch) -> bool {
+        self.inner.feature_on(feature.into())
     }
 
-    pub fn set_feature_switch(&self, switch: AiSwitch, on: bool) -> Result<(), AiError> {
-        Ok(self.inner.set_feature_switch(switch.into(), on)?)
+    pub fn set_feature_switch(&self, feature: AiSwitch, on: bool) -> Result<(), AiError> {
+        Ok(self.inner.set_feature_switch(feature.into(), on)?)
     }
 
     /// The managed setting: AI off on this device, switch hidden.
