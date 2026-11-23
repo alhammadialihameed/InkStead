@@ -323,7 +323,7 @@ final class CoreAIService: AIService {
     }
 
     func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
-        try ai { try assistant.setFeatureSwitch(switch: feature.core, on: on) }
+        try ai { try assistant.setFeatureSwitch(feature: feature.core, on: on) }
         _ = aiState
     }
 
@@ -567,7 +567,7 @@ extension AIState {
         self.init(
             enabled: s.enabled,
             managedOff: s.managedOff,
-            features: Dictionary(uniqueKeysWithValues: s.features.map { (AISwitch($0.switch), $0.on) }),
+            features: Dictionary(uniqueKeysWithValues: s.features.map { (AISwitch($0.feature), $0.on) }),
             waitingForModel: s.waitingForModel,
             showCard: s.showCard
         )

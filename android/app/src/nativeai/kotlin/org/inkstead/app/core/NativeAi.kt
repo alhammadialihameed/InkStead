@@ -280,7 +280,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
             return AiState(
                 enabled = s.enabled,
                 managedOff = s.managedOff,
-                features = s.features.associate { it.switch.app() to it.on },
+                features = s.features.associate { it.feature.app() to it.on },
                 waitingForModel = s.waitingForModel,
                 showCard = s.showCard,
             )

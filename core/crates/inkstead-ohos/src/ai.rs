@@ -1216,7 +1216,7 @@ fn switch_of(s: &str) -> Result<ai::AiSwitch> {
 
 #[napi(object)]
 pub struct AiSwitchValue {
-    pub switch: String,
+    pub feature: String,
     pub on: bool,
 }
 
@@ -1239,7 +1239,7 @@ impl From<ai::AiState> for AiState {
                 .features
                 .into_iter()
                 .map(|(f, on)| AiSwitchValue {
-                    switch: f.as_str().to_owned(),
+                    feature: f.as_str().to_owned(),
                     on,
                 })
                 .collect(),
@@ -1263,13 +1263,13 @@ impl AiAssistant {
     }
 
     #[napi]
-    pub fn feature_on(&self, switch: String) -> Result<bool> {
-        Ok(self.inner.feature_on(switch_of(&switch)?))
+    pub fn feature_on(&self, feature: String) -> Result<bool> {
+        Ok(self.inner.feature_on(switch_of(&feature)?))
     }
 
     #[napi]
-    pub fn set_feature_switch(&self, switch: String, on: bool) -> Result<()> {
-        ai_result(self.inner.set_feature_switch(switch_of(&switch)?, on))
+    pub fn set_feature_switch(&self, feature: String, on: bool) -> Result<()> {
+        ai_result(self.inner.set_feature_switch(switch_of(&feature)?, on))
     }
 
     #[napi]
