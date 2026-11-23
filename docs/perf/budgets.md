@@ -184,6 +184,50 @@ What changed since 16 November:
 
 The pen, scroll and zoom code is not changed for these: they are measured again on the device after the iPad Pencil test.
 
+## #180 and #181: Android tablet emulator, 23 November 2026
+
+After Ali's Pencil test the pen, scroll and zoom code could change. Measured on the Android tablet emulator
+(Inkstead_Tablet, API 36, `-gpu host`) with Release builds made for measuring, compiled with the baseline profile,
+on the performance notebook. Scrolling is `adb shell input touchscreen swipe` (four swipes of 700 px, 500 ms each);
+pinching is a two-finger argent `gesture-custom`. The page's own frames come from SurfaceFlinger (see
+`measuring.md`): until now only the window's frames were counted, and the page is not in them.
+
+**What made the late frames.**
+1. **Dry frames every second vsync at most.** The page's dry layer keeps one frame in flight. When a frame was
+   committed, the next one also waited for the following animation frame, so a scroll or zoom could show at most
+   30 page frames a second.
+2. **The whole editor recomposed on every scroll and zoom event.** It read the page's transform (for the
+   overlays that follow the page) and the page flow's number in one large composition scope, so the window drew
+   a frame for every event too, on the same RenderThread as the page.
+3. **Every page frame drew all of the page's strokes again** (Skia path stencil and cover for each stroke).
+
+**What changed** (PR for #180/#181): the next dry frame starts when the last one is committed; only the
+overlays that follow the page read its transform, each in a small scope; a page that fits a texture (up to
+4,096 px a side) is kept as one at screen resolution while it only scrolls, and is scaled during a pinch until the
+zoom ends. A page over a PDF, a turned page (PAG-28) and a whiteboard keep drawing their strokes.
+
+**Numbers, main against the change, same steps, alternating.** The Mac was shared with other builds and the iOS
+simulators all day (load 9 to 28, and over 100 at times); the emulator's GPU is the Mac's, so absolute numbers are
+far from what a tablet does. Per run of four swipes (about 2 s of movement), page frames presented and the median
+interval between them:
+
+| Run | Load | main | With the change |
+|---|---|---|---|
+| Scroll, 19:00 | 10 to 20 | 14 to 35 frames, median 75 to 128 ms | 38 to 91 frames, median 35 to 60 ms |
+| Pinch, four pinches, 19:10 | 11 to 14 | 23 frames, median 139 ms | 44 frames, median 35 ms |
+| Scroll, 20:30 (the Mac's GPU busy with the iOS simulators) | 10 to 17 | 15 to 25 frames, median 96 to 207 ms | 24 to 40 frames, median 74 to 127 ms |
+
+On main the window drew a frame for every scroll event (120 frames per 2 s in a quiet run); with the change
+it drew 4 to 16 per 2 s in the 19:00 runs, for the page number, the page strip and its thumbnails as pages come
+into view. A Perfetto trace of
+the change while scrolling shows the RenderThread mostly idle (its share of samples in the emulator's GPU pipe went
+from 29 % to 5 %); the remaining main-thread bursts are the page change at the end of a scroll (Compose rebuilding
+the bars, "go to page"), which has its own budget. The neighbouring pages' pictures are made on a background thread
+when they come into view.
+
+**Not shown yet: the budget itself** (0 hitches longer than a frame). It needs the emulator on a quiet Mac, the phone
+emulator, and in the end an Android tablet with a pen.
+
 ## Cold start again (#258), iPad simulator, 18 November 2026
 
 Release build of main `6809c183` without coverage counters (see `measuring.md`, Build configuration), iPad Air 11 (M2)
