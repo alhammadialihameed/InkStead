@@ -76,6 +76,19 @@ class CanvasTapTest {
     }
 
     @Test
+    fun aFingerTapOnEmptyPaperEndsASelectionWithAnyTool() {
+        // A table selected while the pen is in hand: a tap beside it ends the selection, as with
+        // the lasso (the iPad does the same, #387).
+        val table = canvas.addTable(100f, 400f, rows = 3, cols = 2, rtl = false)!!
+        editor.select(org.inkstead.app.ink.CanvasSelection(emptyList(), listOf(table.id)))
+        assertEquals(listOf(table.id), editor.state.selection?.objects)
+        assertTrue("the tap did nothing", canvasTap(screen, 300f, 700f, pen = false))
+        assertNull("the table stayed selected", editor.state.selection)
+        // With nothing selected, a tap on paper is still nothing (it can start a double tap).
+        assertFalse(canvasTap(screen, 300f, 700f, pen = false))
+    }
+
+    @Test
     fun aPenTapOnPaperIsNotATap() {
         assertFalse(canvasTap(screen, 300f, 700f, pen = true))
         assertNull(canvas.state.editing)
