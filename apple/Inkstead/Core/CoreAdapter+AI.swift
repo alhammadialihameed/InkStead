@@ -617,6 +617,10 @@ extension CoreAIService {
         }
     }
 
+    func updateStaleViews(path: String, quietMs: UInt64, charging: Bool) throws -> UInt32 {
+        try ai { try assistant.updateStaleViews(path: path, quietMs: quietMs, charging: charging, cancel: AiCancel()) }
+    }
+
     var viewsSettings: AIViewsSettings {
         let s = assistant.viewsSettings()
         return AIViewsSettings(keepUpToDate: s.keepUpToDate, defaults: s.defaults)

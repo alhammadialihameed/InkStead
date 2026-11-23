@@ -276,3 +276,50 @@ fn the_test_double_answers_from_the_passages() {
     );
     let _ = TestModel;
 }
+
+#[test]
+fn stale_views_update_by_themselves_when_the_note_is_quiet() {
+    let (_d, lib, a, path) = setup();
+    make(&a, &path, &ViewSpec::BuiltIn(ViewKind::KeyPoints));
+    let spec = a.save_custom_view("Formulas", "List the formulas").unwrap();
+    make(&a, &path, &spec);
+    let note = lib.open_note(&path).unwrap();
+    note.set_text(&format!("{NOTE}\nRibosomes build proteins.\n"));
+    note.save().unwrap();
+    assert!(a.views_of(&path).unwrap().iter().all(|v| v.out_of_date));
+    // Not quiet long enough: nothing yet.
+    assert_eq!(
+        a.update_stale_views(&path, 30_000, false, &Cancel::new())
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        a.update_stale_views(&path, 61_000, false, &Cancel::new())
+            .unwrap(),
+        2
+    );
+    assert!(a.views_of(&path).unwrap().iter().all(|v| !v.out_of_date));
+    let text = read(&lib, "Biology/Cells.views/Key points.md");
+    let version = a.note_version(&path).unwrap();
+    assert!(text.contains(&format!("from: {version}")), "{text}");
+    // Up to date now: nothing to do.
+    assert_eq!(
+        a.update_stale_views(&path, 61_000, false, &Cancel::new())
+            .unwrap(),
+        0
+    );
+    // The setting off: views stay as they are.
+    note.set_text(&format!("{NOTE}\nGolgi packs proteins.\n"));
+    note.save().unwrap();
+    a.set_views_settings(&ViewsSettings {
+        keep_up_to_date: false,
+        defaults: Vec::new(),
+    })
+    .unwrap();
+    assert_eq!(
+        a.update_stale_views(&path, 61_000, true, &Cancel::new())
+            .unwrap(),
+        0
+    );
+    assert!(a.views_of(&path).unwrap().iter().all(|v| v.out_of_date));
+}

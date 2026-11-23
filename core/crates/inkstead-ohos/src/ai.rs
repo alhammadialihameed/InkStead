@@ -1823,3 +1823,50 @@ impl InkLibrary {
             .map_err(|e| Error::from_reason(format!("library|{e}")))
     }
 }
+
+// AUD-23 step 4: "Keep views up to date", on a worker thread.
+
+pub struct AiStaleViewsTask {
+    ai: Arc<ai::Assistant>,
+    path: String,
+    quiet_ms: u64,
+    charging: bool,
+}
+
+impl Task for AiStaleViewsTask {
+    type Output = u32;
+    type JsValue = u32;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        ai_result(self.ai.update_stale_views(
+            &self.path,
+            self.quiet_ms,
+            self.charging,
+            &ai::Cancel::new(),
+        ))
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+impl AiAssistant {
+    /// Updates the note's out-of-date views when the core's rule allows;
+    /// resolves to how many were updated.
+    #[napi(ts_return_type = "Promise<number>")]
+    pub fn update_stale_views(
+        &self,
+        path: String,
+        quiet_ms: i64,
+        charging: bool,
+    ) -> AsyncTask<AiStaleViewsTask> {
+        AsyncTask::new(AiStaleViewsTask {
+            ai: Arc::clone(&self.inner),
+            path,
+            quiet_ms: quiet_ms.max(0) as u64,
+            charging,
+        })
+    }
+}

@@ -708,4 +708,63 @@ impl Assistant {
         out.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.name.cmp(&b.name)));
         Ok(out)
     }
+
+    /// "Keep views up to date" (AUD-23 step 4): updates the views of the
+    /// note at `path` that are out of date, when the setting is on, the
+    /// note has been quiet for `quiet_ms` (at least a minute) and, for a
+    /// note over 20,000 words, the device is `charging`. Blocking: the apps
+    /// call it in the background. Returns how many views were updated.
+    pub fn update_stale_views(
+        &self,
+        path: &str,
+        quiet_ms: u64,
+        charging: bool,
+        cancel: &super::Cancel,
+    ) -> Result<u32, AiError> {
+        let settings = self.views_settings();
+        if !settings.keep_up_to_date || !self.feature_on(AiSwitch::NoteViews) {
+            return Ok(0);
+        }
+        let stale: Vec<SavedView> = self
+            .views_of(path)?
+            .into_iter()
+            .filter(|v| v.out_of_date && !v.view.is_empty())
+            .collect();
+        if stale.is_empty() {
+            return Ok(0);
+        }
+        let (_, segs) = self.sources_of(path)?;
+        let words: usize = segs.iter().map(|s| super::chunk::word_count(&s.text)).sum();
+        if !should_update(true, words, quiet_ms, charging) {
+            return Ok(0);
+        }
+        let customs = self.custom_views();
+        let mut done = 0;
+        for v in stale {
+            if cancel.is_cancelled() {
+                break;
+            }
+            let spec = match ViewKind::parse(&v.view) {
+                Some(k) => ViewSpec::BuiltIn(k),
+                None => match customs.iter().find(|c| c.name() == v.name) {
+                    Some(c) => c.clone(),
+                    None => continue,
+                },
+            };
+            let plan = self.prepare_view(path, &spec)?;
+            let outcome = self.run(
+                &plan,
+                super::Decision::Send,
+                &mut |_| {},
+                &mut |_, _| {},
+                cancel,
+            )?;
+            if outcome.finish != super::Finish::Done {
+                break;
+            }
+            self.save_view(&plan, &outcome)?;
+            done += 1;
+        }
+        Ok(done)
+    }
 }

@@ -355,6 +355,10 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         assistant.viewsOf(path).map { SavedView(it.name, it.path, it.view, it.made, it.from, it.engine, it.outOfDate) }
     }
 
+    override fun updateStaleViews(path: String, quietMs: Long, charging: Boolean): Int = ai {
+        assistant.updateStaleViews(path, quietMs.coerceAtLeast(0).toULong(), charging, FfiCancel()).toInt()
+    }
+
     override val viewsSettings: ViewsSettings
         get() = assistant.viewsSettings().let { ViewsSettings(it.keepUpToDate, it.defaults) }
 

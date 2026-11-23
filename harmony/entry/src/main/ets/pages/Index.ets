@@ -17,6 +17,7 @@ import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
 import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRecordings } from '../core/CoreBridge';
+import { ViewsKeeper } from '../ai/ViewsKeeper';
 import { LibraryApi } from '../core/LibraryApi';
 import { ArrivedTaskBar } from '../tasks/ArrivedTask';
 import { SyncCenter } from '../core/SyncCenter';
@@ -170,6 +171,8 @@ struct Index {
   aboutToAppear(): void {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
+    // AUD-23: "Keep views up to date" follows the app's library.
+    ViewsKeeper.attach(appLibrary(getContext(this)));
     EncryptionCenter.start(getContext(this));
     this.appLocked = AppLockCenter.isLocked();
     this.scheduleReindex();

@@ -51,6 +51,9 @@ protocol AIViewsService: AnyObject {
     /// Writes the last answer of `plan`; returns the view's path.
     func saveView(_ plan: AIPlanBackend) throws -> String
     func viewsOf(_ path: String) throws -> [AISavedView]
+    /// Blocking: updates the note's out-of-date views when the core's rule
+    /// allows ("Keep views up to date"). Returns how many were updated.
+    func updateStaleViews(path: String, quietMs: UInt64, charging: Bool) throws -> UInt32
     var viewsSettings: AIViewsSettings { get }
     func setViewsSettings(_ settings: AIViewsSettings) throws
 }
