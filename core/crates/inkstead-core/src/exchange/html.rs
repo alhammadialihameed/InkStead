@@ -15,7 +15,7 @@ use std::collections::HashMap;
 /// A start tag: lowercase name and attributes (names lowercase, values
 /// with entities resolved).
 #[derive(Clone, Debug, Default)]
-pub(super) struct Tag {
+pub(crate) struct Tag {
     pub name: String,
     pub attrs: HashMap<String, String>,
 }
@@ -36,7 +36,7 @@ impl Tag {
 }
 
 /// What the source app supplies while a note is converted.
-pub(super) trait Resolve {
+pub(crate) trait Resolve {
     /// Markdown for a picture or an attached file (`<img>`, `<en-media>`),
     /// or `None` when it is not there.
     fn embed(&mut self, tag: &Tag) -> Option<String>;
@@ -47,7 +47,7 @@ pub(super) trait Resolve {
 
 /// What a conversion left out, for the report.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Skipped {
+pub(crate) struct Skipped {
     /// Encrypted passages (`<en-crypt>`).
     pub encrypted: u32,
     /// Pictures or files that were referred to but not found.
@@ -56,7 +56,7 @@ pub(super) struct Skipped {
     pub unsupported: Vec<String>,
 }
 
-pub(super) struct Converted {
+pub(crate) struct Converted {
     pub markdown: String,
     /// The text of `<title>`, if any.
     pub title: Option<String>,
@@ -74,7 +74,7 @@ fn todo_tag(tag: &Tag) -> Option<bool> {
 }
 
 /// Converts an HTML or ENML fragment or document to Markdown.
-pub(super) fn to_markdown(html: &str, resolve: &mut dyn Resolve) -> Converted {
+pub(crate) fn to_markdown(html: &str, resolve: &mut dyn Resolve) -> Converted {
     let mut c = Converter::new(resolve);
     for token in Tokens::new(html) {
         c.token(token);

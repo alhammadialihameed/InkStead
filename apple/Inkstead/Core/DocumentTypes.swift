@@ -158,6 +158,16 @@ struct EpubPosition: Hashable {
     var progression: Double
 }
 
+/// What "Save as note" made (DOC-16).
+struct WebNoteResult: Equatable {
+    var path: String
+    var title: String
+    /// Only what an anonymous visitor sees was saved (login or paywall).
+    var partial: Bool
+    var pictures: UInt32
+    var missingPictures: UInt32
+}
+
 // MARK: - Backends
 
 /// The library side of documents. The core library and the stub conform to it
@@ -166,6 +176,17 @@ protocol DocumentLibrary: AnyObject {
     func openDocument(_ path: String) throws -> DocumentBackend
     /// DOC-12 through the core: turns the page's HTML into `<title>.pdf` in `parent`.
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry
+    /// DOC-16 "Save as note": the core fetches the page once as an anonymous
+    /// visitor and writes its readable part as a Markdown note in `parent`.
+    /// Blocking. Fails with `no-readable-part` (offer "Save as PDF") or
+    /// `network:` (keep the link with `queueWebPage`).
+    func saveWebNote(url: String, into parent: String) throws -> WebNoteResult
+    /// "Refresh from the web": the note's new text, compared before replacing.
+    func refreshWebNote(_ path: String) throws -> String
+    /// No network: keeps the link to save later (device data).
+    func queueWebPage(url: String, into parent: String) throws
+    /// Back online: saves the waiting links.
+    func savePendingWebPages() throws -> [WebNoteResult]
     /// A library tile: an EPUB's cover image (PNG or JPEG), nil when there is none.
     func epubCover(_ path: String) -> Data?
     /// Records where a PDF the app made itself came from, in `File.pdf.md`
