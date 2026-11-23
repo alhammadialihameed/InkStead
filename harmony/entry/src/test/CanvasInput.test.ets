@@ -599,6 +599,10 @@ export default function canvasInputTest() {
       expect(opened).assertEqual(text?.id ?? '-');
       expect(input.fingerTap(320, 320)).assertTrue();
       expect(input.selection.objects.join(',')).assertEqual(image?.id ?? '-');
+      // A tap on empty paper ends the selection, with the pen in hand too (as with the lasso).
+      expect(input.fingerTap(600, 600)).assertTrue();
+      expect(input.selection.objects.length + input.selection.strokes.length).assertEqual(0);
+      // With nothing selected, a tap on paper is nothing.
       expect(input.fingerTap(600, 600)).assertFalse();
       expect(host.strokes.length).assertEqual(0);
     });
