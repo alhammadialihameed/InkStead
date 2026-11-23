@@ -75,6 +75,13 @@ extension NotebookEditorModel {
         try? board?.setVideoPlaying(playing ? id : nil, atMs: ms)
     }
 
+    /// Whether the ink at a page point was written while a video that is still on the page played: the
+    /// touch model treats a finger there as a tap (#401).
+    func canvasHasVideoTime(at point: CGPoint) -> Bool {
+        guard let board, let hit = board.videoTime(at: point, radius: 8) else { return false }
+        return canvas?.pageView.object(hit.media) != nil
+    }
+
     /// A tap on ink written while a video played: plays the video from there. False when the ink
     /// there has no video time.
     func videoTimeTap(at point: CGPoint) -> Bool {

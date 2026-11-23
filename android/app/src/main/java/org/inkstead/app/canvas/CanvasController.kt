@@ -710,6 +710,12 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         update { it.copy(playingVideo = null, playFromMs = null) }
     }
 
+    /** Whether the ink at a page point was written while a video played (PAG-27): a finger there is a tap. */
+    fun hasVideoTimeAt(x: Float, y: Float, r: Float): Boolean {
+        val (id, _) = page?.videoTimeAt(x, y, r) ?: return false
+        return editor.scene.objectOf(id) != null
+    }
+
     /** A tap on ink written while a video played: plays the video from there. False when the ink has no video time. */
     fun videoTimeTap(x: Float, y: Float, r: Float): Boolean {
         val (id, at) = page?.videoTimeAt(x, y, r) ?: return false

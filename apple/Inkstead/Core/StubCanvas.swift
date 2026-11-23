@@ -571,6 +571,10 @@ extension StubPageBackend: CanvasPageBackend {
                     added.append(copy)
                 }
             }
+            // Ink written while a video plays is tied to its time (PAG-27), as the core does.
+            if let clock = store.videoClock {
+                for s in added { store.videoTimes[s.id] = InkVideoTime(media: clock.media, atMs: clock.atMs) }
+            }
             let change = store.apply(.init(removed: [], added: added))
             return InkCommitResult(change: change, kind: kind, lengthPt: length)
         }
@@ -672,10 +676,16 @@ extension StubPageBackend: CanvasPageBackend {
         }
     }
 
-    /// The stub has no video clock: ink is never tied to a video here.
-    func setVideoPlaying(_ media: String?, atMs: UInt64) throws {}
+    func setVideoPlaying(_ media: String?, atMs: UInt64) throws {
+        locked { store.videoClock = media.map { ($0, atMs) } }
+    }
 
-    func videoTime(at point: CGPoint, radius: CGFloat) -> InkVideoTime? { nil }
+    func videoTime(at point: CGPoint, radius: CGFloat) -> InkVideoTime? {
+        guard let id = (try? hit(x: Float(point.x), y: Float(point.y), radius: Float(radius)))?.strokes.first else { return nil }
+        return locked {
+            store.videoTimes[id].flatMap { t in store.objects.contains { $0.id == t.media } ? t : nil }
+        }
+    }
 
     /// The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place.
     func ungroupSticky(_ id: String) throws -> InkPageChange {

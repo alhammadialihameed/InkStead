@@ -1092,6 +1092,11 @@ export class CanvasInput {
     if (s.objectsAt(x, y).length > 0) {
       return true;
     }
+    // Ink written while a video played: a finger tap on it plays the video from there (#401).
+    const t = s.videoTimeAt(x, y, this.tapReach);
+    if (t !== undefined && s.objects.some((o: CanvasObject) => o.id === t.media)) {
+      return true;
+    }
     const hit = s.hit(x, y, this.tapReach);
     return hit.strokes.some((id: string) => {
       const st = this.host.strokes.find((v: StrokeView) => v.id === id);
