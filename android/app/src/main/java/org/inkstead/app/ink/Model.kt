@@ -15,6 +15,9 @@ enum class PenTool {
 
     /** M4 (PEN-28, PEN-22): older cores draw these as ballpoint. */
     Calligraphy, SoftPaint, Brush, Tape,
+
+    /** M12 (PEN-34): the watercolor brush. */
+    Watercolor,
 }
 
 /** One pen sample in page coordinates. [tMs] counts from the first sample of the stroke. */

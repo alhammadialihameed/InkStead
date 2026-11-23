@@ -25,6 +25,9 @@ enum class EditorTool(val pen: PenTool?) {
     Brush(PenTool.Brush),
     Tape(PenTool.Tape),
 
+    /** M12: the watercolor brush (PEN-34). */
+    Watercolor(PenTool.Watercolor),
+
     /** Shape panel and connectors (PEN-19, PAG-21). */
     Shapes(null),
 

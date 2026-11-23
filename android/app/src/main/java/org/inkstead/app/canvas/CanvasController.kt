@@ -178,6 +178,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
             PenTool.Tape -> PenStyle(PenTool.Tape, p.tapeColor, p.tapeWidth, pattern = p.tapePattern)
             PenTool.Calligraphy -> PenStyle(s.tool, s.color, s.width, nibAngle = p.nibAngle, ratio = p.nibRatio, opacity = o)
             PenTool.SoftPaint -> PenStyle(s.tool, s.color, s.width, opacity = PenDefaults.opacity(s.tool) * o)
+            PenTool.Watercolor -> PenStyle(s.tool, s.color, s.width, opacity = o, wetness = p.watercolorWetness, texture = p.watercolorTexture)
             else -> PenStyle(s.tool, s.color, s.width, lineStyle = state.lineStyle, opacity = o)
         }
     }

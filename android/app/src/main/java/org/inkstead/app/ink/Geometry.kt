@@ -131,6 +131,8 @@ object Geometry {
             PenTool.Calligraphy -> 0.5f + 0.6f * pressure
             PenTool.SoftPaint -> 0.8f + 0.4f * pressure
             PenTool.Brush -> 0.2f + 1.6f * pressure
+            // Pressure makes the paint wetter, so wider (PEN-34 T3); the core adds wetness and tilt.
+            PenTool.Watercolor -> 0.75f + 0.5f * pressure
         }
         return maxOf(0.1f, style.width * factor / 2f)
     }

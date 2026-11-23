@@ -130,7 +130,7 @@ class DisplaySettings(
          */
         val TOOLBAR_CHOICES = ToolbarChoices(
             available = listOf(
-                "ballpoint", "fountain", "pencil", "highlighter", "calligraphy", "softpaint", "brush", "tape",
+                "ballpoint", "fountain", "pencil", "highlighter", "calligraphy", "softpaint", "brush", "watercolor", "tape",
                 "eraser", "lasso", "shapes", "text", "laser", "measure", "space",
             ),
             defaults = listOf("ballpoint", "fountain", "pencil", "highlighter", "eraser", "lasso"),

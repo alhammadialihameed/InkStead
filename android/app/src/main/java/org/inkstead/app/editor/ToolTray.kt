@@ -298,7 +298,7 @@ private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClic
 internal fun trayTools(tools: List<EditorTool>, current: EditorTool): List<EditorTool> =
     if (current in extraPens && current !in tools) tools.map { if (it == EditorTool.Fountain) current else it } else tools
 
-private val extraPens = setOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush)
+private val extraPens = setOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor)
 
 internal val EditorTool.label: Int
     get() = when (this) {
@@ -312,6 +312,7 @@ internal val EditorTool.label: Int
         EditorTool.SoftPaint -> R.string.cv_tool_softpaint
         EditorTool.Brush -> R.string.cv_tool_brush
         EditorTool.Tape -> R.string.cv_tool_tape
+        EditorTool.Watercolor -> R.string.cv_tool_watercolor
         EditorTool.Shapes -> R.string.cv_tool_shapes
         EditorTool.Text -> R.string.cv_tool_text
         EditorTool.Laser -> R.string.cv_tool_laser
@@ -329,6 +330,7 @@ internal val PenTool.label: Int
         PenTool.SoftPaint -> R.string.cv_tool_softpaint
         PenTool.Brush -> R.string.cv_tool_brush
         PenTool.Tape -> R.string.cv_tool_tape
+        PenTool.Watercolor -> R.string.cv_tool_watercolor
     }
 
 @Composable
@@ -467,7 +469,7 @@ internal fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color) {
             drawLine(color, Offset(12f, 5.5f), Offset(22f, 2.5f), strokeWidth = 1.6f)
             drawRect(color, Offset(10f, 44f), Size(14f, 3f))
         }
-        EditorTool.SoftPaint, EditorTool.Brush -> {
+        EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor -> {
             drawRect(hGradient(wood, 11f, 12f), Offset(11f, 34f), Size(12f, 67f))
             drawRect(hGradient(metal, 10f, 14f), Offset(10f, 22f), Size(14f, 13f))
             val tip = Path().apply {
@@ -476,7 +478,7 @@ internal fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color) {
                 cubicTo(20f, 6f, 24f, 14f, 23.5f, 22.5f)
                 close()
             }
-            drawPath(tip, if (tool == EditorTool.SoftPaint) color.copy(alpha = 0.7f) else color)
+            drawPath(tip, if (tool == EditorTool.Brush) color else color.copy(alpha = if (tool == EditorTool.SoftPaint) 0.7f else 0.45f))
             drawRect(color, Offset(11f, 46f), Size(12f, 3f))
         }
         EditorTool.Tape -> {

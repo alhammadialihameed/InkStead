@@ -392,6 +392,16 @@ object CanvasPainter {
                 canvas.drawPath(r.path, p.soft)
                 p.soft.maskFilter = null
             }
+            PenTool.Watercolor -> {
+                // The watercolor's layers (PEN-34); its plain body until the core's paint is cached.
+                val w = if (eraseLayer) null else WatercolorRenderer.paintOf(v)
+                if (w != null) {
+                    WatercolorRenderer.draw(canvas, r, w, scale, (if (faded) 0.25f else 1f) * opacity)
+                } else {
+                    p.fill.color = color
+                    canvas.drawPath(r.path, p.fill)
+                }
+            }
             PenTool.Pencil -> {
                 // The pencil's grain (pencil T3): the fill through the core's grain, cell by cell.
                 val shader = if (eraseLayer) null else org.inkstead.app.ink.PencilGrainShader.forStroke(v.id, v.bbox)

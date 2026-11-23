@@ -49,6 +49,8 @@ object PenDefaults {
     fun widthOptions(tool: PenTool): List<Float> = when (tool) {
         PenTool.Tape -> listOf(5f, 8f, 12f, 18f, 30f).map { mm(it) }
         PenTool.Calligraphy, PenTool.Brush, PenTool.SoftPaint -> penWidthsMm.map { mm(it * 3f) }
+        // A broad brush (PEN-34): 14 mm on the design.
+        PenTool.Watercolor -> listOf(4f, 8f, 11f, 14f, 20f).map { mm(it) }
         else -> penWidthsMm.map { mm(if (tool == PenTool.Highlighter) it * 4f else it) }
     }
 
@@ -68,6 +70,7 @@ object PenDefaults {
         PenTool.SoftPaint -> StrokeStyle(tool, "#3FA7E0FF", mm(4f))
         PenTool.Brush -> StrokeStyle(tool, "#1A1A1AFF", mm(1.5f))
         PenTool.Tape -> StrokeStyle(tool, "#F6E27AFF", mm(8f))
+        PenTool.Watercolor -> StrokeStyle(tool, "#1F5FBFFF", mm(14f))
     }
 
     /** The six default presets of PEN-09. The core keeps its own copy; the stub uses these. */
@@ -90,6 +93,8 @@ object PenDefaults {
         PenTool.Highlighter -> 0.35f
         PenTool.Pencil -> 0.9f
         PenTool.SoftPaint -> 0.7f
+        // The body of a watercolor stroke, as the core reports it; the full paint is drawn from WatercolorPaint.
+        PenTool.Watercolor -> 0.36f
         else -> 1f
     }
 

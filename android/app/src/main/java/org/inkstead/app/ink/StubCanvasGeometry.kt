@@ -286,6 +286,21 @@ object StubCanvasGeometry : CanvasGeometry {
         return emptyList()
     }
 
+    override fun watercolorTile(): ByteArray = Watercolor.tile()
+
+    override fun watercolorTileCellPt(): Float = Watercolor.TILE_CELL_PT
+
+    override fun watercolorWetnessSteps(): List<Float> = Watercolor.WETNESS_STEPS
+
+    override fun watercolorImageDiff(a: ByteArray, b: ByteArray, tolerance: Int): Float {
+        if (a.size != b.size || a.isEmpty()) return 1f
+        var differ = 0
+        for (p in 0 until a.size / 4) {
+            if ((0 until 4).any { c -> abs((a[4 * p + c].toInt() and 0xff) - (b[4 * p + c].toInt() and 0xff)) > tolerance }) differ++
+        }
+        return differ.toFloat() / (a.size / 4)
+    }
+
     override fun shapeHandleAt(params: String, x: Float, y: Float, radius: Float): String? =
         shapeHandles(params).map { it to hypot(it.x - x, it.y - y) }.filter { it.second <= radius }.minByOrNull { it.second }?.first?.id
 
