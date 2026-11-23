@@ -1433,6 +1433,7 @@ mod tests {
             base_url: "http://192.168.1.5:8080/v1".into(),
             model: "qwen".into(),
             adapter: String::new(),
+            pictures: true,
         };
         ai.set_engine_config(None, Some(cfg.clone())).unwrap();
         assert_eq!(ai.engine_config(Some(AiFeature::Ask)), cfg);
