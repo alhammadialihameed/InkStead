@@ -220,7 +220,7 @@ data class LocalStatus(
 )
 
 /** The AI features of one library on this device. Blocking calls: never on the main thread. */
-interface AiService {
+interface AiService : AiSwitchService {
     val settings: AiValues
     fun setSettings(values: AiValues)
     /** A feature's engine, or the shared one for null. */
@@ -266,9 +266,16 @@ interface AiService {
     /** Blocking: the question index and, with an embedding model, its vectors. */
     fun updateIndex()
 
-    /** Whether any feature has an engine ("Off" hides them all). */
+    /**
+     * Whether summaries or questions show (AUD-22): AI features on, the feature's switch on, and
+     * an engine chosen ("Off" hides them all).
+     */
     val isOn: Boolean
-        get() = engineConfig(AiFeature.Summarize).engine != EngineKind.Off || engineConfig(AiFeature.Ask).engine != EngineKind.Off
+        get() {
+            val state = aiState
+            return (state.shows(AiSwitch.Summaries) && engineConfig(AiFeature.Summarize).engine != EngineKind.Off) ||
+                (state.shows(AiSwitch.Ask) && engineConfig(AiFeature.Ask).engine != EngineKind.Off)
+        }
 }
 
 /** The AI side of the core, for the handles NativeCore made. */

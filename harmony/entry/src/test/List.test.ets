@@ -21,6 +21,7 @@ import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
 import handwritingQueueTest from './HandwritingQueue.test';
 import aiTest from './Ai.test';
+import aiSwitchesTest from './AiSwitches.test';
 import notebookImportTest from './NotebookImport.test';
 import importFlowTest from './ImportFlow.test';
 import importOptionsTest from './ImportOptions.test';
@@ -90,6 +91,7 @@ export default function testsuite() {
   searchMathTest();
   handwritingQueueTest();
   aiTest();
+  aiSwitchesTest();
   notebookImportTest();
   importFlowTest();
   importOptionsTest();

@@ -647,6 +647,19 @@ final class MarkdownUITextView: UITextView {
     var overlayHost: BlockOverlayHost?
     var inlineMathHost: InlineMathHost?
     var propertiesHost: PropertiesOverlayHost?
+    private var aiObserver: NSObjectProtocol?
+
+    /// Writing Tools only while AI features and their switch are on (AUD-22).
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        applyAIWritingTools()
+        if aiObserver == nil {
+            aiObserver = NotificationCenter.default.addObserver(forName: .aiStateChanged, object: nil, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated { self?.applyAIWritingTools() }
+            }
+        }
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

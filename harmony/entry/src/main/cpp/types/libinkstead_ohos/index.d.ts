@@ -2906,7 +2906,41 @@ export interface AiChat {
   save(title: string, notFound: string): string;
 }
 
+/**
+ * AUD-22: a feature behind the AI switch, in the order Settings lists them. Recognition
+ * (handwriting, OCR, transcription, maths) is not behind it.
+ */
+export type AiSwitch = 'summaries' | 'ask' | 'noteViews' | 'askSelection' | 'askRecording' | 'listen' |
+  'generateCards' | 'writingTools';
+
+export interface AiSwitchValue {
+  switch: AiSwitch;
+  on: boolean;
+}
+
+/** What to show or hide. Off means gone. */
+export interface AiState {
+  enabled: boolean;
+  /** A managed setting turned AI off: hide the switch too. */
+  managedOff: boolean;
+  features: AiSwitchValue[];
+  waitingForModel: boolean;
+  showCard: boolean;
+}
+
 export interface AiAssistant {
+  /** AUD-22: the AI features switch, off by default, and one switch per feature (synced). */
+  aiState(): AiState;
+  /** Off stops what this device is generating. */
+  setAiEnabled(on: boolean): void;
+  featureOn(feature: AiSwitch): boolean;
+  setFeatureSwitch(feature: AiSwitch, on: boolean): void;
+  setManagedOff(off: boolean): void;
+  closeAiCard(): void;
+  /** 'off' until AI features are on, then 'local' when a model fits. */
+  defaultEngine(ramBytes: number): AiEngineKind;
+  downloadedModelsBytes(): number;
+  removeDownloadedModels(): number;
   settings(): AiSettings;
   setSettings(settings: AiSettings): void;
   engineConfig(feature: AiFeature | null): AiEngineConfig;

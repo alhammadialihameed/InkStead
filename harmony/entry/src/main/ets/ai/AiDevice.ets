@@ -5,6 +5,7 @@ import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AiAssistant, AiEngineConfig, AiFeature, AiLocalStatus, InkLibrary } from 'libinkstead_ohos.so';
 import { SafeMode } from '../crash/CrashModel';
+import { aiShows } from './AiSwitches';
 
 // The AI side of the core for this device (AUD-15, AUD-20): the assistant of the open library and
 // the API keys in the Asset Store. Keys never sync and are never written by the core; each call
@@ -48,13 +49,18 @@ export function aiOf(lib: InkLibrary | undefined): AiAssistant | undefined {
   return cachedAssistant;
 }
 
-/** Whether any feature has an engine ("Off" hides every AI entry point). */
+/**
+ * Whether summaries or questions show (AUD-22): AI features on, the feature's switch on, and an
+ * engine chosen ("Off" hides every AI entry point).
+ */
 export function aiIsOn(ai: AiAssistant | undefined): boolean {
   if (ai === undefined) {
     return false;
   }
   try {
-    return ai.engineConfig('summarize').engine !== 'off' || ai.engineConfig('ask').engine !== 'off';
+    const state = ai.aiState();
+    return (aiShows(state, 'summaries') && ai.engineConfig('summarize').engine !== 'off') ||
+      (aiShows(state, 'ask') && ai.engineConfig('ask').engine !== 'off');
   } catch (e) {
     return false;
   }
