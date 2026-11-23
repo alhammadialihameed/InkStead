@@ -754,7 +754,7 @@ extension StubPageBackend: CanvasPageBackend {
         return try updateObject(id, patch: InkObject.patch(["checked": !checked]))
     }
 
-    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws {
+    func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws -> InkPageChange {
         try locked {
             guard let index = store.objects.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
             let object = store.objects[index]
@@ -781,7 +781,7 @@ extension StubPageBackend: CanvasPageBackend {
                 patch = ["cells": cells]
             }
             let after = object.patched(patch)
-            _ = store.apply(.init(removed: [], added: [], removedObjects: [object], addedObjects: [after]))
+            return store.apply(.init(removed: [], added: [], removedObjects: [object], addedObjects: [after]))
         }
     }
 
