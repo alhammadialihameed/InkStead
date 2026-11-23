@@ -1678,6 +1678,13 @@ class InkSurfaceView(
             if (shapeTried) return
             shapeTried = true
             val style = canvasController?.penStyle(c.state.penStyle) ?: return
+            // Circle to lasso (PEN-35): a loop around something selects it, with hold to shape's haptic;
+            // the loop's ink goes and nothing is committed.
+            if (g.inkCircle(input.points, style)) {
+                performHapticFeedback(ShapeSnapHaptic.constant(Build.VERSION.SDK_INT))
+                abandonPen()
+                return
+            }
             val shape = g.inkHold(input.points, style) ?: return
             // The system's confirm haptic when the shape snaps (PEN-06 haptics).
             performHapticFeedback(ShapeSnapHaptic.constant(Build.VERSION.SDK_INT))

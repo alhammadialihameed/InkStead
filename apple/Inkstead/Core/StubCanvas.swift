@@ -971,6 +971,32 @@ extension StubPageBackend: CanvasPageBackend {
         try select(polygon: rect.polygon, mostly: mostly, kinds: kinds)
     }
 
+    /// The core's rule, kept small: a loop that closes within 8 mm, is 8 mm across and turns at
+    /// least 270°, drawn with a tool that may select.
+    func circleToLasso(tool: InkTool, fillMode: Bool, points: [Float], mostly: Bool, kinds: InkSelectKinds) -> InkSelection? {
+        guard tool != .tape, !(tool == .highlighter && fillMode) else { return nil }
+        let pts = InkGeometry.points(points)
+        guard pts.count >= 8, let first = pts.first, let last = pts.last else { return nil }
+        let reach = CGFloat(Units.mm(8))
+        let box = InkGeometry.union(pts.map { CGRect(origin: $0, size: .zero) })
+        guard hypot(last.x - first.x, last.y - first.y) <= reach, max(box.width, box.height) >= reach else { return nil }
+        var turn: CGFloat = 0
+        var previous: CGFloat?
+        for (a, b) in zip(pts, pts.dropFirst()) where hypot(b.x - a.x, b.y - a.y) > 0.5 {
+            let angle = atan2(b.y - a.y, b.x - a.x)
+            if let previous {
+                var d = angle - previous
+                while d > .pi { d -= 2 * .pi }
+                while d < -.pi { d += 2 * .pi }
+                turn += d
+            }
+            previous = angle
+        }
+        guard abs(turn) >= 1.5 * .pi else { return nil }
+        let picked = (try? select(polygon: points, mostly: mostly, kinds: kinds)) ?? .empty
+        return picked.isEmpty ? nil : picked
+    }
+
     func hit(x: Float, y: Float, radius: Float) throws -> InkSelection {
         locked {
             let point = CGPoint(x: CGFloat(x), y: CGFloat(y))

@@ -43,6 +43,8 @@ export class ToolSettings {
   lassoRect: boolean = false;
   lassoKinds: SelectKinds = allKinds();
   scaleWidth: boolean = true;
+  /** Circle to select (PEN-35): a held closed loop selects what it holds. On by default, this device. */
+  circleToSelect: boolean = true;
 
   // Alignment (PEN-24)
   smartAlign: boolean = true;

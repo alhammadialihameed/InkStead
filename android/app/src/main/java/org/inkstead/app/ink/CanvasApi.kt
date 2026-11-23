@@ -66,6 +66,14 @@ interface CanvasGeometry {
 
     /** The share of pixels (0 to 1) that differ by more than [tolerance] between two RGBA images. */
     fun watercolorImageDiff(a: ByteArray, b: ByteArray, tolerance: Int): Float
+
+    // Circle to lasso (PEN-35)
+
+    /** Whether circle to lasso works with [tool] (not tape; not the highlighter while it fills within lines). */
+    fun circleToLassoAllowed(tool: PenTool, fillMode: Boolean): Boolean
+
+    /** How far (pt) a loop may end from where it started and still close. */
+    fun circleToLassoClosePt(): Float
 }
 
 /**
@@ -108,6 +116,13 @@ interface CanvasPage {
      * pixels, [scale] pixels per pt, the top left corner at page point ([x], [y]). Null without one.
      */
     fun watercolorReference(id: String, x: Float, y: Float, width: Int, height: Int, scale: Float, darkPage: Boolean): ByteArray?
+
+    /**
+     * At the hold of a stroke (PEN-35): what the stroke's loop ([points], `x0, y0, ...` page pt)
+     * holds, by the lasso's rule ([mostly], [kinds]), when it is a closed loop drawn with a tool
+     * that allows it. Null: hold to shape goes on as before. Nothing is committed.
+     */
+    fun circleToLasso(tool: PenTool, fillMode: Boolean, points: FloatArray, mostly: Boolean, kinds: SelectKinds): CanvasSelection?
     fun measure(ids: List<String>, scale: Float): Measurement?
 
     // Objects

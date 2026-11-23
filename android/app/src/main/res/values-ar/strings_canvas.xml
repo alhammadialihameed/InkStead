@@ -379,4 +379,7 @@
     <string name="cv_watercolor_medium">متوسط</string>
     <string name="cv_watercolor_wet">رطب</string>
     <string name="cv_watercolor_texture">ملمس الورق</string>
+    <!-- Circle to lasso (PEN-35) -->
+    <string name="cv_circle_tip">أبقِ القلم ثابتًا لتحديد ما بداخله</string>
+    <string name="cv_circle_tip_phone">أبقِ القلم ثابتًا للتحديد</string>
 </resources>

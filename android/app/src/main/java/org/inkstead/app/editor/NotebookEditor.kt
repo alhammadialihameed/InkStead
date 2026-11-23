@@ -403,6 +403,8 @@ fun NotebookEditorScreen(
         val st = cv?.state ?: return@LaunchedEffect
         val n = st.notice ?: return@LaunchedEffect
         show(noticeText(context, n, st.noticeCount))
+        // The circle to lasso tip counts per device (PEN-35 T15).
+        if (n == org.inkstead.app.canvas.CanvasNotice.CircleSelectTip) org.inkstead.app.canvas.CanvasPrefsStore(context).save(st.prefs)
         cv.canvas.noticeShown()
     }
 

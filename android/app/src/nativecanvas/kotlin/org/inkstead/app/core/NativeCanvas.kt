@@ -35,6 +35,7 @@ import org.inkstead.app.ink.OutlineItem
 import org.inkstead.app.ink.PageChange
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenStyle
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PlannerSpec
 import org.inkstead.app.ink.RulerPose
 import org.inkstead.app.ink.SelectKinds
@@ -55,6 +56,8 @@ import org.inkstead.core.InkLibrary
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.adjustShape as ffiAdjustShape
+import org.inkstead.core.circleToLassoAllowed as ffiCircleToLassoAllowed
+import org.inkstead.core.circleToLassoClosePt as ffiCircleToLassoClosePt
 import org.inkstead.core.dragShapeHandle as ffiDragShapeHandle
 import org.inkstead.core.pointShape as ffiPointShape
 import org.inkstead.core.pointShapeTap as ffiPointShapeTap
@@ -145,6 +148,10 @@ object NativeCanvas : CanvasSupport {
 
         override fun watercolorImageDiff(a: ByteArray, b: ByteArray, tolerance: Int): Float =
             ffiWatercolorImageDiff(a, b, tolerance.coerceIn(0, 255).toUByte())
+
+        override fun circleToLassoAllowed(tool: PenTool, fillMode: Boolean): Boolean = ffiCircleToLassoAllowed(tool.toFfi(), fillMode)
+
+        override fun circleToLassoClosePt(): Float = ffiCircleToLassoClosePt()
     }
 
     override fun page(handle: InkPageHandle): CanvasPage? = (handle as? NativePage)?.let { NativeCanvasPage(it.page) }
@@ -192,6 +199,9 @@ private class NativeCanvasPage(private val page: InkPage) : CanvasPage {
         page.watercolorPaint(id, darkPage, eInk)?.let {
             WatercolorPaint(it.color, it.bodyAlpha, it.edgeAlpha, it.edgeWidthPt, it.bleedPt, it.bleedAlpha, it.textureStrength, it.stamps.toFloatArray())
         }
+
+    override fun circleToLasso(tool: PenTool, fillMode: Boolean, points: FloatArray, mostly: Boolean, kinds: SelectKinds): CanvasSelection? =
+        page.circleToLasso(tool.toFfi(), fillMode, points.toList(), mostly, kinds.toFfi())?.toApp()
 
     override fun watercolorReference(id: String, x: Float, y: Float, width: Int, height: Int, scale: Float, darkPage: Boolean): ByteArray? =
         page.watercolorReference(id, x, y, width.toUInt(), height.toUInt(), scale, darkPage)

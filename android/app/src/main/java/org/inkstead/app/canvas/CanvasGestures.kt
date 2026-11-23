@@ -414,6 +414,15 @@ class CanvasGestures(private val canvas: CanvasController) {
         return shapeOverlay(fit, style)
     }
 
+    /**
+     * The stroke has rested for hold to shape: a closed loop around ink or objects selects them
+     * instead (circle to lasso, PEN-35). True when it did; the view then drops the wet stroke.
+     */
+    fun inkCircle(pts: List<InkPoint>, style: PenStyle): Boolean {
+        if (held != null || ruled || !canvas.isAvailable) return false
+        return canvas.circleToLasso(pts, style)
+    }
+
     /** Pen-up of a stroke: true when the gesture used it (a shape or a ticked checkbox). */
     fun inkUp(pts: List<InkPoint>, style: PenStyle): Boolean {
         val fit = held

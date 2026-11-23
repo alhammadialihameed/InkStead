@@ -87,6 +87,14 @@
     {
       "name": "watercolor_wet",
       "value": "رطب"
+    },
+    {
+      "name": "circle_tip",
+      "value": "أبقِ القلم ثابتًا لتحديد ما بداخله"
+    },
+    {
+      "name": "circle_tip_phone",
+      "value": "أبقِ القلم ثابتًا للتحديد"
     }
   ]
 }

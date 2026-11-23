@@ -87,6 +87,14 @@
     {
       "name": "watercolor_wet",
       "value": "Wet"
+    },
+    {
+      "name": "circle_tip",
+      "value": "Hold still to select what's inside"
+    },
+    {
+      "name": "circle_tip_phone",
+      "value": "Hold still to select"
     }
   ]
 }

@@ -19,6 +19,7 @@ import {
   CanvasObject,
   CanvasPage,
   canvasPageOf,
+  CanvasTool,
   changeM4,
   CommitOptions,
   CommitResult,
@@ -171,6 +172,21 @@ export class CanvasSession {
     return this.call('watercolor', () => {
       const p = page.watercolorPaint(id, darkPage, eInk);
       return p === null ? undefined : p;
+    }, undefined);
+  }
+
+  /**
+   * Circle to lasso (PEN-35): what the held loop `points` (page pt, flat) selects by the lasso's rule;
+   * undefined when it is no loop, holds nothing or the tool doesn't allow it.
+   */
+  circleToLasso(tool: CanvasTool, fillMode: boolean, points: number[], kinds: SelectKinds): Selection | undefined {
+    const page = this.page;
+    if (page === undefined || typeof page.circleToLasso !== 'function') {
+      return undefined;
+    }
+    return this.call('circle to lasso', () => {
+      const sel = page.circleToLasso(tool, fillMode, points, true, kinds);
+      return sel === null || sel.strokes.length + sel.objects.length === 0 ? undefined : sel;
     }, undefined);
   }
 

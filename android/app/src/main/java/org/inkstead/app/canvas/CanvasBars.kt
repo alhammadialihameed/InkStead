@@ -592,4 +592,8 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.LockedLeftOut -> context.getString(R.string.cv_locked_skipped, count)
     CanvasNotice.VideoTooBig -> context.getString(R.string.m12_video_too_big)
     CanvasNotice.PointsThinned -> context.getString(R.string.cv_notice_points_thinned)
+    // Phones have the short tip (PEN-35 T15).
+    CanvasNotice.CircleSelectTip -> context.getString(
+        if (context.resources.configuration.smallestScreenWidthDp < 600) R.string.cv_circle_tip_phone else R.string.cv_circle_tip,
+    )
 }

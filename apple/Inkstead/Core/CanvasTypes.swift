@@ -693,6 +693,10 @@ protocol CanvasPageBackend: AnyObject {
     func select(polygon: [Float], mostly: Bool, kinds: InkSelectKinds) throws -> InkSelection
     func selectRect(_ rect: CGRect, mostly: Bool, kinds: InkSelectKinds) throws -> InkSelection
     func hit(x: Float, y: Float, radius: Float) throws -> InkSelection
+    /// Circle to lasso (PEN-35): at the hold of a stroke, what its loop holds by the lasso's rule
+    /// (`points` x0, y0, ... in page points); nil when it is no closed loop around something, or
+    /// `tool` never selects (tape, the highlighter while it fills).
+    func circleToLasso(tool: InkTool, fillMode: Bool, points: [Float], mostly: Bool, kinds: InkSelectKinds) -> InkSelection?
     func mirrorGroup(_ id: String) throws -> InkSelection
 
     func transformItems(_ selection: InkSelection, by transform: CGAffineTransform) throws -> InkPageChange

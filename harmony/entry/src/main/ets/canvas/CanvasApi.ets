@@ -102,6 +102,9 @@ export interface CanvasPage {
   reshape(id: string, fit: ShapeFit): PageChangeM4;
   /** PEN-34: how to draw watercolor stroke `id`; null for any other stroke. */
   watercolorPaint(id: string, darkPage: boolean, eInk: boolean): WatercolorPaint | null;
+  /** PEN-35: what a held closed loop selects by the lasso's rule; null: hold to shape goes on. */
+  circleToLasso(tool: PenToolM4, fillMode: boolean, points: number[], mostly: boolean,
+    kinds: SelectKinds): Selection | null;
   measure(ids: string[], scale: number): Measurement | null;
   objects(): CanvasObject[];
   objectsIn(rect: Rect): CanvasObject[];

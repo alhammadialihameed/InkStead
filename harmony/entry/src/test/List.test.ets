@@ -11,6 +11,7 @@ import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
 import moreShapesTest from './MoreShapes.test';
 import watercolorTest from './Watercolor.test';
+import circleLassoTest from './CircleLasso.test';
 import inkBlockTest from './InkBlock.test';
 import plannerTest from './Planner.test';
 import darkPagesTest from './DarkPages.test';
@@ -93,6 +94,7 @@ export default function testsuite() {
   canvasInputTest();
   moreShapesTest();
   watercolorTest();
+  circleLassoTest();
   inkBlockTest();
   plannerTest();
   audioTest();
