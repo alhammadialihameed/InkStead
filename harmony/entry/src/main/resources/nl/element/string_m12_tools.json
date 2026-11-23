@@ -15,6 +15,22 @@
     {
       "name": "m12_pages_turned",
       "value": "%d pagina's gedraaid"
+    },
+    {
+      "name": "m12_insert_sticky",
+      "value": "Plakbriefje"
+    },
+    {
+      "name": "m12_sticky_open_a11y",
+      "value": "Plakbriefje: %s, open"
+    },
+    {
+      "name": "m12_sticky_folded_a11y",
+      "value": "Plakbriefje: %s, dichtgevouwen"
+    },
+    {
+      "name": "m12_sticky_empty",
+      "value": "Leeg"
     }
   ]
 }

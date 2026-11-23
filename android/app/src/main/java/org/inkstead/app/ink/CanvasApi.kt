@@ -67,6 +67,9 @@ interface CanvasPage {
 
     /** Ticks or clears a checkbox object (LRN-01 step 10). */
     fun toggleCheckbox(id: String): PageChange
+
+    /** Ungroup on a sticky note (PAG-26): its text and pictures become loose objects, its ink loose ink. One undo step. */
+    fun ungroupSticky(id: String): PageChange
     fun tableMarkdown(id: String): String
     fun tableTsv(id: String): String
     fun anchors(id: String): List<Anchor>

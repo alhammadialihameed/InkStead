@@ -4203,3 +4203,10 @@ export interface InkNotebook {
   /** Turns pages quarters quarter turns, clockwise when positive; returns them. Turning back undoes it. */
   rotatePages(pageIds: string[], quarters: number): PageSummary[];
 }
+
+// M12: sticky notes (PAG-26). Notes reach the app as objects of kind 'unknown' with type 'sticky'.
+
+export interface InkPage {
+  /** Ungroup on a sticky note: its text and pictures become loose objects, its ink loose ink. One undo step. */
+  ungroupSticky(id: string): PageChange;
+}

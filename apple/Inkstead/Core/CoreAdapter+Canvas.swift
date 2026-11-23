@@ -487,6 +487,10 @@ extension CorePageBackend: CanvasPageBackend {
         try InkPageChange(page.toggleCheckbox(id: id))
     }
 
+    func ungroupSticky(_ id: String) throws -> InkPageChange {
+        try InkPageChange(page.ungroupSticky(id: id))
+    }
+
     func tableEdit(_ id: String, op: String, index: Int, to: Int) throws -> InkPageChange {
         try InkPageChange(page.tableEdit(id: id, op: op, index: u32(index), to: u32(to)))
     }

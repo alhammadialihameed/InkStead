@@ -15,6 +15,22 @@
     {
       "name": "m12_pages_turned",
       "value": "%d pages turned"
+    },
+    {
+      "name": "m12_insert_sticky",
+      "value": "Sticky note"
+    },
+    {
+      "name": "m12_sticky_open_a11y",
+      "value": "Sticky note: %s, open"
+    },
+    {
+      "name": "m12_sticky_folded_a11y",
+      "value": "Sticky note: %s, folded"
+    },
+    {
+      "name": "m12_sticky_empty",
+      "value": "Empty"
     }
   ]
 }

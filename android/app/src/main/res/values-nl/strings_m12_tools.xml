@@ -5,4 +5,8 @@
     <string name="m12_rotate_right">Rechtsom draaien</string>
     <string name="m12_page_turned">Pagina %1$d gedraaid</string>
     <string name="m12_pages_turned">%1$d pagina\'s gedraaid</string>
+    <string name="m12_insert_sticky">Plakbriefje</string>
+    <string name="m12_sticky_open_a11y">Plakbriefje: %1$s, open</string>
+    <string name="m12_sticky_folded_a11y">Plakbriefje: %1$s, dichtgevouwen</string>
+    <string name="m12_sticky_empty">Leeg</string>
 </resources>

@@ -173,6 +173,8 @@ fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Bool
     val st = canvas.state
     st.events.lastOrNull { it.rect.contains(x, y) }?.let { screen.event = it; screen.dialog = CanvasDialog.Event; return true }
     canvas.hotspotAt(x, y)?.let { return canvas.editor.goToPageId(it) }
+    // A folded sticky note opens; the one a tap opened folds back on a tap elsewhere (PAG-26).
+    if (!st.readMode && canvas.stickyTap(x, y)) return true
     val scene = canvas.editor.scene
     scene.objects().lastOrNull { it.kind == ObjectKind.Checkbox && it.bounds.inset(-4f).contains(x, y) }?.let {
         canvas.toggleCheckbox(it.id)
@@ -199,6 +201,7 @@ fun canvasTapTarget(screen: CanvasScreenState, x: Float, y: Float): Boolean {
     val scene = canvas.editor.scene
     if (scene.objects().any { it.kind == ObjectKind.Checkbox && it.bounds.inset(-4f).contains(x, y) }) return true
     if (canvas.linkAt(x, y) != null || scene.tapeAt(x, y) != null) return true
+    if (canvas.stickyAt(x, y)?.second?.folded == true) return true
     return tappableObject(screen, x, y) != null
 }
 
@@ -208,13 +211,22 @@ private fun tappableObject(screen: CanvasScreenState, x: Float, y: Float): org.i
     val scene = screen.canvas.editor.scene
     val o = scene.objectAt(x, y, org.inkstead.app.canvas.CanvasGestures.TOUCH_PX / screen.transform.scale) ?: return null
     if (o.locked || o.id in scene.untouchable()) return null
-    return o.takeIf { it.kind == ObjectKind.Text || it.kind == ObjectKind.Table || it.kind == ObjectKind.Image || it.kind == ObjectKind.Sticker }
+    return o.takeIf {
+        it.kind == ObjectKind.Text || it.kind == ObjectKind.Table || it.kind == ObjectKind.Image || it.kind == ObjectKind.Sticker ||
+            org.inkstead.app.ink.StickyNote.of(it)?.folded == false
+    }
 }
 
 /** Acts on the text box, table or (with a finger) image under a tap; null when there is none. */
 private fun tapObject(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean? {
     val canvas = screen.canvas
     val o = tappableObject(screen, x, y) ?: return null
+    val note = org.inkstead.app.ink.StickyNote.of(o)
+    if (note != null) {
+        // An open sticky note types like a text box (PAG-26, #193), with the pen too.
+        canvas.startEditing(o.id, null)
+        return true
+    }
     if (pen && o.kind != ObjectKind.Text && o.kind != ObjectKind.Table) return null
     return when (o.kind) {
         ObjectKind.Text -> {
@@ -382,6 +394,8 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
         item(R.string.cv_insert_text) { screen.viewCentre().let { (x, y) -> canvas.addTextBox(x - 120f, y) } }
+        // PAG-26 (`Insert: sticky note and video`): next to Text box.
+        item(R.string.m12_insert_sticky) { screen.viewCentre().let { (x, y) -> canvas.addStickyNote(x, y) } }
         item(R.string.cv_insert_table) { screen.dialog = CanvasDialog.Table }
         item(R.string.cv_insert_photos) { pickers.photos() }
         item(R.string.cv_insert_camera) { pickers.camera() }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect } from 'libinkstead_ohos.so';
+import { StickyNote, stickyShownRect } from './StickyNote';
 import {
   CanvasNotebook,
   canvasNotebookOf,
@@ -182,6 +183,11 @@ export class CanvasSession {
     }
   }
 
+  /** Ungroup on a sticky note (PAG-26). */
+  ungroupSticky(id: string): PageChangeM4 {
+    return this.edit('ungroup', (p: CanvasPage) => p.ungroupSticky(id));
+  }
+
   /** Ticks or unticks a checkbox (PAG-17). */
   toggleCheckbox(id: string): PageChangeM4 {
     return this.edit('tick', (p: CanvasPage) => p.toggleCheckbox(id));
@@ -263,6 +269,15 @@ export class CanvasSession {
     for (let i = this.objects.length - 1; i >= 0; i--) {
       const o = this.objects[i];
       const h = o.h < 0 ? 24 : o.h;
+      const note = StickyNote.of(o);
+      if (note !== undefined) {
+        // A note shows its open box, or the small square when folded (PAG-26).
+        const r = stickyShownRect(o, note);
+        if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) {
+          out.push(o);
+        }
+        continue;
+      }
       if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + h) {
         out.push(o);
       }

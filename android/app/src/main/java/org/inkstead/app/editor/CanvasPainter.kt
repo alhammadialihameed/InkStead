@@ -473,7 +473,8 @@ object CanvasPainter {
             ObjectKind.Frame -> drawFrame(canvas, o, m, scale)
             ObjectKind.Connector -> drawConnector(canvas, o, m)
             // Formulas and graphs (M5) come from the canvas API as unknown kinds.
-            ObjectKind.Unknown -> if (!MathPainter.draw(canvas, o, m, scale)) drawUnknown(canvas, o, scale)
+            // Sticky notes (M12, PAG-26) too.
+            ObjectKind.Unknown -> if (!MathPainter.draw(canvas, o, m, scale) && !StickyPainter.draw(canvas, o, scale, null)) drawUnknown(canvas, o, scale)
         }
         if (o.locked) drawLockBadge(canvas, o, scale, density)
         if (rotated) canvas.restore()

@@ -313,6 +313,26 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         page.apply(StubPage.Step(emptyList(), emptyList(), removedObjects = listOf(old) + moved.first, addedObjects = listOf(new) + moved.second))
     }
 
+    /** The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place. */
+    override fun ungroupSticky(id: String): PageChange = synchronized(page) {
+        val note = page.objects[id] ?: throw NoSuchElementException("No object $id")
+        val m = Json.obj(note.json)
+        require(m["type"] == "sticky") { "Not a sticky note" }
+        val text = (m["md"] as? String).orEmpty()
+        val added = if (text.isEmpty()) emptyList() else listOf(
+            withPath(
+                StubCanvasObjects.fromMap(
+                    linkedMapOf(
+                        "id" to StubCore.newId("o"), "type" to "text", "layer" to note.layer, "z" to page.nextZ(),
+                        "x" to note.x + StickyNote.PADDING, "y" to note.y + StickyNote.PADDING, "w" to note.w - 2 * StickyNote.PADDING,
+                        "h" to null, "rot" to note.rot, "md" to text,
+                    ),
+                ),
+            ),
+        )
+        page.apply(StubPage.Step(emptyList(), emptyList(), removedObjects = listOf(note), addedObjects = added))
+    }
+
     override fun toggleCheckbox(id: String): PageChange = synchronized(page) {
         val old = page.objects[id] ?: throw NoSuchElementException("No object $id")
         val checked = Json.obj(old.json)["checked"] as? Boolean ?: false

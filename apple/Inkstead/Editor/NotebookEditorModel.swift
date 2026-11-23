@@ -182,6 +182,8 @@ final class NotebookEditorModel {
     // Presentation the pencil can trigger.
     var showsPenBox = false
     var toast: EditorToast?
+    /// The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26).
+    var stickyOpenedByTap: String?
     /// Deleted pages, kept 30 days (PAG-08); the newest first.
     private(set) var deletedPages: [InkDeletedPage] = []
     var errorMessage: String?

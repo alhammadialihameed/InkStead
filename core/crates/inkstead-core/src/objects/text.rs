@@ -36,6 +36,7 @@ pub fn text_of(obj: &ObjectJson, cell: Option<&str>) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_owned(),
+            ObjectKind::Sticky => super::sticky::text(obj),
             _ => obj
                 .get("md")
                 .and_then(Value::as_str)
@@ -70,6 +71,9 @@ pub fn set_text_of(obj: &mut ObjectJson, cell: Option<&str>, text: &str) {
         Some(key) => table::set_cell_text(obj, key, text),
         None if ObjectKind::of(obj) == ObjectKind::Connector => {
             obj.insert("label".into(), json!(text));
+        }
+        None if ObjectKind::of(obj) == ObjectKind::Sticky => {
+            super::sticky::set_text(obj, text);
         }
         None => {
             obj.insert("md".into(), json!(text));

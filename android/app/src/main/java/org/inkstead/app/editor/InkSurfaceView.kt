@@ -831,6 +831,11 @@ class InkSurfaceView(
             }
             info.contentDescription = when {
                 item.isTape -> context.getString(R.string.cv_tool_tape)
+                // "Sticky note: <first line>, folded" (PAG-26).
+                item.isSticky -> context.getString(
+                    if (item.open) R.string.m12_sticky_open_a11y else R.string.m12_sticky_folded_a11y,
+                    item.text.ifEmpty { context.getString(R.string.m12_sticky_empty) },
+                )
                 !item.isImage -> context.getString(R.string.a11y_text_box, item.text)
                 item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
                 else -> context.getString(R.string.a11y_image, item.text)

@@ -54,6 +54,10 @@ fn invert(m: &Transform) -> Option<Transform> {
 
 /// The transform of a table cell's top left corner (page coordinates).
 fn cell_frame(t: &ObjectJson, key: &str) -> Option<Transform> {
+    if ObjectKind::of(t) == ObjectKind::Sticky {
+        // A note's ink follows the open note, also while it is folded.
+        return Some(obj::sticky::open_frame(t));
+    }
     let (r, c) = table::split_key(key)?;
     let (x, y, _, _) = table::cell_local_rect(t, r, c)?;
     let m = table::local_to_page(t);
@@ -174,7 +178,7 @@ impl PageEditor {
         let Value::Object(new) = value else {
             return Err(Error::InvalidArgument("a patch must keep an object".into()));
         };
-        let (sb, sa) = if ObjectKind::of(&new) == ObjectKind::Table {
+        let (sb, sa) = if matches!(ObjectKind::of(&new), ObjectKind::Table | ObjectKind::Sticky) {
             self.follow_table(&current, &new)
         } else {
             (Vec::new(), Vec::new())
@@ -224,7 +228,9 @@ impl PageEditor {
         // Write the splice itself, so concurrent typing merges per
         // character, then record the step.
         let kind = ObjectKind::of(&current);
-        if kind != ObjectKind::Connector {
+        // A note's text is nested in its children: the whole object is
+        // written, as for a connector label.
+        if kind != ObjectKind::Connector && kind != ObjectKind::Sticky {
             self.page()
                 .splice_object_text(&current, cell, start, len, new_text);
         }
@@ -478,17 +484,68 @@ impl PageEditor {
         ids
     }
 
-    /// Anchors a new stroke to the table cell under its first point.
+    /// Anchors a new stroke to the table cell under its first point, or to
+    /// the open sticky note under it (PAG-26): that ink belongs to the note.
     pub(crate) fn anchor_new_stroke(&self, s: &mut Stroke) {
         let Some(first) = s.points.first() else {
             return;
         };
-        if let Some((table, cell)) = self.table_cell_at((first.x_pt(), first.y_pt())) {
+        let p = (first.x_pt(), first.y_pt());
+        if let Some((table, cell)) = self.table_cell_at(p) {
             s.set_field(
                 fields::ANCHOR,
                 Some(json!({ "object": table, "cell": cell })),
             );
+        } else if let Some(note) = self.open_sticky_at(p) {
+            s.set_field(fields::ANCHOR, Some(json!({ "object": note, "cell": "" })));
         }
+    }
+
+    /// The topmost open sticky note under `p` on an editable layer.
+    pub(crate) fn open_sticky_at(&self, p: P) -> Option<String> {
+        self.objects_near([p.0, p.1, p.0, p.1], 0.0)
+            .into_iter()
+            .rev()
+            .filter(|o| ObjectKind::of(&o.json) == ObjectKind::Sticky)
+            .filter(|o| !obj::sticky::is_folded(&o.json) && !obj::is_locked(&o.json))
+            .filter(|o| self.editable_layer_str(&o.view.layer))
+            .find(|o| obj::contains(&o.json, p, 0.0))
+            .map(|o| o.view.id.clone())
+    }
+
+    /// Ungroup on a sticky note (PAG-26, the lasso bar): its text and
+    /// pictures become loose objects on the page in the same place, its
+    /// ink loose ink. One undo step.
+    pub fn ungroup_sticky(&mut self, id: &str) -> Result<PageChange> {
+        self.check_unlocked()?;
+        let note = self
+            .objects
+            .get(id)
+            .map(|o| o.json.clone())
+            .filter(|o| ObjectKind::of(o) == ObjectKind::Sticky)
+            .ok_or_else(|| Error::NotFound(format!("sticky note {id}")))?;
+        if obj::is_locked(&note) {
+            return Err(Error::InvalidArgument("the object is locked".into()));
+        }
+        let layer = obj::layer_of(&note);
+        let mut added = Vec::new();
+        for mut child in obj::sticky::ungroup(&note) {
+            child.insert("layer".into(), json!(layer));
+            let mut o = self.new_object(child)?;
+            self.stamp_object(&mut o);
+            added.push(o);
+        }
+        let set: HashSet<String> = [id.to_owned()].into_iter().collect();
+        let before = self.anchored_to(&set);
+        let after = before
+            .iter()
+            .map(|s| {
+                let mut loose = s.clone();
+                loose.set_field(fields::ANCHOR, None);
+                loose
+            })
+            .collect();
+        Ok(self.commit_all(before, after, vec![note], added))
     }
 }
 
@@ -775,5 +832,235 @@ mod tests {
                 .iter()
                 .any(|o| o.id == c.id && !o.path.is_empty())
         );
+    }
+
+    // PAG-26: sticky notes.
+
+    fn note_ink(ed: &mut PageEditor, x: f64, y: f64) -> StrokeId {
+        let pts: Vec<InkPoint> = (0..10)
+            .map(|i| InkPoint::new(x + f64::from(i) * 3.0, y, i as u32))
+            .collect();
+        let main = crate::ids::LayerId::main();
+        let mut s = ed.new_stroke(&main, ed.top_z(&main).unwrap(), pen(), pts);
+        ed.anchor_new_stroke(&mut s);
+        let sid = s.id.clone();
+        ed.commit(Vec::new(), vec![s]);
+        sid
+    }
+
+    #[test]
+    fn a_sticky_note_is_added_with_its_defaults() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        assert_eq!(n.kind, ObjectKind::Sticky);
+        assert!((n.w - obj::sticky::SIDE).abs() < 0.01 && (n.h - obj::sticky::SIDE).abs() < 0.01);
+        let o = ed.object(&n.id).unwrap();
+        assert_eq!(obj::sticky::color(o), obj::sticky::DEFAULT_COLOR);
+        assert!(!obj::sticky::is_folded(o));
+        let folded = ed
+            .add_object(r##"{"type":"sticky","x":400,"y":100,"color":"#CFE6FFFF","folded":true}"##)
+            .unwrap();
+        assert!(
+            (folded.w - obj::sticky::FOLDED).abs() < 0.01,
+            "starts folded"
+        );
+    }
+
+    #[test]
+    fn typing_in_a_note_edits_its_text() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        ed.edit_object_text(&n.id, None, 0, 0, "Ask Dr. Lewis:")
+            .unwrap();
+        ed.edit_object_text(&n.id, None, 14, 0, "\ndoes air drag change T?")
+            .unwrap();
+        assert_eq!(
+            ed.object_text(&n.id, None).unwrap(),
+            "Ask Dr. Lewis:\ndoes air drag change T?"
+        );
+        assert_eq!(
+            obj::sticky::first_line(ed.object(&n.id).unwrap()),
+            "Ask Dr. Lewis:"
+        );
+        // Both edits were one undo step.
+        ed.undo();
+        assert_eq!(ed.object_text(&n.id, None).unwrap(), "");
+        // A long text grows the note.
+        ed.edit_object_text(&n.id, None, 0, 0, &"line\n".repeat(14))
+            .unwrap();
+        let grown = ed.object_view(&n.id).unwrap();
+        assert!(grown.h > obj::sticky::SIDE + 1.0, "{}", grown.h);
+    }
+
+    #[test]
+    fn ink_written_on_an_open_note_belongs_to_it() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let on = note_ink(&mut ed, 120.0, 150.0);
+        let off = note_ink(&mut ed, 400.0, 600.0);
+        assert_eq!(ed.anchored_strokes(&n.id), vec![on]);
+        assert!(ed.stroke(&off).unwrap().anchor().is_none());
+        // Ink on a folded note is page ink.
+        ed.update_object(&n.id, r#"{"folded": true}"#).unwrap();
+        let later = note_ink(&mut ed, 110.0, 110.0);
+        assert!(ed.stroke(&later).unwrap().anchor().is_none());
+    }
+
+    #[test]
+    fn the_notes_ink_moves_scales_and_turns_with_it() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        ed.edit_object_text(&n.id, None, 0, 0, "Bring scales")
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 200.0);
+        let before = ed.entries[&ink].view.bbox;
+        // Moved by the lasso.
+        let sel = Selection {
+            strokes: Vec::new(),
+            objects: vec![n.id.clone()],
+            locked_skipped: 0,
+        };
+        ed.transform_items(&sel, &[1.0, 0.0, 0.0, 1.0, 50.0, 30.0]);
+        let moved = ed.entries[&ink].view.bbox;
+        assert!(
+            (moved[0] - before[0] - 50.0).abs() < 0.01
+                && (moved[1] - before[1] - 30.0).abs() < 0.01
+        );
+        // Moved with a patch.
+        ed.update_object(&n.id, r#"{"x": 300}"#).unwrap();
+        assert!((ed.entries[&ink].view.bbox[0] - moved[0] - 150.0).abs() < 0.01);
+        // Scaled twice as large: the note, its text child and its ink.
+        let o = ed.object(&n.id).unwrap().clone();
+        let (x, y, _, _) = obj::rect_of(&o);
+        ed.transform_items(&sel, &[2.0, 0.0, 0.0, 2.0, -x, -y]);
+        let big = ed.object(&n.id).unwrap();
+        assert!((obj::get_f64(big, "w").unwrap() - 2.0 * obj::sticky::SIDE).abs() < 0.05);
+        let child = &big["children"][0];
+        assert_eq!(child["x"], serde_json::json!(16));
+        let w = ed.entries[&ink].view.bbox;
+        assert!(
+            w[2] - w[0] > 2.0 * (moved[2] - moved[0]) - 4.0,
+            "the ink grew: {w:?}"
+        );
+        // Turned a quarter: the ink turns too.
+        let c = obj::bbox(ed.object(&n.id).unwrap());
+        let (cx, cy) = ((c[0] + c[2]) / 2.0, (c[1] + c[3]) / 2.0);
+        ed.transform_items(&sel, &[0.0, 1.0, -1.0, 0.0, cx + cy, cy - cx]);
+        assert_eq!(obj::rotation(ed.object(&n.id).unwrap()), 90.0);
+        let t = ed.entries[&ink].view.bbox;
+        assert!(
+            t[3] - t[1] > t[2] - t[0],
+            "the line stands upright now: {t:?}"
+        );
+    }
+
+    #[test]
+    fn folding_hides_the_notes_ink_and_opening_shows_it() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 200.0);
+        let change = ed.update_object(&n.id, r#"{"folded": true}"#).unwrap();
+        assert!(change.removed.contains(&ink), "the ink is redrawn");
+        let hidden = change.added.iter().find(|v| v.id == ink).unwrap();
+        assert!(
+            hidden.outline.is_empty() && hidden.opacity == 0.0,
+            "and drawn as nothing"
+        );
+        // Nothing finds hidden ink: the eraser, the lasso and taps go by.
+        assert!(ed.hit(130.0, 200.0, 4.0).strokes.is_empty());
+        let erased = ed.erase_strokes_at(&[(110.0, 200.0), (160.0, 200.0)], 6.0);
+        assert!(erased.removed.is_empty());
+        // The folded note is a small square.
+        let v = ed.object_view(&n.id).unwrap();
+        assert!((v.w - obj::sticky::FOLDED).abs() < 0.01);
+        // Opening shows it again; undo folds it again.
+        let change = ed.update_object(&n.id, r#"{"folded": false}"#).unwrap();
+        assert!(
+            !change
+                .added
+                .iter()
+                .find(|v| v.id == ink)
+                .unwrap()
+                .outline
+                .is_empty()
+        );
+        ed.undo();
+        assert!(ed.entries[&ink].hidden);
+        ed.redo();
+        assert!(!ed.entries[&ink].hidden);
+        // A reload keeps a folded note's ink hidden.
+        ed.update_object(&n.id, r#"{"folded": true}"#).unwrap();
+        ed.reload();
+        assert!(ed.entries[&ink].hidden);
+    }
+
+    #[test]
+    fn ungroup_leaves_text_and_ink_on_the_page() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        ed.edit_object_text(&n.id, None, 0, 0, "Bring scales")
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 200.0);
+        let change = ed.ungroup_sticky(&n.id).unwrap();
+        assert!(change.removed_objects.contains(&n.id));
+        let text = change
+            .added_objects
+            .iter()
+            .find(|o| o.kind == ObjectKind::Text)
+            .expect("the text is a text box now");
+        assert_eq!(ed.object_text(&text.id, None).unwrap(), "Bring scales");
+        assert!((text.x - 108.0).abs() < 0.01 && (text.y - 108.0).abs() < 0.01);
+        assert!(ed.stroke(&ink).unwrap().anchor().is_none(), "loose ink");
+        // One undo step brings the note back.
+        ed.undo();
+        assert!(ed.object(&n.id).is_some());
+        assert_eq!(ed.anchored_strokes(&n.id), vec![ink]);
+    }
+
+    #[test]
+    fn deleting_a_note_deletes_its_ink() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 200.0);
+        let sel = Selection {
+            strokes: Vec::new(),
+            objects: vec![n.id.clone()],
+            locked_skipped: 0,
+        };
+        let change = ed.delete_items(&sel);
+        assert!(change.removed.contains(&ink));
+        assert!(change.removed_objects.contains(&n.id));
+    }
+
+    #[test]
+    fn the_preview_and_pdf_show_a_folded_note_open() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        ed.edit_object_text(&n.id, None, 0, 0, "Bring scales")
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 200.0);
+        ed.update_object(&n.id, r#"{"folded": true}"#).unwrap();
+        let svg = ed.svg();
+        assert!(svg.contains("fill=\"#FFE9A8\""), "the note's paper");
+        assert!(svg.contains("width=\"170.08\""), "open, not folded");
+        assert!(svg.contains("Bring scales"));
+        let all = ed.strokes_unfolded();
+        assert!(!all.iter().find(|v| v.id == ink).unwrap().outline.is_empty());
     }
 }
