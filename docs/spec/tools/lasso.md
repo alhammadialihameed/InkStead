@@ -84,13 +84,15 @@ No lasso item in the owner's feedback. The lasso's Math action is part of the fo
 | T8 locked left out | | `LassoToolTests.testALoopAroundALockedObjectLeavesItOutAndSaysSo` | `CanvasControllerTest.aLoopAroundALockedObjectLeavesItOutAndSaysSo` | |
 | T9 rectangle | | `LassoToolTests.testTheRectangleSelectsWhatIsInsideIt`, `LassoToolUITests.testTheRectangleSelectsAndShowsTheMenu` | `CanvasControllerTest.theRectangleLassoSelectsWhatIsInsideIt`, `LassoToolTest.theRectangleSelectsWithAStraightDrag`, `aStraightDragWithTheFreeformLassoSelectsNothing` | |
 | T10 held finger | | `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` (the rule) | | see held-finger.md |
-| T11 loop and hold | `edit::circle` `loops_around_ink_select_it_and_empty_loops_never_do` (95 % of loops around ink, 0 % of empty loops), `a_loop_around_part_of_a_word_follows_the_lasso_rule`; `tests/m12_tools.rs` `circle_to_lasso_decides_within_the_frame_after_the_hold_on_a_full_page` | see the PR | see the PR | a held loop with a recorded pen path on the simulators and emulators |
-| T12 only real loops | `only_closed_loops_that_turn_round_count` | | | |
-| T13 never while filling | `the_tools_it_works_with` | | | |
-| T14 nothing to undo | (nothing is committed) | see the PR | see the PR | |
-| T15 tip and setting | | | | the tip's look and the Settings switch wait for the design system approval (#308–#341) |
+| T11 loop and hold | `edit::circle` `loops_around_ink_select_it_and_empty_loops_never_do` (95 % of loops around ink, 0 % of empty loops), `a_loop_around_part_of_a_word_follows_the_lasso_rule`; `tests/m12_tools.rs` `circle_to_lasso_decides_within_the_frame_after_the_hold_on_a_full_page` | `CircleToLassoTests.testAHeldLoopAroundInkSelectsItAndLeavesNoInk`, `testTheCoreSelectsALoopAroundInk` | `CircleToLassoTest.aHeldLoopAroundAShapeSelectsItAndDrawsNothing` | a held loop with a recorded pen path on the simulators and emulators |
+| T12 only real loops | `only_closed_loops_that_turn_round_count` | `CircleToLassoTests.testAnEmptyLoopOrAnOpenOneGoesOnToHoldToShape` | `CircleToLassoTest.onlyRealLoopsCount`, `anEmptyLoopAnOpenStrokeOrTheSwitchOffGoOnToHoldToShape` | |
+| T13 never while filling | `the_tools_it_works_with` | `CircleToLassoTests.testTapeAndAFillingHighlighterNeverSelect` | `CircleToLassoTest.tapeAndTheFillingHighlighterNeverSelect` | |
+| T14 nothing to undo | (nothing is committed) | `CircleToLassoTests.testUndoAfterACircleToLassoPutsNothingBack` | `CircleToLassoTest.aHeldLoopAroundAShapeSelectsItAndDrawsNothing` | |
+| T15 tip and setting | | `CircleToLassoTests.testTheTipShowsThreeTimesAndTheSettingTurnsItOff`, `testCircleToSelectIsOnByDefaultAndBelongsToTheDevice` | `CircleToLassoTest.theTipShowsThreeTimes` | the tip's look and the Settings switch wait for the design system approval (#308–#341) |
 
-HarmonyOS: nothing for the lasso in Phase 2; its screens need a device.
+HarmonyOS: circle to lasso has local tests in `harmony/entry/src/test/CircleLasso.test.ets` (only real loops, a held loop
+selects and leaves no ink, an empty loop goes on to hold to shape, the setting, moving what was circled); the screens
+need a device.
 
 ## Questions for the owner
 
@@ -98,3 +100,6 @@ HarmonyOS: nothing for the lasso in Phase 2; its screens need a device.
   core pastes onto the active layer of the page pasted into, because a notebook's own layers don't exist in another
   notebook (only the main layer does). Keep it that way, or put pasted strokes on the layer with the same name when
   the other notebook has one?
+- **When the circle-to-lasso tip shows.** PEN-35 says the tip shows the first three times the hold could select. The
+  apps show it as their usual toast right after a hold selected (HIG would rather show a hint before the action).
+  Show it before, above the loop, instead?
