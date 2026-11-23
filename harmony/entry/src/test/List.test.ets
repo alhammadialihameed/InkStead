@@ -25,7 +25,7 @@ import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
 import handwritingQueueTest from './HandwritingQueue.test';
 import aiTest from './Ai.test';
-import listenTest from './Listen.test';
+import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
 import notebookImportTest from './NotebookImport.test';
 import importFlowTest from './ImportFlow.test';
@@ -97,6 +97,7 @@ export default function testsuite() {
   handwritingQueueTest();
   aiTest();
   listenTest();
+  wavTest();
   aiSwitchesTest();
   notebookImportTest();
   importFlowTest();

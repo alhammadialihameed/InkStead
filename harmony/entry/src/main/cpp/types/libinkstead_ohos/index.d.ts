@@ -2152,6 +2152,8 @@ export interface InkLibrary {
   /** M4A (AAC-LC) or ADTS-AAC, kept as it is. */
   /** AUD-26 "Save as recording": the spoken version as a normal recording with `spoken: true`. */
   importSpokenRecording(notebookId: string, path: string, title: string): RecordingInfo;
+  /** AUD-26 "Save as recording" for a Markdown note: `<Note> (spoken).m4a`, embedded at its end. */
+  saveSpokenForNote(notePath: string, path: string): string;
   importRecording(notebookId: string, path: string, title: string): RecordingInfo;
   audioUsage(): AudioUsage[];
   playbackPosition(rec: string): number | null;

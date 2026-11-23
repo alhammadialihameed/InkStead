@@ -138,6 +138,13 @@ interface AudioLibrary {
 
     /** M4A (AAC-LC) or ADTS-AAC, kept as it is. */
     fun importRecording(notebookId: String, path: String, title: String): Recording
+
+    /** AUD-26 "Save as recording": the spoken version, as a recording with `spoken: true`. */
+    fun importSpokenRecording(notebookId: String, path: String, title: String): Recording = importRecording(notebookId, path, title)
+
+    /** AUD-26 for a Markdown note: `<Note> (spoken).m4a`, embedded at its end. Returns its path. */
+    fun saveSpokenForNote(notePath: String, path: String): String =
+        throw UnsupportedOperationException("This build of the core keeps no spoken versions.")
     fun audioUsage(): List<AudioUsage>
     fun playbackPosition(rec: String): Long?
     fun setPlaybackPosition(rec: String, atMs: Long)

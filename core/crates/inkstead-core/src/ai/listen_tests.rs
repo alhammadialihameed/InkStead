@@ -191,6 +191,7 @@ fn the_spoken_version_is_a_normal_recording() {
         .import_spoken_recording(&id, &aac, "Biology (spoken)")
         .unwrap();
     assert_eq!(r.title, "Biology (spoken)");
+    assert!(r.file.ends_with(".m4a"), "{}", r.file);
     assert_eq!(r.source.as_deref(), Some("spoken"));
     assert_eq!(r.extra.get("spoken"), Some(&serde_json::Value::Bool(true)));
     let book = lib.open_notebook_shared(&id).unwrap();
@@ -199,4 +200,31 @@ fn the_spoken_version_is_a_normal_recording() {
         back.extra.get("spoken"),
         Some(&serde_json::Value::Bool(true))
     );
+}
+
+#[test]
+fn a_note_keeps_its_spoken_version_as_an_m4a() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    lib.create_folder("", "Biology").unwrap();
+    let item = lib.create_note("Biology", "Cells").unwrap();
+    let note = lib.open_note(&item.path).unwrap();
+    note.set_text("# Cells\n\nThe nucleus holds DNA.\n");
+    note.save().unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let aac = src.path().join("spoken.aac");
+    std::fs::write(&aac, include_bytes!("../../tests/fixtures/tone.aac")).unwrap();
+    let path = lib.save_spoken_for_note(&item.path, &aac).unwrap();
+    assert_eq!(path, "Biology/_media/Cells (spoken).m4a");
+    let bytes = std::fs::read(lib.root().join(&path)).unwrap();
+    assert_eq!(crate::audio::mp4::probe(&bytes).unwrap().object_type, 2);
+    let text = std::fs::read_to_string(lib.root().join(&item.path)).unwrap();
+    assert!(
+        text.ends_with("DNA.\n\n![[Biology/_media/Cells (spoken).m4a]]\n"),
+        "{text}"
+    );
+    // Again: a second file, never over the first.
+    let again = lib.save_spoken_for_note(&item.path, &aac).unwrap();
+    assert_eq!(again, "Biology/_media/Cells (spoken 2).m4a");
+    assert!(lib.save_spoken_for_note("Biology", &aac).is_err());
 }

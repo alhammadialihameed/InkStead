@@ -446,6 +446,13 @@ impl InkLibrary {
             .map(Into::into)
     }
 
+    /// "Save as recording" for a Markdown note (AUD-26).
+    #[napi]
+    pub fn save_spoken_for_note(&self, note_path: String, path: String) -> Result<String> {
+        self.with(|lib| lib.save_spoken_for_note(&note_path, Path::new(&path)))
+            .js()
+    }
+
     #[napi]
     pub fn import_recording(
         &self,
