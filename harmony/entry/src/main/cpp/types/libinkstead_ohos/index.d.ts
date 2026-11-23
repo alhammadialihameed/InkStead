@@ -4244,3 +4244,18 @@ export interface InkPage {
   /** Ungroup on a sticky note: its text and pictures become loose objects, its ink loose ink. One undo step. */
   ungroupSticky(id: string): PageChange;
 }
+
+// M12: videos on the page (PAG-27). Videos reach the app as objects of kind 'unknown' with type 'video'.
+
+/** Where ink written while a video played was in the video. */
+export interface VideoTime {
+  media: string;
+  atMs: number;
+}
+
+export interface InkPage {
+  /** A video on the page plays from atMs, or none plays (null): ink written meanwhile is tied to its time. */
+  setVideoPlaying(media: string | null, atMs: number): void;
+  /** The video time of the ink at a page point (pt) within r. */
+  videoTimeAt(x: number, y: number, r: number): VideoTime | null;
+}

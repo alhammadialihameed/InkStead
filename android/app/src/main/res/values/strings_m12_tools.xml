@@ -10,4 +10,8 @@
     <string name="m12_sticky_open_a11y">Sticky note: %1$s, open</string>
     <string name="m12_sticky_folded_a11y">Sticky note: %1$s, folded</string>
     <string name="m12_sticky_empty">Empty</string>
+    <string name="m12_insert_video">Video</string>
+    <string name="m12_video_a11y">Video, %1$s</string>
+    <string name="m12_video_a11y_title">Video, %1$s, %2$s</string>
+    <string name="m12_video_too_big">This video is over 500 MB. Link to it instead.</string>
 </resources>

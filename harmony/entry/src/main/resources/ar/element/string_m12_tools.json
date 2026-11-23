@@ -31,6 +31,18 @@
     {
       "name": "m12_sticky_empty",
       "value": "فارغة"
+    },
+    {
+      "name": "m12_insert_video",
+      "value": "فيديو"
+    },
+    {
+      "name": "m12_video_a11y",
+      "value": "فيديو، %s"
+    },
+    {
+      "name": "m12_video_too_big",
+      "value": "هذا الفيديو أكبر من 500 ميغابايت. أضف رابطًا إليه بدلًا من ذلك."
     }
   ]
 }

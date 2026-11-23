@@ -62,7 +62,9 @@ impl SelectKinds {
 
     fn object(&self, k: ObjectKind) -> bool {
         match k {
-            ObjectKind::Image | ObjectKind::Graph | ObjectKind::Unknown => self.images,
+            ObjectKind::Image | ObjectKind::Graph | ObjectKind::Video | ObjectKind::Unknown => {
+                self.images
+            }
             ObjectKind::Sticker => self.stickers,
             ObjectKind::Text
             | ObjectKind::Table

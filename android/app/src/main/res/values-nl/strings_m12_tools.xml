@@ -9,4 +9,8 @@
     <string name="m12_sticky_open_a11y">Plakbriefje: %1$s, open</string>
     <string name="m12_sticky_folded_a11y">Plakbriefje: %1$s, dichtgevouwen</string>
     <string name="m12_sticky_empty">Leeg</string>
+    <string name="m12_insert_video">Video</string>
+    <string name="m12_video_a11y">Video, %1$s</string>
+    <string name="m12_video_a11y_title">Video, %1$s, %2$s</string>
+    <string name="m12_video_too_big">Deze video is groter dan 500 MB. Maak er een koppeling naar.</string>
 </resources>

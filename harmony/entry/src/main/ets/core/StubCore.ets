@@ -157,7 +157,8 @@ import {
   TaskFilter,
   TaskItem,
   TemplateContext,
-  TemplateResult
+  TemplateResult,
+  VideoTime
 } from 'libinkstead_ohos.so';
 import { StubKnowledge } from '../knowledge/StubKnowledge';
 import {
@@ -945,6 +946,14 @@ class StubPage implements InkPage, CanvasPage {
     edit.removedObjects.push(o);
     edit.addedObjects.push(o.patched(patch));
     return this.commitEdit(edit);
+  }
+
+  /** The stub has no video clock: ink is never tied to a video here. */
+  setVideoPlaying(media: string | null, atMs: number): void {
+  }
+
+  videoTimeAt(x: number, y: number, r: number): VideoTime | null {
+    return null;
   }
 
   /** The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place. */
