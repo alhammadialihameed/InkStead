@@ -94,15 +94,15 @@ and T3 hold on iPad, iPhone and Android with the tests below.
 | T6 styling | `shapes::filled_rectangle_area`, `dashes_split_a_line` | `ShapeToolTests.testTheLastStylingPerShapeIsRemembered` | `CanvasControllerTest.theLastStylingPerShapeIsRemembered` | kept for the session; across launches and devices (PEN-19 "Synced") needs a synced setting in the core |
 | T7 same everywhere | `shapes::same_points_same_shape` | | | |
 | T8 convert | | `ShapeToolUITests.testConvertToShapesInTheLassoMenu` | `CanvasControllerTest.convertToShapeReplacesARoughRectangle` | |
-| T9 three groups | `shapes::the_panel_has_three_groups_and_every_new_shape`, `the_apps_spellings_name_the_same_shapes` | see the PR | see the PR | the ring on new shapes and the hint wait for the design system approval (#308–#341) |
-| T10 point by point | `a_point_shape_is_made_tap_by_tap`, `very_many_points_are_thinned_once`; `tests/m12_tools.rs` `shape_handles_and_point_shapes_are_quick` | see the PR | see the PR | taps with a recorded pen on the simulators and emulators; the Done button (phones) waits for #308–#341 |
-| T11 handles | `shapes::handles` (`point_shapes_have_a_handle_per_point_and_move_it`, `arc_handles_change_the_sweep_and_the_radius`, `the_pie_angle_snaps_to_five_percent_and_shows_it`, `wave_handles_set_amplitude_wavelength_and_periods`, `the_callout_tail_tip_follows_the_handle_and_turns_with_the_box`, `handle_at_finds_the_nearest`), `edit::pen` `a_dragged_handle_reshapes_in_one_undo_step` | see the PR | see the PR | dragging handles with the pen on the simulators and emulators |
+| T9 three groups | `shapes::the_panel_has_three_groups_and_every_new_shape`, `the_apps_spellings_name_the_same_shapes` | `MoreShapesTests.testThePanelHasThreeGroupsAndRingsTheEightNewShapes`, `testTheAppsKindsHaveTheCoresNames`, `testTheCoresPanelMatchesTheApps` | `MoreShapesTest.thePanelHasThreeGroupsWithEveryNewShapeAndAName` | the ring on new shapes and the hint wait for the design system approval (#308–#341) |
+| T10 point by point | `a_point_shape_is_made_tap_by_tap`, `very_many_points_are_thinned_once`; `tests/m12_tools.rs` `shape_handles_and_point_shapes_are_quick` | `MoreShapesTests.testAPolylineIsMadeTapByTapAndClosesOnItsFirstPoint`, `testADoubleTapOrAnotherToolFinishesItAndOnePointMakesNothing`, `testAnotherShapeFinishesTheOneInHand`, `testVeryManyPointsAreThinnedAndSaidOnce` | `MoreShapesTest.aClosedPolylineIsMadeTapByTapAndClosesOnItsFirstPoint`, `aTapOnTheLastPointOrADoubleTapFinishesAndOnePointMakesNothing`, `switchingToolsOrShapesFinishesTheShapeAtItsLastPoint`, `overFiveHundredPointsAreThinnedAndSaidOnce` | taps with a recorded pen on the simulators and emulators; the Done button (phones) waits for #308–#341 |
+| T11 handles | `shapes::handles` (`point_shapes_have_a_handle_per_point_and_move_it`, `arc_handles_change_the_sweep_and_the_radius`, `the_pie_angle_snaps_to_five_percent_and_shows_it`, `wave_handles_set_amplitude_wavelength_and_periods`, `the_callout_tail_tip_follows_the_handle_and_turns_with_the_box`, `handle_at_finds_the_nearest`), `edit::pen` `a_dragged_handle_reshapes_in_one_undo_step` | `MoreShapesTests.testTheLabelsNextToThePen`, `testHandlesFollowAMovedShapeAndNotAScaledOne`, `testADraggedHandleReshapesInOneUndoStep`, `testAStrokeThatIsNoShapeCannotBeReshaped` | `MoreShapesTest.aPiesAngleHandleSnapsShowsItsShareAndReshapesInOneUndoStep`, `aMovedShapeKeepsItsHandlesOnItAndAScaledOneHasNone`, `handleLabelsAndTheSegmentTick` | dragging handles with the pen on the simulators and emulators |
 | T12 corners | `each_corner_takes_its_own_radius_and_a_held_finger_sets_all`, `triangles_stars_and_polygons_have_corner_handles_too` | | | a held finger while dragging a corner (two touches) on a device |
 | T13 wave on axes | `edit::pen` `a_wave_started_on_the_axes_sits_on_them`, `braces_callouts_and_waves_draw_what_they_say` | | | |
 | T14 recognition | `recognizes_shapes_and_leaves_words` (300 drawings, ≥ 90 %), `arcs_polylines_hearts_and_trapezoids_are_recognized`, `a_zigzag_of_handwriting_is_no_polyline`, `a_trapezoid_keeps_its_top_and_lies_on_its_base`; `tests/m12_tools.rs` `recognizing_a_held_stroke_fits_in_the_frame_after_the_hold` | | | |
 | T15 golden | `shapes::golden_new_shapes`, `an_arc_through_three_points` | | | |
 
-HarmonyOS: nothing for shapes in Phase 2; the same core decides the shape (T7), and the screens need a device.
+HarmonyOS: the same core decides the shape (T7); M12's shapes have local tests in `harmony/entry/src/test/MoreShapes.test.ets` (groups, spellings, point by point, thinning, handles and reshaping); the screens need a device.
 
 ## Questions for the owner
 
@@ -114,4 +114,10 @@ HarmonyOS: nothing for shapes in Phase 2; the same core decides the shape (T7), 
   ("60 % · 40 %"). Keep the snap?
 - **Braces.** PEN-33 gives no handles of their own to braces; they are sized and turned with the selection box and
   mirrored into `}`. Is that enough?
+- **Handles on scaled or turned shapes.** The apps place a shape's handles from its `shape` fields and its box; a
+  shape that was only moved shows them, one that was scaled or turned keeps only the selection box until the core
+  hands the stroke's transform to the apps (a follow-up).
+- **Done on tablets.** The design writes "Tap the first point to close · Done" as one hint; the apps make Done a
+  text button in the hint (phones and tablets alike). It is a new control, so it waits for #308–#341 with the ring
+  and the hint text on the iPad.
 
