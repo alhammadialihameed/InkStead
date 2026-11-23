@@ -309,6 +309,39 @@ final class CoreAIService: AIService {
         self.assistant = assistant
     }
 
+    // MARK: AUD-22 switches
+
+    var aiState: AIState {
+        let state = AIState(assistant.aiState())
+        AIWritingTools.update(state)
+        return state
+    }
+
+    func setAIEnabled(_ on: Bool) throws {
+        try ai { try assistant.setAiEnabled(on: on) }
+        _ = aiState
+    }
+
+    func setFeatureSwitch(_ feature: AISwitch, _ on: Bool) throws {
+        try ai { try assistant.setFeatureSwitch(switch: feature.core, on: on) }
+        _ = aiState
+    }
+
+    func setManagedOff(_ off: Bool) {
+        assistant.setManagedOff(off: off)
+        _ = aiState
+    }
+
+    func closeAICard() throws {
+        try ai { try assistant.closeAiCard() }
+    }
+
+    var downloadedModelsBytes: UInt64 { assistant.downloadedModelsBytes() }
+
+    func removeDownloadedModels() throws -> UInt32 {
+        try ai { try assistant.removeDownloadedModels() }
+    }
+
     var settings: AISettingsValues { AISettingsValues(assistant.settings()) }
 
     func setSettings(_ settings: AISettingsValues) throws {
@@ -498,4 +531,47 @@ extension CoreLibraryBackend: AILibraryBackend {
         return service
     }
 }
+
+// MARK: - AUD-22
+
+extension AISwitch {
+    var core: InksteadCore.AiSwitch {
+        switch self {
+        case .summaries: .summaries
+        case .ask: .ask
+        case .noteViews: .noteViews
+        case .askSelection: .askSelection
+        case .askRecording: .askRecording
+        case .listen: .listen
+        case .generateCards: .generateCards
+        case .writingTools: .writingTools
+        }
+    }
+
+    init(_ s: InksteadCore.AiSwitch) {
+        switch s {
+        case .summaries: self = .summaries
+        case .ask: self = .ask
+        case .noteViews: self = .noteViews
+        case .askSelection: self = .askSelection
+        case .askRecording: self = .askRecording
+        case .listen: self = .listen
+        case .generateCards: self = .generateCards
+        case .writingTools: self = .writingTools
+        }
+    }
+}
+
+extension AIState {
+    init(_ s: InksteadCore.AiState) {
+        self.init(
+            enabled: s.enabled,
+            managedOff: s.managedOff,
+            features: Dictionary(uniqueKeysWithValues: s.features.map { (AISwitch($0.switch), $0.on) }),
+            waitingForModel: s.waitingForModel,
+            showCard: s.showCard
+        )
+    }
+}
+
 #endif

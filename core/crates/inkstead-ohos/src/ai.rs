@@ -1204,3 +1204,100 @@ pub fn ai_default_engine(ram_bytes: i64, local_available: bool) -> String {
         .as_str()
         .to_owned()
 }
+
+// AUD-22: the AI features switch and one switch per feature, all in the
+// synced settings. Off by default; recognition is not behind it. Switch
+// names: `summaries`, `ask`, `noteViews`, `askSelection`, `askRecording`,
+// `listen`, `generateCards`, `writingTools`.
+
+fn switch_of(s: &str) -> Result<ai::AiSwitch> {
+    ai::AiSwitch::parse(s).ok_or_else(|| invalid("unknown switch"))
+}
+
+#[napi(object)]
+pub struct AiSwitchValue {
+    pub switch: String,
+    pub on: bool,
+}
+
+/// What to show or hide. Off means gone.
+#[napi(object)]
+pub struct AiState {
+    pub enabled: bool,
+    pub managed_off: bool,
+    pub features: Vec<AiSwitchValue>,
+    pub waiting_for_model: bool,
+    pub show_card: bool,
+}
+
+impl From<ai::AiState> for AiState {
+    fn from(s: ai::AiState) -> Self {
+        AiState {
+            enabled: s.enabled,
+            managed_off: s.managed_off,
+            features: s
+                .features
+                .into_iter()
+                .map(|(f, on)| AiSwitchValue {
+                    switch: f.as_str().to_owned(),
+                    on,
+                })
+                .collect(),
+            waiting_for_model: s.waiting_for_model,
+            show_card: s.show_card,
+        }
+    }
+}
+
+#[napi]
+impl AiAssistant {
+    #[napi]
+    pub fn ai_state(&self) -> AiState {
+        self.inner.ai_state().into()
+    }
+
+    /// Turning it off stops what this device is generating.
+    #[napi]
+    pub fn set_ai_enabled(&self, on: bool) -> Result<()> {
+        ai_result(self.inner.set_ai_enabled(on))
+    }
+
+    #[napi]
+    pub fn feature_on(&self, switch: String) -> Result<bool> {
+        Ok(self.inner.feature_on(switch_of(&switch)?))
+    }
+
+    #[napi]
+    pub fn set_feature_switch(&self, switch: String, on: bool) -> Result<()> {
+        ai_result(self.inner.set_feature_switch(switch_of(&switch)?, on))
+    }
+
+    #[napi]
+    pub fn set_managed_off(&self, off: bool) {
+        self.inner.set_managed_off(off);
+    }
+
+    #[napi]
+    pub fn close_ai_card(&self) -> Result<()> {
+        ai_result(self.inner.close_ai_card())
+    }
+
+    /// `off` until AI features are on, then `local` when a model fits.
+    #[napi]
+    pub fn default_engine(&self, ram_bytes: i64) -> String {
+        self.inner
+            .default_engine(ram_bytes.max(0) as u64)
+            .as_str()
+            .to_owned()
+    }
+
+    #[napi]
+    pub fn downloaded_models_bytes(&self) -> i64 {
+        self.inner.downloaded_models_bytes() as i64
+    }
+
+    #[napi]
+    pub fn remove_downloaded_models(&self) -> Result<u32> {
+        ai_result(self.inner.remove_downloaded_models())
+    }
+}
