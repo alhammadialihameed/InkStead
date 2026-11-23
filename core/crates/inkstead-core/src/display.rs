@@ -22,6 +22,7 @@ pub const TOOLBAR_TOOLS: &[&str] = &[
     "calligraphy",
     "softpaint",
     "brush",
+    "watercolor",
     "tape",
     "eraser",
     "lasso",

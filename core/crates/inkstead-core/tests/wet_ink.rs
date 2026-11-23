@@ -60,6 +60,8 @@ fn styles() -> Vec<StrokeStyle> {
         StrokeStyle::for_pen(Tool::Ballpoint, black.clone(), 1.4),
         StrokeStyle::for_pen(Tool::Fountain, black, 1.6),
         StrokeStyle::for_pen(Tool::Highlighter, Color::rgba(255, 225, 77, 255), 12.0),
+        // PEN-34: the watercolor's wet ink is its plain outline too.
+        StrokeStyle::for_pen(Tool::Watercolor, Color::rgba(40, 110, 200, 255), 14.0),
     ]
 }
 

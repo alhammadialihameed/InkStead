@@ -318,6 +318,54 @@ impl PageEditor {
         Ok(self.commit(Vec::new(), vec![s]))
     }
 
+    /// How to draw a watercolor stroke (PEN-34): `None` for a stroke that
+    /// is no watercolor.
+    pub fn watercolor_paint(
+        &self,
+        id: &StrokeId,
+        surface: crate::ink::watercolor::Surface,
+    ) -> Option<crate::ink::watercolor::Paint> {
+        let e = self.entries.get(id)?;
+        if e.stroke.style.tool != Tool::Watercolor {
+            return None;
+        }
+        // A scaled stroke paints as wide as it is drawn.
+        let mut style = e.stroke.style.clone();
+        style.width = (e.half_width * 2.0).max(0.1);
+        Some(crate::ink::watercolor::paint(
+            &style,
+            e.stroke.id.as_str(),
+            &e.view.outline,
+            surface,
+        ))
+    }
+
+    /// The core's reference render of a watercolor stroke (PEN-34 "Done
+    /// when"): RGBA bytes of `w` × `h` pixels, `scale` pixels per pt, the
+    /// top left corner at page point `origin`.
+    pub fn watercolor_reference(
+        &self,
+        id: &StrokeId,
+        origin: (f64, f64),
+        size: (usize, usize),
+        scale: f64,
+        surface: crate::ink::watercolor::Surface,
+    ) -> Option<Vec<u8>> {
+        let paint = self.watercolor_paint(id, surface)?;
+        let e = self.entries.get(id)?;
+        if size.0 == 0 || size.1 == 0 || size.0 * size.1 > 4_000_000 || !scale.is_finite() {
+            return None;
+        }
+        Some(crate::ink::watercolor::reference_rgba(
+            &paint,
+            &e.view.outline,
+            origin,
+            size.0,
+            size.1,
+            scale,
+        ))
+    }
+
     /// A panel shape fitted to the page (PEN-33): a wave that starts on
     /// the origin of coordinate axes on this page is drawn on them. Other
     /// shapes come back as they are. For the preview while dragging and

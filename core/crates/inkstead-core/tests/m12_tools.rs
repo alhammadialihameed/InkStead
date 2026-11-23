@@ -105,3 +105,36 @@ fn recognizing_a_held_stroke_fits_in_the_frame_after_the_hold() {
     );
     assert!(t < bound(PER_HOLD), "{t:?}");
 }
+
+#[test]
+fn a_watercolor_strokes_paint_is_made_within_the_frame_after_pen_up() {
+    use inkstead_core::ink::{geometry, watercolor};
+    use inkstead_core::{Color, InkPoint, StrokeStyle, Tool};
+    let mut style = StrokeStyle::for_pen(Tool::Watercolor, Color::rgba(40, 110, 200, 255), 24.0);
+    style.brush.extra.insert("wetness".into(), 1.0.into());
+    // A long wash: 2,000 samples back and forth across a page.
+    let points: Vec<InkPoint> = (0..2000)
+        .map(|i| {
+            let t = f64::from(i) / 2000.0;
+            let x = 60.0 + 400.0 * (t * 12.0 * std::f64::consts::PI).sin().abs();
+            InkPoint::new(x, 80.0 + 600.0 * t, i as u32 * 4).with_pressure(0.6)
+        })
+        .collect();
+    let outline = geometry::outline(&style, &points, None);
+    let t = median(21, || {
+        std::hint::black_box(watercolor::paint(
+            &style,
+            "s-01K9ZQ2V6Y3W4X5Z6A7B8C9D0E",
+            &outline,
+            watercolor::Surface::default(),
+        ));
+    });
+    println!("watercolor paint of a 2,000-sample wash: {t:?}");
+    assert!(t < bound(PER_HOLD), "{t:?}");
+    // The paper tile is made once per app run.
+    let t = median(11, || {
+        std::hint::black_box(watercolor::tile());
+    });
+    println!("paper tile: {t:?}");
+    assert!(t < bound(PER_HOLD), "{t:?}");
+}

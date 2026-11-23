@@ -14,6 +14,7 @@ owner decides otherwise.
 |---|---|---|---|
 | Pen (ballpoint, fountain) | [pen.md](pen.md) | PEN-01, PEN-03, PEN-06, PEN-07, PEN-08, PEN-18 | #182, #247, #175 |
 | Pencil | [pencil.md](pencil.md) | PEN-07 | #175 |
+| Watercolor (M12) | [watercolor.md](watercolor.md) | PEN-34, PEN-28, PEN-03 | none |
 | Highlighter and fill within lines | [highlighter.md](highlighter.md) | PEN-07, PEN-32 | #175 |
 | Eraser | [eraser.md](eraser.md) | PEN-10, PEN-11, PEN-12 | none |
 | Lasso | [lasso.md](lasso.md) | PEN-13, PEN-35 | none |
