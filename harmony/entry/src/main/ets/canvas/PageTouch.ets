@@ -22,6 +22,10 @@ export const PEN_TAP_SLOP_PT: number = 4;
 export const LONG_PRESS_MS: number = 500;
 /** A drawing stroke whose end moves less than this (pt) is resting, for hold to shape. */
 export const HOLD_SLOP_PT: number = 3;
+/** A finger is resting while its end moves less than this (pt) (#247). */
+export const STILL_SLOP_PT: number = 2;
+/** A finger that moved within this time (ms) is on its way: no long press, not the held finger (#247). */
+export const STILL_MS: number = 150;
 const PAGE_WIDTH_TOLERANCE: number = 0.02;
 
 export function defaultTouchRules(): TouchRules {
@@ -74,6 +78,14 @@ class DownTouch {
   restX: number = 0;
   restY: number = 0;
   restMs: number = 0;
+  stillX: number = 0;
+  stillY: number = 0;
+  stillMs: number = 0;
+
+  /** Not on its way: it hasn't moved more than STILL_SLOP_PT since it landed, or not lately. */
+  resting(nowMs: number): boolean {
+    return this.stillMs === this.startMs || nowMs - this.stillMs >= STILL_MS;
+  }
 }
 
 /** The rules of core/crates/inkstead-core/src/touch.rs, for builds without the native core. */
@@ -121,6 +133,9 @@ export class StubTouchModel implements TouchModel {
       d.restX = x;
       d.restY = y;
       d.restMs = tMs;
+      d.stillX = x;
+      d.stillY = y;
+      d.stillMs = tMs;
       this.down.push(d);
     } else if (phase === 'move') {
       meaning = this.moved(id, pointer, x, y, radius, tMs);
@@ -156,9 +171,10 @@ export class StubTouchModel implements TouchModel {
     }
     if (pointer === 'pen') {
       this.pen = id;
-      // A finger resting still when the pen lands is the held finger now.
+      // A finger resting still when the pen lands is the held finger now; one on its way stays
+      // a scroll (#247).
       if (this.heldIndex() < 0) {
-        const resting = this.down.find((d: DownTouch) => d.meaning === 'scroll' && !d.travelled);
+        const resting = this.down.find((d: DownTouch) => d.meaning === 'scroll' && !d.travelled && d.resting(tMs));
         if (resting !== undefined) {
           resting.meaning = 'heldFinger';
         }
@@ -195,6 +211,11 @@ export class StubTouchModel implements TouchModel {
       d.restX = x;
       d.restY = y;
       d.restMs = tMs;
+    }
+    if (Math.hypot(x - d.stillX, y - d.stillY) > STILL_SLOP_PT) {
+      d.stillX = x;
+      d.stillY = y;
+      d.stillMs = tMs;
     }
     if (distance > MOVE_LIMIT_PT) {
       d.travelled = true;
@@ -324,7 +345,7 @@ export class StubTouchModel implements TouchModel {
       return false;
     }
     const d = fingers[0];
-    const still = !d.crowded && !d.travelled && d.farthest <= MOVE_LIMIT_PT;
+    const still = !d.crowded && !d.travelled && d.farthest <= MOVE_LIMIT_PT && d.resting(nowMs);
     if (still && (d.meaning === 'scroll' || d.meaning === 'drawingStroke') && nowMs - d.startMs >= LONG_PRESS_MS) {
       d.meaning = 'longPress';
       return true;

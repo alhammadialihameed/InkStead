@@ -191,7 +191,7 @@ The core decides what each touch is (ADR 0001); words as in `GLOSSARY.md` (Touch
 2. Finger drawing off: one finger scrolls, two fingers scroll and pinch zoom, and the pen always applies the current tool and never scrolls or zooms. A finger never draws. Finger drawing on: one finger draws and scrolling takes two fingers.
 3. Palm: a touch whose contact radius is at least the palm size (Medium: 40 pt), or that the system marks as a palm, is ignored entirely; it doesn't scroll, zoom or tap. A finger that grows to palm size (a hand coming down) is a palm from then on.
 4. While the pen writes, and for 300 ms after it lifts, a finger that lands is a palm, except the held finger (PEN-31): one still finger resting on the page while the pen writes, or resting there when the pen lands. A finger on its own is never a held finger; it scrolls.
-5. When the pen lands while a finger rests still, that finger becomes the held finger. A finger that has already scrolled keeps scrolling, and the pen writes.
+5. When the pen lands while a finger rests still, that finger becomes the held finger. A finger that has already scrolled, or is on its way (it moved more than 2 pt in the last 150 ms, a scroll that starts slowly), keeps scrolling, and the pen writes.
 6. A palm landing before the pen (the normal posture) doesn't block the pen.
 7. Fingers always work on the toolbar; these rules only apply on the canvas.
 8. A change to any of these settings applies at once, also to a notebook that is open.
@@ -245,7 +245,7 @@ The core decides what each touch is (ADR 0001); words as in `GLOSSARY.md` (Touch
 
 1. A two- or three-finger tap only counts if all fingers land and lift within the tap timeout (250 ms by default, UI-19) and move less than 10 pt.
 2. Taps (undo, redo, double tap) do nothing while the pen writes and for 300 ms after it lifts, and a tap that a palm or the held finger took part in doesn't count, so a resting hand never undoes.
-3. A long press is a finger resting still for 500 ms. It never scrolls, draws or taps afterwards.
+3. A long press is a finger resting still for 500 ms: within 10 pt of where it landed, and not on its way (it hasn't moved more than 2 pt in the last 150 ms). So a scroll that starts slowly, or after a slight hold, stays a scroll (#247). A long press never scrolls, draws or taps afterwards.
 4. After an undo, a short toast appears at the bottom ("Undone: stroke") with a "Redo" button.
 
 **Settings:** the undo tap and the three-finger tap can each be turned on or off (UI-19). On by default. Synced.

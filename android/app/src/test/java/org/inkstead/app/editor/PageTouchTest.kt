@@ -50,6 +50,64 @@ class PageTouchTest {
         assertNull(model.heldFinger)
     }
 
+    /**
+     * #247: a finger that creeps up from (x, y) by [ptPer50ms] every 50 ms from [fromMs] to
+     * [toMs], asking for a long press after each move from 500 ms, as the page does. Returns the
+     * meanings and whether a long press was given.
+     */
+    private fun creep(x: Float, y: Float, ptPer50ms: Float, fromMs: Double, toMs: Double): Pair<List<TouchMeaning>, Boolean> {
+        val meanings = ArrayList<TouchMeaning>()
+        var pressed = false
+        var t = fromMs
+        var dy = 0f
+        while (t + 50.0 <= toMs) {
+            t += 50.0
+            dy += ptPer50ms
+            meanings += move(1, TouchPointer.Finger, t, x, y - dy)
+            if (t >= 500.0) pressed = pressed || model.longPress(t + 5.0)
+        }
+        return meanings to pressed
+    }
+
+    @Test
+    fun aSlowStartScrollsAndNeverBecomesALongPress() {
+        down(1, TouchPointer.Finger, 0.0, x = 300f, y = 500f, onObject = true)
+        val (meanings, pressed) = creep(300f, 500f, 0.75f, 0.0, 900.0)
+        assertFalse("a slow start became a long press", pressed)
+        assertTrue(meanings.toString(), meanings.all { it == TouchMeaning.Scroll })
+        assertEquals(TouchMeaning.Scroll, up(1, TouchPointer.Finger, 1000.0, 300f, 380f))
+    }
+
+    @Test
+    fun aSlightHoldThenAScrollIsAScroll() {
+        for (speed in listOf(10f, 0.75f)) {
+            val model = StubPageTouchModel()
+            model.touch(1, TouchPointer.Finger, TouchPhase.Down, 300f, 500f, 8f, 0.0, true)
+            model.touch(1, TouchPointer.Finger, TouchPhase.Move, 300.5f, 500f, 8f, 120.0, false)
+            model.touch(1, TouchPointer.Finger, TouchPhase.Move, 300f, 500.5f, 8f, 250.0, false)
+            var pressed = false
+            var t = 300.0
+            var dy = 0f
+            while (t + 50.0 <= 1100.0) {
+                t += 50.0
+                dy += speed
+                assertEquals(TouchMeaning.Scroll, model.touch(1, TouchPointer.Finger, TouchPhase.Move, 300f, 500f - dy, 8f, t, false))
+                if (t >= 500.0) pressed = pressed || model.longPress(t + 5.0)
+            }
+            assertFalse("a slight hold then $speed pt per 50 ms became a long press", pressed)
+            assertEquals(TouchMeaning.Scroll, model.touch(1, TouchPointer.Finger, TouchPhase.Up, 300f, 350f, null, 1150.0, false))
+        }
+    }
+
+    @Test
+    fun aFingerStartingToScrollIsNotHeldWhenThePenLands() {
+        down(1, TouchPointer.Finger, 0.0, x = 400f, y = 600f)
+        creep(400f, 600f, 1.25f, 0.0, 200.0)
+        assertEquals(TouchMeaning.DrawingStroke, down(2, TouchPointer.Pen, 205.0))
+        assertEquals(TouchMeaning.Scroll, move(1, TouchPointer.Finger, 215.0, 400f, 594f))
+        assertNull("the scrolling finger became the held finger", model.heldFinger)
+    }
+
     @Test
     fun aFingerRestingStillWhenThePenLandsIsHeld() {
         down(1, TouchPointer.Finger, 0.0)

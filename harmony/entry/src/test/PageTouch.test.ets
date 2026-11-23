@@ -53,8 +53,48 @@ function rules(change: (r: TouchRules) => void): TouchRules {
   return r;
 }
 
+/**
+ * #247: a finger creeping up from (x, y) by `pt` every 50 ms from `fromMs` to `toMs`, asking for a
+ * long press after each move from 500 ms, as the page does. True when a long press was given;
+ * `out` gets the meanings.
+ */
+function creep(m: TouchModel, x: number, y: number, pt: number, fromMs: number, toMs: number, out: string[]): boolean {
+  let pressed = false;
+  let t = fromMs;
+  let dy = 0;
+  while (t + 50 <= toMs) {
+    t += 50;
+    dy += pt;
+    out.push(m.touch(1, 'finger', 'move', x, y - dy, 12, t, false));
+    if (t >= LONG_PRESS_MS) {
+      pressed = m.longPress(t + 5) || pressed;
+    }
+  }
+  return pressed;
+}
+
 export default function pageTouchTest() {
   describe('PageTouch', () => {
+    it('aSlowStartOrASlightHoldScrollsAndIsNeitherALongPressNorHeld', 0, () => {
+      // #247: a scroll that starts slowly, or after a slight hold, scrolls.
+      let m = new StubTouchModel();
+      let meanings: string[] = [];
+      play(m, [finger(1, 'down', 1100, 1150, 0)]);
+      expect(creep(m, 1100, 1150, 0.75, 0, 900, meanings)).assertFalse();
+      expect(meanings.every((s: string) => s === 'scroll')).assertTrue();
+      m = new StubTouchModel();
+      meanings = [];
+      play(m, [finger(1, 'down', 1100, 1150, 0), finger(1, 'move', 1100.5, 1150, 120)]);
+      expect(creep(m, 1100, 1150, 0.75, 300, 1100, meanings)).assertFalse();
+      expect(meanings.every((s: string) => s === 'scroll')).assertTrue();
+      // A finger on its way when the pen lands stays a scroll: no Straight line chip.
+      m = new StubTouchModel();
+      play(m, [finger(1, 'down', 400, 600, 0)]);
+      creep(m, 400, 600, 1.25, 0, 200, []);
+      expect(play(m, [pen(2, 'down', 100, 100, 205), finger(1, 'move', 400, 594, 215)])).assertEqual('drawingStroke scroll');
+      expect(m.heldFinger().length).assertEqual(0);
+    });
+
     it('aFingerDragWithoutAPenIsAScroll', 0, () => {
       const m = new StubTouchModel();
       expect(play(m, [finger(1, 'down', 300, 500, 0), finger(1, 'move', 300, 480, 16),

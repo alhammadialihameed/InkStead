@@ -28,6 +28,15 @@ pub const LONG_PRESS_MS: f64 = 500.0;
 /// hold to shape.
 pub const HOLD_SLOP_PT: f64 = 3.0;
 
+/// A finger is resting while its end moves less than this (pt), more than
+/// a hand's tremor and less than a slow start of a scroll (#247).
+pub const STILL_SLOP_PT: f64 = 2.0;
+
+/// A finger that moved within this time (ms) is on its way: not a long
+/// press, and not the held finger when the pen lands (#247: a scroll that
+/// starts slowly). A finger that has not moved since it landed rests.
+pub const STILL_MS: f64 = 150.0;
+
 /// Hold to shape (PEN-18): how long a drawing stroke must rest at its end
 /// to become a shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -202,6 +211,17 @@ struct DownTouch {
     /// Where and when its end last moved more than [`HOLD_SLOP_PT`].
     rest_at: P,
     rest_ms: f64,
+    /// Where and when its end last moved more than [`STILL_SLOP_PT`].
+    still_at: P,
+    still_ms: f64,
+}
+
+impl DownTouch {
+    /// Not on its way at `now_ms`: it has not moved more than
+    /// [`STILL_SLOP_PT`] since it landed, or not in the last [`STILL_MS`].
+    fn resting(&self, now_ms: f64) -> bool {
+        self.still_ms == self.start_ms || now_ms - self.still_ms >= STILL_MS
+    }
 }
 
 /// Follows the touches of one page and says what each one is.
@@ -273,6 +293,8 @@ impl TouchModel {
                     crowded,
                     rest_at: touch.at,
                     rest_ms: touch.t_ms,
+                    still_at: touch.at,
+                    still_ms: touch.t_ms,
                 });
                 meaning
             }
@@ -311,7 +333,7 @@ impl TouchModel {
         let meaning = self.landing(touch);
         if touch.pointer == Pointer::Pen && meaning == Meaning::DrawingStroke {
             self.pen = Some(touch.id);
-            self.hold_a_resting_finger();
+            self.hold_a_resting_finger(touch.t_ms);
         }
         meaning
     }
@@ -361,15 +383,16 @@ impl TouchModel {
 
     /// The pen lands while a finger rests still on the page: that finger
     /// was waiting for it and is the held finger now. A finger that already
-    /// scrolled stays a scroll.
-    fn hold_a_resting_finger(&mut self) {
+    /// scrolled, or is on its way (moved in the last [`STILL_MS`]), stays a
+    /// scroll (#247).
+    fn hold_a_resting_finger(&mut self, now_ms: f64) {
         if self.held_finger().is_some() {
             return;
         }
         if let Some(d) = self
             .down
             .iter_mut()
-            .find(|d| d.meaning == Meaning::Scroll && !d.travelled)
+            .find(|d| d.meaning == Meaning::Scroll && !d.travelled && d.resting(now_ms))
         {
             d.meaning = Meaning::HeldFinger;
         }
@@ -398,6 +421,10 @@ impl TouchModel {
         if (touch.at.0 - d.rest_at.0).hypot(touch.at.1 - d.rest_at.1) > HOLD_SLOP_PT {
             d.rest_at = touch.at;
             d.rest_ms = touch.t_ms;
+        }
+        if (touch.at.0 - d.still_at.0).hypot(touch.at.1 - d.still_at.1) > STILL_SLOP_PT {
+            d.still_at = touch.at;
+            d.still_ms = touch.t_ms;
         }
         if distance > MOVE_LIMIT_PT {
             d.travelled = true;
@@ -553,9 +580,10 @@ impl TouchModel {
 
     /// Whether a finger has rested still long enough at `now_ms` to be a
     /// long press: one finger on its own, at most [`MOVE_LIMIT_PT`] from
-    /// where it landed, for [`LONG_PRESS_MS`], with the pen neither writing
-    /// nor just lifted, outside read mode. That finger becomes the long
-    /// press.
+    /// where it landed, for [`LONG_PRESS_MS`], resting now (not moved more
+    /// than [`STILL_SLOP_PT`] in the last [`STILL_MS`], so a scroll that
+    /// starts slowly is not one, #247), with the pen neither writing nor
+    /// just lifted, outside read mode. That finger becomes the long press.
     pub fn long_press(&mut self, now_ms: f64) -> bool {
         if self.settings.read_mode || self.pen.is_some() || self.just_lifted(now_ms) {
             return false;
@@ -569,7 +597,7 @@ impl TouchModel {
             return false;
         };
         let d = &mut self.down[i];
-        let still = !d.crowded && !d.travelled && d.farthest <= MOVE_LIMIT_PT;
+        let still = !d.crowded && !d.travelled && d.farthest <= MOVE_LIMIT_PT && d.resting(now_ms);
         if still
             && matches!(d.meaning, Meaning::Scroll | Meaning::DrawingStroke)
             && now_ms - d.start_ms >= LONG_PRESS_MS
@@ -1332,6 +1360,122 @@ mod tests {
         );
         assert_eq!(meanings, [Meaning::LongPress, Meaning::LongPress]);
         assert!(!model.scroll_blocked(800.0));
+    }
+
+    /// #247: a finger that creeps from `(x, y)` at `pt_per_50ms` from
+    /// `from_ms` to `to_ms`, asking for a long press after each move as the
+    /// apps do (every 60 ms or so from 500 ms). Returns the meanings and
+    /// whether a long press was ever given.
+    fn creep(
+        model: &mut TouchModel,
+        (x, y): P,
+        pt_per_50ms: f64,
+        from_ms: f64,
+        to_ms: f64,
+    ) -> (Vec<Meaning>, bool) {
+        let mut meanings = Vec::new();
+        let mut pressed = false;
+        let mut t = from_ms;
+        let mut dy = 0.0;
+        while t + 50.0 <= to_ms {
+            t += 50.0;
+            dy += pt_per_50ms;
+            meanings.extend(play(model, &[(1, FINGER, Move, x, y - dy, Some(12.0), t)]));
+            if t >= LONG_PRESS_MS {
+                pressed |= model.long_press(t + 5.0);
+            }
+        }
+        (meanings, pressed)
+    }
+
+    #[test]
+    fn a_slow_start_scrolls_and_never_becomes_a_long_press() {
+        // #247: a scroll that starts slowly (15 pt/s, so under the move
+        // limit at 500 ms) on a table is a scroll: no menu, no cell opened.
+        let mut model = TouchModel::new();
+        let start = (1100.0, 1150.0);
+        let mut meanings = play(
+            &mut model,
+            &[(1, FINGER, Down, start.0, start.1, Some(12.0), 0.0)],
+        );
+        let (moves, pressed) = creep(&mut model, start, 0.75, 0.0, 900.0);
+        meanings.extend(moves);
+        assert!(!pressed, "a slow start became a long press");
+        meanings.extend(play(
+            &mut model,
+            &[
+                (
+                    1,
+                    FINGER,
+                    Move,
+                    start.0,
+                    start.1 - 120.0,
+                    Some(12.0),
+                    1000.0,
+                ),
+                (1, FINGER, Up, start.0, start.1 - 120.0, Some(12.0), 1020.0),
+            ],
+        ));
+        assert!(
+            meanings.iter().all(|m| *m == Meaning::Scroll),
+            "{meanings:?}"
+        );
+    }
+
+    #[test]
+    fn a_slight_hold_then_a_scroll_is_a_scroll() {
+        // #247: the finger rests a moment (less than a long press, with a
+        // little tremor), then scrolls, at a normal speed or slowly.
+        for speed in [10.0, 0.75] {
+            let mut model = TouchModel::new();
+            let start = (1100.0, 1150.0);
+            let mut meanings = play(
+                &mut model,
+                &[
+                    (1, FINGER, Down, start.0, start.1, Some(12.0), 0.0),
+                    (1, FINGER, Move, start.0 + 0.5, start.1, Some(12.0), 120.0),
+                    (1, FINGER, Move, start.0, start.1 + 0.5, Some(12.0), 250.0),
+                ],
+            );
+            let (moves, pressed) = creep(&mut model, start, speed, 300.0, 1100.0);
+            meanings.extend(moves);
+            assert!(
+                !pressed,
+                "a slight hold then {speed} pt/50 ms became a long press"
+            );
+            meanings.extend(play(
+                &mut model,
+                &[(1, FINGER, Up, start.0, start.1 - 150.0, Some(12.0), 1150.0)],
+            ));
+            assert!(
+                meanings.iter().all(|m| *m == Meaning::Scroll),
+                "{speed}: {meanings:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_finger_starting_to_scroll_is_not_held_when_the_pen_lands() {
+        // #247: the finger is on its way (slowly, not yet past the move
+        // limit) when the pen touches down: it stays a scroll, so the pen's
+        // stroke gets no second behavior (no Straight line chip).
+        let mut model = TouchModel::new();
+        play(
+            &mut model,
+            &[(1, FINGER, Down, 400.0, 600.0, Some(12.0), 0.0)],
+        );
+        let (moves, _) = creep(&mut model, (400.0, 600.0), 1.25, 0.0, 200.0);
+        assert!(moves.iter().all(|m| *m == Meaning::Scroll));
+        let meanings = play(
+            &mut model,
+            &[
+                (2, PEN, Down, 100.0, 100.0, None, 205.0),
+                (1, FINGER, Move, 400.0, 594.0, Some(12.0), 215.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, Scroll};
+        assert_eq!(meanings, [D, Scroll]);
+        assert_eq!(model.held_finger(), None);
     }
 
     #[test]
