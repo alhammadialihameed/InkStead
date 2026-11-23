@@ -98,6 +98,31 @@ final class TextBoxUITests: XCTestCase {
         XCTAssertGreaterThan(editor.frame.height, 40, "the text did not wrap")
     }
 
+    /// A box made low on the page scrolls above the keyboard while it is typed in, and stays
+    /// there as it grows (HIG: keep the field being edited in view).
+    @MainActor
+    func testABoxLowOnThePageStaysAboveTheKeyboard() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        let (app, canvas) = openNotebook(["-pen.fingerDrawing", "always"])
+        let text = app.buttons["tool.text"].firstMatch
+        if !text.waitForExistence(timeout: 3) {
+            app.buttons["tool.more"].firstMatch.tap()
+            XCTAssertTrue(text.waitForExistence(timeout: 5), "no Text in More tools")
+        }
+        text.tap()
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.74))
+        start.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.76)))
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 5) else { throw XCTSkip("no on-screen keyboard (a hardware keyboard is connected)") }
+        for words in ["A line long enough to wrap in this box,", " and another one after it,", " and a third to make it grow"] {
+            editor.typeText(words)
+            XCTAssertTrue(wait { editor.frame.maxY <= keyboard.frame.minY + 1 },
+                          "the box is under the keyboard: \(editor.frame), keyboard \(keyboard.frame)")
+        }
+    }
+
     /// T3: on an iPhone the bar over the keyboard shows the format buttons with Done in view.
     @MainActor
     func testOnAnIPhoneDoneIsHittableWithTheFormatBar() throws {
