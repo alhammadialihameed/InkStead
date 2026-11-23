@@ -84,6 +84,21 @@ final class StickyNoteTests: XCTestCase {
         XCTAssertEqual(current(note.id).flatMap(StickyNote.init)?.folded, false)
     }
 
+    /// A finger double tap on an open note types in it (T2): the note must not take the first tap
+    /// for itself (#193), or the double tap never sees the touches. A folded note opens on a tap.
+    func testAnOpenNoteLeavesItsTapsToTheDoubleTap() throws {
+        let note = try XCTUnwrap(model.insertStickyNote(at: CGPoint(x: 300, y: 400)))
+        let center = CGPoint(x: CGFloat(note.x) + StickyNote.side / 2, y: CGFloat(note.y) + StickyNote.side / 2)
+        XCTAssertFalse(canvas.pageView.hasTapTarget(at: center), "an open note took the tap")
+        XCTAssertTrue(model.canvasDoubleTap(at: center), "a double tap did not start typing")
+        XCTAssertEqual(canvas.editingObjectID, note.id)
+        canvas.endTextEditing()
+        let open = try XCTUnwrap(current(note.id))
+        model.setStickyFolded(open, folded: true)
+        let corner = CGPoint(x: CGFloat(note.x) + 5, y: CGFloat(note.y) + 5)
+        XCTAssertTrue(canvas.pageView.hasTapTarget(at: corner), "a folded note is a tap target")
+    }
+
     func testVoiceOverReadsTheFirstLineAndFolded() throws {
         let note = try XCTUnwrap(model.insertStickyNote())
         model.textEdited(note.id, cell: nil, range: NSRange(location: 0, length: 0), text: "## Bring scales\nand a ruler")

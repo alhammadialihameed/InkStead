@@ -288,13 +288,17 @@ extension InkCanvasView {
         addSubview(label)
     }
 
-    private func showFlowPageNumber() {
+    /// Shows the number of the page in view, or of `pageID` when a page was just opened from
+    /// elsewhere (the overview, the page panel, a link): the view may not have reached it yet,
+    /// and the number must say what the title bar says.
+    func showFlowPageNumber(for pageID: String? = nil) {
         guard let flow, flowPages.count > 1 else { return }
         let view = visibleAlongFlow
         let k = flow.page(atStart: view.start, length: view.length)
         // Counted among all pages, whiteboards too, as the title bar does.
         let all = delegate?.canvasFlowPages ?? flowPages
-        guard flowPages.indices.contains(k), let number = all.firstIndex(where: { $0.id == flowPages[k].id }) else { return }
+        let id = pageID ?? (flowPages.indices.contains(k) ? flowPages[k].id : nil)
+        guard let id, let number = all.firstIndex(where: { $0.id == id }) else { return }
         let locale = AppSettings.shared.locale
         flowPageNumber.text = "\((number + 1).formatted(.number.locale(locale))) / \(all.count.formatted(.number.locale(locale)))"
         let size = flowPageNumber.sizeThatFits(CGSize(width: 200, height: 24))
