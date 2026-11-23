@@ -20,7 +20,8 @@ import inkstead, {
   LibraryFolder,
   MdSpan,
   NoteProperty,
-  StrokeStyle
+  StrokeStyle,
+  WetStroke
 } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -1090,6 +1091,67 @@ export function strokeOutline(style: StrokeStyle, points: InkPoint[]): number[] 
     }
   }
   return stubOutline(style, points);
+}
+
+/** What one touch event adds to the wet ink (#190, #182); polygons are x0, y0, x1, y1, ... in pt. */
+export class WetUpdate {
+  restart: boolean = false;
+  piece: number[] = [];
+  live: number[] = [];
+}
+
+/** The stroke the pen is drawing, fed only each event's new points. */
+export interface LiveStroke {
+  add(points: InkPoint[], predicted: InkPoint[]): WetUpdate;
+}
+
+/** The core's wet stroke: each event costs the same however long the stroke is. */
+class CoreLiveStroke implements LiveStroke {
+  private wet: WetStroke;
+
+  constructor(style: StrokeStyle) {
+    this.wet = new WetStroke(style);
+  }
+
+  add(points: InkPoint[], predicted: InkPoint[]): WetUpdate {
+    const u = this.wet.add(points, predicted);
+    const out = new WetUpdate();
+    out.restart = u.restart;
+    out.piece = u.piece;
+    out.live = u.live;
+    return out;
+  }
+}
+
+/** Without the core's wet stroke (an older core, the stub): the whole outline every time. */
+class WholeOutlineStroke implements LiveStroke {
+  private style: StrokeStyle;
+  private points: InkPoint[] = [];
+
+  constructor(style: StrokeStyle) {
+    this.style = style;
+  }
+
+  add(points: InkPoint[], predicted: InkPoint[]): WetUpdate {
+    for (const p of points) {
+      this.points.push(p);
+    }
+    const out = new WetUpdate();
+    out.live = strokeOutline(this.style, this.points.concat(predicted));
+    return out;
+  }
+}
+
+/** The wet ink of a new stroke (#182): the core's when the packaged library has it. */
+export function wetStroke(style: StrokeStyle): LiveStroke {
+  if (hasNativeInk() && typeof inkstead.WetStroke === 'function') {
+    try {
+      return new CoreLiveStroke(style);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: WetStroke failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  return new WholeOutlineStroke(style);
 }
 
 export function builtinTemplates(): string[] {

@@ -21,6 +21,7 @@ import {
   PageFlowLayout,
   PageFlowSlot,
   PageSummary,
+  StrokeStyle,
   StrokeView,
   TouchMeaning,
   TouchModel,
@@ -89,7 +90,7 @@ import {
   tickLabel
 } from '../canvas/ToolsMath';
 import { DeviceSettings } from '../common/DeviceSettings';
-import { strokeOutline } from '../core/CoreBridge';
+import { LiveStroke, strokeOutline, wetStroke } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkMotion, InkPen } from '../design/Motion';
@@ -1971,7 +1972,16 @@ export struct PageCanvas {
       ctx.stroke();
       return;
     }
-    const all: InkPoint[][] = [pts].concat(input.mirroredPoints());
+    const mirrored = input.mirroredPoints();
+    if (mirrored.length === 0 && input.straightFrom < 0 && this.settings.ruler === undefined) {
+      // Only this event's new points go to the core: each event costs the same however long the
+      // stroke is (#190, #182). Pieces and the live end overlap a little; one path fills them.
+      ctx.fillStyle = inkDisplayColor(style.color, this.liveOpacity(style.tool), style.tool, paint, this.c());
+      ctx.fill(this.wetPath(input, { tool: style.tool as PenTool, color: style.color, width: style.width }, pts));
+      return;
+    }
+    this.wet = null;
+    const all: InkPoint[][] = [pts].concat(mirrored);
     for (const list of all) {
       const tail = list === pts ? predictTail(list) : undefined;
       const withTail = tail === undefined ? list : list.concat([tail]);
@@ -1979,6 +1989,38 @@ export struct PageCanvas {
       ctx.fillStyle = inkDisplayColor(style.color, this.liveOpacity(style.tool), style.tool, paint, this.c());
       ctx.fill(outlinePath(outline));
     }
+  }
+
+  /** The wet stroke of the stroke in progress (#182); null when none is started. */
+  private wet: LiveStroke | null = null;
+  private wetInput: CanvasInput | null = null;
+  private wetSent: number = 0;
+  /** The wet stroke's final pieces so far; never changed once added, only appended to. */
+  private wetPieces: Path2D = new Path2D();
+
+  /** The pieces so far and the live end, for this event; only the new points go to the core. */
+  private wetPath(input: CanvasInput, style: StrokeStyle, pts: InkPoint[]): Path2D {
+    if (this.wet === null || this.wetInput !== input || this.wetSent > pts.length) {
+      this.wet = wetStroke(style);
+      this.wetInput = input;
+      this.wetSent = 0;
+      this.wetPieces = new Path2D();
+    }
+    const tail = predictTail(pts);
+    const update = this.wet.add(pts.slice(this.wetSent), tail === undefined ? [] : [tail]);
+    this.wetSent = pts.length;
+    if (update.restart) {
+      this.wetPieces = new Path2D();
+    }
+    if (update.piece.length >= 6) {
+      this.wetPieces.addPath(outlinePath(update.piece));
+    }
+    const all = new Path2D();
+    all.addPath(this.wetPieces);
+    if (update.live.length >= 6) {
+      all.addPath(outlinePath(update.live));
+    }
+    return all;
   }
 
   private liveOpacity(tool: string): number {
