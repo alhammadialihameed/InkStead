@@ -97,7 +97,8 @@ fun PageThumbnail(
 ) {
     val ink = LocalInkColors.current
     val look = org.inkstead.app.editor.CanvasColors(0, ink.page.toArgb(), 0, ink.templateLine.toArgb(), 0, 0, 0).onPaper(paperColor)
-    val thumb by produceState<Thumbnail?>(initialValue = null, page.id, version) {
+    // A turn (PAG-28) does not save the page again, so it asks for the turned preview itself.
+    val thumb by produceState<Thumbnail?>(initialValue = null, page.id, version, page.rotation) {
         value = withContext(Dispatchers.IO) { runCatching { loadThumbnail(loadSvg(page.id), assetFile) }.getOrNull() }
     }
     val pattern = Templates.pattern(page.template, page.width, page.height)
@@ -120,7 +121,7 @@ fun PageThumbnail(
                     drawThumbnail(t)
                 }
             }
-        } else {
+        } else if (page.rotation == 0) {
             withTransform({ scale(k, k, pivot = Offset.Zero) }) { drawPattern(pattern, Color(look.templateLine), 1f / k) }
         }
     }
