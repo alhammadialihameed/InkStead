@@ -172,6 +172,16 @@ object NativeCore : InkCore {
     override fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray =
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
 
+    override fun wetStroke(style: StrokeStyle): org.inkstead.app.ink.WetStroke {
+        val wet = org.inkstead.core.WetStroke(style.toFfi())
+        return object : org.inkstead.app.ink.WetStroke {
+            override fun add(points: List<InkPoint>, predicted: List<InkPoint>): org.inkstead.app.ink.WetUpdate {
+                val u = wet.add(points.map { it.toFfi() }, predicted.map { it.toFfi() })
+                return org.inkstead.app.ink.WetUpdate(u.restart, u.piece.toFloatArray(), u.live.toFloatArray())
+            }
+        }
+    }
+
     override fun builtinTemplates(): List<String> = ffiBuiltinTemplates()
 
     override fun markdownSpans(text: String): List<MdSpan> = ffiMarkdownSpans(text).map { it.toApp() }

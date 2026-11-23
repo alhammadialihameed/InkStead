@@ -390,6 +390,9 @@ class CanvasGestures(private val canvas: CanvasController) {
      * Each move while writing. Returns what to draw over (or instead of) the wet stroke: the held
      * shape following the pen, the ruled line, or the mirror images.
      */
+    /** Whether [inkMove] needs the whole outline of the stroke so far: only to mirror it. */
+    val wantsWholeOutline: Boolean get() = held == null && !ruled && canvas.state.mirror != null
+
     fun inkMove(pts: List<InkPoint>, liveOutline: FloatArray, style: PenStyle, nowMs: Long): Overlay? {
         val last = pts.lastOrNull() ?: return null
         held?.let { fit ->

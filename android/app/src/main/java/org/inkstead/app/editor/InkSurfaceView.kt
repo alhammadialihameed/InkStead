@@ -1554,6 +1554,7 @@ class InkSurfaceView(
         // the touch slop, so only its first few points were drawn. The pen keeps this view.
         parent?.requestDisallowInterceptTouchEvent(true)
         input.clear()
+        wet = null
         val sx = e.getX(i)
         val sy = e.getY(i)
         val selection = c.state.selection
@@ -1890,6 +1891,7 @@ class InkSurfaceView(
             rebuildDry(force = true)
         }
         input.clear()
+        wet = null
     }
 
     /** Drops what the pointer did so far, without an edit. */
@@ -1907,6 +1909,7 @@ class InkSurfaceView(
         eraseHidden = HashSet()
         eraseTrail = null
         input.clear()
+        wet = null
         endPresenceStroke()
         clearWet()
         rebuildDry(force = true)
@@ -1947,6 +1950,38 @@ class InkSurfaceView(
         else -> if (tool.pen != null) "pen" else tool.name.lowercase()
     }
 
+    /** The core's wet stroke of the stroke in progress, null when none is started (#182). */
+    private var wet: org.inkstead.app.ink.WetStroke? = null
+
+    /** How many of the stroke's points the wet stroke has. */
+    private var wetSent = 0
+
+    /**
+     * The wet stroke's final pieces so far, in page coordinates, each its own path (they may wind
+     * either way, so one path could cancel where two overlap). A piece is never changed once added.
+     */
+    private var wetPieces = ArrayList<Path>()
+
+    /**
+     * The wet ink of this event: the pieces so far and the live end. Only the points since the
+     * last event go to the core.
+     */
+    private fun wetParts(c: EditorController, pts: List<org.inkstead.app.ink.InkPoint>, predicted: List<org.inkstead.app.ink.InkPoint>): List<Path> {
+        val w = wet ?: c.wetStroke().also {
+            wet = it
+            wetSent = 0
+            wetPieces = ArrayList()
+        }
+        val update = w.add(if (wetSent < pts.size) ArrayList(pts.subList(wetSent, pts.size)) else emptyList(), predicted)
+        wetSent = pts.size
+        if (update.restart) wetPieces = ArrayList()
+        if (update.piece.size >= 6) wetPieces += SceneRenderer.pathOf(update.piece)
+        val parts = ArrayList<Path>(wetPieces.size + 1)
+        parts += wetPieces
+        if (update.live.size >= 6) parts += SceneRenderer.pathOf(update.live)
+        return parts
+    }
+
     private fun updateWet(c: EditorController) {
         val pts = input.points
         if (pts.isEmpty()) return
@@ -1974,12 +2009,25 @@ class InkSurfaceView(
                     return
                 }
                 val shaped = if (straightFrom >= 0) straightened(c, pts) else pts
-                val withTail = if (settings.penSeen && !penIsFinger && straightFrom < 0) shaped + input.predict() else shaped
-                val outline = c.liveOutline(withTail)
+                val predicted = settings.penSeen && !penIsFinger && straightFrom < 0
+                val cc = canvasController
+                // The whole outline again only where it is needed: a straight line, the mirror and
+                // the pencil's grain. Otherwise the core's wet stroke takes just this event's new
+                // points, so each event costs the same however long the stroke is (#190, #182).
+                val whole = straightFrom >= 0 || wetGrain != null || (cc != null && gestures?.wantsWholeOutline == true)
+                val outline: FloatArray
+                val inkParts: List<Path>
+                if (whole) {
+                    wet = null
+                    outline = c.liveOutline(if (predicted) shaped + input.predict() else shaped)
+                    inkParts = emptyList()
+                } else {
+                    outline = FloatArray(0)
+                    inkParts = wetParts(c, pts, if (predicted) input.predict() else emptyList())
+                }
                 val style = c.state.penStyle
                 val argb = InkColor.toArgb(style.color)
                 val alpha = (((argb ushr 24) and 0xFF) * PenDefaults.opacity(style.tool)).toInt()
-                val cc = canvasController
                 val overlay = if (cc != null) gestures?.inkMove(pts, outline, cc.penStyle(style), SystemClock.uptimeMillis()) else null
                 if (overlay == null || !overlay.hidesInk) {
                     // The pen moved, so the hold starts again.
@@ -1991,7 +2039,8 @@ class InkSurfaceView(
                 renderWet(
                     WetFrame(
                         transform,
-                        ink = if (overlay?.hidesInk == true) null else SceneRenderer.pathOf(outline),
+                        ink = if (overlay?.hidesInk == true || !whole) null else SceneRenderer.pathOf(outline),
+                        inkParts = if (overlay?.hidesInk == true) emptyList() else inkParts,
                         inkArgb = (alpha shl 24) or (argb and 0xFFFFFF),
                         inkGrain = wetGrain,
                         density = density,

@@ -96,6 +96,13 @@ interface InkCore {
     /** The outline polygon for a stroke in progress, `x0, y0, x1, y1, ...` in pt. */
     fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray
 
+    /**
+     * The wet ink of a stroke in progress, fed only the new points of each touch event, so each
+     * event costs the same however long the stroke is (#190, #182). Without the core: the whole
+     * outline each time, as before.
+     */
+    fun wetStroke(style: StrokeStyle): WetStroke = WholeOutlineWetStroke(style) { s, pts -> strokeOutline(s, pts) }
+
     /** Template names the core knows: at least "blank", "lined", "dotted" and "grid". */
     fun builtinTemplates(): List<String>
 

@@ -122,6 +122,11 @@ class WetFrame(
     val inkArgb: Int = Color.BLACK,
     /** The pencil's grain for [ink] (pencil T3); null fills it plainly. */
     val inkGrain: org.inkstead.app.ink.WetPencilGrain? = null,
+    /**
+     * The ink as the core's wet stroke gives it (#182): pieces and the live end that overlap a
+     * little, filled in one opaque color with [inkArgb]'s opacity on the group. Used instead of [ink].
+     */
+    val inkParts: List<Path> = emptyList(),
     val lassoLoop: Path? = null,
     val eraserX: Float = Float.NaN,
     val eraserY: Float = Float.NaN,
@@ -416,6 +421,14 @@ object SceneRenderer {
                 p.fill.color = w.inkArgb
                 canvas.drawPath(it, p.fill)
             }
+        }
+        if (w.inkParts.isNotEmpty()) {
+            // Opaque inside a group, so where the parts overlap the ink doesn't get darker.
+            val alpha = w.inkArgb ushr 24
+            val layer = if (alpha < 255) canvas.saveLayerAlpha(null, alpha) else -1
+            p.fill.color = w.inkArgb or (0xFF shl 24)
+            for (part in w.inkParts) canvas.drawPath(part, p.fill)
+            if (layer >= 0) canvas.restoreToCount(layer)
         }
         val colors = w.colors
         if (w.lassoLoop != null && colors != null) {

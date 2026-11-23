@@ -462,6 +462,9 @@ class EditorController(
     fun liveOutline(points: List<InkPoint>): FloatArray =
         if (points.isEmpty()) FloatArray(0) else core.strokeOutline(state.penStyle, points)
 
+    /** The wet ink of a new stroke in the current pen, fed one touch event at a time (#182). */
+    fun wetStroke(): WetStroke = core.wetStroke(state.penStyle)
+
     /** True when the page on screen takes no edits (PAG-20); tells the user once per try. */
     fun refuseLocked(): Boolean {
         if (!state.currentPage.locked) return false
