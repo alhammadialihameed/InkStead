@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { strokeStartsAt } from '../canvas/PageEdge';
 import { plural } from '../study/StudyText';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
@@ -353,6 +354,8 @@ export struct PageCanvas {
   private oy: number = 0;
   private pageW: number = 595.28;
   private pageH: number = 841.89;
+  /** A pen or finger stroke that landed on the grey around the page: it writes nothing until it lifts. */
+  private offPageId: number = -1;
   /** How the page is shown (PAG-28): drawn through its turn, touches mapped back through it. */
   private turn: PageTurn = new PageTurn(0, 595.28, 841.89);
   /** The page as shown: width and height swap at 90 and 270. Layout and zoom use these. */
@@ -2570,6 +2573,9 @@ export struct PageCanvas {
       }
       case TouchType.Move:
         this.reportMoves(event, now);
+        if (touch.id === this.offPageId) {
+          break;
+        }
         if (touch.id === this.drawId || (this.drawId >= 0 && (isPen || isMouse))) {
           this.moveDrawing(event);
         } else if (touch.id !== this.modifierFinger) {
@@ -2587,6 +2593,8 @@ export struct PageCanvas {
         if (touch.id === this.drawId) {
           this.endDrawing(false);
           this.scheduleLiveMath();
+        } else if (touch.id === this.offPageId) {
+          this.offPageId = -1;
         } else if (touch.id === this.modifierFinger) {
           this.endModifier();
         } else {
@@ -2599,6 +2607,7 @@ export struct PageCanvas {
         if (touch.id === this.drawId) {
           this.endDrawing(true);
         }
+        this.offPageId = -1;
         this.touches.reset();
         this.pointerOf.clear();
         this.landedAt.clear();
@@ -2639,6 +2648,15 @@ export struct PageCanvas {
         this.abandonFingers();
       } else if (this.fingers.size > 0 || this.drawId >= 0) {
         // One finger draws at a time; the core already counts this one as the drawing stroke.
+        return;
+      }
+      // The page alone takes ink and canvas objects: on the grey below it (a phone) or beside it
+      // (a tablet) the stroke writes nothing (#387, as on iPad and Android). A selection's handles
+      // may reach past the edge.
+      const at = this.toPage(touch.x, touch.y);
+      if (!strokeStartsAt(at.x, at.y, this.pageW, this.pageH, this.input?.tool ?? '', this.isBoard()) &&
+        !this.hitsSelection(touch.x, touch.y)) {
+        this.offPageId = touch.id;
         return;
       }
       this.startDrawing(event, touch, isPen);

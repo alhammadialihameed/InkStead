@@ -1289,8 +1289,8 @@ export class CanvasInput {
 
   /**
    * A finger tap: on an object it acts on it whatever the tool (#203): edits a text box or table,
-   * follows a link, ticks a checkbox, selects an image, opens or closes tape. Elsewhere it plays the
-   * recording from there when the audio panel is open.
+   * follows a link, ticks a checkbox, selects an image, opens or closes tape. Elsewhere it ends a
+   * selection, or plays the recording from there when the audio panel is open.
    */
   fingerTap(x: number, y: number): boolean {
     const s = this.session;
@@ -1335,6 +1335,12 @@ export class CanvasInput {
         this.setSelection(sel);
         return true;
       }
+    }
+    // A tap on empty paper ends a selection, whatever the tool, as with the lasso (an image or
+    // table selected with the pen in hand).
+    if (this.hasSelection()) {
+      this.clearSelection();
+      return true;
     }
     this.onAudioTap(x, y);
     return false;

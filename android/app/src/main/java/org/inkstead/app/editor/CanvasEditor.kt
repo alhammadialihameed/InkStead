@@ -166,7 +166,7 @@ private fun Context.findActivity(): Activity? = when (this) {
 /**
  * Taps on the page: calendar events, planner tabs, checkboxes, links and tape (in this order),
  * then text boxes and table cells, with a finger or the pen (#193, Text T2, Table T2), and with a
- * finger also images.
+ * finger also images. A finger tap on empty paper ends the selection.
  */
 fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean {
     val canvas = screen.canvas
@@ -193,6 +193,12 @@ fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Bool
     // A tap on a text box or a table cell edits it, with any tool (#193); a finger tap on an image
     // selects it. The pen opens text boxes and cells too (Text T2, Table T2).
     tapObject(screen, x, y, pen)?.let { return it }
+    // A finger tap on empty paper ends a selection, whatever the tool, as with the lasso (a
+    // table or image selected with the pen in hand). The pen's own tap ends it as it lands.
+    if (!pen && canvas.editor.state.selection != null) {
+        canvas.editor.clearSelection()
+        return true
+    }
     return false
 }
 
