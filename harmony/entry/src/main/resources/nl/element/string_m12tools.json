@@ -87,6 +87,14 @@
     {
       "name": "watercolor_wet",
       "value": "Nat"
+    },
+    {
+      "name": "circle_tip",
+      "value": "Houd stil om te selecteren wat erin zit"
+    },
+    {
+      "name": "circle_tip_phone",
+      "value": "Houd stil om te selecteren"
     }
   ]
 }

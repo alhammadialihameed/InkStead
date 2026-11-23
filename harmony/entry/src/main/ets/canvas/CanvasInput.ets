@@ -267,6 +267,11 @@ export class CanvasInput {
 
   onToast: (key: CanvasToast, arg: string) => void = () => {
   };
+  /** A held loop selected what it holds (PEN-35); the canvas plays the snap's feedback and the tip. */
+  onCircleSelect: () => void = () => {
+  };
+  /** The selection came from circle to lasso: the pen moves it as the lasso would, until it goes. */
+  circleSelected: boolean = false;
   /** A point-by-point shape started (true) or was made or dropped (false); the canvas shows its hint. */
   onPointShape: (active: boolean) => void = () => {
   };
@@ -414,6 +419,15 @@ export class CanvasInput {
         return;
       default:
         break;
+    }
+    if (this.circleSelected && this.isWritingTool() && this.box !== undefined && this.hasSelection()) {
+      // A selection made by circling (PEN-35) moves, scales and turns with the pen as after a lasso loop;
+      // a pen-down elsewhere lets it go and writes.
+      if (hitHandle(this.box, this.rotateGap, p.x, p.y, this.handleReach) !== 'none') {
+        this.startLasso(p);
+        return;
+      }
+      this.clearSelection();
     }
     if (this.isWritingTool() && s.available && s.activeLayerBlocked()) {
       this.mode = 'tap';
@@ -587,6 +601,10 @@ export class CanvasInput {
       return false;
     }
     this.holdTried = true;
+    // Circle to lasso first (PEN-35): a closed loop around ink or objects selects it instead.
+    if (this.circleSelect()) {
+      return true;
+    }
     if (this.style.tool === 'tape' || this.style.tool === 'calligraphy' || this.style.tool === 'brush' ||
       this.style.tool === 'softpaint') {
       return false;
@@ -596,6 +614,34 @@ export class CanvasInput {
       return false;
     }
     this.fit = fit;
+    return true;
+  }
+
+  /**
+   * At the hold: when "Circle to select" is on and the stroke is a closed loop that holds ink or
+   * objects, selects them by the lasso's own rule, as after a lasso loop. The wet stroke goes and
+   * nothing is committed, so there is nothing to undo. False: hold to shape goes on as before.
+   */
+  private circleSelect(): boolean {
+    const s = this.session;
+    if (!this.settings.circleToSelect || !s.available || this.behavior !== NOTHING || this.fill !== undefined ||
+      this.straightFrom >= 0 || this.settings.ruler !== undefined) {
+      return false;
+    }
+    const flat: number[] = [];
+    for (const p of this.points) {
+      flat.push(p.x, p.y);
+    }
+    const fillMode = this.style.tool === 'highlighter' && this.fillMode;
+    const sel = s.circleToLasso(this.style.tool, fillMode, flat, this.settings.lassoKinds);
+    if (sel === undefined) {
+      return false;
+    }
+    this.mode = 'none';
+    this.points = [];
+    this.setSelection(sel);
+    this.circleSelected = true;
+    this.onCircleSelect();
     return true;
   }
 
@@ -669,6 +715,7 @@ export class CanvasInput {
   }
 
   clearSelection(): void {
+    this.circleSelected = false;
     if (!this.hasSelection()) {
       return;
     }

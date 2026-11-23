@@ -137,6 +137,7 @@ import { turnedRotation } from '../canvas/PageTurn';
 import { shapeOutline } from '../canvas/ShapeCatalog';
 import { fitClosed, outlinePoints } from '../canvas/StubShapes';
 import { paintOf, WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
+import { circleAllowedLocal, isLoopLocal } from '../canvas/CircleLasso';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
@@ -871,6 +872,16 @@ class StubPage implements InkPage, CanvasPage {
       return null;
     }
     return paintOf(s.style.color, s.style.width, s.wetness, s.texture, 1, s.id, s.view().outline, darkPage, eInk);
+  }
+
+  /** Circle to lasso (PEN-35): a closed loop that holds something selects it by the lasso's rule. */
+  circleToLasso(tool: CanvasTool, fillMode: boolean, points: number[], mostly: boolean,
+    kinds: SelectKinds): Selection | null {
+    if (!circleAllowedLocal(tool as string, fillMode) || !isLoopLocal(points)) {
+      return null;
+    }
+    const sel = this.select(points, mostly, kinds);
+    return sel.strokes.length + sel.objects.length > 0 ? sel : null;
   }
 
   /** The core's reference render needs the core; the stub has none. */

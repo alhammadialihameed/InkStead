@@ -4399,3 +4399,19 @@ export const watercolorWetnessSteps: () => number[];
 /** The share of pixels that differ by more than tolerance between two RGBA images (bytes 0 to 255). */
 export const watercolorImageDiff: (a: number[], b: number[], tolerance: number) => number;
 // --- end M12 watercolor brush ---
+
+// --- M12 circle to lasso (PEN-35) ---
+// inkstead-ohos/src/circle.rs. At the moment hold to shape fires: a closed loop drawn with a tool that
+// allows it selects what it holds by the lasso's rule (mostly, kinds); null: hold to shape goes on.
+
+export interface InkPage {
+  /** points: x0, y0, x1, y1, ... in page pt. */
+  circleToLasso(tool: PenToolM4, fillMode: boolean, points: number[], mostly: boolean, kinds: SelectKinds):
+    Selection | null;
+}
+
+/** How far (pt) a loop may end from where it started and still close. */
+export const circleToLassoClosePt: () => number;
+/** Not tape; not the highlighter while it fills within lines. */
+export const circleToLassoAllowed: (tool: PenToolM4, fillMode: boolean) => boolean;
+// --- end M12 circle to lasso ---

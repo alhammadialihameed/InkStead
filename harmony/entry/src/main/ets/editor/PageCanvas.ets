@@ -63,6 +63,7 @@ import {
 } from '../canvas/CanvasRenderer';
 import { watercolorTile, watercolorTileCellPt } from '../canvas/CanvasBridge';
 import { WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
+import { CIRCLE_TIPS } from '../canvas/CircleLasso';
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
@@ -182,6 +183,8 @@ const CARD_MARK_FILL = '#E6FFFFFF';
 const HANDLE_VP = 7;
 /** A shape's own handles take a 48 vp region (HDS, PEN-33): 24 vp around their center. */
 const SHAPE_HANDLE_REACH_VP = 24;
+/** Narrower than this, the canvas is on a phone: the shorter circle to lasso tip (PEN-35). */
+const PHONE_MAX_VP = 600;
 const TAP_REACH_VP = 8;
 const ROTATE_GAP_VP = 28;
 /** How often the hold-to-snap and laser timers look. */
@@ -452,6 +455,7 @@ export struct PageCanvas {
       input.onPointShape = (active: boolean) => {
         this.pointHint = active;
       };
+      input.onCircleSelect = () => this.circleSelected();
       input.onEmptyTap = (x: number, y: number) => {
         this.pasteAt = canvasClipboard().length > 0 ? [x, y] : [];
       };
@@ -1178,6 +1182,19 @@ export struct PageCanvas {
     if (this.tool !== 'lasso') {
       this.input?.clearSelection();
     }
+  }
+
+  /**
+   * A held loop selected what it holds (PEN-35). The hold-to-shape snap has no haptic on HarmonyOS, so
+   * neither has this; the first three times (on this device) a toast says how it works (T15).
+   */
+  private circleSelected(): void {
+    const shown = CanvasPrefs.num('circleTipsShown', 0);
+    if (shown >= CIRCLE_TIPS) {
+      return;
+    }
+    CanvasPrefs.set('circleTipsShown', shown + 1);
+    this.onToast(this.viewW < PHONE_MAX_VP ? $r('app.string.circle_tip_phone') : $r('app.string.circle_tip'));
   }
 
   private selectionChanged(): void {
@@ -3908,7 +3925,8 @@ export struct PageCanvas {
   private hitsSelection(x: number, y: number): boolean {
     const input = this.input;
     const box = input?.box;
-    if (input === undefined || box === undefined || this.tool !== 'lasso' || !input.hasSelection()) {
+    if (input === undefined || box === undefined || (this.tool !== 'lasso' && !input.circleSelected) ||
+      !input.hasSelection()) {
       return false;
     }
     const p = this.toPage(x, y);
