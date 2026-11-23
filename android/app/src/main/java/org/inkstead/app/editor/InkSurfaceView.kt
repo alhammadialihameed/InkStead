@@ -833,8 +833,8 @@ class InkSurfaceView(
                 item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
                 else -> context.getString(R.string.a11y_image, item.text)
             }
-            val shown = transform.toScreenRect(rect)
-            val local = Rect(shown.x.toInt(), shown.y.toInt(), shown.right.toInt(), shown.bottom.toInt())
+            val onScreen = transform.toScreenRect(rect)
+            val local = Rect(onScreen.x.toInt(), onScreen.y.toInt(), onScreen.right.toInt(), onScreen.bottom.toInt())
             if (item.isTape) {
                 // Covered or revealed for TalkBack; a tap reveals or covers it; 48 dp even for a thin strip.
                 val (top, bottom) = PageObjectA11y.touchSpan(local.top, local.bottom, (48 * density).toInt())
