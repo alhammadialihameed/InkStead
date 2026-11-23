@@ -142,6 +142,11 @@ private class NativeKnowledgeLibrary(private val lib: InkLibrary) : KnowledgeLib
 
     override fun quickCapture(kind: String, via: String): LibraryItem = lib.quickCapture(kind, via).toApp()
 
+    override fun systemSearchLibraryId(): String = lib.id()
+
+    override fun systemSearchItems(): List<SystemSearchEntry> =
+        lib.systemSearchItems().map { SystemSearchEntry(it.id, it.path, it.title, it.notebook, it.modifiedMs) }
+
     override fun assistantNewNote(text: String): LibraryItem = lib.assistantNewNote(text).toApp()
 
     override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) =

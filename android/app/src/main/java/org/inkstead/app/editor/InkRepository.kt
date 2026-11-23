@@ -195,6 +195,7 @@ class InkRepository(
         private set
 
     private val documentListeners = CopyOnWriteArrayList<(String?) -> Unit>()
+    private val changeListeners = CopyOnWriteArrayList<() -> Unit>()
 
     /** Sync calls that need no answer run here, in order, off the main thread. */
     private val syncExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "inkstead-sync").apply { isDaemon = true } }
@@ -248,7 +249,10 @@ class InkRepository(
                 }
             }
             ChangeKind.Status -> refreshStatus()
-            ChangeKind.Settings -> if (change.path == ENCRYPTION_SETTING) encryptionRevision++ else settingsRevision++
+            ChangeKind.Settings -> {
+                if (change.path == ENCRYPTION_SETTING) encryptionRevision++ else settingsRevision++
+                changeListeners.forEach { it() }
+            }
             ChangeKind.Handoff -> refreshHandoff()
             ChangeKind.Presence -> presenceRevision++
             ChangeKind.Members -> membersRevision++
@@ -258,6 +262,12 @@ class InkRepository(
     fun changed() {
         revision++
         onLibraryChange?.invoke()
+        changeListeners.forEach { it() }
+    }
+
+    /** Calls [listener] after every change to the library's items or settings, on the thread that made it. */
+    fun addChangeListener(listener: () -> Unit) {
+        changeListeners += listener
     }
 
     /**

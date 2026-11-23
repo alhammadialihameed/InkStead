@@ -464,6 +464,17 @@ impl Library {
             .unwrap_or_default())
     }
 
+    /// The item paths of the encrypted folders.
+    pub(crate) fn encrypted_folder_paths(&self) -> Vec<String> {
+        let ids = self.encrypted_folder_ids().unwrap_or_default();
+        let tree = self.tree();
+        ids.iter()
+            .filter_map(|id| ItemId::parse(id).ok())
+            .filter_map(|id| tree.path(&id).map(str::to_owned))
+            .filter(|p| !p.is_empty())
+            .collect()
+    }
+
     /// True when `rel` is inside an encrypted folder (or is one).
     pub(crate) fn in_encrypted_folder(&self, rel: &str) -> bool {
         let Ok(ids) = self.encrypted_folder_ids() else {

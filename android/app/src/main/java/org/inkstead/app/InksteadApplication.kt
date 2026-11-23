@@ -36,6 +36,8 @@ class InksteadApplication : Application() {
                         AppSync.attach(this, repository)
                         // AUD-23: "Keep views up to date" follows this library.
                         org.inkstead.app.ai.ViewsKeeper.attach(this, repository)
+                        // ORG-08: note titles in system search follow this library.
+                        org.inkstead.app.knowledge.SystemSearchKeeper.attach(this, repository)
                     }
                 }
             }, "inkstead-start").start()

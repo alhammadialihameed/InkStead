@@ -534,6 +534,11 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
 
     // The system assistant: the stub makes the note; the core's tests cover the rules.
 
+    // Without the core nothing goes into system search.
+    override fun systemSearchLibraryId(): String = ""
+
+    override fun systemSearchItems(): List<SystemSearchEntry> = emptyList()
+
     override fun assistantNewNote(text: String): LibraryItem = quickCapture("note", "assistant")
 
     override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) {

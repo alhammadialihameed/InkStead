@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import CoreSpotlight
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -436,6 +437,12 @@ private struct KnowledgeChrome: ViewModifier {
             // ORG-20: "Open a note" and "Start a recording" from Siri and Shortcuts.
             .onReceive(NotificationCenter.default.publisher(for: AssistantRequests.posted)) { _ in
                 if let request = AssistantRequests.take() { performAssistant(request) }
+            }
+            // ORG-08: a note's title tapped in Spotlight.
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                      let path = SpotlightKeeper.path(of: id) else { return }
+                AssistantRequests.post(.open(path))
             }
             .task(id: store.isLoaded) {
                 guard store.isLoaded, let request = AssistantRequests.take() else { return }
