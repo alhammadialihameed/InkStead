@@ -57,6 +57,7 @@ pub fn first_line(text: &str) -> String {
         let t = t
             .trim_start_matches('#')
             .trim_start_matches(['-', '*', '>'])
+            .trim_start()
             .trim_start_matches("[ ] ")
             .trim_start_matches("[x] ")
             .trim();
