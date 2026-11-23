@@ -1968,9 +1968,9 @@ impl AiAssistant {
         key: Option<String>,
     ) -> Result<Arc<AiPlan>, AiError> {
         let conversation = lock(&chat.inner).clone();
-        let p = self
-            .inner
-            .prepare_ask_live(&conversation, &note_path, &recording, &question, key)?;
+        let p =
+            self.inner
+                .prepare_ask_live(&conversation, &note_path, &recording, &question, key)?;
         Ok(self.plan(p, Some(chat)))
     }
 
