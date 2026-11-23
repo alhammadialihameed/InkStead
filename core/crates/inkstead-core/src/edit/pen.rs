@@ -36,6 +36,11 @@ pub struct CommitOptions {
     pub scribble: bool,
     pub mirror: Option<MirrorAxis>,
     pub ruler: Option<RulerPose>,
+    /// The id the new stroke gets (pencil T3): the app makes it when the pen
+    /// touches down, so the stroke shows its own grain while it is written.
+    /// Ignored when a stroke with this id is already on the page; mirrored
+    /// copies get ids of their own.
+    pub id: Option<StrokeId>,
 }
 
 /// Stroke fields the pen sets besides its style.
@@ -243,6 +248,11 @@ impl PageEditor {
             }
             None => self.new_stroke(&layer, z, style, points),
         };
+        if let Some(id) = &opts.id
+            && !self.entries.contains_key(id)
+        {
+            stroke.id = id.clone();
+        }
         Self::apply_extras(&mut stroke, extras);
         self.anchor_new_stroke(&mut stroke);
         self.stamp_stroke(&mut stroke);
@@ -491,6 +501,49 @@ mod tests {
     use super::*;
     use crate::edit::tests::{editor, horizontal, pen};
     use crate::ink::geometry;
+
+    /// Pencil T3: the stroke keeps the id the app made at pen-down, so the
+    /// grain it showed while written is the grain it keeps. Mirrored copies
+    /// get ids of their own, and an id already on the page is not reused.
+    #[test]
+    fn a_stroke_keeps_the_id_the_app_gave_it_at_pen_down() {
+        let (_dir, mut ed) = editor();
+        let id = StrokeId::generate();
+        let opts = CommitOptions {
+            id: Some(id.clone()),
+            mirror: Some(MirrorAxis {
+                kind: "vertical".into(),
+                x: 300.0,
+                y: 0.0,
+                angle_deg: 0.0,
+            }),
+            ..CommitOptions::default()
+        };
+        let r = ed
+            .commit_stroke(pen(), &PenExtras::default(), horizontal(100.0), &opts)
+            .unwrap();
+        assert_eq!(r.change.added.len(), 2);
+        let ids: Vec<StrokeId> = r.change.added.iter().map(|v| v.id.clone()).collect();
+        assert!(ids.contains(&id), "{ids:?}");
+        let copy = ids.iter().find(|i| **i != id).unwrap();
+        assert_eq!(ed.stroke(copy).unwrap().mirror_of(), Some(id.as_str()));
+        // The same id again: the new stroke gets a fresh one.
+        let again = CommitOptions {
+            id: Some(id.clone()),
+            ..CommitOptions::default()
+        };
+        let r = ed
+            .commit_stroke(pen(), &PenExtras::default(), horizontal(200.0), &again)
+            .unwrap();
+        assert_eq!(r.change.added.len(), 1);
+        assert_ne!(r.change.added[0].id, id);
+        // Undo and redo keep it.
+        ed.undo();
+        ed.undo();
+        assert!(ed.stroke(&id).is_none());
+        ed.redo();
+        assert!(ed.stroke(&id).is_some());
+    }
 
     #[test]
     fn mirror_is_exact() {

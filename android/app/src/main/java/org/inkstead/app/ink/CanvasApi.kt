@@ -82,6 +82,12 @@ interface CanvasGeometry {
  * summary and saving. Mutating calls are one undo step each.
  */
 interface CanvasPage {
+    /**
+     * A fresh id for the stroke the pen starts (pencil T3): the wet pencil draws its grain from it
+     * and the commit gives the stroke the same id, so the grain does not change when the pen lifts.
+     */
+    fun newStrokeId(): String = "s-" + java.util.UUID.randomUUID().toString().replace("-", "")
+
     fun strokes(): List<StrokeView>
     fun objects(): List<CanvasObject>
     fun objectsIn(rect: InkRect): List<CanvasObject>

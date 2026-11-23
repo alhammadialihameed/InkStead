@@ -255,6 +255,8 @@ struct InkCommitOptions: Equatable {
     var scribble: Bool
     var mirror: InkMirror?
     var ruler: InkRulerPose?
+    /// The new stroke's id, made at pen-down (pencil T3); nil: the core makes one.
+    var strokeId: String? = nil
 }
 
 struct InkCommitResult: Equatable {

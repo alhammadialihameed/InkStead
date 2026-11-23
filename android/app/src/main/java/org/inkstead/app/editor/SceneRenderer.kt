@@ -120,6 +120,8 @@ class WetFrame(
     val transform: ViewTransform,
     val ink: Path? = null,
     val inkArgb: Int = Color.BLACK,
+    /** The pencil's grain for [ink] (pencil T3); null fills it plainly. */
+    val inkGrain: org.inkstead.app.ink.WetPencilGrain? = null,
     val lassoLoop: Path? = null,
     val eraserX: Float = Float.NaN,
     val eraserY: Float = Float.NaN,
@@ -406,9 +408,14 @@ object SceneRenderer {
         canvas.applyTransform(w.transform)
         w.ink?.let {
             // One fill for the whole outline, so a translucent highlight never darkens where it
-            // crosses itself (PEN-02, PEN-07).
-            p.fill.color = w.inkArgb
-            canvas.drawPath(it, p.fill)
+            // crosses itself (PEN-02, PEN-07); the pencil through its grain (pencil T3).
+            val grain = w.inkGrain
+            if (grain != null) {
+                grain.draw(canvas, it, w.inkArgb)
+            } else {
+                p.fill.color = w.inkArgb
+                canvas.drawPath(it, p.fill)
+            }
         }
         val colors = w.colors
         if (w.lassoLoop != null && colors != null) {

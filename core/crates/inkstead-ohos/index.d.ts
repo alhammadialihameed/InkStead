@@ -1122,7 +1122,11 @@ export interface CommitOptions {
   scribble: boolean;
   mirror?: MirrorAxis | null;
   ruler?: RulerPose | null;
+  /** The new stroke's id, from newStrokeId() at pen-down (pencil T3); empty: the core makes one. */
+  id?: string | null;
 }
+/** A fresh stroke id for the stroke the pen starts (pencil T3). */
+export const newStrokeId: () => string;
 /** kind: 'stroke' | 'scribble' | 'ruled' | 'check'. */
 export interface CommitResult { change: PageChange; kind: string; lengthPt: number; }
 /** kind: 'length' (cm) | 'angle' (degrees) | 'area' (cm²) | 'perimeter' (cm). */

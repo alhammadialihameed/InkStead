@@ -17,6 +17,10 @@ private let quiet: [String: CAAction] = [
 /// Pieces and tail overlap a little. They are filled in the stroke's color
 /// without its alpha, and the alpha is the layer's opacity, applied to the
 /// group, so the overlaps don't show.
+///
+/// The pencil (pencil T3) shows its grain while it is written: pieces and
+/// tail are then the mask of the grain's blocks, each block made once as the
+/// stroke reaches it, from the id the stroke keeps when it is committed.
 final class WetInkLayer: CALayer {
     /// One copy of the stroke per transform: the stroke itself, or its
     /// mirror images.
@@ -25,14 +29,29 @@ final class WetInkLayer: CALayer {
     /// The pieces so far and the live tail, for the zoom window.
     private var piecePaths: [CGPath] = []
     private var livePath: CGPath?
+    /// The pencil's grain seed; nil draws a plain fill.
+    private var grainSeed: UInt32?
+    /// The grain's blocks made so far, and the page rect (pt) they cover.
+    private var grainBlocks = Set<GrainBlock>()
+    private(set) var grainRect = CGRect.null
+
+    private struct GrainBlock: Hashable {
+        let x: Int
+        let y: Int
+    }
 
     private final class Copy {
         let layer = CALayer()
+        /// The pieces and the live tail: drawn, or the grain's mask.
+        let shapes = CALayer()
         let pieces = CALayer()
         let live = CAShapeLayer()
+        /// The pencil's grain blocks, seen through `shapes`; nil for a plain fill.
+        let grain: CALayer?
 
-        init(transform: CGAffineTransform, fill: CGColor) {
-            for sublayer in [layer, pieces, live] {
+        init(transform: CGAffineTransform, fill: CGColor, grained: Bool) {
+            grain = grained ? CALayer() : nil
+            for sublayer in [layer, shapes, pieces, live] + (grain.map { [$0] } ?? []) {
                 sublayer.anchorPoint = .zero
                 sublayer.position = .zero
                 sublayer.actions = quiet
@@ -40,8 +59,23 @@ final class WetInkLayer: CALayer {
             layer.setAffineTransform(transform)
             live.fillColor = fill
             live.fillRule = .nonZero
-            layer.addSublayer(pieces)
-            layer.addSublayer(live)
+            shapes.addSublayer(pieces)
+            shapes.addSublayer(live)
+            if let grain {
+                grain.mask = shapes
+                layer.addSublayer(grain)
+            } else {
+                layer.addSublayer(shapes)
+            }
+        }
+
+        /// The grain layer and its mask cover `rect` (pt), in page coordinates.
+        func cover(_ rect: CGRect) {
+            guard let grain else { return }
+            for l in [grain, shapes] {
+                l.bounds = rect
+                l.position = rect.origin
+            }
         }
     }
 
@@ -59,14 +93,46 @@ final class WetInkLayer: CALayer {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Starts a stroke in `color`, drawn once per transform.
-    func begin(color: CGColor, transforms: [CGAffineTransform]) {
+    /// Starts a stroke in `color`, drawn once per transform; with `grainSeed`
+    /// (the pencil) through the grain of the stroke with that seed.
+    func begin(color: CGColor, transforms: [CGAffineTransform], grainSeed: UInt32? = nil) {
         clear()
         fill = color.copy(alpha: 1) ?? color
         opacity = Float(color.alpha)
-        copies = transforms.map { Copy(transform: $0, fill: fill) }
+        self.grainSeed = grainSeed
+        copies = transforms.map { Copy(transform: $0, fill: fill, grained: grainSeed != nil) }
         for copy in copies { addSublayer(copy.layer) }
     }
+
+    /// Makes the grain's blocks that `rect` (pt) reaches and has not had yet.
+    private func grow(to rect: CGRect) {
+        guard let seed = grainSeed, !copies.isEmpty, !rect.isNull else { return }
+        var grew = false
+        for b in PencilGrain.blocks(covering: rect.insetBy(dx: -1, dy: -1)) {
+            let key = GrainBlock(x: b.x, y: b.y)
+            guard !grainBlocks.contains(key), let image = PencilGrain.block(seed: seed, x: b.x, y: b.y, color: fill)
+            else { continue }
+            grainBlocks.insert(key)
+            let frame = PencilGrain.blockRect(x: b.x, y: b.y)
+            for copy in copies {
+                let tile = CALayer()
+                tile.actions = quiet
+                tile.contents = image
+                tile.magnificationFilter = .nearest
+                tile.minificationFilter = .nearest
+                tile.frame = frame
+                copy.grain?.addSublayer(tile)
+            }
+            grainRect = grainRect.union(frame)
+            grew = true
+        }
+        if grew {
+            for copy in copies { copy.cover(grainRect) }
+        }
+    }
+
+    /// The grain's blocks so far (for tests).
+    var grainBlockCount: Int { grainBlocks.count }
 
     /// Takes what changed since the last touch event.
     func apply(_ update: WetInkUpdate) {
@@ -81,6 +147,7 @@ final class WetInkLayer: CALayer {
         guard !copies.isEmpty, outline.count >= 6 else { return }
         let path = InkGeometry.path(outline: outline)
         piecePaths.append(path)
+        grow(to: path.boundingBoxOfPath)
         for copy in copies {
             let piece = CAShapeLayer()
             piece.anchorPoint = .zero
@@ -101,6 +168,7 @@ final class WetInkLayer: CALayer {
     /// Replaces the live tail with a path of its own.
     func setLive(path: CGPath?) {
         livePath = path
+        if let path { grow(to: path.boundingBoxOfPath) }
         for copy in copies { copy.live.path = path }
     }
 
@@ -123,6 +191,9 @@ final class WetInkLayer: CALayer {
     func clear() {
         piecePaths = []
         livePath = nil
+        grainSeed = nil
+        grainBlocks = []
+        grainRect = .null
         piecesHidden = false
         for copy in copies { copy.layer.removeFromSuperlayer() }
         copies = []

@@ -181,7 +181,9 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
             }
         }
         val group = opts.mirror?.let { StubCore.newId("g") }
-        val first = newStroke(style, pts, shape = shape, group = group, pattern = style.pattern.takeIf { style.tool == PenTool.Tape })
+        // The id made at pen-down (pencil T3), unless a stroke on the page has it already.
+        val id = opts.strokeId?.takeIf { want -> strokeList().none { it.view.id == want } }
+        val first = newStroke(style, pts, shape = shape, group = group, pattern = style.pattern.takeIf { style.tool == PenTool.Tape }, id = id)
         val added = arrayListOf(first)
         opts.mirror?.let { axis ->
             for (m in MirrorMath.images(axis)) {
@@ -206,13 +208,14 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         mirrorOf: String? = null,
         pattern: String? = null,
         fill: FloatArray? = null,
+        id: String? = null,
     ): StubStroke {
         val like = StrokeView(
             "", style.strokeStyle, InkRect(0f, 0f, 0f, 0f), FloatArray(0), 1f,
             layer = layers.active, shape = shape, fillOutline = FloatArray(0), fillColor = style.fill.takeIf { fill != null },
             pattern = pattern, mirrorOf = mirrorOf, group = group,
         )
-        val s = page.makeStroke(style.strokeStyle, points, like = like)
+        val s = page.makeStroke(style.strokeStyle, points, id = id ?: StubCore.newId("s"), like = like)
         if (fill == null) return s
         val v = s.view
         return StubStroke(

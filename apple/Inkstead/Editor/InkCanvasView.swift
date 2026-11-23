@@ -49,8 +49,9 @@ protocol InkCanvasDelegate: AnyObject {
     var activePenStyle: InkPenStyle { get }
     var mirrorAxis: InkMirror? { get }
     var rulerPose: InkRulerPose? { get }
-    /// The commit with scribble, mirror and ruler (PEN-12, PEN-21, PEN-29). Nil: use `canvasCommitStroke`.
-    func canvasCommit(style: InkPenStyle, points: [InkSample]) -> InkPageChange?
+    /// The commit with scribble, mirror and ruler (PEN-12, PEN-21, PEN-29), giving the stroke
+    /// `strokeId` when set (pencil T3). Nil: use `canvasCommitStroke`.
+    func canvasCommit(style: InkPenStyle, points: [InkSample], strokeId: String?) -> InkPageChange?
     func canvasRecognizeShape(style: InkPenStyle, points: [InkSample]) -> InkShapeFit?
     func canvasAdjustShape(_ fit: InkShapeFit, to point: CGPoint) -> InkShapeFit
     func canvasPanelShape(in rect: CGRect) -> InkShapeFit?
@@ -1051,6 +1052,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let wetInk = WetInkLayer()
     private let wetMirrorInk = WetInkLayer()
     private var wetStroke: WetInkStroke?
+    /// The id the pen's stroke gets when it is committed, made at pen-down: the
+    /// wet pencil draws its grain from it (pencil T3).
+    private var penStrokeId: String?
     /// The mirror axis the wet ink is drawn with.
     private var wetMirror: InkMirror?
     /// Samples given to `wetStroke` so far.
@@ -2629,6 +2633,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if roll != 0, penStyle.tool == .calligraphy || penStyle.tool == .brush {
                 penStyle.nibAngle = (penStyle.nibAngle + roll).truncatingRemainder(dividingBy: 180)
             }
+            penStrokeId = StrokeIds.next()
             startWetStroke()
             previewLayer.strokeColor = fillColor(strokeStyle, opacity: 1)
             previewLayer.lineWidth = CGFloat(strokeStyle.width)
@@ -3028,7 +3033,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if penStyle.tool == .tape {
             input = TapeStrip.points(points, freehand: CanvasSettings.shared.tapeFreehand)
         }
-        if let change = delegate.canvasCommit(style: penStyle, points: input) {
+        let id = penStrokeId
+        penStrokeId = nil
+        if let change = delegate.canvasCommit(style: penStyle, points: input, strokeId: id) {
             apply(change)
         } else if let stroke = delegate.canvasCommitStroke(style: strokeStyle, points: input) {
             apply(InkPageChange(added: [stroke], removed: []))
@@ -3044,8 +3051,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         wetSent = 0
         wetMirror = delegate.mirrorAxis
         let color = fillColor(strokeStyle, opacity: StubGeometry.opacity(for: strokeStyle.tool) * penStyle.opacity)
-        wetInk.begin(color: color, transforms: [.identity])
-        wetMirrorInk.begin(color: color, transforms: wetMirror.map { StubCanvasMath.mirrorTransforms($0) } ?? [])
+        // The pencil's grain while it is written (pencil T3): the grain of the id the stroke keeps.
+        // Mirror images show the same grain mirrored; once kept, each has its own.
+        let grain = strokeStyle.tool == .pencil ? penStrokeId.map(PencilGrain.seed) : nil
+        wetInk.begin(color: color, transforms: [.identity], grainSeed: grain)
+        wetMirrorInk.begin(color: color, transforms: wetMirror.map { StubCanvasMath.mirrorTransforms($0) } ?? [], grainSeed: grain)
     }
 
     private func clearWetInk() {

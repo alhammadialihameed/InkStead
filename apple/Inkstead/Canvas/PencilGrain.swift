@@ -91,3 +91,64 @@ extension PencilGrain {
         return (image, rect)
     }
 }
+
+extension PencilGrain {
+    /// Cells per side of one block of the wet stroke's grain: 64 pt. The wet pencil gets its grain
+    /// block by block as it reaches new paper, so the work per touch event stays small however long
+    /// the stroke gets.
+    static let blockCells = 128
+
+    /// One block's side on the paper, in pt.
+    static var blockPt: Double { Double(blockCells) * cellPt }
+
+    /// The blocks (column, row) that `rect` (pt) touches.
+    static func blocks(covering rect: CGRect) -> [(x: Int, y: Int)] {
+        guard !rect.isNull, rect.minX.isFinite, rect.minY.isFinite, rect.maxX.isFinite, rect.maxY.isFinite
+        else { return [] }
+        let x0 = Int((Double(rect.minX) / blockPt).rounded(.down))
+        let y0 = Int((Double(rect.minY) / blockPt).rounded(.down))
+        let x1 = Int((Double(rect.maxX) / blockPt).rounded(.down))
+        let y1 = Int((Double(rect.maxY) / blockPt).rounded(.down))
+        // A stroke never spans more than a page of blocks; anything wider is not a pen stroke.
+        guard x1 - x0 < 64, y1 - y0 < 64 else { return [] }
+        var out: [(x: Int, y: Int)] = []
+        for y in y0...y1 {
+            for x in x0...x1 { out.append((x, y)) }
+        }
+        return out
+    }
+
+    /// The rect (pt) of block (`x`, `y`).
+    static func blockRect(x: Int, y: Int) -> CGRect {
+        CGRect(x: Double(x) * blockPt, y: Double(y) * blockPt, width: blockPt, height: blockPt)
+    }
+
+    /// Block (`x`, `y`) of the grain of stroke `seed` in the opaque `color`, as a layer's contents:
+    /// one pixel per cell, rows top to bottom (a layer's first row is at its top), each pixel the
+    /// color at the cell's grain, premultiplied. The same cells as `mask`, so the wet stroke and
+    /// the kept one show the same grain.
+    static func block(seed: UInt32, x: Int, y: Int, color: CGColor) -> CGImage? {
+        guard let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let c = color.converted(to: srgb, intent: .defaultIntent, options: nil)?.components ?? [0, 0, 0, 1]
+        let rgb = c.count >= 3 ? (Double(c[0]), Double(c[1]), Double(c[2])) : (Double(c[0]), Double(c[0]), Double(c[0]))
+        let n = blockCells
+        let cx0 = x * n
+        let cy0 = y * n
+        var bytes = [UInt8](repeating: 0, count: n * n * 4)
+        for j in 0..<n {
+            let py = (Double(cy0 + j) + 0.5) * cellPt
+            for i in 0..<n {
+                let a = Double(at(seed, x: (Double(cx0 + i) + 0.5) * cellPt, y: py))
+                let k = (j * n + i) * 4
+                bytes[k] = UInt8((rgb.0 * a * 255).rounded())
+                bytes[k + 1] = UInt8((rgb.1 * a * 255).rounded())
+                bytes[k + 2] = UInt8((rgb.2 * a * 255).rounded())
+                bytes[k + 3] = UInt8((a * 255).rounded())
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: srgb,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+}

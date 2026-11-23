@@ -12,7 +12,10 @@ file adds what is the pencil's own.
 - **T2 Tilting shades.** With the pen tilted (altitude under 30°) the line widens up to 4×, so the side of the tip
   shades as a real pencil does. Pens without tilt draw the upright line.
 - **T3 The same grain on every device.** The grain is seeded with the stroke's id, so a page synced to another
-  device or platform shows the same texture, and a PDF export keeps it as a vector pattern.
+  device or platform shows the same texture, and a PDF export keeps it as a vector pattern. The grain shows while
+  the line is written, not only once the pen lifts: the app makes the stroke's id at pen-down, draws the wet line
+  through that id's grain, and the commit gives the stroke the same id, so nothing changes when the pen lifts.
+  Mirror images show the same grain mirrored while written and their own grain once kept.
 - **T4 Hover shows the tilted width.** Where the pen reports hover and tilt, the hover preview shows the width the
   tilt will give.
 
@@ -37,5 +40,5 @@ No pencil-specific feedback beyond that.
 |---|---|---|---|---|
 | T1 width and opacity | `pressure_changes_width_per_pen`, `light_is_above_default_and_firm_below` | | | |
 | T2 tilt | `tilted_pencil_is_wider` | `PencilToolTests.testATiltedPencilIsDrawnWiderThanAnUprightOne`, `testTheTiltFactorFollowsTheCore` | `InkImageTest.aTiltedPencilIsDrawnWiderThanAnUprightOne`, `PencilTiltTest.theTiltWidensThePencilAsTheCoreDoes`, `aTiltedPencilStrokeIsWiderThanAnUprightOne` | a tilted Pencil and Android pen on a device |
-| T3 same grain | `same_outline_on_every_platform`, `same_points_give_the_same_outline`, `ink::grain` (`the_grain_seed_comes_from_the_stroke_id`, `the_grain_sits_on_the_paper`, `shaders_can_check_themselves_against_these_values`); PDF export: `the_pdf_grain_is_the_cores_grain`, `the_pdf_grain_follows_the_outline`, `pencil_strokes_carry_their_grain_into_the_pdf` | `PencilGrainTests` | `PencilGrainTest` | the iPad and Android renderers draw the grain on the wet and dry pencil, after the Phase 1 Pencil test (HarmonyOS: `PencilGrain` in the canvas) |
+| T3 same grain | `same_outline_on_every_platform`, `same_points_give_the_same_outline`, `ink::grain` (`the_grain_seed_comes_from_the_stroke_id`, `the_grain_sits_on_the_paper`, `shaders_can_check_themselves_against_these_values`); PDF export: `the_pdf_grain_is_the_cores_grain`, `the_pdf_grain_follows_the_outline`, `pencil_strokes_carry_their_grain_into_the_pdf`; wet: `a_stroke_keeps_the_id_the_app_gave_it_at_pen_down`, `new_stroke_id_is_a_stroke_id` | `PencilGrainTests` (wet: `testAWetBlockHoldsEachCellsGrainTopToBottom`, `testTheWetPencilGetsItsGrainAsItReachesNewPaper`, `testTheCommittedStrokeKeepsThePenDownId`) | `PencilGrainTest`, `WetPencilGrainTest`, `PencilGrainShaderTest` (wet: `theWetPencilShowsEachCellsGrainAcrossBlocks`) | the wet grain on HarmonyOS; the look under the Pencil and the frame time while writing a full page in pencil, on a device |
 | T4 hover width | | `PencilToolTests.testTheHoverCircleShowsTheTiltedWidth` | `PencilTiltTest.theHoverTipShowsTheTiltedWidth` | hovering with tilt needs a Pencil or pen on a device |

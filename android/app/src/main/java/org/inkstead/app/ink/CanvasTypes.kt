@@ -75,7 +75,13 @@ data class MirrorAxis(val kind: String, val x: Float, val y: Float, val angleDeg
 /** Where the ruler, set square or protractor lies on the page (PEN-21), and the drawing scale. */
 data class RulerPose(val kind: String, val x: Float, val y: Float, val angleDeg: Float, val scale: Float = 1f)
 
-data class CommitOptions(val scribble: Boolean = false, val mirror: MirrorAxis? = null, val ruler: RulerPose? = null)
+/** [strokeId]: the new stroke's id, made at pen-down (pencil T3); null: the core makes one. */
+data class CommitOptions(
+    val scribble: Boolean = false,
+    val mirror: MirrorAxis? = null,
+    val ruler: RulerPose? = null,
+    val strokeId: String? = null,
+)
 
 /** What a pen-up did: [kind] is stroke, scribble or ruled; [lengthPt] the length of a ruled line. */
 data class CommitResult(val change: PageChange, val kind: String, val lengthPt: Float)
