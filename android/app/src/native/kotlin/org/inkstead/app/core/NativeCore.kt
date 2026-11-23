@@ -194,6 +194,12 @@ private class NativeJoin(private val join: JoinPending) : PendingJoin {
 }
 
 internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
+    override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { f ->
+        org.inkstead.app.ink.KeptFont(
+            f.id, f.name, f.size.toLong(), f.files.map { org.inkstead.app.ink.KeptFontFile(it.style, it.path) }, f.used,
+        )
+    }
+
     override fun listNotebooks(): List<NotebookInfo> =
         lib.listNotebooks().filter { it.kind == NotebookKind.INK }.map { NotebookInfo(it.id, it.title, it.modifiedMs) }
 

@@ -56,6 +56,7 @@ import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
 import { StickyNote, stickyShownRect } from '../canvas/StickyNote';
 import { PageVideo } from '../canvas/PageVideo';
+import { CatalogFonts } from '../canvas/CatalogFonts';
 import { IconPaths } from '../design/IconPaths';
 import {
   easternDigits,
@@ -409,6 +410,11 @@ export struct PageCanvas {
     this.lassoRect = this.settings.lassoRect;
     this.unknownLabel = this.text($r('app.string.canvas_unknown_object'));
     const c = this.controller;
+    // Text in a font the library keeps shows in that font (UI-27).
+    const lib = c?.libraryHandle;
+    if (lib !== undefined && lib.keptFonts !== undefined) {
+      CatalogFonts.register(this.getUIContext(), lib.keptFonts());
+    }
     if (c !== undefined) {
       const input = new CanvasInput(c, this.settings);
       input.onToast = (key: CanvasToast, arg: string) => this.showToast(key, arg);

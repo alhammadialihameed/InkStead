@@ -328,6 +328,8 @@ final class NotebookEditorModel {
         self.notebookID = notebookID
         notebook = try library.openNotebook(id: notebookID)
         title = notebook.title
+        // Text in a font the library keeps shows in that font (UI-27).
+        if let fonts = library.fonts { CatalogFonts.register(fonts.keptFonts()) }
         let builtin = library.builtinTemplates()
         templates = builtin.isEmpty ? PaperTemplate.fallbackNames : builtin
         let m1Styles: [InkTool: InkStyle] = [
