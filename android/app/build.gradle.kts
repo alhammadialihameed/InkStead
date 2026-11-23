@@ -717,11 +717,54 @@ abstract class ProguardUuid : DefaultTask() {
     }
 }
 
+/**
+ * The bridges load their adapters by name (`Class.forName(...).getField("INSTANCE")`), which R8 cannot
+ * see: an adapter without a keep rule is removed, and a release build silently runs on the stubs (#425).
+ * Fails the release build when a class the code loads by name was compiled into it but is missing from
+ * R8's mapping under its own name. The names come from the code, so a new adapter can't be forgotten.
+ */
+abstract class CheckReflectiveAdapters : DefaultTask() {
+    @get:InputFile
+    abstract val mapping: RegularFileProperty
+
+    @get:InputFiles
+    abstract val sources: ConfigurableFileCollection
+
+    @get:InputFiles
+    abstract val compiledClasses: ConfigurableFileCollection
+
+    @TaskAction
+    fun check() {
+        val literal = Regex(""""(org\.inkstead\.app(?:\.[a-z]\w*)+\.[A-Z]\w*)"""")
+        val loaded = sources.files.filter { it.extension == "kt" }.map { it.readText() }
+            .filter { "Class.forName" in it }
+            .flatMap { text -> literal.findAll(text).map { it.groupValues[1] } }
+            .toSet()
+        val roots = compiledClasses.files.filter { it.isDirectory }
+        val compiled = loaded.filter { name -> roots.any { File(it, name.replace('.', '/') + ".class").isFile } }
+        val kept = mapping.get().asFile.readLines().filter { "->" in it && !it.startsWith(" ") }
+            .map { it.substringBefore(" ->") to it.substringAfter("-> ").removeSuffix(":") }
+            .filter { (from, to) -> from == to }.map { it.first }.toSet()
+        val missing = compiled.filter { it !in kept }
+        if (missing.isNotEmpty()) {
+            throw GradleException("R8 removed or renamed classes the app loads by name (add a keep rule to proguard-rules.pro): $missing")
+        }
+        logger.lifecycle("checkReflectiveAdapters: ${compiled.size} adapters loaded by name are kept")
+    }
+}
+
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
-        val uuid = tasks.register<ProguardUuid>("inksteadProguardUuid${variant.name.replaceFirstChar { it.uppercase() }}") {
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val uuid = tasks.register<ProguardUuid>("inksteadProguardUuid$cap") {
             mapping.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.OBFUSCATION_MAPPING_FILE))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(uuid, ProguardUuid::output)
+        val adapters = tasks.register<CheckReflectiveAdapters>("checkReflectiveAdapters$cap") {
+            mapping.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.OBFUSCATION_MAPPING_FILE))
+            sources.from(fileTree("src") { include("**/*.kt") })
+            compiledClasses.from(tasks.named("compile${cap}Kotlin").map { it.outputs.files })
+        }
+        tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(adapters) }
     }
 }

@@ -44,6 +44,10 @@ android/scripts/build-core.sh    # core .so files and Kotlin bindings (optional)
 cd android && ./gradlew assembleDebug testDebugUnitTest
 ```
 
+Before merging anything that adds an adapter the app loads by name, or touches `proguard-rules.pro`, also build a release:
+`./gradlew assembleRelease -Pinkstead.signReleaseWithDebugKey=true`. Its `checkReflectiveAdapters` step fails when R8 removed or
+renamed a class the code loads with `Class.forName`, which would make a release build run on the stubs.
+
 See `android/README.md`.
 
 **HarmonyOS** (DevEco Studio or the Command Line Tools for HarmonyOS): build the core with `harmony/scripts/build-core.sh`, then build in DevEco Studio or with `hvigorw assembleHap`. See `harmony/README.md`.
