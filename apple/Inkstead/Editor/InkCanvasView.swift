@@ -480,6 +480,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
                     let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
                     scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: top), animated: false)
                 }
+                // The page number bottom right says the opened page, as the title bar does (PAG-09).
+                showFlowPageNumber(for: page.id)
             }
             pageView.refreshSharp()
         }

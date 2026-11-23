@@ -3,12 +3,38 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The one file picker of the editor: Insert › From Files (an image) or Insert › Video
+/// (PAG-27). SwiftUI shows only one `.fileImporter` per view, so both share it.
+enum CanvasFileImport: Equatable {
+    case image
+    case video
+
+    /// The picker a sheet asks for; nil for the other sheets.
+    init?(_ sheet: CanvasSheet?) {
+        switch sheet {
+        case .files: self = .image
+        case .videos: self = .video
+        default: return nil
+        }
+    }
+
+    var contentTypes: [UTType] {
+        switch self {
+        case .image: [.image]
+        case .video: [.movie]
+        }
+    }
+}
+
 /// The M4 sheets, dialogs and pickers of the notebook editor, in one modifier
 /// so the editor view only adds one line.
 struct CanvasEditorSheets: ViewModifier {
     @Bindable var model: NotebookEditorModel
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// Which picker is open: the sheet is already nil when the picker hands back a file.
+    @State private var importing: CanvasFileImport?
 
     private var sheetBinding: Binding<CanvasSheet?> {
         Binding(
@@ -17,13 +43,9 @@ struct CanvasEditorSheets: ViewModifier {
         )
     }
 
-    private var filesBinding: Binding<Bool> {
-        Binding(get: { model.canvasSheet == .files }, set: { if !$0 { model.canvasSheet = nil } })
-    }
-
-    /// Insert › Video (PAG-27): a video from Files.
-    private var videosBinding: Binding<Bool> {
-        Binding(get: { model.canvasSheet == .videos }, set: { if !$0 { model.canvasSheet = nil } })
+    /// From Files or Video: one picker for both (a second `.fileImporter` on the same view never opened).
+    private var importerBinding: Binding<Bool> {
+        Binding(get: { CanvasFileImport(model.canvasSheet) != nil }, set: { if !$0 { model.canvasSheet = nil } })
     }
 
     /// The phone's detents. On an iPad a medium sheet floated low over the pen
@@ -87,21 +109,30 @@ struct CanvasEditorSheets: ViewModifier {
                 }
                 .inkThemed()
             }
-            .fileImporter(isPresented: videosBinding, allowedContentTypes: [.movie]) { result in
-                guard case .success(let url) = result else { return }
-                Task { @MainActor in
+            .fileImporter(
+                isPresented: importerBinding,
+                allowedContentTypes: (CanvasFileImport(model.canvasSheet) ?? importing ?? .image).contentTypes
+            ) { result in
+                let kind = importing
+                importing = nil
+                guard case .success(let url) = result, let kind else { return }
+                switch kind {
+                case .video:
+                    Task { @MainActor in
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        await model.insertVideo(at: url)
+                    }
+                case .image:
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    await model.insertVideo(at: url)
+                    if let data = try? Data(contentsOf: url) {
+                        model.insertImage(data: data, ext: url.pathExtension)
+                    }
                 }
             }
-            .fileImporter(isPresented: filesBinding, allowedContentTypes: [.image]) { result in
-                guard case .success(let url) = result else { return }
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                if let data = try? Data(contentsOf: url) {
-                    model.insertImage(data: data, ext: url.pathExtension)
-                }
+            .onChange(of: model.canvasSheet) { _, sheet in
+                if let kind = CanvasFileImport(sheet) { importing = kind }
             }
             .confirmationDialog(
                 model.pendingEvent?.title ?? "",
