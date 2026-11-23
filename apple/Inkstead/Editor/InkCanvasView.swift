@@ -125,6 +125,12 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasShapeHandle(of stroke: InkStroke, frame: ShapeHandleFrame, at point: CGPoint, radius: CGFloat) -> String?
     func canvasDragShapeHandle(of stroke: InkStroke, frame: ShapeHandleFrame, id: String, to point: CGPoint, all: Bool) -> InkShapeHandleDrag?
     func canvasReshape(_ id: String, fit: InkShapeFit) -> InkPageChange
+
+    // M12 (PEN-35).
+
+    /// At the hold of a stroke: what its loop selects instead of becoming ink; nil when hold to
+    /// shape goes on as before.
+    func canvasCircleToLasso(style: InkPenStyle, points: [InkSample]) -> InkSelection?
 }
 
 extension InkCanvasDelegate {
@@ -1151,6 +1157,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // selected shape and the handle being dragged.
     private var lastPointTap: (time: CFTimeInterval, point: CGPoint)?
     private var shapeHandleFrame: ShapeHandleFrame?
+    /// The selection was made by circling with the pen (PEN-35): the pen moves it.
+    private var circleSelection = false
     private var handleDrag: (stroke: InkStroke, id: String, drag: InkShapeHandleDrag?)?
 
     // Hold to snap (PEN-18).
@@ -2576,7 +2584,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         fillStroke = nil
         lassoBase = nil
         switch delegate.activeTool {
+        case .pen where circleSelection && !selection.isEmpty && beginOnSelection():
+            // A selection the pen made by circling (PEN-35) is moved, scaled and turned by the pen.
+            break
         case .pen:
+            if circleSelection { clearSelection(notify: true) }
             gesture = .ink
             strokeStyle = delegate.activeStyle
             penStyle = delegate.activePenStyle
@@ -3091,8 +3103,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func holdElapsed() {
-        guard gesture == .ink, heldShape == nil, let delegate,
-              let fit = delegate.canvasRecognizeShape(style: penStyle, points: samples) else { return }
+        guard gesture == .ink, heldShape == nil, let delegate else { return }
+        if fillStroke == nil, straightFrom == nil, let picked = delegate.canvasCircleToLasso(style: penStyle, points: samples) {
+            circleSelected(picked)
+            return
+        }
+        guard let fit = delegate.canvasRecognizeShape(style: penStyle, points: samples) else { return }
         heldShape = fit
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         CATransaction.begin()
@@ -3102,6 +3118,27 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         clearWetInk()
         CATransaction.commit()
         showShapePreview(fit)
+    }
+
+    /// Circle to lasso (PEN-35): the held loop selects what it holds. The loop's ink goes without
+    /// a trace (nothing to undo), the box and the lasso's menu come as after a lasso loop, with the
+    /// same light impact as hold to shape's snap. The rest of the touch does nothing.
+    private func circleSelected(_ picked: InkSelection) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        endLiveStroke()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = nil
+        wetMirrorLayer.path = nil
+        clearWetInk()
+        previewLayer.path = nil
+        CATransaction.commit()
+        samples = []
+        gesture = .none
+        straightFrom = nil
+        gestureBehavior = .nothing
+        select(picked)
+        circleSelection = !selection.isEmpty
     }
 
     private var currentPreviewFit: InkShapeFit?
@@ -3658,6 +3695,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let had = !selection.isEmpty
         selection = .empty
         shapeHandleFrame = nil
+        circleSelection = false
         selectionBounds = .null
         selectionTransform = .identity
         CATransaction.begin()
@@ -3785,6 +3823,27 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         label.isHidden = false
         if label.superview == nil { addSubview(label) }
         bringSubviewToFront(label)
+    }
+
+    /// The pen on a selection's handle or inside its box: rotate, scale or move, as with the lasso.
+    private func beginOnSelection() -> Bool {
+        if rotateHandleHit(startPoint) {
+            gesture = .rotate
+            rotateCenter = CGPoint(x: selectionBounds.midX, y: selectionBounds.midY)
+            rotateStartAngle = atan2(startPoint.y - rotateCenter.y, startPoint.x - rotateCenter.x)
+            rotateStep = 0
+        } else if let handle = cornerHandle(at: startPoint) {
+            gesture = .scale
+            scaleAnchor = handle
+            dragStart = startPoint
+        } else if selectionBounds.applying(selectionTransform).insetBy(dx: -8, dy: -8).contains(startPoint) {
+            gesture = .move
+            dragStart = startPoint
+            snapOffset = .zero
+        } else {
+            return false
+        }
+        return true
     }
 
     /// The corner opposite the handle under `point`, which stays put while scaling.

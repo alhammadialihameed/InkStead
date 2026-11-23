@@ -33,6 +33,8 @@ final class CanvasSettings {
         scribbleToErase = bool("canvas.scribbleToErase", true)
         lassoRectangle = string("canvas.lassoMode", "freeform") == "rectangle"
         lassoMostly = string("canvas.selectionRule", "mostly") == "mostly"
+        circleToSelect = bool("canvas.circleToSelect", true)
+        circleToSelectTips = Int(double("canvas.circleToSelectTips", 0))
         scaleLineWidth = bool("canvas.scaleLineWidth", true)
         smartAlignment = bool("canvas.smartAlignment", true)
         snapToGrid = bool("canvas.snapGrid", true)
@@ -91,6 +93,11 @@ final class CanvasSettings {
     var lassoKinds: InkSelectKinds {
         didSet { defaults.set(try? JSONEncoder().encode(lassoKinds), forKey: "canvas.lassoKinds") }
     }
+    /// Circle to select (PEN-35, lasso T15): a loop held still around ink selects it. On by
+    /// default; belongs to the device.
+    var circleToSelect: Bool { didSet { defaults.set(circleToSelect, forKey: "canvas.circleToSelect") } }
+    /// How often the circle to select tip was shown on this device; it shows three times.
+    var circleToSelectTips: Int { didSet { defaults.set(circleToSelectTips, forKey: "canvas.circleToSelectTips") } }
 
     // MARK: Alignment (PEN-24, PAG-19)
 

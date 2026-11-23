@@ -11010,6 +11010,52 @@
         }
       }
     },
+    "Hold still to select what's inside" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبقِ القلم ثابتًا لتحديد ما بداخل الحلقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold still to select what's inside"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd stil om te selecteren wat erin staat"
+          }
+        }
+      }
+    },
+    "Hold still to select" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبقِ القلم ثابتًا للتحديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold still to select"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd stil om te selecteren"
+          }
+        }
+      }
+    },
     "Sticky note" : {
       "extractionState" : "manual",
       "localizations" : {

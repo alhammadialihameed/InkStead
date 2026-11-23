@@ -600,6 +600,10 @@ extension CorePageBackend: CanvasPageBackend {
         InkSelection(page.selectRect(rect: rect(r), mostly: mostly, kinds: kinds.core))
     }
 
+    func circleToLasso(tool: InkTool, fillMode: Bool, points: [Float], mostly: Bool, kinds: InkSelectKinds) -> InkSelection? {
+        page.circleToLasso(tool: tool.core, fillMode: fillMode, points: points, mostly: mostly, kinds: kinds.core).map(InkSelection.init)
+    }
+
     func hit(x: Float, y: Float, radius: Float) throws -> InkSelection {
         InkSelection(page.hit(x: x, y: y, r: radius))
     }
