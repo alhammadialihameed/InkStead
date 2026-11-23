@@ -62,6 +62,23 @@ class PageOverviewTest {
 
     private fun page(i: Int) = compose.onNodeWithTag("overviewPage-$i")
 
+    /** PAG-28: a turned page's thumbnail has the turned outline, at once and back again. */
+    @Test
+    fun aTurnedPageShowsItsTurnedOutline() {
+        open()
+        fun wide(i: Int) = page(i).fetchSemanticsNode().size.let { it.width > it.height }
+        assertTrue(!wide(1))
+        compose.onNodeWithTag("overviewSelect").performClick()
+        page(1).performClick()
+        compose.onNodeWithTag("overviewRotateRight").performClick()
+        compose.waitForIdle()
+        assertTrue("page 2 turned shows wide", wide(1))
+        assertTrue("page 1 stays upright", !wide(0))
+        compose.onNodeWithTag("overviewRotateLeft").performClick()
+        compose.waitForIdle()
+        assertTrue("page 2 upright again", !wide(1))
+    }
+
     @Test
     fun selectDuplicateAndDelete() {
         open()

@@ -154,7 +154,7 @@ internal fun PageOverview(
                                         assetFile = actions.assetFile,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .aspectRatio(page.width / page.height)
+                                            .aspectRatio(page.turn.width / page.turn.height)
                                             .clip(RoundedCornerShape(4.dp))
                                             .border(
                                                 if (current || isSelected) 2.5.dp else 1.dp,
