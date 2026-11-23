@@ -27,7 +27,10 @@ function text(params: Record<string, Object> | undefined, key: string): string {
 
 /** What the launch asked for, after EntryAbility read it. */
 export class AppIntent {
-  /** 'note', 'notebook', 'daily', 'tasks', 'reminder', 'join' (M8, value is the link) or ''. */
+  /**
+   * 'note', 'notebook', 'daily', 'tasks', 'reminder', 'join' (M8, value is the link), 'open'
+   * (ORG-20, value is the note's path), 'record' (ORG-20) or ''.
+   */
   kind: string = '';
   /** Reminder: the action ('done', 'open'); otherwise ''. */
   action: string = '';
@@ -134,6 +137,19 @@ export function runIntent(context: common.UIAbilityContext, raw: string): Intent
         break;
       case 'tasks':
         out.place = 'tasks';
+        break;
+      // ORG-20: "Open a note" and "Start a recording" from Celia.
+      case 'open': {
+        const item = LibraryApi.of(context).find(intent.value);
+        if (item !== undefined) {
+          out.item = item;
+        }
+        break;
+      }
+      case 'record':
+        // As the library's Record (flow 1): a recording in a new voice note.
+        AppStorage.setOrCreate<boolean>('inkstead.voiceRecordOnOpen', true);
+        out.place = 'voiceNotes';
         break;
       case 'join':
         out.joinLink = intent.value;

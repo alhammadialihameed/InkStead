@@ -24,3 +24,15 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(try library.openNote(path).text(), "First.\n\nSecond.")
     }
 }
+
+/// ORG-20: requests from Siri and Shortcuts wait until the app takes them.
+final class AssistantRequestTests: XCTestCase {
+    @MainActor
+    func testARequestIsTakenOnce() {
+        AssistantRequests.keep(.record)
+        XCTAssertEqual(AssistantRequests.take(), .record)
+        XCTAssertNil(AssistantRequests.take())
+        AssistantRequests.post(.open("Biology/Cells.md"))
+        XCTAssertEqual(AssistantRequests.take(), .open("Biology/Cells.md"))
+    }
+}

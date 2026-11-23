@@ -433,6 +433,14 @@ private struct KnowledgeChrome: ViewModifier {
                 await reminders.reschedule(library: backend)
             }
             .onChange(of: store.settingsRevision) { _, _ in KnowledgeSettings.shared.pull() }
+            // ORG-20: "Open a note" and "Start a recording" from Siri and Shortcuts.
+            .onReceive(NotificationCenter.default.publisher(for: AssistantRequests.posted)) { _ in
+                if let request = AssistantRequests.take() { performAssistant(request) }
+            }
+            .task(id: store.isLoaded) {
+                guard store.isLoaded, let request = AssistantRequests.take() else { return }
+                performAssistant(request)
+            }
             .onReceive(NotificationCenter.default.publisher(for: CaptureShared.requestPosted)) { _ in
                 if let pending = CaptureShared.takeRequest() {
                     actions.request = .capture(kind: pending.kind, via: pending.via)
@@ -492,6 +500,29 @@ private struct KnowledgeChrome: ViewModifier {
                 .environment(store)
                 .inkThemed()
             }
+    }
+
+    /// ORG-20: an action from Siri or Shortcuts that opened the app. While
+    /// the app lock is on it waits for the unlock.
+    private func performAssistant(_ request: AssistantRequest) {
+        let lock = AppLockController.shared
+        if lock.isLocked {
+            lock.afterUnlock = { AssistantRequests.post(request) }
+            return
+        }
+        guard store.isLoaded, let backend = store.backend else {
+            // Picked up when the library has loaded.
+            AssistantRequests.keep(request)
+            return
+        }
+        switch request {
+        case .open(let path):
+            if let entry = try? backend.item(path) { store.open(entry) }
+        case .record:
+            // As the library's Record (flow 1): a hands-free voice note.
+            VoiceNotesRequest.recordOnOpen = true
+            store.sectionRequest = .voiceNotes
+        }
     }
 
     private func perform(_ request: KnowledgeActions.Request) {

@@ -14,7 +14,7 @@ class AssistantLinksTest {
     @Test
     fun actionsBecomeLinks() {
         assertEquals(KnowledgeRoutes.Link.Go(Place.Search), parse("inkstead://assistant/find?q=cells"))
-        assertEquals(KnowledgeRoutes.Link.Go(Place.VoiceNotes), parse("inkstead://assistant/record"))
+        assertEquals(KnowledgeRoutes.Link.Record, parse("inkstead://assistant/record"))
         assertEquals(KnowledgeRoutes.Link.NewNote("Buy milk"), parse("inkstead://assistant/new?text=Buy%20milk"))
         assertEquals(KnowledgeRoutes.Link.Open("Biology/Cells.md", null), parse("inkstead://assistant/open?path=Biology%2FCells.md"))
         assertEquals(
