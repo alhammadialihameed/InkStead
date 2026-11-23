@@ -16,7 +16,7 @@ struct MoreToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                 section(CanvasL10n.tr("Pens")) {
-                    ForEach([InkTool.calligraphy, .softpaint, .brush, .tape]) { pen in
+                    ForEach([InkTool.calligraphy, .softpaint, .brush, .watercolor, .tape]) { pen in
                         tile(icon: InkIcon.forTool(pen), title: pen.name, id: "tool.\(pen.rawValue)", selected: model.tool == .pen(pen)) {
                             model.selectTool(.pen(pen))
                         }

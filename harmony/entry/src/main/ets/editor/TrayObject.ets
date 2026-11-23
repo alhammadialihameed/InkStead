@@ -21,7 +21,7 @@ export function drawsTrayObjects(vertical: boolean, eink: boolean): boolean {
 /** The tools the tray can draw as objects; the others keep their line icon. */
 export function hasTrayObject(tool: string): boolean {
   return ['ballpoint', 'fountain', 'pencil', 'highlighter', 'eraser', 'lasso', 'calligraphy', 'brush',
-    'softpaint', 'tape', 'shape', 'text', 'laser', 'measure', 'space', 'ruler'].indexOf(tool) >= 0;
+    'softpaint', 'watercolor', 'tape', 'shape', 'text', 'laser', 'measure', 'space', 'ruler'].indexOf(tool) >= 0;
 }
 
 /**
@@ -179,6 +179,7 @@ export struct TrayObject {
         break;
       case 'brush':
       case 'softpaint':
+      case 'watercolor':
         this.rect(c, this.across(c, WOOD, 11, 12), 11, 34, 12, 67);
         this.rect(c, this.across(c, METAL, 10, 14), 10, 22, 14, 13);
         c.beginPath();
@@ -186,7 +187,7 @@ export struct TrayObject {
         c.bezierCurveTo(10, 14, 14, 6, 17, this.tool === 'brush' ? 2 : 5);
         c.bezierCurveTo(20, 6, 24, 14, 23.5, 22.5);
         c.closePath();
-        c.globalAlpha = this.tool === 'softpaint' ? 0.7 : 1;
+        c.globalAlpha = this.tool === 'softpaint' ? 0.7 : this.tool === 'watercolor' ? 0.45 : 1;
         c.fillStyle = ink;
         c.fill();
         c.globalAlpha = 1;

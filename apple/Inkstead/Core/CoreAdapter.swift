@@ -26,6 +26,7 @@ extension InkTool {
         case .softPaint: self = .softpaint
         case .brush: self = .brush
         case .tape: self = .tape
+        case .watercolor: self = .watercolor
         }
     }
 
@@ -39,6 +40,7 @@ extension InkTool {
         case .softpaint: .softPaint
         case .brush: .brush
         case .tape: .tape
+        case .watercolor: .watercolor
         }
     }
 }

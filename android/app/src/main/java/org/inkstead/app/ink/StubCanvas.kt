@@ -289,6 +289,16 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         page.apply(StubPage.Step(removed = listOf(s), added = listOf(after)))
     }
 
+    /** The stub paints watercolor as the core does, from the stroke's color and the default wetness. */
+    override fun watercolorPaint(id: String, darkPage: Boolean, eInk: Boolean): WatercolorPaint? = synchronized(page) {
+        val s = page.strokes[id] ?: return null
+        if (s.view.style.tool != PenTool.Watercolor) return null
+        Watercolor.paint(PenStyle.of(s.view.style), id, s.view.outline, darkPage, eInk)
+    }
+
+    /** The stub has no reference render (the core's CPU render). */
+    override fun watercolorReference(id: String, x: Float, y: Float, width: Int, height: Int, scale: Float, darkPage: Boolean): ByteArray? = null
+
     override fun measure(ids: List<String>, scale: Float): Measurement? = synchronized(page) {
         val picked = ids.mapNotNull { page.strokes[it] }
         val cmPerPt = 2.54f / 72f * scale

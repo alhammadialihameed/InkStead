@@ -384,6 +384,14 @@ class InkSurfaceView(
     /** Draws the dry layer again, for example when the backdrop has new tiles. */
     fun refresh() = rebuildDry(force = true)
 
+    /** E-ink mode (M9): watercolor is a flat tint there (PEN-34 T7). */
+    var eInk: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            rebuildDry(force = true)
+        }
+
     fun setColors(colors: CanvasColors) {
         if (colors == this.colors) return
         this.colors = colors
@@ -956,6 +964,8 @@ class InkSurfaceView(
         builtVersion = scene.version
         dryBuilds++
         val ordered = scene.renderOrder()
+        // The watercolor paint of new strokes, from the core, before the render thread draws them (PEN-34).
+        WatercolorRenderer.prefetch(ordered, c.canvasPage, c.canvas?.geometry, LaserLook.isDark(colors.page), eInk)
         val keep = HashMap<StrokeView, RenderStroke>(ordered.size * 2)
         val strokes = ordered.map { v -> pathCache[v] ?: SceneRenderer.renderStroke(v) }.onEach { keep[it.view] = it }
         pathCache.clear()

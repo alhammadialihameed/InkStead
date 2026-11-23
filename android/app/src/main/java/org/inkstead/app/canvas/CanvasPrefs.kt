@@ -59,6 +59,9 @@ data class CanvasPrefs(
     // Calligraphy (PEN-28)
     val nibAngle: Float = 30f,
     val nibRatio: Float = 6f,
+    // Watercolor (PEN-34): how wet (0 Dry, 0.5 Medium, 1 Wet) and the paper texture.
+    val watercolorWetness: Float = 0.5f,
+    val watercolorTexture: Boolean = true,
     // Text and objects (PAG-14, PAG-15, PAG-17)
     val typingStartsTextBox: Boolean = true,
     val textFont: String = "system",
@@ -112,6 +115,8 @@ data class CanvasPrefs(
         "sideButtonClick" to sideButtonClick,
         "nibAngle" to nibAngle.toString(),
         "nibRatio" to nibRatio.toString(),
+        "watercolorWetness" to watercolorWetness.toString(),
+        "watercolorTexture" to watercolorTexture.toString(),
         "typingStartsTextBox" to typingStartsTextBox.toString(),
         "textFont" to textFont,
         "textSize" to textSize.toString(),
@@ -176,6 +181,8 @@ data class CanvasPrefs(
                 sideButtonClick = s("sideButtonClick", d.sideButtonClick, listOf("lasso", "previous", "nothing")),
                 nibAngle = f("nibAngle", d.nibAngle).coerceIn(0f, 90f),
                 nibRatio = f("nibRatio", d.nibRatio).coerceIn(1f, 20f),
+                watercolorWetness = f("watercolorWetness", d.watercolorWetness).coerceIn(0f, 1f),
+                watercolorTexture = b("watercolorTexture", d.watercolorTexture),
                 typingStartsTextBox = b("typingStartsTextBox", d.typingStartsTextBox),
                 textFont = s("textFont", d.textFont, listOf("system", "serif", "mono", "inkstead", "caveat", "naskh", "sans-arabic")),
                 textSize = f("textSize", d.textSize).coerceIn(8f, 96f),

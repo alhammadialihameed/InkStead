@@ -70,9 +70,8 @@ impl ToolGroup {
     pub fn for_tool(tool: &str) -> Option<Self> {
         match tool {
             "highlighter" => Some(ToolGroup::Highlighter),
-            "ballpoint" | "fountain" | "pencil" | "calligraphy" | "softpaint" | "brush" | "pen" => {
-                Some(ToolGroup::Pen)
-            }
+            "ballpoint" | "fountain" | "pencil" | "calligraphy" | "softpaint" | "brush"
+            | "watercolor" | "pen" => Some(ToolGroup::Pen),
             "eraser" => Some(ToolGroup::Eraser),
             "lasso" => Some(ToolGroup::Lasso),
             "shapes" => Some(ToolGroup::Shapes),

@@ -127,7 +127,7 @@ private fun MoreToolsContent(
             .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
     ) {
-        val pens = listOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Tape).filter { it !in trayTools }
+        val pens = listOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor, EditorTool.Tape).filter { it !in trayTools }
         if (pens.isNotEmpty()) Group(R.string.cv_more_pens) {
             pens.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }
         }

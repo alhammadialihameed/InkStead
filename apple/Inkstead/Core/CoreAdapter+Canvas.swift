@@ -76,7 +76,7 @@ extension InkPenStyle {
             tool: tool.core, color: color, width: width, lineStyle: lineStyle.core, opacity: opacity,
             nibAngle: nibAngle, ratio: ratio, fill: fill,
             // An empty value lets the core use the shape's own heads (an arrow keeps its head).
-            heads: heads == "none" ? "" : heads, pattern: pattern
+            heads: heads == "none" ? "" : heads, pattern: pattern, wetness: wetness, texture: texture
         )
     }
 }
@@ -251,6 +251,18 @@ extension CoreLibraryBackend: CanvasLibraryBackend {
 
     func snapRulerAngle(_ degrees: Float) -> Float {
         InksteadCore.snapRulerAngle(deg: degrees)
+    }
+
+    func watercolorTile() -> InkWatercolorTile {
+        InkWatercolorTile(values: [UInt8](InksteadCore.watercolorTile()), cellPt: Double(InksteadCore.watercolorTileCellPt()))
+    }
+
+    func watercolorWetnessSteps() -> [Float] {
+        InksteadCore.watercolorWetnessSteps()
+    }
+
+    func watercolorImageDiff(_ a: Data, _ b: Data, tolerance: UInt8) -> Float {
+        InksteadCore.watercolorImageDiff(a: a, b: b, tolerance: tolerance)
     }
 
     func rulerOutline(_ pose: InkRulerPose) -> [CGPoint] {
@@ -488,6 +500,21 @@ extension CorePageBackend: CanvasPageBackend {
 
     func reshape(_ id: String, fit: InkShapeFit) throws -> InkPageChange {
         try InkPageChange(page.reshape(id: id, fit: fit.core))
+    }
+
+    func watercolorPaint(_ id: String, darkPage: Bool, eInk: Bool) throws -> InkWatercolorPaint? {
+        try page.watercolorPaint(id: id, darkPage: darkPage, eInk: eInk).map {
+            InkWatercolorPaint(
+                color: $0.color, bodyAlpha: $0.bodyAlpha, edgeAlpha: $0.edgeAlpha, edgeWidthPt: $0.edgeWidthPt,
+                bleedPt: $0.bleedPt, bleedAlpha: $0.bleedAlpha, textureStrength: $0.textureStrength, stamps: $0.stamps
+            )
+        }
+    }
+
+    func watercolorReference(_ id: String, origin: CGPoint, width: Int, height: Int, scale: Float, darkPage: Bool) throws -> Data? {
+        try page.watercolorReference(
+            id: id, x: Float(origin.x), y: Float(origin.y), width: u32(width), height: u32(height), scale: scale, darkPage: darkPage
+        )
     }
 
     func measure(ids: [String], scale: Float) throws -> InkMeasurement? {

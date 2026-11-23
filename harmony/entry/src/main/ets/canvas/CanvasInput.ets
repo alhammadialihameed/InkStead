@@ -909,6 +909,11 @@ export class CanvasInput {
       st.fill = set.shapeFill.length > 0 ? set.shapeFill : null;
       st.heads = set.heads;
     }
+    if (this.tool === 'watercolor') {
+      // The brush's wetness and paper texture go with the stroke (PEN-34 T9).
+      st.wetness = set.watercolorWetness;
+      st.texture = set.watercolorTexture;
+    }
     return st;
   }
 

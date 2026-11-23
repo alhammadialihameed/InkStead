@@ -372,4 +372,11 @@
     <string name="cv_notice_points_thinned">نقاط كثيرة جدًا، خُفِّفت</string>
     <string name="cv_shape_corner">الزاوية %d</string>
     <string name="cv_shape_pie_share">%1$d٪ · %2$d٪</string>
+    <!-- Watercolor brush (PEN-34) -->
+    <string name="cv_tool_watercolor">ألوان مائية</string>
+    <string name="cv_watercolor_wetness">الرطوبة</string>
+    <string name="cv_watercolor_dry">جاف</string>
+    <string name="cv_watercolor_medium">متوسط</string>
+    <string name="cv_watercolor_wet">رطب</string>
+    <string name="cv_watercolor_texture">ملمس الورق</string>
 </resources>

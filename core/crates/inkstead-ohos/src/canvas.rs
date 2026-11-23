@@ -67,6 +67,11 @@ pub struct PenStyle {
     pub fill: Option<String>,
     pub heads: String,
     pub pattern: String,
+    /// Watercolor (PEN-34): how wet, 0 (dry) to 1 (very wet); medium when
+    /// missing.
+    pub wetness: Option<f64>,
+    /// Watercolor: the paper texture; on when missing.
+    pub texture: Option<bool>,
 }
 
 impl PenStyle {
@@ -93,6 +98,18 @@ impl PenStyle {
                     .extra
                     .insert("ratio".into(), core::objects::num(self.ratio));
             }
+        }
+        if matches!(self.tool, PenTool::Watercolor) {
+            if let Some(w) = self.wetness.filter(|w| w.is_finite()) {
+                style
+                    .brush
+                    .extra
+                    .insert("wetness".into(), core::objects::num(w.clamp(0.0, 1.0)));
+            }
+            style
+                .brush
+                .extra
+                .insert("texture".into(), self.texture.unwrap_or(true).into());
         }
         let fill = match &self.fill {
             Some(f) if !f.is_empty() => Some(

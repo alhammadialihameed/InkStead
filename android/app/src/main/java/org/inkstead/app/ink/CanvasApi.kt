@@ -52,6 +52,20 @@ interface CanvasGeometry {
 
     /** The shape with handle [id] moved to ([x], [y]); [all] is a held finger on a corner (every corner). */
     fun dragShapeHandle(params: String, id: String, x: Float, y: Float, all: Boolean): ShapeHandleDrag?
+
+    // Watercolor (PEN-34)
+
+    /** The paper tile: 64 × 64 values 0 to 255, row by row, repeating from the page's corner. */
+    fun watercolorTile(): ByteArray
+
+    /** One tile cell on the paper, in pt. */
+    fun watercolorTileCellPt(): Float
+
+    /** The wetness steps of the pen's panel: Dry, Medium, Wet. */
+    fun watercolorWetnessSteps(): List<Float>
+
+    /** The share of pixels (0 to 1) that differ by more than [tolerance] between two RGBA images. */
+    fun watercolorImageDiff(a: ByteArray, b: ByteArray, tolerance: Int): Float
 }
 
 /**
@@ -85,6 +99,15 @@ interface CanvasPage {
 
     /** Replaces a shape stroke's shape after a handle drag (PEN-33). One undo step. */
     fun reshape(id: String, fit: ShapeFit): PageChange
+
+    /** How to draw watercolor stroke [id] (PEN-34); null for any other stroke. */
+    fun watercolorPaint(id: String, darkPage: Boolean, eInk: Boolean): WatercolorPaint?
+
+    /**
+     * The core's reference render of watercolor stroke [id] on white paper: RGBA, [width] × [height]
+     * pixels, [scale] pixels per pt, the top left corner at page point ([x], [y]). Null without one.
+     */
+    fun watercolorReference(id: String, x: Float, y: Float, width: Int, height: Int, scale: Float, darkPage: Boolean): ByteArray?
     fun measure(ids: List<String>, scale: Float): Measurement?
 
     // Objects

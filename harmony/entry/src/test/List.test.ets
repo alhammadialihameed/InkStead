@@ -10,6 +10,7 @@ import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
 import moreShapesTest from './MoreShapes.test';
+import watercolorTest from './Watercolor.test';
 import inkBlockTest from './InkBlock.test';
 import plannerTest from './Planner.test';
 import darkPagesTest from './DarkPages.test';
@@ -91,6 +92,7 @@ export default function testsuite() {
   canvasTest();
   canvasInputTest();
   moreShapesTest();
+  watercolorTest();
   inkBlockTest();
   plannerTest();
   audioTest();

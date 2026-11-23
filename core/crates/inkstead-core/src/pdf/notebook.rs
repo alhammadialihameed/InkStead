@@ -22,8 +22,8 @@ use crate::doc::notebook::Notebook;
 use crate::edit::erase::{StrokeKind, kind_of};
 use crate::error::{Error, Result};
 use crate::ids::{LayerId, PageId};
-use crate::ink::grain;
 use crate::ink::svg::Drawable;
+use crate::ink::{grain, watercolor};
 use crate::objects::{CanvasObject, ObjectKind};
 use crate::template;
 
@@ -195,6 +195,42 @@ fn inside_spans(edges: &[(f64, f64, f64, f64)], y: f64) -> Vec<(f64, f64)> {
     spans
 }
 
+/// A circle as four Bézier curves (a path, not yet filled).
+fn circle(out: &mut String, x: f64, y: f64, r: f64) {
+    const K: f64 = 0.552_284_75;
+    let k = r * K;
+    let _ = write!(
+        out,
+        "{} {} m {} {} {} {} {} {} c {} {} {} {} {} {} c {} {} {} {} {} {} c {} {} {} {} {} {} c ",
+        num(x + r),
+        num(y),
+        num(x + r),
+        num(y + k),
+        num(x + k),
+        num(y + r),
+        num(x),
+        num(y + r),
+        num(x - k),
+        num(y + r),
+        num(x - r),
+        num(y + k),
+        num(x - r),
+        num(y),
+        num(x - r),
+        num(y - k),
+        num(x - k),
+        num(y - r),
+        num(x),
+        num(y - r),
+        num(x + k),
+        num(y - r),
+        num(x + r),
+        num(y - k),
+        num(x + r),
+        num(y),
+    );
+}
+
 /// A run of grain cells from column `start` to `end` in the row at `y`.
 fn grain_rect(out: &mut String, start: i64, end: i64, y: f64, cell: f64) {
     let _ = write!(
@@ -272,11 +308,28 @@ impl Canvas {
     /// [`GRAIN_LEVELS`] opacities and joined into runs along each row, and
     /// only the cells under the outline are written.
     fn fill_grain(&mut self, flat: &[f32], bbox: [f64; 4], color: &str, alpha: f64, seed: u32) {
+        self.fill_cells(flat, bbox, color, alpha, grain::CELL_PT, |x, y| {
+            f64::from(grain::grain_at(seed, x, y))
+        });
+    }
+
+    /// The outline as a clip, filled with square cells of `cell` pt whose
+    /// opacity is `alpha` times `value` at the cell's center (0 to 1,
+    /// rounded to [`GRAIN_LEVELS`] steps): the pencil's grain and the
+    /// watercolor's paper.
+    fn fill_cells(
+        &mut self,
+        flat: &[f32],
+        bbox: [f64; 4],
+        color: &str,
+        alpha: f64,
+        cell: f64,
+        value: impl Fn(f64, f64) -> f64,
+    ) {
         if flat.len() < 6 {
             return;
         }
         let edges = edges(flat);
-        let cell = grain::CELL_PT;
         let (x0, y0) = (
             (bbox[0] / cell).floor() as i64,
             (bbox[1] / cell).floor() as i64,
@@ -302,8 +355,8 @@ impl Canvas {
             for (a, b) in spans {
                 for cx in a.max(x0).max(last + 1)..=b.min(x1) {
                     last = cx;
-                    let g = grain::grain_at(seed, (cx as f64 + 0.5) * cell, y + cell * 0.5);
-                    let level = (f64::from(g) * GRAIN_LEVELS as f64).round() as usize;
+                    let g = value((cx as f64 + 0.5) * cell, y + cell * 0.5).clamp(0.0, 1.0);
+                    let level = (g * GRAIN_LEVELS as f64).round() as usize;
                     run = match run {
                         Some((start, end, l)) if l == level && end + 1 == cx => {
                             Some((start, cx, l))
@@ -335,6 +388,71 @@ impl Canvas {
             self.ops.push_str("f\n");
         }
         self.ops.push_str("Q\n");
+    }
+
+    /// A watercolor stroke (PEN-34): the body filled once, the rim as two
+    /// strokes of the outline clipped to it (wide and faint, then narrow),
+    /// the pigment pools as discs, and the paper texture as cells that
+    /// darken the paint where the tile is high. A PDF has no blur, so the
+    /// bleed is left out; every PDF reader shows the rest.
+    fn watercolor(&mut self, flat: &[f32], bbox: [f64; 4], paint: &watercolor::Paint) {
+        if flat.len() < 6 {
+            return;
+        }
+        if paint.bleed_alpha > 0.0 && paint.bleed_pt > 0.5 {
+            // A faint halo: the outline stroked bleed wide, under the body.
+            self.ops.push_str("q ");
+            self.stroke_alpha_color(&paint.color, paint.bleed_alpha * 0.5);
+            self.polygon(flat);
+            let _ = writeln!(self.ops, "h {} w 1 j S Q", num(paint.bleed_pt));
+        }
+        self.fill_polygon(flat, &paint.color, paint.body_alpha);
+        self.ops.push_str("q ");
+        self.polygon(flat);
+        self.ops.push_str("h W n\n");
+        if paint.edge_alpha > 0.0 && paint.edge_width_pt > 0.0 {
+            for (width, share) in [
+                (paint.edge_width_pt * 2.0, 0.45),
+                (paint.edge_width_pt, 0.55),
+            ] {
+                self.stroke_alpha_color(&paint.color, paint.edge_alpha * share);
+                self.polygon(flat);
+                let _ = writeln!(self.ops, "h {} w 1 j S", num(width));
+            }
+        }
+        for st in paint.stamps.chunks_exact(4) {
+            let (x, y, r, a) = (
+                f64::from(st[0]),
+                f64::from(st[1]),
+                f64::from(st[2]),
+                f64::from(st[3]),
+            );
+            // A soft pool: two discs, the inner one twice as strong.
+            for (k, share) in [(1.0, 0.5), (0.55, 0.5)] {
+                self.fill_color(&paint.color, a * share);
+                circle(&mut self.ops, x, y, r * k);
+                self.ops.push_str("f\n");
+            }
+        }
+        self.ops.push_str("Q\n");
+        if paint.texture_strength > 0.0 {
+            let tile = watercolor::tile();
+            let strength = paint.texture_strength;
+            self.fill_cells(
+                flat,
+                bbox,
+                &paint.color,
+                paint.body_alpha * strength,
+                watercolor::TILE_CELL_PT,
+                |x, y| ((watercolor::tile_at(&tile, x, y) - 0.5) * 2.0).max(0.0),
+            );
+        }
+    }
+
+    fn stroke_alpha_color(&mut self, color: &str, alpha: f64) {
+        let (r, g, b, a) = rgba(color);
+        self.alpha((a * alpha).clamp(0.0, 1.0));
+        let _ = writeln!(self.ops, "{} {} {} RG", num(r), num(g), num(b));
     }
 
     fn fill_polygon(&mut self, flat: &[f32], color: &str, alpha: f64) {
@@ -1386,6 +1504,14 @@ impl Ctx<'_> {
                     if v.style.tool == crate::ink::Tool::Pencil {
                         let seed = grain::grain_seed(&v.id);
                         c.fill_grain(&v.outline, v.bbox, v.style.color.as_str(), v.opacity, seed);
+                    } else if v.style.tool == crate::ink::Tool::Watercolor {
+                        let paint = watercolor::paint(
+                            &v.style,
+                            v.id.as_str(),
+                            &v.outline,
+                            watercolor::Surface::default(),
+                        );
+                        c.watercolor(&v.outline, v.bbox, &paint);
                     } else {
                         c.fill_polygon(&v.outline, v.style.color.as_str(), v.opacity);
                     }
@@ -1850,6 +1976,50 @@ pub(crate) mod tests {
         assert!(
             text.matches(" re ").count() > 50,
             "the pencil's grain cells"
+        );
+    }
+
+    /// PEN-34: a watercolor stroke in the PDF has its see-through body,
+    /// its rim and pools clipped to the outline, and the paper texture as
+    /// cells; with the texture off there are no cells.
+    #[test]
+    fn a_watercolor_stroke_has_its_rim_pools_and_paper_in_the_pdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        let summary = lib.create_notebook("Paint").unwrap();
+        let book = lib
+            .open_notebook(&crate::NotebookId::parse(&summary.id).unwrap())
+            .unwrap();
+        let page = book.pages()[0].id.clone();
+        let content = |book: &crate::Notebook| {
+            let pdf = book.pdf_bytes(&PdfOptions::default()).unwrap();
+            contents(&pdf)
+                .into_iter()
+                .find(|c| c.contains(" cm"))
+                .unwrap()
+        };
+        let add = |texture: bool| {
+            let editor = book.open_editor(&page).unwrap();
+            let mut ed = editor.lock().unwrap();
+            let mut style =
+                StrokeStyle::for_pen(Tool::Watercolor, Color::rgba(40, 110, 200, 255), 24.0);
+            style.brush.extra.insert("texture".into(), texture.into());
+            ed.add_stroke(style, crate::edit::tests::horizontal(200.0))
+                .unwrap();
+            ed.save().unwrap();
+        };
+        add(false);
+        let flat = content(&book);
+        assert!(flat.contains("h W n"), "the rim is clipped to the outline");
+        assert!(flat.contains(" c "), "the pools are discs");
+        assert!(flat.contains("RG"), "the rim is stroked");
+        // The page itself draws a rectangle or two; the paper adds many.
+        let without = flat.matches(" re ").count();
+        assert!(without <= 2, "no paper with the texture off: {without}");
+        add(true);
+        assert!(
+            content(&book).matches(" re ").count() > without + 20,
+            "the paper's cells"
         );
     }
 

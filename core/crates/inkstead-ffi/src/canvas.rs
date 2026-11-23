@@ -54,6 +54,12 @@ pub struct PenStyle {
     pub fill: Option<String>,
     pub heads: String,
     pub pattern: String,
+    /// Watercolor (PEN-34): how wet, 0 (dry) to 1 (very wet).
+    #[uniffi(default = 0.5)]
+    pub wetness: f32,
+    /// Watercolor: the paper texture.
+    #[uniffi(default = true)]
+    pub texture: bool,
 }
 
 impl PenStyle {
@@ -83,6 +89,18 @@ impl PenStyle {
                     .extra
                     .insert("ratio".into(), core::objects::num(f64::from(self.ratio)));
             }
+        }
+        if self.tool == PenTool::Watercolor {
+            if self.wetness.is_finite() {
+                style.brush.extra.insert(
+                    "wetness".into(),
+                    core::objects::num(f64::from(self.wetness.clamp(0.0, 1.0))),
+                );
+            }
+            style
+                .brush
+                .extra
+                .insert("texture".into(), self.texture.into());
         }
         let fill = match &self.fill {
             Some(f) if !f.is_empty() => Some(

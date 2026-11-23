@@ -885,6 +885,7 @@ fun NotebookEditorScreen(
                 if (!(compact && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
+                        val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
                         AndroidView(
                             factory = { ctx ->
                                 // In the system's overscroll stretch at the notebook's ends (M3 Gestures, Scroll and pan).
@@ -952,6 +953,7 @@ fun NotebookEditorScreen(
                                 val view = frame.ink
                                 view.bind(controller)
                                 view.setColors(canvasColors)
+                                view.eInk = einkMode
                                 view.presence = penPresence
                             },
                             onRelease = { frame ->
@@ -1241,6 +1243,14 @@ fun NotebookEditorScreen(
                                         onHighlighterFill = if (cv != null && controller.inkTools.isNative) { f: Boolean -> controller.setHighlighterFill(f) } else null,
                                         fillGapMm = fillGap,
                                         onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
+                                        watercolorWetness = cv?.state?.prefs?.watercolorWetness ?: 0.5f,
+                                        onWatercolorWetness = cv?.let { screen ->
+                                            { w: Float ->
+                                                val next = screen.state.prefs.copy(watercolorWetness = w)
+                                                org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                                                screen.canvas.setPrefs(next)
+                                            }
+                                        },
                                     ),
                                 )
                             }

@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect, VideoTime } from 'libinkstead_ohos.so';
+import {
+  Affine,
+  CoreBytes,
+  InkNotebook,
+  InkPage,
+  InkPoint,
+  PageChange,
+  PageSummary,
+  Rect,
+  VideoTime,
+  WatercolorPaint
+} from 'libinkstead_ohos.so';
 import { StickyNote, stickyShownRect } from './StickyNote';
 import {
   CanvasNotebook,
@@ -149,6 +160,18 @@ export class CanvasSession {
   /** A shape stroke takes the shape of a handle drag, in one undo step (PEN-33 T11). */
   reshape(id: string, fit: ShapeFit): PageChangeM4 {
     return this.edit('reshape', (p: CanvasPage) => p.reshape(id, fit));
+  }
+
+  /** How to draw watercolor stroke `id` (PEN-34); undefined for any other stroke or without a core. */
+  watercolorPaint(id: string, darkPage: boolean, eInk: boolean): WatercolorPaint | undefined {
+    const page = this.page;
+    if (page === undefined || typeof page.watercolorPaint !== 'function') {
+      return undefined;
+    }
+    return this.call('watercolor', () => {
+      const p = page.watercolorPaint(id, darkPage, eInk);
+      return p === null ? undefined : p;
+    }, undefined);
   }
 
   measure(ids: string[], scale: number): Measurement | undefined {

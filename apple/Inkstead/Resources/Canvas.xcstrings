@@ -10987,6 +10987,29 @@
         }
       }
     },
+    "Watercolor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألوان مائية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watercolor"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waterverf"
+          }
+        }
+      }
+    },
     "Sticky note" : {
       "extractionState" : "manual",
       "localizations" : {

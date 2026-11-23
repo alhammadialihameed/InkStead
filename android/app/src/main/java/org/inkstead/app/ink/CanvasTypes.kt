@@ -32,6 +32,10 @@ data class PenStyle(
     val heads: String = "none",
     /** Tape pattern: solid, stripes, dots, checks or washi. */
     val pattern: String = "solid",
+    /** Watercolor (PEN-34): how wet, 0 (dry) to 1 (very wet). */
+    val wetness: Float = Watercolor.DEFAULT_WETNESS,
+    /** Watercolor: the paper texture. */
+    val texture: Boolean = true,
 ) {
     val strokeStyle: StrokeStyle get() = StrokeStyle(tool, color, width)
 

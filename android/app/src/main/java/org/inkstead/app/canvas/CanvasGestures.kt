@@ -407,7 +407,7 @@ class CanvasGestures(private val canvas: CanvasController) {
      */
     fun inkHold(pts: List<InkPoint>, style: PenStyle): Overlay? {
         if (held != null || ruled || !canvas.isAvailable) return null
-        if (style.tool == PenTool.Tape || style.tool == PenTool.SoftPaint || style.tool == PenTool.Brush) return null
+        if (style.tool == PenTool.Tape || style.tool == PenTool.SoftPaint || style.tool == PenTool.Brush || style.tool == PenTool.Watercolor) return null
         if (pts.size < 3) return null
         val fit = geometry?.recognizeShape(style, pts, false) ?: return null
         held = fit

@@ -47,6 +47,7 @@ mod sync;
 mod tasks;
 mod touch;
 mod transport;
+mod watercolor;
 mod workspace;
 
 pub use ai::*;
