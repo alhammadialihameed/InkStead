@@ -93,7 +93,7 @@ pub fn transcript_passages(recording: &str, lines: &[TranscriptLine]) -> Vec<Pla
                 kind: SourceKind::Transcript,
                 anchor: Anchor::Time {
                     recording: recording.to_owned(),
-                    ms,
+                    ms: i64::try_from(ms).unwrap_or(i64::MAX),
                 },
                 label: clock(ms),
                 tokens: estimate_tokens(text),
@@ -124,12 +124,20 @@ pub fn transcript_passages(recording: &str, lines: &[TranscriptLine]) -> Vec<Pla
 
 /// The time an answer refers to: the first transcript passage it cites.
 pub fn answer_time(outcome: &Outcome) -> Option<u64> {
-    outcome.parts.iter().flat_map(|p| p.refs.iter()).find_map(|n| {
-        outcome.sources.iter().find(|s| s.n == *n).and_then(|s| match &s.anchor {
-            Anchor::Time { ms, .. } => Some(*ms),
-            _ => None,
+    outcome
+        .parts
+        .iter()
+        .flat_map(|p| p.refs.iter())
+        .find_map(|n| {
+            outcome
+                .sources
+                .iter()
+                .find(|s| s.n == *n)
+                .and_then(|s| match &s.anchor {
+                    Anchor::Time { ms, .. } => u64::try_from(*ms).ok(),
+                    _ => None,
+                })
         })
-    })
 }
 
 /// A question asked during a recording, kept with its transcript.
@@ -151,7 +159,12 @@ pub fn questions_block(questions: &[RecordingQuestion]) -> String {
     out.push('\n');
     for q in questions {
         // A NOTE block ends at a blank line and must not hold "-->".
-        let clean = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").replace("-->", "→");
+        let clean = |s: &str| {
+            s.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .replace("-->", "→")
+        };
         out.push_str(&format!("Q: {}\n", clean(&q.question)));
         let at = q
             .at_ms
@@ -393,7 +406,10 @@ impl Assistant {
         for (i, p) in chosen.iter_mut().enumerate() {
             p.n = u32::try_from(i + 1).unwrap_or(u32::MAX);
         }
-        let paths: Vec<String> = [note.clone()].into_iter().filter(|p| !p.is_empty()).collect();
+        let paths: Vec<String> = [note.clone()]
+            .into_iter()
+            .filter(|p| !p.is_empty())
+            .collect();
         Ok(Plan {
             feature: Feature::AskRecording,
             needs_consent: self.consent_needed(info.external, &paths),

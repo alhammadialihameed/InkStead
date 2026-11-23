@@ -66,16 +66,32 @@ fn a_selection_is_asked_about_as_its_text() {
     assert!(plan.notices.contains(&Notice::TextOnly));
     assert!(!plan.needs_consent);
     let out = a
-        .run(&plan, Decision::Send, &mut |_| {}, &mut |_, _| {}, &Cancel::new())
+        .run(
+            &plan,
+            Decision::Send,
+            &mut |_| {},
+            &mut |_, _| {},
+            &Cancel::new(),
+        )
         .unwrap();
     assert!(!out.text.is_empty());
-    assert_eq!(plan.question(), Some("Check this for mistakes, step by step."));
+    assert_eq!(
+        plan.question(),
+        Some("Check this for mistakes, step by step.")
+    );
 }
 
 #[test]
 fn nothing_readable_in_a_selection() {
     let (_d, _lib, a, path) = setup();
-    let r = a.prepare_ask_selection(&Conversation::default(), &path, "  ", true, "What is this?", None);
+    let r = a.prepare_ask_selection(
+        &Conversation::default(),
+        &path,
+        "  ",
+        true,
+        "What is this?",
+        None,
+    );
     assert!(matches!(r, Err(AiError::NoText(_))));
     assert!(matches!(
         a.prepare_ask_selection(&Conversation::default(), &path, "x", false, " ", None),
@@ -92,13 +108,27 @@ fn asking_needs_each_switch() {
             .is_err()
     );
     assert!(
-        a.prepare_ask_recording(&Conversation::default(), &path, "Lecture.m4a", &lines(), "Why?", None)
-            .is_ok()
+        a.prepare_ask_recording(
+            &Conversation::default(),
+            &path,
+            "Lecture.m4a",
+            &lines(),
+            "Why?",
+            None
+        )
+        .is_ok()
     );
     a.set_feature_switch(AiSwitch::AskRecording, false).unwrap();
     assert!(
-        a.prepare_ask_recording(&Conversation::default(), &path, "Lecture.m4a", &lines(), "Why?", None)
-            .is_err()
+        a.prepare_ask_recording(
+            &Conversation::default(),
+            &path,
+            "Lecture.m4a",
+            &lines(),
+            "Why?",
+            None
+        )
+        .is_err()
     );
 }
 
@@ -117,9 +147,19 @@ fn a_recording_answer_says_when_it_was_said() {
         .unwrap();
     // The note and the transcript, the note first.
     assert_eq!(plan.items[0].path, path);
-    assert!(plan.items.iter().any(|i| matches!(i.anchor, Anchor::Time { .. })));
+    assert!(
+        plan.items
+            .iter()
+            .any(|i| matches!(i.anchor, Anchor::Time { .. }))
+    );
     let out = a
-        .run(&plan, Decision::Send, &mut |_| {}, &mut |_, _| {}, &Cancel::new())
+        .run(
+            &plan,
+            Decision::Send,
+            &mut |_| {},
+            &mut |_, _| {},
+            &Cancel::new(),
+        )
         .unwrap();
     let at = answer_time(&out);
     assert!(at.is_some(), "{out:#?}");
@@ -160,11 +200,25 @@ fn questions_are_kept_in_the_transcript() {
         },
     ];
     let with = with_questions(vtt, &qs);
-    assert!(with.contains("\n\nNOTE Questions\nQ: When is the deadline?\nA: [00:00:05.000] On Friday.\n"), "{with}");
+    assert!(
+        with.contains(
+            "\n\nNOTE Questions\nQ: When is the deadline?\nA: [00:00:05.000] On Friday.\n"
+        ),
+        "{with}"
+    );
     let back = questions_in(&with);
     assert_eq!(back[0], qs[0]);
     assert_eq!(back[1].question, "Any homework? Really?");
-    assert!(!with.split("NOTE Questions").nth(1).unwrap().split("\n\n").next().unwrap().contains("-->"));
+    assert!(
+        !with
+            .split("NOTE Questions")
+            .nth(1)
+            .unwrap()
+            .split("\n\n")
+            .next()
+            .unwrap()
+            .contains("-->")
+    );
     // Still a transcript with the same cues.
     let t = crate::speech::transcript::Transcript::from_vtt(&with, &Default::default()).unwrap();
     assert_eq!(t.cues.len(), 2);
@@ -188,6 +242,7 @@ fn recording_questions_are_saved_in_the_vtt() {
         answer: "The teacher.".into(),
         at_ms: Some(0),
     };
-    a.save_recording_questions("Talk.vtt", &[q.clone()]).unwrap();
+    a.save_recording_questions("Talk.vtt", &[q.clone()])
+        .unwrap();
     assert_eq!(a.recording_questions("Talk.vtt"), [q]);
 }
