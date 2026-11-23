@@ -196,6 +196,10 @@ protocol AudioLibraryBackend: AnyObject {
 
     func deleteRecording(notebookID: String, rec: String, removeTimestamps: Bool) throws -> TrashItem
     func importRecording(notebookID: String, path: String, title: String) throws -> InkRecording
+    /// AUD-26 "Save as recording": the spoken version, as a recording with `spoken: true`.
+    func importSpokenRecording(notebookID: String, path: String, title: String) throws -> InkRecording
+    /// AUD-26 for a Markdown note: `<Note> (spoken).m4a`, embedded at its end. Returns its path.
+    func saveSpokenForNote(_ notePath: String, path: String) throws -> String
     func audioUsage() -> [InkAudioUsage]
     func playbackPosition(rec: String) throws -> UInt64?
     func setPlaybackPosition(rec: String, atMs: UInt64) throws
@@ -262,5 +266,15 @@ enum AudioTime {
         if let date = formatter.date(from: text) { return date }
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: text)
+    }
+}
+
+extension AudioLibraryBackend {
+    func importSpokenRecording(notebookID: String, path: String, title: String) throws -> InkRecording {
+        try importRecording(notebookID: notebookID, path: path, title: title)
+    }
+
+    func saveSpokenForNote(_ notePath: String, path: String) throws -> String {
+        throw StubError.invalid("This build of the core keeps no spoken versions.")
     }
 }

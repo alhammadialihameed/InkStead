@@ -139,6 +139,11 @@ private class NativeAudioLibrary(private val lib: InkLibrary) : AudioLibrary {
     override fun importRecording(notebookId: String, path: String, title: String): Recording =
         lib.importRecording(notebookId, path, title).toApp()
 
+    override fun importSpokenRecording(notebookId: String, path: String, title: String): Recording =
+        lib.importSpokenRecording(notebookId, path, title).toApp()
+
+    override fun saveSpokenForNote(notePath: String, path: String): String = lib.saveSpokenForNote(notePath, path)
+
     override fun audioUsage(): List<AudioUsage> =
         lib.audioUsage().map { AudioUsage(it.notebookId, it.path, it.recordings.toInt(), it.bytes.toLong()) }
 

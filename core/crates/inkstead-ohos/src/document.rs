@@ -676,3 +676,137 @@ impl InkDocument {
         self.inner.close().map_err(to_js_error)
     }
 }
+
+// DOC-16: a web page as a Markdown note, fetched by the core on a worker
+// thread. Rejects with `no-readable-part…` (offer "Save as PDF") or
+// `network:…` (keep the link with `queueWebPage`).
+
+#[napi(object)]
+pub struct WebNote {
+    pub path: String,
+    pub title: String,
+    pub partial: bool,
+    pub pictures: u32,
+    pub missing_pictures: u32,
+}
+
+#[napi(object)]
+pub struct PendingWebPage {
+    pub url: String,
+    pub parent: String,
+}
+
+fn web_note(n: doc::webnote::WebNote) -> WebNote {
+    WebNote {
+        path: n.path,
+        title: n.title,
+        partial: n.partial,
+        pictures: n.pictures,
+        missing_pictures: n.missing_pictures,
+    }
+}
+
+pub struct WebNoteTask {
+    lib: Arc<core::Library>,
+    url: String,
+    parent: String,
+}
+
+impl napi_ohos::Task for WebNoteTask {
+    type Output = doc::webnote::WebNote;
+    type JsValue = WebNote;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let pictures = self.lib.web_pictures();
+        self.lib
+            .save_web_note(
+                &self.url,
+                &self.parent,
+                pictures,
+                &doc::webnote::HttpFetcher,
+            )
+            .map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: napi_ohos::Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(web_note(output))
+    }
+}
+
+pub struct WebRefreshTask {
+    lib: Arc<core::Library>,
+    path: String,
+}
+
+impl napi_ohos::Task for WebRefreshTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let pictures = self.lib.web_pictures();
+        self.lib
+            .refresh_web_note(&self.path, pictures, &doc::webnote::HttpFetcher)
+            .map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: napi_ohos::Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output)
+    }
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi(ts_return_type = "Promise<WebNote>")]
+    pub fn save_web_note(
+        &self,
+        url: String,
+        parent: String,
+    ) -> napi_ohos::bindgen_prelude::AsyncTask<WebNoteTask> {
+        napi_ohos::bindgen_prelude::AsyncTask::new(WebNoteTask {
+            lib: Arc::clone(&self.inner),
+            url,
+            parent,
+        })
+    }
+
+    /// The note's new text, to compare before replacing it.
+    #[napi(ts_return_type = "Promise<string>")]
+    pub fn refresh_web_note(
+        &self,
+        path: String,
+    ) -> napi_ohos::bindgen_prelude::AsyncTask<WebRefreshTask> {
+        napi_ohos::bindgen_prelude::AsyncTask::new(WebRefreshTask {
+            lib: Arc::clone(&self.inner),
+            path,
+        })
+    }
+
+    #[napi]
+    pub fn queue_web_page(&self, url: String, parent: String) -> Result<()> {
+        self.inner
+            .queue_web_page(&url, &parent)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn pending_web_pages(&self) -> Vec<PendingWebPage> {
+        self.inner
+            .pending_web_pages()
+            .into_iter()
+            .map(|p| PendingWebPage {
+                url: p.url,
+                parent: p.parent,
+            })
+            .collect()
+    }
+
+    #[napi]
+    pub fn web_pictures(&self) -> bool {
+        self.inner.web_pictures()
+    }
+
+    #[napi]
+    pub fn set_web_pictures(&self, on: bool) -> Result<()> {
+        self.inner.set_web_pictures(on).map_err(to_js_error)
+    }
+}

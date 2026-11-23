@@ -17,7 +17,7 @@ mod backup;
 mod enex;
 mod export;
 mod graph;
-mod html;
+pub(crate) mod html;
 mod import;
 mod mht;
 mod onenote;

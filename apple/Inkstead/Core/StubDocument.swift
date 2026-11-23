@@ -75,6 +75,19 @@ extension StubLibraryBackend: DocumentLibrary {
         return StubDocumentBackend(library: self, path: path, kind: kind)
     }
 
+    // DOC-16: the stub fetches nothing; the core's tests cover saved pages.
+    func saveWebNote(url: String, into parent: String) throws -> WebNoteResult {
+        throw StubError.invalid("network: this build of the core does not fetch web pages")
+    }
+
+    func refreshWebNote(_ path: String) throws -> String {
+        throw StubError.invalid("network: this build of the core does not fetch web pages")
+    }
+
+    func queueWebPage(url: String, into parent: String) throws {}
+
+    func savePendingWebPages() throws -> [WebNoteResult] { [] }
+
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry {
         // The stub can't lay out HTML; it saves the fake PDF under the page's title.
         let title = WebPageTitle.from(html: html) ?? URL(string: url)?.host() ?? "Web page"

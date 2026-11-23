@@ -649,3 +649,95 @@ fn outline(o: doc::OutlineEntry) -> OutlineEntry {
         href: o.href,
     }
 }
+
+// DOC-16: a web page as a Markdown note. The core fetches the page once as
+// an anonymous visitor, finds its readable part and writes the note, so
+// every platform saves the same note. Blocking: call off the main thread.
+
+/// What "Save as note" made.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WebNote {
+    pub path: String,
+    pub title: String,
+    /// Only what an anonymous visitor sees was saved (login or paywall).
+    pub partial: bool,
+    pub pictures: u32,
+    pub missing_pictures: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PendingWebPage {
+    pub url: String,
+    pub parent: String,
+}
+
+impl From<doc::webnote::WebNote> for WebNote {
+    fn from(n: doc::webnote::WebNote) -> Self {
+        WebNote {
+            path: n.path,
+            title: n.title,
+            partial: n.partial,
+            pictures: n.pictures,
+            missing_pictures: n.missing_pictures,
+        }
+    }
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// "Save as note" (DOC-16). Fails with a message starting with
+    /// `no-readable-part` (offer "Save as PDF") or `network:` (keep the
+    /// link with `queue_web_page`).
+    pub fn save_web_note(&self, url: String, parent: String) -> Result<WebNote, InksteadError> {
+        let pictures = self.inner.web_pictures();
+        Ok(self
+            .inner
+            .save_web_note(&url, &parent, pictures, &doc::webnote::HttpFetcher)?
+            .into())
+    }
+
+    /// "Refresh from the web": the note's new text, to compare (ORG-12)
+    /// before replacing it.
+    pub fn refresh_web_note(&self, path: String) -> Result<String, InksteadError> {
+        let pictures = self.inner.web_pictures();
+        Ok(self
+            .inner
+            .refresh_web_note(&path, pictures, &doc::webnote::HttpFetcher)?)
+    }
+
+    /// No network: keeps the link for later (device data).
+    pub fn queue_web_page(&self, url: String, parent: String) -> Result<(), InksteadError> {
+        Ok(self.inner.queue_web_page(&url, &parent)?)
+    }
+
+    pub fn pending_web_pages(&self) -> Vec<PendingWebPage> {
+        self.inner
+            .pending_web_pages()
+            .into_iter()
+            .map(|p| PendingWebPage {
+                url: p.url,
+                parent: p.parent,
+            })
+            .collect()
+    }
+
+    /// Back online: saves the waiting links; returns the notes made.
+    pub fn save_pending_web_pages(&self) -> Result<Vec<WebNote>, InksteadError> {
+        let pictures = self.inner.web_pictures();
+        Ok(self
+            .inner
+            .save_pending_web_pages(pictures, &doc::webnote::HttpFetcher)?
+            .into_iter()
+            .filter_map(|r| r.ok().map(Into::into))
+            .collect())
+    }
+
+    /// "Download pictures" (synced, on by default).
+    pub fn web_pictures(&self) -> bool {
+        self.inner.web_pictures()
+    }
+
+    pub fn set_web_pictures(&self, on: bool) -> Result<(), InksteadError> {
+        Ok(self.inner.set_web_pictures(on)?)
+    }
+}

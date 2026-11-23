@@ -147,6 +147,14 @@ extension CoreLibraryBackend: AudioLibraryBackend {
         try InkRecording(library.importRecording(notebookId: notebookID, path: path, title: title))
     }
 
+    func importSpokenRecording(notebookID: String, path: String, title: String) throws -> InkRecording {
+        try InkRecording(library.importSpokenRecording(notebookId: notebookID, path: path, title: title))
+    }
+
+    func saveSpokenForNote(_ notePath: String, path: String) throws -> String {
+        try library.saveSpokenForNote(notePath: notePath, path: path)
+    }
+
     func audioUsage() -> [InkAudioUsage] {
         library.audioUsage().map {
             InkAudioUsage(notebookID: $0.notebookId, path: $0.path, recordings: $0.recordings, bytes: $0.bytes)

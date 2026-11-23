@@ -82,6 +82,22 @@ extension CoreLibraryBackend: DocumentLibrary {
         try? library.documentThumbnail(path: path, maxPx: 480)
     }
 
+    func saveWebNote(url: String, into parent: String) throws -> WebNoteResult {
+        WebNoteResult(try library.saveWebNote(url: url, parent: parent))
+    }
+
+    func refreshWebNote(_ path: String) throws -> String {
+        try library.refreshWebNote(path: path)
+    }
+
+    func queueWebPage(url: String, into parent: String) throws {
+        try library.queueWebPage(url: url, parent: parent)
+    }
+
+    func savePendingWebPages() throws -> [WebNoteResult] {
+        try library.savePendingWebPages().map(WebNoteResult.init)
+    }
+
     func setDocumentMeta(_ path: String, _ meta: [DocumentMeta.Field]) throws {
         try library.setDocumentMeta(path: path, keys: meta.map(\.key), values: meta.map(\.value))
     }
@@ -280,6 +296,13 @@ final class CoreDocumentBackend: DocumentBackend {
 
     func close() throws {
         try document.closeDocument()
+    }
+}
+
+extension WebNoteResult {
+    init(_ n: WebNote) {
+        self.init(
+            path: n.path, title: n.title, partial: n.partial, pictures: n.pictures, missingPictures: n.missingPictures)
     }
 }
 #endif

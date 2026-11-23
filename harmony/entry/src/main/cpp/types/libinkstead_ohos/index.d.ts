@@ -87,6 +87,21 @@ export interface Affine {
   ty: number;
 }
 
+/** DOC-16: what "Save as note" made. */
+export interface WebNote {
+  path: string;
+  title: string;
+  /** Only what an anonymous visitor sees was saved (login or paywall). */
+  partial: boolean;
+  pictures: number;
+  missingPictures: number;
+}
+
+export interface PendingWebPage {
+  url: string;
+  parent: string;
+}
+
 /** UI-28: what the selection menu offers, and the text to hand to the system. */
 export interface SelectionTools {
   lookUp: boolean;
@@ -369,6 +384,20 @@ export interface InkLibrary {
   openDocument(path: string): InkDocument;
   /** DOC-12, the core's HTML route: turns the page's HTML into `<title>.pdf` in `parent`. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
+  /**
+   * DOC-16 "Save as note": the core fetches the page once as an anonymous visitor and writes its
+   * readable part as a Markdown note in `parent`. Rejects with `no-readable-part…` (offer "Save
+   * as PDF") or `network:…` (keep the link with `queueWebPage`).
+   */
+  saveWebNote(url: string, parent: string): Promise<WebNote>;
+  /** "Refresh from the web": the note's new text, compared before replacing. */
+  refreshWebNote(path: string): Promise<string>;
+  /** No network: keeps the link to save later (device data). */
+  queueWebPage(url: string, parent: string): void;
+  pendingWebPages(): PendingWebPage[];
+  /** "Download pictures" (synced, on by default). */
+  webPictures(): boolean;
+  setWebPictures(on: boolean): void;
   /**
    * DOC-11: a Word, Excel or PowerPoint file (.docx, .xlsx, .pptx and the 97-2003 .doc, .xls,
    * .ppt) as a text PDF in `parent`, with source-original and conversion-method in its
@@ -2127,6 +2156,8 @@ export interface InkLibrary {
   /** M4A (AAC-LC) or ADTS-AAC, kept as it is. */
   /** AUD-26 "Save as recording": the spoken version as a normal recording with `spoken: true`. */
   importSpokenRecording(notebookId: string, path: string, title: string): RecordingInfo;
+  /** AUD-26 "Save as recording" for a Markdown note: `<Note> (spoken).m4a`, embedded at its end. */
+  saveSpokenForNote(notePath: string, path: string): string;
   importRecording(notebookId: string, path: string, title: string): RecordingInfo;
   audioUsage(): AudioUsage[];
   playbackPosition(rec: string): number | null;

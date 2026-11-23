@@ -802,7 +802,14 @@ impl Library {
         file: &std::path::Path,
         title: &str,
     ) -> Result<crate::audio::Recording> {
-        let mut r = self.import_recording(notebook, file, title)?;
+        // Kept as M4A (Q-AUD-1), also when the app made ADTS.
+        let m4a = spoken_m4a(file)?;
+        let dir = tempfile_dir()?;
+        let tmp = dir.join("spoken.m4a");
+        crate::util::write_atomic(&tmp, &m4a)?;
+        let result = self.import_recording(notebook, &tmp, title);
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut r = result?;
         r.source = Some("spoken".into());
         r.original_name = None;
         r.extra
@@ -810,4 +817,70 @@ impl Library {
         self.save_recording(notebook, &r)?;
         Ok(r)
     }
+
+    /// "Save as recording" for a Markdown note: the spoken version as
+    /// `<Note> (spoken).m4a` in the note's `_media/` folder, embedded at the
+    /// end of the note like a recording moved there (AUD-07). Returns the
+    /// audio file's path.
+    pub fn save_spoken_for_note(&self, note: &str, file: &std::path::Path) -> Result<String> {
+        let rel = crate::paths::normalize(note)?;
+        if !rel.ends_with(".md") {
+            return Err(crate::error::Error::InvalidArgument(
+                "a spoken version is kept with a Markdown note".into(),
+            ));
+        }
+        let m4a = spoken_m4a(file)?;
+        let parent = crate::paths::parent(&rel).to_owned();
+        let media = crate::paths::join(&parent, crate::study::ink::MEDIA_DIR);
+        if self.item(&media).is_err() {
+            self.create_folder(&parent, crate::study::ink::MEDIA_DIR)?;
+        }
+        let stem = crate::paths::name(&rel).trim_end_matches(".md").to_owned();
+        let mut name = format!("{stem} (spoken).m4a");
+        let mut n = 2;
+        while self.item(&crate::paths::join(&media, &name)).is_ok() {
+            name = format!("{stem} (spoken {n}).m4a");
+            n += 1;
+        }
+        let item = self.import_bytes(&name, &m4a, &media)?;
+        let embed = format!("![[{}]]", item.path);
+        self.edit_text(&rel, |t| {
+            let mut out = t.trim_end().to_owned();
+            if !out.is_empty() {
+                out.push_str("\n\n");
+            }
+            out.push_str(&embed);
+            out.push('\n');
+            Some(out)
+        })?;
+        Ok(item.path)
+    }
+}
+
+/// The spoken version as M4A: an M4A (AAC-LC) as it is, an ADTS stream
+/// put in an M4A.
+fn spoken_m4a(file: &std::path::Path) -> Result<Vec<u8>> {
+    let bytes = std::fs::read(file).map_err(|e| crate::error::Error::Io {
+        path: file.to_owned(),
+        source: e,
+    })?;
+    if crate::audio::adts::looks_like_adts(&bytes) {
+        return crate::audio::mp4::mux(&bytes, 64_000);
+    }
+    let info = crate::audio::mp4::probe(&bytes)?;
+    if info.object_type != 2 {
+        return Err(crate::error::Error::InvalidArgument(
+            "the spoken version must be AAC-LC".into(),
+        ));
+    }
+    Ok(bytes)
+}
+
+fn tempfile_dir() -> Result<std::path::PathBuf> {
+    let dir = std::env::temp_dir().join(format!("inkstead-spoken-{}", ulid::Ulid::generate()));
+    std::fs::create_dir_all(&dir).map_err(|e| crate::error::Error::Io {
+        path: dir.clone(),
+        source: e,
+    })?;
+    Ok(dir)
 }
