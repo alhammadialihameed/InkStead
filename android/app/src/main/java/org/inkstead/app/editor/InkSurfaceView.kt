@@ -295,6 +295,10 @@ class InkSurfaceView(
     private var fill: org.inkstead.app.inktools.FillSession? = null
     private var fillSent = 0
     private var fillPath: Path? = null
+    /** The id the pen's stroke gets when committed, made at pen-down (pencil T3). */
+    private var penStrokeId: String? = null
+    /** The wet pencil's grain, from [penStrokeId]; null for the other pens. */
+    private var wetGrain: org.inkstead.app.ink.WetPencilGrain? = null
 
     /**
      * Shows or hides the chip next to the held finger: the behavior's id and the finger's place in
@@ -1608,6 +1612,10 @@ class InkSurfaceView(
                     startModifier(c, e)
                 }
                 if (mode == Mode.Ink) {
+                    // The stroke's id from pen-down on: the wet pencil shows the grain it keeps (pencil T3).
+                    penStrokeId = c.canvasPage?.newStrokeId()
+                    wetGrain = penStrokeId?.takeIf { c.state.penStyle.tool == PenTool.Pencil }
+                        ?.let { org.inkstead.app.ink.WetPencilGrain(org.inkstead.app.ink.PencilGrain.seed(it)) }
                     presence?.let { p ->
                         val style = c.state.penStyle
                         p.strokeBegin(InkColor.toArgb(style.color), style.width)
@@ -1842,7 +1850,8 @@ class InkSurfaceView(
                     } else {
                         holdDryRender = true
                         try {
-                            c.commitStroke(points)
+                            c.commitStroke(points, penStrokeId)
+                            penStrokeId = null
                         } finally {
                             holdDryRender = false
                         }
@@ -1984,6 +1993,7 @@ class InkSurfaceView(
                         transform,
                         ink = if (overlay?.hidesInk == true) null else SceneRenderer.pathOf(outline),
                         inkArgb = (alpha shl 24) or (argb and 0xFFFFFF),
+                        inkGrain = wetGrain,
                         density = density,
                         overlay = overlay,
                     ),

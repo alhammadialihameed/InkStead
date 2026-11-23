@@ -33,20 +33,67 @@ Take a notebook with many full pages (the performance notebook, or one of your o
 
 Anything that feels wrong: note the step and what you saw. A screen recording (Control Centre) helps.
 
-## The numbers (with the iPad on a cable)
+## The trace, step by step (with the iPad on a cable, about 20 minutes)
 
-1. In Xcode, Product › Profile with the Release configuration, and choose the **Time Profiler** template; add the
-   **Hangs** and **Animation Hitches** instruments.
-2. Record steps 2, 4 and 5 above, about 30 seconds in all.
-3. Save the trace and attach it to #180, or share it.
+A trace is the only thing that can close #180, #181, #183 and #261: the simulator's numbers are in
+[budgets.md](budgets.md), and the question left is whether the same late frames happen on the iPad. A TestFlight build
+cannot be traced (Apple does not let Instruments attach to it), so this uses a Release build from Xcode.
 
-What the trace answers:
+### Once: get the build ready (on the Mac, about 10 minutes)
 
-- **#261, UIKit's focus pass.** In the simulator, after every scroll or zoom ends, `-[UIFocusSystem
-  updateFocusIfNeeded]` holds the main thread 18 to 36 ms, about once a second for a few seconds. In the Time Profiler
-  call tree, search for `updateFocusIfNeeded`: if it is there on the iPad without a keyboard, the editor's views have to
-  be kept out of the focus search; if it is only there with a keyboard, it matters less.
-- **Hitches.** Animation Hitches lists every late frame; the budget is none longer than one frame (8.3 ms at 120 Hz)
-  while scrolling and zooming.
-- **Writing.** In the `perf` log of a Release build run with `-perf.frames`, the ink latency (touch event to frame) per
-  2 s; the budget is a median of one frame.
+1. Make sure the checkout is up to date: `git pull` in the repository.
+2. Build the core for the iPad and put it in place, in Terminal:
+
+   ```sh
+   cd core && scripts/build-apple.sh && cd ../apple && scripts/link-core.sh && scripts/generate.sh
+   ```
+
+3. Open `apple/Inkstead.xcodeproj` in Xcode.
+4. Select the **Inkstead** target › **Signing & Capabilities** and choose your team under **Team** (your own Apple
+   account; Xcode makes the signing itself).
+5. **Product › Scheme › Edit Scheme…** › **Profile** (left column):
+   - **Info** tab: Build Configuration **Release**.
+   - **Arguments** tab, under Arguments Passed On Launch, add two lines: `-demo.perf` and `-perf.frames`. The first
+     adds the performance notebook (50 pages of handwriting); the second makes the app log every late frame.
+   - Close.
+
+### Each time: record (about 10 minutes)
+
+1. Connect the iPad with a USB-C cable, unlock it and tap **Trust** if it asks. Take any keyboard off the iPad.
+2. In Xcode, choose the iPad as the run destination (the bar at the top of the window).
+3. **Product › Profile** (⌘I). Xcode builds and opens Instruments. Choose the **Time Profiler** template.
+4. In Instruments, click **+** (top right) and add **Hangs** and **Animation Hitches**. Instruments remembers this.
+5. Optional but useful: open **Console.app** on the Mac, choose the iPad on the left, type
+   `subsystem:org.inkstead.app category:perf` in the search field and click **Start**. It shows the app's own lines
+   (`late frame`, `main thread busy`, `uikit: focus update`, `open notebook took`).
+6. Click the red record button in Instruments. The app opens on the iPad. Then, without pausing between them:
+
+   | # | Do | About | For |
+   |---|---|---|---|
+   | a | Open **Performance notebook** from the library | 5 s | #183 |
+   | b | Scroll down ten pages with one finger: five slow scrolls, then five flicks; let each come to rest | 30 s | #180, #261 |
+   | c | Pinch in, hold a second, pinch out; three times | 15 s | #181 |
+   | d | Write three lines with the Pencil | 15 s | #182 |
+   | e | Back to the library, open the notebook again; three times | 20 s | #183 |
+   | f | Put the iPad down and touch nothing | 10 s | #261 |
+
+7. Click stop. **File › Save As…** and save it as `ipad-no-keyboard.trace` on the Desktop.
+8. Attach the keyboard (Magic Keyboard or Smart Keyboard) and do steps 6 and 7 again; save as `ipad-keyboard.trace`.
+9. If Console.app ran: **Edit › Select All**, copy, and paste into a text file `ipad-perf-log.txt` on the Desktop.
+
+That is all. Say where the files are; they are read with `xcrun xctrace export` and the numbers go into
+[budgets.md](budgets.md) and the issues.
+
+### What the traces answer
+
+- **#261, UIKit's focus pass.** On the simulator, after every scroll, Back and notebook open, UIKit re-evaluates
+  focus about once a second for a few seconds, 5 to 16 ms each time (`-[UIFocusSystem updateFocusIfNeeded]`). In the
+  Time Profiler call tree, search for `updateFocusIfNeeded`. In the no-keyboard trace it decides whether the editor
+  has to be kept out of the focus search. Keyboard navigation has to keep working, so the keyboard trace shows what
+  that costs.
+- **#180 and #181, late frames.** Animation Hitches lists every late frame. The budget is none longer than one frame
+  (8.3 ms at 120 Hz) while scrolling and zooming. On the simulator, a page change at the end of a scroll still leaves
+  one frame of about 34 ms.
+- **#183, Back and opening a notebook.** `open notebook took` and `back took` in the log; the budgets are 200 ms and
+  100 ms. On the simulator they take 35 and 32 ms, and the worst frame while a notebook opens is 67 to 90 ms.
+- **#182, writing.** The ink latency in the log (`ink latency p50`), per 2 s; the budget is a median of one frame.

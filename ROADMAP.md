@@ -396,7 +396,7 @@ the rest with the flows in Phase 4.
 - [ ] Web page as a Markdown note (DOC-16)
 - [ ] Assistants, shortcuts and Visual Intelligence (ORG-20): Siri and App Intents, Google Assistant and App
   Functions, Celia and Intents Kit
-- [ ] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
+- [x] Sticky notes (PAG-26), videos on the page (PAG-27), rotating pages (PAG-28)
 - [ ] More shapes (PEN-33), a watercolor brush (PEN-34), circle to lasso (PEN-35)
 - [ ] More fonts from Inkstead's own catalog (UI-27); look up, translate and search the web from a selection (UI-28)
 
@@ -553,6 +553,10 @@ Devices:
   and every transition on a HarmonyOS tablet (none seen running yet)
 - [ ] Mac with mouse and trackpad, and an iPad with a Magic Keyboard: click and drag draws, two-finger scroll
   scrolls, pinch zooms, a right click draws nothing (#197); the Mac must be in the team's provisioning profile
+- [ ] Sticky notes, videos and rotating pages on devices (PAG-26/27/28, #388 #392 #401): TalkBack reads a sticky
+  note's first line and whether it is folded; a sticky note folds and opens with a pen and a finger on an Android
+  tablet; pinch zoom on Android with a video playing (the player follows the page); a video clip plays and ink
+  written meanwhile seeks it on a HarmonyOS device
 
 Steps:
 

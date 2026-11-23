@@ -469,14 +469,15 @@ class EditorController(
         return true
     }
 
-    fun commitStroke(points: List<InkPoint>): StrokeView? {
+    /** Commits the pen's stroke; [strokeId] is the id made at pen-down (pencil T3), or null. */
+    fun commitStroke(points: List<InkPoint>, strokeId: String? = null): StrokeView? {
         if (points.isEmpty()) return null
         if (refuseLocked()) return null
         if (consumeStroke(points)) return null
         val c = canvasPage
         if (c != null) {
             val result = try {
-                c.commit(penStyleFor(state.penStyle), points, commitOptions())
+                c.commit(penStyleFor(state.penStyle), points, commitOptions().copy(strokeId = strokeId))
             } catch (e: IllegalStateException) {
                 // The active layer is locked or hidden (PEN-20): the stroke is not kept.
                 onMessage(EditorMessage.LayerLocked)

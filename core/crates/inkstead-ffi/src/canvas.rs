@@ -227,6 +227,18 @@ pub struct CommitOptions {
     pub mirror: Option<MirrorAxis>,
     /// The ruler on screen; strokes near its edge snap to it.
     pub ruler: Option<RulerPose>,
+    /// The id the new stroke gets, from `new_stroke_id` at pen-down, so the
+    /// wet stroke already shows the pencil's grain (pencil T3). Empty: the
+    /// core makes one.
+    #[uniffi(default = None)]
+    pub id: Option<String>,
+}
+
+/// A fresh stroke id, for the stroke the pen starts (pencil T3): its grain
+/// seed while it is written, and its id once committed with it.
+#[uniffi::export]
+pub fn new_stroke_id() -> String {
+    core::ids::StrokeId::generate().to_string()
 }
 
 impl RulerPose {
@@ -292,6 +304,10 @@ impl CommitOptions {
                 angle_deg: f64::from(m.angle_deg),
             }),
             ruler: self.ruler.as_ref().map(RulerPose::to_core),
+            id: self
+                .id
+                .as_deref()
+                .and_then(|id| core::ids::StrokeId::parse(id).ok()),
         }
     }
 }
@@ -1196,5 +1212,31 @@ impl InkNotebook {
 
     pub fn sort_outline_by_page(&self) -> Result<(), InksteadError> {
         Ok(lock(&self.inner).sort_outline_by_page()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pencil T3: the id made at pen-down is a stroke id, a new one each
+    /// time, and reaches the core's commit options; a bad one is dropped.
+    #[test]
+    fn new_stroke_id_is_a_stroke_id() {
+        let id = new_stroke_id();
+        assert!(core::ids::StrokeId::parse(&id).is_ok(), "{id}");
+        assert_ne!(id, new_stroke_id());
+        let opts = CommitOptions {
+            scribble: false,
+            mirror: None,
+            ruler: None,
+            id: Some(id.clone()),
+        };
+        assert_eq!(opts.to_core().id.map(|i| i.to_string()), Some(id));
+        let bad = CommitOptions {
+            id: Some("not an id".into()),
+            ..opts
+        };
+        assert_eq!(bad.to_core().id, None);
     }
 }

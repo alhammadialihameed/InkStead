@@ -553,7 +553,8 @@ extension StubPageBackend: CanvasPageBackend {
                     length = Float(hypot(CGFloat(last.x - first.x), CGFloat(last.y - first.y)))
                 }
             }
-            var stroke = StubPageStore.Stroke(id: newID("s"), style: style.inkStyle, points: samples)
+            let id = options.strokeId.flatMap { id in store.strokes.contains { $0.id == id } ? nil : id } ?? newID("s")
+            var stroke = StubPageStore.Stroke(id: id, style: style.inkStyle, points: samples)
             stroke.extra.layer = store.activeLayer
             stroke.extra.z = StubZ.next()
             if style.tool == .tape { stroke.extra.pattern = style.pattern }

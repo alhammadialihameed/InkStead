@@ -485,7 +485,8 @@ extension CoreNotebookBackend: CanvasNotebookBackend {
 
 extension CorePageBackend: CanvasPageBackend {
     func commit(style: InkPenStyle, points: [InkSample], options: InkCommitOptions) throws -> InkCommitResult {
-        let opts = CommitOptions(scribble: options.scribble, mirror: options.mirror?.core, ruler: options.ruler?.core)
+        let opts = CommitOptions(scribble: options.scribble, mirror: options.mirror?.core, ruler: options.ruler?.core,
+                                 id: options.strokeId)
         let result = try page.commit(style: style.core, points: points.map(\.core), opts: opts)
         return InkCommitResult(change: InkPageChange(result.change), kind: result.kind, lengthPt: result.lengthPt)
     }
