@@ -3219,7 +3219,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 clearSelection(notify: true)
             }
         default:
-            break
+            // A tap on empty paper ends a selection with any tool, as it does with the lasso
+            // (a new table or image is selected while the pen is in hand).
+            if !selection.isEmpty { clearSelection(notify: true) }
         }
     }
 

@@ -1099,8 +1099,7 @@ class EditorController(
     }
 
     /** A lasso loop that adds to ([add]) or takes away from the current selection (the lasso's finger modifier). */
-    fun lassoModify(polygon: FloatArray, add: Boolean): Boolean {
-        val before = state.selection
+    fun lassoModify(polygon: FloatArray, add: Boolean, before: Selection? = state.selection): Boolean {
         lasso(polygon)
         val picked = state.selection
         if (before == null) {

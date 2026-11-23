@@ -27,6 +27,21 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         return t!!
     }
 
+    /**
+     * Where a page [pageHeight] pt tall ends on the ink surface, as a share of its height: below 1
+     * on a phone, with grey under the page, where the pen writes nothing; above 1 when the page runs
+     * on below the view.
+     */
+    fun pageBottom(pageHeight: Float): Float {
+        val t = transform()
+        var h = 1
+        compose.runOnUiThread { h = surface().height }
+        return (t.offsetY + pageHeight * t.scale) / h
+    }
+
+    /** [y] (a share of the surface's height), moved up when needed to stay [margin] above the page's bottom edge. */
+    fun onPage(y: Float, pageHeight: Float, margin: Float = 0.08f): Float = minOf(y, pageBottom(pageHeight) - margin)
+
     /** A point on the ink surface, as fractions of its size, in screen pixels. */
     fun at(fx: Float, fy: Float): Pair<Float, Float> {
         val bounds = compose.onNodeWithTag("inkSurface").fetchSemanticsNode().boundsInWindow
@@ -86,6 +101,16 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         // The events carry their own times, which can run ahead of the clock: callers that wait
         // after a drag wait from this time (#267).
         return t
+    }
+
+    /**
+     * Waits until [ms] after [liftAt], an event time from [drag]: past the palm guard (300 ms), so
+     * a finger landing next is a held finger, not a palm. The events can run ahead of the clock,
+     * so a plain sleep after a drag is not enough on a fast device.
+     */
+    fun waitAfter(liftAt: Long, ms: Long = 400) {
+        val wait = liftAt + ms - SystemClock.uptimeMillis()
+        if (wait > 0) SystemClock.sleep(wait)
     }
 
     /**

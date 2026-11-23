@@ -878,6 +878,7 @@ fun NotebookEditorScreen(
                                         if (shown == null || shown.first != id || now - shown.second > 500) flowPageShown = id to now
                                     }
                                     pageFlowEnabled = true
+                                    onlyOnPage = true
                                     exit.view = this
                                     surface = this
                                     // With the player open, a finger on stamped ink plays it (AUD-02); the pen keeps writing.

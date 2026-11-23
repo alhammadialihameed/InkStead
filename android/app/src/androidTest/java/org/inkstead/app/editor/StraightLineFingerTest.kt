@@ -41,10 +41,18 @@ class StraightLineFingerTest {
 
     private lateinit var controller: EditorController
 
+    /**
+     * Strokes already looked at: the stub's sample shape at first. The scene lists strokes in id
+     * order as text ("s-10" before "s-9"), so the last one listed is not always the newest.
+     */
+    private val seen = HashSet<String>()
+
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        // Draw with finger: Automatic, so a held finger is the second behavior (another test may have left it on).
+        org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
         val core = StubCore()
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Lines").id)
@@ -53,10 +61,11 @@ class StraightLineFingerTest {
         }
         compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
+        compose.runOnUiThread { seen += controller.scene.strokes().map { it.id } }
     }
 
     /** Writes from 20 % across, 25 % down, at 20° with a wobble; with [finger], a finger rests below first. */
-    private fun write(finger: Boolean) {
+    private fun write(finger: Boolean): Long {
         val bounds = compose.onNodeWithTag("inkSurface").fetchSemanticsNode().boundsInWindow
         val origin = IntArray(2).also { compose.activity.window.decorView.getLocationOnScreen(it) }
         val left = origin[0] + bounds.left
@@ -100,15 +109,18 @@ class StraightLineFingerTest {
             send(MotionEvent.ACTION_UP, down + 260, arrayOf(pen), arrayOf(at(30).let { coords(it.first, it.second, 0.01f) }))
         }
         compose.waitForIdle()
+        // The pen's lift, by the events' own clock.
+        return down + if (finger) 340 else 260
     }
 
-    /** The last stroke's slope in degrees from its box (it runs down to the right), and its width in pt. */
+    /** The new stroke's slope in degrees from its box (it runs down to the right), and its width in pt. */
     private fun lastStroke(): Pair<Double, Float> {
         var box: InkRect? = null
         var width = 0f
         compose.runOnUiThread {
-            val s = controller.scene.strokes().lastOrNull()
+            val s = controller.scene.strokes().singleOrNull { it.id !in seen }
             assertNotNull("no stroke was drawn", s)
+            seen += s!!.id
             box = s!!.bbox
             width = s.style.width
         }
@@ -118,13 +130,15 @@ class StraightLineFingerTest {
 
     @Test
     fun aHeldFingerMakesTheLineStraightInFifteenDegreeSteps() {
-        write(finger = false)
+        val lift = write(finger = false)
         val (plain, plainHeight) = lastStroke()
         assertTrue("without the finger the line keeps its wobble and slope: $plain°", plain > 18.0)
 
         // The palm guard (PEN_GUARD_MS, 300 ms): a hand landing right after a pen lifts is a palm, not a
-        // held finger. Wait past it, as a person does before resting a finger.
-        SystemClock.sleep(400)
+        // held finger. Wait past it, as a person does before resting a finger. The events carry their
+        // own times, which can run ahead of the clock, so the wait counts from the pen's lift.
+        val wait = lift + 400 - SystemClock.uptimeMillis()
+        if (wait > 0) SystemClock.sleep(wait)
         write(finger = true)
         val (held, heldHeight) = lastStroke()
         assertEquals("with the finger held the line snaps to 15°: $held°", 15.0, held, 2.0)

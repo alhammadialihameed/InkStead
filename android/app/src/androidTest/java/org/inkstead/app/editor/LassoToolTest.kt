@@ -72,9 +72,15 @@ class LassoToolTest {
         return ids
     }
 
+    /** How far down the stroke goes: low on the page, but on it (a phone has grey below the page). */
+    private var low = 0.7f
+
     /** A stroke low on the page, then the lasso in hand. */
     private fun writeAndPickTheLasso(): String {
-        touches.drag(touches.at(0.4f, 0.7f), touches.at(0.6f, 0.7f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        var pageHeight = 0f
+        compose.runOnUiThread { pageHeight = controller.scene.summary!!.height }
+        low = touches.onPage(0.7f, pageHeight, margin = 0.1f)
+        touches.drag(touches.at(0.4f, low), touches.at(0.6f, low), tool = MotionEvent.TOOL_TYPE_STYLUS)
         var id = ""
         compose.runOnUiThread { id = controller.scene.strokes().last().id }
         compose.onNodeWithTag("tool-Lasso").performClick()
@@ -87,9 +93,9 @@ class LassoToolTest {
         open()
         val stroke = writeAndPickTheLasso()
         // An oval around the stroke.
-        val (cx, cy) = touches.at(0.5f, 0.7f)
-        val (rx, _) = touches.at(0.68f, 0.7f)
-        val (_, ry) = touches.at(0.5f, 0.76f)
+        val (cx, cy) = touches.at(0.5f, low)
+        val (rx, _) = touches.at(0.68f, low)
+        val (_, ry) = touches.at(0.5f, low + 0.06f)
         val loop = (0..40).map { k ->
             val a = 2 * Math.PI * k / 40
             (cx + (rx - cx) * cos(a)).toFloat() to (cy + (ry - cy) * sin(a)).toFloat()
@@ -105,7 +111,7 @@ class LassoToolTest {
         open(rectangle = true)
         val stroke = writeAndPickTheLasso()
         // Corner to corner around the stroke.
-        touches.drag(touches.at(0.35f, 0.65f), touches.at(0.65f, 0.75f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        touches.drag(touches.at(0.35f, low - 0.05f), touches.at(0.65f, low + 0.05f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals("the rectangle did not select the stroke", listOf(stroke), selected())
         compose.onNodeWithTag("selectionBar").assertExists()
     }
@@ -114,7 +120,7 @@ class LassoToolTest {
     fun aStraightDragWithTheFreeformLassoSelectsNothing() {
         open()
         writeAndPickTheLasso()
-        touches.drag(touches.at(0.35f, 0.65f), touches.at(0.65f, 0.75f), tool = MotionEvent.TOOL_TYPE_STYLUS)
+        touches.drag(touches.at(0.35f, low - 0.05f), touches.at(0.65f, low + 0.05f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertNull(selected())
     }
 }

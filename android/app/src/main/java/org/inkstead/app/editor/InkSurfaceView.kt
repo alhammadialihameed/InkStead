@@ -212,6 +212,17 @@ class InkSurfaceView(
      */
     var passFingers: Boolean = false
 
+    /**
+     * Ink and canvas objects only start on the page (the notebook editor): on the grey around a
+     * page, below it on a phone or beside it on a tablet, the pen writes nothing, as on iPad, where
+     * the page alone takes the pen. Whiteboards have no edge. Off in the reader, where the extra
+     * margin (DOC-05) lies outside the page.
+     */
+    var onlyOnPage: Boolean = false
+
+    /** The selection when the lasso landed, which a held finger adds to or takes from (PEN-31). */
+    private var lassoBase: org.inkstead.app.ink.Selection? = null
+
     /** The pen got near the end of the zoom window, for auto-advance (PEN-26). */
     var onPenNearEnd: ((Float) -> Unit)? = null
 
@@ -1409,6 +1420,17 @@ class InkSurfaceView(
             e.classification == MotionEvent.CLASSIFICATION_PINCH
     }
 
+    /** True when [sx], [sy] (view px) is on the grey around the page and [onlyOnPage] is on. */
+    private fun offPage(sx: Float, sy: Float): Boolean {
+        if (!onlyOnPage) return false
+        val c = controller ?: return false
+        if (c.state.currentPage.isWhiteboard) return false
+        val page = c.scene.summary ?: return false
+        val x = pageX(sx)
+        val y = pageY(sy)
+        return x < 0f || y < 0f || x > page.width || y > page.height
+    }
+
     private fun pageX(sx: Float) = transform.toPageX(sx)
     private fun pageY(sy: Float) = transform.toPageY(sy)
 
@@ -1497,6 +1519,12 @@ class InkSurfaceView(
             gestures?.handles(tool) == true -> Mode.Canvas
             else -> Mode.Ink
         }
+        if ((mode == Mode.Ink || mode == Mode.Canvas) && offPage(sx, sy)) {
+            mode = Mode.None
+            penPointerId = NO_POINTER
+            penIsFinger = false
+            return
+        }
         hover = null
         when (mode) {
             Mode.MoveSelection -> {
@@ -1516,6 +1544,9 @@ class InkSurfaceView(
                 dragMatrix = Affine.Identity
             }
             Mode.Ink, Mode.Erase, Mode.Lasso -> {
+                // A new lasso may add to the selection or take from it with a held finger (PEN-31),
+                // which can come after the pen lands: keep what was selected for its lift.
+                lassoBase = if (mode == Mode.Lasso) selection else null
                 if (selection != null) c.clearSelection()
                 eraseHidden = HashSet()
                 eraseTrail = null
@@ -1718,7 +1749,7 @@ class InkSurfaceView(
                 Mode.Lasso if usedBehavior == org.inkstead.app.inktools.FingerModifiers.ADD_TO_SELECTION ||
                     usedBehavior == org.inkstead.app.inktools.FingerModifiers.REMOVE_FROM_SELECTION -> {
                     clearWet()
-                    c.lassoModify(input.toPolygon(), add = usedBehavior == org.inkstead.app.inktools.FingerModifiers.ADD_TO_SELECTION)
+                    c.lassoModify(input.toPolygon(), add = usedBehavior == org.inkstead.app.inktools.FingerModifiers.ADD_TO_SELECTION, before = lassoBase)
                 }
                 Mode.Ink -> {
                     // The scene listener rebuilds the dry snapshot with the new stroke; the

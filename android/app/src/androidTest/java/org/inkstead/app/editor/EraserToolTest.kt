@@ -132,10 +132,11 @@ class EraserToolTest {
     @Test
     fun theSideButtonErasesOnlyWhileHeld() {
         val before = strokeIds()
-        write(0.4f)
+        // Left of the stub's sample rectangle (360 pt across): a precise cut through it would leave a piece.
+        touches.drag(touches.at(0.3f, 0.4f), touches.at(0.5f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals(before.size + 1, strokeIds().size)
         // Along the same line and past its ends, with the side button held.
-        touches.drag(touches.at(0.25f, 0.4f), touches.at(0.75f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS, buttons = MotionEvent.BUTTON_STYLUS_PRIMARY)
+        touches.drag(touches.at(0.25f, 0.4f), touches.at(0.55f, 0.4f), tool = MotionEvent.TOOL_TYPE_STYLUS, buttons = MotionEvent.BUTTON_STYLUS_PRIMARY)
         assertEquals("the side button did not erase", before, strokeIds())
         // Released, the pen writes again: the tool in hand never changed.
         write(0.5f)
