@@ -100,8 +100,8 @@ fn a_page_becomes_a_markdown_note_with_its_pictures() {
     );
     assert!(text.contains("author: \"Mira Tan\""));
     assert!(text.contains("\n# How cells make energy\n"));
-    // The page's own h1 is not repeated.
-    assert_eq!(text.matches("How cells make energy").count(), 2, "{text}");
+    // The page's own h1 is not repeated: the title shows once, as the note's heading.
+    assert_eq!(text.matches("How cells make energy").count(), 1, "{text}");
     assert!(text.contains("## The steps"));
     assert!(
         text.contains("1. Glycolysis splits glucose in the cytoplasm."),

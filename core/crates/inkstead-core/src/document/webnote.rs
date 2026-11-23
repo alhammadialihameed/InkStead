@@ -274,6 +274,8 @@ const UNLIKELY: &[&str] = &[
     "social",
     "related",
     "subscribe",
+    "paywall",
+    "regwall",
     "newsletter",
     "cookie",
     "banner",
