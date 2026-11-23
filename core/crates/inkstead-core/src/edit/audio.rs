@@ -49,6 +49,46 @@ impl PageEditor {
         if let Some(stamp) = self.stamp_now(duration) {
             s.set_audio(Some(&stamp));
         }
+        // Ink written while a video plays is tied to its time (PAG-27).
+        if let Some(clock) = &self.video_clock {
+            let t = clock.time_of_stroke(clock_ms(), duration);
+            s.set_field(crate::objects::video::FIELD, Some(t.to_value()));
+        }
+    }
+
+    /// A video started playing at `at_ms` of its length, or moved there
+    /// while playing (PAG-27): ink written from now on is tied to its time.
+    /// `None` when it paused or stopped.
+    pub fn set_video_playing(&mut self, media: Option<&str>, at_ms: u64) {
+        self.video_clock =
+            media
+                .filter(|m| !m.is_empty())
+                .map(|m| crate::objects::video::VideoClock {
+                    media: m.to_owned(),
+                    at_ms,
+                    clock_ms: clock_ms(),
+                });
+    }
+
+    /// The video time of the ink at a tap (pt), within `r`: the video and
+    /// where to play it from (PAG-27). `None` when the ink there has none.
+    pub fn video_time_at(
+        &self,
+        x: f64,
+        y: f64,
+        r: f64,
+    ) -> Option<crate::objects::video::VideoTime> {
+        let hit = self.hit(x, y, r);
+        hit.strokes
+            .iter()
+            .filter_map(|id| self.entries.get(id))
+            .find_map(|e| {
+                e.stroke
+                    .extra
+                    .get(crate::objects::video::FIELD)
+                    .and_then(crate::objects::video::VideoTime::from_value)
+            })
+            .filter(|t| self.objects.contains_key(&t.media))
     }
 
     pub(crate) fn stamp_object(&self, o: &mut ObjectJson) {

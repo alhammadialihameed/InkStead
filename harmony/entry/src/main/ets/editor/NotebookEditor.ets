@@ -40,7 +40,7 @@ import {
 import { CanvasHandle } from '../canvas/CanvasHandle';
 import { jStr, jStrs, parseJson, tableCellAt } from '../canvas/CanvasObjects';
 import { CanvasIcons } from '../canvas/CanvasIcons';
-import { copyText, openWebUrl, pickPhoto, PickedImage, savePdf } from '../canvas/EditorKits';
+import { copyText, openWebUrl, pickPhoto, PickedImage, pickVideo, savePdf } from '../canvas/EditorKits';
 import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, newSticker, newTable, newTextWith, placeAt,
   TABLE_COL_W, TABLE_ROW_H } from '../canvas/Inserts';
 import { LinkSheet, PdfExportSheet, StickerSheet, TablePicker } from '../canvas/InsertSheets';
@@ -68,6 +68,7 @@ import { PeerAvatars } from '../collab/PeerAvatars';
 import { concerns, lastChangeFrom } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { STICKY_SIDE, StickyNote } from '../canvas/StickyNote';
+import { PageVideo, PickedVideo } from '../canvas/PageVideo';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
@@ -2541,6 +2542,8 @@ export struct NotebookEditor {
       // PAG-26 (`Insert: sticky note and video`).
       MenuItem({ content: $r('app.string.m12_insert_sticky') })
         .onClick(() => this.insertStickyNote())
+      MenuItem({ content: $r('app.string.m12_insert_video') })
+        .onClick(() => this.insertVideo())
       MenuItem({ content: $r('app.string.canvas_insert_image') })
         .onClick(() => this.insertImage())
       MenuItem({ content: $r('app.string.insert_sticker') })
@@ -3994,6 +3997,29 @@ export struct NotebookEditor {
     if (o !== undefined) {
       this.pickTool('text');
     }
+  }
+
+  /** Insert › Video (PAG-27): a video copied into the notebook with its first image, its frame in the view. */
+  private insertVideo(): void {
+    pickVideo(() => this.toast($r('app.string.m12_video_too_big'))).then((picked: PickedVideo | undefined) => {
+      const c = this.controller;
+      if (picked === undefined || c === undefined) {
+        return;
+      }
+      const src = c.canvas.addAsset(picked.bytes, picked.ext);
+      if (src.length === 0) {
+        this.toast($r('app.string.toast_failed'));
+        return;
+      }
+      const poster = picked.poster !== undefined ? c.canvas.addAsset(picked.poster, 'jpg') : '';
+      const size = PageVideo.frameSize(picked.width, picked.height);
+      const at = this.placeFor(size[0], size[1]);
+      c.canvas.addObject(PageVideo.newJson(at[0], at[1], size, src, poster, Math.round(picked.seconds * 10) / 10,
+        picked.title));
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'insert video: %{public}s', e.message);
+      this.toast($r('app.string.toast_failed'));
+    });
   }
 
   /** The color of the next sticky note: the last one used (PAG-26). */

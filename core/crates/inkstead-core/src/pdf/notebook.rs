@@ -999,6 +999,41 @@ impl Ctx<'_> {
             );
         }
         match o.kind {
+            ObjectKind::Video => {
+                // The frame and its first image; the video itself stays in the notebook.
+                c.rect(o.x, o.y, o.w, h, None, Some("#1A1A1AFF"));
+                if let Some(i) = crate::objects::video::poster(&m).and_then(|p| self.image(p)) {
+                    let img = &self.images[i];
+                    let (iw, ih) = (f64::from(img.width), f64::from(img.height));
+                    let s = (o.w / iw).min(h / ih);
+                    let (dw, dh) = (iw * s, ih * s);
+                    let (x, y) = (o.x + (o.w - dw) / 2.0, o.y + (h - dh) / 2.0);
+                    let name = format!("Im{i}");
+                    if !c.images.contains(&name) {
+                        c.images.push(name.clone());
+                    }
+                    let _ = writeln!(
+                        c.ops,
+                        "q {} 0 0 {} {} {} cm /{name} Do Q",
+                        num(dw),
+                        num(-dh),
+                        num(x),
+                        num(y + dh)
+                    );
+                }
+                let label =
+                    crate::objects::video::duration_label(crate::objects::video::duration(&m));
+                self.glyphs.rich_paragraph(
+                    c,
+                    o.x + o.w - 44.0,
+                    o.y + h - 18.0,
+                    40.0,
+                    10.0,
+                    "#FFFFFFFF",
+                    &crate::objects::text::rich(&label),
+                    "ltr",
+                );
+            }
             ObjectKind::Sticky => {
                 c.rect(
                     bx,

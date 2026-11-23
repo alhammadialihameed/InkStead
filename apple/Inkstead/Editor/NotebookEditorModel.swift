@@ -184,6 +184,8 @@ final class NotebookEditorModel {
     var toast: EditorToast?
     /// The sticky note a tap opened: the next tap elsewhere folds it back (PAG-26).
     var stickyOpenedByTap: String?
+    /// The video playing in place on this page (PAG-27).
+    var videoPlayback: VideoPlayback?
     /// Deleted pages, kept 30 days (PAG-08); the newest first.
     private(set) var deletedPages: [InkDeletedPage] = []
     var errorMessage: String?
@@ -610,8 +612,9 @@ final class NotebookEditorModel {
 
     private func open(index: Int) throws {
         guard !pages.isEmpty else { return }
-        // Another page ends a replay of this one.
+        // Another page ends a replay of this one, and stops a video playing on it (PAG-27).
         if strokeReplay != nil { stopStrokeReplay() }
+        if videoPlayback != nil { stopVideo() }
         canvas?.endTextEditing()
         Perf.measure("page: save") { saveNow() }
         // Leaving an endless page trims it back to its ink.

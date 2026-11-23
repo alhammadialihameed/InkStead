@@ -1063,4 +1063,74 @@ mod tests {
         let all = ed.strokes_unfolded();
         assert!(!all.iter().find(|v| v.id == ink).unwrap().outline.is_empty());
     }
+
+    // PAG-27: videos on the page.
+
+    #[test]
+    fn a_video_is_added_with_its_defaults() {
+        let (_dir, mut ed) = editor();
+        let v = ed
+            .add_object(r#"{"type":"video","x":72,"y":140,"src":"assets/a.mp4","poster":"assets/a.jpg","duration":734.24}"#)
+            .unwrap();
+        assert_eq!(v.kind, ObjectKind::Video);
+        assert_eq!((v.w, v.h), (320.0, 180.0));
+        let o = ed.object(&v.id).unwrap();
+        assert_eq!(obj::video::duration(o), 734.2);
+        assert_eq!(obj::video::duration_label(obj::video::duration(o)), "12:14");
+        assert_eq!(obj::video::poster(o), Some("assets/a.jpg"));
+    }
+
+    #[test]
+    fn ink_written_while_a_video_plays_is_tied_to_its_time() {
+        let (_dir, mut ed) = editor();
+        let v = ed
+            .add_object(r#"{"type":"video","x":72,"y":40,"src":"assets/a.mp4","duration":734}"#)
+            .unwrap();
+        let before = ed.add_stroke(pen(), line_at(400.0)).unwrap();
+        ed.set_video_playing(Some(&v.id), 247_000);
+        let during = ed.add_stroke(pen(), line_at(450.0)).unwrap();
+        ed.set_video_playing(None, 0);
+        let after = ed.add_stroke(pen(), line_at(500.0)).unwrap();
+        // A tap on the ink written meanwhile plays the video from about 4:07.
+        let t = ed
+            .video_time_at(30.0, 450.0, 6.0)
+            .expect("tied to the video");
+        assert_eq!(t.media, v.id);
+        assert!(t.at <= 247_500 && t.at + 1_000 >= 247_000, "{}", t.at);
+        assert!(
+            ed.video_time_at(30.0, 400.0, 6.0).is_none(),
+            "written before it played"
+        );
+        assert!(
+            ed.video_time_at(30.0, 500.0, 6.0).is_none(),
+            "written after it paused"
+        );
+        assert!(ed.stroke(&before.id).unwrap().extra.get("video").is_none());
+        assert!(ed.stroke(&during.id).unwrap().extra.get("video").is_some());
+        assert!(ed.stroke(&after.id).unwrap().extra.get("video").is_none());
+        // Once the video is gone, the ink has nothing to jump to.
+        let sel = Selection {
+            strokes: Vec::new(),
+            objects: vec![v.id.clone()],
+            locked_skipped: 0,
+        };
+        ed.delete_items(&sel);
+        assert!(ed.video_time_at(30.0, 450.0, 6.0).is_none());
+    }
+
+    #[test]
+    fn the_preview_shows_the_frame_with_its_length() {
+        let (_dir, mut ed) = editor();
+        ed.add_object(r#"{"type":"video","x":72,"y":40,"src":"assets/a.mp4","poster":"assets/a.jpg","duration":734}"#)
+            .unwrap();
+        let svg = ed.svg();
+        assert!(svg.contains("href=\"assets/a.jpg\""));
+        assert!(svg.contains(">12:14</text>"));
+    }
+
+    fn line_at(y: f64) -> Vec<InkPoint> {
+        (0..10u32)
+            .map(|i| InkPoint::new(20.0 + f64::from(i) * 2.0, y, i * 8))
+            .collect()
+    }
 }

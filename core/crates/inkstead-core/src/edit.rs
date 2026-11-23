@@ -278,6 +278,8 @@ pub struct PageEditor {
     /// How the page is shown (PAG-28): 0, 90, 180 or 270, for the SVG
     /// preview. The page's own coordinates never turn.
     rotation: u32,
+    /// A video playing on the page (PAG-27): new ink is tied to its time.
+    pub(crate) video_clock: Option<crate::objects::video::VideoClock>,
     pub(crate) entries: HashMap<StrokeId, Entry>,
     pub(crate) objects: HashMap<String, ObjEntry>,
     index: RTree<Item>,
@@ -321,6 +323,7 @@ impl PageEditor {
             rtl,
             paper_color: None,
             rotation: 0,
+            video_clock: None,
             entries: HashMap::new(),
             objects: HashMap::new(),
             index: RTree::new(),

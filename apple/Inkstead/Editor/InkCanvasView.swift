@@ -1638,6 +1638,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             summaryElement.accessibilityCustomActions = pageActions()
             let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
             let items = objects.values.filter { !hiddenIDs.contains($0.id) }.compactMap { object -> (CGRect, PageObjectDescription)? in
+                if let video = PageVideo(object) {
+                    // "Video, 12:14, <title>" (PAG-27).
+                    return (object.rect.offsetBy(dx: -origin.x, dy: -origin.y), PageObjectDescription(label: video.accessibilityLabel, isImage: true))
+                }
                 if let note = StickyNote(object) {
                     // "Sticky note: <first line>, folded" (PAG-26).
                     return (StickyNote.shownRect(object, folded: note.folded).offsetBy(dx: -origin.x, dy: -origin.y),

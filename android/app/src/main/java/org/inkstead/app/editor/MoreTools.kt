@@ -141,6 +141,7 @@ private fun MoreToolsContent(
             Tile(R.drawable.ic_folder, R.string.cv_insert_files, "moreInsert-files") { run { pickers.files() } }
             Tile(R.drawable.ic_image, R.string.cv_insert_sticker, "moreInsert-sticker") { run { screen.dialog = CanvasDialog.Stickers } }
             Tile(R.drawable.ic_text, R.string.m12_insert_sticky, "moreInsert-sticky") { run { screen.viewCentre().let { (x, y) -> canvas.addStickyNote(x, y) } } }
+            Tile(R.drawable.ic_play, R.string.m12_insert_video, "moreInsert-video") { run { pickers.video() } }
             Tile(R.drawable.ic_kb_table, R.string.cv_insert_table, "moreInsert-table") { run { screen.dialog = CanvasDialog.Table } }
             Tile(R.drawable.ic_check, R.string.cv_insert_checkbox, "moreInsert-checkbox") {
                 run { screen.viewCentre().let { (x, y) -> canvas.addCheckbox(x, y) } }

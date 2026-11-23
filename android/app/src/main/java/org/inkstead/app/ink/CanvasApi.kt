@@ -70,6 +70,12 @@ interface CanvasPage {
 
     /** Ungroup on a sticky note (PAG-26): its text and pictures become loose objects, its ink loose ink. One undo step. */
     fun ungroupSticky(id: String): PageChange
+
+    /** A video on the page plays from [atMs], or none plays (null): ink written meanwhile is tied to its time (PAG-27). */
+    fun setVideoPlaying(media: String?, atMs: Long)
+
+    /** The video time of the ink at a page point: the video's id and the ms to play from (PAG-27). */
+    fun videoTimeAt(x: Float, y: Float, r: Float): Pair<String, Long>?
     fun tableMarkdown(id: String): String
     fun tableTsv(id: String): String
     fun anchors(id: String): List<Anchor>

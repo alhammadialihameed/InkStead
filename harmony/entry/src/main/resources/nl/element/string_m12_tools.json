@@ -31,6 +31,18 @@
     {
       "name": "m12_sticky_empty",
       "value": "Leeg"
+    },
+    {
+      "name": "m12_insert_video",
+      "value": "Video"
+    },
+    {
+      "name": "m12_video_a11y",
+      "value": "Video, %s"
+    },
+    {
+      "name": "m12_video_too_big",
+      "value": "Deze video is groter dan 500 MB. Maak er een koppeling naar."
     }
   ]
 }

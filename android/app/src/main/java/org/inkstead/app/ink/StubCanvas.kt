@@ -313,6 +313,11 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         page.apply(StubPage.Step(emptyList(), emptyList(), removedObjects = listOf(old) + moved.first, addedObjects = listOf(new) + moved.second))
     }
 
+    /** The stub has no video clock: ink is never tied to a video here. */
+    override fun setVideoPlaying(media: String?, atMs: Long) = Unit
+
+    override fun videoTimeAt(x: Float, y: Float, r: Float): Pair<String, Long>? = null
+
     /** The stub keeps a note's text in `md`: Ungroup leaves it as a text box in the note's place. */
     override fun ungroupSticky(id: String): PageChange = synchronized(page) {
         val note = page.objects[id] ?: throw NoSuchElementException("No object $id")

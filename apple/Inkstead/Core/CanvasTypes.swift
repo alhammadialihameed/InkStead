@@ -168,6 +168,12 @@ struct InkMeasurement: Equatable {
 
 // MARK: - Objects
 
+/// Where ink written while a video played was in the video (PAG-27).
+struct InkVideoTime: Equatable {
+    var media: String
+    var atMs: UInt64
+}
+
 enum InkObjectKind: String, CaseIterable, Hashable {
     case text, table, image, sticker, link, linkCard, frame, connector, checkbox, unknown
 }
@@ -540,6 +546,11 @@ protocol CanvasPageBackend: AnyObject {
     /// Ungroup on a sticky note (PAG-26): its text and pictures become loose objects, its ink
     /// loose ink. One undo step.
     func ungroupSticky(_ id: String) throws -> InkPageChange
+    /// A video on the page plays from `atMs`, or nothing plays (nil): ink written meanwhile is tied
+    /// to its time (PAG-27).
+    func setVideoPlaying(_ media: String?, atMs: UInt64) throws
+    /// The video time of the ink at a page point: the video and where to play from (PAG-27).
+    func videoTime(at point: CGPoint, radius: CGFloat) -> InkVideoTime?
     func tableEdit(_ id: String, op: String, index: Int, to: Int) throws -> InkPageChange
     func tableMarkdown(_ id: String) throws -> String
     func tableTSV(_ id: String) throws -> String

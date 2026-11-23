@@ -551,4 +551,5 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.MovedToLayer -> context.getString(R.string.cv_notice_moved_to_layer, count)
     CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)
     CanvasNotice.LockedLeftOut -> context.getString(R.string.cv_locked_skipped, count)
+    CanvasNotice.VideoTooBig -> context.getString(R.string.m12_video_too_big)
 }

@@ -4,6 +4,7 @@ import breakpointsTest from './Breakpoints.test';
 import inkDesignTest from './InkDesign.test';
 import pageRotateTest from './PageRotate.test';
 import stickyNoteTest from './StickyNote.test';
+import pageVideoTest from './PageVideo.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -146,4 +147,5 @@ export default function testsuite() {
   inkDesignTest();
   pageRotateTest();
   stickyNoteTest();
+  pageVideoTest();
 }

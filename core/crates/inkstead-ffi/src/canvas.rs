@@ -338,9 +338,31 @@ impl From<core::objects::ObjectKind> for ObjectKind {
             // `unknown` with their `type` in the JSON (a fill also has its
             // outline in `path`), so older app code keeps compiling.
             // M12 sticky notes (PAG-26) too.
-            K::Math | K::Graph | K::Fill | K::Sticky | K::Unknown => ObjectKind::Unknown,
+            K::Math | K::Graph | K::Fill | K::Sticky | K::Video | K::Unknown => ObjectKind::Unknown,
         }
     }
+}
+
+/// Where ink written while a video played was in the video (PAG-27).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct VideoTime {
+    pub media: String,
+    pub at_ms: u64,
+}
+
+/// The size of a new video frame (pt) for a video of `width` × `height`
+/// pixels: 320 pt wide, the video's shape (PAG-27).
+#[uniffi::export]
+pub fn video_frame_size(width: f32, height: f32) -> Vec<f32> {
+    let (w, h) = core::objects::video::frame_size(f64::from(width), f64::from(height));
+    vec![w as f32, h as f32]
+}
+
+/// Whether a video file of `bytes` is copied into the notebook (up to
+/// 500 MB); a bigger one is linked instead (PAG-27).
+#[uniffi::export]
+pub fn video_fits(bytes: u64) -> bool {
+    core::objects::video::fits(bytes)
 }
 
 /// An object on a page: text box, table, image, sticker, link, frame,
@@ -748,6 +770,23 @@ impl InkPage {
     /// loose objects, its ink loose ink, in place. One undo step.
     pub fn ungroup_sticky(&self, id: String) -> Result<PageChange, InksteadError> {
         Ok(self.editor().ungroup_sticky(&id)?.into())
+    }
+
+    /// A video on this page plays from `at_ms` (PAG-27): ink written from
+    /// now on is tied to its time. `None` when it paused or stopped.
+    pub fn set_video_playing(&self, media: Option<String>, at_ms: u64) {
+        self.editor().set_video_playing(media.as_deref(), at_ms);
+    }
+
+    /// The video time of the ink at a tap (pt), within `r`: the video
+    /// object and the time to play from.
+    pub fn video_time_at(&self, x: f32, y: f32, r: f32) -> Option<VideoTime> {
+        self.editor()
+            .video_time_at(f64::from(x), f64::from(y), f64::from(r))
+            .map(|t| VideoTime {
+                media: t.media,
+                at_ms: t.at,
+            })
     }
 
     /// Connector anchors of an object or shape stroke.

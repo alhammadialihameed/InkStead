@@ -26,6 +26,7 @@ pub mod sticky;
 pub mod store;
 pub mod table;
 pub mod text;
+pub mod video;
 
 use serde_json::{Map, Value, json};
 
@@ -60,6 +61,8 @@ pub enum ObjectKind {
     /// A sticky note (PAG-26): `color`, `folded` and `children`; see
     /// [`sticky`].
     Sticky,
+    /// A video (PAG-27): `src`, `poster`, `duration`; see [`video`].
+    Video,
     /// A type from a newer version: shown as a gray box, kept, can only be
     /// moved.
     Unknown,
@@ -81,6 +84,7 @@ impl ObjectKind {
             "graph" => ObjectKind::Graph,
             "fill" => ObjectKind::Fill,
             "sticky" => ObjectKind::Sticky,
+            "video" => ObjectKind::Video,
             _ => ObjectKind::Unknown,
         }
     }
@@ -100,6 +104,7 @@ impl ObjectKind {
             ObjectKind::Graph => "graph",
             ObjectKind::Fill => "fill",
             ObjectKind::Sticky => "sticky",
+            ObjectKind::Video => "video",
             ObjectKind::Unknown => "unknown",
         }
     }
@@ -315,7 +320,12 @@ pub fn transform(obj: &mut ObjectJson, m: &[f64; 6]) {
     }
     // A mirror flips the object instead of turning it upside down.
     let det = m[0] * m[3] - m[1] * m[2];
-    if det < 0.0 && matches!(kind, ObjectKind::Image | ObjectKind::Sticker) {
+    if det < 0.0
+        && matches!(
+            kind,
+            ObjectKind::Image | ObjectKind::Sticker | ObjectKind::Video
+        )
+    {
         let flip = obj.get("flip").and_then(Value::as_bool).unwrap_or(false);
         obj.insert("flip".into(), Value::Bool(!flip));
     }
@@ -383,6 +393,7 @@ pub fn normalize_new(obj: &mut ObjectJson) {
             obj.entry("h").or_insert_with(|| json!(100));
         }
         ObjectKind::Sticky => sticky::normalize(obj),
+        ObjectKind::Video => video::normalize(obj),
         ObjectKind::Math => {
             obj.entry("latex").or_insert_with(|| json!(""));
             obj.entry("w").or_insert_with(|| json!(160));

@@ -337,6 +337,50 @@ fn write_object(out: &mut String, o: &CanvasObject) {
     }
     out.push('>');
     match o.kind {
+        ObjectKind::Video => {
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"6\" fill=\"#1A1A1A\"/>",
+                num(o.x),
+                num(o.y),
+                num(o.w),
+                num(h)
+            );
+            if let Some(poster) = crate::objects::video::poster(&m) {
+                let _ = write!(
+                    out,
+                    "<image href=\"{}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"xMidYMid meet\"/>",
+                    escape(poster),
+                    num(o.x),
+                    num(o.y),
+                    num(o.w),
+                    num(h)
+                );
+            }
+            let side = (o.w.min(h) * 0.4).min(56.0);
+            let (cx, cy) = (o.x + o.w / 2.0, o.y + h / 2.0);
+            let _ = write!(
+                out,
+                "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"#000000\" fill-opacity=\"0.63\"/><path d=\"M{} {}L{} {}L{} {}Z\" fill=\"#FFFFFF\"/>",
+                num(cx),
+                num(cy),
+                num(side / 2.0),
+                num(cx - side * 0.1),
+                num(cy - side * 0.2),
+                num(cx + side * 0.22),
+                num(cy),
+                num(cx - side * 0.1),
+                num(cy + side * 0.2)
+            );
+            let label = crate::objects::video::duration_label(crate::objects::video::duration(&m));
+            let _ = write!(
+                out,
+                "<text x=\"{}\" y=\"{}\" font-size=\"11\" fill=\"#FFFFFF\" text-anchor=\"end\">{}</text>",
+                num(o.x + o.w - 10.0),
+                num(o.y + h - 10.0),
+                escape(&label)
+            );
+        }
         ObjectKind::Sticky => {
             let (rgb, _) = split_color(crate::objects::sticky::color(&m));
             let _ = write!(

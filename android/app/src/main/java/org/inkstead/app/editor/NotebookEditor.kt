@@ -1000,6 +1000,8 @@ fun NotebookEditorScreen(
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
                         }
+                        // A video playing in place (PAG-27).
+                        if (cv != null) VideoOverlay(cv)
                         // Flow 2, Lasso A3: the count over the selection's top edge.
                         val selected = state.selection
                         val t = pageTransform

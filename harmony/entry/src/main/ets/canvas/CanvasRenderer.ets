@@ -24,6 +24,7 @@ import {
 } from './CanvasObjects';
 import { drawMathObject } from '../math/MathModel';
 import { drawStickyNote } from './StickyNote';
+import { drawVideoFrame } from './PageVideo';
 import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
 import { tapeBandColor, TapeState } from './ToolsMath';
 import { GRAIN_CELL_PT, grainGrid, GrainGrid } from './PencilGrain';
@@ -411,7 +412,9 @@ export function drawObject(ctx: CanvasRenderingContext2D, o: CanvasObject, env: 
       // Formulas and graphs (M5) come from the canvas API as unknown kinds.
       if (!drawMathObject(ctx, json, r.x, r.y, r.width, r.height,
         inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), env.hair()) &&
-        !withRotationDone(ctx, o, r, () => drawStickyNote(ctx, o, env.hair(), env.editing, env.fontFamily))) {
+        !withRotationDone(ctx, o, r, () => drawStickyNote(ctx, o, env.hair(), env.editing, env.fontFamily)) &&
+        !withRotationDone(ctx, o, r, () => drawVideoFrame(ctx, o, (src: string, x: number, y: number, w: number,
+          h: number) => env.drawImage(ctx, src, x, y, w, h, [])))) {
         drawUnknown(ctx, r, env);
       }
       break;
