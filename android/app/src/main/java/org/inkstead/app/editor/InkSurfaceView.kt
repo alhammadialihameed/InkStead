@@ -2309,6 +2309,7 @@ class InkSurfaceView(
         if (fingers.isEmpty()) {
             // Event time: taps are timed as they happened, also when they arrive late.
             gestureStart = e.eventTime
+            gestureStartScale = transform.scale
             gestureMaxFingers = 0
             gestureMoved = false
             gestureScrolled = false
@@ -2412,9 +2413,11 @@ class InkSurfaceView(
     }
 
     private fun fingerUp(c: EditorController, e: MotionEvent, id: Int) {
-        // The last finger lifts from a scroll that moved the page: it glides on (#192).
+        // The last finger lifts from a scroll that moved the page: it glides on (#192). After a
+        // pinch it doesn't: that finger is still moving out or in, and the page would slide away
+        // from where the fingers left it (#181).
         var glide: Pair<Float, Float>? = null
-        if (fingers.size == 1 && gestureScrolled) {
+        if (fingers.size == 1 && PinchEnd.glides(gestureScrolled, gestureStartScale, transform.scale)) {
             velocity.computeCurrentVelocity(1000)
             glide = velocity.getXVelocity(id) to velocity.getYVelocity(id)
         }
@@ -2503,6 +2506,9 @@ class InkSurfaceView(
 
     /** The page moved during the finger gesture (a blocked one leaves it still and doesn't glide). */
     private var gestureScrolled = false
+
+    /** The zoom when the fingers landed: a gesture that changed it was a pinch (#181). */
+    private var gestureStartScale = 1f
 
     /** The gesture began with a finger (not the pen or the mouse scrolling in read mode). */
     private var gestureByFinger = true

@@ -1327,6 +1327,45 @@ mod tests {
     }
 
     #[test]
+    fn a_pinch_on_a_table_zooms_and_neither_writes_taps_nor_opens_a_menu() {
+        // #181: two fingers land on a table and pinch, quickly: both scroll (the app zooms),
+        // neither is ink, an object tap or a long press, and the gesture is no tap.
+        for finger_drawing in [false, true] {
+            let mut model = TouchModel::new();
+            model.set_settings(TouchSettings {
+                finger_drawing,
+                ..TouchSettings::default()
+            });
+            let meanings = play(
+                &mut model,
+                &[
+                    (1, FINGER, Down, 1100.0, 1100.0, Some(12.0), 0.0),
+                    (2, FINGER, Down, 1150.0, 1150.0, Some(12.0), 15.0),
+                    (1, FINGER, Move, 1080.0, 1080.0, Some(12.0), 60.0),
+                    (2, FINGER, Move, 1170.0, 1170.0, Some(12.0), 60.0),
+                ],
+            );
+            // The second finger is never a stroke; with finger drawing the first one starts as
+            // one, and the app turns it into the pinch when the second lands.
+            assert_eq!(meanings[1], Meaning::Scroll, "{meanings:?}");
+            assert_eq!(meanings[3], Meaning::Scroll, "{meanings:?}");
+            assert!(!model.long_press(700.0), "a pinch became a long press");
+            let lifted = play(
+                &mut model,
+                &[
+                    (1, FINGER, Up, 1080.0, 1080.0, Some(12.0), 120.0),
+                    (2, FINGER, Up, 1170.0, 1170.0, Some(12.0), 125.0),
+                ],
+            );
+            assert!(
+                !lifted.contains(&Meaning::ObjectTap),
+                "a pinch tapped the table: {lifted:?}"
+            );
+            assert_eq!(model.held_finger(), None);
+        }
+    }
+
+    #[test]
     fn a_palm_sized_contact_never_joins_a_scroll_or_pinch() {
         let mut model = TouchModel::new();
         assert!(model.is_palm_sized(45.0));
