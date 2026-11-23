@@ -31,6 +31,7 @@ mod document;
 mod encryption;
 mod exchange;
 mod fill;
+mod fonts;
 mod graph;
 mod history;
 mod import;

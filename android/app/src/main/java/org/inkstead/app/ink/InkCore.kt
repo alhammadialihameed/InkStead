@@ -143,6 +143,9 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** Handwritten notebooks, newest first. */
     fun listNotebooks(): List<NotebookInfo>
 
+    /** The fonts the library keeps from the catalog (UI-27); none with the stub. */
+    fun keptFonts(): List<KeptFont> = emptyList()
+
     /** A notebook in the library root. */
     fun createNotebook(title: String): NotebookInfo
 

@@ -24,6 +24,7 @@ import {
 } from './CanvasObjects';
 import { drawMathObject } from '../math/MathModel';
 import { drawStickyNote } from './StickyNote';
+import { CatalogFonts } from './CatalogFonts';
 import { drawVideoFrame } from './PageVideo';
 import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
 import { tapeBandColor, TapeState } from './ToolsMath';
@@ -449,7 +450,8 @@ export function fontFamilyFor(font: string, fallback: string): string {
     case 'sans-arabic':
       return 'NotoSansArabic';
     default:
-      return fallback;
+      // A font the library keeps from the catalog (UI-27), registered under its family id.
+      return CatalogFonts.isRegistered(font) ? font : fallback;
   }
 }
 

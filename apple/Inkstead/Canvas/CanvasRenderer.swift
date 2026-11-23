@@ -808,7 +808,9 @@ enum TextBoxLayout {
             return UIFont(name: weight >= .semibold ? "NotoSansArabic-Bold" : "NotoSansArabic-Regular", size: size)
                 ?? UIFont.systemFont(ofSize: size, weight: weight)
         default:
-            return UIFont.systemFont(ofSize: size, weight: weight)
+            // A font the library keeps from the catalog (UI-27), by its family id.
+            return CatalogFonts.font(id: name, size: size, weight: weight)
+                ?? UIFont.systemFont(ofSize: size, weight: weight)
         }
     }
 

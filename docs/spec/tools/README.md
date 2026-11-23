@@ -30,6 +30,7 @@ owner decides otherwise.
 | Rotating pages (M12) | [rotate-pages.md](rotate-pages.md) | PAG-28, PAG-08, PEN-14 | #287 |
 | Sticky notes (M12) | [sticky-notes.md](sticky-notes.md) | PAG-26, PAG-15, PEN-13 | none |
 | Videos on the page (M12) | [videos.md](videos.md) | PAG-27, AUD-01, UI-14, UI-23 | none |
+| More fonts (M12) | [fonts.md](fonts.md) | UI-27, PAG-15, PAG-26, MD-01, AUD-09 | none |
 
 The owner's feedback is the table in PR #251 (Phase 0), which reproduced every item of the first beta's feedback on
 the simulators and named where its test lives.

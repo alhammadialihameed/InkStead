@@ -4259,3 +4259,41 @@ export interface InkPage {
   /** The video time of the ink at a page point (pt) within r. */
   videoTimeAt(x: number, y: number, r: number): VideoTime | null;
 }
+
+// M12: more fonts (UI-27).
+
+/** A family in the catalog, as "More fonts" lists it. */
+export interface CatalogFont {
+  id: string;
+  name: string;
+  group: string;
+  license: string;
+  scripts: string[];
+  size: number;
+  kept: boolean;
+}
+
+/** One file of a kept family, to register with font.registerFont. */
+export interface KeptFontFile {
+  style: string;
+  path: string;
+}
+
+/** A family the library keeps ("Fonts in this library"). */
+export interface KeptFont {
+  id: string;
+  name: string;
+  size: number;
+  files: KeptFontFile[];
+  used: boolean;
+}
+
+
+export interface InkLibrary {
+  refreshFontManifest?: (baseUrl?: string | null) => Promise<number>;
+  setFontManifest?: (json: ArrayBuffer, signature: string) => number;
+  fontCatalog?: (query: string, group: string) => CatalogFont[];
+  downloadFont?: (id: string, baseUrl?: string | null) => Promise<number>;
+  keptFonts?: () => KeptFont[];
+  removeUnusedFonts?: () => number;
+}
