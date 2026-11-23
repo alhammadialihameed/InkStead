@@ -579,6 +579,14 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// Whether a pinch or its bounce is changing the zoom now.
     var isZooming: Bool { scrollView.isZooming || scrollView.isZoomBouncing }
 
+    /// Whether a layout pass sets the zoom to the fit: the first time, and while the view was at
+    /// the fit (a new width follows it). Never while the fingers or the bounce zoom: a pinch that
+    /// starts at page width is at the fit on its first frames, and a layout pass then (a bar coming
+    /// or going) put the zoom back under the fingers, so it jumped (#181).
+    static func layoutFitsZoom(atFit: Bool, firstFit: Bool, zooming: Bool) -> Bool {
+        firstFit || (atFit && !zooming)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
@@ -598,7 +606,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             return
         }
         let fit = fitScale
-        let wasAtFit = abs(scrollView.zoomScale - lastFit) < 0.001 || !didFitInitially
+        let wasAtFit = Self.layoutFitsZoom(atFit: abs(scrollView.zoomScale - lastFit) < 0.001, firstFit: !didFitInitially, zooming: isZooming)
         // Where the view is in the flow, kept when the zoom follows a new width.
         let zoomBefore = scrollView.zoomScale
         let flowTop = scrollView.contentOffset.y / max(zoomBefore, 0.01)

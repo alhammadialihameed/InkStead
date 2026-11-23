@@ -8,6 +8,7 @@ import { TouchModel, TouchPhase, TouchPointer, TouchRules } from 'libinkstead_oh
 import { palmSizeOf } from '../main/ets/common/DeviceSettings';
 import { defaultTouchRules, LONG_PRESS_MS, newPageTouchModel, palmRadiusFor, PEN_GUARD_MS,
   StubTouchModel } from '../main/ets/canvas/PageTouch';
+import { pinchView } from '../main/ets/canvas/Pinch';
 
 /** A recorded touch: who, pointer, phase, x, y, radius, time. */
 class Rec {
@@ -75,6 +76,25 @@ function creep(m: TouchModel, x: number, y: number, pt: number, fromMs: number, 
 
 export default function pageTouchTest() {
   describe('PageTouch', () => {
+    it('aPinchZoomsAroundTheFingersWithinTheLimits', 0, () => {
+      // #181: the page point between the fingers stays between them, also at a limit.
+      const check = (k: number, expected: number) => {
+        const v = pinchView(1.6, 63, 42, 500, 800, 520, 790, k, 0.8, 6.4);
+        expect(Math.abs(v.scale - expected) < 1e-6).assertTrue();
+        const px = (500 - 63) / 1.6;
+        const py = (800 - 42) / 1.6;
+        expect(Math.abs(v.ox + px * v.scale - 520) < 0.01).assertTrue();
+        expect(Math.abs(v.oy + py * v.scale - 790) < 0.01).assertTrue();
+      };
+      check(1.5, 2.4);
+      check(10, 6.4);
+      check(0.1, 0.8);
+      // The core's limits on HarmonyOS: 50 % to 400 % of page width, 10 % to 800 % on a whiteboard.
+      const m = new StubTouchModel();
+      const page = m.zoomLimits(1.6, null);
+      expect(Math.abs(page.min - 0.8) < 1e-6 && Math.abs(page.max - 6.4) < 1e-6).assertTrue();
+    });
+
     it('aSlowStartOrASlightHoldScrollsAndIsNeitherALongPressNorHeld', 0, () => {
       // #247: a scroll that starts slowly, or after a slight hold, scrolls.
       let m = new StubTouchModel();

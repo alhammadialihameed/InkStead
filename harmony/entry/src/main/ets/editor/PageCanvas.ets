@@ -2,6 +2,7 @@
 
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { strokeStartsAt } from '../canvas/PageEdge';
+import { pinchView } from '../canvas/Pinch';
 import { plural } from '../study/StudyText';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
@@ -3332,12 +3333,12 @@ export struct PageCanvas {
     CollabCenter.unfollow();
     // 50 % to 400 % of page width, 10 % to 800 % on a whiteboard: the core's limits (#203).
     const limits = this.zoomLimits();
-    const newScale = Math.max(limits.min, Math.min(limits.max, this.gestureScale * k));
-    const real = newScale / this.gestureScale;
     // Zoom around the starting midpoint, then follow the midpoint (pan).
-    this.ox = mid.x - (this.gestureMid.x - this.gestureOx) * real;
-    this.oy = mid.y - (this.gestureMid.y - this.gestureOy) * real;
-    this.viewScale = newScale;
+    const v = pinchView(this.gestureScale, this.gestureOx, this.gestureOy, this.gestureMid.x, this.gestureMid.y,
+      mid.x, mid.y, k, limits.min, limits.max);
+    this.ox = v.ox;
+    this.oy = v.oy;
+    this.viewScale = v.scale;
     this.clampView();
     this.redrawDuringGesture();
   }
