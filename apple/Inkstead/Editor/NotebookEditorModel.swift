@@ -644,7 +644,7 @@ final class NotebookEditorModel {
         Perf.begin(Perf.Mark.goToPage)
         defer { Perf.endAtNextFrame(Perf.Mark.goToPage) }
         do {
-            try open(index: index)
+            try Perf.measure("page: open") { try open(index: index) }
         } catch {
             report(error)
         }
