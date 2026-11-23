@@ -4694,6 +4694,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.importRecording(notebookId, path, title);
   }
 
+  saveSpokenForNote(notePath: string, path: string): string {
+    throw new Error('This build of the core keeps no spoken versions.');
+  }
+
   private listenLangs: ListenLang[] = [];
 
   listenSettings(): ListenLang[] {

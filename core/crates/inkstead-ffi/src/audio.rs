@@ -509,6 +509,13 @@ impl InkLibrary {
             .into())
     }
 
+    /// "Save as recording" for a Markdown note (AUD-26): the spoken version
+    /// as `<Note> (spoken).m4a` in `_media/`, embedded at the end of the
+    /// note. Returns the audio file's path.
+    pub fn save_spoken_for_note(&self, note_path: String, path: String) -> Result<String, InksteadError> {
+        Ok(self.with(|lib| lib.save_spoken_for_note(&note_path, Path::new(&path)))?)
+    }
+
     /// Audio on this device per notebook, largest first.
     pub fn audio_usage(&self) -> Vec<AudioUsage> {
         self.with(|lib| lib.audio_usage())
