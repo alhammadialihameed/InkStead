@@ -62,6 +62,21 @@ final class FrameClock: NSObject {
         guard isMeasuring else { return }
         start()
         watchMainThread()
+        measureFocusUpdates()
+    }
+
+    /// Times UIKit's focus updates (#261): after a scroll comes to rest, the
+    /// focus system walks the editor's views on the main thread. Only while
+    /// measuring (`-perf.frames`), never in a normal run.
+    private func measureFocusUpdates() {
+        let selector = #selector(UIFocusSystem.updateFocusIfNeeded)
+        guard let method = class_getInstanceMethod(UIFocusSystem.self, selector) else { return }
+        typealias Update = @convention(c) (AnyObject, Selector) -> Void
+        let original = unsafeBitCast(method_getImplementation(method), to: Update.self)
+        let measured: @convention(block) (AnyObject) -> Void = { system in
+            Perf.measure("uikit: focus update") { original(system, selector) }
+        }
+        method_setImplementation(method, imp_implementationWithBlock(measured))
     }
 
     /// When the main thread last woke up.
