@@ -26,6 +26,7 @@ import searchMathTest from './SearchMath.test';
 import handwritingQueueTest from './HandwritingQueue.test';
 import aiTest from './Ai.test';
 import viewsKeeperTest from './ViewsKeeper.test';
+import recognizeFirstTest from './RecognizeFirst.test';
 import listenTest, { wavTest } from './Listen.test';
 import aiSwitchesTest from './AiSwitches.test';
 import notebookImportTest from './NotebookImport.test';
@@ -98,6 +99,7 @@ export default function testsuite() {
   handwritingQueueTest();
   aiTest();
   viewsKeeperTest();
+  recognizeFirstTest();
   listenTest();
   wavTest();
   aiSwitchesTest();
