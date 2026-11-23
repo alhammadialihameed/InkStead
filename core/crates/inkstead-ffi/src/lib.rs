@@ -45,6 +45,7 @@ mod slides;
 mod speech;
 mod study;
 mod sync;
+mod system_search;
 mod tasks;
 mod touch;
 mod transport;

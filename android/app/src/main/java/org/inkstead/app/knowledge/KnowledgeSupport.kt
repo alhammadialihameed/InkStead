@@ -156,6 +156,14 @@ interface KnowledgeLibrary {
     /** A task line in the inbox's Tasks.md; [due] is YYYY-MM-DD. Returns the file's path. */
     fun assistantAddTask(text: String, due: String?): String
 
+    // Titles in system search (ORG-08): titles only; the core leaves out encrypted notes,
+    // encrypted folders and locked notebooks, and lists nothing while the setting is off.
+
+    /** The library's id, which every entry's id starts with. */
+    fun systemSearchLibraryId(): String
+
+    fun systemSearchItems(): List<SystemSearchEntry>
+
     // Handwriting blocks (MD-18)
 
     fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef>

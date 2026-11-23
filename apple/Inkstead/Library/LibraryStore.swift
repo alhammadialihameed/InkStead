@@ -279,6 +279,8 @@ final class LibraryStore {
             AssistantLibrary.current = backend as? AssistantBackend
             // AUD-23: "Keep views up to date" follows this library.
             ViewsKeeper.shared.attach(backend)
+            // ORG-08: note titles in Spotlight follow this library.
+            SpotlightKeeper.shared.attach(backend)
             try? backend.purgeTrash(retentionDays: 30)
             #if DEBUG
             // The UI test of the background handwriting queue (flow 5).
@@ -425,6 +427,7 @@ final class LibraryStore {
     /// Call after any change: screens reload and the tag list updates.
     func changed() {
         revision += 1
+        SpotlightKeeper.shared.changed()
         guard let backend else { return }
         Task.detached(priority: .utility) {
             let tags = (try? backend.tags()) ?? []

@@ -77,6 +77,7 @@ pub mod speech;
 pub mod stickers;
 pub mod study;
 pub mod sync;
+pub mod system_search;
 pub mod tasks;
 pub mod template;
 pub mod templates;

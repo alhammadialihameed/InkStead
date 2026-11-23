@@ -641,6 +641,9 @@ dependencies {
     // M5: playback with speed steps that keep the pitch, and the media session for the
     // notification, the lock screen and headset buttons (AUD-05).
     implementation(libs.androidx.media3.exoplayer)
+    // ORG-08: note titles in system search, kept on the device by AppSearch (Android 12+).
+    implementation(libs.androidx.appsearch)
+    implementation(libs.androidx.appsearch.platform.storage)
     implementation(libs.androidx.media3.session)
 
     // Handwriting to text (AUD-12) in the Play build; the F-Droid build leaves it out.
