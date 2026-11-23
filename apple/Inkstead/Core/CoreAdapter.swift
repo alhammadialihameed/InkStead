@@ -26,8 +26,6 @@ extension InkTool {
         case .softPaint: self = .softpaint
         case .brush: self = .brush
         case .tape: self = .tape
-        // The watercolor brush (PEN-34) comes with its own commit; until then it reads as a brush.
-        case .watercolor: self = .brush
         }
     }
 
