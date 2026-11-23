@@ -1451,3 +1451,135 @@ mod tests {
         assert!(cancel.is_cancelled());
     }
 }
+
+// AUD-22: the AI features switch and one switch per feature, all in the
+// synced settings. Off by default; recognition is not behind it.
+
+/// A feature behind the AI switch, in the order Settings lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiSwitch {
+    Summaries,
+    Ask,
+    NoteViews,
+    AskSelection,
+    AskRecording,
+    /// "Listen as a conversation"; reading aloud works with AI off.
+    Listen,
+    GenerateCards,
+    /// iPad and iPhone only.
+    WritingTools,
+}
+
+impl From<AiSwitch> for ai::AiSwitch {
+    fn from(s: AiSwitch) -> Self {
+        match s {
+            AiSwitch::Summaries => ai::AiSwitch::Summaries,
+            AiSwitch::Ask => ai::AiSwitch::Ask,
+            AiSwitch::NoteViews => ai::AiSwitch::NoteViews,
+            AiSwitch::AskSelection => ai::AiSwitch::AskSelection,
+            AiSwitch::AskRecording => ai::AiSwitch::AskRecording,
+            AiSwitch::Listen => ai::AiSwitch::Listen,
+            AiSwitch::GenerateCards => ai::AiSwitch::GenerateCards,
+            AiSwitch::WritingTools => ai::AiSwitch::WritingTools,
+        }
+    }
+}
+
+impl From<ai::AiSwitch> for AiSwitch {
+    fn from(s: ai::AiSwitch) -> Self {
+        match s {
+            ai::AiSwitch::Summaries => AiSwitch::Summaries,
+            ai::AiSwitch::Ask => AiSwitch::Ask,
+            ai::AiSwitch::NoteViews => AiSwitch::NoteViews,
+            ai::AiSwitch::AskSelection => AiSwitch::AskSelection,
+            ai::AiSwitch::AskRecording => AiSwitch::AskRecording,
+            ai::AiSwitch::Listen => AiSwitch::Listen,
+            ai::AiSwitch::GenerateCards => AiSwitch::GenerateCards,
+            ai::AiSwitch::WritingTools => AiSwitch::WritingTools,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiSwitchValue {
+    pub switch: AiSwitch,
+    pub on: bool,
+}
+
+/// What to show or hide. Off means gone: hide every entry point of a
+/// feature for which `shows` is false.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiState {
+    pub enabled: bool,
+    /// A managed setting turned AI off: hide the switch too.
+    pub managed_off: bool,
+    /// Each feature's own switch; shown only when `enabled`.
+    pub features: Vec<AiSwitchValue>,
+    /// "Waiting for a model" under the switches.
+    pub waiting_for_model: bool,
+    /// The quiet "Turn on AI features" card.
+    pub show_card: bool,
+}
+
+impl From<ai::AiState> for AiState {
+    fn from(s: ai::AiState) -> Self {
+        AiState {
+            enabled: s.enabled,
+            managed_off: s.managed_off,
+            features: s
+                .features
+                .into_iter()
+                .map(|(f, on)| AiSwitchValue {
+                    switch: f.into(),
+                    on,
+                })
+                .collect(),
+            waiting_for_model: s.waiting_for_model,
+            show_card: s.show_card,
+        }
+    }
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    pub fn ai_state(&self) -> AiState {
+        self.inner.ai_state().into()
+    }
+
+    /// Turning it off stops what this device is generating.
+    pub fn set_ai_enabled(&self, on: bool) -> Result<(), AiError> {
+        Ok(self.inner.set_ai_enabled(on)?)
+    }
+
+    /// The master switch and the feature's own.
+    pub fn feature_on(&self, switch: AiSwitch) -> bool {
+        self.inner.feature_on(switch.into())
+    }
+
+    pub fn set_feature_switch(&self, switch: AiSwitch, on: bool) -> Result<(), AiError> {
+        Ok(self.inner.set_feature_switch(switch.into(), on)?)
+    }
+
+    /// The managed setting: AI off on this device, switch hidden.
+    pub fn set_managed_off(&self, off: bool) {
+        self.inner.set_managed_off(off);
+    }
+
+    pub fn close_ai_card(&self) -> Result<(), AiError> {
+        Ok(self.inner.close_ai_card()?)
+    }
+
+    /// "Off" until AI features are on, then "Local model" when one fits.
+    pub fn default_engine(&self, ram_bytes: u64) -> AiEngineKind {
+        self.inner.default_engine(ram_bytes).into()
+    }
+
+    /// For "Also remove the downloaded models (2.1 GB)".
+    pub fn downloaded_models_bytes(&self) -> u64 {
+        self.inner.downloaded_models_bytes()
+    }
+
+    pub fn remove_downloaded_models(&self) -> Result<u32, AiError> {
+        Ok(self.inner.remove_downloaded_models()?)
+    }
+}

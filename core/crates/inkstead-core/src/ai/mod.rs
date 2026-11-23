@@ -19,6 +19,8 @@
 //! - [`chunk`]: token estimates and passages.
 //! - [`summary`] and [`ask`]: prompts, chunking, retrieval and the checks
 //!   on source numbers.
+//! - [`switches`]: the AI features switch and one switch per feature
+//!   (AUD-22), off by default; recognition is not part of it.
 //! - [`plan`]: what a request will send, the consent that sending needs,
 //!   and running it. Nothing reaches an external engine without a plan the
 //!   user approved.
@@ -49,9 +51,12 @@ pub mod model;
 pub mod plan;
 pub mod sources;
 pub mod summary;
+pub mod switches;
 
 #[cfg(test)]
 mod local_tests;
+#[cfg(test)]
+mod switch_tests;
 #[cfg(test)]
 mod tests;
 
@@ -65,6 +70,7 @@ pub use model::{
 };
 pub use plan::{Decision, Outcome, Plan, PlanItem};
 pub use sources::{Anchor, Segment, SourceKind, TextSource};
+pub use switches::{AiState, AiSwitch};
 
 use crate::library::Library;
 
@@ -93,6 +99,10 @@ pub struct Assistant {
     pub(crate) sources: RwLock<Vec<Arc<dyn TextSource>>>,
     pub(crate) index: Mutex<Option<index::ChunkIndex>>,
     pub(crate) loaded_local: Mutex<local::LoadedLocal>,
+    /// The managed setting that turns AI features off (AUD-22).
+    pub(crate) managed_off: RwLock<bool>,
+    /// Requests running on this device, stopped when AI is turned off.
+    pub(crate) running: Mutex<switches::Running>,
 }
 
 impl Assistant {
@@ -107,6 +117,8 @@ impl Assistant {
             sources: RwLock::new(sources::standard_sources()),
             index: Mutex::new(None),
             loaded_local: Mutex::default(),
+            managed_off: RwLock::new(false),
+            running: Mutex::default(),
         }
     }
 
