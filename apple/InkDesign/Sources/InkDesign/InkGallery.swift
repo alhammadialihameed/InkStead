@@ -39,6 +39,12 @@ public struct InkGallery: View {
     @State private var sent = 0
     @State private var line = ""
     @State private var added = 0
+    @State private var imported = 0
+    @State private var overdueOpen = true
+    @State private var popoverOpen = false
+    @State private var paper = "white"
+    @State private var sheetOpen = false
+    @State private var panelOpen = false
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -67,6 +73,9 @@ public struct InkGallery: View {
                 section("Font picker") { fonts }
                 section("Calendar") { calendars }
                 section("Composer") { composers }
+                section("Card") { cards }
+                section("Section header") { sectionHeaders }
+                section("Popover, Sheet, Side panel") { presented }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -417,6 +426,82 @@ public struct InkGallery: View {
             InkQuickAddBar(Text("New task"), text: $line, addLabel: Text("Add")) { added += 1; line = "" }
                 .accessibilityIdentifier("gallery.quickAdd")
             Text("Added \(added)").font(.caption).accessibilityIdentifier("gallery.quickAdd.added")
+        }
+    }
+
+    private var cards: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            GroupBox {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text("4 devices, last change 2 minutes ago")
+                    InkInfoRow(Text("Pages"), value: Text(verbatim: "42"))
+                }
+            } label: {
+                Label("Synced", systemImage: "checkmark.icloud")
+            }
+            .groupBoxStyle(.inkCard)
+            .accessibilityIdentifier("gallery.card.status")
+            Button { imported += 1 } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Import PDF").font(.headline)
+                    Text("From Files or another app").font(.subheadline)
+                }
+            }
+            .buttonStyle(.inkCardButton)
+            .accessibilityIdentifier("gallery.card.action")
+            Text("Imported \(imported)").font(.caption).accessibilityIdentifier("gallery.card.imported")
+        }
+    }
+
+    private var sectionHeaders: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSectionHeader(Text("Overdue"), count: Text(verbatim: "2"), isOverdue: true, isExpanded: $overdueOpen,
+                             actionLabel: Text("Move to today"), action: {})
+                .accessibilityIdentifier("gallery.header.overdue")
+            if overdueOpen {
+                Text("Hand in the lab report").accessibilityIdentifier("gallery.header.row")
+            }
+            InkSectionHeader(Text("Today"))
+            InkSettingsGroupHeader(Text("Sync"))
+        }
+    }
+
+    private var presented: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Button("Paper") { popoverOpen = true }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.popover.open")
+                .inkPopover(isPresented: $popoverOpen) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        ForEach(["white", "cream", "gray"], id: \.self) { name in
+                            InkPopoverOption(isSelected: paper == name, action: { paper = name }) {
+                                Text(verbatim: name.capitalized).font(.caption)
+                            }
+                        }
+                    }
+                }
+            Button("New folder") { sheetOpen = true }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.sheet.open")
+                .inkSheet(isPresented: $sheetOpen, detents: [.medium, .large]) {
+                    NavigationStack {
+                        Text("Name and color")
+                            .navigationTitle(Text("New folder"))
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sheetOpen = false } }
+                            }
+                    }
+                }
+            Button("Pages") { panelOpen.toggle() }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.panel.open")
+        }
+        .inkSidePanel(isPresented: $panelOpen) {
+            VStack(alignment: .leading) {
+                Text("Pages").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Page 42, Pendulum")
+            }
+            .padding(Tokens.Spacing.s4)
         }
     }
 

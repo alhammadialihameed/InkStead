@@ -287,6 +287,39 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
     }
 
+    /// Card: the quick action card is one button; Section header: folds its group and says expanded or collapsed.
+    func testCardButtonAndFoldingHeader() {
+        let card = app.buttons["gallery.card.action"].firstMatch
+        scrollTo(card)
+        card.tap()
+        XCTAssertEqual(app.staticTexts["gallery.card.imported"].label, "Imported 1")
+        let header = app.buttons["gallery.header.overdue"].firstMatch
+        scrollTo(header)
+        XCTAssertTrue(app.staticTexts["gallery.header.row"].exists)
+        header.tap()
+        XCTAssertFalse(app.staticTexts["gallery.header.row"].exists)
+    }
+
+    /// Popover, Sheet and Side panel open with their content and close again.
+    func testPopoverSheetAndSidePanel() {
+        let paper = app.buttons["gallery.popover.open"].firstMatch
+        scrollTo(paper)
+        paper.tap()
+        let cream = app.buttons["Cream"].firstMatch
+        XCTAssertTrue(cream.waitForExistence(timeout: 3))
+        cream.tap()
+        XCTAssertTrue(cream.isSelected)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.05)).tap()
+        let sheet = app.buttons["gallery.sheet.open"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 3))
+        sheet.tap()
+        XCTAssertTrue(app.staticTexts["Name and color"].waitForExistence(timeout: 3))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["Name and color"].waitForExistence(timeout: 2))
+        app.buttons["gallery.panel.open"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Page 42, Pendulum"].waitForExistence(timeout: 3))
+    }
+
     /// Taps a field in its middle (its XCUITest frame spans the label and hint too; the middle is the box) and gives
     /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
     /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.

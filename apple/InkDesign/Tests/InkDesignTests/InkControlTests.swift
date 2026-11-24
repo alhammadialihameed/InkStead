@@ -420,3 +420,34 @@ final class InkCalendarComposerTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkContainerTests: XCTestCase {
+    func testTheCardIsSolidWithItsHairline() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let card = GroupBox { Text(verbatim: "") } label: { Text(verbatim: "") }.groupBoxStyle(.inkCard).frame(width: 240)
+            let image = try Pixels(card, theme: theme)
+            try image.assert(x: 120, y: 0.5, is: CardTokens.edge(c), "edge, \(theme.rawValue)")
+            try image.assert(x: 120, y: image.height - 3, is: CardTokens.fill(c), "fill, \(theme.rawValue)")
+        }
+    }
+
+    func testTheSelectedPopoverOptionHasItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkPopoverOption(isSelected: true, action: {}) { Text(verbatim: "") }, theme: theme)
+            try image.assert(x: image.width / 2, y: 1, is: PopoverTokens.selectedEdge(c), "selected edge, \(theme.rawValue)")
+            try image.assert(x: image.width / 2, y: image.height / 2, is: PopoverTokens.option(c), "option, \(theme.rawValue)")
+        }
+    }
+
+    func testStrongEdgesOnlyInHighContrastAndEInk() {
+        XCTAssertFalse(inkNeedsEdge(Tokens.light))
+        XCTAssertFalse(inkNeedsEdge(Tokens.dark))
+        XCTAssertFalse(inkNeedsEdge(Tokens.paper))
+        XCTAssertTrue(inkNeedsEdge(Tokens.hcLight))
+        XCTAssertTrue(inkNeedsEdge(Tokens.hcDark))
+        XCTAssertTrue(inkNeedsEdge(Tokens.eink))
+    }
+}
