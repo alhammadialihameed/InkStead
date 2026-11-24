@@ -87,11 +87,12 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Checkbox: the box toggles and reads selected when done; the settings row shows its checkmark as selected.
     func testTheCheckboxAndTheChoiceRowToggle() {
-        let box = app.buttons["gallery.checkbox.box"]
+        // The toggle trait makes the box a toggle for XCUITest, not a button.
+        let box = app.descendants(matching: .any)["gallery.checkbox.box"]
         scrollTo(box)
-        XCTAssertFalse(box.isSelected)
+        XCTAssertFalse(isOn(box))
         box.tap()
-        XCTAssertTrue(box.isSelected)
+        XCTAssertTrue(isOn(box))
         XCTAssertGreaterThanOrEqual(box.frame.width, 44)
         let choice = app.buttons["gallery.checkbox.choice"]
         XCTAssertTrue(choice.isSelected)
@@ -122,6 +123,10 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(ends.waitForExistence(timeout: 2))
         XCTAssertEqual(ends.label, "Ended 1 at \(value.replacingOccurrences(of: " %", with: ""))")
         XCTAssertFalse(app.sliders["Dimmed"].isEnabled)
+    }
+
+    private func isOn(_ element: XCUIElement) -> Bool {
+        element.isSelected || (element.value as? String) == "1"
     }
 
     private func scrollTo(_ element: XCUIElement) {
