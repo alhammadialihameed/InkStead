@@ -1,0 +1,87 @@
+{
+  "id": "tabs",
+  "name": "Tabs",
+  "group": 1,
+  "order": 5,
+  "purpose": "Switches between whole views of one screen: Decks and Statistics in Study, the views of a Markdown note. Each platform uses its own: a segmented control on iPad and iPhone, Material tabs on Android, Tabs on HarmonyOS. Not for open notes (Document tabs) and not for the app's sections (Tab bar).",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Track": "The sunken capsule behind the tabs on iPad and iPhone.",
+    "Thumb": "The raised capsule behind the chosen tab on iPad and iPhone.",
+    "Thumb edge": "The 1 pt edge of the thumb: the selection mark on iPad and iPhone.",
+    "Indicator": "The bar under the chosen tab on Android and HarmonyOS: the selection mark there.",
+    "Divider": "The hairline under the Android tab row. Decoration.",
+    "Label": "The other tabs, in the muted color.",
+    "Selected label": "The chosen tab: on-surface on the thumb, accent on Android and HarmonyOS.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "tabs-track": "surface-sunken",
+    "tabs-thumb": "surface-raised",
+    "tabs-edge": "outline-strong",
+    "tabs-label": "on-surface-muted",
+    "tabs-label-selected": "on-surface",
+    "tabs-label-active": "accent",
+    "tabs-indicator": "accent",
+    "tabs-divider": "outline",
+    "tabs-label-disabled": "on-surface-disabled",
+    "tabs-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Decks chosen", "kind": "rest"},
+    {"key": "selected", "label": "Statistics chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Statistics", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Statistics", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Statistics disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Track", "token": "tabs-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Divider", "token": "tabs-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Label", "token": "tabs-label", "against": "tabs-track", "kind": "text"},
+    {"state": "rest", "part": "Label", "token": "tabs-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Thumb edge", "token": "tabs-edge", "against": "tabs-track", "kind": "part"},
+    {"state": "rest", "part": "Indicator", "token": "tabs-indicator", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Thumb", "token": "tabs-thumb", "against": "tabs-track", "kind": "decoration"},
+    {"state": "selected", "part": "Thumb edge", "token": "tabs-edge", "against": "tabs-track", "kind": "part"},
+    {"state": "selected", "part": "Selected label", "token": "tabs-label-selected", "against": "tabs-thumb", "kind": "text"},
+    {"state": "selected", "part": "Indicator", "token": "tabs-indicator", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Selected label", "token": "tabs-label-active", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Label", "token": "tabs-label", "against": "tabs-track", "kind": "text"},
+    {"state": "hover", "part": "Label", "token": "tabs-label", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Label", "token": "tabs-label", "against": "tabs-track", "kind": "text"},
+    {"state": "pressed", "part": "Label", "token": "tabs-label", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "tabs-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Thumb edge", "token": "tabs-edge", "against": "tabs-track", "kind": "part"},
+    {"state": "focused", "part": "Indicator", "token": "tabs-indicator", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Label", "token": "tabs-label-disabled", "against": "tabs-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Label", "token": "tabs-label-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Two to four views", "use": "Decks and Statistics in Study; the views of a Markdown note. Labels are short nouns; tabs keep equal widths."},
+    {"name": "Phone layouts", "use": "On iPhone the segmented control sits under the large title; on Android and HarmonyOS phones the tab row sits under the top app bar and the views also follow a sideways swipe."}
+  ],
+  "rtl": "The order of the tabs mirrors: the first view is at the right in Arabic, and the thumb or indicator moves toward the left. On Android and HarmonyOS a swipe to the right goes to the next view in Arabic.",
+  "large_text": "The labels grow and the row grows in height; tabs keep equal widths and a label wraps to two lines before it is cut. The indicator stays under the label.",
+  "motion": "The thumb or indicator slides to the new tab with spring-snappy (0.3 s) while the view below crossfades in duration-short (120 ms); on Android and HarmonyOS the views can also be swiped and the indicator follows the finger. Reduced motion: no slide; the tab and the view crossfade in duration-short. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Decks, button, selected, 1 of 2.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Selected, Decks, tab, 1 of 2.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Decks, tab, selected.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "UISegmentedControl in a UIViewRepresentable, the same control as the Segmented control element (SwiftUI Picker(.segmented) takes no colors)", "colors": "backgroundColor tabs-track, selectedSegmentTintColor tabs-thumb, setTitleTextAttributes per state (tabs-label, tabs-label-selected, tabs-label-disabled); the thumb edge through the selected background image, as for the Segmented control.", "behaviour": "Kept: the slide, VoiceOver position, keyboard and pointer. The view below changes without a push; swipe between views is not used on iPad and iPhone."},
+    {"platform": "android", "step": "native", "control": "Material 3 PrimaryTabRow with Tab", "colors": "containerColor transparent, Tab selectedContentColor accent and unselectedContentColor on-surface-muted, TabRowDefaults.PrimaryIndicator color accent, divider HorizontalDivider outline. A disabled tab passes unselectedContentColor on-surface-disabled.", "behaviour": "Native: ripple, Role.Tab, 48 dp height, the indicator follows a HorizontalPager swipe."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Tabs with SubTabBarStyle", "colors": "labelStyle selectedColor accent and unselectedColor on-surface-muted, indicator({ color: accent, height: 2 }), barBackgroundColor transparent, divider off.", "behaviour": "Native: press effect, swipe between TabContent, ScreenReader tab role."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Study Decks and Statistics (flow 6, tabs on a sunken track), Markdown views (flow 3).",
+    "Element list for 1.0 (#234): switches views in one screen; native per platform; apart from Document tabs.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Segmented controls and Tab bars; Material 3 Tabs; HarmonyOS Design Tabs."
+  ]
+}

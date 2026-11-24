@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Inkstead elements</title><meta name="description" content="The finished elements of the Inkstead design system."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap"><style>
+:root{--bg:#f6f8f8;--raised:#fff;--sunken:#e9eeee;--line:#d3dcdc;--fg:#152022;--muted:#4b5b5d;--accent:#00687a;
+--pass:#1d5d9e;--fail:#b3261e;--none:#4b5b5d;
+--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Noto Sans","IBM Plex Sans Arabic",sans-serif;
+--word:"Literata",Georgia,"Times New Roman",serif;--mono:ui-monospace,"SF Mono","IBM Plex Mono",Menlo,monospace;
+--spring:cubic-bezier(0.25,1.1,0.4,1);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121718;--raised:#1b2223;--sunken:#0b0f10;
+--line:#2c3637;--fg:#e5eded;--muted:#a3b2b3;--accent:#5cc8d6;--pass:#8fbaf0;--fail:#ff8f80;--none:#a3b2b3;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121718;--raised:#1b2223;--sunken:#0b0f10;--line:#2c3637;--fg:#e5eded;--muted:#a3b2b3;
+--accent:#5cc8d6;--pass:#8fbaf0;--fail:#ff8f80;--none:#a3b2b3;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--ui)}
+.wrap{max-width:1180px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px))}
+h1{font:600 30px/1.2 var(--word);margin:0;text-wrap:balance}
+h2{font-size:19px;margin:0 0 4px}h3{font-size:15px;margin:0 0 6px}
+p{margin:0;max-width:72ch}.muted{color:var(--muted)}.small{font-size:13px}
+.mono{font-family:var(--mono);font-size:12.5px}a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav.crumbs{font-size:13px;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap}
+header.top{display:grid;gap:10px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:8px}
+section.block{padding:22px 0;border-top:1px solid var(--line);display:grid;gap:14px}
+section.block:first-of-type{border-top:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;white-space:nowrap}td.num{white-space:nowrap}
+.r{font-weight:600}.r.pass{color:var(--pass)}.r.fail{color:var(--fail)}.r.none{color:var(--none);font-weight:400}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.chip.pass{color:var(--pass)}.chip.fail{color:var(--fail)}.chip.none{color:var(--none)}
+ul.plain{margin:0;padding-inline-start:20px;display:grid;gap:4px}
+.stage{border-radius:12px;padding:16px;display:grid;gap:10px;min-width:0;align-content:start;
+background:var(--c-surface);color:var(--c-on-surface);box-shadow:0 0 0 1px var(--line)}
+.stage.on-surface-raised{background:var(--c-surface-raised)}.stage.on-surface-sunken{background:var(--c-surface-sunken)}
+.stage .cap{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--c-on-surface-muted);font-weight:600}
+.stage .show{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:44px}
+.stage[data-motion]{cursor:pointer}
+.stage.m-reduced *,.stage.m-eink *{transition:none!important}
+.stage.m-reduced .fade{animation:ik-fade 120ms ease-out}
+@keyframes ik-fade{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.stage *{transition:none!important}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cardlink{display:grid;gap:6px;padding:14px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:inherit;text-decoration:none}
+.cardlink:hover{border-color:var(--accent)}
+footer{margin-top:32px;font-size:12px;color:var(--muted)}
+
+</style></head><body><div class="wrap"><header class="top"><h1>Inkstead elements</h1><p>Every finished element of the design system, grouped in build order. Each page shows every part in every state and theme, Arabic, large text, motion, what a screen reader says and the control on each platform.</p></header><section class="block"><div><h2>Rules</h2><p class="muted small">From the map "Design system complete for 1.0": issues #234, #236, #237, #239, #240.</p></div><ul class="plain"><li>Text and icons 4.5:1, parts 3:1; high contrast and e-ink 7:1 and 4.5:1. Decoration has no minimum.</li><li>Selected always shows a selection mark of 3:1, never a colored fill alone.</li><li>No opacity on tokens: disabled uses <span class="mono">on-surface-disabled</span>, at least 3:1.</li><li>Focus ring at least 2 pt, 3:1 (4.5:1 in high contrast).</li><li>The platform's own control first; then UIKit on iOS, our own style on the native control, and only last our own control.</li></ul></section><section class="block"><div><h2>1 Controls</h2></div><div class="cards"><a class="cardlink" href="switch.html"><strong>Switch</strong><span class="muted small">Turns one setting on or off at once, at the trailing end of a row that names it.</span><span class="chip pass">✓ All 210 checks meet the minimum</span></a><a class="cardlink" href="button.html"><strong>Button</strong><span class="muted small">A labeled action.</span><span class="chip pass">✓ All 204 checks meet the minimum</span></a><a class="cardlink" href="checkbox.html"><strong>Checkbox</strong><span class="muted small">Marks a task done, in the Tasks list and in a note, or picks several choices that apply together.</span><span class="chip pass">✓ All 222 checks meet the minimum</span></a><a class="cardlink" href="segmented-control.html"><strong>Segmented control</strong><span class="muted small">Two to four choices of one kind side by side; exactly one is chosen and it applies at once: the Pages panel (Pages, Outline, Bookmarks), Grid or List in the library, the Summarize form, password or recovery code.</span><span class="chip pass">✓ All 156 checks meet the minimum</span></a><a class="cardlink" href="tabs.html"><strong>Tabs</strong><span class="muted small">Switches between whole views of one screen: Decks and Statistics in Study, the views of a Markdown note.</span><span class="chip pass">✓ All 156 checks meet the minimum</span></a><a class="cardlink" href="slider.html"><strong>Slider</strong><span class="muted small">Picks a value in a range by dragging, when the exact number matters less than where it sits: target retention, eye comfort strength, graph variables, color opacity.</span><span class="chip pass">✓ All 204 checks meet the minimum</span></a><a class="cardlink" href="stepper.html"><strong>Stepper</strong><span class="muted small">Raises or lowers a small whole number one step at a time, with the number in view: new cards a day and maximum reviews in deck presets.</span><span class="chip pass">✓ All 222 checks meet the minimum</span></a><a class="cardlink" href="text-field.html"><strong>Text field</strong><span class="muted small">Typed input with a label that is always visible: names, server addresses, passwords, a card&#x27;s cue, template fields.</span><span class="chip pass">✓ All 264 checks meet the minimum</span></a><a class="cardlink" href="search-field.html"><strong>Search field</strong><span class="muted small">Searches typed text, recognized handwriting, PDF text and transcripts from the sidebar, or narrows a list, a picker or Settings.</span><span class="chip pass">✓ All 150 checks meet the minimum</span></a><a class="cardlink" href="tag-chip.html"><strong>Tag and filter chip</strong><span class="muted small">A tag on a note, or a filter that turns on and off at once with a tap (Kind, a tag, a speaker).</span><span class="chip pass">✓ All 174 checks meet the minimum</span></a><a class="cardlink" href="filter-menu-chip.html"><strong>Filter menu chip</strong><span class="muted small">A filter that opens a menu of values (Folder, Tag, Date, Kind, Deck).</span><span class="chip pass">✓ All 174 checks meet the minimum</span></a><a class="cardlink" href="choice-card.html"><strong>Choice card</strong><span class="muted small">One of two to four large choices that each need a title and a line to explain them: where notes live, how to sync, which hand, the theme, the export format, a web page as a note or as a PDF.</span><span class="chip pass">✓ All 180 checks meet the minimum</span></a><a class="cardlink" href="date-quick-picks.html"><strong>Date quick picks</strong><span class="muted small">Sets a task&#x27;s date in one tap (Today, Tomorrow, Next week, No date), with Remind me, Repeat and Priority as rows under the picks.</span><span class="chip pass">✓ All 114 checks meet the minimum</span></a><a class="cardlink" href="calendar.html"><strong>Calendar</strong><span class="muted small">The grid to see or pick a day: a month, week columns, a week strip, or a year of study days.</span><span class="chip pass">✓ All 240 checks meet the minimum</span></a><a class="cardlink" href="composer.html"><strong>Composer</strong><span class="muted small">The field at the foot of Ask and Voice notes: type, or hold the microphone to talk.</span><span class="chip pass">✓ All 258 checks meet the minimum</span></a><a class="cardlink" href="dialog.html"><strong>Dialog</strong><span class="muted small">Asks first before something that can&#x27;t be undone at once: delete, clear, sign out, revert to defaults.</span><span class="chip pass">✓ All 90 checks meet the minimum</span></a><a class="cardlink" href="font-picker.html"><strong>Font picker</strong><span class="muted small">Chooses the font of a text box or a Markdown note (M12, UI-27).</span><span class="chip pass">✓ All 102 checks meet the minimum</span></a></div></section><footer>The repository is the truth; this page is a view of <span class="mono">design/elements</span> and <span class="mono">design/tokens</span>. Contrast is WCAG 2.2, the formula of <span class="mono">tools/tokens/test_contrast.py</span>.</footer></div><script>
+document.querySelectorAll('[data-motion]').forEach(function(st){
+  function flip(){
+    st.querySelectorAll('[data-toggle]').forEach(function(el){
+      var cls=el.getAttribute('data-toggle');el.classList.toggle(cls);
+      if(el.hasAttribute('aria-checked'))el.setAttribute('aria-checked',el.classList.contains(cls));
+      if(st.classList.contains('m-reduced')){el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');}
+    });
+  }
+  st.addEventListener('click',flip);
+  st.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();flip();}});
+  st.addEventListener('pointerdown',function(){st.querySelectorAll('[data-press]').forEach(function(el){el.classList.add('pressed');});});
+  ['pointerup','pointerleave','pointercancel'].forEach(function(t){st.addEventListener(t,function(){
+    st.querySelectorAll('[data-press]').forEach(function(el){el.classList.remove('pressed');});});});
+});
+</script></body></html>

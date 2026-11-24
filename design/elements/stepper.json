@@ -1,0 +1,92 @@
+{
+  "id": "stepper",
+  "name": "Stepper",
+  "group": 1,
+  "order": 7,
+  "purpose": "Raises or lowers a small whole number one step at a time, with the number in view: new cards a day and maximum reviews in deck presets. At the lowest or highest value its button is disabled. For a value in a wide range where the exact number matters less, use a Slider; for any number, a Text field.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Fill": "The sunken capsule behind − and + (iPad, iPhone and HarmonyOS). Decoration: the symbols carry the control.",
+    "Edge": "The outline of each round button on Android.",
+    "Divider": "The hairline between − and + on iPad and iPhone. Decoration.",
+    "Symbol": "The − and + signs.",
+    "Value": "The current number.",
+    "Label": "What the number counts, with a hint under it.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused button."
+  },
+  "tokens": {
+    "stepper-fill": "surface-sunken",
+    "stepper-edge": "outline-strong",
+    "stepper-divider": "outline",
+    "stepper-symbol": "on-surface",
+    "stepper-value": "on-surface",
+    "stepper-label": "on-surface",
+    "stepper-hint": "on-surface-muted",
+    "stepper-symbol-disabled": "on-surface-disabled",
+    "stepper-edge-disabled": "on-surface-disabled",
+    "stepper-label-disabled": "on-surface-disabled",
+    "stepper-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover on +", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on +", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on +", "kind": "focused"},
+    {"key": "at-limit", "label": "At the lowest value", "kind": "disabled"},
+    {"key": "disabled", "label": "Disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Fill", "token": "stepper-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Divider", "token": "stepper-divider", "against": "stepper-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "stepper-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Symbol", "token": "stepper-symbol", "against": "stepper-fill", "kind": "text"},
+    {"state": "rest", "part": "Symbol", "token": "stepper-symbol", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Value", "token": "stepper-value", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Value", "token": "stepper-value", "against": "stepper-fill", "kind": "text"},
+    {"state": "rest", "part": "Label", "token": "stepper-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Label", "token": "stepper-hint", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Symbol", "token": "stepper-symbol", "against": "stepper-fill", "kind": "text"},
+    {"state": "hover", "part": "Edge", "token": "stepper-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Symbol", "token": "stepper-symbol", "against": "stepper-fill", "kind": "text"},
+    {"state": "pressed", "part": "Value", "token": "stepper-value", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "stepper-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Symbol", "token": "stepper-symbol", "against": "stepper-fill", "kind": "text"},
+    {"state": "at-limit", "part": "Symbol", "token": "stepper-symbol-disabled", "against": "stepper-fill", "kind": "disabled"},
+    {"state": "at-limit", "part": "Symbol", "token": "stepper-symbol-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "at-limit", "part": "Edge", "token": "stepper-edge-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "at-limit", "part": "Symbol", "token": "stepper-symbol", "against": "stepper-fill", "kind": "text"},
+    {"state": "at-limit", "part": "Value", "token": "stepper-value", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Symbol", "token": "stepper-symbol-disabled", "against": "stepper-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Symbol", "token": "stepper-symbol-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Edge", "token": "stepper-edge-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Value", "token": "stepper-label-disabled", "against": "stepper-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Label", "token": "stepper-label-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "In a settings row", "use": "Label and hint at the leading end, the value and the stepper at the trailing end (new cards a day, maximum reviews)."},
+    {"name": "Larger steps", "use": "Where one step is more than 1 (maximum reviews in steps of 10), the hint says so; holding a button repeats the step."}
+  ],
+  "rtl": "The row mirrors: the label at the right, the stepper at the left in Arabic. The order of − and + does not change meaning: − is at the leading side on Android and HarmonyOS, so at the right in Arabic. Numbers use Arabic-Indic digits.",
+  "large_text": "The label, the hint and the value grow and wrap; when they no longer fit beside the stepper, the stepper moves under the label. The buttons keep at least a 44 pt target.",
+  "motion": "The value changes at once on each tap; holding a button repeats the step, faster after a second. Pressing shows the platform's own feedback. Haptic: a tick on each step and a stronger one at the limit. Reduced motion: the same. E-ink: the value updates on each step, repeats only on release.",
+  "reader": [
+    {"platform": "apple", "says": "“New cards a day, 20, adjustable. Swipe up or down to adjust the value.” At the limit: “Decrement, dimmed, button.”"},
+    {"platform": "android", "says": "“New cards a day, 20. Fewer, button. More, button.” At the limit: “Fewer, button, disabled.”"},
+    {"platform": "harmony", "says": "“New cards a day, 20. More, button.” At the limit: “Fewer, button, unavailable.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "UIStepper in a UIViewRepresentable, the value as a label before it (SwiftUI Stepper takes no colors and has no StepperStyle)", "colors": "setBackgroundImage per state (a capsule in stepper-fill), setDividerImage (stepper-divider), setDecrementImage and setIncrementImage per state (− and + in stepper-symbol, stepper-symbol-disabled when disabled), made from the tokens.", "behaviour": "Kept: tap, hold to repeat, the adjustable trait with the value for VoiceOver, keyboard and pointer. The value label is joined to the control for VoiceOver."},
+    {"platform": "android", "step": "own-control", "control": "A Row of two Material 3 OutlinedIconButton with the value as Text between them (Material 3 has no stepper)", "colors": "IconButtonDefaults.outlinedIconButtonColors: contentColor on-surface, disabledContentColor on-surface-disabled; border outline-strong, on-surface-disabled when disabled.", "behaviour": "The buttons keep ripple, Role.Button and 48 dp targets; the Row adds progressBarRangeInfo and a setProgress action so TalkBack can adjust it, and hold to repeat. To be checked on a device (#236)."},
+    {"platform": "harmony", "step": "own-control", "control": "A Row of two ArkUI Button (circle) with the value as Text, in the shape of the Counter (Counter takes no colors but backgroundColor)", "colors": "Row backgroundColor stepper-fill; Button fontColor and icon fill on-surface, on-surface-disabled when disabled.", "behaviour": "The buttons keep the press effect and button role; the Row adds the accessibility value and hold to repeat. To be checked on a device (#236)."}
+  ],
+  "icons": ["plus"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Deck presets (flow 6, daily limits as steppers; new cards a day 20, maximum reviews 200).",
+    "Element list for 1.0 (#234): stepper, prototype only.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Steppers; Material 3 Icon buttons (no stepper); HarmonyOS Design Counter."
+  ]
+}

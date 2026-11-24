@@ -1,0 +1,90 @@
+{
+  "id": "search-field",
+  "name": "Search field",
+  "group": 1,
+  "order": 9,
+  "purpose": "Searches typed text, recognized handwriting, PDF text and transcripts from the sidebar, or narrows a list, a picker or Settings. The placeholder says what is searched; results update as you type. For entering a value that is kept, use a Text field.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "filled",
+  "motion_state": "filled",
+  "font_size": 17,
+  "parts": {
+    "Fill": "The sunken capsule. Decoration: the edge carries it.",
+    "Edge": "The 1 pt edge, at 3:1 on every surface (the fill alone is 1.2:1).",
+    "Search icon": "The magnifier at the leading end.",
+    "Placeholder": "What is searched, while the field is empty.",
+    "Value": "What was typed.",
+    "Caret": "The insertion point while typing.",
+    "Clear button": "Empties the field; shown while typing when there is text.",
+    "Shortcut": "⌘K, shown on iPad only with a hardware keyboard while the field is empty.",
+    "Action": "Cancel beside the field on iPad and iPhone while typing; the Search button inside the HarmonyOS field.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "search-field-fill": "surface-sunken",
+    "search-field-edge": "outline-strong",
+    "search-field-icon": "on-surface-muted",
+    "search-field-placeholder": "on-surface-muted",
+    "search-field-value": "on-surface",
+    "search-field-caret": "accent",
+    "search-field-clear": "on-surface-muted",
+    "search-field-shortcut": "on-surface-muted",
+    "search-field-action": "accent",
+    "search-field-disabled": "on-surface-disabled",
+    "search-field-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "empty", "label": "Rest, empty", "kind": "rest"},
+    {"key": "filled", "label": "Rest, with a search", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "focused", "label": "Focused, typing", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "empty", "part": "Fill", "token": "search-field-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "empty", "part": "Edge", "token": "search-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "empty", "part": "Search icon", "token": "search-field-icon", "against": "search-field-fill", "kind": "text"},
+    {"state": "empty", "part": "Placeholder", "token": "search-field-placeholder", "against": "search-field-fill", "kind": "text"},
+    {"state": "empty", "part": "Shortcut", "token": "search-field-shortcut", "against": "search-field-fill", "kind": "text"},
+    {"state": "filled", "part": "Edge", "token": "search-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "filled", "part": "Search icon", "token": "search-field-icon", "against": "search-field-fill", "kind": "text"},
+    {"state": "filled", "part": "Value", "token": "search-field-value", "against": "search-field-fill", "kind": "text"},
+    {"state": "filled", "part": "Action", "token": "search-field-action", "against": "search-field-fill", "kind": "text"},
+    {"state": "hover", "part": "Edge", "token": "search-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Placeholder", "token": "search-field-placeholder", "against": "search-field-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "search-field-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Value", "token": "search-field-value", "against": "search-field-fill", "kind": "text"},
+    {"state": "focused", "part": "Caret", "token": "search-field-caret", "against": "search-field-fill", "kind": "part"},
+    {"state": "focused", "part": "Clear button", "token": "search-field-clear", "against": "search-field-fill", "kind": "text"},
+    {"state": "focused", "part": "Action", "token": "search-field-action", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Action", "token": "search-field-action", "against": "search-field-fill", "kind": "text"},
+    {"state": "disabled", "part": "Edge", "token": "search-field-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Search icon", "token": "search-field-disabled", "against": "search-field-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Placeholder", "token": "search-field-disabled", "against": "search-field-fill", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Sidebar", "use": "At the top of the iPad sidebar: searches everything; ⌘K focuses it."},
+    {"name": "In a sheet or picker", "use": "Narrows the list below it (templates, stickers, decks); the list filters as you type."},
+    {"name": "Settings search", "use": "On iPhone under the large title; results replace the groups, each result with its group."}
+  ],
+  "rtl": "The field mirrors: the magnifier at the right in Arabic, the clear button and Cancel at the left. The magnifier is not mirrored. ⌘K stays at the trailing end.",
+  "large_text": "The placeholder and the value grow; the field grows in height and the placeholder wraps rather than being cut. Cancel moves under the field if it no longer fits beside it.",
+  "motion": "Results update as you type, crossfading in duration-short (120 ms); the field itself does not move. Cancel slides in from the trailing edge in duration-short on iPad and iPhone; on Android a phone search opens the full-screen search view (the platform's own container transform). Reduced motion: Cancel and the results crossfade. E-ink: results update when typing pauses.",
+  "reader": [
+    {"platform": "apple", "says": "“Search notes and handwriting, search field.” With text: “oxidation, search field. Clear text, button.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Search notes and handwriting, edit box.” With text: “oxidation, edit box. Clear, button.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Search notes and handwriting, search box.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": ".searchable in the sidebar and lists, with its UISearchTextField colored through UIKit (UISearchTextField.appearance(whenContainedInInstancesOf:)); in sheets a UISearchBar in a UIViewRepresentable", "colors": "UISearchTextField backgroundColor surface-sunken, layer border 1 pt outline-strong, attributedPlaceholder on-surface-muted, textColor on-surface, leftView tintColor on-surface-muted, tintColor accent (caret and Cancel). SwiftUI .searchable alone colors none of these.", "behaviour": "Kept: the system search behaviour, Cancel, the clear button, keyboard ⌘K through keyboardShortcut, VoiceOver search field trait. iOS 26 bottom search on iPhone keeps its glass; whether the appearance colors reach it is to be checked on a device."},
+    {"platform": "android", "step": "native", "control": "Material 3 SearchBar (DockedSearchBar on tablets) with SearchBarDefaults.InputField", "colors": "SearchBarDefaults.colors: containerColor surface-sunken, dividerColor outline; inputFieldColors: text on-surface, placeholder and leading icon on-surface-muted, cursor accent, disabled on-surface-disabled; the 1 dp border is Modifier.border in outline-strong.", "behaviour": "Native: expands to the search view with results, back closes it, IME search action, TalkBack edit box role."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Search with searchButton", "colors": "backgroundColor surface-sunken, border({ width: 1, color: outline-strong }), fontColor on-surface, placeholderColor on-surface-muted, searchIcon({ color: on-surface-muted }), cancelButton({ icon: { color: on-surface-muted } }), searchButton fontColor accent, caretStyle({ color: accent }).", "behaviour": "Native: typing, the Search button, ScreenReader search role. The disabled look is not documented: to check on a device."}
+  ],
+  "icons": ["search", "close"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Library sidebar search (flow 1), Search and its empty states (flows 4 and 5), Settings search on iPhone (flow 8), pickers (flows 1 and 10).",
+    "Finished element pages (the catalog): Search field (the 1 pt edge).",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Search fields; Material 3 Search; HarmonyOS Design Search."
+  ]
+}

@@ -36,6 +36,11 @@
       "$value": "#a3b2b3",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
+    "on-surface-disabled": {
+      "$type": "color",
+      "$value": "#5f7173",
+      "$description": "Text and parts of a disabled element. At least 3:1 on surface, surface-raised and surface-sunken (4.5:1 in the high-contrast and e-ink themes), and clearly weaker than on-surface-muted. Use it instead of opacity."
+    },
     "accent": {
       "$type": "color",
       "$value": "#5cc8d6",
