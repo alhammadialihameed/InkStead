@@ -1,0 +1,88 @@
+{
+  "id": "connector",
+  "name": "Connector",
+  "group": 5,
+  "order": 27,
+  "purpose": "A line from one shape to another that stays attached when either moves, for diagrams on a page or the whiteboard. Drawn with the Connector tool from a shape's connection points. For a free line that attaches to nothing, use the pen or the Shapes tool.",
+  "surfaces": ["page"],
+  "main_state": "selected",
+  "motion_state": "hover",
+  "font_size": 17,
+  "parts": {
+    "Shape": "A shape the person drew (rectangle, circle). Their ink, in the color they picked; the drawing shows the default black.",
+    "Line": "The connector itself, straight, elbow or curved, in the pen's color. It follows the shapes when they move.",
+    "Arrowhead": "The arrow end, at none, one or both ends (set in the Tool options panel).",
+    "Label": "Optional words on the line, on a small page-colored plate that hides the line under them.",
+    "Connection points": "The four points on a shape's sides, shown while the Connector tool is on or the pointer is over a shape: a page-colored dot with a lasso ring.",
+    "Active point": "The point the dragged end will snap to: a filled lasso dot, a little larger.",
+    "End handles": "On a selected connector, a filled lasso handle at each end: the selection mark. Drag one to attach it elsewhere.",
+    "Focus ring": "A 2 pt ring around the line when it has keyboard focus. In lasso, because the page stays white in the dark theme."
+  },
+  "tokens": {
+    "connector-shape": "ink-black",
+    "connector-line": "ink-black",
+    "connector-label": "ink-black",
+    "connector-label-plate": "page",
+    "connector-point-fill": "page",
+    "connector-point": "lasso",
+    "connector-point-active": "lasso",
+    "connector-handle": "lasso",
+    "connector-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, connected", "kind": "rest"},
+    {"key": "hover", "label": "Hover over a shape: points show", "kind": "hover"},
+    {"key": "connecting", "label": "Pressed, dragging an end", "kind": "pressed"},
+    {"key": "selected", "label": "Selected", "kind": "selected"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled, on a locked page", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Shape", "token": "connector-shape", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Line", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Arrowhead", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Label", "token": "connector-label", "against": "connector-label-plate", "kind": "text"},
+    {"state": "rest", "part": "Label", "token": "connector-label-plate", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Connection points", "token": "connector-point", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Connection points", "token": "connector-point-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Line", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "connecting", "part": "Active point", "token": "connector-point-active", "against": "surfaces", "kind": "part"},
+    {"state": "connecting", "part": "Connection points", "token": "connector-point", "against": "surfaces", "kind": "part"},
+    {"state": "connecting", "part": "Line", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "End handles", "token": "connector-handle", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Line", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Label", "token": "connector-label", "against": "connector-label-plate", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "connector-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Line", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Line", "token": "connector-line", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Shape", "token": "connector-shape", "against": "surfaces", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Straight", "use": "The default: the shortest line between the two points."},
+    {"name": "Elbow", "use": "Right angles only, for flow charts and trees."},
+    {"name": "Curved", "use": "A soft curve, for mind maps and notes in the margin."},
+    {"name": "Arrow ends", "use": "None, one end or both ends; set in the Tool options panel above the tray."},
+    {"name": "With a label", "use": "Words on the line (pulls, causes, 1:n), typed after a double tap on the line."},
+    {"name": "Diagram mode", "use": "Shapes you draw become boxes with connection points, so any two can be joined at once."}
+  ],
+  "rtl": "The page content is not mirrored: a diagram stays as it was drawn. Labels are typed in Arabic and read right to left on their plate.",
+  "large_text": "The connector and its label are page content: they follow the page's zoom, not the text size, like the ink around them. Screen readers read the label in full.",
+  "motion": "Connection points fade in when the tool is on or the pointer is over a shape (duration-short). The dragged end follows the finger or pen directly and snaps to the active point on spring-snappy; the line redraws with the shapes as they move. Reduced motion: the end jumps to the point. E-ink: points and handles appear at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Arrow from Rectangle to Circle, pulls.” Selected adds “selected”; actions: Move start, Move end, Delete."},
+    {"platform": "android", "says": "“Arrow from Rectangle to Circle, pulls.” Custom actions: Move start, Move end, Delete."},
+    {"platform": "harmony", "says": "“Arrow from Rectangle to Circle, pulls.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn by us on the canvas layer, above the ink; one UIAccessibilityElement per connector", "colors": "Line and shapes in the stored ink color; points, handles and focus ring from the element tokens (lasso, page).", "behaviour": "Pencil and finger drag from a point; pointer hover on iPad shows the points; Full Keyboard Access moves focus between objects. Handles are round, as iPadOS selection handles."},
+    {"platform": "android", "step": "none", "control": "Drawn by us on the canvas; a virtual view per connector through ExploreByTouchHelper", "colors": "As on iPad and iPhone.", "behaviour": "Stylus and finger drag; stylus hover shows the points; 48 dp touch area around the line even though it is 2 dp thin."},
+    {"platform": "harmony", "step": "none", "control": "Drawn by us on the ArkUI Canvas; an accessibility virtual node per connector", "colors": "As on iPad and iPhone.", "behaviour": "Stylus and finger drag; 48 vp touch area around the line."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Connectors (flow 2, e2-connector), Whiteboard with minimap (e2-whiteboard).",
+    "Finished element pages (the catalog): Connector.",
+    "Spec 02 PAG-21; Mobbin: Freeform connector with end points and a style bar, Craft whiteboard arrow between shapes.",
+    "Apple HIG Pointing devices; Material 3 Accessibility (touch targets); HarmonyOS Design accessibility."
+  ]
+}

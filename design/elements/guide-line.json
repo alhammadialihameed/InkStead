@@ -1,0 +1,76 @@
+{
+  "id": "guide-line",
+  "name": "Guide line",
+  "group": 5,
+  "order": 14,
+  "purpose": "A line a person places on the page to act on it: the insert space line with its handle (drag down to open room, everything below moves with it) and the mirror axis that mirrored ink draws across (left and right, top and bottom, or four ways). Both are on-page overlays in the lasso color. For a tool that draws straight lines, use the Ruler.",
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Line": "The 2 pt insert space line across the page, in lasso.",
+    "Mirror axis": "The dotted 2 pt axis of mirrored ink; dashes in lasso, gaps in the page color.",
+    "Halo": "The page-colored line under the line, the axis and the handle so they read on a tinted page. Decoration.",
+    "Handle": "The round handle at the trailing end of the line (at the top of an axis): lasso fill with page-colored arrows. Drag it to open space or move the axis.",
+    "Distance": "The chip beside the handle while dragging: how much space opens (+18 mm).",
+    "Lock": "On a locked layer the handle shows a lock and the line goes dashed: nothing can move.",
+    "Focus ring": "2 pt lasso ring with a 2 pt page-colored gap around the handle."
+  },
+  "tokens": {
+    "guide-line-line": "lasso",
+    "guide-line-halo": "page",
+    "guide-line-handle": "lasso",
+    "guide-line-handle-icon": "page",
+    "guide-line-chip": "lasso",
+    "guide-line-chip-label": "page",
+    "guide-line-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Insert space: the line placed", "kind": "rest"},
+    {"key": "hover", "label": "Pointer over the handle", "kind": "hover"},
+    {"key": "pressed", "label": "Dragging down: room opens", "kind": "pressed"},
+    {"key": "focused", "label": "Handle focused", "kind": "focused"},
+    {"key": "disabled", "label": "Locked layer: the handle shows a lock", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Line", "token": "guide-line-line", "against": "guide-line-halo", "kind": "part"},
+    {"state": "rest", "part": "Halo", "token": "guide-line-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Handle", "token": "guide-line-handle", "against": "guide-line-halo", "kind": "part"},
+    {"state": "rest", "part": "Handle", "token": "guide-line-handle-icon", "against": "guide-line-handle", "kind": "text"},
+    {"state": "rest", "part": "Mirror axis", "token": "guide-line-line", "against": "guide-line-halo", "kind": "part"},
+    {"state": "hover", "part": "Handle", "token": "guide-line-handle", "against": "guide-line-halo", "kind": "part"},
+    {"state": "hover", "part": "Handle", "token": "guide-line-handle-icon", "against": "guide-line-handle", "kind": "text"},
+    {"state": "pressed", "part": "Line", "token": "guide-line-line", "against": "guide-line-halo", "kind": "part"},
+    {"state": "pressed", "part": "Distance", "token": "guide-line-chip-label", "against": "guide-line-chip", "kind": "text"},
+    {"state": "pressed", "part": "Distance", "token": "guide-line-chip", "against": "guide-line-halo", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "guide-line-focus", "against": "guide-line-halo", "kind": "focus"},
+    {"state": "focused", "part": "Handle", "token": "guide-line-handle-icon", "against": "guide-line-handle", "kind": "text"},
+    {"state": "disabled", "part": "Lock", "token": "guide-line-handle-icon", "against": "guide-line-handle", "kind": "disabled"},
+    {"state": "disabled", "part": "Line", "token": "guide-line-line", "against": "guide-line-halo", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Insert space line and handle", "use": "From More tools: drag a line across the page where room is needed, then drag the handle down; content below follows the finger 1:1. Lines that would fall off the page are offered to the next page (Reflow)."},
+    {"name": "Mirror axis", "use": "Mirror draws every stroke again across a dotted axis: left and right, top and bottom, or four ways (two axes). Drag the axis by its handle to move it. Select mirrored ink lassoes both halves."}
+  ],
+  "rtl": "The page and its marks do not mirror; the insert space handle sits at the trailing edge, which is the left in Arabic, and the distance chip opens beside it with Arabic digits (+١٨ مم).",
+  "large_text": "The distance chip grows with the text size; the line, axis and handle keep their size, and the handle's touch area stays 44 pt (48 dp, 48 vp).",
+  "motion": "The line and axis fade in (Fade, duration-short). Content follows the finger 1:1, then settles on spring-snappy when it lifts. Reduced motion: no settle, it stops where the finger lifts. E-ink: the moved content is drawn once the finger lifts, with the line shown while dragging.",
+  "reader": [
+    {"platform": "apple", "says": "“Insert space, adjustable.” Swipe up or down moves it by 2 mm; “Mirror axis, adjustable.” Locked: “Insert space, dimmed. Layer locked.”"},
+    {"platform": "android", "says": "“Insert space, seek control.” Custom actions: More space, Less space. Locked: “disabled”."},
+    {"platform": "harmony", "says": "“Insert space, slider.” Locked: “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn by our canvas in the overlay layer", "colors": "Every color from the element tokens.", "behaviour": "Built by us: drag, the adjustable trait, keyboard arrows move the line, Reduce Motion. To be checked on an iPad with VoiceOver and a keyboard (#236)."},
+    {"platform": "android", "step": "none", "control": "Drawn in our canvas composable's overlay", "colors": "The same element tokens.", "behaviour": "Built by us: draggable, seek semantics with custom actions, 48 dp handle. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Drawn on our ArkUI Canvas overlay", "colors": "The same element tokens.", "behaviour": "Built by us: PanGesture, slider role, 48 vp handle. To be checked on a device (#236)."}
+  ],
+  "icons": ["lock"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Insert space (line and handle in lasso color, page-colored text; Reflow); Mirrored ink (dotted axis, left and right, top and bottom, four ways).",
+    "Element list for 1.0 (#234): insert space line and handle, mirror axis; on-page overlay in lasso color.",
+    "Spec 01 PEN-25 (insert space), PEN-29 (mirrored ink).",
+    "Apple HIG Gestures; Material 3 Gestures; HarmonyOS Design Touchscreen gestures."
+  ]
+}

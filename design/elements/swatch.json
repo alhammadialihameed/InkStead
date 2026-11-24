@@ -1,0 +1,86 @@
+{
+  "id": "swatch",
+  "name": "Swatch",
+  "group": 5,
+  "order": 1,
+  "purpose": "One pen or highlighter color you can pick: round for pens, square for highlighters. Every swatch has a ring, so white and pale yellow show on a white bar, and a spoken name, never a hex code. Swatches sit in the tool tray, the pen box, the color picker and the lasso's Color. For the full choice of colors use the Color picker.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Ink": "The color itself, from the stored pen palette: the same in every theme. Decoration: the ring and the spoken name carry it.",
+    "Ring": "The 1 pt edge of every swatch, at 3:1 on every surface, so white ink and pale highlighters show.",
+    "Selection ring": "The 2 pt accent ring outside the chosen swatch, with a 2 pt gap: the selection mark.",
+    "Highlight": "The fill of the swatch's target under the pointer or finger. Decoration.",
+    "Disabled swatch": "With the eraser or the lasso in hand the colors do nothing: each swatch shows as an empty ring with a slash.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the whole 44 pt target, so it never looks like the selection ring."
+  },
+  "tokens": {
+    "swatch-ink-black": "ink-black",
+    "swatch-ink-blue": "ink-blue",
+    "swatch-ink-red": "ink-red",
+    "swatch-ink-green": "ink-green",
+    "swatch-ink-white": "ink-white",
+    "swatch-hl-yellow": "hl-yellow",
+    "swatch-hl-green": "hl-green",
+    "swatch-hl-pink": "hl-pink",
+    "swatch-hl-blue": "hl-blue",
+    "swatch-ring": "outline-strong",
+    "swatch-selected": "accent",
+    "swatch-highlight": "surface-sunken",
+    "swatch-empty": "surface-sunken",
+    "swatch-disabled": "on-surface-disabled",
+    "swatch-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, black chosen", "kind": "rest"},
+    {"key": "selected", "label": "Blue chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on blue", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on blue", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on blue", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled (eraser in hand)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Ink", "token": "swatch-ink-white", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Ring", "token": "swatch-ring", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Selection ring", "token": "swatch-selected", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Ink", "token": "swatch-ink-blue", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Ring", "token": "swatch-ring", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Selection ring", "token": "swatch-selected", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Highlight", "token": "swatch-highlight", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Ring", "token": "swatch-ring", "against": "swatch-highlight", "kind": "part"},
+    {"state": "pressed", "part": "Highlight", "token": "swatch-highlight", "against": "surfaces", "kind": "decoration"},
+    {"state": "pressed", "part": "Ring", "token": "swatch-ring", "against": "swatch-highlight", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "swatch-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Ring", "token": "swatch-ring", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Disabled swatch", "token": "swatch-empty", "against": "surfaces", "kind": "decoration"},
+    {"state": "disabled", "part": "Disabled swatch", "token": "swatch-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Disabled swatch", "token": "swatch-disabled", "against": "swatch-empty", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Round pen swatch", "use": "Pen colors: in the tray (three colors, then the wheel), the pen box, the lasso's Color and the color picker's palette."},
+    {"name": "Square highlighter swatch", "use": "Highlighter colors, so a highlighter color never looks like an ink. The lasso's Color keeps highlighter strokes on square swatches."},
+    {"name": "White and pale colors", "use": "White ink and the pale highlighters rely on the ring; on a white bar the ring is all that shows their shape."}
+  ],
+  "rtl": "The row runs right to left, so the first color is at the right in Arabic. Swatches don't flip; their spoken names are in Arabic (“أزرق”, “أصفر فسفوري”).",
+  "large_text": "Swatches have no text and keep their size at every text size, each in a 44 pt target. When held, the Large Content Viewer on iPad and iPhone shows the color's name.",
+  "motion": "The selection ring fades in and grows out from the swatch's edge in duration-short (120 ms). Pressing shrinks the swatch to 0.92; letting go springs back (spring-snappy). Reduced motion: the ring fades only. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Blue, selected, button, 2 of 5. Pen color.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Blue, selected, radio button, 2 of 5.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Blue, selected.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkSwatch: our own Button in a group that reads as radio choices (the isSelected trait). Not ColorPicker, which is the system's well that opens its own picker.", "colors": "Ink from the pen palette; ring swatch-ring 1 pt; selection ring swatch-selected 2 pt with a 2 pt gap; disabled: swatch-empty with a swatch-disabled ring and slash; focus swatch-focus around the 44 pt target.", "behaviour": "28 pt circle (highlighters: 28 pt square, 6 pt corners) in a 44 pt target; the pointer hover shape is the circle; the Large Content Viewer shows the name. To be checked with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own swatch: a Box with Modifier.selectable(role = Role.RadioButton) inside a selectableGroup.", "colors": "The same tokens; the ripple stays inside the 48 dp target.", "behaviour": "32 dp circle (highlighters: 32 dp square, 8 dp corners) in a 48 dp target; TalkBack reads the place in the group. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own swatch: a Circle (or Rect) in a Stack, with the color's name and its selected state for the screen reader.", "colors": "The same tokens; the press effect shrinks the swatch.", "behaviour": "24 vp circle (highlighters: 24 vp square, 6 vp corners) in a 48 vp target; focus box in swatch-focus. To be checked with the screen reader (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Notebook editor (flow 2, three colors and the wheel in the tray), Pen box and pen settings, Lasso: change color, Color picker, Pen box (iPhone).",
+    "Finished element pages (the catalog): Swatch.",
+    "Stored pen palette: design/tokens/ink.json (PEN-08).",
+    "Apple HIG Color and Accessibility; Material 3 Selection; HarmonyOS Design Accessibility."
+  ]
+}

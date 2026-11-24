@@ -1,0 +1,94 @@
+{
+  "id": "sticker-picker",
+  "name": "Sticker picker",
+  "group": 5,
+  "order": 24,
+  "purpose": "Stickers to place on a page, by group, including your own saved from a lasso selection (Mine). Tap one to place it in the middle of the view, or drag it where it goes; it lands selected, so it can be moved, turned or resized. For images from Photos or Files, use Insert image.",
+  "surfaces": ["surface-raised", "page"],
+  "main_state": "rest",
+  "motion_state": "selected",
+  "font_size": 15,
+  "parts": {
+    "Groups": "The segmented choice of groups: Study, Arrows, Shapes, Mine. The track is decoration.",
+    "Chosen group": "The raised segment with a 1 pt edge. The edge is the selection mark.",
+    "Tile": "The sunken square each sticker sits on, so a light sticker keeps an edge. Decoration.",
+    "Tile edge": "The 1 pt edge of a tile, so it reads as a button.",
+    "Sticker": "The sticker art in its stored colors. Content. Decoration.",
+    "Placed sticker": "The sticker on the page, tilted slightly, with the dashed lasso frame, corner handles and a turn handle while selected.",
+    "Focus ring": "2 pt ring with a 2 pt gap when a tile is focused by keyboard."
+  },
+  "tokens": {
+    "sticker-picker-track": "surface-sunken",
+    "sticker-picker-tab": "on-surface-muted",
+    "sticker-picker-tab-fill": "surface-raised",
+    "sticker-picker-tab-edge": "outline-strong",
+    "sticker-picker-tab-label": "on-surface",
+    "sticker-picker-tile": "surface-sunken",
+    "sticker-picker-tile-edge": "outline-strong",
+    "sticker-picker-art-yellow": "hl-yellow",
+    "sticker-picker-art-green": "hl-green",
+    "sticker-picker-art-pink": "hl-pink",
+    "sticker-picker-art-blue": "hl-blue",
+    "sticker-picker-art-red": "ink-red",
+    "sticker-picker-art-line": "ink-black",
+    "sticker-picker-frame": "lasso",
+    "sticker-picker-handle": "page",
+    "sticker-picker-disabled": "on-surface-disabled",
+    "sticker-picker-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: Study stickers", "kind": "rest"},
+    {"key": "hover", "label": "Hover on a sticker", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on a sticker", "kind": "pressed"},
+    {"key": "selected", "label": "Placed on the page, selected", "kind": "selected"},
+    {"key": "focused", "label": "Sticker focused", "kind": "focused"},
+    {"key": "disabled", "label": "A sticker still downloading", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Groups", "token": "sticker-picker-track", "against": "surface-raised", "kind": "decoration"},
+    {"state": "rest", "part": "Groups", "token": "sticker-picker-tab", "against": "sticker-picker-track", "kind": "text"},
+    {"state": "rest", "part": "Chosen group", "token": "sticker-picker-tab-fill", "against": "sticker-picker-track", "kind": "decoration"},
+    {"state": "rest", "part": "Chosen group", "token": "sticker-picker-tab-edge", "against": "sticker-picker-track", "kind": "part"},
+    {"state": "rest", "part": "Chosen group", "token": "sticker-picker-tab-label", "against": "sticker-picker-tab-fill", "kind": "text"},
+    {"state": "rest", "part": "Tile", "token": "sticker-picker-tile", "against": "surface-raised", "kind": "decoration"},
+    {"state": "rest", "part": "Tile edge", "token": "sticker-picker-tile-edge", "against": "surface-raised", "kind": "part"},
+    {"state": "rest", "part": "Sticker", "token": "sticker-picker-art-yellow", "against": "sticker-picker-tile", "kind": "decoration"},
+    {"state": "rest", "part": "Sticker", "token": "sticker-picker-art-red", "against": "sticker-picker-tile", "kind": "decoration"},
+    {"state": "rest", "part": "Sticker", "token": "sticker-picker-art-line", "against": "sticker-picker-tile", "kind": "decoration"},
+    {"state": "hover", "part": "Tile edge", "token": "sticker-picker-tile-edge", "against": "surface-raised", "kind": "part"},
+    {"state": "pressed", "part": "Tile edge", "token": "sticker-picker-tile-edge", "against": "surface-raised", "kind": "part"},
+    {"state": "selected", "part": "Placed sticker", "token": "sticker-picker-frame", "against": "page", "kind": "part"},
+    {"state": "selected", "part": "Placed sticker", "token": "sticker-picker-handle", "against": "page", "kind": "decoration"},
+    {"state": "selected", "part": "Sticker", "token": "sticker-picker-art-line", "against": "page", "kind": "decoration"},
+    {"state": "focused", "part": "Focus ring", "token": "sticker-picker-focus", "against": "surface-raised", "kind": "focus"},
+    {"state": "focused", "part": "Tile edge", "token": "sticker-picker-tile-edge", "against": "surface-raised", "kind": "part"},
+    {"state": "disabled", "part": "Tile edge", "token": "sticker-picker-disabled", "against": "surface-raised", "kind": "disabled"},
+    {"state": "disabled", "part": "Tile", "token": "sticker-picker-disabled", "against": "sticker-picker-tile", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Picker", "use": "A popover from Insert › Sticker on iPad, a sheet on phones with a search field over the groups. Tap a sticker to place it and close the picker, or drag it onto the page."},
+    {"name": "Mine", "use": "Stickers saved from the lasso (More › Save as sticker). When empty: how stickers get made, and Import a pack, which adds a set from Files."},
+    {"name": "Sticker on the page", "use": "A placed sticker lands in the middle of the view with a slight tilt and stays selected: drag to move, corners to resize, the top handle to turn. A tap elsewhere clears the selection; holding it opens its menu with Delete last."}
+  ],
+  "rtl": "The groups read from the right (Study first) and the grid fills from the right. Stickers themselves are never mirrored, except arrows, which are mirrored in Arabic so they point the same way in the reading direction.",
+  "large_text": "The group names grow and the segmented row scrolls sideways when they no longer fit. Tiles keep their size, so the grid keeps four to a row on iPad and phones.",
+  "motion": "A placed sticker lands with a slight tilt (Sticky note, spring-bouncy) and its frame fades in (duration-short). Groups crossfade (duration-short). Reduced motion: the sticker appears in place without the bounce. E-ink: it appears at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Stickers, Study, tab, 1 of 4.” “Star, button. Double-tap to place.” A placed sticker: “Star sticker, selected, adjustable.” Downloading: “Still downloading, dimmed.”"},
+    {"platform": "android", "says": "“Study, tab, selected, 1 of 4.” “Star, button, double-tap to place.” A placed sticker: “Star sticker, selected.” Downloading: “Still downloading, disabled.”"},
+    {"platform": "harmony", "says": "“Study, tab, selected.” “Star, button.” A placed sticker: “Star sticker, selected.” Downloading: “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own grid (LazyVGrid of Buttons with .draggable) in a popover on iPad and a sheet on iPhone; the groups are a UISegmentedControl as in the Segmented control element. There is no system sticker picker for app stickers.", "colors": "All parts from the element tokens; the sticker art in its stored colors.", "behaviour": "Button trait, drag to place, pointer hover on iPad; the placed sticker is an adjustable element. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own LazyVerticalGrid in a ModalBottomSheet; the groups as SingleChoiceSegmentedButtonRow; drag and drop with dragAndDropSource.", "colors": "All parts from the element tokens.", "behaviour": "Ripple, Role.Button, 48 dp tiles. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own Grid in a bindSheet; the groups as SegmentButton; onDragStart to drop on the page.", "colors": "All parts from the element tokens.", "behaviour": "Native press effect and focus frame. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Sticker picker, Stickers: Mine is empty, Sticker on the page, Long press on a sticker, Sticker picker (iPhone), Sticker on the page (iPhone).",
+    "Spec 02 PAG-18 (stickers).",
+    "Finished element pages (the catalog): Sticker picker.",
+    "Element list for 1.0 (#234): picker, sticker on the page.",
+    "Apple HIG Popovers and Sheets; Material 3 Bottom sheets; HarmonyOS Design Grid."
+  ]
+}

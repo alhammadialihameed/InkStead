@@ -1,0 +1,100 @@
+{
+  "id": "quick-palette",
+  "name": "Quick palette",
+  "group": 5,
+  "order": 8,
+  "purpose": "A ring of tools around the pen tip, opened by squeezing an Apple Pencil Pro (or the gesture chosen in Settings › Pen for other pens): the last six pens from the pen box, then eraser, lasso, color picker and undo. Tap one with the pen and the ring closes; tap the page to close it. It works on every page and never moves the page. For every tool use the Tool tray.",
+  "surfaces": ["surface", "page", "page-tinted"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Item": "Each tool as a round plate. Decoration: the plate's edge or its fill carries it (see Item edge).",
+    "Item edge": "The 1 pt edge with the shadow around each plate. Decoration: over the white page in light and paper the edge does it (4:1); in the dark themes the plate's dark fill does (16:1 and more).",
+    "Icon": "The tool's icon on its plate.",
+    "Ink bar": "The pen's ink under its icon, from the stored palette. Decoration: the name says the color.",
+    "Ink bar edge": "The 1 pt edge of the ink bar, so white ink and the yellow highlighter show.",
+    "Current pen": "The pen in hand: the accent container plate with a 2 pt accent ring inside its edge: the selection mark.",
+    "Current icon": "The pen in hand's icon on its plate.",
+    "Ring track": "A hairline circle the plates sit on. Decoration.",
+    "Pen tip": "A small dot where the tip touched. Decoration.",
+    "Highlight": "The plate's fill under the hovering pen or the pointer. Decoration.",
+    "Disabled": "Undo is off when there is nothing to undo; it keeps its place.",
+    "Focus ring": "2 pt ring inside the focused plate, 3 pt in from its edge, so it stays on the plate over any page."
+  },
+  "tokens": {
+    "quick-palette-item": "surface-raised",
+    "quick-palette-edge": "outline-strong",
+    "quick-palette-icon": "on-surface",
+    "quick-palette-ink-black": "ink-black",
+    "quick-palette-ink-blue": "ink-blue",
+    "quick-palette-ink-red": "ink-red",
+    "quick-palette-ink-green": "ink-green",
+    "quick-palette-ink-gray": "ink-gray",
+    "quick-palette-hl-yellow": "hl-yellow",
+    "quick-palette-ink-edge": "outline-strong",
+    "quick-palette-current": "accent-container",
+    "quick-palette-current-ring": "accent",
+    "quick-palette-current-icon": "on-accent-container",
+    "quick-palette-track": "outline",
+    "quick-palette-tip": "lasso",
+    "quick-palette-highlight": "surface-sunken",
+    "quick-palette-disabled": "on-surface-disabled",
+    "quick-palette-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Open, blue pen in hand", "kind": "rest"},
+    {"key": "selected", "label": "Red taken (the ring closes next)", "kind": "selected"},
+    {"key": "hover", "label": "Pencil hover on the eraser", "kind": "hover"},
+    {"key": "pressed", "label": "Tapping red", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on the lasso", "kind": "focused"},
+    {"key": "disabled", "label": "Undo off (nothing to undo)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Item", "token": "quick-palette-item", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Item edge", "token": "quick-palette-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Icon", "token": "quick-palette-icon", "against": "quick-palette-item", "kind": "text"},
+    {"state": "rest", "part": "Ink bar", "token": "quick-palette-ink-red", "against": "quick-palette-item", "kind": "decoration"},
+    {"state": "rest", "part": "Ink bar edge", "token": "quick-palette-ink-edge", "against": "quick-palette-item", "kind": "part"},
+    {"state": "rest", "part": "Current pen", "token": "quick-palette-current", "against": "quick-palette-item", "kind": "decoration"},
+    {"state": "rest", "part": "Current pen", "token": "quick-palette-current-ring", "against": "quick-palette-current", "kind": "part"},
+    {"state": "rest", "part": "Current icon", "token": "quick-palette-current-icon", "against": "quick-palette-current", "kind": "text"},
+    {"state": "rest", "part": "Ink bar edge", "token": "quick-palette-ink-edge", "against": "quick-palette-current", "kind": "part"},
+    {"state": "rest", "part": "Ring track", "token": "quick-palette-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Pen tip", "token": "quick-palette-tip", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Current pen", "token": "quick-palette-current-ring", "against": "quick-palette-current", "kind": "part"},
+    {"state": "selected", "part": "Current icon", "token": "quick-palette-current-icon", "against": "quick-palette-current", "kind": "text"},
+    {"state": "selected", "part": "Icon", "token": "quick-palette-icon", "against": "quick-palette-item", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "quick-palette-highlight", "against": "quick-palette-item", "kind": "decoration"},
+    {"state": "hover", "part": "Icon", "token": "quick-palette-icon", "against": "quick-palette-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Highlight", "token": "quick-palette-highlight", "against": "quick-palette-item", "kind": "decoration"},
+    {"state": "pressed", "part": "Icon", "token": "quick-palette-icon", "against": "quick-palette-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Ink bar edge", "token": "quick-palette-ink-edge", "against": "quick-palette-highlight", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "quick-palette-focus", "against": "quick-palette-item", "kind": "focus"},
+    {"state": "focused", "part": "Icon", "token": "quick-palette-icon", "against": "quick-palette-item", "kind": "text"},
+    {"state": "disabled", "part": "Disabled", "token": "quick-palette-disabled", "against": "quick-palette-item", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Ring at the pen tip", "use": "Ten plates on a circle around where the tip was: the last six pens, then eraser, lasso, color picker and undo. Near an edge of the screen the ring moves inward so every plate shows."},
+    {"name": "Squeeze or another gesture", "use": "Apple Pencil Pro's squeeze; with other pens the gesture chosen in Settings › Pen (Squeeze: choices), or the stylus button on Android and HarmonyOS."}
+  ],
+  "rtl": "The ring runs counterclockwise in Arabic, so the last six pens still start at the top and read in reading order. Icons don't flip.",
+  "large_text": "The plates keep their size; they have no text. When held, the Large Content Viewer on iPad shows the tool's name.",
+  "motion": "Grows out of the tip in duration-medium (200 ms) on spring-snappy, the plates coming out in order (duration-stagger). Taking a tool moves the accent ring to it and the ring closes into the tip. Reduced motion: the ring fades in and out. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Quick palette. Blue fountain pen, selected, button, 1 of 10 …” “Undo, dimmed, button.” Escape or a two-finger scrub closes it."},
+    {"platform": "android", "says": "“Quick palette. Blue fountain pen, selected, 1 of 10 …” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Quick palette. Blue fountain pen, selected …” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "InkQuickPalette, opened by UIPencilInteraction's squeeze (iPadOS 17.5 and later). PencilKit shows PKToolPicker's own palette at the tip, which can't hold our pens, the color picker or the tokens.", "colors": "Plates quick-palette-item with a 1 pt quick-palette-edge and a shadow; icons quick-palette-icon; the pen in hand quick-palette-current with a 2 pt quick-palette-current-ring and quick-palette-current-icon; disabled quick-palette-disabled.", "behaviour": "Rebuilt: buttons for VoiceOver in ring order, Apple Pencil hover, the squeeze haptic, keyboard focus and Escape. To be checked on an iPad with an Apple Pencil Pro, VoiceOver and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own ring in a Popup at the stylus position, opened by the stylus button (MotionEvent.BUTTON_STYLUS_PRIMARY)", "colors": "The same tokens.", "behaviour": "Ours: buttons with their names in ring order, stylus hover, ripple, Back closes it. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own ring in an overlay at the stylus position, opened by the stylus gesture chosen in Settings › Pen", "colors": "The same tokens.", "behaviour": "Ours: the screen reader's buttons in ring order, stylus hover, back closes it. To be checked on a device (#236)."}
+  ],
+  "icons": ["pen", "pencil", "highlighter", "eraser", "lasso", "undo"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Quick palette (flow 2), Tip: the Quick palette, Settings: Pen and handwriting (Squeeze: choices, flow 8).",
+    "Spec UI-05 (Quick palette, works everywhere) and PEN-06 (the last six presets, eraser, lasso, color picker, undo).",
+    "Apple HIG Apple Pencil and Scribble (squeeze); Material 3 Stylus; HarmonyOS Design Stylus interaction."
+  ]
+}

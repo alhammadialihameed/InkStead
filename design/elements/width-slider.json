@@ -1,0 +1,90 @@
+{
+  "id": "width-slider",
+  "name": "Width slider",
+  "group": 5,
+  "order": 3,
+  "purpose": "Any width from 0.1 to 20 mm for the pen in hand: a ruler-like track with a live preview stroke, behind a long press on the Width picker and in the pen box. The first half of the track covers 0.1 to 2 mm, where most writing happens. For any other number use the Slider.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Label": "“Width”, the slider's name.",
+    "Value": "The width in millimeters, live while dragging.",
+    "Track": "The sunken ruler the thumb moves along. Decoration: the ticks and the thumb carry it.",
+    "Major ticks": "The longer ticks at 0.5, 1, 2, 5, 10 and 20 mm: they make the scale readable.",
+    "Minor ticks": "The short ticks between them. Decoration.",
+    "Thumb": "The accent bar at the current width: the value mark.",
+    "Thumb halo": "The raised ring around the thumb that lifts it off the ticks. Decoration.",
+    "Preview": "A small piece of page with a stroke at the chosen width, in the pen's own color. Decoration: the value says the width.",
+    "Disabled": "A pen with a fixed width (the laser pointer) shows the slider disabled.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the track when focused by keyboard; the arrow keys step one tick."
+  },
+  "tokens": {
+    "width-slider-label": "on-surface",
+    "width-slider-value": "on-surface-muted",
+    "width-slider-track": "surface-sunken",
+    "width-slider-tick": "outline-strong",
+    "width-slider-tick-minor": "outline",
+    "width-slider-thumb": "accent",
+    "width-slider-halo": "surface-raised",
+    "width-slider-preview": "page",
+    "width-slider-preview-edge": "outline",
+    "width-slider-stroke": "ink-blue",
+    "width-slider-disabled": "on-surface-disabled",
+    "width-slider-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, 0.7 mm", "kind": "rest"},
+    {"key": "hover", "label": "Hover on the thumb", "kind": "hover"},
+    {"key": "pressed", "label": "Dragging to 4 mm", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled (fixed width)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Label", "token": "width-slider-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Value", "token": "width-slider-value", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Track", "token": "width-slider-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Major ticks", "token": "width-slider-tick", "against": "width-slider-track", "kind": "part"},
+    {"state": "rest", "part": "Minor ticks", "token": "width-slider-tick-minor", "against": "width-slider-track", "kind": "decoration"},
+    {"state": "rest", "part": "Thumb", "token": "width-slider-thumb", "against": "width-slider-track", "kind": "part"},
+    {"state": "rest", "part": "Thumb", "token": "width-slider-thumb", "against": "width-slider-halo", "kind": "part"},
+    {"state": "rest", "part": "Thumb halo", "token": "width-slider-halo", "against": "width-slider-track", "kind": "decoration"},
+    {"state": "rest", "part": "Preview", "token": "width-slider-preview", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Preview", "token": "width-slider-preview-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Preview", "token": "width-slider-stroke", "against": "width-slider-preview", "kind": "decoration"},
+    {"state": "hover", "part": "Thumb", "token": "width-slider-thumb", "against": "width-slider-track", "kind": "part"},
+    {"state": "hover", "part": "Label", "token": "width-slider-label", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Thumb", "token": "width-slider-thumb", "against": "width-slider-track", "kind": "part"},
+    {"state": "pressed", "part": "Major ticks", "token": "width-slider-tick", "against": "width-slider-track", "kind": "part"},
+    {"state": "pressed", "part": "Value", "token": "width-slider-value", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "width-slider-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Thumb", "token": "width-slider-thumb", "against": "width-slider-track", "kind": "part"},
+    {"state": "disabled", "part": "Disabled", "token": "width-slider-disabled", "against": "width-slider-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Disabled", "token": "width-slider-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "In the pen box", "use": "Under the pen's type, with the preview stroke above it; changes go to the pen in hand at once."},
+    {"name": "From the Width picker", "use": "A long press on the picker opens the slider in a small popover; the chosen width replaces the nearest of the three."}
+  ],
+  "rtl": "The track runs right to left: thin at the right, thick at the left. The label sits at the right and the value at the left, with Arabic digits (“٠٫٧ مم”). The preview stroke is drawn from the right.",
+  "large_text": "Label and value grow and the value moves under the label when the row is too narrow. The track, ticks and thumb keep their size; the preview grows to fit a 20 mm stroke.",
+  "motion": "Dragging snaps to the ticks with a light haptic on each; the preview stroke redraws live. On release the thumb settles on spring-snappy. Reduced motion: no settle, the value jumps. E-ink: the preview redraws on release only.",
+  "reader": [
+    {"platform": "apple", "says": "“Width, 0.7 millimeters, adjustable. Swipe up or down to adjust.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Width, 0.7 millimeters, slider. Swipe up or down to adjust.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Width, 0.7 millimeters, slider.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "UISlider in a UIViewRepresentable, the value mapped to the two-part scale (SwiftUI Slider has no style and colors only the filled track)", "colors": "Track images made from the tokens: width-slider-track with the ticks in width-slider-tick and width-slider-tick-minor, the same image on both sides; thumb image a 4 by 36 pt width-slider-thumb bar in a width-slider-halo ring; disabled images in width-slider-disabled.", "behaviour": "Kept: drag, tap, VoiceOver's adjustable action (one tick per swipe), keyboard arrows, pointer. A custom thumb image gives up the iOS 26 glass thumb while dragging. The tick haptic is ours (UISelectionFeedbackGenerator)."},
+    {"platform": "android", "step": "own-style", "control": "Material 3 Slider with our track and thumb in its track and thumb slots", "colors": "Track drawn in width-slider-track with the tick marks; the bar thumb in width-slider-thumb with a width-slider-halo gap; disabled in width-slider-disabled (no alpha).", "behaviour": "Kept from Slider: drag, the bar thumb that narrows while dragged, TalkBack range info and adjust, keyboard arrows, 48 dp target. To be checked on a device with TalkBack (#236)."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Slider with showSteps and a shape block", "colors": "trackColor width-slider-track, selectedColor width-slider-track (the ruler shows no fill), stepColor width-slider-tick, blockColor width-slider-thumb, blockBorderColor width-slider-halo. The disabled look is not documented: if the device check shows it under 3:1, move to step 3 (contentModifier).", "behaviour": "Native: drag, press effect, the screen reader's slider role and adjust, haptic at the steps."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Pen box and pen settings (flow 2), Pen box (iPhone): a preview stroke that redraws as the width changes, Check your pen (flow 8).",
+    "Finished element pages (the catalog): Width slider.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Sliders; Material 3 Sliders (Expressive); HarmonyOS Design Slider."
+  ]
+}

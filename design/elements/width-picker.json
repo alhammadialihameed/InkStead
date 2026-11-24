@@ -1,0 +1,100 @@
+{
+  "id": "width-picker",
+  "name": "Width picker",
+  "group": 5,
+  "order": 2,
+  "purpose": "Three quick widths for the pen in hand, each drawn as a dot at its real relative size; the chosen one is marked. The current width is written beside it and spoken in millimeters. A long press, or Width in the pen box, opens the Width slider for any width. The eraser's size uses the same three choices.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Track": "The sunken capsule behind the three widths (iPad, iPhone and HarmonyOS). Decoration.",
+    "Width dot": "Each width as a filled dot at its relative size: the thing you choose.",
+    "Thumb": "The raised capsule behind the chosen width on iPad and iPhone. Decoration: its edge is the mark.",
+    "Selected edge": "The 1.5 pt accent edge of the thumb on iPad and iPhone, and of the chosen segment on Android: the selection mark.",
+    "Segment edge": "The outline of each segment on Android (outlined segmented buttons).",
+    "Selected fill": "The filled chosen segment on Android. Decoration: its accent edge is the mark.",
+    "Pill": "The accent capsule behind the chosen width on HarmonyOS (SegmentButton): the selection mark.",
+    "Value": "The current width in millimeters, after the picker.",
+    "Disabled": "With the lasso in hand the widths do nothing; dots, edge and value turn disabled.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the picker when focused by keyboard; the arrow keys move between widths."
+  },
+  "tokens": {
+    "width-picker-track": "surface-sunken",
+    "width-picker-thumb": "surface-raised",
+    "width-picker-dot": "on-surface",
+    "width-picker-selected-edge": "accent",
+    "width-picker-edge": "outline-strong",
+    "width-picker-selected-fill": "accent-container",
+    "width-picker-dot-on-fill": "on-accent-container",
+    "width-picker-pill": "accent",
+    "width-picker-dot-on-pill": "on-accent",
+    "width-picker-value": "on-surface-muted",
+    "width-picker-disabled": "on-surface-disabled",
+    "width-picker-dot-on-pill-disabled": "surface-raised",
+    "width-picker-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, 0.5 mm chosen", "kind": "rest"},
+    {"key": "selected", "label": "1.0 mm chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on 1.0 mm", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on 1.0 mm", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled (lasso in hand)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Track", "token": "width-picker-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Width dot", "token": "width-picker-dot", "against": "width-picker-track", "kind": "part"},
+    {"state": "rest", "part": "Thumb", "token": "width-picker-thumb", "against": "width-picker-track", "kind": "decoration"},
+    {"state": "rest", "part": "Selected edge", "token": "width-picker-selected-edge", "against": "width-picker-track", "kind": "part"},
+    {"state": "rest", "part": "Width dot", "token": "width-picker-dot", "against": "width-picker-thumb", "kind": "part"},
+    {"state": "rest", "part": "Segment edge", "token": "width-picker-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Width dot", "token": "width-picker-dot", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Selected fill", "token": "width-picker-selected-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Selected edge", "token": "width-picker-selected-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Width dot", "token": "width-picker-dot-on-fill", "against": "width-picker-selected-fill", "kind": "part"},
+    {"state": "rest", "part": "Pill", "token": "width-picker-pill", "against": "width-picker-track", "kind": "part"},
+    {"state": "rest", "part": "Width dot", "token": "width-picker-dot-on-pill", "against": "width-picker-pill", "kind": "part"},
+    {"state": "rest", "part": "Value", "token": "width-picker-value", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Selected edge", "token": "width-picker-selected-edge", "against": "width-picker-track", "kind": "part"},
+    {"state": "selected", "part": "Width dot", "token": "width-picker-dot", "against": "width-picker-thumb", "kind": "part"},
+    {"state": "selected", "part": "Pill", "token": "width-picker-pill", "against": "width-picker-track", "kind": "part"},
+    {"state": "selected", "part": "Value", "token": "width-picker-value", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Width dot", "token": "width-picker-dot", "against": "width-picker-track", "kind": "part"},
+    {"state": "hover", "part": "Selected edge", "token": "width-picker-selected-edge", "against": "width-picker-track", "kind": "part"},
+    {"state": "pressed", "part": "Width dot", "token": "width-picker-dot", "against": "width-picker-track", "kind": "part"},
+    {"state": "pressed", "part": "Selected edge", "token": "width-picker-selected-edge", "against": "width-picker-track", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "width-picker-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Selected edge", "token": "width-picker-selected-edge", "against": "width-picker-track", "kind": "part"},
+    {"state": "disabled", "part": "Disabled", "token": "width-picker-disabled", "against": "width-picker-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Disabled", "token": "width-picker-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Pill", "token": "width-picker-disabled", "against": "width-picker-track", "kind": "disabled"},
+    {"state": "disabled", "part": "Width dot", "token": "width-picker-dot-on-pill-disabled", "against": "width-picker-disabled", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Three widths", "use": "In the pen panel above the tray, the docked bar and the side rail's options bar: the pen's three saved widths, thin to thick."},
+    {"name": "Width on the iPhone floating bar", "use": "One dot at the current width; a tap opens the three widths just above the bar, a long press the Width slider."},
+    {"name": "Eraser size", "use": "Small, medium and large in the eraser's options, drawn the same way."}
+  ],
+  "rtl": "The widths run right to left, thinnest at the right; the value comes after them, at the left, with Arabic digits (“٠٫٥ مم”). The dots don't flip.",
+  "large_text": "The dots keep their real sizes. The value grows with the text and wraps under the picker when the row is too narrow.",
+  "motion": "The thumb slides to the chosen width on spring-snappy; on Android the fill and edge cross over in duration-short (120 ms). The value changes at once. Haptic: the selection tick. Reduced motion: the thumb jumps and the picker crossfades in duration-short. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Width, 0.5 millimeters, selected, 2 of 3. Touch and hold for more widths.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“0.5 millimeters, selected, radio button, 2 of 3, Width.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Width, 0.5 millimeters, selected.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "UISegmentedControl with the dots as segment images, in a UIViewRepresentable (SwiftUI's segmented Picker can't draw the selected segment's edge)", "colors": "Background images per state made from the tokens: track width-picker-track, chosen segment width-picker-thumb with a 1.5 pt width-picker-selected-edge; dot images in width-picker-dot; disabled images in width-picker-disabled.", "behaviour": "Kept: segment selection, VoiceOver's segment order, pointer, keyboard arrows. The long press for the Width slider is our gesture on top, also offered as a VoiceOver action."},
+    {"platform": "android", "step": "native", "control": "Material 3 SingleChoiceSegmentedButtonRow with three SegmentedButtons, the dot as each icon", "colors": "SegmentedButtonDefaults.colors: activeContainer width-picker-selected-fill, activeContent width-picker-dot-on-fill, activeBorder width-picker-selected-edge, inactiveContainer the surface, inactiveContent width-picker-dot, inactiveBorder width-picker-edge, disabled borders and content width-picker-disabled (no alpha). The check icon is left out: the dot is the icon.", "behaviour": "Native: ripple, Role.RadioButton, 48 dp target, the long press added with combinedClickable."},
+    {"platform": "harmony", "step": "native", "control": "SegmentButton (capsule type) with image items", "colors": "backgroundColor width-picker-track, selectedBackgroundColor width-picker-pill, the dot images in width-picker-dot and width-picker-dot-on-pill. The disabled look is not documented: if the device check shows it under 3:1, move to step 3 (contentModifier).", "behaviour": "Native: the selected capsule slides, press effect, screen reader order, haptic."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Pen box and pen settings (flow 2, Width), Eraser options (size), Notebook editor (iPhone, the width in the floating bar).",
+    "Finished element pages (the catalog): Width picker.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Segmented controls; Material 3 Segmented buttons; HarmonyOS Design Segmented buttons."
+  ]
+}
