@@ -26,6 +26,7 @@ import {
   PT_PER_MM,
   widthOptions,
   widthOptionsMm,
+  widthRangeMm,
   widthStep
 } from './PenState';
 import { watercolorWetnessSteps } from '../canvas/CanvasBridge';
@@ -539,6 +540,8 @@ export struct PenBox {
         mm: this.penWidth / PT_PER_MM,
         ink: rgbPart(this.color),
         showPreview: false,
+        minMm: widthRangeMm(this.tool)[0],
+        maxMm: widthRangeMm(this.tool)[1],
         controlId: 'penWidthSlider',
         onValueEnd: (mm: number) => this.onWidth(mmToPt(mm))
       })

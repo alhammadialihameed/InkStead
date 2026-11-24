@@ -2235,6 +2235,10 @@ export default function inkDesignTest() {
         expect(InkWidthScale.mm(InkWidthScale.position(mm))).assertEqual(mm);
       });
       expect(InkWidthScale.mm(InkWidthScale.position(7.5))).assertEqual(7.5);
+      // A pen's own range: the highlighter's 1 to 30 mm.
+      expect(InkWidthScale.mm(0, 1, 30)).assertEqual(1);
+      expect(InkWidthScale.mm(100, 1, 30)).assertEqual(30);
+      expect(InkWidthScale.mm(InkWidthScale.position(5, 1, 30), 1, 30)).assertEqual(5);
       expect(InkWidthPickerLook.dotSize(0)).assertEqual(4);
       expect(InkWidthPickerLook.dotSize(1)).assertEqual(16);
       expect(InkWidthPickerLook.dotSize(2)).assertEqual(16);

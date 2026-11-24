@@ -54,6 +54,14 @@ export function widthOptionsMm(tool: string): number[] {
   }
 }
 
+/** The Width slider's range for a pen in mm: pens 0.1 to 20, the highlighter 1 to 30, tape 3 to 30. */
+export function widthRangeMm(tool: string): number[] {
+  if (tool === 'highlighter') {
+    return [1, 30];
+  }
+  return tool === 'tape' ? [3, 30] : [0.1, 20];
+}
+
 /** The three widths in pt. */
 export function widthOptions(tool: string): number[] {
   return widthOptionsMm(tool).map((mm: number) => mmToPt(mm));
