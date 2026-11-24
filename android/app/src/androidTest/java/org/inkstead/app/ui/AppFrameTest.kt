@@ -323,6 +323,25 @@ class AppFrameTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("library").fetchSemanticsNodes().isEmpty() }
     }
 
+    /**
+     * The open notebook covers the library, and the library is gone from the tree: TalkBack can't
+     * reach a hidden screen, and nothing of the library is laid out under the editor (on the iPad
+     * the library stayed in the accessibility tree under the editor's cover).
+     */
+    @Test
+    fun anOpenNotebookLeavesNoLibraryForTheScreenReader() {
+        if (phoneWidth) phone() else tablet()
+        waitForTag(if (phoneWidth) "newButton" else "library")
+        create("Notebook")
+        waitForTag("notebookEditor")
+        for (tag in listOf("library", "sidebar", "newButton", "railLibrary", "importButton", "sortButton")) {
+            assertTrue(
+                "$tag is still in the tree under the editor",
+                compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
+            )
+        }
+    }
+
     @Test
     fun newNotebookOpensTheInkEditor() {
         tablet()

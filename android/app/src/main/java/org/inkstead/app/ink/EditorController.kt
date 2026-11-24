@@ -205,6 +205,11 @@ class EditorController(
     val canvas: CanvasSupport? = null,
     /** Where "Recognize this page" runs the recognizer; a thread of its own in the app. */
     private val background: Executor = Executor { Thread(it, "inkstead-recognize").start() },
+    /**
+     * The page to open on, such as a restored tab or a search hit; the first page when null or
+     * gone. Opening there directly reads one page, not the first page and then this one (#183).
+     */
+    startPageId: String? = null,
 ) {
     val scene = PageScene()
 
@@ -298,7 +303,7 @@ class EditorController(
             flowDirection = PageFlows.direction(notebook),
             deletedPages = runCatching { notebook.deletedPages() }.getOrDefault(emptyList()),
         )
-        loadPage(0)
+        loadPage(startPageId?.let { id -> state.pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0)
     }
 
     fun addStateListener(l: (EditorState) -> Unit) { stateListeners += l }
