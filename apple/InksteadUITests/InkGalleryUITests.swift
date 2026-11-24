@@ -310,6 +310,9 @@ final class InkGalleryUITests: XCTestCase {
         cream.tap()
         XCTAssertTrue(cream.isSelected)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.05)).tap()
+        // A tap during the popover's closing is eaten: wait until it has gone.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cream)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 3), .completed, "the popover did not close")
         let sheet = app.buttons["gallery.sheet.open"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 3))
         sheet.tap()
