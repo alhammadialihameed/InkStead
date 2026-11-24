@@ -18,6 +18,7 @@ import { arkColor, DARK_LINE, ENDLESS, isDarkPaper, normalizedPaperColor, PAPER_
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 import { PageMenuSheet, PageMenuPopup } from './PageMenu';
 import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
+import { pageItemKey } from './PageItemKey';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -456,7 +457,7 @@ export struct PageStrip {
             `${i + 1}`)
           .id(`stripPage-${i}`)
         }
-      }, (p: PageSummary) => `${p.id}-${p.index}-${p.modifiedMs}`)
+      }, (p: PageSummary) => pageItemKey(p))
       ListItem() {
         Column() {
           InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })

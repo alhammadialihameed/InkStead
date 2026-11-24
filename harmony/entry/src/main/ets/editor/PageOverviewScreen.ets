@@ -14,6 +14,7 @@ import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 import { PageMenuSheet, PageMenuPopup } from './PageMenu';
 import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { pageItemKey } from './PageItemKey';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -79,7 +80,7 @@ export struct PageOverviewScreen {
             GridItem() {
               this.tile(p, i)
             }
-          }, (p: PageSummary) => `${p.id}-${p.bookmarked}-${p.modifiedMs}`)
+          }, (p: PageSummary) => pageItemKey(p))
         }
         .columnsTemplate(this.template())
         .columnsGap(Spacing.s4)
