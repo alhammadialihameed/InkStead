@@ -757,7 +757,10 @@ mod tests {
             )
         };
         let moved = add(&mut ed);
-        ed.transform(&[moved.clone()], &[1.0, 0.0, 0.0, 1.0, 40.0, 30.0]);
+        ed.transform(
+            std::slice::from_ref(&moved),
+            &[1.0, 0.0, 0.0, 1.0, 40.0, 30.0],
+        );
         assert!(handles_of(&ed, &moved).0 > 0);
         for m in [
             [-1.0, 0.0, 0.0, 1.0, 600.0, 0.0],
@@ -765,7 +768,7 @@ mod tests {
             [0.0, 1.0, -1.0, 0.0, 400.0, 0.0],
         ] {
             let id = add(&mut ed);
-            ed.transform(&[id.clone()], &m);
+            ed.transform(std::slice::from_ref(&id), &m);
             assert_eq!(handles_of(&ed, &id), (0, false), "{m:?}");
         }
     }
