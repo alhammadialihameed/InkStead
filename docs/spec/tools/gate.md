@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `8b860e20`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `3ea35561`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -50,7 +50,7 @@ rows and on the phone's own UI tests.
 | [Text box](text.md) | 8 | 3 | 7 | 7 | 3 | 6 |  |
 | [Table](table.md) | 9 | 6 | 4 | 3 | 4 | 3 |  |
 | [Formula](formula.md) | 7 | 5 | 5 | 6 | 5 | 4 | 1 |
-| [Live math](live-math.md) | 9 | 8 | 3 | 4 | 2 | 5 | 2 |
+| [Live math](live-math.md) | 9 | 8 | 2 | 4 | 2 | 5 | 3 |
 | [Held finger](held-finger.md) | 8 | 6 | 5 | 5 | 6 | 3 |  |
 | [Note menu](note-menu.md) | 7 | 1 | 5 | 7 | 1 | 6 | 1 |
 | [Sticky notes](sticky-notes.md) | 8 | 8 | 4 | 4 | 4 | 0 |  |
@@ -217,10 +217,10 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 lasso › Math | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T1 lasso › Math | — | ❌ failed 24 Nov · app | ✅ 24 Nov · app | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T2 reading | ✅ 2 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T3 clean preview | — | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
-| T4 edit and act | ✅ 2 24 Nov | ❌ failed 24 Nov · app/stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T4 edit and act | ✅ 2 24 Nov | ✅ 24 Nov · app/stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 unreadable | ✅ 2 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T6 back to ink | ✅ 1 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T7 Arabic | ✅ 2 24 Nov | ◽ core, 🖥 sim | ◽ core, 🖥 sim | — | ◽ core, 🖥 sim | ◽ core, 🖥 sim | — |
@@ -233,7 +233,7 @@ rows and on the phone's own UI tests.
 | T2 answer appears | ✅ 3 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T3 variables | ✅ 4 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T4 recompute | ✅ 3 24 Nov | ❌ failed 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
-| T5 trace card | — | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T5 trace card | — | ❌ failed 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T6 errors | ✅ 6 24 Nov | ❌ failed 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T7 over other ink | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T8 not every `=` | ✅ 2 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -329,7 +329,7 @@ the specs name.
 **iPad simulator (iPad Air 11-inch)**, `xcodebuild test -scheme Inkstead` with the core linked:
 
 - `InksteadTests`: `MoreShapesTests` (2), `PencilGrainTests` (1)
-- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1), `LiveMathUITests` (2), `NoteMenuUITests` (1), `PerfUITests` (2), `RulerUITests` (2)
+- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1), `LiveMathUITests` (3), `NoteMenuUITests` (1), `PerfUITests` (2), `RulerUITests` (2)
 
 **iPhone simulator**, `xcodebuild test -scheme Inkstead` with the core linked:
 
@@ -384,8 +384,10 @@ tools/gate/run-android.sh tablet  # or phone
 Each runs one test class at a time from `tools/gate/runs.json` (the lists above), keeps each finished class, so a
 run that stops halfway goes on where it stopped (`--fresh` starts over), retries a failed test once and lists those
 that pass then in `flaky-found.txt` (confirmed ones go in `tools/gate/flaky.txt`, marked ⚠️ here), prints the time
-per class and list, and ends with `tools/gate/regen.sh`. That remakes this file from the new runs and keeps the
-Core, Android JVM and HarmonyOS columns as they were. Commit `docs/spec/tools/gate.md` and `tools/gate/runs.json`.
+per class and list, writes the run's results to `docs/spec/tools/evidence/` (`tools/gate/record.py`) and ends with
+`tools/gate/regen.sh`. That remakes this file from all the committed runs and any newer local ones, and keeps the
+Core, Android JVM and HarmonyOS columns as they were. Commit `docs/spec/tools/evidence/`, `docs/spec/tools/gate.md`
+and `tools/gate/runs.json`.
 
 **After test or spec changes**, the whole file (from the repo root; the JSON files are scratch):
 
@@ -396,7 +398,10 @@ python3 tools/gate/inventory.py . evidence.json prs.json <cargo-test-log> androi
 python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" --previous <the committed gate.md> --runs tools/gate/runs.json --flaky tools/gate/flaky.txt --devices docs/perf/device-checks.md
 ```
 
-`evidence.py` reads the xcresult bundles and Android test results kept under `~/Documents/Inkstead/*` on this Mac
-(30 days) and adds them to its JSON, never dropping one; `inventory.py` reads each spec's Tests table, finds every
+`evidence.py` reads the committed runs in `docs/spec/tools/evidence/` (one file per run and device: commit, then
+each test's result and time), then the xcresult bundles and Android test results of the last 30 days in the
+worktrees under `~/Documents/Inkstead/*` and in `GATE_ROOTS`, the newest result per test winning; a retry never
+counts. A run made elsewhere is added with `tools/gate/record.py <its gate-runs/device folder>`. `inventory.py`
+reads each spec's Tests table, finds every
 named test in the code, and joins the runs; `render.py` writes this file. The `KIND` table in `render.py` says which
 rows wait for a device or a later phase.

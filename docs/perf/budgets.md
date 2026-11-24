@@ -409,6 +409,29 @@ are needed before a frame-time number goes here. `NotebookPictures.inSvg` also u
 only for their few groups and pictures, so its cost stays small. HarmonyOS shows thumbnails through an image URI and
 has no such parser.
 
+## The first page after an open, the same commit with and without changes (#183), 24 November 2026
+
+After #465 the first page seemed slower (247 to 510 ms against 101 to 194 ms), but those builds came from different
+main commits and were measured right after installing. Four release builds with perf hooks were measured one after
+the other on the tablet emulator (`-gpu host`): main `8cc7f5e8`; the same with `SvgPreview` reading through
+`Regex.findAll` again; the same with `StartupGate.DELAY_MS` at 60 s instead of 3 s (no start-up work during the
+opens); and main `84e290d7` from before both. Each run is one open of the performance notebook from its tile per
+cold start, 4 s or 20 s after launch.
+
+| Build | First page, 4 s after launch | First page, 20 s after launch | 1-minute load |
+|---|---|---|---|
+| main `8cc7f5e8` | 134 to 292 ms | 159 to 273 ms | 4 to 10 |
+| the same, `SvgPreview` through `findAll` | 133 to 237 ms | 149 to 252 ms | 5 to 9 |
+| the same, start-up work after 60 s | 126 to 178 ms | 146 to 194 ms | 3 to 5 |
+| main `84e290d7` | 138 to 213 ms | 170 to 206 ms | 3 to 4 |
+
+What this says:
+1. **Main did not get slower, and the start-up work (#440) is not in the way.** Interleaved at the same load, main
+   took 134 to 199 ms and the build with the start-up work after 60 s took 136 to 194 ms. The earlier difference came
+   from the load and from measuring right after installing.
+2. **The emulator spreads about 100 ms either way around the 200 ms budget**, with rare outliers (one round of 0.7 to
+   1.2 s at a load of 5 that could not be explained). A device is needed for a closer number.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.

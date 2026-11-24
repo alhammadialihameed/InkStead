@@ -1,9 +1,9 @@
 #!/bin/bash
 # Remakes docs/spec/tools/gate.md after a device run (tools/gate/run-ios.sh, run-android.sh). The device
 # run measures only the iPad, iPhone and Android emulator columns; Core, Android JVM and HarmonyOS are kept
-# as the committed gate.md has them. Evidence collects in build/gate-runs/evidence.json and is never
-# dropped, so results survive a cleanup of old bundles. Runs count from the worktrees in ~/Documents/Inkstead,
-# from this worktree wherever it is, and from the places in GATE_ROOTS (':' between them; see evidence.py).
+# as the committed gate.md has them. The runs are the committed ones in docs/spec/tools/evidence/ (record.py,
+# which the runners call), so a regen on any Mac keeps everyone's; newer local runs count too: from the
+# worktrees in ~/Documents/Inkstead, from this worktree wherever it is, and from GATE_ROOTS (see evidence.py).
 # Usage: tools/gate/regen.sh
 set -euo pipefail
 REPO=$(git rev-parse --show-toplevel)

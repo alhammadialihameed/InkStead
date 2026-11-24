@@ -104,7 +104,16 @@ if [ $BUILD = 1 ] || [ ! -f "$APK" ] || [ ! -f "$TEST_APK" ]; then
     > "$OUT/build.log" 2>&1 || { echo "build failed: $OUT/build.log" >&2; tail -20 "$OUT/build.log" >&2; exit 4; }
   echo "  built in $(( $(date +%s) - B0 )) s"
 fi
-apk_has_core "$APK" || echo "warning: the APK has no libinkstead_ffi.so; the app runs on the stub core" >&2
+CORE=true
+apk_has_core "$APK" || { CORE=false; echo "warning: the APK has no libinkstead_ffi.so; the app runs on the stub core" >&2; }
+# The commit this run is made with ("+" when the worktree has changes), for record.py.
+run_commit() {
+  local c; c=$(git -C "$REPO" rev-parse --short=8 HEAD)
+  git -C "$REPO" diff --quiet HEAD -- 2>/dev/null || c="$c+"
+  echo "$c"
+}
+# Written when the run starts; a run that goes on where it stopped keeps it.
+[ -f "$OUT/run.json" ] || printf '{"commit": "%s", "core": %s}\n' "$(run_commit)" "$CORE" > "$OUT/run.json"
 adb -s "$SERIAL" install -r -t "$APK" > "$OUT/install.log" 2>&1 \
   && adb -s "$SERIAL" install -r -t "$TEST_APK" >> "$OUT/install.log" 2>&1 \
   || { echo "install failed: $OUT/install.log" >&2; exit 4; }
@@ -153,4 +162,7 @@ echo "$DEVICE: $DONE of $COUNT classes, $FAILED with a failure"
 echo "  the tests: $((SECS / 60)) min $((SECS % 60)) s; total, with the build: $(( ($(date +%s) - T0) / 60 )) min"
 [ -f "$OUT/flaky-found.txt" ] && { echo "flaky (passed on a retry), see $OUT/flaky-found.txt:"; sed 's/^/  /' "$OUT/flaky-found.txt"; }
 
+# The run's evidence goes in the repo (docs/spec/tools/evidence/), so it counts wherever the gate is remade.
+python3 "$REPO/tools/gate/record.py" "$OUT"
+echo "commit docs/spec/tools/evidence/ with the run"
 [ $REGEN = 1 ] && "$REPO/tools/gate/regen.sh"

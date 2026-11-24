@@ -8,17 +8,27 @@ worktree had the real core linked.
 
 Places to look, each a folder of worktrees or one worktree: ~/Documents/Inkstead (GATE_ROOT replaces it;
 the tests use that), every folder in GATE_ROOTS (separated by ':') and every --root. A worktree outside
-the first place is named by its path (~ for the home folder), so two worktrees called wt-main never mix."""
-import argparse, glob, json, os, re, subprocess, sys, datetime, xml.etree.ElementTree as ET
+the first place is named by its path (~ for the home folder), so two worktrees called wt-main never mix.
+
+The committed runs come first: docs/spec/tools/evidence/ (record.py writes them; --committed reads another
+folder). A local run newer than a committed one wins, test by test. A retry under build/gate-runs/retries/ is
+not read: a pass on a retry is flaky, not green."""
+import argparse, glob, json, os, sys, datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import results  # noqa: E402
 
 ROOT = os.environ.get('GATE_ROOT') or os.path.expanduser('~/Documents/Inkstead')
 args = argparse.ArgumentParser(description=__doc__.split('\n')[0])
 args.add_argument('out', nargs='?', default='evidence.json')
 args.add_argument('--root', action='append', default=[], help='a folder of worktrees, or one worktree')
+args.add_argument('--committed', default=os.environ.get('GATE_COMMITTED') or os.path.join(
+                      os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'spec', 'tools', 'evidence'),
+                  help='the committed runs (record.py)')
 args = args.parse_args()
 OUT = args.out
 # Where run-ios.sh and run-android.sh write, inside a worktree; and Gradle's own connected results.
-APPLE_BUNDLES = ('apple/**/*.xcresult', 'build/gate-runs/**/*.xcresult')
+APPLE_BUNDLES = ('apple/**/*.xcresult',)
 ANDROID_XMLS = ('android/app/build/outputs/androidTest-results/**/TEST-*.xml',
                 'android/build/gate-runs/**/TEST-*.xml')
 
@@ -73,22 +83,6 @@ def apple_core(path):
     return bool(glob.glob(os.path.join(path, 'apple/Frameworks/*.xcframework')))
 
 
-def device_kind(name):
-    return 'iPad' if 'iPad' in name else ('iPhone' if 'iPhone' in name else name)
-
-
-def walk(node, cls=None, out=None):
-    out = [] if out is None else out
-    t = node.get('nodeType')
-    if t == 'Test Suite':
-        cls = node.get('name')
-    if t == 'Test Case':
-        out.append((cls, re.sub(r'\(\)$', '', node.get('name', '')), node.get('result')))
-    for c in node.get('children', []) or []:
-        walk(c, cls, out)
-    return out
-
-
 def found(patterns):
     """(file, worktree path, worktree name) for each file the patterns match, made in the last DAYS."""
     out = {}
@@ -96,58 +90,47 @@ def found(patterns):
         for pattern in patterns:
             for p in glob.glob(os.path.join(path, pattern), recursive=True):
                 # A bundle's own folders can match too; keep the outermost.
-                if '.xcresult/' in p or now - os.path.getmtime(p) >= DAYS * 86400:
+                if '.xcresult/' in p or '/retries/' in p or now - os.path.getmtime(p) >= DAYS * 86400:
                     continue
                 out.setdefault(os.path.realpath(p), (p, path, name))
     return sorted(out.values())
 
 
+committed = sorted(glob.glob(os.path.join(args.committed, '*.json')))
+print(f'{len(committed)} committed run{"" if len(committed) == 1 else "s"}', file=sys.stderr)
+for p in committed:
+    try:
+        run = json.load(open(p))
+    except ValueError as e:
+        print('skip', p, e, file=sys.stderr)
+        continue
+    for cls, method, result, ts in run['tests']:
+        note(run['platform'], run['device'], cls, method, result, ts, f"commit {run['commit']}", run.get('core'))
+
 bundles = found(APPLE_BUNDLES)
-print(f'{len(bundles)} xcresult bundles', file=sys.stderr)
+print(f'{len(bundles)} xcresult bundle{"" if len(bundles) == 1 else "s"}', file=sys.stderr)
 for p, path, wt in bundles:
     try:
-        s = json.loads(subprocess.run(['xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', p],
-                                      capture_output=True, text=True, timeout=60).stdout)
-        t = json.loads(subprocess.run(['xcrun', 'xcresulttool', 'get', 'test-results', 'tests', '--path', p],
-                                      capture_output=True, text=True, timeout=120).stdout)
+        ts, devices, found_tests = results.apple_bundle(p)
     except Exception as e:  # a bundle still being written, or an old format
         print('skip', p, e, file=sys.stderr)
         continue
-    ts = s.get('finishTime') or os.path.getmtime(p)
-    devs = [d['device']['deviceName'] for d in s.get('devicesAndConfigurations', [])] or ['?']
     core = apple_core(path)
-    for n in t.get('testNodes', []):
-        for cls, method, result in walk(n):
-            for d in devs:
-                note('apple', device_kind(d), cls, method, result, ts, wt, core)
+    for cls, method, result in found_tests:
+        for d in devices:
+            note('apple', d, cls, method, result, ts, wt, core)
 
 xmls = found(ANDROID_XMLS)
 print(f'{len(xmls)} android connected xmls', file=sys.stderr)
 for p, path, wt in xmls:
-    base = os.path.basename(p)
-    # run-android.sh writes TEST-<Class>-<Device>.xml: the device is the last part (a class may be called
-    # PhoneSomethingTest). Gradle's connected results name the AVD: TEST-Inkstead_Tablet(AVD) - 15-_app-.xml.
-    tail = re.search(r'-(Tablet|Phone)\.xml$', base)
-    avd = re.search(r'Inkstead_(Tablet|Phone)', base)
-    dev = tail.group(1) if tail else (avd.group(1) if avd else base)
+    parsed = results.android_xml(p)
+    if parsed is None:
+        continue
+    dev, ts, found_tests = parsed
     core = bool(glob.glob(os.path.join(path, 'android/app/src/main/jniLibs/*/*.so'))) or \
         bool(glob.glob(os.path.join(path, 'android/app/build/intermediates/merged_native_libs/debug/**/libinkstead_ffi.so'), recursive=True))
-    try:
-        root = ET.parse(p).getroot()
-    except ET.ParseError:
-        continue
-    ts = os.path.getmtime(p)
-    stamp = root.get('timestamp')
-    if stamp:
-        try:
-            ts = datetime.datetime.fromisoformat(stamp).timestamp()
-        except ValueError:
-            pass
-    for tc in root.iter('testcase'):
-        cls = tc.get('classname', '').split('.')[-1]
-        failed = tc.find('failure') is not None or tc.find('error') is not None
-        skipped = tc.find('skipped') is not None
-        note('android', dev, cls, tc.get('name'), 'Skipped' if skipped else ('Failed' if failed else 'Passed'), ts, wt, core)
+    for cls, method, result in found_tests:
+        note('android', dev, cls, method, result, ts, wt, core)
 
 json.dump(sorted(latest.values(), key=lambda r: (r['platform'], r['device'], r['cls'], r['method'])),
           open(OUT, 'w'), indent=1)
