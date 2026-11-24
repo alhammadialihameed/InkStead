@@ -90,9 +90,12 @@ class PageOverviewTest {
         page(0).performClick()
         page(1).performClick()
         compose.onNodeWithTag("overviewTitle", useUnmergedTree = true).assertTextEquals("2 selected")
-        for (tag in listOf("overviewDuplicate", "overviewPaper", "overviewBookmark", "overviewDelete")) {
-            val h = compose.onNodeWithTag(tag).fetchSemanticsNode().size.height
+        for (tag in listOf("overviewDuplicate", "overviewPaper", "overviewBookmark", "overviewMoveTo", "overviewDelete")) {
+            val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+            val h = node.size.height
             assertTrue("$tag is $h px high (< 48 dp)", h >= minHeight)
+            // On the screen, not cut off at its edge (a phone's bar ran off it, with Move to and Delete).
+            assertTrue("$tag is off the screen: ${node.boundsInRoot}", node.boundsInRoot.height >= minHeight && node.boundsInRoot.width > 0f)
         }
         compose.onNodeWithTag("overviewDuplicate").performClick()
         compose.waitForIdle()
