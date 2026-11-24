@@ -30,7 +30,7 @@ import {
 } from './BackupModel';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -217,15 +217,15 @@ export struct BackupSettingsView {
           .layoutWeight(1)
       }
       .width('100%')
-      Button(this.view.isFolder() ? $r('app.string.backup_folder_change') : $r('app.string.backup_folder_choose'))
+      InkButton({
+        label: this.view.isFolder() ? $r('app.string.backup_folder_change') : $r('app.string.backup_folder_choose'),
+        variant: InkButtonVariant.SECONDARY,
+        available: !this.picking && !this.running && !this.connecting,
+        fill: true,
+        controlId: 'backupChooseFolder',
+        onTap: () => this.pickFolder()
+      })
         .width('100%')
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().accentContainer)
-        .enabled(!this.picking && !this.running && !this.connecting)
-        .onClick(() => this.pickFolder())
-        .id('backupChooseFolder')
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -459,12 +459,13 @@ export struct BackupSettingsView {
           .id('backupPasswordError')
       }
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .enabled(!this.checking)
-          .onClick(() => this.closePassword())
-          .id('backupPasswordCancel')
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.QUIET,
+          available: !this.checking,
+          controlId: 'backupPasswordCancel',
+          onTap: () => this.closePassword()
+        })
         Blank()
         Button() {
           if (this.checking) {

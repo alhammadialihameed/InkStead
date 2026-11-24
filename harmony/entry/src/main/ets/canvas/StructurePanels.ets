@@ -21,6 +21,7 @@ import {
 } from './LayerModel';
 import { indent, outdent, OutlineRow, outlineRows, rowIndent, shift } from './OutlineModel';
 import { inkMenu } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -260,11 +261,11 @@ export struct LayersPanel {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.restore'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.act('restore layer', (b: CanvasNotebook) => b.restoreLayer(l.id)))
+      InkButton({
+        label: $r('app.string.restore'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.act('restore layer', (b: CanvasNotebook) => b.restoreLayer(l.id))
+      })
     }
     .width('100%')
     .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })

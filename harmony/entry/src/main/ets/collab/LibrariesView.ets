@@ -25,6 +25,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { SyncField } from '../sync/JoinViews';
 import { ConfirmCode } from '../sync/SyncPanels';
 import { CollabCenter } from './CollabCenter';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Each wait for the other person's answer lasts this long; the page then waits again. */
 const JOIN_WAIT_MS = 2000;
@@ -380,13 +381,14 @@ export struct JoinLinkView {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
         }
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'joinLinkCancel',
+          onTap: () => this.cancel()
+        })
           .width('100%')
-          .onClick(() => this.cancel())
-          .id('joinLinkCancel')
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)

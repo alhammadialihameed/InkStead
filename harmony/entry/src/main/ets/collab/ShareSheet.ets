@@ -28,7 +28,7 @@ import {
 } from './CollabModel';
 import { PeerAvatar } from './PeerAvatars';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 /** The label of a role, as the share sheet and the join page say it. */
 export function roleLabel(role: MemberRole): Resource {
@@ -176,13 +176,12 @@ export struct ShareSheet {
         }
       })
       if (this.name.trim() !== this.savedName.trim() && this.name.trim().length > 0) {
-        Button($r('app.string.collab_save_name'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget - 4)
-          .onClick(() => this.saveName())
-          .id('collabSaveName')
+        InkButton({
+          label: $r('app.string.collab_save_name'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'collabSaveName',
+          onTap: () => this.saveName()
+        })
       }
     }
     .width('100%')
@@ -222,22 +221,24 @@ export struct ShareSheet {
             .fontColor(this.c().onSurface)
           ConfirmCode({ code: r.confirmCode })
           Row({ space: Spacing.s3 }) {
-            Button($r('app.string.collab_decline'))
-              .fontColor(this.c().danger)
-              .backgroundColor(this.c().dangerContainer)
-              .height(Size.hitTarget)
+            InkButton({
+              label: $r('app.string.collab_decline'),
+              variant: InkButtonVariant.DANGER,
+              available: this.answering.length === 0,
+              fill: true,
+              controlId: `decline-${r.id}`,
+              onTap: () => this.answer(r, false)
+            })
               .layoutWeight(1)
-              .enabled(this.answering.length === 0)
-              .onClick(() => this.answer(r, false))
-              .id(`decline-${r.id}`)
-            Button($r('app.string.collab_accept'))
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .height(Size.hitTarget)
+            InkButton({
+              label: $r('app.string.collab_accept'),
+              variant: InkButtonVariant.PRIMARY,
+              available: this.answering.length === 0,
+              fill: true,
+              controlId: `accept-${r.id}`,
+              onTap: () => this.answer(r, true)
+            })
               .layoutWeight(1)
-              .enabled(this.answering.length === 0)
-              .onClick(() => this.answer(r, true))
-              .id(`accept-${r.id}`)
           }
           .width('100%')
         }
@@ -349,17 +350,17 @@ export struct ShareSheet {
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s2 }) {
         ForEach(INVITE_ROLES, (role: MemberRole) => {
-          Button(roleLabel(role))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.inviteRole === role ? this.c().onAccent : this.c().onSurface)
-            .backgroundColor(this.inviteRole === role ? this.c().accent : this.c().surfaceSunken)
-            .height(Size.hitTarget - 4)
-            .layoutWeight(1)
-            .enabled(role !== 'admin' || this.myRole === 'owner')
-            .onClick(() => {
+          InkButton({
+            label: roleLabel(role),
+            variant: InkButtonVariant.PRIMARY,
+            available: role !== 'admin' || this.myRole === 'owner',
+            fill: true,
+            controlId: `inviteRole-${role}`,
+            onTap: () => {
               this.inviteRole = role;
-            })
-            .id(`inviteRole-${role}`)
+            }
+          })
+            .layoutWeight(1)
         }, (role: MemberRole) => role)
       }
       .width('100%')
@@ -429,20 +430,22 @@ export struct ShareSheet {
           .copyOption(CopyOptions.LocalDevice)
           .id('inviteLink')
         Row({ space: Spacing.s3 }) {
-          Button($r('app.string.collab_copy'))
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().accentContainer)
-            .height(Size.hitTarget)
+          InkButton({
+            label: $r('app.string.collab_copy'),
+            variant: InkButtonVariant.SECONDARY,
+            fill: true,
+            controlId: 'inviteCopy',
+            onTap: () => copyText(this.newLink, $r('app.string.collab_copied'))
+          })
             .layoutWeight(1)
-            .onClick(() => copyText(this.newLink, $r('app.string.collab_copied')))
-            .id('inviteCopy')
-          Button($r('app.string.collab_share'))
-            .fontColor(this.c().onAccent)
-            .backgroundColor(this.c().accent)
-            .height(Size.hitTarget)
+          InkButton({
+            label: $r('app.string.collab_share'),
+            variant: InkButtonVariant.PRIMARY,
+            fill: true,
+            controlId: 'inviteShare',
+            onTap: () => this.shareLink(this.newLink)
+          })
             .layoutWeight(1)
-            .onClick(() => this.shareLink(this.newLink))
-            .id('inviteShare')
         }
         .width('100%')
         Text($r('app.string.collab_link_note'))
@@ -486,13 +489,12 @@ export struct ShareSheet {
             .accessibilityText($r('app.string.collab_copy'))
             .onClick(() => copyText(inv.link, $r('app.string.collab_copied')))
           }
-          Button($r('app.string.collab_revoke'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.revoke(inv))
-            .id(`revokeInvite-${inv.id}`)
+          InkButton({
+            label: $r('app.string.collab_revoke'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: `revokeInvite-${inv.id}`,
+            onTap: () => this.revoke(inv)
+          })
         }
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget + 12 })

@@ -206,6 +206,7 @@ object ButtonTokens {
     fun quietLabel(c: InkTokens.Colors): Color = c.accent
     fun dangerFill(c: InkTokens.Colors): Color = c.danger
     fun dangerLabel(c: InkTokens.Colors): Color = c.onDanger
+    fun quietDangerLabel(c: InkTokens.Colors): Color = c.danger
     fun icon(c: InkTokens.Colors): Color = c.onSurface
     fun disabledFill(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabledEdge(c: InkTokens.Colors): Color = c.onSurfaceDisabled

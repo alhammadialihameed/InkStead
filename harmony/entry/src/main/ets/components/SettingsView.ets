@@ -60,7 +60,7 @@ import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSlider, InkSwitch } from 'inkdesign';
 
 function readAppVersion(): string {
   try {
@@ -1603,16 +1603,13 @@ export struct SettingsView {
   /** An outlined button at the end of a row, as "Switch library…" and "Preview lock screen". */
   @Builder
   outlineButton(label: Resource, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.subhead)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline, radius: Size.hitTarget })
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      controlId: id,
+      onTap: action
+    })
       .constraintSize({ minHeight: Size.hitTarget })
-      .padding({ left: Spacing.s4, right: Spacing.s4 })
-      .onClick(action)
-      .id(id)
   }
 
   private pressureTitle(c: PressureCurveChoice): Resource {

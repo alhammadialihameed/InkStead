@@ -3,7 +3,7 @@
   "name": "Button",
   "group": 1,
   "order": 2,
-  "purpose": "A labeled action. Primary for the one main action of a screen or sheet, secondary for the others, quiet for Cancel and actions in bars, danger for actions that delete, icon for a known action without a label. Labels are verbs that say what happens.",
+  "purpose": "A labeled action. Primary for the one main action of a screen or sheet, secondary for the others, quiet for Cancel and actions in bars, danger for actions that delete, quiet danger for a destructive action among quiet ones, icon for a known action without a label. Labels are verbs that say what happens.",
   "surfaces": ["surface", "surface-raised"],
   "main_state": "primary",
   "motion_state": "primary",
@@ -23,6 +23,7 @@
     "button-quiet-label": "accent",
     "button-danger-fill": "danger",
     "button-danger-label": "on-danger",
+    "button-quiet-danger-label": "danger",
     "button-icon": "on-surface",
     "button-disabled-fill": "surface-sunken",
     "button-disabled-edge": "on-surface-disabled",
@@ -42,6 +43,10 @@
     {"key": "quiet-disabled", "label": "Quiet, disabled", "kind": "disabled"},
     {"key": "danger", "label": "Danger, rest", "kind": "rest"},
     {"key": "danger-disabled", "label": "Danger, disabled", "kind": "disabled"},
+    {"key": "quiet-danger", "label": "Quiet danger, rest", "kind": "rest"},
+    {"key": "quiet-danger-pressed", "label": "Quiet danger, pressed", "kind": "pressed"},
+    {"key": "quiet-danger-focused", "label": "Quiet danger, focused", "kind": "focused"},
+    {"key": "quiet-danger-disabled", "label": "Quiet danger, disabled", "kind": "disabled"},
     {"key": "icon", "label": "Icon, rest", "kind": "rest"},
     {"key": "icon-focused", "label": "Icon, focused", "kind": "focused"},
     {"key": "icon-disabled", "label": "Icon, disabled", "kind": "disabled"}
@@ -67,6 +72,11 @@
     {"state": "danger", "part": "Fill", "token": "button-danger-fill", "against": "surfaces", "kind": "part"},
     {"state": "danger", "part": "Label", "token": "button-danger-label", "against": "button-danger-fill", "kind": "text"},
     {"state": "danger-disabled", "part": "Label", "token": "button-disabled-label", "against": "button-disabled-fill", "kind": "disabled"},
+    {"state": "quiet-danger", "part": "Label", "token": "button-quiet-danger-label", "against": "surfaces", "kind": "text"},
+    {"state": "quiet-danger-pressed", "part": "Label", "token": "button-quiet-danger-label", "against": "surfaces", "kind": "text"},
+    {"state": "quiet-danger-focused", "part": "Focus ring", "token": "button-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "quiet-danger-focused", "part": "Label", "token": "button-quiet-danger-label", "against": "surfaces", "kind": "text"},
+    {"state": "quiet-danger-disabled", "part": "Label", "token": "button-disabled-label", "against": "surfaces", "kind": "disabled"},
     {"state": "icon", "part": "Label", "token": "button-icon", "against": "surfaces", "kind": "text"},
     {"state": "icon-focused", "part": "Focus ring", "token": "button-focus", "against": "surfaces", "kind": "focus"},
     {"state": "icon-disabled", "part": "Label", "token": "button-disabled-label", "against": "surfaces", "kind": "disabled"}
@@ -76,20 +86,21 @@
     {"name": "Secondary", "use": "Other actions next to a primary one (Choose folder)."},
     {"name": "Quiet", "use": "Cancel, Done and the text buttons in sheet headers (decision 25), actions in bars."},
     {"name": "Danger", "use": "Delete forever, Erase, Sign out; always after a Dialog that asks first."},
+    {"name": "Quiet danger", "use": "A destructive action among quiet ones in a row, list or sheet (Remove, Delete this recording, Sign out of the server): the label, or a leading icon and the label, in danger with no fill. The label names what is removed; a Dialog asks first where the action can't be undone. Owner's decision, 2026-11-24."},
     {"name": "Icon", "use": "A known action without a label (More, Close); the label is still read by the screen reader. On Android the floating action button and the extended FAB (P3) are this variant's platform form."}
   ],
   "rtl": "The row of buttons mirrors: the primary action stays at the trailing end, which is the left in Arabic. Icons with a direction (back, forward) mirror; More and Close do not.",
   "large_text": "The label grows with the text size and never truncates; at the largest sizes buttons in a row stack, primary on top. The minimum height stays the touch target.",
   "motion": "Pressing scales the button to 0.97 in duration-short (120 ms) on iPad and iPhone and back on release; on Android the Material state layer and ripple, on HarmonyOS the press effect, both drawn by the platform. Haptic: none for ordinary buttons; the platform's warning haptic is not used. With reduced motion nothing scales and the press shows as the state layer only. In e-ink mode there is no animation.",
   "reader": [
-    {"platform": "apple", "says": "“Import PDF, button.” Disabled: “Import PDF, dimmed, button.” Icon: “More, button.”"},
-    {"platform": "android", "says": "“Import PDF, button. Double-tap to activate.” Disabled: “Import PDF, button, disabled.”"},
-    {"platform": "harmony", "says": "“Import PDF, button.” Disabled: “Import PDF, button, unavailable.”"}
+    {"platform": "apple", "says": "“Import PDF, button.” Disabled: “Import PDF, dimmed, button.” Icon: “More, button.” Quiet danger: “Remove, button.” (Button role destructive; VoiceOver adds nothing)."},
+    {"platform": "android", "says": "“Import PDF, button. Double-tap to activate.” Disabled: “Import PDF, button, disabled.” Quiet danger: “Remove, button.”"},
+    {"platform": "harmony", "says": "“Import PDF, button.” Disabled: “Import PDF, button, unavailable.” Quiet danger: “Remove, button.”"}
   ],
   "platforms": [
-    {"platform": "apple", "step": "own-style", "control": "SwiftUI Button with InkButtonStyle (one ButtonStyle with the five variants; replaces InkProminentButtonStyle, InkBarButtonStyle and the 11 raw .borderedProminent buttons)", "colors": "All parts from the element tokens; pressed and disabled are drawn by the style because the system's pressed and disabled looks can't be colored. Glass buttons in bars on iOS 26 stay system glass (#236).", "behaviour": "Kept from Button: tap, the button trait, keyboard activation, pointer hover shape on iPad. The style adds the 0.97 press scale."},
-    {"platform": "android", "step": "native", "control": "Material 3 Button, OutlinedButton, TextButton, IconButton; FilledTonal is not used", "colors": "ButtonDefaults colors from the element tokens: containerColor, contentColor, disabledContainerColor surface-sunken, disabledContentColor on-surface-disabled (no alpha); OutlinedButton border outline-strong.", "behaviour": "Native ripple and state layers, button role, 48 dp target."},
-    {"platform": "harmony", "step": "native", "control": "ArkUI Button({ type: ButtonType.Capsule }) with ButtonStyleMode", "colors": "backgroundColor and fontColor from the element tokens; secondary with border outline-strong; disabled through stateStyles({ disabled }) with surface-sunken and on-surface-disabled.", "behaviour": "Native press effect, button role for ScreenReader."}
+    {"platform": "apple", "step": "own-style", "control": "SwiftUI Button with InkButtonStyle (one ButtonStyle with the six variants; replaces InkProminentButtonStyle, InkBarButtonStyle and the 11 raw .borderedProminent buttons)", "colors": "All parts from the element tokens; pressed and disabled are drawn by the style because the system's pressed and disabled looks can't be colored. Glass buttons in bars on iOS 26 stay system glass (#236). Quiet danger: the style with no fill and the label in button-quiet-danger-label, on Button(role: .destructive).", "behaviour": "Kept from Button: tap, the button trait, keyboard activation, pointer hover shape on iPad. The style adds the 0.97 press scale."},
+    {"platform": "android", "step": "native", "control": "Material 3 Button, OutlinedButton, TextButton, IconButton; FilledTonal is not used", "colors": "ButtonDefaults colors from the element tokens: containerColor, contentColor, disabledContainerColor surface-sunken, disabledContentColor on-surface-disabled (no alpha); OutlinedButton border outline-strong. Quiet danger: TextButton with contentColor button-quiet-danger-label.", "behaviour": "Native ripple and state layers, button role, 48 dp target."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Button({ type: ButtonType.Capsule }) with ButtonStyleMode", "colors": "backgroundColor and fontColor from the element tokens; secondary with border outline-strong; disabled through stateStyles({ disabled }) with surface-sunken and on-surface-disabled. Quiet danger: transparent backgroundColor and fontColor button-quiet-danger-label (the text style).", "behaviour": "Native press effect, button role for ScreenReader."}
   ],
   "icons": ["more", "close"],
   "sources": [

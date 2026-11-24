@@ -13,7 +13,7 @@ import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
 import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSlider, InkSwitch } from 'inkdesign';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
 // surface, l radius, outline border, md shadow). Each edits the editor's ToolSettings in place and
@@ -414,18 +414,16 @@ export struct TapePanel {
       .width('100%')
 
       Row({ space: Spacing.s2 }) {
-        Button($r('app.string.tape_show_all'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .onClick(() => this.onShowAll(true))
-        Button($r('app.string.tape_hide_all'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .onClick(() => this.onShowAll(false))
+        InkButton({
+          label: $r('app.string.tape_show_all'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.onShowAll(true)
+        })
+        InkButton({
+          label: $r('app.string.tape_hide_all'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.onShowAll(false)
+        })
       }
     }
     .alignItems(HorizontalAlign.Start)

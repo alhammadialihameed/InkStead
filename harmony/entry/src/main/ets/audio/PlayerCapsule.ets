@@ -7,7 +7,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from '../study/StudyText';
 import { mmss, REPLAY_MODES, SPEED_STEPS, speedLabel } from './AudioModel';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 // The audio capsule under the title bar (flow 5, as on Android and the iPad): back and forward by
 // the skip step, play or pause, the recording's title and time (a tap opens the recordings), the
@@ -149,16 +149,12 @@ export struct PlayerCapsule {
 
       this.waveform()
 
-      Button(speedLabel(this.speed))
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.title)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(9)
-        .height(32)
-        .padding({ left: 8, right: 8 })
-        .id('capsuleSpeed')
-        .onClick(() => this.onSpeed(this.nextSpeed()))
+      InkButton({
+        label: speedLabel(this.speed),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'capsuleSpeed',
+        onTap: () => this.onSpeed(this.nextSpeed())
+      })
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.filter, color: this.c().onSurface, iconSize: 20 })
       }

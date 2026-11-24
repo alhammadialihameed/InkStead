@@ -18,6 +18,7 @@ import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
 import { inkDialog } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 const RECENT_LIMIT = 50;
 
@@ -283,12 +284,12 @@ export struct TrashView {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
             .layoutWeight(1)
-          Button($r('app.string.empty_trash_action'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.confirmEmpty())
-            .id('emptyTrash')
+          InkButton({
+            label: $r('app.string.empty_trash_action'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: 'emptyTrash',
+            onTap: () => this.confirmEmpty()
+          })
         }
         .width('100%')
         .padding(edges(Spacing.s4, Spacing.s2, 0, 0))
@@ -330,12 +331,11 @@ export struct TrashView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.restore'))
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().surfaceSunken)
-        .height(Size.hitTarget - 8)
-        .borderRadius(Radius.full)
-        .onClick(() => this.restore(e))
+      InkButton({
+        label: $r('app.string.restore'),
+        variant: InkButtonVariant.SECONDARY,
+        onTap: () => this.restore(e)
+      })
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.trash, color: this.c().danger })
       }
