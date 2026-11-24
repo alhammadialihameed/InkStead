@@ -38,7 +38,7 @@ class InkContainersTest {
         compose.onNodeWithTag("sheet-open").performClick()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "New folder")).assertExists()
         compose.onNodeWithText("Done").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("sheet-name"))).performTextInput("Biology")
+        compose.onNode(hasSetTextAction() and hasTestTag("sheet-name")).performTextInput("Biology")
         compose.onNodeWithText("Done").assertIsEnabled().performClick()
         compose.onNodeWithTag("sheet-result").assertTextEquals("Result: done Biology")
     }
