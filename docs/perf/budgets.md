@@ -432,6 +432,22 @@ What this says:
 2. **The emulator spreads about 100 ms either way around the 200 ms budget**, with rare outliers (one round of 0.7 to
    1.2 s at a load of 5 that could not be explained). A device is needed for a closer number.
 
+## The library under the open notebooks, out of the accessibility and focus search (#261), 24 November 2026
+
+Release builds of main `8b860e20` with a launch switch for each way tried, iPad Air 11 (M2) simulator, the same steps
+each run: open the performance notebook, scroll twice, Back, open, scroll, Back, open, Back.
+
+| Way | Library out of reach (UI test) | Focus pass after a scroll | Back | Reopen | Zoom back to the tile | 1-minute load |
+|---|---|---|---|---|---|---|
+| Today: the library stays as it is | no | 8 to 12 ms | 32, 32, 15 ms | 58 to 83 ms | yes | 5.5 to 6.4 |
+| SwiftUI `accessibilityHidden`, `.isModal`, opacity 0 | no | — | — | — | — | — |
+| The library's views removed while covered | yes | 5 to 7 ms | 66 to 88 ms, late frame up to 99 ms | 84 to 92 ms | no | 3.3 to 4.3 |
+| UIKit: the window's root view `accessibilityElementsHidden`, the cover `accessibilityViewIsModal` | yes | 6 to 8 ms | 15, 16, 16 ms | 46, 47 ms | yes | 4.4 to 8.8 |
+
+The UIKit way is kept: the library's views stay, so Back and the zoom are as before, and VoiceOver, Full Keyboard
+Access and the focus search no longer go through the library while the notebooks cover it. Each window hides only
+its own library (M9). Whether VoiceOver behaves the same on an iPad is on the device list.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
