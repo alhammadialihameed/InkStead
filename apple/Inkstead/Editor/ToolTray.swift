@@ -924,8 +924,12 @@ private struct EraserOptions: View {
                             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                                 .fill(model.eraserSizeMM == size ? colors.accentContainer : Color.clear)
                         )
+                        // Tapped in 44 pt, laid out in 36: the 8 pt gaps hold the rest.
+                        .frame(width: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.horizontal, -(Tokens.Size.hitTarget - 36) / 2)
                 .accessibilityLabel("Eraser \(Int(size)) mm")
                 .accessibilityAddTraits(model.eraserSizeMM == size ? .isSelected : [])
             }

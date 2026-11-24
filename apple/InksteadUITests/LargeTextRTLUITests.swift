@@ -4,8 +4,8 @@ import UIKit
 import XCTest
 
 /// The editor's own parts at the largest text size and in Arabic (Phase 4, HIG Typography and
-/// Right to left): the tool tray and its options, More tools, the pen settings, the shapes panel
-/// and the page menu. Nothing is cut off, no two controls overlap, every control is at least
+/// Right to left): the title bar and its More menu, the tool tray and its options, More tools,
+/// the pen settings, the shapes panel and the page menu. Nothing is cut off, no two controls overlap, every control is at least
 /// 44 pt each way, and in Arabic the order is mirrored. The library and settings are checked
 /// elsewhere.
 final class LargeTextRTLUITests: XCTestCase {
@@ -55,14 +55,16 @@ final class LargeTextRTLUITests: XCTestCase {
         var slider: Bool
     }
 
-    /// The tappable controls among `query`.
-    private func targets(_ query: XCUIElementQuery) -> [Target] {
+    /// The tappable controls among `query`. A segment of a system segmented control (inside one
+    /// of `segmented`) counts like a slider: its height is the system's.
+    private func targets(_ query: XCUIElementQuery, segmented: [CGRect] = []) -> [Target] {
         query.allElementsBoundByIndex.compactMap { control in
             guard control.exists, control.isHittable else { return nil }
             let frame = control.frame
             guard frame.width > 0, frame.height > 0 else { return nil }
+            let segment = segmented.contains { $0.insetBy(dx: -0.5, dy: -0.5).contains(frame) }
             return Target(id: control.identifier.isEmpty ? control.label : control.identifier, frame: frame,
-                          slider: control.elementType == .slider)
+                          slider: control.elementType == .slider || segment)
         }
     }
 
@@ -113,7 +115,8 @@ final class LargeTextRTLUITests: XCTestCase {
         let tray = tray(app)
         XCTAssertTrue(tray.waitForExistence(timeout: 10), "\(name): no tool tray")
         let shown = tray.frame.intersection(window(app))
-        assertLaidOut(targets(tray.buttons), in: shown, "\(name) tray", scrolls: isPad ? .horizontally : .no)
+        let segmented = tray.segmentedControls.allElementsBoundByIndex.map(\.frame)
+        assertLaidOut(targets(tray.buttons, segmented: segmented), in: shown, "\(name) tray", scrolls: isPad ? .horizontally : .no)
         let options = element(app, "toolOptions")
         if options.exists {
             assertLaidOut(targets(options.buttons), in: options.frame.intersection(window(app)), "\(name) tool options")
@@ -260,5 +263,81 @@ final class LargeTextRTLUITests: XCTestCase {
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pageMenu.'"))
         // The sheet's list scrolls.
         assertLaidOut(targets(rows), in: window(app), "page menu", scrolls: .vertically)
+    }
+
+    // MARK: The title bar, its More menu, the tool options
+
+    /// The title bar doesn't grow at the largest sizes (HIG Typography: bars keep their height
+    /// and show the large content viewer); its buttons stay whole, 44 pt and apart, and in Arabic
+    /// Back is on the right. On an iPad in landscape too, where the bar holds the most.
+    @MainActor
+    func testTheTitleBarAtTheLargestTextSizeAndInArabic() {
+        for (arguments, language, name) in [(Self.largest, "en", "largest text"), ([String](), "ar", "Arabic")] {
+            let app = openNotebook(arguments, language: language)
+            checkTitleBar(app, name, mirrored: language == "ar")
+            if isPad {
+                XCUIDevice.shared.orientation = .landscapeLeft
+                Thread.sleep(forTimeInterval: 1.5)
+                checkTitleBar(app, "\(name), landscape", mirrored: language == "ar")
+                XCUIDevice.shared.orientation = .portrait
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func checkTitleBar(_ app: XCUIApplication, _ name: String, mirrored: Bool) {
+        let bar = element(app, "editor.titleBar")
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "\(name): no title bar")
+        assertLaidOut(targets(bar.buttons), in: bar.frame.intersection(window(app)), "\(name) title bar")
+        let back = element(app, "editor.back"), more = element(app, "editor.more")
+        XCTAssertTrue(back.exists && more.exists, "\(name): no Back or More")
+        if mirrored {
+            XCTAssertGreaterThan(back.frame.midX, more.frame.midX, "\(name): Back is not on the right")
+        } else {
+            XCTAssertLessThan(back.frame.midX, more.frame.midX, "\(name): Back is not on the left")
+        }
+    }
+
+    /// The editor's More menu: a popover on an iPad, a sheet on an iPhone; its list scrolls.
+    @MainActor
+    func testTheEditorMenuAtTheLargestTextSize() {
+        let app = openNotebook(Self.largest)
+        element(app, "editor.more").tap()
+        let menu = element(app, "editor.moreMenu")
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "the More menu did not open")
+        Thread.sleep(forTimeInterval: 0.8)
+        let rows = targets(menu.buttons) + targets(menu.switches)
+        assertLaidOut(rows, in: menu.frame.intersection(window(app)), "More menu", scrolls: .vertically)
+    }
+
+    /// The eraser's, the lasso's and the tape's options in an iPad's tray, at the largest size
+    /// and in Arabic (where the eraser's modes sit right of its filter).
+    @MainActor
+    func testTheToolOptionsAtTheLargestTextSizeAndInArabic() throws {
+        try XCTSkipIf(!isPad, "the iPad's tray holds the tool options")
+        for (arguments, language, name) in [(Self.largest, "en", "largest text"), ([String](), "ar", "Arabic")] {
+            let app = openNotebook(arguments, language: language)
+            app.buttons["tool.eraser"].firstMatch.tap()
+            let mode = element(app, "eraser.mode"), filter = element(app, "eraser.filter")
+            XCTAssertTrue(mode.waitForExistence(timeout: 5), "\(name): no eraser options")
+            checkTray(app, "\(name) eraser")
+            if language == "ar" {
+                XCTAssertGreaterThan(mode.frame.midX, filter.frame.midX, "\(name): the eraser options are not mirrored")
+            } else {
+                XCTAssertLessThan(mode.frame.midX, filter.frame.midX, "\(name): the eraser options are out of order")
+            }
+            app.buttons["tool.lasso"].firstMatch.tap()
+            XCTAssertTrue(element(app, "lasso.filter").waitForExistence(timeout: 5), "\(name): no lasso options")
+            checkTray(app, "\(name) lasso")
+            app.buttons["tool.more"].firstMatch.tap()
+            let tape = MoreToolsPanel.tile(app, "tool.tape")
+            XCTAssertTrue(tape.waitForExistence(timeout: 5), "\(name): no Tape in More tools")
+            tape.tap()
+            XCTAssertTrue(element(app, "tape.options").waitForExistence(timeout: 5), "\(name): no tape options")
+            Thread.sleep(forTimeInterval: 0.5)
+            checkTray(app, "\(name) tape")
+            app.terminate()
+        }
     }
 }
