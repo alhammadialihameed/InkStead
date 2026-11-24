@@ -58,4 +58,47 @@ class WorkspacePagesTest {
         waitUntil("A is open again") { store.load().tabs.size == 2 }
         assertEquals(null, store.load().tabs.first { it.path == "A.ink" }.page)
     }
+
+    /** A store whose saves wait until [release]: a page can change while one runs. */
+    private class SlowStore : WorkspaceStore {
+        private val inner = MemoryWorkspaceStore()
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        @Volatile var block = false
+        override fun load(): Workspace = inner.load()
+        override fun save(workspace: Workspace): Workspace {
+            if (block) waiting.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            return inner.save(workspace)
+        }
+        fun release() = waiting.countDown()
+    }
+
+    @Test
+    fun aPageChangeWhileASaveRunsLeavesTheStateAlone() {
+        val store = SlowStore()
+        val state = state(store)
+        state.open(OpenDoc.Notebook("nb", "A.ink"))
+        waitUntil("the tab is saved") { store.load().tabs.size == 1 }
+        val before = state.workspace
+        store.block = true
+        state.setPage("A.ink", "p7")
+        // The save of p7 waits in the store; the page changes again meanwhile.
+        Thread.sleep(100)
+        state.setPage("A.ink", "p8")
+        store.release()
+        waitUntil("p8 is saved") { store.load().tabs.first().page == "p8" }
+        Thread.sleep(50)
+        assertSame("a save that came back after another page change replaced the workspace", before, state.workspace)
+    }
+
+    @Test
+    fun openingAnOpenTabOnAnotherPageSavesThatPage() {
+        val store = MemoryWorkspaceStore()
+        val state = state(store)
+        state.open(OpenDoc.Notebook("nb", "A.ink"))
+        state.setPage("A.ink", "p7")
+        waitUntil("p7 is saved") { store.load().tabs.first().page == "p7" }
+        // A search hit opens the same notebook on another page.
+        state.open(OpenDoc.Notebook("nb", "A.ink", "p2"))
+        waitUntil("p2 is saved") { store.load().tabs.first().page == "p2" }
+    }
 }

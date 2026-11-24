@@ -154,9 +154,12 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
     private fun save(next: Workspace) {
         scope.launch {
             saving.withLock {
-                val saved = withContext(Dispatchers.IO) { runCatching { store().save(withPages(next)) }.getOrNull() } ?: return@withLock
+                // The pages as they are now, read here on the main thread: [pages] changes only there, and a page
+                // change while the store saves must not count as something the core changed.
+                val toSave = withPages(next)
+                val saved = withContext(Dispatchers.IO) { runCatching { store().save(toSave) }.getOrNull() } ?: return@withLock
                 // What the core changed besides the pages comes back (a page is only a place to open at).
-                if (workspace == next && saved != withPages(next)) workspace = saved
+                if (workspace == next && saved != toSave) workspace = saved
             }
         }
     }
@@ -165,6 +168,8 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
     fun open(doc: OpenDoc) {
         val (path, page) = tabOf(doc)
         docs[path] = doc
+        // Opened on a page (a search hit, a link): the tab opens there next time too.
+        if (page != null) pages[path] = page
         update(workspace.open(path, page))
         shown = true
     }
@@ -176,6 +181,7 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
     fun openBeside(from: String, doc: OpenDoc) {
         val (path, page) = tabOf(doc)
         docs[path] = doc
+        if (page != null) pages[path] = page
         var next = workspace.open(path, page)
         next = next.activate(next.indexOf(from))
         update(next.openBeside(next.indexOf(path)))

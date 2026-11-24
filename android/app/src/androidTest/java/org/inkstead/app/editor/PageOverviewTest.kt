@@ -5,6 +5,7 @@ package org.inkstead.app.editor
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -38,7 +39,7 @@ class PageOverviewTest {
     private lateinit var controller: EditorController
     private lateinit var lib: org.inkstead.app.ink.InkLibraryHandle
 
-    private fun open() {
+    private fun open(beforeOverview: () -> Unit = {}) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         TouchTestSettings.reset(context)
         val core = StubCore()
@@ -51,6 +52,7 @@ class PageOverviewTest {
         }
         compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
+        beforeOverview()
         compose.onNodeWithTag("more").performClick()
         compose.waitForIdle()
         if (compose.onAllNodes(hasTestTag("moreSheet")).fetchSemanticsNodes().isNotEmpty()) {
@@ -130,6 +132,17 @@ class PageOverviewTest {
         compose.waitForIdle()
         assertEquals(3, controller.state.pages.size)
         assertEquals(1, lib.openNotebook(other.id).pages().size)
+    }
+
+    /**
+     * A scroll changes only the open page, which the editor keeps apart from the rest of its state (#570): the
+     * overview must still mark the page that is open, not the one the notebook opened on.
+     */
+    @Test
+    fun theOverviewMarksThePageAScrollWentTo() {
+        open { compose.runOnUiThread { controller.goToPage(2) }; compose.waitForIdle() }
+        fun current(i: Int) = page(i).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Selected) == true
+        assertTrue("the overview marks page 1, not the open page 3", current(2) && !current(0))
     }
 
     @Test
