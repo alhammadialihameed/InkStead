@@ -99,6 +99,22 @@ import {
   InkPalettePoint,
   InkPanelLook,
   InkToolPanelKind,
+  InkBacklinksLook,
+  InkEditorBlocksLook,
+  InkEpubReaderSettingsLook,
+  InkExcerptLook,
+  InkExtraMarginLook,
+  InkFormatBarLook,
+  InkHighlightColorsLook,
+  InkKanbanBoardLook,
+  InkLinkSuggestionsLook,
+  InkLocalGraphLook,
+  InkLookUpCardLook,
+  InkNoteInfoLook,
+  InkPdfFormFieldLook,
+  InkPdfSelectionMenuLook,
+  InkPresenterBarLook,
+  InkTableViewLook,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -1249,6 +1265,273 @@ export default function inkDesignTest() {
       });
     });
 
+    it('group6LooksFollowTheirElementPages', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const backlinks = InkBacklinksLook.of(c);
+        expect(backlinks.title).assertEqual(c.onSurfaceMuted); // backlinks-title
+        expect(backlinks.card).assertEqual(c.surfaceRaised); // backlinks-card
+        expect(backlinks.cardEdge).assertEqual(c.outlineStrong); // backlinks-card-edge
+        expect(backlinks.icon).assertEqual(c.onSurfaceMuted); // backlinks-icon
+        expect(backlinks.note).assertEqual(c.onSurface); // backlinks-note
+        expect(backlinks.snippet).assertEqual(c.onSurfaceMuted); // backlinks-snippet
+        expect(backlinks.markFill).assertEqual(c.accentContainer); // backlinks-mark-fill
+        expect(backlinks.mark).assertEqual(c.onAccentContainer); // backlinks-mark
+        expect(backlinks.word).assertEqual(c.onSurface); // backlinks-word
+        expect(backlinks.wordLine).assertEqual(c.onSurfaceMuted); // backlinks-word-line
+        expect(backlinks.action).assertEqual(c.accent); // backlinks-action
+        expect(backlinks.progress).assertEqual(c.accent); // backlinks-progress
+        expect(backlinks.track).assertEqual(c.surfaceSunken); // backlinks-track
+        expect(backlinks.disabled).assertEqual(c.onSurfaceDisabled); // backlinks-disabled
+        expect(backlinks.focus).assertEqual(c.focusRing); // backlinks-focus
+        const editorBlocks = InkEditorBlocksLook.of(c);
+        expect(editorBlocks.heading).assertEqual(c.onSurface); // editor-blocks-heading
+        expect(editorBlocks.body).assertEqual(c.onSurface); // editor-blocks-body
+        expect(editorBlocks.link).assertEqual(c.accent); // editor-blocks-link
+        expect(editorBlocks.noteFill).assertEqual(c.accentContainer); // editor-blocks-note-fill
+        expect(editorBlocks.noteIcon).assertEqual(c.accent); // editor-blocks-note-icon
+        expect(editorBlocks.noteText).assertEqual(c.onAccentContainer); // editor-blocks-note-text
+        expect(editorBlocks.tipFill).assertEqual(c.successContainer); // editor-blocks-tip-fill
+        expect(editorBlocks.tipIcon).assertEqual(c.success); // editor-blocks-tip-icon
+        expect(editorBlocks.warningFill).assertEqual(c.warningContainer); // editor-blocks-warning-fill
+        expect(editorBlocks.warningIcon).assertEqual(c.warning); // editor-blocks-warning-icon
+        expect(editorBlocks.dangerFill).assertEqual(c.dangerContainer); // editor-blocks-danger-fill
+        expect(editorBlocks.dangerIcon).assertEqual(c.danger); // editor-blocks-danger-icon
+        expect(editorBlocks.calloutText).assertEqual(c.onSurface); // editor-blocks-callout-text
+        expect(editorBlocks.quoteBar).assertEqual(c.outlineStrong); // editor-blocks-quote-bar
+        expect(editorBlocks.quoteText).assertEqual(c.onSurfaceMuted); // editor-blocks-quote-text
+        expect(editorBlocks.box).assertEqual(c.outlineStrong); // editor-blocks-box
+        expect(editorBlocks.boxOn).assertEqual(c.accent); // editor-blocks-box-on
+        expect(editorBlocks.check).assertEqual(c.onAccent); // editor-blocks-check
+        expect(editorBlocks.doneText).assertEqual(c.onSurfaceMuted); // editor-blocks-done-text
+        expect(editorBlocks.codeFill).assertEqual(c.surfaceSunken); // editor-blocks-code-fill
+        expect(editorBlocks.code).assertEqual(c.onSurface); // editor-blocks-code
+        expect(editorBlocks.codeMeta).assertEqual(c.onSurfaceMuted); // editor-blocks-code-meta
+        expect(editorBlocks.copy).assertEqual(c.accent); // editor-blocks-copy
+        expect(editorBlocks.activeEdge).assertEqual(c.accent); // editor-blocks-active-edge
+        expect(editorBlocks.embedEdge).assertEqual(c.outlineStrong); // editor-blocks-embed-edge
+        expect(editorBlocks.embedTitle).assertEqual(c.onSurface); // editor-blocks-embed-title
+        expect(editorBlocks.inkPage).assertEqual(c.pageTinted); // editor-blocks-ink-page
+        expect(editorBlocks.inkLines).assertEqual(c.templateLineTinted); // editor-blocks-ink-lines
+        expect(editorBlocks.ink).assertEqual(c.inkDisplayCap); // editor-blocks-ink
+        expect(editorBlocks.label).assertEqual(c.onSurfaceMuted); // editor-blocks-label
+        expect(editorBlocks.handle).assertEqual(c.accent); // editor-blocks-handle
+        expect(editorBlocks.handleRing).assertEqual(c.surfaceRaised); // editor-blocks-handle-ring
+        expect(editorBlocks.node).assertEqual(c.surfaceRaised); // editor-blocks-node
+        expect(editorBlocks.nodeEdge).assertEqual(c.outlineStrong); // editor-blocks-node-edge
+        expect(editorBlocks.nodeText).assertEqual(c.onSurface); // editor-blocks-node-text
+        expect(editorBlocks.arrow).assertEqual(c.onSurfaceMuted); // editor-blocks-arrow
+        expect(editorBlocks.formula).assertEqual(c.onSurface); // editor-blocks-formula
+        expect(editorBlocks.error).assertEqual(c.danger); // editor-blocks-error
+        expect(editorBlocks.photoA).assertEqual(c.accentContainer); // editor-blocks-photo-a
+        expect(editorBlocks.photoB).assertEqual(c.successContainer); // editor-blocks-photo-b
+        expect(editorBlocks.disabled).assertEqual(c.onSurfaceDisabled); // editor-blocks-disabled
+        expect(editorBlocks.checkDisabled).assertEqual(c.surfaceRaised); // editor-blocks-check-disabled
+        expect(editorBlocks.focus).assertEqual(c.focusRing); // editor-blocks-focus
+        const epubReaderSettings = InkEpubReaderSettingsLook.of(c);
+        expect(epubReaderSettings.panel).assertEqual(c.surfaceRaised); // epub-reader-settings-panel
+        expect(epubReaderSettings.edge).assertEqual(c.outline); // epub-reader-settings-edge
+        expect(epubReaderSettings.label).assertEqual(c.onSurfaceMuted); // epub-reader-settings-label
+        expect(epubReaderSettings.text).assertEqual(c.onSurface); // epub-reader-settings-text
+        expect(epubReaderSettings.track).assertEqual(c.outlineStrong); // epub-reader-settings-track
+        expect(epubReaderSettings.fill).assertEqual(c.accent); // epub-reader-settings-fill
+        expect(epubReaderSettings.option).assertEqual(c.surfaceSunken); // epub-reader-settings-option
+        expect(epubReaderSettings.chosen).assertEqual(c.accent); // epub-reader-settings-chosen
+        expect(epubReaderSettings.swatchEdge).assertEqual(c.outlineStrong); // epub-reader-settings-swatch-edge
+        expect(epubReaderSettings.disabled).assertEqual(c.onSurfaceDisabled); // epub-reader-settings-disabled
+        expect(epubReaderSettings.focus).assertEqual(c.focusRing); // epub-reader-settings-focus
+        const excerpt = InkExcerptLook.of(c);
+        expect(excerpt.clip).assertEqual(c.page); // excerpt-clip
+        expect(excerpt.edge).assertEqual(c.outline); // excerpt-edge
+        expect(excerpt.footer).assertEqual(c.surfaceRaised); // excerpt-footer
+        expect(excerpt.source).assertEqual(c.accent); // excerpt-source
+        expect(excerpt.highlight).assertEqual(c.surfaceSunken); // excerpt-highlight
+        expect(excerpt.select).assertEqual(c.lasso); // excerpt-select
+        expect(excerpt.selectHalo).assertEqual(c.page); // excerpt-select-halo
+        expect(excerpt.title).assertEqual(c.onSurface); // excerpt-title
+        expect(excerpt.meta).assertEqual(c.onSurfaceMuted); // excerpt-meta
+        expect(excerpt.disabled).assertEqual(c.onSurfaceDisabled); // excerpt-disabled
+        expect(excerpt.focus).assertEqual(c.focusRing); // excerpt-focus
+        const extraMargin = InkExtraMarginLook.of(c);
+        expect(extraMargin.paper).assertEqual(c.page); // extra-margin-paper
+        expect(extraMargin.lines).assertEqual(c.templateLine); // extra-margin-lines
+        expect(extraMargin.join).assertEqual(c.lasso); // extra-margin-join
+        expect(extraMargin.handle).assertEqual(c.surfaceRaised); // extra-margin-handle
+        expect(extraMargin.handleEdge).assertEqual(c.outlineStrong); // extra-margin-handle-edge
+        expect(extraMargin.grip).assertEqual(c.onSurfaceMuted); // extra-margin-grip
+        expect(extraMargin.label).assertEqual(c.onSurface); // extra-margin-label
+        expect(extraMargin.disabled).assertEqual(c.onSurfaceDisabled); // extra-margin-disabled
+        expect(extraMargin.focus).assertEqual(c.focusRing); // extra-margin-focus
+        const formatBar = InkFormatBarLook.of(c);
+        expect(formatBar.bar).assertEqual(c.surfaceRaised); // format-bar-bar
+        expect(formatBar.edge).assertEqual(c.outline); // format-bar-edge
+        expect(formatBar.tool).assertEqual(c.onSurface); // format-bar-tool
+        expect(formatBar.label).assertEqual(c.onSurfaceMuted); // format-bar-label
+        expect(formatBar.onFill).assertEqual(c.accentContainer); // format-bar-on-fill
+        expect(formatBar.onEdge).assertEqual(c.accent); // format-bar-on-edge
+        expect(formatBar.onTool).assertEqual(c.onAccentContainer); // format-bar-on-tool
+        expect(formatBar.separator).assertEqual(c.outline); // format-bar-separator
+        expect(formatBar.style).assertEqual(c.onSurface); // format-bar-style
+        expect(formatBar.styleQuiet).assertEqual(c.onSurfaceMuted); // format-bar-style-quiet
+        expect(formatBar.check).assertEqual(c.accent); // format-bar-check
+        expect(formatBar.disabled).assertEqual(c.onSurfaceDisabled); // format-bar-disabled
+        expect(formatBar.focus).assertEqual(c.focusRing); // format-bar-focus
+        const highlightColors = InkHighlightColorsLook.of(c);
+        expect(highlightColors.label).assertEqual(c.onSurfaceMuted); // highlight-colors-label
+        expect(highlightColors.edge).assertEqual(c.outlineStrong); // highlight-colors-edge
+        expect(highlightColors.nameColor).assertEqual(c.onSurface); // highlight-colors-name
+        expect(highlightColors.check).assertEqual(c.accent); // highlight-colors-check
+        expect(highlightColors.highlight).assertEqual(c.surfaceSunken); // highlight-colors-highlight
+        expect(highlightColors.disabled).assertEqual(c.onSurfaceDisabled); // highlight-colors-disabled
+        expect(highlightColors.focus).assertEqual(c.focusRing); // highlight-colors-focus
+        const kanbanBoard = InkKanbanBoardLook.of(c);
+        expect(kanbanBoard.column).assertEqual(c.surfaceSunken); // kanban-board-column
+        expect(kanbanBoard.columnIcon).assertEqual(c.onSurfaceMuted); // kanban-board-column-icon
+        expect(kanbanBoard.columnTitle).assertEqual(c.onSurface); // kanban-board-column-title
+        expect(kanbanBoard.count).assertEqual(c.onSurfaceMuted); // kanban-board-count
+        expect(kanbanBoard.card).assertEqual(c.surfaceRaised); // kanban-board-card
+        expect(kanbanBoard.cardEdge).assertEqual(c.outlineStrong); // kanban-board-card-edge
+        expect(kanbanBoard.cardTitle).assertEqual(c.onSurface); // kanban-board-card-title
+        expect(kanbanBoard.cardMeta).assertEqual(c.onSurfaceMuted); // kanban-board-card-meta
+        expect(kanbanBoard.liftedEdge).assertEqual(c.accent); // kanban-board-lifted-edge
+        expect(kanbanBoard.dropEdge).assertEqual(c.accent); // kanban-board-drop-edge
+        expect(kanbanBoard.dropNote).assertEqual(c.onSurfaceMuted); // kanban-board-drop-note
+        expect(kanbanBoard.newColor).assertEqual(c.accent); // kanban-board-new
+        expect(kanbanBoard.dot).assertEqual(c.outlineStrong); // kanban-board-dot
+        expect(kanbanBoard.dotOn).assertEqual(c.accent); // kanban-board-dot-on
+        expect(kanbanBoard.disabled).assertEqual(c.onSurfaceDisabled); // kanban-board-disabled
+        expect(kanbanBoard.focus).assertEqual(c.focusRing); // kanban-board-focus
+        const linkSuggestions = InkLinkSuggestionsLook.of(c);
+        expect(linkSuggestions.panel).assertEqual(c.surfaceRaised); // link-suggestions-panel
+        expect(linkSuggestions.edge).assertEqual(c.outline); // link-suggestions-edge
+        expect(linkSuggestions.icon).assertEqual(c.onSurfaceMuted); // link-suggestions-icon
+        expect(linkSuggestions.nameColor).assertEqual(c.onSurface); // link-suggestions-name
+        expect(linkSuggestions.match).assertEqual(c.accent); // link-suggestions-match
+        expect(linkSuggestions.folder).assertEqual(c.onSurfaceMuted); // link-suggestions-folder
+        expect(linkSuggestions.hover).assertEqual(c.surfaceSunken); // link-suggestions-hover
+        expect(linkSuggestions.readyFill).assertEqual(c.accentContainer); // link-suggestions-ready-fill
+        expect(linkSuggestions.readyEdge).assertEqual(c.accent); // link-suggestions-ready-edge
+        expect(linkSuggestions.readyText).assertEqual(c.onAccentContainer); // link-suggestions-ready-text
+        expect(linkSuggestions.create).assertEqual(c.accent); // link-suggestions-create
+        expect(linkSuggestions.section).assertEqual(c.onSurfaceMuted); // link-suggestions-section
+        expect(linkSuggestions.field).assertEqual(c.surfaceSunken); // link-suggestions-field
+        expect(linkSuggestions.fieldEdge).assertEqual(c.outlineStrong); // link-suggestions-field-edge
+        expect(linkSuggestions.fieldText).assertEqual(c.onSurface); // link-suggestions-field-text
+        expect(linkSuggestions.placeholder).assertEqual(c.onSurfaceMuted); // link-suggestions-placeholder
+        expect(linkSuggestions.disabled).assertEqual(c.onSurfaceDisabled); // link-suggestions-disabled
+        expect(linkSuggestions.focus).assertEqual(c.focusRing); // link-suggestions-focus
+        const localGraph = InkLocalGraphLook.of(c);
+        expect(localGraph.current).assertEqual(c.accent); // local-graph-current
+        expect(localGraph.currentLabel).assertEqual(c.onSurface); // local-graph-current-label
+        expect(localGraph.node).assertEqual(c.surfaceRaised); // local-graph-node
+        expect(localGraph.nodeEdge).assertEqual(c.outlineStrong); // local-graph-node-edge
+        expect(localGraph.line).assertEqual(c.outlineStrong); // local-graph-line
+        expect(localGraph.label).assertEqual(c.onSurfaceMuted); // local-graph-label
+        expect(localGraph.hover).assertEqual(c.surfaceSunken); // local-graph-hover
+        expect(localGraph.ring).assertEqual(c.accent); // local-graph-ring
+        expect(localGraph.card).assertEqual(c.surfaceRaised); // local-graph-card
+        expect(localGraph.cardEdge).assertEqual(c.outline); // local-graph-card-edge
+        expect(localGraph.cardTitle).assertEqual(c.onSurface); // local-graph-card-title
+        expect(localGraph.cardMeta).assertEqual(c.onSurfaceMuted); // local-graph-card-meta
+        expect(localGraph.open).assertEqual(c.accent); // local-graph-open
+        expect(localGraph.openLabel).assertEqual(c.onAccent); // local-graph-open-label
+        expect(localGraph.legend).assertEqual(c.onSurfaceMuted); // local-graph-legend
+        expect(localGraph.legendMark).assertEqual(c.outlineStrong); // local-graph-legend-mark
+        expect(localGraph.depthEdge).assertEqual(c.accent); // local-graph-depth-edge
+        expect(localGraph.depth).assertEqual(c.onSurface); // local-graph-depth
+        expect(localGraph.icon).assertEqual(c.onSurface); // local-graph-icon
+        expect(localGraph.disabled).assertEqual(c.onSurfaceDisabled); // local-graph-disabled
+        expect(localGraph.disabledFill).assertEqual(c.surfaceSunken); // local-graph-disabled-fill
+        expect(localGraph.focus).assertEqual(c.focusRing); // local-graph-focus
+        const lookUpCard = InkLookUpCardLook.of(c);
+        expect(lookUpCard.card).assertEqual(c.surfaceRaised); // look-up-card-card
+        expect(lookUpCard.edge).assertEqual(c.outline); // look-up-card-edge
+        expect(lookUpCard.word).assertEqual(c.onSurface); // look-up-card-word
+        expect(lookUpCard.meta).assertEqual(c.onSurfaceMuted); // look-up-card-meta
+        expect(lookUpCard.text).assertEqual(c.onSurface); // look-up-card-text
+        expect(lookUpCard.action).assertEqual(c.onSurface); // look-up-card-action
+        expect(lookUpCard.actionEdge).assertEqual(c.outlineStrong); // look-up-card-action-edge
+        expect(lookUpCard.link).assertEqual(c.accent); // look-up-card-link
+        expect(lookUpCard.highlight).assertEqual(c.surfaceSunken); // look-up-card-highlight
+        expect(lookUpCard.disabled).assertEqual(c.onSurfaceDisabled); // look-up-card-disabled
+        expect(lookUpCard.focus).assertEqual(c.focusRing); // look-up-card-focus
+        const noteInfo = InkNoteInfoLook.of(c);
+        expect(noteInfo.key).assertEqual(c.onSurfaceMuted); // note-info-key
+        expect(noteInfo.keyIcon).assertEqual(c.onSurfaceMuted); // note-info-key-icon
+        expect(noteInfo.value).assertEqual(c.onSurface); // note-info-value
+        expect(noteInfo.tagEdge).assertEqual(c.outlineStrong); // note-info-tag-edge
+        expect(noteInfo.box).assertEqual(c.outlineStrong); // note-info-box
+        expect(noteInfo.boxOn).assertEqual(c.accent); // note-info-box-on
+        expect(noteInfo.check).assertEqual(c.onAccent); // note-info-check
+        expect(noteInfo.link).assertEqual(c.accent); // note-info-link
+        expect(noteInfo.divider).assertEqual(c.outline); // note-info-divider
+        expect(noteInfo.action).assertEqual(c.accent); // note-info-action
+        expect(noteInfo.detail).assertEqual(c.onSurfaceMuted); // note-info-detail
+        expect(noteInfo.hover).assertEqual(c.surfaceSunken); // note-info-hover
+        expect(noteInfo.field).assertEqual(c.surfaceSunken); // note-info-field
+        expect(noteInfo.fieldEdge).assertEqual(c.outlineStrong); // note-info-field-edge
+        expect(noteInfo.placeholder).assertEqual(c.onSurfaceMuted); // note-info-placeholder
+        expect(noteInfo.typeCheck).assertEqual(c.accent); // note-info-type-check
+        expect(noteInfo.disabled).assertEqual(c.onSurfaceDisabled); // note-info-disabled
+        expect(noteInfo.focus).assertEqual(c.focusRing); // note-info-focus
+        const pdfFormField = InkPdfFormFieldLook.of(c);
+        expect(pdfFormField.edge).assertEqual(c.lasso); // pdf-form-field-edge
+        expect(pdfFormField.mark).assertEqual(c.lasso); // pdf-form-field-mark
+        expect(pdfFormField.caret).assertEqual(c.lasso); // pdf-form-field-caret
+        expect(pdfFormField.focus).assertEqual(c.lasso); // pdf-form-field-focus
+        expect(pdfFormField.disabled).assertEqual(c.lasso); // pdf-form-field-disabled
+        const pdfSelectionMenu = InkPdfSelectionMenuLook.of(c);
+        expect(pdfSelectionMenu.bar).assertEqual(c.surfaceRaised); // pdf-selection-menu-bar
+        expect(pdfSelectionMenu.edge).assertEqual(c.outlineStrong); // pdf-selection-menu-edge
+        expect(pdfSelectionMenu.colorEdge).assertEqual(c.outlineStrong); // pdf-selection-menu-color-edge
+        expect(pdfSelectionMenu.label).assertEqual(c.onSurface); // pdf-selection-menu-label
+        expect(pdfSelectionMenu.divider).assertEqual(c.outline); // pdf-selection-menu-divider
+        expect(pdfSelectionMenu.highlight).assertEqual(c.surfaceSunken); // pdf-selection-menu-highlight
+        expect(pdfSelectionMenu.open).assertEqual(c.accentContainer); // pdf-selection-menu-open
+        expect(pdfSelectionMenu.openEdge).assertEqual(c.accent); // pdf-selection-menu-open-edge
+        expect(pdfSelectionMenu.openLabel).assertEqual(c.onAccentContainer); // pdf-selection-menu-open-label
+        expect(pdfSelectionMenu.disabled).assertEqual(c.onSurfaceDisabled); // pdf-selection-menu-disabled
+        expect(pdfSelectionMenu.focus).assertEqual(c.focusRing); // pdf-selection-menu-focus
+        const presenterBar = InkPresenterBarLook.of(c);
+        expect(presenterBar.bar).assertEqual(c.surfaceRaised); // presenter-bar-bar
+        expect(presenterBar.edge).assertEqual(c.outlineStrong); // presenter-bar-edge
+        expect(presenterBar.icon).assertEqual(c.onSurface); // presenter-bar-icon
+        expect(presenterBar.end).assertEqual(c.accent); // presenter-bar-end
+        expect(presenterBar.number).assertEqual(c.onSurfaceMuted); // presenter-bar-number
+        expect(presenterBar.tool).assertEqual(c.accentContainer); // presenter-bar-tool
+        expect(presenterBar.toolEdge).assertEqual(c.accent); // presenter-bar-tool-edge
+        expect(presenterBar.toolIcon).assertEqual(c.onAccentContainer); // presenter-bar-tool-icon
+        expect(presenterBar.highlight).assertEqual(c.surfaceSunken); // presenter-bar-highlight
+        expect(presenterBar.handle).assertEqual(c.outlineStrong); // presenter-bar-handle
+        expect(presenterBar.time).assertEqual(c.onSurface); // presenter-bar-time
+        expect(presenterBar.clock).assertEqual(c.onSurfaceMuted); // presenter-bar-clock
+        expect(presenterBar.disabled).assertEqual(c.onSurfaceDisabled); // presenter-bar-disabled
+        expect(presenterBar.focus).assertEqual(c.focusRing); // presenter-bar-focus
+        const tableView = InkTableViewLook.of(c);
+        expect(tableView.container).assertEqual(c.surfaceRaised); // table-view-container
+        expect(tableView.edge).assertEqual(c.outline); // table-view-edge
+        expect(tableView.title).assertEqual(c.onSurface); // table-view-title
+        expect(tableView.action).assertEqual(c.accent); // table-view-action
+        expect(tableView.filterFill).assertEqual(c.accentContainer); // table-view-filter-fill
+        expect(tableView.filterEdge).assertEqual(c.accent); // table-view-filter-edge
+        expect(tableView.filterLabel).assertEqual(c.onAccentContainer); // table-view-filter-label
+        expect(tableView.header).assertEqual(c.onSurfaceMuted); // table-view-header
+        expect(tableView.headerSorted).assertEqual(c.onSurface); // table-view-header-sorted
+        expect(tableView.headerLine).assertEqual(c.outlineStrong); // table-view-header-line
+        expect(tableView.cell).assertEqual(c.onSurface); // table-view-cell
+        expect(tableView.meta).assertEqual(c.onSurfaceMuted); // table-view-meta
+        expect(tableView.divider).assertEqual(c.outline); // table-view-divider
+        expect(tableView.hover).assertEqual(c.surfaceSunken); // table-view-hover
+        expect(tableView.selectedFill).assertEqual(c.accentContainer); // table-view-selected-fill
+        expect(tableView.selectedEdge).assertEqual(c.accent); // table-view-selected-edge
+        expect(tableView.selectedText).assertEqual(c.onAccentContainer); // table-view-selected-text
+        expect(tableView.progress).assertEqual(c.accent); // table-view-progress
+        expect(tableView.track).assertEqual(c.surfaceSunken); // table-view-track
+        expect(tableView.cardEdge).assertEqual(c.outlineStrong); // table-view-card-edge
+        expect(tableView.disabled).assertEqual(c.onSurfaceDisabled); // table-view-disabled
+        expect(tableView.focus).assertEqual(c.focusRing); // table-view-focus
+      });
+    });
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);

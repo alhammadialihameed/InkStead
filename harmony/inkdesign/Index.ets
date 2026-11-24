@@ -211,5 +211,25 @@ export {
 } from './src/main/ets/tools/InkPagePieces';
 export { InkCanvasDraw, InkCanvasNode, InkCanvasReaderLayer, InkRect } from './src/main/ets/tools/InkCanvasHelpers';
 
+// Group 6: Reading and writing.
+export {
+  InkBacklinksLook,
+  InkEditorBlocksLook,
+  InkEpubReaderSettingsLook,
+  InkExcerptLook,
+  InkExtraMarginLook,
+  InkFormatBarLook,
+  InkHighlightColorsLook,
+  InkKanbanBoardLook,
+  InkLinkSuggestionsLook,
+  InkLocalGraphLook,
+  InkLookUpCardLook,
+  InkNoteInfoLook,
+  InkPdfFormFieldLook,
+  InkPdfSelectionMenuLook,
+  InkPresenterBarLook,
+  InkTableViewLook
+} from './src/main/ets/reading/InkReadingLooks';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
