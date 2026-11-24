@@ -364,6 +364,53 @@ fn a_recording_deleted_from_an_encrypted_notebook_stays_encrypted() {
 }
 
 #[test]
+fn locking_never_loses_a_recording_in_an_encrypted_notebook() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        inkstead_core::OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let summary = lib.create_notebook("Biology").unwrap();
+    let id = NotebookId::parse(&summary.id).unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.encrypt_item("Biology.ink").unwrap();
+    // Locks as soon as the app goes to the background.
+    lib.set_encryption_auto_lock(0).unwrap();
+
+    let start = lib.start_recording(&id, "Lecture", 64_000, None).unwrap();
+    fs::write(&start.chunk_path, TONE).unwrap();
+    // A lecture goes on in the background: auto-lock waits for it.
+    assert!(!lib.lock_encryption_if_idle(true).unwrap());
+    assert!(lib.encryption_unlocked());
+    assert!(start.chunk_path.exists());
+    assert!(lib.recording_status().is_some());
+
+    // Locking by hand ends the recording first and keeps it, encrypted.
+    lib.lock_encryption().unwrap();
+    assert!(!lib.encryption_unlocked());
+    assert!(lib.recording_status().is_none());
+    let audio = dir.path().join("Biology.ink/audio");
+    let files: Vec<String> = fs::read_dir(&audio)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(
+        files
+            .iter()
+            .any(|f| f.starts_with(&start.id) && f.ends_with(".m4a.age")),
+        "{files:?}"
+    );
+}
+
+#[test]
 fn imports_keep_m4a_and_aac_as_they_are() {
     let s = setup();
     let src = tempfile::tempdir().unwrap();

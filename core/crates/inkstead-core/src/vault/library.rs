@@ -374,6 +374,14 @@ impl Library {
             return Ok(());
         }
         let mut result = Ok(());
+        // A recording into an encrypted notebook is ended and kept first:
+        // its audio waits in the app's private storage, which locking
+        // clears.
+        if self.recording_sealed()
+            && let Err(e) = self.stop_recording()
+        {
+            result = Err(e);
+        }
         for (path, note) in self.open_notes() {
             if vault.is_sealed(&note.doc_id()) {
                 if let Err(e) = note.save() {
@@ -411,7 +419,11 @@ impl Library {
         let minutes = self
             .encryption_setting()?
             .map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes);
-        let due = if minutes == 0 {
+        // A recording into an encrypted notebook (a lecture with the app in
+        // the background) counts as use: auto-lock waits until it ends.
+        let due = if self.recording_sealed() {
+            false
+        } else if minutes == 0 {
             in_background
         } else {
             vault.idle().as_secs() >= u64::from(minutes) * 60
