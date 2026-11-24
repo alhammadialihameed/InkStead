@@ -22,8 +22,9 @@ import org.junit.runner.RunWith
  * which was the workspace's Compose state the app around the editor reads (the phone emulator's trace of a scroll,
  * 24 November 2026; WorkspacePagesTest checks the state itself). The notebook's host must stay as it is.
  *
- * Still open: the editor screen itself runs again once per page change, because it reads the editor's state as one
- * value (two page changes, two compositions on the phone emulator). Narrowing that is part of the editor's rebuild.
+ * The editor screen itself ran again once per page change, because it read the editor's state as one value; the
+ * open page now lives apart (PageScrollRecompositionTest). Here the Pages panel opens and closes between the page
+ * changes on a phone, which the screen does show, so this test keeps its looser bound.
  */
 @RunWith(AndroidJUnit4::class)
 class PageChangeRecompositionTest {

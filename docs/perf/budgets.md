@@ -540,6 +540,20 @@ more things from this window: pinch zoom does not work on the phone (the system'
 leaves the scale as it is), a bug of the app, not of argent's input; and the title's page number for the screen reader
 was right after all (argent's `describe` had shown an old tree).
 
+**Then the editor screen itself (phone emulator, the same day).** The screen read the editor's state as one value,
+so every page change composed the whole screen and its body again (`PageScrollRecompositionTest`: 6 of 6 on main). The
+open page now lives apart from the rest of the editor's state and only small scopes read it, and the screen reads the
+canvas's read mode, notice and editing through derived states; a page change composes neither the screen nor its
+body (0 of 6). Scrolling, six runs each, alternating, load 3 to 4.5:
+
+| Build | Page layer frames per run | Median interval | Late window frames |
+|---|---|---|---|
+| main | 43 to 58 | 34 to 55 ms | 40 to 62 % |
+| With the change | 47 to 83 | 36 to 52 ms | 30 to 52 % |
+
+More page frames reach the screen and fewer window frames are late, but the emulator's GPU pipe still sets the
+interval; a phone shows what is left.
+
 ## The first notebook opened after a launch, warmed up (#183), iPad simulator, 24 November 2026
 
 The first notebook opened after a launch took about 200 ms more than the next ones.
