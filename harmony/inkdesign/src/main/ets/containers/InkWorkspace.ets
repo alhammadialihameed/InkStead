@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LengthMetrics } from '@kit.ArkUI';
+import { KeyCode } from '@kit.InputKit';
 import {
   DocumentTabsTokens,
   EditBarTokens,
@@ -194,6 +195,8 @@ export struct InkDocumentTab {
   @Prop badge: string = '';
   @Prop badgeLabel: ResourceStr = '';
   @Prop closeLabel: ResourceStr = '';
+  /** Where the tab's menu is, for the screen reader (ArkUI has no named actions). */
+  @Prop hint: ResourceStr = '';
   @Prop maxWidth: number = 200;
   @Prop theme: string = '';
   @Prop controlId: string = '';
@@ -236,6 +239,7 @@ export struct InkDocumentTab {
     .border(this.open ? { width: 1, color: this.look().openEdge } : { width: 0 })
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityText(this.label)
+    .accessibilityDescription(inkString(this.getUIContext().getHostContext(), this.hint))
     .attributeModifier(new InkSelectedRow(this.open))
     .id(this.controlId)
     .onClick(() => this.onOpen())
@@ -260,9 +264,13 @@ export struct InkSplitDivider {
   @Prop dragging: boolean = false;
   @Prop dividerWidth: number = 12;
   @Prop label: ResourceStr = '';
+  /** The leading pane's share, 0 to 100, read as "Divider, 50 percent". */
+  @Prop percent: number = 50;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  /** A keyboard step: -1 toward the start, +1 toward the end (the arrow keys follow the reading direction). */
+  onStep: (direction: number) => void = () => {};
 
   build() {
     Stack() {
@@ -275,7 +283,21 @@ export struct InkSplitDivider {
     .width(this.dividerWidth)
     .height('100%')
     .backgroundColor(this.look().divider)
-    .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
+    .focusable(true)
+    .focusBox(InkTheme.focusBox(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode))))
+    .onKeyEvent((event: KeyEvent) => {
+      if (event.type !== KeyType.Down) {
+        return;
+      }
+      if (event.keyCode === KeyCode.KEYCODE_DPAD_LEFT) {
+        this.onStep(-1);
+        event.stopPropagation();
+      } else if (event.keyCode === KeyCode.KEYCODE_DPAD_RIGHT) {
+        this.onStep(1);
+        event.stopPropagation();
+      }
+    })
+    .accessibilityText(`${inkString(this.getUIContext().getHostContext(), this.label)}, ${Math.round(this.percent)} %`)
     .id(this.controlId)
   }
 
@@ -299,18 +321,21 @@ export struct InkPagePill {
   onTap: () => void = () => {};
 
   build() {
-    Text(this.label)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.headline)
-      .fontColor(this.look().label)
-      .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
-      .backgroundColor(this.look().fill)
-      .border({ width: 1, color: this.look().edge })
-      .borderRadius(Radius.full)
-      .accessibilityText(typeof this.spoken === 'string' && this.spoken.length === 0 ? this.label :
-        inkString(this.getUIContext().getHostContext(), this.spoken))
-      .id(this.controlId)
-      .onClick(() => this.onTap())
+    // A Button, so the screen reader says "button" and a keyboard reaches it.
+    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+      Text(this.label)
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.look().label)
+    }
+    .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
+    .backgroundColor(this.look().fill)
+    .border({ width: 1, color: this.look().edge })
+    .focusBox(InkTheme.focusBox(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode))))
+    .accessibilityText(typeof this.spoken === 'string' && this.spoken.length === 0 ? this.label :
+      inkString(this.getUIContext().getHostContext(), this.spoken))
+    .id(this.controlId)
+    .onClick(() => this.onTap())
   }
 
   private look(): InkPagePillLook {

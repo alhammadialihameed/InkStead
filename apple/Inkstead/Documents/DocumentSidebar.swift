@@ -861,14 +861,10 @@ struct DocumentSearchPanel: View {
             }
             .padding([.horizontal, .top], Tokens.Spacing.s3)
 
-            Picker(selection: $scope) {
-                Text("Whole book").tag(Scope.book)
-                Text("This chapter").tag(Scope.chapter)
-                Text("My notes").tag(Scope.notes)
-            } label: {
-                EmptyView()
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text(verbatim: ""), selection: $scope, segments: [
+                InkSegment(Scope.book, Text("Whole book")), InkSegment(Scope.chapter, Text("This chapter")),
+                InkSegment(Scope.notes, Text("My notes")),
+            ])
             .padding(Tokens.Spacing.s3)
             .accessibilityIdentifier("pdf.search.scope")
 

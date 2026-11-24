@@ -24,18 +24,12 @@ struct AudioSettingsSections: View {
     var body: some View {
         Section {
             SegmentedSettingRow(title: Text(audio: "Quality"), identifier: "audio.settings.quality") {
-                Picker(selection: $settings.quality) {
-                    ForEach(AudioSettings.qualityChoices) { Text(verbatim: $0.segmentTitle).tag($0) }
-                } label: {
-                    Text(audio: "Quality")
-                }
+                InkSegmentedControl(Text(audio: "Quality"), selection: $settings.quality,
+                    segments: AudioSettings.qualityChoices.map { InkSegment($0, Text(verbatim: $0.segmentTitle)) })
             }
             SegmentedSettingRow(title: Text(audio: "Resume after a call"), identifier: "audio.settings.resume", stacked: true) {
-                Picker(selection: $settings.resumeAfterCall) {
-                    ForEach(ResumeChoice.allCases) { Text(verbatim: $0.title).tag($0) }
-                } label: {
-                    Text(audio: "Resume after a call")
-                }
+                InkSegmentedControl(Text(audio: "Resume after a call"), selection: $settings.resumeAfterCall,
+                    segments: ResumeChoice.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
             }
             Toggle(isOn: $settings.longRecordings) {
                 SettingLabel(Text(audio: "Long recordings"), detail: Text(audio: "Goes on in the background, up to 8 hours"))
@@ -55,11 +49,8 @@ struct AudioSettingsSections: View {
                 Text(audio: "Default speed")
             }
             SegmentedSettingRow(title: Text(audio: "Skip step"), identifier: "audio.settings.skip") {
-                Picker(selection: $settings.skipSeconds) {
-                    ForEach(AudioSettings.skipChoices, id: \.self) { Text(verbatim: AudioL10n.format("%lld s", $0)).tag($0) }
-                } label: {
-                    Text(audio: "Skip step")
-                }
+                InkSegmentedControl(Text(audio: "Skip step"), selection: $settings.skipSeconds,
+                    segments: AudioSettings.skipChoices.map { InkSegment($0, Text(verbatim: AudioL10n.format("%lld s", $0))) })
             }
             Toggle(isOn: $settings.keepPlaying) { Text(audio: "Keep playing after leaving the notebook") }
         } header: {
@@ -111,8 +102,6 @@ struct SegmentedSettingRow<Control: View>: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                     SettingLabel(title)
                     control
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
                 }
                 .padding(.vertical, Tokens.Spacing.s1)
             } else {
@@ -121,15 +110,11 @@ struct SegmentedSettingRow<Control: View>: View {
                         SettingLabel(title)
                         Spacer(minLength: Tokens.Spacing.s3)
                         control
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
                             .fixedSize()
                     }
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                         SettingLabel(title)
                         control
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
                     }
                 }
             }

@@ -60,12 +60,10 @@ struct FlashcardPanel: View {
                             .task(id: draft.question?.selection) { await recognizeQuestion() }
                     }
                     section(SL.tr("Answer")) {
-                        Picker(selection: binding(\.answerMode)) {
-                            Text(s: "Type").tag(CardDraft.AnswerMode.type)
-                            Text(s: "Write").tag(CardDraft.AnswerMode.write)
-                            Text(s: "Select on page").tag(CardDraft.AnswerMode.select)
-                        } label: { EmptyView() }
-                            .pickerStyle(.segmented)
+                        InkSegmentedControl(Text(s: "Answer"), selection: binding(\.answerMode), segments: [
+                            InkSegment(CardDraft.AnswerMode.type, Text(s: "Type")), InkSegment(CardDraft.AnswerMode.write, Text(s: "Write")),
+                            InkSegment(CardDraft.AnswerMode.select, Text(s: "Select on page")),
+                        ])
                             .onChange(of: draft.answerMode) { _, mode in
                                 // One read, then one write: reading the draft inside its own
                                 // write is an overlapping access and stops the app.
@@ -109,11 +107,9 @@ struct FlashcardPanel: View {
                     HStack {
                         Text(s: "Direction")
                         Spacer()
-                        Picker(selection: binding(\.bothWays)) {
-                            Text(s: "One way").tag(false)
-                            Text(s: "Both ways").tag(true)
-                        } label: { EmptyView() }
-                            .pickerStyle(.segmented)
+                        InkSegmentedControl(Text(s: "Direction"), selection: binding(\.bothWays), segments: [
+                            InkSegment(false, Text(s: "One way")), InkSegment(true, Text(s: "Both ways")),
+                        ])
                             .frame(maxWidth: 220)
                     }
                     Toggle(isOn: Binding(
@@ -242,11 +238,9 @@ struct OcclusionEditor: View {
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                     canvas(draft)
-                    Picker(selection: Binding(get: { draft.hideAll }, set: { model.occlusionDraft?.hideAll = $0 })) {
-                        Text(s: "Hide all, guess one").tag(true)
-                        Text(s: "Hide one, guess one").tag(false)
-                    } label: { EmptyView() }
-                        .pickerStyle(.segmented)
+                    InkSegmentedControl(Text(verbatim: ""), selection: Binding(get: { draft.hideAll }, set: { model.occlusionDraft?.hideAll = $0 }), segments: [
+                        InkSegment(true, Text(s: "Hide all, guess one")), InkSegment(false, Text(s: "Hide one, guess one")),
+                    ])
                     List {
                         ForEach(draft.shapes) { shape in
                             HStack {

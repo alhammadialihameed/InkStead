@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import PDFKit
+import os
 import SwiftUI
 
 /// Opens a PDF or EPUB from the library full screen (DOC-01, DOC-08).
@@ -50,11 +51,13 @@ struct PDFReaderScreen: View {
                 )
             } else if let locked {
                 passwordPrompt(locked)
-            } else if let failure {
+            } else if failure != nil {
+                // What went wrong and what to do, in words; the error itself goes to the log, never
+                // on screen (it named the core's types and a missing library's search paths).
                 ContentUnavailableView {
-                    Label("This file is damaged", systemImage: "exclamationmark.triangle")
+                    Label("This file can't be opened", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text(verbatim: failure)
+                    Text("Inkstead can't read this file. If it opens in another app, import a fresh copy.")
                 } actions: {
                     Button(action: onClose) { backTitle }
                 }
@@ -91,11 +94,13 @@ struct PDFReaderScreen: View {
                 start(backend: backend, pdf: pdf)
             }
         case .failure(let error):
-            failure = error.localizedDescription
+            Self.log.error("PDF did not open: \(error.userMessage, privacy: .private)")
+            failure = error.userMessage
         }
     }
 
     @State private var pendingBackend: DocumentBackend?
+    private static let log = Logger(subsystem: "org.inkstead.app", category: "documents")
 
     private func start(backend: DocumentBackend, pdf: PDFDocument) {
         let opened = PDFReaderModel(library: library, backend: backend, pdf: pdf)

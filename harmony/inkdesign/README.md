@@ -57,3 +57,19 @@ In debug builds, open it from Settings › Crash reports › Design gallery. The
 
 Haptics beyond the system's own (the stepper's tick, the composer's impact) need `ohos.permission.VIBRATE`. The
 app doesn't ask for that permission yet.
+
+## Group 5, Canvas and ink tools (part A)
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Swatch | `InkPenSwatch` | none (our own swatch) | "Blue, selected" read out (API 13 and up) |
+| Width picker | `InkWidthPicker` | own-control (the page asks for SegmentButton, whose images can't take the dot colors) | The arrow keys between widths |
+| Width slider | `InkWidthSlider`, `InkWidthScale` | native (Slider, steps as the ruler's ticks) | The disabled look; the steps' haptic |
+| Tool button | `InkToolButton` | native (Button) | "Pen, blue, selected"; Draw with finger "off" |
+
+## Group 5, Canvas and ink tools (part B)
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Tool tray | `InkToolTray` (the floating pen panel), `InkTrayPenSlot`, `InkTrayColorWheel` | none (our own panel; the screen draws its pens) | Drag, collapse and open with the screen reader; stylus hover |
+| Pen box | `InkPenTile`, `InkPenBoxLabel`, `InkPenBoxSetting` | none (our tiles; the screen's Grid reorders) | "Blue, fountain pen, 0.7 millimeters, selected"; the long press menu |

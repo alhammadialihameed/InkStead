@@ -34,13 +34,9 @@ struct WebDavSignInForm: View {
 
     var body: some View {
         Section {
-            Picker(selection: $mode) {
-                Text(verbatim: "Nextcloud").tag(Mode.nextcloud)
-                Text("Other WebDAV").tag(Mode.webDav)
-            } label: {
-                Text("Server")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text("Server"), selection: $mode, segments: [
+                InkSegment(Mode.nextcloud, Text(verbatim: "Nextcloud")), InkSegment(Mode.webDav, Text("Other WebDAV")),
+            ])
             .disabled(isWaiting || isBusy)
             .accessibilityIdentifier("webdav.mode")
             if mode == .nextcloud {

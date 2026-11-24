@@ -239,11 +239,9 @@ struct TodoTxtScreen: View {
                 Text(verbatim: LibraryPath.lastComponent(path))
                     .font(.reading(.title, weight: .semibold))
                 Spacer()
-                Picker(selection: $asText) {
-                    Text(k: "List").tag(false)
-                    Text(k: "Text").tag(true)
-                } label: { Text(k: "View") }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text(k: "View"), selection: $asText, segments: [
+                    InkSegment(false, Text(k: "List")), InkSegment(true, Text(k: "Text")),
+                ])
                 .fixedSize()
                 Menu {
                     Toggle(isOn: $showsDone) { Text(k: "Show done") }
@@ -364,13 +362,10 @@ struct CalendarTxtScreen: View {
                 Text(verbatim: LibraryPath.lastComponent(path))
                     .font(.reading(.title, weight: .semibold))
                 Spacer()
-                Picker(selection: $mode) {
-                    Text(k: "List").tag(Mode.list)
-                    Text(k: "Week").tag(Mode.week)
-                    Text(k: "Month").tag(Mode.month)
-                    Text(k: "Text").tag(Mode.text)
-                } label: { Text(k: "View") }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text(k: "View"), selection: $mode, segments: [
+                    InkSegment(Mode.list, Text(k: "List")), InkSegment(Mode.week, Text(k: "Week")),
+                    InkSegment(Mode.month, Text(k: "Month")), InkSegment(Mode.text, Text(k: "Text")),
+                ])
                 .fixedSize()
                 Menu {
                     Button { adding = DayString.today } label: { KLabel("Add an entry", systemImage: "plus") }

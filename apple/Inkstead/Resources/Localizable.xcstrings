@@ -1,6 +1,29 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Inkstead can't read this file. If it opens in another app, import a fresh copy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستطيع Inkstead قراءة هذا الملف. إذا كان يُفتح في تطبيق آخر، فاستورد نسخة جديدة منه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead can't read this file. If it opens in another app, import a fresh copy."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead kan dit bestand niet lezen. Als het in een andere app wel opent, importeer het dan opnieuw."
+          }
+        }
+      }
+    },
     "Page menu" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14,6 +37,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paginamenu"
+          }
+        }
+      }
+    },
+    "This file can't be opened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر فتح هذا الملف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can't be opened"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit bestand kan niet worden geopend"
           }
         }
       }

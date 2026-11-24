@@ -278,12 +278,8 @@ struct CanvasSettingsView: View {
                 HStack {
                     SettingLabel(Text(verbatim: L10n.tr("Palm size")), scope: .thisDevice)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Picker(selection: palm) {
-                        ForEach(PalmSize.allCases) { Text(verbatim: $0.title).tag($0) }
-                    } label: {
-                        Text(verbatim: L10n.tr("Palm size"))
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text(verbatim: L10n.tr("Palm size")), selection: palm,
+                        segments: PalmSize.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
                     .fixedSize()
                     .accessibilityIdentifier("settings.palm")
                 }

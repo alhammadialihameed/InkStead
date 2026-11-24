@@ -136,7 +136,13 @@ final class CoreGapsUITests: XCTestCase {
         let pdf = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
         XCTAssertTrue(pdf.waitForExistence(timeout: 15), "the PDF is not in the library")
         pdf.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "PDF not opened")
+        let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
+        if !opened, app.staticTexts["This file can't be opened"].exists {
+            // A build without Frameworks/PDFium.xcframework can't open any PDF.
+            XCTFail("PDFium missing: this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
+            return
+        }
+        XCTAssertTrue(opened, "PDF not opened")
         sleep(1)
 
         // Underline: a long press selects a line, then Underline.
@@ -152,7 +158,7 @@ final class CoreGapsUITests: XCTestCase {
 
         // Mark A2: the underline becomes a strikethrough in its menu.
         pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
-        let kind = app.segmentedControls["pdf.highlight.kind"].firstMatch
+        let kind = app.otherElements["pdf.highlight.kind"].firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "no Highlight, Underline, Strike in the mark's menu")
         XCTAssertTrue(kind.buttons["Underline"].isSelected, "the mark is not an underline")
         kind.buttons["Strike"].tap()

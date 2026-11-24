@@ -171,6 +171,22 @@
     {
       "name": "ink_version_current",
       "value": "الحالي"
+    },
+    {
+      "name": "ink_width",
+      "value": "العرض"
+    },
+    {
+      "name": "ink_mm_spoken",
+      "value": "%s مليمتر"
+    },
+    {
+      "name": "ink_tray_collapse",
+      "value": "طي لوحة الأقلام"
+    },
+    {
+      "name": "ink_tray_open",
+      "value": "فتح لوحة الأقلام"
     }
   ]
 }

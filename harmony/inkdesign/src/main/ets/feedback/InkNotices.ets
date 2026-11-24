@@ -6,6 +6,7 @@ import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from 
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
+import { InkAnnounce } from '../InkAnnounce';
 import { InkGlyphs } from './InkGlyphs';
 
 /** A Banner's kind: what happened. */
@@ -87,11 +88,27 @@ export struct InkBanner {
   @Prop closable: boolean = true;
   @Prop closeLabel: ResourceStr = $r('app.string.ink_close');
   @Prop icon: string = '';
+  /** Said to the screen reader when it appears; false when the screen says it itself. */
+  @Prop announce: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onAction: () => void = () => {};
   onClose: () => void = () => {};
+
+  aboutToAppear(): void {
+    if (this.announce) {
+      const ctx = this.getUIContext().getHostContext();
+      const words: string[] = [];
+      if (inkIsSet(this.title)) {
+        words.push(inkString(ctx, this.title));
+      }
+      if (inkIsSet(this.message)) {
+        words.push(inkString(ctx, this.message));
+      }
+      InkAnnounce.say(ctx, words.join(', '));
+    }
+  }
 
   build() {
     Row({ space: Spacing.s3 }) {
@@ -110,8 +127,11 @@ export struct InkBanner {
             .fontColor(this.look().message)
         }
         if (inkIsSet(this.actionLabel)) {
-          inkTextAction(this.actionLabel, this.actionAvailable ? this.look().action : this.look().disabled,
-            this.actionAvailable, () => this.onAction())
+          Row() {
+            inkTextAction(this.actionLabel, this.actionAvailable ? this.look().action : this.look().disabled,
+              this.actionAvailable, () => this.onAction())
+          }
+          .id(`${this.controlId}Action`)
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -161,10 +181,23 @@ export class InkToastLook {
 export struct InkToastView {
   @Prop text: ResourceStr = '';
   @Prop actionLabel: ResourceStr = '';
+  /** Said to the screen reader when it appears; false when the screen says it itself. */
+  @Prop announce: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onAction: () => void = () => {};
+
+  aboutToAppear(): void {
+    if (this.announce) {
+      const ctx = this.getUIContext().getHostContext();
+      const words: string[] = [inkString(ctx, this.text)];
+      if (inkIsSet(this.actionLabel)) {
+        words.push(inkString(ctx, this.actionLabel));
+      }
+      InkAnnounce.say(ctx, words.join(', '));
+    }
+  }
 
   build() {
     Row({ space: Spacing.s3 }) {
@@ -313,6 +346,8 @@ export class InkContextBarLook {
 export struct InkContextBar {
   @Prop icon: string = '';
   @Prop words: ResourceStr = '';
+  /** Said to the screen reader when it appears; false when the screen says it itself. */
+  @Prop announce: boolean = true;
   @Prop quietLabel: ResourceStr = '';
   @Prop mainLabel: ResourceStr = '';
   @Prop theme: string = '';
@@ -320,6 +355,13 @@ export struct InkContextBar {
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onQuiet: () => void = () => {};
   onMain: () => void = () => {};
+
+  aboutToAppear(): void {
+    if (this.announce) {
+      const ctx = this.getUIContext().getHostContext();
+      InkAnnounce.say(ctx, inkString(ctx, this.words));
+    }
+  }
 
   build() {
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
@@ -333,6 +375,8 @@ export struct InkContextBar {
           .flexShrink(1)
       }
       .flexShrink(1)
+      .accessibilityGroup(true)
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.words))
       Row({ space: Spacing.s1 }) {
         if (inkIsSet(this.quietLabel)) {
           inkTextAction(this.quietLabel, this.look().action, true, () => this.onQuiet())

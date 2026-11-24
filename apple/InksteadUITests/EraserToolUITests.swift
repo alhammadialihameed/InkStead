@@ -42,7 +42,7 @@ final class EraserToolUITests: XCTestCase {
         eraser.tap()
         XCTAssertTrue(wait { eraser.isSelected }, "the eraser is not the tool in hand")
         XCTAssertEqual(eraser.value as? String, "Precise")
-        let mode = app.segmentedControls["eraser.mode"].firstMatch
+        let mode = app.otherElements["eraser.mode"].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: 5), "no eraser mode in the tray")
         XCTAssertTrue(mode.buttons["Precise"].isSelected)
 
