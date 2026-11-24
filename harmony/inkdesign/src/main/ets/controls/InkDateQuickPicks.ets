@@ -2,6 +2,7 @@
 
 import { LengthMetrics } from '@kit.ArkUI';
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { DateQuickPicksTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 import { InkSelectedButton } from '../InkA11y';
@@ -20,14 +21,15 @@ export class InkDatePicksLook {
 
   static of(c: ThemeColors, chosen: boolean, enabled: boolean): InkDatePicksLook {
     const look = new InkDatePicksLook();
-    look.fill = chosen && enabled ? c.accentContainer : c.surfaceRaised;
-    look.edge = !enabled ? c.onSurfaceDisabled : chosen ? c.accent : c.outlineStrong;
+    const T = DateQuickPicksTokens;
+    look.fill = chosen && enabled ? T.chosenFill(c) : T.chipFill(c);
+    look.edge = !enabled ? T.disabled(c) : chosen ? T.chosenEdge(c) : T.chipEdge(c);
     look.edgeWidth = chosen ? 1.5 : 1;
-    look.label = !enabled ? c.onSurfaceDisabled : chosen ? c.onAccentContainer : c.onSurface;
-    look.rowLabel = enabled ? c.onSurface : c.onSurfaceDisabled;
-    look.rowIcon = enabled ? c.onSurfaceMuted : c.onSurfaceDisabled;
-    look.rowValue = c.onSurfaceMuted;
-    look.divider = c.outline;
+    look.label = !enabled ? T.disabled(c) : chosen ? T.chosenLabel(c) : T.chipLabel(c);
+    look.rowLabel = enabled ? T.rowLabel(c) : T.disabled(c);
+    look.rowIcon = enabled ? T.rowIcon(c) : T.disabled(c);
+    look.rowValue = T.rowValue(c);
+    look.divider = T.divider(c);
     return look;
   }
 }

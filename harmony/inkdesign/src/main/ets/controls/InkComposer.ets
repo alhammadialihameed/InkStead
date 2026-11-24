@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { ComposerTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString, inkIsRtl } from '../InkText';
 
@@ -27,24 +28,26 @@ export class InkComposerLook {
 
   static of(c: ThemeColors, enabled: boolean): InkComposerLook {
     const look = new InkComposerLook();
-    look.field = c.surfaceRaised;
-    look.edge = enabled ? c.outlineStrong : c.onSurfaceDisabled;
-    look.placeholder = enabled ? c.onSurfaceMuted : c.onSurfaceDisabled;
-    look.value = enabled ? c.onSurface : c.onSurfaceDisabled;
-    look.mic = enabled ? c.onSurface : c.onSurfaceDisabled;
-    look.sendFill = enabled ? c.accent : c.onSurfaceDisabled;
-    look.sendIcon = enabled ? c.onAccent : c.surfaceRaised;
-    look.recordFill = c.accent;
-    look.recordIcon = c.onAccent;
-    look.recordDot = c.danger;
-    look.time = c.onSurface;
-    look.hint = c.onSurfaceMuted;
-    look.lockFill = c.surfaceRaised;
-    look.lockEdge = c.outlineStrong;
-    look.lockIcon = c.onSurface;
-    look.lockOn = c.accent;
-    look.cancel = c.danger;
-    look.add = enabled ? c.accent : c.onSurfaceDisabled;
+    const T = ComposerTokens;
+    const off = T.disabled(c);
+    look.field = T.field(c);
+    look.edge = enabled ? T.edge(c) : off;
+    look.placeholder = enabled ? T.placeholder(c) : off;
+    look.value = enabled ? T.value(c) : off;
+    look.mic = enabled ? T.mic(c) : off;
+    look.sendFill = enabled ? T.sendFill(c) : off;
+    look.sendIcon = enabled ? T.sendIcon(c) : T.field(c);
+    look.recordFill = T.recordFill(c);
+    look.recordIcon = T.recordIcon(c);
+    look.recordDot = T.recordDot(c);
+    look.time = T.time(c);
+    look.hint = T.hint(c);
+    look.lockFill = T.lockFill(c);
+    look.lockEdge = T.lockEdge(c);
+    look.lockIcon = T.lockIcon(c);
+    look.lockOn = T.lockOn(c);
+    look.cancel = T.cancel(c);
+    look.add = enabled ? T.add(c) : off;
     return look;
   }
 

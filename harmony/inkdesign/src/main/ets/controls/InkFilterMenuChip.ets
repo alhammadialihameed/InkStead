@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { FilterMenuChipTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -16,26 +17,27 @@ export class InkFilterMenuChipLook {
   static of(c: ThemeColors, isSet: boolean, enabled: boolean): InkFilterMenuChipLook {
     const look = new InkFilterMenuChipLook();
     if (!enabled) {
-      look.fill = c.surfaceSunken;
-      look.edge = c.onSurfaceDisabled;
-      look.label = c.onSurfaceDisabled;
-      look.chevron = c.onSurfaceDisabled;
-      look.count = c.onSurfaceDisabled;
-      look.clear = c.onSurfaceDisabled;
+      const off = FilterMenuChipTokens.disabled(c);
+      look.fill = FilterMenuChipTokens.fill(c);
+      look.edge = off;
+      look.label = off;
+      look.chevron = off;
+      look.count = off;
+      look.clear = off;
     } else if (isSet) {
-      look.fill = c.accentContainer;
-      look.edge = c.accent;
-      look.label = c.onAccentContainer;
-      look.chevron = c.onAccentContainer;
-      look.count = c.onAccentContainer;
-      look.clear = c.onAccentContainer;
+      look.fill = FilterMenuChipTokens.setFill(c);
+      look.edge = FilterMenuChipTokens.setEdge(c);
+      look.label = FilterMenuChipTokens.setLabel(c);
+      look.chevron = FilterMenuChipTokens.setLabel(c);
+      look.count = FilterMenuChipTokens.setLabel(c);
+      look.clear = FilterMenuChipTokens.clear(c);
     } else {
-      look.fill = c.surfaceRaised;
-      look.edge = c.outlineStrong;
-      look.label = c.onSurface;
-      look.chevron = c.onSurfaceMuted;
-      look.count = c.onSurfaceMuted;
-      look.clear = c.onSurfaceMuted;
+      look.fill = FilterMenuChipTokens.fill(c);
+      look.edge = FilterMenuChipTokens.edge(c);
+      look.label = FilterMenuChipTokens.label(c);
+      look.chevron = FilterMenuChipTokens.chevron(c);
+      look.count = FilterMenuChipTokens.count(c);
+      look.clear = FilterMenuChipTokens.chevron(c);
     }
     return look;
   }

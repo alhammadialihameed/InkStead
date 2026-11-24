@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ThemeColors, TypeSize } from '../Tokens';
+import { TabsTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 
 /** The colors of Tabs (design/elements/tabs.json). Pure, for the tests. */
@@ -12,9 +13,9 @@ export class InkTabsLook {
 
   static of(c: ThemeColors, enabled: boolean): InkTabsLook {
     const look = new InkTabsLook();
-    look.label = enabled ? c.onSurfaceMuted : c.onSurfaceDisabled;
-    look.labelSelected = enabled ? c.accent : c.onSurfaceDisabled;
-    look.indicator = enabled ? c.accent : c.onSurfaceDisabled;
+    look.label = enabled ? TabsTokens.label(c) : TabsTokens.labelDisabled(c);
+    look.labelSelected = enabled ? TabsTokens.labelActive(c) : TabsTokens.labelDisabled(c);
+    look.indicator = enabled ? TabsTokens.indicator(c) : TabsTokens.labelDisabled(c);
     return look;
   }
 }

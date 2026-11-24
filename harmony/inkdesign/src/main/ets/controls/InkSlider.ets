@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { SliderTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString, inkLocale } from '../InkText';
 
@@ -16,21 +17,21 @@ export class InkSliderLook {
 
   static of(c: ThemeColors, enabled: boolean): InkSliderLook {
     const look = new InkSliderLook();
-    look.thumb = c.surfaceRaised;
+    look.thumb = SliderTokens.thumb(c);
     if (enabled) {
-      look.track = c.outlineStrong;
-      look.fill = c.accent;
-      look.thumbEdge = c.outlineStrong;
-      look.label = c.onSurface;
-      look.value = c.onSurfaceMuted;
-      look.hint = c.onSurfaceMuted;
+      look.track = SliderTokens.track(c);
+      look.fill = SliderTokens.fill(c);
+      look.thumbEdge = SliderTokens.thumbEdge(c);
+      look.label = SliderTokens.label(c);
+      look.value = SliderTokens.value(c);
+      look.hint = SliderTokens.hint(c);
     } else {
-      look.track = c.outline;
-      look.fill = c.onSurfaceDisabled;
-      look.thumbEdge = c.onSurfaceDisabled;
-      look.label = c.onSurfaceDisabled;
-      look.value = c.onSurfaceDisabled;
-      look.hint = c.onSurfaceDisabled;
+      look.track = SliderTokens.trackDisabled(c);
+      look.fill = SliderTokens.fillDisabled(c);
+      look.thumbEdge = SliderTokens.thumbEdgeDisabled(c);
+      look.label = SliderTokens.labelDisabled(c);
+      look.value = SliderTokens.labelDisabled(c);
+      look.hint = SliderTokens.labelDisabled(c);
     }
     return look;
   }

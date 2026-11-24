@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { TagChipTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 import { InkSelectedButton } from '../InkA11y';
@@ -18,26 +19,27 @@ export class InkTagChipLook {
   static of(c: ThemeColors, selected: boolean, enabled: boolean): InkTagChipLook {
     const look = new InkTagChipLook();
     if (!enabled) {
-      look.fill = c.surfaceSunken;
-      look.edge = c.onSurfaceDisabled;
-      look.label = c.onSurfaceDisabled;
-      look.check = c.onSurfaceDisabled;
-      look.clear = c.onSurfaceDisabled;
-      look.meta = c.onSurfaceDisabled;
+      const off = TagChipTokens.disabledLabel(c);
+      look.fill = TagChipTokens.disabledFill(c);
+      look.edge = TagChipTokens.disabledEdge(c);
+      look.label = off;
+      look.check = off;
+      look.clear = off;
+      look.meta = off;
     } else if (selected) {
-      look.fill = c.accentContainer;
-      look.edge = c.accent;
-      look.label = c.onAccentContainer;
-      look.check = c.onAccentContainer;
-      look.clear = c.onAccentContainer;
-      look.meta = c.onAccentContainer;
+      look.fill = TagChipTokens.selectedFill(c);
+      look.edge = TagChipTokens.selectedEdge(c);
+      look.label = TagChipTokens.selectedLabel(c);
+      look.check = TagChipTokens.check(c);
+      look.clear = TagChipTokens.selectedLabel(c);
+      look.meta = TagChipTokens.selectedLabel(c);
     } else {
-      look.fill = c.surfaceRaised;
-      look.edge = c.outlineStrong;
-      look.label = c.onSurface;
-      look.check = c.onAccentContainer;
-      look.clear = c.onSurfaceMuted;
-      look.meta = c.onSurfaceMuted;
+      look.fill = TagChipTokens.fill(c);
+      look.edge = TagChipTokens.edge(c);
+      look.label = TagChipTokens.label(c);
+      look.check = TagChipTokens.check(c);
+      look.clear = TagChipTokens.clear(c);
+      look.meta = TagChipTokens.meta(c);
     }
     return look;
   }
@@ -168,8 +170,8 @@ export struct InkNewChip {
     Text(this.label)
       .fontSize(TypeSize.caption)
       .fontWeight(FontWeights.caption)
-      .fontColor(this.colors().onAccent)
-      .backgroundColor(this.colors().accent)
+      .fontColor(TagChipTokens.newLabel(this.colors()))
+      .backgroundColor(TagChipTokens.newFill(this.colors()))
       .borderRadius(Radius.full)
       .padding({ left: Spacing.s2, right: Spacing.s2, top: 2, bottom: 2 })
   }

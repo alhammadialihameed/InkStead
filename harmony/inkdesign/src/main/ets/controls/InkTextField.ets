@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { TextFieldTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -21,25 +22,27 @@ export class InkTextFieldLook {
 
   static of(c: ThemeColors, enabled: boolean): InkTextFieldLook {
     const look = new InkTextFieldLook();
-    look.edge = enabled ? c.outlineStrong : c.onSurfaceDisabled;
-    look.focusEdge = c.focusRing;
-    look.label = enabled ? c.onSurface : c.onSurfaceDisabled;
-    look.value = enabled ? c.onSurface : c.onSurfaceDisabled;
-    look.placeholder = enabled ? c.onSurfaceMuted : c.onSurfaceDisabled;
-    look.caret = c.accent;
-    look.clear = c.onSurfaceMuted;
-    look.hint = enabled ? c.onSurfaceMuted : c.onSurfaceDisabled;
-    look.error = c.danger;
-    look.disabled = c.onSurfaceDisabled;
+    const off = TextFieldTokens.disabled(c);
+    look.edge = enabled ? TextFieldTokens.edge(c) : off;
+    look.focusEdge = TextFieldTokens.focus(c);
+    look.label = enabled ? TextFieldTokens.label(c) : off;
+    look.value = enabled ? TextFieldTokens.value(c) : off;
+    look.placeholder = enabled ? TextFieldTokens.placeholder(c) : off;
+    look.caret = TextFieldTokens.caret(c);
+    look.clear = TextFieldTokens.clear(c);
+    look.hint = enabled ? TextFieldTokens.hint(c) : off;
+    look.error = TextFieldTokens.error(c);
+    look.disabled = off;
     return look;
   }
 
   /** The strength bar of a new password: track, and the color of 1 weak, 2 fair, 3 strong. */
   static strengthColor(c: ThemeColors, strength: number, part: number): string {
     if (part > strength) {
-      return c.surfaceSunken;
+      return TextFieldTokens.strengthTrack(c);
     }
-    return strength <= 1 ? c.danger : strength === 2 ? c.warning : c.success;
+    return strength <= 1 ? TextFieldTokens.strengthWeak(c) : strength === 2 ? TextFieldTokens.strengthFair(c) :
+      TextFieldTokens.strengthStrong(c);
   }
 }
 

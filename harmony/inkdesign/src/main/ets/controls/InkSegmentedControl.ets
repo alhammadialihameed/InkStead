@@ -8,6 +8,7 @@ import {
   SegmentButtonTextItem
 } from '@kit.ArkUI';
 import { ThemeColors } from '../Tokens';
+import { SegmentedControlTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 
 /** The colors of a Segmented control (design/elements/segmented-control.json). Pure, for the tests. */
@@ -20,10 +21,10 @@ export class InkSegmentedLook {
 
   static of(c: ThemeColors, enabled: boolean): InkSegmentedLook {
     const look = new InkSegmentedLook();
-    look.track = c.surfaceSunken;
-    look.pill = enabled ? c.accent : c.onSurfaceDisabled;
-    look.label = enabled ? c.onSurfaceMuted : c.onSurfaceDisabled;
-    look.labelOnPill = enabled ? c.onAccent : c.surfaceRaised;
+    look.track = SegmentedControlTokens.track(c);
+    look.pill = enabled ? SegmentedControlTokens.pill(c) : SegmentedControlTokens.pillDisabled(c);
+    look.label = enabled ? SegmentedControlTokens.label(c) : SegmentedControlTokens.labelDisabled(c);
+    look.labelOnPill = enabled ? SegmentedControlTokens.labelOnPill(c) : SegmentedControlTokens.labelOnPillDisabled(c);
     return look;
   }
 }

@@ -2,6 +2,7 @@
 
 import { i18n } from '@kit.LocalizationKit';
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { CalendarTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString, inkLocale, inkIsRtl } from '../InkText';
 import { InkSelectedButton } from '../InkA11y';
@@ -27,22 +28,23 @@ export class InkCalendarLook {
 
   static of(c: ThemeColors): InkCalendarLook {
     const look = new InkCalendarLook();
-    look.title = c.onSurface;
-    look.nav = c.accent;
-    look.weekday = c.onSurfaceMuted;
-    look.day = c.onSurface;
-    look.todayRing = c.accent;
-    look.todayLabel = c.accent;
-    look.chosenFill = c.accent;
-    look.chosenLabel = c.onAccent;
-    look.dot = c.onSurfaceMuted;
-    look.dotChosen = c.onAccent;
-    look.entry = c.onSurface;
-    look.entryEdge = c.accent;
-    look.line = c.outline;
-    look.study = c.accent;
-    look.empty = c.surfaceSunken;
-    look.disabled = c.onSurfaceDisabled;
+    const T = CalendarTokens;
+    look.title = T.title(c);
+    look.nav = T.nav(c);
+    look.weekday = T.weekday(c);
+    look.day = T.day(c);
+    look.todayRing = T.todayRing(c);
+    look.todayLabel = T.todayLabel(c);
+    look.chosenFill = T.chosenFill(c);
+    look.chosenLabel = T.chosenLabel(c);
+    look.dot = T.dot(c);
+    look.dotChosen = T.dotChosen(c);
+    look.entry = T.entry(c);
+    look.entryEdge = T.entryEdge(c);
+    look.line = T.line(c);
+    look.study = T.study(c);
+    look.empty = T.empty(c);
+    look.disabled = T.disabled(c);
     return look;
   }
 }
