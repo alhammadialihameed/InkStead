@@ -19,7 +19,8 @@
    "PencilGrainTests"
   ],
   "InksteadUITests": [
-   "PhoneGateUITests"
+   "PhoneGateUITests",
+   "PhoneToolsUITests"
   ]
  },
  "Tablet": [

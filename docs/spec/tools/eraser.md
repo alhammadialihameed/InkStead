@@ -47,9 +47,9 @@ the most-used tools.
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 precise cut | `eraser_hit_test`, `precise_eraser_cuts_a_fill`, `a_cut_through_the_middle_matches_the_stroke_outside_the_circle` | | | |
+| T1 precise cut | `eraser_hit_test`, `precise_eraser_cuts_a_fill`, `a_cut_through_the_middle_matches_the_stroke_outside_the_circle` | `PhoneToolsUITests.testThePenTheHighlighterAndTheEraserOnAPhone` (iPhone: one motion cuts a pen stroke and a highlight in two) | | |
 | T2 whole stroke toggle | | `EraserToolTests.testTappingTheActiveEraserTogglesTheMode`, `EraserToolUITests.testTappingTheActiveEraserTogglesTheMode` (the button's value and the tray's mode) | `EraserToolTest.tappingTheActiveEraserTogglesTheMode` (the button's state) | |
-| T3 one undo | | `EraserToolTests.testOneMotionAcrossThreeStrokesIsOneUndo`, `EraserToolUITests.testOneMotionAcrossThreeStrokesIsOneUndo` | `CanvasControllerTest.oneEraserMotionAcrossThreeStrokesIsOneUndo`, `EraserToolTest.oneMotionAcrossThreeStrokesIsOneUndo` | |
+| T3 one undo | | `EraserToolTests.testOneMotionAcrossThreeStrokesIsOneUndo`, `EraserToolUITests.testOneMotionAcrossThreeStrokesIsOneUndo`, `PhoneToolsUITests.testThePenTheHighlighterAndTheEraserOnAPhone` (iPhone) | `CanvasControllerTest.oneEraserMotionAcrossThreeStrokesIsOneUndo`, `EraserToolTest.oneMotionAcrossThreeStrokesIsOneUndo` | |
 | T4 what it erases | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` | | | |
 | T5 paper-scale size | | `EraserToolTests.testTheEraserCircleDoublesOnScreenAt200Percent` | `EraserRulesTest.theEraserCircleDoublesOnScreenAt200Percent` (the hover circle) | hovering itself needs a Pencil or pen that hovers, on a device |
 | T6 filters | | `EraserToolTests.testTheHighlightsFilterKeepsTheInkUnderAHighlight` | `CanvasControllerTest.eraseAllHighlightsKeepsInk` | |

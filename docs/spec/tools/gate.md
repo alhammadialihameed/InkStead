@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `2edae161`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `65cce06b`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -65,8 +65,8 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 latency | ✅ 1 24 Nov† | ❌ failed 24 Nov · app/logic | ✅ 24 Nov · app/logic | — | 📱 device | 📱 device | — |
 | T2 no hitch at pen-up | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — | 📱 device | 📱 device | — |
-| T3 pens | ✅ 3 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
-| T4 pen only, palms | ✅ 3 24 Nov | ✅ 24 Nov · app | — iPad only | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 3 24 Nov · local |
+| T3 pens | ✅ 3 24 Nov | ✅ 24 Nov · stub | ✅ 1/2 24 Nov · app/stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
+| T4 pen only, palms | ✅ 3 24 Nov | ✅ 24 Nov · app | 🟡 1 not run · app | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 3 24 Nov · local |
 | T5 pen gestures | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T6 hover | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | — (JVM only) | — (JVM only) | — |
 | T7 hold to shape | ✅ 2 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
@@ -98,9 +98,9 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 precise cut | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | ✅ 1 24 Nov · local |
+| T1 precise cut | ✅ 3 24 Nov | — iPhone only | 🟡 1 not run · app | — | ◽ core | ◽ core | ✅ 1 24 Nov · local |
 | T2 whole stroke toggle | — | ✅ 24 Nov · app/stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
-| T3 one undo | — | ✅ 24 Nov · app/stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
+| T3 one undo | — | ✅ 24 Nov · app/stub | ✅ 1/2 24 Nov · app/stub | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
 | T4 what it erases | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | ✅ 2 24 Nov · local |
 | T5 paper-scale size | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | — (JVM only) | — (JVM only) | — |
 | T6 filters | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
@@ -268,7 +268,7 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 insert, defaults | ✅ 2 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T1 insert, defaults | ✅ 2 24 Nov | ✅ 24 Nov · logic | ✅ 1/2 24 Nov · app/logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T2 text grows, scrolls | ✅ 2 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T2 pen ink joins the note | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T3 one piece | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -281,7 +281,7 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 insert, size, shape | ✅ 3 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T1 insert, size, shape | ✅ 3 24 Nov | ✅ 24 Nov · logic | ✅ 1/2 24 Nov · app/logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T2 play, pause, never by itself | — | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T3 ink tied to the time | ✅ 2 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T4 preview, export | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -334,7 +334,7 @@ the specs name.
 **iPhone simulator**, `xcodebuild test -scheme Inkstead` with the core linked:
 
 - `InksteadTests`: `MoreShapesTests` (2), `PencilGrainTests` (1)
-- `InksteadUITests`: `PhoneGateUITests` (4)
+- `InksteadUITests`: `PhoneGateUITests` (4), `PhoneToolsUITests` (3)
 
 **Android tablet emulator (`Inkstead_Tablet`)**, `connectedDebugAndroidTest` with the native core:
 
