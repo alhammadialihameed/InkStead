@@ -103,5 +103,32 @@ export {
   InkReminderCardLook
 } from './src/main/ets/feedback/InkBlocks';
 
+// Group 4, Lists, rows and tiles.
+export {
+  InkListRow,
+  InkListRowLook,
+  InkSearchHit,
+  InkSearchResult,
+  InkSearchResultLook,
+  InkSettingsGroup,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkSettingsRowsLook,
+  InkTrashRow,
+  InkTrashRowLook,
+  InkVersionLook,
+  InkVersionRow
+} from './src/main/ets/lists/InkRows';
+export {
+  InkNotebookTile,
+  InkNotebookTileLook,
+  InkQuickCaptureLook,
+  InkQuickCaptureTile,
+  InkSwatch,
+  InkSwatchLook,
+  InkTemplateTile,
+  InkTemplateTileLook
+} from './src/main/ets/lists/InkTiles';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

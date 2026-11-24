@@ -31,12 +31,18 @@ export class InkSelectedButton implements AttributeModifier<ButtonAttribute> {
  */
 export class InkRadioCard implements AttributeModifier<ColumnAttribute> {
   checked: boolean = false;
+  /** False for a row that isn't a choice (a settings value or action row): nothing is set. */
+  radio: boolean = true;
 
-  constructor(checked: boolean) {
+  constructor(checked: boolean, radio: boolean = true) {
     this.checked = checked;
+    this.radio = radio;
   }
 
   applyNormalAttribute(instance: ColumnAttribute): void {
+    if (!this.radio) {
+      return;
+    }
     if (deviceInfo.sdkApiVersion >= ROLE_API) {
       instance.accessibilityRole(AccessibilityRoleType.RADIO);
     }
@@ -66,15 +72,52 @@ export class InkSelectedRow implements AttributeModifier<RowAttribute> {
 
 /** InkSelectedRow for a Column (a tab bar item). */
 export class InkSelectedColumn implements AttributeModifier<ColumnAttribute> {
-  selected: boolean = false;
+  selected: boolean | undefined = undefined;
 
-  constructor(selected: boolean) {
+  /** undefined: not selectable now (a notebook tile outside Select mode), nothing is said. */
+  constructor(selected: boolean | undefined) {
     this.selected = selected;
   }
 
   applyNormalAttribute(instance: ColumnAttribute): void {
-    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+    if (this.selected !== undefined && deviceInfo.sdkApiVersion >= SELECTED_API) {
       instance.accessibilitySelected(this.selected);
+    }
+  }
+}
+
+/** InkRadioCard for a Row (a version in the history). */
+export class InkRadioRow implements AttributeModifier<RowAttribute> {
+  checked: boolean = false;
+
+  constructor(checked: boolean) {
+    this.checked = checked;
+  }
+
+  applyNormalAttribute(instance: RowAttribute): void {
+    if (deviceInfo.sdkApiVersion >= ROLE_API) {
+      instance.accessibilityRole(AccessibilityRoleType.RADIO);
+    }
+    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+      instance.accessibilityChecked(this.checked);
+    }
+  }
+}
+
+/** InkRadioCard for a Stack (a color swatch). */
+export class InkRadioStack implements AttributeModifier<StackAttribute> {
+  checked: boolean = false;
+
+  constructor(checked: boolean) {
+    this.checked = checked;
+  }
+
+  applyNormalAttribute(instance: StackAttribute): void {
+    if (deviceInfo.sdkApiVersion >= ROLE_API) {
+      instance.accessibilityRole(AccessibilityRoleType.RADIO);
+    }
+    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+      instance.accessibilityChecked(this.checked);
     }
   }
 }

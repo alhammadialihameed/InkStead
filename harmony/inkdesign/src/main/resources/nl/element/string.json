@@ -155,6 +155,22 @@
     {
       "name": "ink_reminder",
       "value": "Herinnering"
+    },
+    {
+      "name": "ink_tile_new",
+      "value": "Nieuw"
+    },
+    {
+      "name": "ink_trash_restore",
+      "value": "Zet terug"
+    },
+    {
+      "name": "ink_trash_delete",
+      "value": "Definitief verwijderen"
+    },
+    {
+      "name": "ink_version_current",
+      "value": "Huidig"
     }
   ]
 }

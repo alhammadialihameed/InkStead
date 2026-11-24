@@ -2,6 +2,15 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
+  InkListRowLook,
+  InkNotebookTileLook,
+  InkQuickCaptureLook,
+  InkSearchResultLook,
+  InkSettingsRowsLook,
+  InkSwatchLook,
+  InkTemplateTileLook,
+  InkTrashRowLook,
+  InkVersionLook,
   InkBadgeKind,
   InkBadgeLook,
   InkBannerKind,
@@ -724,13 +733,54 @@ export default function inkDesignTest() {
       });
     });
 
+    it('listsAndTilesTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const row = InkListRowLook.of(c);
+        expect(row.title).assertEqual(c.onSurface);                // list-row-title
+        expect(row.selectedFill).assertEqual(c.accentContainer);   // list-row-selected-fill
+        expect(row.selectedEdge).assertEqual(c.accent);            // list-row-selected-edge
+        const settings = InkSettingsRowsLook.of(c);
+        expect(settings.group).assertEqual(c.surfaceRaised);       // settings-rows-group
+        expect(settings.check).assertEqual(c.accent);              // settings-rows-check
+        expect(settings.radio).assertEqual(c.outlineStrong);       // settings-rows-radio
+        expect(settings.value).assertEqual(c.onSurfaceMuted);      // settings-rows-value
+        expect(settings.tile).assertEqual(c.accent);               // settings-rows-tile
+        const tile = InkNotebookTileLook.of(c);
+        expect(tile.page).assertEqual(c.page);                     // notebook-tile-page
+        expect(tile.selected).assertEqual(c.accent);               // notebook-tile-selected
+        expect(tile.addEdge).assertEqual(c.outlineStrong);         // notebook-tile-add-edge
+        expect(InkSwatchLook.cover(c).ring).assertEqual(c.accent); // cover-picker-ring
+        expect(InkSwatchLook.cover(c).edge).assertEqual(c.outlineStrong); // cover-picker-edge
+        expect(InkSwatchLook.folder(c).selectedFill).assertEqual(c.accentContainer); // folder-look-picker-selected-fill
+        const result = InkSearchResultLook.of(c);
+        expect(result.card).assertEqual(c.surfaceRaised);          // search-result-card
+        expect(result.matchFill).assertEqual(c.accentContainer);   // search-result-match-fill
+        expect(InkTrashRowLook.of(c, true).days).assertEqual(c.danger);          // trash-row-days-soon
+        expect(InkTrashRowLook.of(c, false).days).assertEqual(c.onSurfaceMuted); // trash-row-days
+        expect(InkTrashRowLook.of(c, false).remove).assertEqual(c.danger);       // trash-row-delete
+        const version = InkVersionLook.of(c);
+        expect(version.current).assertEqual(c.accent);             // version-history-current
+        expect(version.chosenEdge).assertEqual(c.accent);          // version-history-chosen-edge
+        expect(version.added).assertEqual(c.success);              // version-history-added-text
+        const capture = InkQuickCaptureLook.of(c);
+        expect(capture.tile).assertEqual(c.surfaceSunken);         // quick-capture-tile
+        expect(capture.icon).assertEqual(c.accent);                // quick-capture-icon
+        const template = InkTemplateTileLook.of(c);
+        expect(template.ring).assertEqual(c.accent);               // template-tile-ring
+        expect(template.line).assertEqual(c.templateLine);         // template-tile-line
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
         'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar', 'toolbar', 'tab-bar', 'sidebar', 'side-panel',
         'document-tabs', 'split-view', 'page-position-pill', 'banner', 'toast', 'tip', 'sync-status', 'progress',
-        'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet'].forEach((id: string) => {
+        'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet',
+        'list-row', 'settings-rows', 'notebook-tile', 'cover-picker', 'folder-look-picker', 'search-result', 'trash-row',
+        'version-history', 'quick-capture', 'template-tile'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

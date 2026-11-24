@@ -155,6 +155,22 @@
     {
       "name": "ink_reminder",
       "value": "تذكير"
+    },
+    {
+      "name": "ink_tile_new",
+      "value": "جديد"
+    },
+    {
+      "name": "ink_trash_restore",
+      "value": "استعادة"
+    },
+    {
+      "name": "ink_trash_delete",
+      "value": "حذف نهائي"
+    },
+    {
+      "name": "ink_version_current",
+      "value": "الحالي"
     }
   ]
 }

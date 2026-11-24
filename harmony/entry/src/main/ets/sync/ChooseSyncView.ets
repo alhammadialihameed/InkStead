@@ -15,7 +15,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
 import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkChoiceCard, InkTextField } from 'inkdesign';
+import { InkChoiceCard, InkSettingsRow, InkSettingsRowKind, InkTextField } from 'inkdesign';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -203,38 +203,23 @@ export struct ChooseSyncView {
   cloudDetails() {
     Column({ space: Spacing.s2 }) {
       ForEach(cloudOptions(), (o: CloudOption) => {
-        Row({ space: Spacing.s3 }) {
-          InkIcon({ path: IconPaths.cloud, iconSize: 20, color: this.c().onSurface })
-          Column({ space: 2 }) {
-            Text(o.name)
-              .fontSize(TypeSize.body)
-              .fontColor(o.configured() ? this.c().onSurface : this.c().onSurfaceMuted)
-            if (!o.configured()) {
-              Text($r('app.string.cloud_not_configured'))
-                .fontSize(TypeSize.footnote)
-                .fontColor(this.c().onSurfaceMuted)
+        // Settings rows (group 4): a choice of providers; one that isn't set up says so and can't be chosen.
+        InkSettingsRow({
+          kind: InkSettingsRowKind.CHOICE,
+          title: o.name,
+          hint: o.configured() ? '' : $r('app.string.cloud_not_configured'),
+          on: this.provider === o.provider,
+          available: o.configured(),
+          tileIcon: IconPaths.cloud,
+          group: 'syncProvider',
+          divider: false,
+          controlId: `syncProvider-${o.provider}`,
+          onTap: () => {
+            if (!this.authBusy) {
+              this.provider = o.provider;
             }
           }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          Radio({ value: `${o.provider}`, group: 'syncProvider' })
-            .checked(this.provider === o.provider)
-            .enabled(o.configured())
-            .radioStyle({ checkedBackgroundColor: this.c().accent })
-            .hitTestBehavior(HitTestMode.None)
-        }
-        .width('100%')
-        .constraintSize({ minHeight: Size.hitTarget })
-        .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceRaised)
-        .opacity(o.configured() ? 1 : 0.6)
-        .onClick(() => {
-          if (o.configured() && !this.authBusy) {
-            this.provider = o.provider;
-          }
         })
-        .id(`syncProvider-${o.provider}`)
       }, (o: CloudOption) => `${o.provider}`)
       Text($r('app.string.choose_cloud_note'))
         .fontSize(TypeSize.footnote)

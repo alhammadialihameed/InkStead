@@ -26,7 +26,7 @@ import {
   PageMenuState
 } from './PageMenuItems';
 import { pageItemKey } from './PageItemKey';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSettingsRow, InkSettingsRowKind, InkSwitch } from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -1128,22 +1128,15 @@ export struct PaperSheet {
 
   @Builder
   positionRow(label: Resource, atEnd: boolean) {
-    Row({ space: Spacing.s2 }) {
-      Radio({ value: atEnd ? 'end' : 'after', group: 'paperWhere' })
-        .checked(this.atEnd === atEnd)
-        .radioStyle({ checkedBackgroundColor: this.c().accent, uncheckedBorderColor: this.c().outlineStrong })
-        .width(20)
-        .height(20)
-        .hitTestBehavior(HitTestMode.None)
-      Text(label)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .accessibilityText(label)
-    .onClick(() => {
-      this.atEnd = atEnd;
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      on: this.atEnd === atEnd,
+      group: 'paperWhere',
+      divider: false,
+      onTap: () => {
+        this.atEnd = atEnd;
+      }
     })
   }
 
