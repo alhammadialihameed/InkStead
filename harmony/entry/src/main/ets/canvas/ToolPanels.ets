@@ -12,7 +12,7 @@ import { shapeNewKinds, shapePanelGroups } from './CanvasBridge';
 import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
-import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
+import { laserColor, TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
 import { InkButton, InkButtonVariant, InkSlider, InkSwitch } from 'inkdesign';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
@@ -543,19 +543,9 @@ export struct LaserPanel {
     return v >= 0 && this.settings.laserColor === name;
   }
 
+  /** The laser's own colors (PEN-23), as the canvas draws them on a light page. */
   private swatch(name: string): string {
-    switch (name) {
-      case 'green':
-        return '#1E9E50';
-      case 'blue':
-        return '#1F6FE0';
-      case 'yellow':
-        return '#FFD400';
-      case 'white':
-        return '#FFFFFF';
-      default:
-        return '#E5252A';
-    }
+    return laserColor(name, false);
   }
 
   private c(): ThemeColors {

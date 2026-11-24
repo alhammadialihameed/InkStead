@@ -146,7 +146,20 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkFindBar, InkSettingsRow, InkSettingsRowKind, InkSidePanelLook, InkSlider, InkSwitch, InkToolbarButton, InkToolbarLook } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkFindBar,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkSidePanelLook,
+  InkSlider,
+  InkSwitch,
+  InkTip,
+  InkToastView,
+  InkToolbarButton,
+  InkToolbarLook
+} from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -4711,97 +4724,36 @@ export struct NotebookEditor {
     .id('firstNotebookHint')
   }
 
-  /** Flow 2's first-use hint: the prototype's dark status pill with its dot, above the tray. */
+  /** Flow 2's first-use hint above the tray: a Toast (group 3) in the inverse surface; a tap hides it. */
   @Builder
   writeHintPill() {
-    Row({ space: 10 }) {
-      Circle().width(6).height(6).fill('#7FD0DC')
-      Text($r('app.string.tip_write_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor('#F6F8F8')
+    Column() {
+      InkToastView({ text: $r('app.string.tip_write_hint'), announce: false })
     }
-    .padding({ start: LengthMetrics.vp(12), end: LengthMetrics.vp(16), top: LengthMetrics.vp(9), bottom: LengthMetrics.vp(9) })
-    .borderRadius(14)
-    .backgroundColor('#152022')
-    .shadow({ radius: 14, color: '#2E102022', offsetY: 6 })
     .accessibilityLevel('yes')
     .accessibilityText($r('app.string.tip_write_hint'))
     .id('writeHint')
     .onClick(() => this.dismissTip())
   }
 
-  /** A contextual tip (flow 11): the dark bubble with "Got it" and "Turn off tips", over the tray. */
+  /** A contextual tip (flow 11): the Tip element (group 3) with Got it and Turn off tips, over the tray. */
   @Builder
   tipBubble() {
-    Column() {
-      Column({ space: Spacing.s2 }) {
-        Row({ space: Spacing.s3 }) {
-          Stack() {
-            InkIcon({ path: this.tip === 'lassoDrag' ? IconPaths.lasso : IconPaths.undo, directional: this.tip !== 'lassoDrag',
-              iconSize: 18, color: '#7FD3DF' })
-          }
-          .width(32)
-          .height(32)
-          .borderRadius(9)
-          .backgroundColor('#2A3A3D')
-          Column({ space: 2 }) {
-            Text(this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'))
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.headline)
-              .fontColor('#FFFFFF')
-            Text(this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'))
-              .fontSize(TypeSize.footnote)
-              .fontColor('#B9C6C8')
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-          Button({ type: ButtonType.Circle }) {
-            InkIcon({ path: IconPaths.close, iconSize: 16, color: '#B9C6C8' })
-          }
-          .width(40)
-          .height(40)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.tip_dismiss'))
-          .onClick(() => this.dismissTip())
-          .id('tipClose')
-        }
-        .width('100%')
-        .alignItems(VerticalAlign.Top)
-        Row() {
-          Button($r('app.string.tip_got_it'))
-            .fontSize(TypeSize.callout)
-            .fontColor('#152022')
-            .backgroundColor('#FFFFFF')
-            .height(40)
-            .onClick(() => this.dismissTip())
-            .id('tipGotIt')
-          Blank()
-          Button($r('app.string.tip_turn_off'))
-            .fontSize(TypeSize.callout)
-            .fontColor('#FFFFFF')
-            .backgroundColor(Color.Transparent)
-            .height(40)
-            .onClick(() => {
-              DeviceSettings.tips.setOn(false);
-              this.tip = '';
-              this.toast($r('app.string.toast_tips_off_bubble'));
-            })
-            .id('tipTurnOff')
-        }
-        .width('100%')
+    InkTip({
+      title: this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_title') : $r('app.string.tip_undo_title'),
+      text: this.tip === 'lassoDrag' ? $r('app.string.tip_lasso_line') : $r('app.string.tip_undo_line'),
+      gotIt: $r('app.string.tip_got_it'),
+      turnOff: $r('app.string.tip_turn_off'),
+      closeLabel: $r('app.string.tip_dismiss'),
+      controlId: 'tip-' + this.tip,
+      onGotIt: () => this.dismissTip(),
+      onClose: () => this.dismissTip(),
+      onTurnOff: () => {
+        DeviceSettings.tips.setOn(false);
+        this.tip = '';
+        this.toast($r('app.string.toast_tips_off_bubble'));
       }
-      .width(340)
-      .padding({ start: LengthMetrics.vp(14), end: LengthMetrics.vp(8), top: LengthMetrics.vp(12), bottom: LengthMetrics.vp(10) })
-      .borderRadius(16)
-      .backgroundColor('#152022')
-      .shadow({ radius: 16, color: '#33000000', offsetY: 4 })
-      Path()
-        .width(18)
-        .height(9)
-        .commands(`M0 0 L${vp2px(18)} 0 L${vp2px(9)} ${vp2px(9)} Z`)
-        .fill('#152022')
-    }
-    .id('tip-' + this.tip)
+    })
   }
 
   private syncState(): void {
