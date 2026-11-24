@@ -3,11 +3,11 @@
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { NavItem, PHONE_TABS } from '../common/Destinations';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { ThemeColors } from '../design/Tokens';
 import { FrameHeader } from './FrameHeader';
-import { InkIcon } from './InkIcon';
 import { PlaceholderView } from './Overlays';
 import { PlaceContent } from './PlaceContent';
+import { InkTabBarItem, InkTabBarLook } from 'inkdesign';
 
 const NOTES_TAB = 1;
 
@@ -99,8 +99,8 @@ export struct PhoneFrame {
     }
     .scrollable(false)
     .barMode(BarMode.Fixed)
-    .barBackgroundColor(this.c().surfaceRaised)
-    .divider({ strokeWidth: 1, color: this.c().outline })
+    .barBackgroundColor(InkTabBarLook.of(this.c()).bar)
+    .divider({ strokeWidth: 1, color: InkTabBarLook.of(this.c()).divider })
     .onChange((index: number) => {
       this.currentTab = index;
     })
@@ -109,16 +109,7 @@ export struct PhoneFrame {
 
   @Builder
   tabBar(tab: NavItem, index: number) {
-    Column({ space: Spacing.s1 }) {
-      InkIcon({ path: tab.icon, color: this.tabColor(index) })
-      Text(tab.label)
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.tabColor(index))
-    }
-    .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
+    InkTabBarItem({ icon: tab.icon, label: tab.label, selected: index === this.currentTab })
   }
 
   /** Back is shown inside a folder and on Search, Recent, Tags and Trash. */
@@ -142,10 +133,6 @@ export struct PhoneFrame {
       return true;
     }
     return false;
-  }
-
-  private tabColor(index: number): string {
-    return index === this.currentTab ? this.c().accent : this.c().onSurfaceMuted;
   }
 
   private c(): ThemeColors {

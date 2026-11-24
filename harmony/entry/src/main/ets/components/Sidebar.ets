@@ -21,6 +21,7 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
+import { InkSectionHeader, InkSectionHeaderKind, InkSidebarLook, InkSidebarRow } from 'inkdesign';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -213,7 +214,7 @@ export struct Sidebar {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.c().surface)
+    .backgroundColor(InkSidebarLook.of(this.c()).pane)
     .id('sidebar')
   }
 
@@ -229,114 +230,61 @@ export struct Sidebar {
 
   @Builder
   actionRow(icon: string, label: ResourceStr, id: string, action: () => void) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({ path: icon, color: this.c().onSurface })
-      Text(label)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .onClick(action)
-    .id(id)
+    InkSidebarRow({ icon: icon, label: label, controlId: id, onTap: action })
   }
 
   @Builder
   sectionHeader(label: Resource) {
-    Text(label)
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.caption)
-      .fontColor(this.c().onSurfaceMuted)
-      .padding(edges(Spacing.s3, Spacing.s3, Spacing.s4, Spacing.s1))
+    InkSectionHeader({ title: label, kind: InkSectionHeaderKind.SETTINGS })
+      .padding({ left: Spacing.s3, right: Spacing.s3 })
   }
 
   @Builder
   searchField() {
-    Row({ space: Spacing.s2 }) {
-      InkIcon({
-        path: IconPaths.search,
-        iconSize: 20,
-        color: this.isSelected('search') ? this.c().onAccentContainer : this.c().onSurfaceMuted
-      })
-      Text($r('app.string.search'))
-        .fontSize(TypeSize.body)
-        .fontColor(this.isSelected('search') ? this.c().onAccentContainer : this.c().onSurfaceMuted)
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-    .margin({ bottom: Spacing.s2 })
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isSelected('search') ? this.c().accentContainer : this.c().surfaceSunken)
-    .onClick(() => this.onSelect('search'))
-    .id('sidebarSearch')
+    InkSidebarRow({
+      icon: IconPaths.search,
+      label: $r('app.string.search'),
+      selected: this.isSelected('search'),
+      field: true,
+      controlId: 'sidebarSearch',
+      onTap: () => this.onSelect('search')
+    })
+      .margin({ bottom: Spacing.s2 })
   }
 
   @Builder
   navRow(item: NavItem) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({
-        path: item.icon,
-        color: this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurface
-      })
-      Text(item.label)
-        .fontSize(TypeSize.body)
-        .fontColor(this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurface)
-        .layoutWeight(1)
-      if (this.countOf(item.id).length > 0) {
-        Text(this.countOf(item.id))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.isSelected(item.id) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+    InkSidebarRow({
+      icon: item.icon,
+      label: item.label,
+      count: this.countOf(item.id),
+      selected: this.isSelected(item.id),
+      controlId: `nav-${item.id}`,
+      onTap: () => {
+        if (item.id === 'tasks') {
+          this.taskView = '';
+        }
+        this.onSelect(item.id);
       }
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isSelected(item.id) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => {
-      if (item.id === 'tasks') {
-        this.taskView = '';
-      }
-      this.onSelect(item.id);
     })
-    .id(`nav-${item.id}`)
   }
 
   /** A saved task view under Tasks (flow 9), with its open count. */
   @Builder
   viewRow(v: SidebarView) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({
-        path: IconPaths.bookmark,
-        color: this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurfaceMuted,
-        iconSize: 20
-      })
-      Text(v.name)
-        .fontSize(TypeSize.body)
-        .fontColor(this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurface)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      Text(`${v.count}`)
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.viewOpen(v.name) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
-    }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s8, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.viewOpen(v.name) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => {
-      this.taskView = v.name;
-      this.onSelect('tasks');
+    InkSidebarRow({
+      icon: IconPaths.bookmark,
+      label: v.name,
+      count: `${v.count}`,
+      selected: this.viewOpen(v.name),
+      indent: 1,
+      small: true,
+      controlId: `savedView-${v.name}`,
+      onTap: () => {
+        this.taskView = v.name;
+        this.onSelect('tasks');
+      }
     })
-    .id(`savedView-${v.name}`)
   }
 
   private viewOpen(name: string): boolean {
@@ -345,44 +293,37 @@ export struct Sidebar {
 
   @Builder
   folderRow(row: FolderRow) {
-    Row({ space: Spacing.s2 }) {
-      if (row.item.childCount > 0) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({
-            path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
-            color: this.c().onSurfaceMuted,
-            iconSize: 16,
-            directional: !this.isOpen(row.item.path)
-          })
+    InkSidebarRow({
+      label: row.item.name,
+      count: `${row.item.childCount}`,
+      selected: this.isFolderSelected(row.item.path),
+      indent: row.depth,
+      onTap: () => this.onSelectFolder(row.item.path)
+    }) {
+      Row({ space: Spacing.s2 }) {
+        if (row.item.childCount > 0) {
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            InkIcon({
+              path: this.isOpen(row.item.path) ? IconPaths.chevronDown : IconPaths.chevronRight,
+              color: this.c().onSurfaceMuted,
+              iconSize: 16,
+              directional: !this.isOpen(row.item.path)
+            })
+          }
+          .width(28)
+          .height(28)
+          // A 48 vp touch target around the smaller visual (design/accessibility.md).
+          .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
+          .backgroundColor(Color.Transparent)
+          .accessibilityText(this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'))
+          .onClick(() => this.toggle(row.item.path))
+        } else {
+          Blank().width(28)
         }
-        .width(28)
-        .height(28)
-        // A 48 vp touch target around the smaller visual (design/accessibility.md).
-        .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
-        .backgroundColor(Color.Transparent)
-        .accessibilityText(this.isOpen(row.item.path) ? $r('app.string.collapse') : $r('app.string.expand'))
-        .onClick(() => this.toggle(row.item.path))
-      } else {
-        Blank().width(28)
+        // M9: the folder's symbol and color when it has them.
+        ItemGlyph({ item: row.item, glyphSize: 20, fallback: this.folderColor(row.item.path) })
       }
-      // M9: the folder's symbol and color when it has them.
-      ItemGlyph({ item: row.item, glyphSize: 20, fallback: this.folderColor(row.item.path) })
-      Text(row.item.name)
-        .fontSize(TypeSize.body)
-        .fontColor(this.folderColor(row.item.path))
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-      Text(`${row.item.childCount}`)
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
     }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding(edges(Spacing.s1 + row.depth * Spacing.s4, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isFolderSelected(row.item.path) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => this.onSelectFolder(row.item.path))
     .transition(InkMotion.fade(Motion.disclosure))
   }
 
@@ -402,24 +343,14 @@ export struct Sidebar {
 
   @Builder
   tagRow(t: TagNode) {
-    Row() {
-      Text(isolate(`#${t.tag.substring(t.tag.lastIndexOf('/') + 1)}`))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.isTagSelected(t.tag) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
-        .maxLines(1)
-        .layoutWeight(1)
-      if (t.count > 0) {
-        Text(`${t.count}`)
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-    }
-    .width('100%')
-    .height(Size.hitTarget - 8)
-    .padding(edges(Spacing.s8 + 4 + t.depth * Spacing.s4, Spacing.s3, 0, 0))
-    .borderRadius(Radius.m)
-    .backgroundColor(this.isTagSelected(t.tag) ? this.c().accentContainer : Color.Transparent)
-    .onClick(() => this.onSelectTag(t.tag))
+    InkSidebarRow({
+      label: isolate(`#${t.tag.substring(t.tag.lastIndexOf('/') + 1)}`),
+      count: t.count > 0 ? `${t.count}` : '',
+      selected: this.isTagSelected(t.tag),
+      indent: 2 + t.depth,
+      small: true,
+      onTap: () => this.onSelectTag(t.tag)
+    })
   }
 
   @Builder

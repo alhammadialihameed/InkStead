@@ -3,6 +3,7 @@
 export * from './src/main/ets/Tokens';
 export * from './src/main/ets/ElementTokens';
 export { InkTheme } from './src/main/ets/InkTheme';
+export { InkIcon } from './src/main/ets/InkIcon';
 export { InkDesign } from './src/main/ets/InkDesign';
 export { InkStickyPaper } from './src/main/ets/InkStickyPaper';
 export { InkMediaFrame } from './src/main/ets/InkMediaFrame';
@@ -47,6 +48,10 @@ export { InkCard, InkCardLook } from './src/main/ets/containers/InkCard';
 export { InkSectionHeader, InkSectionHeaderKind, InkSectionHeaderLook } from './src/main/ets/containers/InkSectionHeader';
 export { InkMenuItemLook, InkMenuItemStyle } from './src/main/ets/containers/InkMenuItemStyle';
 export { InkFindBar, InkFindBarLook } from './src/main/ets/containers/InkFindBar';
+export { InkToolbar, InkToolbarButton, InkToolbarLook } from './src/main/ets/containers/InkToolbar';
+export { InkTabBarItem, InkTabBarLook } from './src/main/ets/containers/InkTabBar';
+export { InkSidebarLook, InkSidebarRow } from './src/main/ets/containers/InkSidebar';
+export { InkSidePanelHeader, InkSidePanelLook } from './src/main/ets/containers/InkSidePanel';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

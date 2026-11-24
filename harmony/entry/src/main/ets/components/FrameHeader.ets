@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { NavItem, PHONE_NOTES_MENU, titleFor } from '../common/Destinations';
-import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { InkIcon } from './InkIcon';
+import { ThemeColors } from '../design/Tokens';
+import { InkMenuItemStyle, InkToolbar, InkToolbarButton } from 'inkdesign';
 import { inkMenu } from '../design/SheetStyle';
 
 /**
- * Title bar of a library screen. Trailing: the quick switcher, and on phones search, a menu
+ * Title bar of a library screen (Toolbar, group 2). Trailing: the quick switcher, and on phones search, a menu
  * with Recent, Tags and Trash, and the settings gear. `showBack` adds Back on the leading side
  * (phones, inside the Notes tab).
  */
@@ -29,66 +28,37 @@ export struct FrameHeader {
   };
 
   build() {
-    Row({ space: Spacing.s1 }) {
-      if (this.showBack) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.onBack())
-        .id('placeBack')
-      }
-      Text(titleFor(this.titleId))
-        .fontSize(TypeSize.title)
-        .fontWeight(FontWeights.title)
-        .fontColor(this.c().onSurface)
-        .maxLines(1)
-        .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.note, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.quick_switcher'))
-      .onClick(() => this.onQuickSwitch())
-      .id('openSwitcher')
+    InkToolbar({
+      title: titleFor(this.titleId),
+      showBack: this.showBack,
+      backLabel: $r('app.string.back'),
+      large: true,
+      controlId: 'place',
+      onBack: () => this.onBack()
+    }) {
+      InkToolbarButton({
+        icon: IconPaths.note,
+        label: $r('app.string.quick_switcher'),
+        controlId: 'openSwitcher',
+        onTap: () => this.onQuickSwitch()
+      })
       if (this.showSettings) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.search, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.search'))
-        .onClick(() => this.onSelect('search'))
-        .id('openSearch')
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.more, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.more'))
-        .bindMenu(this.placesMenu(), inkMenu())
-        .id('placesMenu')
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.settings, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.settings'))
-        .id('openSettings')
-        .onClick(() => this.onOpenSettings())
+        InkToolbarButton({
+          icon: IconPaths.search,
+          label: $r('app.string.search'),
+          controlId: 'openSearch',
+          onTap: () => this.onSelect('search')
+        })
+        InkToolbarButton({ icon: IconPaths.more, label: $r('app.string.more'), controlId: 'placesMenu' })
+          .bindMenu(this.placesMenu(), inkMenu())
+        InkToolbarButton({
+          icon: IconPaths.settings,
+          label: $r('app.string.settings'),
+          controlId: 'openSettings',
+          onTap: () => this.onOpenSettings()
+        })
       }
     }
-    .width('100%')
-    .height(Size.toolbarHeight)
-    .padding(edges(this.showBack ? Spacing.s1 : Spacing.s4, Spacing.s2, 0, 0))
   }
 
   @Builder
@@ -96,6 +66,7 @@ export struct FrameHeader {
     Menu() {
       ForEach(PHONE_NOTES_MENU, (item: NavItem) => {
         MenuItem({ content: item.label })
+          .attributeModifier(new InkMenuItemStyle())
           .onClick(() => this.onSelect(item.id))
       }, (item: NavItem) => item.id)
     }

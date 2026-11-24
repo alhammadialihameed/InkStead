@@ -32,6 +32,10 @@ import { InkCard } from '../containers/InkCard';
 import { InkSectionHeader, InkSectionHeaderKind } from '../containers/InkSectionHeader';
 import { InkMenuItemStyle } from '../containers/InkMenuItemStyle';
 import { InkFindBar } from '../containers/InkFindBar';
+import { InkToolbar, InkToolbarButton } from '../containers/InkToolbar';
+import { InkTabBarItem, InkTabBarLook } from '../containers/InkTabBar';
+import { InkSidebarLook, InkSidebarRow } from '../containers/InkSidebar';
+import { InkSidePanelHeader, InkSidePanelLook } from '../containers/InkSidePanel';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -90,7 +94,11 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('list-menu', 'List menu', 2),
     new InkGalleryEntry('card', 'Card', 2),
     new InkGalleryEntry('section-header', 'Section header', 2),
-    new InkGalleryEntry('find-bar', 'Find bar', 2)
+    new InkGalleryEntry('find-bar', 'Find bar', 2),
+    new InkGalleryEntry('toolbar', 'Toolbar', 2),
+    new InkGalleryEntry('tab-bar', 'Tab bar (phones)', 2),
+    new InkGalleryEntry('sidebar', 'Sidebar (tablets, a foldable opened)', 2),
+    new InkGalleryEntry('side-panel', 'Side panel', 2)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -185,6 +193,11 @@ export struct InkGallery {
   }
 }
 
+/** Line icons for the gallery (24-unit grid, as the app's IconPaths). */
+const GALLERY_PEN: string = 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z';
+const GALLERY_UNDO: string = 'M 9 7 L 4 12 L 9 17 M 4 12 L 15 12 C 18 12 20 14 20 17';
+const GALLERY_SEARCH: string = 'M 10 4 A 6 6 0 1 1 10 16 A 6 6 0 1 1 10 4 M 15 15 L 20 20';
+
 /** An element's states from its element page, in one theme. */
 @Component
 struct InkGallerySamples {
@@ -220,6 +233,9 @@ struct InkGallerySamples {
   @State overdueFolded: boolean = false;
   @State findQuery: string = 'pendulum';
   @State findAt: number = 1;
+  @State fingerOn: boolean = false;
+  @State tabAt: number = 1;
+  @State place: string = 'physics';
   @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
     new InkFilterValue('Very long folder name from last year', 2)];
 
@@ -724,6 +740,63 @@ struct InkGallerySamples {
         })
         InkFindBar({ query: 'phyx', placeholder: 'Find in notebook', countText: 'No matches', hasMatches: false,
           focusFirst: false, theme: this.theme })
+      } else if (this.entry === 'toolbar') {
+        InkToolbar({ title: 'Physics lab', context: 'Physics', showBack: true, theme: this.theme,
+          controlId: `gallery-toolbar-${this.theme}` }) {
+          InkToolbarButton({ icon: GALLERY_PEN, label: 'Draw with finger', on: this.fingerOn, theme: this.theme,
+            onTap: () => {
+              this.fingerOn = !this.fingerOn;
+            } })
+          InkToolbarButton({ icon: GALLERY_UNDO, label: 'Undo', theme: this.theme })
+          InkToolbarButton({ icon: GALLERY_UNDO, label: 'Redo', available: false, theme: this.theme })
+        }
+        InkToolbar({ title: 'All notes', large: true, theme: this.theme })
+      } else if (this.entry === 'tab-bar') {
+        Row() {
+          ForEach(['Today', 'Notes', 'Study', 'Tasks', 'Voice'], (label: string, i: number) => {
+            Column() {
+              InkTabBarItem({ icon: GALLERY_PEN, label: label, selected: i === this.tabAt, theme: this.theme })
+            }
+            .layoutWeight(1)
+            .height(56)
+            .onClick(() => {
+              this.tabAt = i;
+            })
+          }, (label: string) => label)
+        }
+        .width('100%')
+        .backgroundColor(InkTabBarLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).bar)
+        .border({ width: { top: 1 }, color: { top: InkTabBarLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).divider } })
+      } else if (this.entry === 'sidebar') {
+        Column({ space: 2 }) {
+          InkSidebarRow({ icon: GALLERY_SEARCH, label: 'Search', field: true, theme: this.theme })
+          InkSidebarRow({ icon: GALLERY_PEN, label: 'All notes', count: '128', selected: this.place === 'all',
+            theme: this.theme, onTap: () => {
+              this.place = 'all';
+            } })
+          InkSidebarRow({ icon: GALLERY_PEN, label: 'Physics', count: '24', selected: this.place === 'physics',
+            indent: 1, theme: this.theme, controlId: `gallery-sidebar-${this.theme}`, onTap: () => {
+              this.place = 'physics';
+            } })
+          InkSidebarRow({ label: '#homework', count: '3', small: true, indent: 2, theme: this.theme })
+          InkSidebarRow({ icon: GALLERY_PEN, label: 'Shared with me', available: false, theme: this.theme })
+        }
+        .width(264)
+        .padding(Spacing.s2)
+        .backgroundColor(InkSidebarLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).pane)
+        .border({ width: { right: 1 }, color: { right: InkSidebarLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).edge } })
+      } else if (this.entry === 'side-panel') {
+        Column({ space: Spacing.s2 }) {
+          InkSidePanelHeader({ title: 'Transcript', line: 'On this device · English', closeLabel: 'Close',
+            theme: this.theme })
+          Text('Pendulums swing with a period that depends on their length.')
+            .fontSize(TypeSize.body)
+            .fontColor(InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).text)
+        }
+        .width(320)
+        .padding(Spacing.s3)
+        .backgroundColor(InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).pane)
+        .border({ width: { left: 1 }, color: { left: InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).edge } })
       }
     }
     .alignItems(HorizontalAlign.Start)

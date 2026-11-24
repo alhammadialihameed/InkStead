@@ -146,7 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkFindBar, InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkFindBar, InkSidePanelLook, InkSlider, InkSwitch } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -4634,20 +4634,21 @@ export struct NotebookEditor {
   sidePanel() {
     if (this.usesPanel() && this.panelOpen && !this.focus) {
       if (this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
       Column() {
         this.sidebar(1)
       }
       .width(PANEL_WIDTH)
       .height('100%')
+      .backgroundColor(InkSidePanelLook.of(this.c()).pane)
       .transition(InkMotion.slide(this.panelAtEnd() ? TransitionEdge.END : TransitionEdge.START, Motion.panel))
       if (!this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
     } else if (this.usesPanel() && !this.focus && !this.readMode) {
       if (this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
       // The page strip stands in for the closed panel (flow 2, Writing A3).
       PageStrip({
@@ -4665,7 +4666,7 @@ export struct NotebookEditor {
       })
         .transition(InkMotion.fade(Motion.panel))
       if (!this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
     }
   }

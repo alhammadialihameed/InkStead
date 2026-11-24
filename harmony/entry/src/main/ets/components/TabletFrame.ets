@@ -6,6 +6,7 @@ import { Size, ThemeColors } from '../design/Tokens';
 import { FrameHeader } from './FrameHeader';
 import { PlaceContent } from './PlaceContent';
 import { Sidebar } from './Sidebar';
+import { InkSidebarLook } from 'inkdesign';
 
 /** Tablet layout: the permanent sidebar next to the selected place. */
 @Component
@@ -86,7 +87,8 @@ export struct TabletFrame {
     .sideBarWidth(Size.sidebarWidth)
     .minSideBarWidth(Size.sidebarWidth)
     .maxSideBarWidth(Size.sidebarWidth)
-    .divider({ strokeWidth: 1, color: this.c().outline })
+    // Sidebar (group 2): the edge between the pane and the library in sidebar-edge.
+    .divider({ strokeWidth: 1, color: InkSidebarLook.of(this.c()).edge })
   }
 
   private c(): ThemeColors {
