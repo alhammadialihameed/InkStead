@@ -333,5 +333,18 @@ export {
   InkWaveform
 } from './src/main/ets/audio/InkAudioPieces';
 
+// Group 9: Security, devices and sharing.
+export {
+  InkAppLockLook,
+  InkAuthorColorsLook,
+  InkCameraControlsLook,
+  InkCropHandlesLook,
+  InkDeviceRowLook,
+  InkOnboardingStepLook,
+  InkQrPairingLook,
+  InkRecoveryCodeLook,
+  InkSharingRowLook
+} from './src/main/ets/security/InkSecurityLooks';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
