@@ -151,12 +151,14 @@ private class NativeKnowledgeLibrary(private val lib: InkLibrary) : KnowledgeLib
 
     override fun setSystemSearchOn(on: Boolean) = lib.setSystemSearchOn(on)
 
-    override fun assistantNewNote(text: String): LibraryItem = lib.assistantNewNote(text).toApp()
+    override fun assistantNewNote(text: String, appLocked: Boolean, capturesWhileLocked: Boolean): LibraryItem =
+        lib.assistantNewNote(text, appLocked, capturesWhileLocked).toApp()
 
     override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) =
         lib.assistantAddToNote(path, text, appLocked, capturesWhileLocked)
 
-    override fun assistantAddTask(text: String, due: String?): String = lib.assistantAddTask(text, due)
+    override fun assistantAddTask(text: String, due: String?, appLocked: Boolean, capturesWhileLocked: Boolean): String =
+        lib.assistantAddTask(text, due, appLocked, capturesWhileLocked)
 
     override fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef> =
         lib.inkBlockRefs(notePath, text).map { InkBlockRef(it.start.toInt(), it.end.toInt(), it.svgPath, it.inkjPath, it.editable) }

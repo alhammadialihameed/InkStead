@@ -148,13 +148,13 @@ interface KnowledgeLibrary {
     // The system assistant (ORG-20): the core hides encrypted notes and locked notebooks.
 
     /** A quick capture in the inbox with [text]. */
-    fun assistantNewNote(text: String): LibraryItem
+    fun assistantNewNote(text: String, appLocked: Boolean, capturesWhileLocked: Boolean): LibraryItem
 
     /** [text] as a new paragraph at the end of a Markdown note. */
     fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean)
 
     /** A task line in the inbox's Tasks.md; [due] is YYYY-MM-DD. Returns the file's path. */
-    fun assistantAddTask(text: String, due: String?): String
+    fun assistantAddTask(text: String, due: String?, appLocked: Boolean, capturesWhileLocked: Boolean): String
 
     // Titles in system search (ORG-08): titles only; the core leaves out encrypted notes,
     // encrypted folders and locked notebooks, and lists nothing while the setting is off.

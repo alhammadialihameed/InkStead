@@ -50,20 +50,21 @@ export default class NoteIntents extends InsightIntentExecutor {
   onExecuteInUIAbilityBackgroundMode(name: string, param: Record<string, Object>): insightIntent.ExecuteResult {
     try {
       const lib = this.library();
+      const locked = AppLockCenter.isLockedNow();
+      const captures = AppLockCenter.capturesWhileLocked();
       switch (name) {
         case 'NewNote':
-          return done({ 'path': lib.assistantNewNote(str(param, 'text')).path });
+          return done({ 'path': lib.assistantNewNote(str(param, 'text'), locked, captures).path });
         case 'AddToNote':
-          lib.assistantAddToNote(str(param, 'path'), str(param, 'text'), AppLockCenter.isLockedNow(),
-            AppLockCenter.capturesWhileLocked());
+          lib.assistantAddToNote(str(param, 'path'), str(param, 'text'), locked, captures);
           return done({});
         case 'FindNotes': {
-          const notes: AssistantNote[] = lib.assistantFindNotes(str(param, 'query'), 20);
+          const notes: AssistantNote[] = lib.assistantFindNotes(str(param, 'query'), 20, locked);
           return done({ 'notes': notes.map((n: AssistantNote) => `${n.title}\n${n.firstLine}`) });
         }
         case 'AddTask': {
           const due = str(param, 'due');
-          return done({ 'path': lib.assistantAddTask(str(param, 'text'), due.length > 0 ? due : null) });
+          return done({ 'path': lib.assistantAddTask(str(param, 'text'), due.length > 0 ? due : null, locked, captures) });
         }
         default:
           return failed(`unknown intent ${name}`);

@@ -547,13 +547,17 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
         titlesInSystemSearch = on
     }
 
-    override fun assistantNewNote(text: String): LibraryItem = quickCapture("note", "assistant")
+    override fun assistantNewNote(text: String, appLocked: Boolean, capturesWhileLocked: Boolean): LibraryItem {
+        if (appLocked && !capturesWhileLocked) throw IllegalStateException("locked")
+        return quickCapture("note", "assistant")
+    }
 
     override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) {
         if (appLocked && !capturesWhileLocked) throw IllegalStateException("locked")
     }
 
-    override fun assistantAddTask(text: String, due: String?): String = quickCapture("note", "assistant").path
+    override fun assistantAddTask(text: String, due: String?, appLocked: Boolean, capturesWhileLocked: Boolean): String =
+        assistantNewNote(text, appLocked, capturesWhileLocked).path
 
     companion object {
         const val TODO = "todo.txt"

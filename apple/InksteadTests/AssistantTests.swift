@@ -18,10 +18,21 @@ final class AssistantTests: XCTestCase {
 
     func testAddingToANoteWhileLocked() throws {
         let library = StubLibraryBackend.shared
-        let path = try library.assistantNewNote(text: "First.")
+        let path = try library.assistantNewNote(text: "First.", lock: .open)
         XCTAssertThrowsError(try library.assistantAddToNote(path, text: "x", appLocked: true, capturesWhileLocked: false))
         try library.assistantAddToNote(path, text: "Second.", appLocked: false, capturesWhileLocked: false)
         XCTAssertEqual(try library.openNote(path).text(), "First.\n\nSecond.")
+    }
+
+    /// While the app is locked nothing is found, and nothing new is written
+    /// unless quick capture while locked is on.
+    func testWhileLockedNothingIsFoundOrWritten() throws {
+        let library = StubLibraryBackend.shared
+        let locked = AssistantLock(appLocked: true, capturesWhileLocked: false)
+        XCTAssertThrowsError(try library.assistantFindNotes("First", limit: 5, appLocked: true))
+        XCTAssertThrowsError(try library.assistantNewNote(text: "x", lock: locked))
+        XCTAssertThrowsError(try library.assistantAddTask("x", due: nil, lock: locked))
+        _ = try library.assistantNewNote(text: "Allowed", lock: AssistantLock(appLocked: true, capturesWhileLocked: true))
     }
 }
 
