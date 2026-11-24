@@ -363,17 +363,19 @@ export struct FirstRunView {
 
   @Builder
   handCard(value: WritingHand, title: Resource) {
-    InkChoiceCard({
-      title: title,
-      selected: this.hand === value,
-      group: 'writingHand',
-      controlId: 'hand-' + value,
-      onChoose: () => {
-        this.hand = value;
-        DeviceSettings.setWritingHand(value);
+    Row() {
+      InkChoiceCard({
+        title: title,
+        selected: this.hand === value,
+        group: 'writingHand',
+        controlId: 'hand-' + value,
+        onChoose: () => {
+          this.hand = value;
+          DeviceSettings.setWritingHand(value);
+        }
+      }) {
+        this.handPicture(value)
       }
-    }) {
-      this.handPicture(value)
     }
     .layoutWeight(1)
   }
