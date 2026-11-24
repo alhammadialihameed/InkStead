@@ -643,6 +643,21 @@ pub(crate) struct Doc {
     nesting: std::cell::Cell<u32>,
     /// Page-tree nodes visited by the current `pages` call.
     visits: std::cell::Cell<u32>,
+    /// The object stream read last, decoded with its offsets: objects are usually read one
+    /// after the other from the same stream, and each one inflated the whole stream again (up
+    /// to 256 MB, for every object in it).
+    object_stream: std::cell::RefCell<Option<(u32, std::rc::Rc<ObjectStream>)>>,
+    /// Where each `endstream` is, found once: a stream without a usable `/Length` looked for it
+    /// from its start to the end of the file, for every object of a rebuilt file.
+    endstreams: std::cell::OnceCell<Vec<usize>>,
+}
+
+/// A decoded object stream: its data, where the objects start, and each object's number and
+/// offset.
+struct ObjectStream {
+    data: Vec<u8>,
+    first: usize,
+    offsets: Vec<(i64, i64)>,
 }
 
 /// How deep one object may lead to others while it is read.
@@ -657,7 +672,9 @@ pub(crate) const MAX_PAGE_CONTENT: usize = 64 * 1024 * 1024;
 pub(crate) struct PageInfo {
     pub r: Ref,
     pub dict: Dict,
-    pub resources: Dict,
+    /// Shared with the other pages that inherit it: one deep copy per page of a large
+    /// inherited dictionary, for 200,000 small pages, was hundreds of gigabytes.
+    pub resources: std::rc::Rc<Dict>,
     /// The visible box (crop box within the media box), PDF units.
     pub bbox: [f64; 4],
     /// 0, 90, 180 or 270.
@@ -703,6 +720,8 @@ impl Doc {
             cache: Default::default(),
             nesting: Default::default(),
             visits: Default::default(),
+            object_stream: Default::default(),
+            endstreams: Default::default(),
         };
         if !doc.read_xref() {
             doc.rebuild()?;
@@ -925,6 +944,20 @@ impl Doc {
     }
 
     /// Reads "N G obj ... endobj" at `off`.
+    /// The first `endstream` at or after `from`.
+    fn endstream_after(&self, from: usize) -> Option<usize> {
+        let all = self.endstreams.get_or_init(|| {
+            let mut out = Vec::new();
+            let mut at = 0;
+            while let Some(e) = find(&self.bytes, b"endstream", at) {
+                out.push(e);
+                at = e + 1;
+            }
+            out
+        });
+        all.get(all.partition_point(|&e| e < from)).copied()
+    }
+
     fn object_at(&self, off: usize) -> Option<(Ref, Obj)> {
         let mut lx = Lexer::new(&self.bytes, off);
         let (Some(Tok::Obj(Obj::Int(n))), Some(Tok::Obj(Obj::Int(g))), Some(Tok::Word(w))) =
@@ -956,14 +989,17 @@ impl Doc {
                 .and_then(|l| usize::try_from(l).ok());
             let end = match declared {
                 Some(len)
-                    if start + len <= self.bytes.len()
-                        && find(&self.bytes, b"endstream", start + len)
+                    if start
+                        .checked_add(len)
+                        .is_some_and(|e| e <= self.bytes.len())
+                        && self
+                            .endstream_after(start + len)
                             .is_some_and(|e| e <= start + len + 4) =>
                 {
                     start + len
                 }
                 _ => {
-                    let mut e = find(&self.bytes, b"endstream", start)?;
+                    let mut e = self.endstream_after(start)?;
                     while e > start && matches!(self.bytes[e - 1], b'\r' | b'\n') {
                         e -= 1;
                     }
@@ -1011,29 +1047,48 @@ impl Doc {
         if stream == num {
             return None;
         }
-        let Obj::Stream(dict, raw) = self.get(stream) else {
-            return None;
+        let cached = self
+            .object_stream
+            .borrow()
+            .as_ref()
+            .filter(|(n, _)| *n == stream)
+            .map(|(_, s)| std::rc::Rc::clone(s));
+        let objects = match cached {
+            Some(objects) => objects,
+            None => {
+                let Obj::Stream(dict, raw) = self.get(stream) else {
+                    return None;
+                };
+                let data = decode(&dict, &raw, self)?;
+                let n = dict.get("N").and_then(Obj::as_i64)?.max(0) as usize;
+                let first = dict.get("First").and_then(Obj::as_i64)?.max(0) as usize;
+                let mut lx = Lexer::new(&data, 0);
+                // `/N` is the file's word: the list grows with what is really there.
+                let mut offsets = Vec::with_capacity(n.min(data.len() / 4 + 1));
+                for _ in 0..n {
+                    let (Some(Tok::Obj(Obj::Int(o))), Some(Tok::Obj(Obj::Int(off)))) =
+                        (lx.token(), lx.token())
+                    else {
+                        break;
+                    };
+                    offsets.push((o, off));
+                }
+                let objects = std::rc::Rc::new(ObjectStream {
+                    data,
+                    first,
+                    offsets,
+                });
+                *self.object_stream.borrow_mut() = Some((stream, std::rc::Rc::clone(&objects)));
+                objects
+            }
         };
-        let data = decode(&dict, &raw, self)?;
-        let n = dict.get("N").and_then(Obj::as_i64)?.max(0) as usize;
-        let first = dict.get("First").and_then(Obj::as_i64)?.max(0) as usize;
-        let mut lx = Lexer::new(&data, 0);
-        // `/N` is the file's word: the list grows with what is really there.
-        let mut offsets = Vec::with_capacity(n.min(data.len() / 4 + 1));
-        for _ in 0..n {
-            let (Some(Tok::Obj(Obj::Int(o))), Some(Tok::Obj(Obj::Int(off)))) =
-                (lx.token(), lx.token())
-            else {
-                break;
-            };
-            offsets.push((o, off));
-        }
         // By index, but trust the number when they disagree.
-        let (_, off) = offsets
+        let (_, off) = objects
+            .offsets
             .get(index as usize)
             .filter(|(o, _)| *o == i64::from(num))
-            .or_else(|| offsets.iter().find(|(o, _)| *o == i64::from(num)))?;
-        let mut lx = Lexer::new(&data, first + (*off).max(0) as usize);
+            .or_else(|| objects.offsets.iter().find(|(o, _)| *o == i64::from(num)))?;
+        let mut lx = Lexer::new(&objects.data, objects.first + (*off).max(0) as usize);
         lx.object()
     }
 
@@ -1141,7 +1196,7 @@ impl Doc {
         }
         let mut here = inherited.clone();
         if let Some(res) = self.entry(node, "Resources").as_dict() {
-            here.resources = Some(res.clone());
+            here.resources = Some(std::rc::Rc::new(res.clone()));
         }
         if let Some(b) = self.rect(node, "MediaBox") {
             here.media = Some(b);
@@ -1235,7 +1290,7 @@ impl Doc {
 
 #[derive(Clone, Default)]
 struct Inherited {
-    resources: Option<Dict>,
+    resources: Option<std::rc::Rc<Dict>>,
     media: Option<[f64; 4]>,
     crop: Option<[f64; 4]>,
     rotate: Option<i64>,
@@ -1533,6 +1588,90 @@ mod tests {
             (doc.get(9), doc.get(20))
         });
         assert_eq!(found, (Obj::Int(42), Obj::Null));
+    }
+
+    /// Objects read one after the other from one object stream: each read inflated the whole
+    /// stream again (here 16 MB, 4,000 times); the stream read last is kept.
+    #[test]
+    fn objects_from_one_object_stream_inflate_it_once() {
+        let n = 4000u32;
+        let mut table = String::new();
+        let mut body = String::new();
+        for i in 0..n {
+            table.push_str(&format!("{} {} ", 100 + i, body.len()));
+            body.push_str(&format!("{i} "));
+        }
+        let first = table.len();
+        let mut data = format!("{table}{body}").into_bytes();
+        data.resize(16 << 20, b' ');
+        let packed = deflate(&data);
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        for (i, o) in TREE.iter().enumerate() {
+            pdf.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        pdf.extend_from_slice(b"4 0 obj\n<< /Length 3 >>\nstream\nq Q\nendstream\nendobj\n");
+        pdf.extend_from_slice(
+            format!(
+                "5 0 obj\n<< /Type /ObjStm /N {n} /First {first} /Filter /FlateDecode /Length {} >>\nstream\n",
+                packed.len()
+            )
+            .as_bytes(),
+        );
+        pdf.extend_from_slice(&packed);
+        pdf.extend_from_slice(b"\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        let sum = within(10, move || {
+            let mut doc = Doc::open(pdf).unwrap();
+            for i in 0..n {
+                doc.locs.insert(100 + i, Loc::InStream(5, i));
+            }
+            (0..n)
+                .filter_map(|i| doc.get(100 + i).as_i64())
+                .sum::<i64>()
+        });
+        assert_eq!(sum, i64::from(n) * i64::from(n - 1) / 2);
+    }
+
+    /// A rebuilt file (no cross-reference table) of many streams without `endstream`: each one
+    /// was looked for from its start to the end of the file.
+    #[test]
+    fn streams_without_an_end_are_found_once() {
+        // No `/Root` in the trailer, so the catalog is looked for in every object, and the
+        // catalog comes last.
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        for i in 0..30_000u32 {
+            pdf.extend_from_slice(
+                format!(
+                    "{} 0 obj\n<< /N {i} >>\nstream\nno end here\nendobj\n",
+                    i + 3
+                )
+                .as_bytes(),
+            );
+        }
+        pdf.extend_from_slice(b"2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n");
+        pdf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        pdf.extend_from_slice(b"trailer\n<< >>\n%%EOF\n");
+        let opened = within(10, move || Doc::open(pdf).is_some());
+        assert!(opened);
+    }
+
+    /// Pages that inherit their resources from the Pages node share one copy of them.
+    #[test]
+    fn inherited_resources_are_shared_by_the_pages() {
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Type /Page /Parent 2 0 R >>",
+            "<< /Type /Page /Parent 2 0 R >>",
+            "<< /Type /Font >>",
+        ];
+        let doc = Doc::open(scanned(&objs)).unwrap();
+        let pages = doc.pages(10);
+        assert_eq!(pages.len(), 2);
+        assert!(pages[0].resources.get("Font").is_some());
+        assert!(std::rc::Rc::ptr_eq(
+            &pages[0].resources,
+            &pages[1].resources
+        ));
     }
 
     #[test]

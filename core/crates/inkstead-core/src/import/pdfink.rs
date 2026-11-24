@@ -38,6 +38,9 @@ use crate::ink::Tool;
 const MAX_PAGES: usize = 5000;
 /// Content bytes per page (after decoding) looked at most.
 const MAX_CONTENT: usize = 64 * 1024 * 1024;
+/// The most all pages' content may decode to together: 5,000 pages that share one content
+/// stream of 63 MB each decoded it again and kept every copy (about 300 GB).
+const MAX_DECODED_CONTENT: usize = 1024 * 1024 * 1024;
 /// Paths per page looked at most.
 const MAX_PATHS: usize = 50_000;
 /// The deepest graphics state stack kept (`q`), and the most operands kept before an operator:
@@ -78,10 +81,17 @@ pub(crate) fn recover(bytes: Vec<u8>, title: &str) -> Option<Recovered> {
     let mut form_uses: HashMap<u32, u32> = HashMap::new();
     let mut page_contents: HashMap<usize, Vec<u8>> = HashMap::new();
     let mut form_contents: HashMap<u32, (Dict, Vec<u8>)> = HashMap::new();
+    let mut decoded = 0usize;
     for (i, page) in pages.iter().enumerate() {
         if let Some(content) = doc.page_content(page)
             && content.len() <= MAX_CONTENT
         {
+            // The pages' content decodes to at most `MAX_DECODED_CONTENT` in all; past it the
+            // rest of the file is not read for ink.
+            decoded += content.len();
+            if decoded > MAX_DECODED_CONTENT {
+                break;
+            }
             let mut run = Run {
                 doc: &doc,
                 page: i,
@@ -1159,6 +1169,73 @@ mod tests {
             .expect("the page never ends: the form is read again for every placement");
     }
 
+    /// A page whose content and form XObject are Flate streams, with the form in the page's
+    /// resources: the seed above has neither, so the fuzzing never reached `form()`, the
+    /// filters or their limits.
+    fn pdf_with_a_packed_form() -> Vec<u8> {
+        let page = deflate(b"q 1 0 0 RG 3 w 1 J 100 100 m 150 140 200 100 250 140 c S Q /F1 Do");
+        let form = deflate(b"0 0 1 RG 2 w 1 J 300 300 m 340 360 380 300 420 360 c S");
+        let mut objs: Vec<Vec<u8>> = vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /F1 5 0 R >> >> >>"
+                .to_vec(),
+        ];
+        let mut stream = |dict: String, data: &[u8]| {
+            let mut o = format!("{dict}\nstream\n").into_bytes();
+            o.extend_from_slice(data);
+            o.extend_from_slice(b"\nendstream");
+            objs.push(o);
+        };
+        stream(
+            format!("<< /Filter /FlateDecode /Length {} >>", page.len()),
+            &page,
+        );
+        stream(
+            format!(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 600 800] /Filter /FlateDecode /Length {} >>",
+                form.len()
+            ),
+            &form,
+        );
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+            out.extend_from_slice(o);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref = out.len();
+        out.extend_from_slice(
+            format!("xref\n0 {}\n0000000000 65535 f\r\n", objs.len() + 1).as_bytes(),
+        );
+        for o in offsets {
+            out.extend_from_slice(format!("{o:010} 00000 n\r\n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objs.len() + 1
+            )
+            .as_bytes(),
+        );
+        out
+    }
+
+    #[test]
+    fn damaged_pdfs_with_packed_forms_never_panic() {
+        let valid = pdf_with_a_packed_form();
+        // The seed itself reaches the form: its ink is found.
+        assert!(recover(valid.clone(), "Seed").is_some());
+        let mut opened = 0;
+        for input in crate::fuzz::inputs(&valid, 3000) {
+            opened += usize::from(Doc::open(input.clone()).is_some());
+            let _ = recover(input, "Fuzz");
+        }
+        assert!(opened > 1000, "{opened}");
+    }
+
     fn page_content(bytes: &[u8], page: usize) -> String {
         let doc = Doc::open(bytes.to_vec()).unwrap();
         let pages = doc.pages(10);
@@ -1263,7 +1340,7 @@ mod tests {
         let page = PageInfo {
             r: (1, 0),
             dict: Dict::new(),
-            resources: Dict::new(),
+            resources: Default::default(),
             bbox: [0.0, 0.0, 600.0, 800.0],
             rotate: 90,
         };
