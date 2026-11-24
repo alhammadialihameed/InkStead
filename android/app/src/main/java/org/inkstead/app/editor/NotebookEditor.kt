@@ -150,6 +150,10 @@ fun NotebookEditorScreen(
     // recompose the whole editor; read them from [saved], never from state.savedVersions.
     var state by remember(controller) { mutableStateOf(controller.state) }
     var saved by remember(controller) { mutableStateOf(controller.state.savedVersions) }
+    // The open page changes with every page a scroll passes. It lives apart from [state] too, and
+    // only small scopes read it (FollowPage), so a page change composes neither this screen nor
+    // its body; read it from [page], never from state.currentIndex or state.currentPage here.
+    var page by remember(controller) { mutableStateOf(OpenPage.of(controller.state)) }
     // TalkBack hears "Saved" after an autosave, at most once a minute (UI-20).
     val view = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(controller) {
@@ -259,10 +263,9 @@ fun NotebookEditorScreen(
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
     // page are drawn over it.
     val collab = repository?.let { org.inkstead.app.collab.rememberCollabService(it) }
-    org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, state.currentPage.id)
+    FollowPage({ page.summary.id }) { id -> org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, id) }
     val peers = repository?.let { org.inkstead.app.collab.rememberPeers(it, collab) }.orEmpty()
     val peersHere = org.inkstead.app.collab.CollabText.peersOn(peers, controller.notebookPath)
-    val peersOnPage = org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, state.currentPage.id)
     val penPresence = remember(collab) { collab?.let { org.inkstead.app.collab.ServicePenPresence(it) } }
     var pageTransform by remember { mutableStateOf<org.inkstead.app.ink.ViewTransform?>(null) }
     // M8: Follow and "Show authors" (SYN-26).
@@ -270,12 +273,13 @@ fun NotebookEditorScreen(
         ?: remember { org.inkstead.app.collab.CollabViewState(null) }
     val follow = remember(collab) { org.inkstead.app.collab.NotebookFollow(collab) }
     var authorColors by remember { mutableStateOf(emptyMap<String, Int>()) }
-    LaunchedEffect(collab, collabState.showAuthors, state.currentPage.id, repository?.revision) {
-        val page = state.currentPage.id
-        authorColors = if (collab == null || !collabState.showAuthors) {
-            emptyMap()
-        } else {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { collab.strokeAuthorColors(page) }
+    FollowPage({ page.summary.id }) { pageId ->
+        LaunchedEffect(collab, collabState.showAuthors, pageId, repository?.revision) {
+            authorColors = if (collab == null || !collabState.showAuthors) {
+                emptyMap()
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { collab.strokeAuthorColors(pageId) }
+            }
         }
     }
     LaunchedEffect(collabState.followTarget) {
@@ -293,7 +297,8 @@ fun NotebookEditorScreen(
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { next ->
             saved = next.savedVersions
-            if (next.copy(savedVersions = state.savedVersions) != state) state = next
+            page = OpenPage.of(next)
+            if (state.differsBeyondThePage(next)) state = next
         }
         controller.addStateListener(listener)
         controller.onMessage = { message ->
@@ -312,6 +317,7 @@ fun NotebookEditorScreen(
         }
         state = controller.state
         saved = controller.state.savedVersions
+        page = OpenPage.of(controller.state)
         onDispose {
             controller.removeStateListener(listener)
             controller.onMessage = {}
@@ -345,11 +351,13 @@ fun NotebookEditorScreen(
         if (state.tool == EditorTool.Lasso) tips?.offer(org.inkstead.app.ui.TipId.LassoDrag)
     }
     // A tip goes once its gesture is done: the lasso selected something, or an undo happened.
-    LaunchedEffect(state.selection != null, state.canRedo) {
-        when (tips?.showing) {
-            org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
-            org.inkstead.app.ui.TipId.TwoFingerUndo -> if (state.canRedo) tips.dismiss()
-            org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
+    FollowPage({ page.canRedo }) { canRedo ->
+        LaunchedEffect(state.selection != null, canRedo) {
+            when (tips?.showing) {
+                org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
+                org.inkstead.app.ui.TipId.TwoFingerUndo -> if (canRedo) tips.dismiss()
+                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
+            }
         }
     }
     val noStrokes by remember(controller) { androidx.compose.runtime.derivedStateOf { strokeCount == 0 } }
@@ -448,7 +456,7 @@ fun NotebookEditorScreen(
             }
         }
     }
-    LaunchedEffect(state.currentPage.id) { strokeReplay = null }
+    FollowPage({ page.summary.id }) { id -> LaunchedEffect(id) { strokeReplay = null } }
     // The canvas hides the ink not reached yet; it redraws only when another stroke appears.
     val replayAccent = ink.accent.toArgb()
     val replayShown = strokeReplay?.let { r -> r.timeline.items.count { it.start <= r.time } }
@@ -466,8 +474,10 @@ fun NotebookEditorScreen(
         org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, controller.scene.size)
         onBack()
     }
-    LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
-        cards?.refreshMarks()
+    FollowPage({ page.summary }) { open ->
+        LaunchedEffect(cards, open.id, open.modifiedMs) {
+            cards?.refreshMarks()
+        }
     }
     LaunchedEffect(cards?.pageMarks) { surface?.refresh() }
     LaunchedEffect(state.selection) {
@@ -594,6 +604,10 @@ fun NotebookEditorScreen(
             ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, next.stored).apply()
         fingerDraws = !fingerDraws
     }
+    // The open page's paper color: this scope reads it only when it changes, not with each page.
+    val paperColor by remember(controller) {
+        androidx.compose.runtime.derivedStateOf { state.papers[page.summary.id]?.color.orEmpty() }
+    }
     val canvasColors = CanvasColors(
         desk = ink.surfaceSunken.toArgb(),
         page = ink.page.toArgb(),
@@ -603,7 +617,7 @@ fun NotebookEditorScreen(
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
         rtl = state.direction == "rtl",
-    ).onPaper(state.papers[state.currentPage.id]?.color.orEmpty())
+    ).onPaper(paperColor)
 
     val pageActions = PageActions(
         onOpen = { i -> guarded { controller.goToPage(i) } },
@@ -614,7 +628,7 @@ fun NotebookEditorScreen(
         onMove = { from, to -> guarded { controller.movePage(from, to) } },
         onToggleBookmark = { i -> guarded { controller.toggleBookmark(i) } },
         onChangePaper = { i -> paper = PaperRequest(forNewPage = false, pageIndex = i) },
-        onAddPage = { paper = PaperRequest(forNewPage = true, pageIndex = state.currentIndex) },
+        onAddPage = { paper = PaperRequest(forNewPage = true, pageIndex = controller.state.currentIndex) },
         loadSvg = { id -> controller.pageSvg(id) },
         assetFile = { src ->
             runCatching { org.inkstead.app.canvas.CanvasBridge.support.notebook(controller.notebookHandle)?.assetPath(src) }
@@ -625,7 +639,7 @@ fun NotebookEditorScreen(
         extra = cv?.let { screen ->
             { i, close ->
                 val canvas = screen.canvas
-                val open = { if (i != state.currentIndex) guarded { controller.goToPage(i) } }
+                val open = { if (i != controller.state.currentIndex) guarded { controller.goToPage(i) } }
                 val locked = state.pages.getOrNull(i)?.locked == true
                 DropdownMenuItem(
                     text = { Text(stringResource(if (locked) R.string.cv_unlock_page else R.string.cv_lock_page)) },
@@ -695,8 +709,9 @@ fun NotebookEditorScreen(
         val compact = WidthClass.of(maxWidth).isCompact
         val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
         Column(Modifier.fillMaxSize()) {
-            if (!bare) TitleBar(
-                state = state,
+            if (!bare) FollowPage({ page }) { open ->
+            TitleBar(
+                state = state.on(open),
                 compact = compact,
                 panelOpen = panelOpen,
                 onBack = exit::close,
@@ -706,7 +721,7 @@ fun NotebookEditorScreen(
                 onUndo = { guarded { controller.undo() } },
                 onRedo = { guarded { controller.redo() } },
                 onToggleBookmark = { guarded { controller.toggleBookmark() } },
-                onAddPage = { paper = PaperRequest(forNewPage = true, pageIndex = state.currentIndex) },
+                onAddPage = { paper = PaperRequest(forNewPage = true, pageIndex = controller.state.currentIndex) },
                 onScan = org.inkstead.app.scan.LocalScan.current?.let { scan ->
                     {
                         controller.saveAll()
@@ -716,9 +731,9 @@ fun NotebookEditorScreen(
                         )
                     }
                 },
-                onChangePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex) },
-                onDuplicatePage = { guarded { controller.duplicatePage(state.currentIndex) } },
-                onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
+                onChangePaper = { paper = PaperRequest(forNewPage = false, pageIndex = controller.state.currentIndex) },
+                onDuplicatePage = { guarded { controller.duplicatePage(controller.state.currentIndex) } },
+                onDeletePage = { guarded { controller.deletePage(controller.state.currentIndex) } },
                 canRecognizePage = { controller.canRecognizePage },
                 onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
@@ -838,6 +853,7 @@ fun NotebookEditorScreen(
                 },
                 findOpen = findOpen,
             )
+            }
             if (!bare) HorizontalDivider(color = ink.outline)
             // Flow 5 (Main, Search A3): the find bar under the title bar.
             if (findOpen && !bare) {
@@ -858,9 +874,10 @@ fun NotebookEditorScreen(
                 val sidePanel: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                     AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
                         val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
+                        FollowPage({ page }) { open ->
                         PagesPanel(
                             // The thumbnails reload with each save.
-                            state = state.copy(savedVersions = saved),
+                            state = state.on(open).copy(savedVersions = saved),
                             actions = pageActions,
                             modifier = panelModifier,
                             outline = cv?.let { screen ->
@@ -869,10 +886,10 @@ fun NotebookEditorScreen(
                                         screen.canvas, screen.state,
                                         onAddHere = {
                                             val (_, y) = screen.viewCentre()
-                                            guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
+                                            guarded { screen.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, controller.state.currentIndex + 1), y) }
                                         },
                                         found = state.headings,
-                                        currentPageId = state.currentPage.id,
+                                        currentPageId = open.summary.id,
                                         onFound = { h -> guarded { screen.canvas.openOutline(PageGroups.asOutline(h)) } },
                                     )
                                 }
@@ -884,6 +901,7 @@ fun NotebookEditorScreen(
                             },
                             headings = PageGroups.withHandwriting(cv?.state?.outline.orEmpty(), state.headings),
                         )
+                        }
                         LaunchedEffect(Unit) {
                             cv?.canvas?.refreshOutline()
                             controller.refreshHeadings()
@@ -894,7 +912,9 @@ fun NotebookEditorScreen(
                     AnimatedVisibility(!panelOpen && !bare && !compact && !reading, enter = inkFadeIn(Motion.panel), exit = inkFadeOut(Motion.panel)) {
                         Row {
                             if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                            PageStrip(state = state.copy(savedVersions = saved), actions = pageActions, hitCounts = if (findOpen) find.perPage else emptyMap())
+                            FollowPage({ page }) { open ->
+                                PageStrip(state = state.on(open).copy(savedVersions = saved), actions = pageActions, hitCounts = if (findOpen) find.perPage else emptyMap())
+                            }
                             if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         }
                     }
@@ -993,7 +1013,9 @@ fun NotebookEditorScreen(
                         // The page moves with every scroll and zoom frame: only what follows it reads it (#180, #181).
                         FollowPage({ pageTransform }) { t ->
                             if (authorColors.isNotEmpty()) org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, t)
-                            org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, t)
+                            org.inkstead.app.collab.NotebookPeersOverlay(
+                                org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, page.summary.id), t,
+                            )
                             strokeReplay?.let { StrokeReplayOverlay(it, t) }
                             LiveMathLayer(controller, liveUi, t, onToast = { show(it) })
                         }
@@ -1036,15 +1058,17 @@ fun NotebookEditorScreen(
                         CanvasExitCover(exit, ink.surfaceSunken)
                         org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
-                            PlannerCalendarLayer(cv, state.currentPage.plannerDate)
+                            FollowPage({ page.summary.plannerDate }) { date -> PlannerCalendarLayer(cv, date) }
                             if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
-                            if (state.currentPage.isWhiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
-                                FollowPage({ cv.transform }) { t ->
-                                    Minimap(
-                                        cv.canvas, t, cv.viewW, cv.viewH,
-                                        onCentre = { x, y -> cv.view?.centreOn(x, y) },
-                                        modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s3),
-                                    )
+                            FollowPage({ page.summary.isWhiteboard }) { whiteboard ->
+                                if (whiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
+                                    FollowPage({ cv.transform }) { t ->
+                                        Minimap(
+                                            cv.canvas, t, cv.viewW, cv.viewH,
+                                            onCentre = { x, y -> cv.view?.centreOn(x, y) },
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s3),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1180,7 +1204,8 @@ fun NotebookEditorScreen(
                                                 count = sel.size,
                                                 lockedSkipped = sel.lockedSkipped,
                                                 pages = state.pages,
-                                                currentPage = state.currentIndex,
+                                                // Shown only with a selection, which a page change clears.
+                                                currentPage = page.index,
                                                 actions = SelectionActions(
                                                     onDelete = {
                                                         guarded { controller.deleteSelection() }
@@ -1201,7 +1226,7 @@ fun NotebookEditorScreen(
                                                             val packs = lib?.stickerPacks().orEmpty()
                                                             val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
                                                             if (lib != null && mine != null) {
-                                                                lib.stickerFromSelection(controller.notebookId, state.currentPage.id, sel.canvas, context.getString(R.string.cv_sticker_default_name), mine)
+                                                                lib.stickerFromSelection(controller.notebookId, controller.state.currentPage.id, sel.canvas, context.getString(R.string.cv_sticker_default_name), mine)
                                                                 show(context.getString(R.string.cv_notice_sticker_made))
                                                             }
                                                         }
@@ -1309,9 +1334,10 @@ fun NotebookEditorScreen(
                         FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
                         // Saves are read only with the tape out, so they recompose nothing otherwise.
-                        val tapeVersion = if (state.tool == EditorTool.Tape) saved[state.currentPage.id] else null
-                        val tapeStrips = remember(cards, state.currentPage.id, tapeVersion, state.canUndo, state.canRedo) { cards?.tapeStrips ?: 0 }
-                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact && tapeStrips > 0) {
+                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact) FollowPage({ page }) { open ->
+                        val tapeVersion = saved[open.summary.id]
+                        val tapeStrips = remember(cards, open.summary.id, tapeVersion, open.canUndo, open.canRedo) { cards.tapeStrips }
+                        if (tapeStrips > 0) {
                             org.inkstead.app.study.TapeCard(
                                 cards = cards,
                                 strips = tapeStrips,
@@ -1326,6 +1352,7 @@ fun NotebookEditorScreen(
                                 },
                                 modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s4).widthIn(max = 400.dp),
                             )
+                        }
                         }
                         // Flow 11: a contextual tip, over the tool it is about.
                         val tip = tips?.showing?.takeIf { it != org.inkstead.app.ui.TipId.WriteHint }
@@ -1508,7 +1535,7 @@ fun NotebookEditorScreen(
             NotebookSettingsDialog(
                 controller = controller,
                 hasLiveMath = controller.inkTools.isNative,
-                onChoosePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex, defaults = true) },
+                onChoosePaper = { paper = PaperRequest(forNewPage = false, pageIndex = controller.state.currentIndex, defaults = true) },
                 onDismiss = { notebookSettings = false },
             )
         }
@@ -1892,6 +1919,24 @@ private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Compos
 private fun <T> FollowPage(read: () -> T, content: @Composable (T) -> Unit) {
     content(read())
 }
+
+/**
+ * The open page, apart from the rest of the editor's state: a scroll changes it with every page it
+ * passes, and only the scopes that show the page read it (NotebookEditorScreen).
+ */
+internal data class OpenPage(val index: Int, val summary: org.inkstead.app.ink.PageSummary, val canUndo: Boolean, val canRedo: Boolean) {
+    companion object {
+        fun of(s: EditorState) = OpenPage(s.currentIndex, s.currentPage, s.canUndo, s.canRedo)
+    }
+}
+
+/** This state with [page] open. */
+internal fun EditorState.on(page: OpenPage): EditorState =
+    copy(currentIndex = page.index, canUndo = page.canUndo, canRedo = page.canRedo)
+
+/** Whether [next] differs from this state in more than the open page and the saves. */
+internal fun EditorState.differsBeyondThePage(next: EditorState): Boolean =
+    next.copy(currentIndex = currentIndex, canUndo = canUndo, canRedo = canRedo, savedVersions = savedVersions) != this
 
 /**
  * How many times the editor's scopes have composed: the screen function, the body under its
