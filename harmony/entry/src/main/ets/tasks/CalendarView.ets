@@ -29,6 +29,7 @@ import { TxtSourceView } from '../knowledge/TxtSourceView';
 import { datesWithItems, needsSortMerge, sortedItems, timeRange, weekDays } from './CalendarTxt';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 class ItemRow {
   item: CalendarItem;
@@ -314,15 +315,17 @@ export struct CalendarView {
       Text(shortDateLabel(this.selected, AppSettings.languageTag()))
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().accent)
-      TextInput({ text: this.input, placeholder: $r('app.string.kn_calendar_hint') })
-        .editMenuOptions(aiTextMenu())
-        .layoutWeight(1)
-        .height(Size.hitTarget)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.input,
+        placeholder: $r('app.string.kn_calendar_hint'),
+        controlId: 'calendarInput',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.input = v;
-        })
-        .onSubmit(() => this.add())
-        .id('calendarInput')
+        },
+        onDone: () => this.add()
+      })
+        .layoutWeight(1)
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 20 })
       }

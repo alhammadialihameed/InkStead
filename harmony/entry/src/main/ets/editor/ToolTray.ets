@@ -36,7 +36,7 @@ import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch, InkTextField } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -476,19 +476,15 @@ export struct PenBox {
         // The pen's name before its kinds, as in the prototype (flow 2, Pen settings A2): the chosen
         // saved pen's name to edit, or the kind's name while no saved pen is chosen.
         if (this.activePresetName().length > 0) {
-          TextInput({ text: this.activePresetName() })
-            .editMenuOptions(aiTextMenu())
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurface)
+          InkTextField({
+            value: this.activePresetName(),
+            maxLength: 24,
+            controlId: 'penName',
+            editMenu: aiTextMenu(),
+            onValue: (v: string) => this.onRenamePreset(this.activePreset, v)
+          })
             .width(110)
-            .height(34)
-            .maxLength(24)
-            .borderRadius(8)
-            .border({ width: 1.5, color: this.c().accent })
-            .backgroundColor(this.c().surfaceRaised)
             .accessibilityText($r('app.string.pen_name'))
-            .id('penName')
-            .onChange((v: string) => this.onRenamePreset(this.activePreset, v))
         } else {
           Text(toolLabel(this.tool))
             .fontSize(TypeSize.subhead)

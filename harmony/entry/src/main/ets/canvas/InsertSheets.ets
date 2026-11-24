@@ -10,7 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CanvasLibrary, LayerInfo, Sticker, StickerPack } from './CanvasApi';
 import { typedLinkTarget, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './Inserts';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
 
 // Sheets of the Insert menu and the notebook's more menu: the table size picker (PAG-16),
 // stickers (PAG-18), links with "Linked from" (PAG-12) and the PDF export (PEN-20). Built from
@@ -258,13 +258,16 @@ export struct LinkSheet {
       SheetHeader({ title: $r('app.string.link_title'), onClose: () => this.onClose() })
       if (this.canLink) {
         Row({ space: Spacing.s2 }) {
-          TextInput({ text: this.target, placeholder: $r('app.string.link_placeholder') })
-            .editMenuOptions(aiTextMenu())
-            .layoutWeight(1)
-            .onChange((v: string) => {
+          InkTextField({
+            value: this.target,
+            placeholder: $r('app.string.link_placeholder'),
+            editMenu: aiTextMenu(),
+            onValue: (v: string) => {
               this.target = v;
-            })
-            .onSubmit(() => this.submit())
+            },
+            onDone: () => this.submit()
+          })
+            .layoutWeight(1)
           Button($r('app.string.link_add'))
             .enabled(this.target.trim().length > 0)
             .onClick(() => this.submit())

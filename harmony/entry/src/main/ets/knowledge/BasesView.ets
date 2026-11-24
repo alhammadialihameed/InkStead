@@ -60,6 +60,7 @@ import {
   summaryOf
 } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 const PAGE = 500;
 const DEFAULT_WIDTH = 160;
@@ -1004,14 +1005,16 @@ export struct BasesView {
         .fontSize(TypeSize.headline)
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
-      TextInput({ text: this.editValue })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.editValue,
+        focusFirst: true,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.editValue = v;
-        })
-        .onSubmit(() => this.saveCell())
+        },
+        onDone: () => this.saveCell()
+      })
+        .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
         Button($r('app.string.cancel'), { type: ButtonType.Capsule })
@@ -1038,14 +1041,17 @@ export struct BasesView {
         .fontSize(TypeSize.headline)
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
-      TextInput({ text: this.newTitle, placeholder: $r('app.string.kn_untitled') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newTitle,
+        placeholder: $r('app.string.kn_untitled'),
+        focusFirst: true,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newTitle = v;
-        })
-        .onSubmit(() => this.addCard())
+        },
+        onDone: () => this.addCard()
+      })
+        .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
         Button($r('app.string.kn_create'), { type: ButtonType.Capsule })

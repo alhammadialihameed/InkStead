@@ -22,6 +22,7 @@ import {
 } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { pageItemKey } from './PageItemKey';
+import { InkTextField } from 'inkdesign';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -423,12 +424,15 @@ export struct PageOverviewScreen {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
-      TextInput({ placeholder: $r('app.string.ov_name'), text: this.newNotebookName })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newNotebookName,
+        placeholder: $r('app.string.ov_name'),
+        controlId: 'overviewNewNotebookName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newNotebookName = v;
-        })
-        .id('overviewNewNotebookName')
+        }
+      })
       Button($r('app.string.ov_move'))
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget })

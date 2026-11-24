@@ -12,7 +12,7 @@ import {
   PLANNER_WEEK_STARTS, plannerPageCount, plannerProblem, togglePageKind
 } from './PlannerModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSwitch, InkTextField } from 'inkdesign';
 
 // The planner builder (PAG-22, LRN-15): range, page kinds, week start, Hijri dates and style. The core
 // generates the notebook with computed templates; this sheet only collects the spec.
@@ -39,12 +39,15 @@ export struct PlannerBuilder {
       SheetHeader({ title: $r('app.string.planner_new'), onClose: () => this.onClose() })
       Scroll() {
         Column({ space: Spacing.s3 }) {
-          TextInput({ text: this.spec.title, placeholder: $r('app.string.planner_title') })
-            .editMenuOptions(aiTextMenu())
-            .onChange((t: string) => {
+          InkTextField({
+            value: this.spec.title,
+            placeholder: $r('app.string.planner_title'),
+            editMenu: aiTextMenu(),
+            onValue: (t: string) => {
               this.spec.title = t;
               this.v++;
-            })
+            }
+          })
 
           this.label($r('app.string.planner_range'))
           Row({ space: Spacing.s2 }) {

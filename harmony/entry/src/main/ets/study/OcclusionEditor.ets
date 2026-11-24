@@ -9,6 +9,7 @@ import { previewUri } from './FlashcardPanel';
 import { NotebookCards, OcclusionDraft } from './NotebookCards';
 import { plural, strArgs } from './StudyText';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 /** Shapes smaller than this share of the picture are a slip of the finger. */
 const MIN_SHARE = 0.02;
@@ -141,16 +142,14 @@ export struct OcclusionEditor {
 
         if (this.selected >= 0 && this.selected < this.draft.shapes.length) {
           Row({ space: Spacing.s2 }) {
-            TextInput({
-              text: this.draft.shapes[this.selected].label ?? '',
-              placeholder: $r('app.string.study_label')
+            InkTextField({
+              value: this.draft.shapes[this.selected].label ?? '',
+              placeholder: $r('app.string.study_label'),
+              controlId: 'occlusionLabel',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => this.setLabel(v)
             })
-              .editMenuOptions(aiTextMenu())
               .layoutWeight(1)
-              .height(Size.hitTarget)
-              .backgroundColor(this.c().surfaceSunken)
-              .onChange((v: string) => this.setLabel(v))
-              .id('occlusionLabel')
             Button({ type: ButtonType.Circle }) {
               InkIcon({ path: IconPaths.trash, color: this.c().danger, iconSize: 20 })
             }

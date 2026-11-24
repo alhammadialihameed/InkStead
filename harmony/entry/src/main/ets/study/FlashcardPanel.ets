@@ -24,7 +24,7 @@ import { DECK_FOLDER } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 let previewCount = 0;
 
@@ -165,18 +165,17 @@ export struct FlashcardPanel {
             if (this.draft.answerMode === ANSWER_SELECT) {
               this.sidePreview(this.answerUri, $r('app.string.study_lasso_answer'))
             } else if (this.draft.answerMode === ANSWER_TYPE) {
-              TextArea({ text: this.draft.answerText })
-                .editMenuOptions(aiTextMenu())
+              InkTextField({
+                value: this.draft.answerText,
+                kind: InkTextFieldKind.MULTI_LINE,
+                controlId: 'cardAnswerText',
+                editMenu: aiTextMenu(),
+                onValue: (v: string) => {
+                  this.draft.answerText = v;
+                }
+              })
                 .width('100%')
                 .constraintSize({ minHeight: 96 })
-                .fontSize(TypeSize.body)
-                .fontColor(this.c().onSurface)
-                .backgroundColor(this.c().surfaceSunken)
-                .borderRadius(Radius.m)
-                .onChange((v: string) => {
-                  this.draft.answerText = v;
-                })
-                .id('cardAnswerText')
             } else {
               Column() {
                 ScratchPad({ model: this.written })
