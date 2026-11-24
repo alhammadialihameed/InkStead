@@ -6,6 +6,7 @@ import json, os, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import instrument2junit  # noqa: E402
+import hypium2junit  # noqa: E402
 
 PY = sys.executable
 
@@ -132,6 +133,9 @@ class Instrument(unittest.TestCase):
     def test_the_sample_still_parses(self):
         instrument2junit.self_test()
 
+    def test_the_hypium_sample_still_parses(self):
+        hypium2junit.self_test()
+
 
 class Evidence(unittest.TestCase):
     def test_the_device_is_the_last_part_of_the_file_name(self):
@@ -229,6 +233,25 @@ class Committed(unittest.TestCase):
             self.assertEqual(ev[('ATest', 'u')]['result'], 'Passed')
             self.assertEqual(ev[('ATest', 't')]['date'], '2026-11-25')
             self.assertIn('abc1234', ev[('ATest', 't')]['worktree'])
+
+    def test_a_harmony_run_is_recorded_as_harmony_in_a_file_of_its_own(self):
+        with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
+            store = os.path.join(home, 'store')
+            run = os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone')
+            self._run(run, 'ATest')
+            self._record(run, store)
+            hrun = os.path.join(wt, 'harmony', 'build', 'gate-runs', 'Phone')
+            os.makedirs(hrun)
+            open(os.path.join(hrun, 'TEST-PenWriting-HarmonyPhone.xml'), 'w').write(
+                '<testsuite name="PenWriting" timestamp="2026-11-25T03:00:00">'
+                '<testcase classname="PenWriting" name="aStrokeLands"/></testsuite>')
+            json.dump({'commit': 'abc1234', 'core': True}, open(os.path.join(hrun, 'run.json'), 'w'))
+            self._record(hrun, store)
+            files = sorted(os.listdir(store))
+            self.assertEqual(len(files), 2, files)
+            recs = [json.load(open(os.path.join(store, f))) for f in files]
+            self.assertEqual(sorted((r['platform'], r['device']) for r in recs), [('android', 'Phone'), ('harmony', 'Phone')])
+            self.assertTrue(any('HarmonyPhone' in f for f in files), files)
 
     def test_recording_again_keeps_the_newer_result(self):
         with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:

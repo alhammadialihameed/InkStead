@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_test_desc",
+      "value": "Inkstead device tests (the Phase 2 gate)"
+    },
+    {
+      "name": "TestAbility_desc",
+      "value": "Runs the Inkstead device tests"
+    },
+    {
+      "name": "TestAbility_label",
+      "value": "Inkstead tests"
+    }
+  ]
+}

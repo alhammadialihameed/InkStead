@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The device tests of the Phase 2 gate on HarmonyOS. tools/gate/run-harmony.sh runs one class at a time
+// (-s class <Name>); this list runs them all.
+
+import appLockTest from './AppLock.test';
+import liveMathTest from './LiveMath.test';
+import pageChangeBuildsTest from './PageChangeBuilds.test';
+import pageMenuTest from './PageMenu.test';
+import penWritingTest from './PenWriting.test';
+import pinchTest from './Pinch.test';
+import screenReaderLabelsTest from './ScreenReaderLabels.test';
+import scrollGlideTest from './ScrollGlide.test';
+import tapeTest from './Tape.test';
+
+export default function testsuite() {
+  penWritingTest();
+  scrollGlideTest();
+  pinchTest();
+  pageMenuTest();
+  tapeTest();
+  liveMathTest();
+  screenReaderLabelsTest();
+  appLockTest();
+  pageChangeBuildsTest();
+}

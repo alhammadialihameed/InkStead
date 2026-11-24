@@ -4,6 +4,10 @@
   "targets": [
     {
       "name": "default"
+    },
+    // The device tests (entry/src/ohosTest): tools/gate/run-harmony.sh builds and runs them.
+    {
+      "name": "ohosTest"
     }
   ]
 }

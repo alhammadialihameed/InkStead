@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { EDITOR_BUILDS_KEY, EditorBuilds } from './EditorBuilds';
 import { WindowSync } from '../common/WindowSync';
 import { common, abilityAccessCtrl } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
@@ -255,6 +256,7 @@ export struct NotebookEditor {
   @State settingsDirection: string = 'ltr';
   @State settingsLiveMath: boolean = false;
   @State pageIndex: number = 0;
+  @StorageProp(EDITOR_BUILDS_KEY) debugBuilds: string = '';
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
   @State loaded: boolean = false;
@@ -1242,6 +1244,16 @@ export struct NotebookEditor {
 
   build() {
     Stack() {
+      // Debug builds: what the editor's parts took in, for the device tests (EditorBuilds).
+      if (EditorBuilds.on) {
+        Text(this.debugBuilds)
+          .id('editorBuilds')
+          .opacity(0)
+          .width(1)
+          .height(1)
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
+      }
       Column() {
         if (!this.focus) {
           this.titleBar()
@@ -2365,6 +2377,7 @@ export struct NotebookEditor {
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
+          .id('pageCounter')
         Text(this.title)
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
