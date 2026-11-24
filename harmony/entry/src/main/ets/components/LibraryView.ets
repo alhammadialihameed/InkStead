@@ -886,6 +886,7 @@ export struct LibraryView {
     Menu() {
       MenuItem({ content: $r('app.string.notebook'), labelInfo: $r('app.string.notebook_hint') })
         .onClick(() => this.newNotebook())
+        .id('new-notebook')
       MenuItem({ content: $r('app.string.markdown_note'), labelInfo: $r('app.string.markdown_note_hint') })
         .onClick(() => this.newNote())
       MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })

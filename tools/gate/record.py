@@ -3,17 +3,18 @@
 
     record.py <run folder> [--out DIR] [--commit SHA]
 
-<run folder> (or one .xcresult bundle) is where tools/gate/run-ios.sh or run-android.sh wrote the run: apple/build/gate-runs/<device>/
-(one .xcresult per class) or android/build/gate-runs/<device>/ (TEST-<Class>-<Device>.xml). Retries live
+<run folder> (or one .xcresult bundle) is where tools/gate/run-ios.sh, run-android.sh or run-harmony.sh wrote the
+run: apple/build/gate-runs/<device>/ (one .xcresult per class), android/build/gate-runs/<device>/
+(TEST-<Class>-<Device>.xml) or harmony/build/gate-runs/<device>/ (TEST-<Class>-Harmony<Device>.xml). Retries live
 elsewhere and are not read: a pass on a retry is flaky, not green.
 
-Writes docs/spec/tools/evidence/<date>-<device>-<commit>.json: the platform, device, commit and whether the
+Writes docs/spec/tools/evidence/<date>-<device>-<commit>.json (<date>-Harmony<device>-... for HarmonyOS): the platform, device, commit and whether the
 real core was in the app, then one line per test: class, method, result and when it ran. Recording the same
 run again (a class rerun) keeps each test's newest result. Each result gets the commit and core of the runner
 start it belongs to (sessions.jsonl in the run folder, one line per start), so a --retry-failed in an older
 folder keeps the old results under their own commit. A result from before any known start gets --commit or
 the worktree's commit at that time (its reflog), and an unknown core (null)."""
-import argparse, datetime, glob, json, os, subprocess, sys
+import argparse, datetime, glob, json, os, re, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import results  # noqa: E402
@@ -58,7 +59,10 @@ def collect(folder):
         if parsed is None:
             continue
         device, ts, found = parsed
-        out.setdefault(('android', device), []).extend((c, m, r, ts) for c, m, r in found)
+        # run-harmony.sh names its files TEST-<Class>-Harmony<Device>.xml (hypium2junit.py).
+        harmony = re.search(r'-Harmony(Tablet|Phone)\.xml$', os.path.basename(p))
+        platform, device = ('harmony', harmony.group(1)) if harmony else ('android', device)
+        out.setdefault((platform, device), []).extend((c, m, r, ts) for c, m, r in found)
     return out
 
 
@@ -114,7 +118,9 @@ def main():
             groups.setdefault((platform, device, commit, core), []).append((c, m, r, ts))
     for (platform, device, commit, core), found in groups.items():
         day = datetime.datetime.fromtimestamp(min(f[3] for f in found)).strftime('%Y-%m-%d')
-        path = os.path.join(args.out, f'{day}-{device}-{commit}.json')
+        # HarmonyOS runs on the same day and commit as an Android one keep a file of their own.
+        name = ('Harmony' if platform == 'harmony' else '') + device
+        path = os.path.join(args.out, f'{day}-{name}-{commit}.json')
         tests = {}
         if os.path.exists(path):
             for c, m, r, ts in json.load(open(path))['tests']:

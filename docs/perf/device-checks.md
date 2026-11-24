@@ -84,6 +84,8 @@ Every device: open **Performance notebook** from the library before you start. I
 
 ## HarmonyOS phone or tablet (15 minutes)
 
+On the HarmonyOS device day these follow the device tests: [harmony-device-day.md](harmony-device-day.md).
+
 | # | Do | Good | Gate |
 |---|---|---|---|
 | H1 | With the pen (or a finger), write on the grey below the page (phone) or beside it (tablet) | **#416:** nothing is written there; writing on the page works as always | |
