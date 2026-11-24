@@ -204,11 +204,14 @@ public struct InkStudyYear: View {
 
     public var body: some View {
         let days = Self.days(of: year, calendar)
-        LazyHGrid(rows: Array(repeating: GridItem(.fixed(10), spacing: 3), count: 7), spacing: 3) {
-            ForEach(days, id: \.self) { day in
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(studied.contains(day) ? CalendarTokens.study(colors) : CalendarTokens.empty(colors))
-                    .frame(width: 10, height: 10)
+        // About 53 weeks wide: it scrolls sideways where the screen is narrower than the year.
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHGrid(rows: Array(repeating: GridItem(.fixed(10), spacing: 3), count: 7), spacing: 3) {
+                ForEach(days, id: \.self) { day in
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(studied.contains(day) ? CalendarTokens.study(colors) : CalendarTokens.empty(colors))
+                        .frame(width: 10, height: 10)
+                }
             }
         }
         .accessibilityElement(children: .ignore)

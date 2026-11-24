@@ -373,8 +373,10 @@ final class InkPicksDialogFontTests: XCTestCase {
                                     field: nil, dismiss: {})
                 .frame(width: 360, height: 260)
             let image = try Pixels(card, theme: theme)
-            // Inside the card, beside the title: the container; the corner of the screen: the scrim over nothing.
-            try image.assert(x: 180 - 140, y: 130, is: DialogTokens.container(c), "container, \(theme.rawValue)")
+            // The card's padding above the title, found from the top: the first row at the middle that isn't the scrim.
+            var y: CGFloat = 1
+            while y < image.height / 2, image.rgba(x: 180, y: y)[3] < 250 { y += 1 }
+            try image.assert(x: 180, y: y + 6, is: DialogTokens.container(c), "container, \(theme.rawValue)")
         }
     }
 

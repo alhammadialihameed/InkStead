@@ -153,9 +153,7 @@ final class InkGalleryUITests: XCTestCase {
         let field = app.textFields["gallery.textField"].firstMatch
         XCTAssertEqual(field.label, "Server address", "the field reads its label")
         scrollTo(field)
-        field.tap()
-        // A tap on the iPad simulator now and then doesn't take focus at once.
-        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
+        focus(field)
         field.typeText("x")
         XCTAssertEqual(field.value as? String, "sync.inkstead.orgx")
         let clear = app.buttons["Clear text"]
@@ -280,13 +278,24 @@ final class InkGalleryUITests: XCTestCase {
         scrollTo(field)
         XCTAssertTrue(app.buttons["Dictate"].exists)
         XCTAssertFalse(app.buttons["Send"].exists)
-        field.tap()
-        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
+        focus(field)
         field.typeText("What is a pendulum?")
         let send = app.buttons["Send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 2))
         send.tap()
         XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
+    }
+
+    /// Taps a field at the end of its text and waits for the keyboard focus (on the iPad simulator it now and then
+    /// comes a moment later), so a missing focus fails here with a plain message.
+    private func focus(_ field: XCUIElement) {
+        let hasFocus = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<3 {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            let expectation = XCTNSPredicateExpectation(predicate: hasFocus, object: field)
+            if XCTWaiter.wait(for: [expectation], timeout: 2) == .completed { return }
+        }
+        XCTFail("\(field.label): the field did not take the keyboard focus")
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
