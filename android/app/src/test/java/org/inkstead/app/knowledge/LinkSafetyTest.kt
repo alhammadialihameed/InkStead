@@ -17,6 +17,13 @@ class LinkSafetyTest {
         LinkSafety.step(KnowledgeRoutes.parseLink(uri)!!, locked, capturesWhileLocked)
 
     @Test
+    fun aSharedPageWaitsWhileTheAppIsLocked() {
+        // Any app can share a link; saving it fetches the page and writes into the library.
+        assertEquals(Step.AfterUnlock, LinkSafety.share(appLocked = true))
+        assertEquals(Step.Follow, LinkSafety.share(appLocked = false))
+    }
+
+    @Test
     fun linksThatWriteAskFirst() {
         assertEquals(Step.Confirm, step("inkstead://assistant/new?text=Buy%20milk"))
         assertEquals(Step.Confirm, step("inkstead://assistant/add?path=Diary.md&text=hello"))
