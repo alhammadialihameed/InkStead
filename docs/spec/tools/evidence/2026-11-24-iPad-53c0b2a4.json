@@ -1,0 +1,19 @@
+{
+ "platform": "apple",
+ "device": "iPad",
+ "commit": "53c0b2a4",
+ "core": null,
+ "tests": [
+  ["LargeTextRTLUITests", "testMoreToolsAtTheLargestTextSize", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testMoreToolsInArabicIsMirrored", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testTheEditorMenuAtTheLargestTextSize", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testThePageMenuAtTheLargestTextSize", "Skipped", 1795512328],
+  ["LargeTextRTLUITests", "testThePenSettingsAtTheLargestTextSize", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testTheShapesPanelAtTheLargestTextSizeAndInArabic", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testTheTitleBarAtTheLargestTextSizeAndInArabic", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testTheToolFanAtTheLargestTextSizeAndInArabic", "Skipped", 1795512328],
+  ["LargeTextRTLUITests", "testTheToolOptionsAtTheLargestTextSizeAndInArabic", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testTheTrayAtTheLargestTextSize", "Passed", 1795512328],
+  ["LargeTextRTLUITests", "testTheTrayInArabicIsMirrored", "Passed", 1795512328]
+ ]
+}
