@@ -103,12 +103,14 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Segmented control: a tap chooses a segment, exactly one is selected, the icon segments read their names.
     func testTheSegmentedControlChoosesOne() {
-        let outline = app.buttons["Outline"]
+        // Within the control: "Pages" is also a button further down the gallery.
+        let control = app.otherElements["gallery.segmented.text"].firstMatch
+        let outline = control.buttons["Outline"]
         scrollTo(outline)
-        XCTAssertTrue(app.buttons["Pages"].isSelected)
+        XCTAssertTrue(control.buttons["Pages"].isSelected)
         outline.tap()
         XCTAssertTrue(outline.isSelected)
-        XCTAssertFalse(app.buttons["Pages"].isSelected)
+        XCTAssertFalse(control.buttons["Pages"].isSelected)
         XCTAssertTrue(app.buttons["List"].exists)
         XCTAssertGreaterThanOrEqual(outline.frame.height, 40)
     }
@@ -225,12 +227,14 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Date quick picks: one chosen, read as selected with its place; a row that can't be used is dimmed.
     func testQuickPicksChooseOne() {
-        let today = app.buttons["Today"].firstMatch
+        // Within the picks: "Today" is also a section header further down.
+        let picks = app.otherElements["gallery.picks"].firstMatch
+        let today = picks.buttons["Today"]
         scrollTo(today)
-        XCTAssertTrue(app.buttons["Tomorrow"].firstMatch.isSelected)
+        XCTAssertTrue(picks.buttons["Tomorrow"].isSelected)
         today.tap()
         XCTAssertTrue(today.isSelected)
-        XCTAssertFalse(app.buttons["Tomorrow"].firstMatch.isSelected)
+        XCTAssertFalse(picks.buttons["Tomorrow"].isSelected)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch.isEnabled)
     }
 
@@ -337,7 +341,9 @@ final class InkGalleryUITests: XCTestCase {
         let next = app.buttons["Next match"].firstMatch
         scrollTo(next)
         next.tap()
-        XCTAssertTrue(app.staticTexts["3 of 6"].exists)
+        // The count is the find field's value for VoiceOver.
+        let counted = app.descendants(matching: .any).matching(NSPredicate(format: "label == '3 of 6' OR value == '3 of 6'"))
+        XCTAssertGreaterThan(counted.count, 0)
         let pill = app.buttons["Page 47 of 48"].firstMatch
         scrollTo(pill)
         pill.tap()
@@ -351,7 +357,8 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Toolbar toggle, sidebar selection, document tabs (select and close) and the floating window's Dock.
     func testToolbarSidebarTabsAndWindow() {
-        let finger = app.buttons["gallery.toolbar.finger"].firstMatch
+        // The toggle trait makes it a toggle for XCUITest, not a button.
+        let finger = app.descendants(matching: .any)["gallery.toolbar.finger"].firstMatch
         scrollTo(finger)
         finger.tap()
         XCTAssertEqual(finger.value as? String, "on")
