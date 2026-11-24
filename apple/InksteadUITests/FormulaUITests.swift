@@ -99,9 +99,11 @@ final class FormulaUITests: XCTestCase {
     @MainActor
     func testInsertAsFormulaPlacesAnObject() throws {
         let (app, _) = try openNotebook()
-        let insert = app.buttons["insert.formula"].firstMatch
+        var insert = app.buttons["insert.formula"].firstMatch
         if !insert.waitForExistence(timeout: 3) {
             app.buttons["tool.more"].firstMatch.tap()
+            // Formula is on a row of Insert below the fold of the lazy grid.
+            insert = MoreToolsPanel.tile(app, "insert.formula")
             XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Formula in More tools")
         }
         insert.tap()
