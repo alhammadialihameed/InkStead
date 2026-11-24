@@ -487,6 +487,42 @@ restored at launch, five cold starts 17 seconds apart, then five opens of the no
   the editor while its caches are cold. Phases 3 and 4 rebuild the editor's chrome; until then there is no obvious
   single cause to fix.
 
+## Phase 1 budget list on the Android phone emulator, 24 November 2026
+
+Release build made for measuring (`-Pinkstead.perfHooks=true`, the native core, compiled with its baseline profile) of
+main `3328a697` on the phone emulator (Inkstead_Phone, Pixel 8 size, 1080 × 2400, Android 16, `-gpu host`), 1-minute
+load 3 to 6, the performance notebook (50 pages). Pen strokes are `adb shell input stylus swipe` (2 strokes each of
+0.4, 1.5 and 4 s); scrolling is four finger swipes of 1,380 px in 500 ms, a fling two swipes of 100 ms; the page's own
+frames come from SurfaceFlinger (`measuring.md`). Open and Back from the Notes home's Continue card, 4 times after a
+cold start; cold start is `am start -W`, 4 times.
+
+| Measurement | Budget | Phone emulator | Met? |
+|---|---|---|---|
+| Ink: touch event to the wet frame | ≤ 1 frame median, ≤ 2 frames p95 | p50 2 to 5 ms, p95 8 to 17 ms (the first stroke after launch 61 and 75 ms) | yes |
+| Window frames while writing | < 1 % dropped | 10 to 13 window frames per stroke, 55 to 70 % late (p50 32 to 81 ms); the page itself is drawn on the front buffer | not on the emulator |
+| Scrolling the notebook | 0 hitches longer than 1 frame | the page layer 42 to 59 frames per four swipes, median 50 to 69 ms between them, p90 135 ms | no |
+| A fling | as scrolling | 6 to 8 page frames for two flings, median 82 to 96 ms | no |
+| Go to another page (end of a scroll) | ≤ 200 ms | 104 to 206 ms | just |
+| Pinch zoom | 0 hitches longer than 1 frame | not measured: argent's two-finger input zoomed the tablet on 23 November but gave no page frame on the phone | — |
+| Open a notebook, to the first page, first after launch | ≤ 400 ms | 407 ms (`open notebook` 293 ms, `open editor` 29 ms) | just over |
+| Open a notebook again | ≤ 200 ms | 96 to 234 ms to the first page (`open notebook` 76 to 170 ms) | mostly |
+| Back | ≤ 100 ms | 54 to 78 ms | yes |
+| Cold start | ≤ 1.5 s | 303 to 528 ms (`am start -W`) | yes |
+
+What this says:
+1. **Ink, Back and cold start are within their budgets** on the phone emulator, as on the tablet.
+2. **Scrolling is far over** on the emulator. A Perfetto trace of four swipes: RenderThread 41 % of the samples, mostly
+   `writel`, the emulator's GPU pipe (QEMU), which a phone doesn't have; the main thread 31 %, in Compose frames during
+   the scroll (the recomposer running app-level composables of `InksteadApp`, the workspace and the canvas sidebar, and
+   drawing vector icons); the neighbouring pages' pictures 12.5 % on their own thread. The emulator's GPU pipe makes the
+   page frames' own numbers meaningless here; the main-thread part is a lead: on the phone something above the editor
+   may still recompose while the page scrolls (#180 moved the editor's own reads into small scopes). A composition
+   counter while scrolling, as `EditorRecompositionTest` does for strokes, shows it; that needs the next emulator
+   window.
+3. **Opening and going to another page sit at their budgets** (407 ms against 400, 104 to 206 ms against 200) on the
+   emulator, where the tablet had room to spare (152 and 50 ms). The phone emulator draws with the same Mac GPU at a
+   higher pixel density; only a phone can say whether these hold.
+
 ## The first notebook opened after a launch, warmed up (#183), iPad simulator, 24 November 2026
 
 The first notebook opened after a launch took about 200 ms more than the next ones.

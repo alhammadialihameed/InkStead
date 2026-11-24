@@ -209,6 +209,71 @@ impl Recording {
     }
 }
 
+/// One touch played back the way a page plays it (the replay the apps
+/// repeat through their own touch models): what it means, and the answers
+/// to what the page asks after it. After a finger moves, the page asks
+/// whether it is a long press and whether scrolling waits; after a drawing
+/// stroke moves, how long until it becomes a shape (hold to shape).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ReplayStep {
+    pub meaning: MeaningName,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_press: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll_blocked: Option<bool>,
+    /// Asked: `Some(None)` when nothing can become a shape, else the ms
+    /// left (zero: it becomes one now).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "asked_number"
+    )]
+    pub shape_hold_in: Option<Option<f64>>,
+}
+
+/// `Option<Option<f64>>` as absent / `null` / a number.
+mod asked_number {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(v: &Option<Option<f64>>, s: S) -> Result<S::Ok, S::Error> {
+        match v {
+            Some(Some(n)) => s.serialize_f64(*n),
+            _ => s.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<f64>>, D::Error> {
+        Ok(Some(Option::<f64>::deserialize(d)?))
+    }
+}
+
+impl Recording {
+    /// Plays the recording as a page does (see [`ReplayStep`]).
+    pub fn replay(&self) -> Vec<ReplayStep> {
+        let mut model = TouchModel::new();
+        model.set_settings(self.settings.into());
+        model.set_whiteboard(self.settings.whiteboard);
+        self.touches
+            .iter()
+            .map(|t| {
+                let meaning = model.touch(t.to_touch());
+                let finger_move = t.1 == PointerName::Finger && t.2 == PhaseName::Move;
+                let stroke_move = meaning == Meaning::DrawingStroke && t.2 == PhaseName::Move;
+                ReplayStep {
+                    meaning: meaning.into(),
+                    long_press: finger_move.then(|| model.long_press(t.6)),
+                    scroll_blocked: finger_move.then(|| model.scroll_blocked(t.6)),
+                    shape_hold_in: stroke_move.then(|| {
+                        model
+                            .shape_hold_in(t.6)
+                            .map(|v| (v * 1000.0).round() / 1000.0)
+                    }),
+                }
+            })
+            .collect()
+    }
+}
+
 impl RecordedTouch {
     pub fn to_touch(self) -> Touch {
         Touch {

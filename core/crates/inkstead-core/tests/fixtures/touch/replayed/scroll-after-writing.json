@@ -1,0 +1,2619 @@
+{
+  "about": "The pen writes a word and lifts; 400 ms later a finger scrolls. Past the 300 ms palm guard it must scroll.",
+  "settings": {
+    "finger_drawing": false,
+    "palm_radius_pt": 40.0,
+    "undo_tap": true,
+    "redo_tap": true,
+    "read_mode": false,
+    "hold_to_shape": "short",
+    "whiteboard": false
+  },
+  "touches": [
+    [
+      1,
+      "pen",
+      "down",
+      104.0,
+      200.0,
+      null,
+      0.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      104.75,
+      200.94,
+      null,
+      4.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      105.4,
+      201.85,
+      null,
+      8.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      105.96,
+      202.72,
+      null,
+      12.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      106.44,
+      203.53,
+      null,
+      16.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      106.83,
+      204.24,
+      null,
+      20.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      107.15,
+      204.85,
+      null,
+      25.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      107.42,
+      205.35,
+      null,
+      29.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      107.64,
+      205.71,
+      null,
+      33.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      107.83,
+      205.93,
+      null,
+      37.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      108.0,
+      206.0,
+      null,
+      41.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      108.17,
+      205.93,
+      null,
+      45.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      108.36,
+      205.71,
+      null,
+      50.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      108.58,
+      205.35,
+      null,
+      54.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      108.85,
+      204.85,
+      null,
+      58.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      109.17,
+      204.24,
+      null,
+      62.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      109.56,
+      203.53,
+      null,
+      66.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      110.04,
+      202.72,
+      null,
+      70.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      110.6,
+      201.85,
+      null,
+      75.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      111.25,
+      200.94,
+      null,
+      79.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      112.0,
+      200.0,
+      null,
+      83.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      112.85,
+      199.06,
+      null,
+      87.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      113.8,
+      198.15,
+      null,
+      91.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      114.84,
+      197.28,
+      null,
+      95.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      115.96,
+      196.47,
+      null,
+      100.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      117.17,
+      195.76,
+      null,
+      104.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      118.45,
+      195.15,
+      null,
+      108.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      119.78,
+      194.65,
+      null,
+      112.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      121.16,
+      194.29,
+      null,
+      116.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      122.57,
+      194.07,
+      null,
+      120.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      124.0,
+      194.0,
+      null,
+      125.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      125.43,
+      194.07,
+      null,
+      129.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      126.84,
+      194.29,
+      null,
+      133.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      128.22,
+      194.65,
+      null,
+      137.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      129.55,
+      195.15,
+      null,
+      141.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      130.83,
+      195.76,
+      null,
+      145.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      132.04,
+      196.47,
+      null,
+      150.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      133.16,
+      197.28,
+      null,
+      154.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      134.2,
+      198.15,
+      null,
+      158.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      135.15,
+      199.06,
+      null,
+      162.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      136.0,
+      200.0,
+      null,
+      166.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      136.75,
+      200.94,
+      null,
+      170.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      137.4,
+      201.85,
+      null,
+      175.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      137.96,
+      202.72,
+      null,
+      179.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      138.44,
+      203.53,
+      null,
+      183.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      138.83,
+      204.24,
+      null,
+      187.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      139.15,
+      204.85,
+      null,
+      191.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      139.42,
+      205.35,
+      null,
+      195.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      139.64,
+      205.71,
+      null,
+      200.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      139.83,
+      205.93,
+      null,
+      204.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      140.0,
+      206.0,
+      null,
+      208.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      140.17,
+      205.93,
+      null,
+      212.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      140.36,
+      205.71,
+      null,
+      216.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      140.58,
+      205.35,
+      null,
+      220.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      140.85,
+      204.85,
+      null,
+      225.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      141.17,
+      204.24,
+      null,
+      229.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      141.56,
+      203.53,
+      null,
+      233.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      142.04,
+      202.72,
+      null,
+      237.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      142.6,
+      201.85,
+      null,
+      241.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      143.25,
+      200.94,
+      null,
+      245.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      144.0,
+      200.0,
+      null,
+      250.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      144.85,
+      199.06,
+      null,
+      254.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      145.8,
+      198.15,
+      null,
+      258.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      146.84,
+      197.28,
+      null,
+      262.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      147.96,
+      196.47,
+      null,
+      266.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      149.17,
+      195.76,
+      null,
+      270.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      150.45,
+      195.15,
+      null,
+      275.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      151.78,
+      194.65,
+      null,
+      279.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      153.16,
+      194.29,
+      null,
+      283.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      154.57,
+      194.07,
+      null,
+      287.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      156.0,
+      194.0,
+      null,
+      291.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      157.43,
+      194.07,
+      null,
+      295.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      158.84,
+      194.29,
+      null,
+      300.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      160.22,
+      194.65,
+      null,
+      304.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      161.55,
+      195.15,
+      null,
+      308.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      162.83,
+      195.76,
+      null,
+      312.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      164.04,
+      196.47,
+      null,
+      316.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      165.16,
+      197.28,
+      null,
+      320.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      166.2,
+      198.15,
+      null,
+      325.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      167.15,
+      199.06,
+      null,
+      329.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      168.0,
+      200.0,
+      null,
+      333.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      168.75,
+      200.94,
+      null,
+      337.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      169.4,
+      201.85,
+      null,
+      341.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      169.96,
+      202.72,
+      null,
+      345.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      170.44,
+      203.53,
+      null,
+      350.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      170.83,
+      204.24,
+      null,
+      354.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      171.15,
+      204.85,
+      null,
+      358.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      171.42,
+      205.35,
+      null,
+      362.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      171.64,
+      205.71,
+      null,
+      366.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      171.83,
+      205.93,
+      null,
+      370.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      172.0,
+      206.0,
+      null,
+      375.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      172.17,
+      205.93,
+      null,
+      379.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      172.36,
+      205.71,
+      null,
+      383.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      172.58,
+      205.35,
+      null,
+      387.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      172.85,
+      204.85,
+      null,
+      391.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      173.17,
+      204.24,
+      null,
+      395.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      173.56,
+      203.53,
+      null,
+      400.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      174.04,
+      202.72,
+      null,
+      404.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      174.6,
+      201.85,
+      null,
+      408.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      175.25,
+      200.94,
+      null,
+      412.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      176.0,
+      200.0,
+      null,
+      416.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      176.85,
+      199.06,
+      null,
+      420.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      177.8,
+      198.15,
+      null,
+      425.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      178.84,
+      197.28,
+      null,
+      429.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      179.96,
+      196.47,
+      null,
+      433.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      181.17,
+      195.76,
+      null,
+      437.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      182.45,
+      195.15,
+      null,
+      441.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      183.78,
+      194.65,
+      null,
+      445.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      185.16,
+      194.29,
+      null,
+      450.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      186.57,
+      194.07,
+      null,
+      454.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      188.0,
+      194.0,
+      null,
+      458.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      189.43,
+      194.07,
+      null,
+      462.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      190.84,
+      194.29,
+      null,
+      466.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      192.22,
+      194.65,
+      null,
+      470.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      193.55,
+      195.15,
+      null,
+      475.0,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      194.83,
+      195.76,
+      null,
+      479.17,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      196.04,
+      196.47,
+      null,
+      483.33,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      197.16,
+      197.28,
+      null,
+      487.5,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      198.2,
+      198.15,
+      null,
+      491.67,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "move",
+      199.15,
+      199.06,
+      null,
+      495.83,
+      false
+    ],
+    [
+      1,
+      "pen",
+      "up",
+      200.0,
+      200.0,
+      null,
+      500.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "down",
+      400.0,
+      700.0,
+      12.0,
+      900.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      699.73,
+      12.0,
+      908.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      698.9,
+      12.0,
+      916.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      697.54,
+      12.0,
+      925.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      695.63,
+      12.0,
+      933.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      693.19,
+      12.0,
+      941.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      690.21,
+      12.0,
+      950.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      686.72,
+      12.0,
+      958.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      682.71,
+      12.0,
+      966.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      678.2,
+      12.0,
+      975.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      673.21,
+      12.0,
+      983.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      667.73,
+      12.0,
+      991.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      661.8,
+      12.0,
+      1000.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      655.43,
+      12.0,
+      1008.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      648.63,
+      12.0,
+      1016.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      641.42,
+      12.0,
+      1025.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      633.83,
+      12.0,
+      1033.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      625.86,
+      12.0,
+      1041.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      617.56,
+      12.0,
+      1050.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      608.93,
+      12.0,
+      1058.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      600.0,
+      12.0,
+      1066.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      590.8,
+      12.0,
+      1075.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      581.35,
+      12.0,
+      1083.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      571.67,
+      12.0,
+      1091.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      561.8,
+      12.0,
+      1100.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      551.76,
+      12.0,
+      1108.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      541.58,
+      12.0,
+      1116.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      531.29,
+      12.0,
+      1125.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      520.91,
+      12.0,
+      1133.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      510.47,
+      12.0,
+      1141.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      500.0,
+      12.0,
+      1150.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      489.53,
+      12.0,
+      1158.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      479.09,
+      12.0,
+      1166.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      468.71,
+      12.0,
+      1175.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      458.42,
+      12.0,
+      1183.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      448.24,
+      12.0,
+      1191.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      438.2,
+      12.0,
+      1200.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      428.33,
+      12.0,
+      1208.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      418.65,
+      12.0,
+      1216.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      409.2,
+      12.0,
+      1225.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      400.0,
+      12.0,
+      1233.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      391.07,
+      12.0,
+      1241.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      382.44,
+      12.0,
+      1250.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      374.14,
+      12.0,
+      1258.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      366.17,
+      12.0,
+      1266.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      358.58,
+      12.0,
+      1275.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      351.37,
+      12.0,
+      1283.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      344.57,
+      12.0,
+      1291.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      338.2,
+      12.0,
+      1300.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      332.27,
+      12.0,
+      1308.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      326.79,
+      12.0,
+      1316.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      321.8,
+      12.0,
+      1325.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      317.29,
+      12.0,
+      1333.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      313.28,
+      12.0,
+      1341.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      309.79,
+      12.0,
+      1350.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      306.81,
+      12.0,
+      1358.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      304.37,
+      12.0,
+      1366.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      302.46,
+      12.0,
+      1375.0,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      301.1,
+      12.0,
+      1383.33,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "move",
+      400.0,
+      300.27,
+      12.0,
+      1391.67,
+      false
+    ],
+    [
+      2,
+      "finger",
+      "up",
+      400.0,
+      300.0,
+      12.0,
+      1400.0,
+      false
+    ]
+  ],
+  "steps": [
+    {
+      "meaning": "drawing_stroke"
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 487.5
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 483.33
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 479.16
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 475.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 470.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 466.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 462.5
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 458.33
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 454.16
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.66
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 487.5
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 487.5
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 483.33
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 479.17
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 475.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 470.83
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 466.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 462.5
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 491.67
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 500.0
+    },
+    {
+      "meaning": "drawing_stroke",
+      "shape_hold_in": 495.84
+    },
+    {
+      "meaning": "drawing_stroke"
+    },
+    {
+      "meaning": "scroll"
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "scroll"
+    }
+  ]
+}

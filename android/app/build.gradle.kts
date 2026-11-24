@@ -666,6 +666,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    // The recorded touches play through the core's touch model on this computer too
+    // (TouchReplayTest): JNA as a jar, with its dispatch library for the desktop.
+    testImplementation(libs.jna)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -767,5 +770,27 @@ androidComponents {
         }
         // Both release artifacts: the APK and the Play bundle (scripts/bundle-release.sh).
         tasks.matching { it.name == "assemble$cap" || it.name == "bundle$cap" }.configureEach { dependsOn(adapters) }
+    }
+}
+
+// The recorded touches also play through NativePageTouch, the adapter the app uses, on the core
+// built for this computer (the one the bindings were generated from: build-core.sh,
+// core/scripts/gen-bindings.sh, or CARGO_TARGET_DIR). That test runs in a task of its own, so the
+// other unit tests keep their stubs; testDebugUnitTest runs it after itself.
+afterEvaluate {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    val onCore = tasks.register<Test>("testDebugTouchReplayOnCore") {
+        description = "Plays the recorded touches through NativePageTouch on the core."
+        testClassesDirs = unit.get().testClassesDirs
+        classpath = unit.get().classpath
+        filter.includeTestsMatching("org.inkstead.app.editor.TouchReplayOnCoreTest")
+        val target = System.getenv("CARGO_TARGET_DIR")?.let { file(it) }
+            ?: rootProject.file("../core/target")
+        systemProperty("jna.library.path", File(target, "debug").absolutePath)
+        systemProperty("inkstead.hostCore", File(target, "debug").absolutePath)
+    }
+    unit.configure {
+        filter.excludeTestsMatching("org.inkstead.app.editor.TouchReplayOnCoreTest")
+        finalizedBy(onCore)
     }
 }

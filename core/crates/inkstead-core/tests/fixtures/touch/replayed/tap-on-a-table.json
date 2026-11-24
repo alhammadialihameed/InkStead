@@ -1,0 +1,57 @@
+{
+  "about": "A short finger tap on a table cell edits it (finger and pen both work on tables).",
+  "settings": {
+    "finger_drawing": false,
+    "palm_radius_pt": 40.0,
+    "undo_tap": true,
+    "redo_tap": true,
+    "read_mode": false,
+    "hold_to_shape": "short",
+    "whiteboard": false
+  },
+  "touches": [
+    [
+      1,
+      "finger",
+      "down",
+      1100.0,
+      1100.0,
+      12.0,
+      0.0,
+      true
+    ],
+    [
+      1,
+      "finger",
+      "move",
+      1102.0,
+      1101.0,
+      12.0,
+      40.0,
+      false
+    ],
+    [
+      1,
+      "finger",
+      "up",
+      1102.0,
+      1101.0,
+      12.0,
+      90.0,
+      false
+    ]
+  ],
+  "steps": [
+    {
+      "meaning": "scroll"
+    },
+    {
+      "meaning": "scroll",
+      "long_press": false,
+      "scroll_blocked": false
+    },
+    {
+      "meaning": "object_tap"
+    }
+  ]
+}
