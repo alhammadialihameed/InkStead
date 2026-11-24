@@ -138,17 +138,22 @@ final class NoteSpeaker: NSObject, AVSpeechSynthesizerDelegate {
         _ script: [ListenUtterance], speed: Float, voice: (String, UInt8) -> String?, to url: URL,
         done: @escaping (Result<URL, Error>) -> Void
     ) {
+        // A file that failed halfway is removed: it holds the note's spoken text, unencrypted.
+        let finish: (Result<URL, Error>) -> Void = { result in
+            if case .failure = result { try? FileManager.default.removeItem(at: url) }
+            done(result)
+        }
         do {
             let list = try Self.utterances(script, speed: speed, voice: voice)
             let writer = SpokenFileWriter(url: url, synthesizer: AVSpeechSynthesizer(), utterances: list) {
                 [weak self] result in
                 self?.writer = nil
-                DispatchQueue.main.async { done(result) }
+                DispatchQueue.main.async { finish(result) }
             }
             self.writer = writer
             writer.next()
         } catch {
-            done(.failure(error))
+            finish(.failure(error))
         }
     }
 }
@@ -232,6 +237,7 @@ private final class SpokenFileWriter {
         } catch {
             failed = true
             synthesizer.stopSpeaking(at: .immediate)
+            file = nil  // closes it, so the caller can remove it
             done(.failure(error))
         }
     }

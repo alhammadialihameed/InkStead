@@ -17,9 +17,12 @@
 //! register the family's files from [`Library::kept_fonts`].
 
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -235,6 +238,36 @@ fn names_font(text: &str, id: &str) -> bool {
         || text.contains(&format!("font: {id}\n"))
 }
 
+/// A font file's size and time as last seen, and its SHA-256 then.
+type Seen = HashMap<PathBuf, (u64, Option<SystemTime>, String)>;
+
+/// Whether the font file at `path` has `size` bytes and the SHA-256 `sha256`. The hash is
+/// worked out once per file as it is on disk (its size and time), so loading the fonts again
+/// costs a look at each file, not a read.
+fn file_matches(path: &Path, size: u64, sha256: &str) -> bool {
+    static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() != size {
+        return false;
+    }
+    let stamp = (meta.len(), meta.modified().ok());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let seen = seen.get_or_insert_with(HashMap::new);
+    if let Some((len, time, hash)) = seen.get(path)
+        && (*len, *time) == stamp
+    {
+        return hash == sha256;
+    }
+    let Ok(hash) = file_sha256(path) else {
+        return false;
+    };
+    let ok = hash == sha256;
+    seen.insert(path.to_owned(), (stamp.0, stamp.1, hash));
+    ok
+}
+
 impl Library {
     /// `<app data>/fonts/`: the catalog on this device.
     fn font_catalog_dir(&self) -> Result<PathBuf> {
@@ -390,12 +423,25 @@ impl Library {
             })?;
         let temp = self.font_catalog_dir()?.join("downloads");
         fs::create_dir_all(&temp).at(&temp)?;
-        let stop = AtomicBool::new(false);
         for file in &family.files {
             if self.fonts_dir().join(&family.id).join(&file.file).exists() {
                 continue;
             }
             let part = temp.join(format!("{}.part", file.file));
+            // Never more than the font list says: a download that grows past it is stopped
+            // and deleted (a left-over part that is already too big too).
+            if fs::metadata(&part).is_ok_and(|m| m.len() > file.size) {
+                let _ = fs::remove_file(&part);
+            }
+            let stop = AtomicBool::new(false);
+            let too_big = AtomicBool::new(false);
+            let limit = file.size;
+            let watch = |done: u64, total: u64| {
+                if done > limit || total > limit {
+                    too_big.store(true, Ordering::SeqCst);
+                    stop.store(true, Ordering::SeqCst);
+                }
+            };
             let urls: Vec<String> = match base_url.map(str::trim).filter(|u| !u.is_empty()) {
                 Some(b) => vec![format!(
                     "{}/{}/{}",
@@ -407,12 +453,15 @@ impl Library {
             };
             let mut result: std::result::Result<(), String> = Err("no address".into());
             for url in &urls {
-                result = crate::sync::runtime().block_on(crate::speech::models::fetch(
-                    url,
-                    &part,
-                    &stop,
-                    &|_, _| {},
-                ));
+                result = crate::sync::runtime()
+                    .block_on(crate::speech::models::fetch(url, &part, &stop, &watch));
+                if too_big.load(Ordering::SeqCst) {
+                    let _ = fs::remove_file(&part);
+                    return Err(Error::Format {
+                        path: part.clone(),
+                        message: format!("{url} is larger than the font list says"),
+                    });
+                }
                 if result.is_ok() {
                     break;
                 }
@@ -430,6 +479,7 @@ impl Library {
     /// whether a note uses it.
     pub fn kept_fonts(&self) -> Vec<KeptFont> {
         let used = self.used_fonts();
+        let catalog = self.font_manifest();
         let Ok(dirs) = fs::read_dir(self.fonts_dir()) else {
             return Vec::new();
         };
@@ -442,11 +492,33 @@ impl Library {
                 if d.file_name().to_str() != Some(family.id.as_str()) {
                     return None;
                 }
+                // Every time, each file against the signed font list on this device (or, without
+                // one, against its own entry): a file or family that arrived some other way, such
+                // as through a synced library folder, is not drawn.
+                let listed = catalog
+                    .as_ref()
+                    .map(|m| m.families.iter().find(|f| f.id == family.id));
+                if let Some(None) = listed {
+                    return None;
+                }
                 let files: Vec<(String, PathBuf)> = family
                     .files
                     .iter()
+                    .filter(|f| {
+                        let expected = match listed {
+                            Some(Some(signed)) => match signed
+                                .files
+                                .iter()
+                                .find(|s| s.file == f.file && s.style == f.style)
+                            {
+                                Some(s) => s,
+                                None => return false,
+                            },
+                            _ => *f,
+                        };
+                        file_matches(&d.path().join(&f.file), expected.size, &expected.sha256)
+                    })
                     .map(|f| (f.style.clone(), d.path().join(&f.file)))
-                    .filter(|(_, p)| p.is_file())
                     .collect();
                 if files.is_empty() {
                     return None;
@@ -704,5 +776,121 @@ mod tests {
         m.families[0].id = "caveat".into();
         let (json, sig) = signed(&m);
         assert!(verify_manifest(&json, &sig, &manifest_keys()).is_err());
+    }
+
+    /// A kept font is checked against the signed font list every time the fonts load: a file
+    /// replaced later, or a family that arrived through a synced library folder, is not drawn.
+    #[test]
+    fn kept_fonts_are_checked_every_time_they_load() {
+        let (root, data, lib) = library();
+        let m = catalog();
+        let (json, sig) = signed(&m);
+        lib.set_font_manifest(&json, &sig).unwrap();
+        let part = data.path().join("atk.part");
+        fs::write(&part, b"atk").unwrap();
+        let kept = lib
+            .keep_font_file(&m.families[0], "regular", &part)
+            .unwrap();
+        assert_eq!(lib.kept_fonts().len(), 1);
+        // The file is changed afterwards (same size): no longer drawn; put back, drawn again.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(&kept, b"evl").unwrap();
+        assert!(lib.kept_fonts().is_empty(), "a changed font file was drawn");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(&kept, b"atk").unwrap();
+        assert_eq!(lib.kept_fonts().len(), 1);
+
+        // A family written straight into the folder (a sync), with a font.json that matches its
+        // own file but not the signed list: not drawn.
+        let fonts = root.path().join(".inkstead/fonts");
+        let mut fake = family("fredoka", "Fredoka", "display", b"evil font");
+        fake.files[0].urls.clear();
+        fs::create_dir_all(fonts.join("fredoka")).unwrap();
+        fs::write(
+            fonts.join("fredoka").join(&fake.files[0].file),
+            b"evil font",
+        )
+        .unwrap();
+        fs::write(
+            fonts.join("fredoka").join(FAMILY_FILE),
+            serde_json::to_vec(&fake).unwrap(),
+        )
+        .unwrap();
+        // And one the signed list doesn't have at all.
+        let mut other = family("not-listed", "Not Listed", "sans", b"other");
+        other.files[0].urls.clear();
+        fs::create_dir_all(fonts.join("not-listed")).unwrap();
+        fs::write(
+            fonts.join("not-listed").join(&other.files[0].file),
+            b"other",
+        )
+        .unwrap();
+        fs::write(
+            fonts.join("not-listed").join(FAMILY_FILE),
+            serde_json::to_vec(&other).unwrap(),
+        )
+        .unwrap();
+        let ids: Vec<String> = lib.kept_fonts().into_iter().map(|k| k.id).collect();
+        assert_eq!(ids, vec!["atkinson-hyperlegible".to_owned()]);
+    }
+
+    /// A font download stops as soon as it grows past the size in the font list, and nothing of
+    /// it is kept.
+    #[test]
+    fn a_font_download_is_capped_at_its_listed_size() {
+        use std::io::{Read, Write};
+        let (root, data, lib) = library();
+        let m = catalog();
+        let (json, sig) = signed(&m);
+        lib.set_font_manifest(&json, &sig).unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            if let Ok((mut c, _)) = listener.accept() {
+                let mut buf = [0u8; 2048];
+                let _ = c.read(&mut buf);
+                // Far more than the 3 bytes the list gives, without saying so up front.
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+                for _ in 0..64 {
+                    if c.write_all(&[b'x'; 16 * 1024]).is_err() {
+                        break;
+                    }
+                }
+            }
+        });
+        let base = format!("http://127.0.0.1:{port}");
+        let err = lib
+            .download_font("atkinson-hyperlegible", Some(&base))
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("larger than the font list says"),
+            "{err}"
+        );
+        let _ = server.join();
+        assert!(lib.kept_fonts().is_empty());
+        assert!(
+            !root
+                .path()
+                .join(".inkstead/fonts/atkinson-hyperlegible")
+                .exists()
+        );
+        let leftovers: Vec<_> = walk_files(data.path())
+            .into_iter()
+            .filter(|p| p.to_string_lossy().ends_with(".part"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+    }
+
+    fn walk_files(dir: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.extend(walk_files(&p));
+            } else {
+                out.push(p);
+            }
+        }
+        out
     }
 }
