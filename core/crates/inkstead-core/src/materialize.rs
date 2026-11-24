@@ -1200,6 +1200,17 @@ impl Library {
             }
             self.commit_manifest()?;
         }
+        // Encrypted elsewhere while this device is unlocked: its own log
+        // still holds that note's earlier edits in the clear, and is
+        // sealed now (locked, it is at the next unlock).
+        if (sealed || report.tree)
+            && self.log().vault().is_unlocked()
+            && self.log().needs_reseal()?
+        {
+            let drop = crate::history::pruned_docs(self.log())?;
+            self.log().reseal(&drop)?;
+            sealed = true;
+        }
         if sealed {
             // Deleted rows stay readable in the write-ahead log until a
             // checkpoint.
