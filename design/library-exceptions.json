@@ -968,24 +968,24 @@
       "raw-control": 6
     },
     "harmony/entry/src/main/ets/ai/AiSettingsSection.ets": {
-      "raw-control": 12
+      "raw-control": 11
     },
     "harmony/entry/src/main/ets/ai/LocalModelsGroup.ets": {
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/audio/AudioPanel.ets": {
-      "raw-control": 8
+      "raw-control": 7
     },
     "harmony/entry/src/main/ets/audio/PlayerCapsule.ets": {
       "fixed-color": 2,
-      "raw-control": 6
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/audio/RecordingCapsule.ets": {
       "fixed-color": 4,
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/backup/BackupSettingsView.ets": {
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/backup/WebDavSignIn.ets": {
       "raw-control": 3
@@ -1000,10 +1000,7 @@
       "fixed-color": 5
     },
     "harmony/entry/src/main/ets/canvas/InsertSheets.ets": {
-      "raw-control": 6
-    },
-    "harmony/entry/src/main/ets/canvas/PenSettingsSection.ets": {
-      "raw-control": 2
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/canvas/StructurePanels.ets": {
       "fixed-color": 1,
@@ -1017,7 +1014,7 @@
     },
     "harmony/entry/src/main/ets/canvas/ToolPanels.ets": {
       "fixed-color": 5,
-      "raw-control": 7
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/canvas/ToolsMath.ets": {
       "fixed-color": 20
@@ -1029,15 +1026,12 @@
       "fixed-color": 2
     },
     "harmony/entry/src/main/ets/collab/ShareSheet.ets": {
-      "raw-control": 11
+      "raw-control": 10
     },
     "harmony/entry/src/main/ets/components/DisplaySettingsSection.ets": {
-      "raw-control": 2
-    },
-    "harmony/entry/src/main/ets/components/EmptyLibrary.ets": {
       "raw-control": 1
     },
-    "harmony/entry/src/main/ets/components/FingerHeldSection.ets": {
+    "harmony/entry/src/main/ets/components/EmptyLibrary.ets": {
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/components/FirstRunView.ets": {
@@ -1048,7 +1042,7 @@
     },
     "harmony/entry/src/main/ets/components/ImportSheet.ets": {
       "fixed-color": 3,
-      "raw-control": 12
+      "raw-control": 11
     },
     "harmony/entry/src/main/ets/components/InkIcon.ets": {
       "fixed-color": 1
@@ -1083,7 +1077,7 @@
     },
     "harmony/entry/src/main/ets/components/SettingsView.ets": {
       "fixed-color": 1,
-      "raw-control": 7
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/components/Sidebar.ets": {
       "raw-control": 2
@@ -1118,7 +1112,7 @@
     },
     "harmony/entry/src/main/ets/document/EpubReader.ets": {
       "fixed-color": 2,
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/document/InsertedInk.ets": {
       "fixed-color": 2
@@ -1132,7 +1126,7 @@
     },
     "harmony/entry/src/main/ets/document/PdfReader.ets": {
       "fixed-color": 5,
-      "raw-control": 23
+      "raw-control": 21
     },
     "harmony/entry/src/main/ets/document/WebPageImport.ets": {
       "raw-control": 1
@@ -1143,7 +1137,7 @@
     },
     "harmony/entry/src/main/ets/editor/NotebookEditor.ets": {
       "fixed-color": 22,
-      "raw-control": 22
+      "raw-control": 20
     },
     "harmony/entry/src/main/ets/editor/PageCanvas.ets": {
       "fixed-color": 8,
@@ -1151,7 +1145,7 @@
     },
     "harmony/entry/src/main/ets/editor/PageOverview.ets": {
       "fixed-color": 4,
-      "raw-control": 5
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/editor/PageOverviewScreen.ets": {
       "fixed-color": 1,
@@ -1162,19 +1156,19 @@
     },
     "harmony/entry/src/main/ets/editor/ToolTray.ets": {
       "fixed-color": 9,
-      "raw-control": 5
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/editor/TrayObject.ets": {
       "fixed-color": 24
     },
     "harmony/entry/src/main/ets/encryption/AppLockView.ets": {
-      "raw-control": 4
+      "raw-control": 2
     },
     "harmony/entry/src/main/ets/encryption/EncryptionSettingsView.ets": {
-      "raw-control": 5
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/encryption/EncryptionSheet.ets": {
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/graph/NoteGraphView.ets": {
       "raw-control": 4
@@ -1203,13 +1197,13 @@
       "raw-control": 3
     },
     "harmony/entry/src/main/ets/knowledge/KnowledgeSettingsSection.ets": {
-      "raw-control": 2
+      "raw-control": 1
     },
     "harmony/entry/src/main/ets/knowledge/MonthCalendar.ets": {
       "raw-control": 2
     },
     "harmony/entry/src/main/ets/knowledge/TemplatePicker.ets": {
-      "raw-control": 9
+      "raw-control": 8
     },
     "harmony/entry/src/main/ets/knowledge/TodayView.ets": {
       "raw-control": 2
@@ -1256,10 +1250,10 @@
       "fixed-color": 11
     },
     "harmony/entry/src/main/ets/math/MathSheets.ets": {
-      "raw-control": 18
+      "raw-control": 17
     },
     "harmony/entry/src/main/ets/planner/PlannerBuilder.ets": {
-      "raw-control": 5
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/planner/PlannerCalendar.ets": {
       "fixed-color": 2,
@@ -1270,7 +1264,7 @@
     },
     "harmony/entry/src/main/ets/scan/ScanView.ets": {
       "fixed-color": 7,
-      "raw-control": 18
+      "raw-control": 17
     },
     "harmony/entry/src/main/ets/search/HitInk.ets": {
       "fixed-color": 2
@@ -1286,7 +1280,7 @@
       "fixed-color": 12
     },
     "harmony/entry/src/main/ets/speech/SpeechSettingsSection.ets": {
-      "raw-control": 11
+      "raw-control": 9
     },
     "harmony/entry/src/main/ets/speech/TranscriptView.ets": {
       "fixed-color": 1,
@@ -1300,7 +1294,7 @@
     },
     "harmony/entry/src/main/ets/study/FlashcardPanel.ets": {
       "fixed-color": 2,
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/study/NotebookCards.ets": {
       "fixed-color": 2
@@ -1310,7 +1304,7 @@
       "raw-control": 5
     },
     "harmony/entry/src/main/ets/study/QuizView.ets": {
-      "raw-control": 14,
+      "raw-control": 13,
       "token-opacity": 1
     },
     "harmony/entry/src/main/ets/study/ReviewSession.ets": {
@@ -1342,9 +1336,6 @@
       "raw-control": 4,
       "token-opacity": 1
     },
-    "harmony/entry/src/main/ets/study/TimerSettingsSection.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/sync/ChooseSyncView.ets": {
       "raw-control": 5
     },
@@ -1359,13 +1350,13 @@
       "raw-control": 9
     },
     "harmony/entry/src/main/ets/sync/SyncSettingsView.ets": {
-      "raw-control": 4
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/sync/SyncStatusCard.ets": {
       "raw-control": 2
     },
     "harmony/entry/src/main/ets/sync/TransportViews.ets": {
-      "raw-control": 9
+      "raw-control": 8
     },
     "harmony/entry/src/main/ets/tasks/ArrivedTask.ets": {
       "fixed-color": 1,
