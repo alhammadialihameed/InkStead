@@ -70,8 +70,8 @@ final class InkSegmentedControlTests: XCTestCase {
             let control = InkSegmentedControl(Text("Panel"), selection: .constant(0), segments: [InkSegment(0, Text("A")), InkSegment(1, Text("B"))])
                 .frame(width: 200)
             let image = try Pixels(control, theme: theme)
-            // Under the second, not chosen segment.
-            try image.assert(x: 150, y: image.height / 2, is: SegmentedControlTokens.track(theme.colors), "track, \(theme.rawValue)")
+            // Under the second, not chosen segment, beside its label.
+            try image.assert(x: 112, y: image.height / 2, is: SegmentedControlTokens.track(theme.colors), "track, \(theme.rawValue)")
         }
     }
 
