@@ -430,7 +430,8 @@ impl WetStroke {
             };
         };
         let update = wet.add(&core_points(&points), &core_points(&predicted));
-        let flat = |polygon: Vec<(f64, f64)>| polygon.into_iter().flat_map(|(x, y)| [x, y]).collect();
+        let flat =
+            |polygon: Vec<(f64, f64)>| polygon.into_iter().flat_map(|(x, y)| [x, y]).collect();
         WetInk {
             restart: update.restart,
             piece: flat(update.piece),

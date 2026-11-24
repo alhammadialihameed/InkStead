@@ -286,6 +286,45 @@ function halfWidth(style: StrokeStyle, p: InkPoint): number {
   }
 }
 
+/** What one event adds to the stub's wet ink: as the core's WetInk. */
+export class StubWetInk {
+  restart: boolean = false;
+  piece: number[] = [];
+  live: number[] = [];
+}
+
+/**
+ * The stub's wet stroke (#182), as the core's WetOutline: every `STUB_WET_PIECE` points become a
+ * final piece, and only the points after it make the live end. Each event costs the same however
+ * long the stroke is. Pieces overlap the next by one point, so they join.
+ */
+export class StubWetStroke {
+  private style: StrokeStyle;
+  /** The points after the last final piece, with the piece's last point first. */
+  private open: InkPoint[] = [];
+
+  constructor(style: StrokeStyle) {
+    this.style = style;
+  }
+
+  add(points: InkPoint[], predicted: InkPoint[]): StubWetInk {
+    const out = new StubWetInk();
+    for (const p of points) {
+      this.open.push(p);
+    }
+    if (this.open.length > STUB_WET_PIECE) {
+      // One final piece for what this event closed; the live end starts at its last point.
+      const end = this.open.length - 1;
+      out.piece = stubOutline(this.style, this.open.slice(0, end + 1));
+      this.open = [this.open[end]];
+    }
+    out.live = stubOutline(this.style, this.open.concat(predicted));
+    return out;
+  }
+}
+
+const STUB_WET_PIECE: number = 16;
+
 /** A variable-width outline: left side forward, right side back, round dot for a single point. */
 export function stubOutline(style: StrokeStyle, points: InkPoint[]): number[] {
   const out: number[] = [];

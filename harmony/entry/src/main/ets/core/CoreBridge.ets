@@ -28,7 +28,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { installSampleNotebook } from './SampleNotebook';
 import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
-import { StubJoinPending, StubLibrary, StubPairingWords, stubOutline } from './StubCore';
+import { StubJoinPending, StubLibrary, StubPairingWords, StubWetStroke, stubOutline } from './StubCore';
 import { isPairingPayload, looksLikePairingWord, splitWords } from './SyncModel';
 import { stubPasswordStrength } from './StubEncryption';
 import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
@@ -1123,7 +1123,25 @@ class CoreLiveStroke implements LiveStroke {
   }
 }
 
-/** Without the core's wet stroke (an older core, the stub): the whole outline every time. */
+/** The stub's wet stroke: incremental, as the core's. */
+class StubLiveStroke implements LiveStroke {
+  private wet: StubWetStroke;
+
+  constructor(style: StrokeStyle) {
+    this.wet = new StubWetStroke(style);
+  }
+
+  add(points: InkPoint[], predicted: InkPoint[]): WetUpdate {
+    const u = this.wet.add(points, predicted);
+    const out = new WetUpdate();
+    out.restart = u.restart;
+    out.piece = u.piece;
+    out.live = u.live;
+    return out;
+  }
+}
+
+/** A native core built before the wet stroke: the whole outline every time. */
 class WholeOutlineStroke implements LiveStroke {
   private style: StrokeStyle;
   private points: InkPoint[] = [];
@@ -1142,9 +1160,12 @@ class WholeOutlineStroke implements LiveStroke {
   }
 }
 
-/** The wet ink of a new stroke (#182): the core's when the packaged library has it. */
+/** The wet ink of a new stroke (#182): the core's when the packaged library has it, else the stub's. */
 export function wetStroke(style: StrokeStyle): LiveStroke {
-  if (hasNativeInk() && typeof inkstead.WetStroke === 'function') {
+  if (!hasNativeInk()) {
+    return new StubLiveStroke(style);
+  }
+  if (typeof inkstead.WetStroke === 'function') {
     try {
       return new CoreLiveStroke(style);
     } catch (e) {
