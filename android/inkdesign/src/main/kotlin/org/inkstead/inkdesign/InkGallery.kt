@@ -1455,7 +1455,7 @@ private fun CropGallery() {
     }
     InkCropRatios(listOf("Free", "Square", "4:3", "16:9"), ratio, { ratio = it })
     InkCropBar("Edges found", InkLabelAction("Done") {}, actions = listOf(InkLabelAction("Find edges") {}, InkLabelAction("Whole photo") {}))
-    GalleryLog("crop-log", "Top left ${(corners[0].y * 100).toInt()}")
+    GalleryLog("crop-log", "Top left ${Math.round(corners[0].y * 100)}")
 }
 
 @Composable
