@@ -1439,6 +1439,16 @@ pub(crate) fn incremental_update(doc: &Doc, objects: &BTreeMap<u32, Obj>) -> Opt
 
 #[cfg(test)]
 pub(crate) mod tests_support {
+    /// A PDF of `objs` (numbered from 1) without a cross-reference table: it is read by scanning.
+    pub(crate) fn scanned(objs: &[impl AsRef<str>]) -> Vec<u8> {
+        let mut out = b"%PDF-1.4\n".to_vec();
+        for (i, o) in objs.iter().enumerate() {
+            out.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", i + 1, o.as_ref()).as_bytes());
+        }
+        out.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        out
+    }
+
     /// A one-page PDF with a classic cross-reference table.
     pub(crate) fn tiny(content: &str) -> Vec<u8> {
         build_pdf(&[content], None)
@@ -1502,14 +1512,7 @@ mod tests {
     use super::*;
 
     /// A PDF without a cross-reference table, so it is rebuilt by scanning.
-    fn scanned(objs: &[&str]) -> Vec<u8> {
-        let mut out = b"%PDF-1.4\n".to_vec();
-        for (i, o) in objs.iter().enumerate() {
-            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
-        }
-        out.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
-        out
-    }
+    use super::tests_support::scanned;
 
     const TREE: [&str; 3] = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -1662,6 +1665,28 @@ mod tests {
             "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources << /Font << /F1 5 0 R >> >> >>",
             "<< /Type /Page /Parent 2 0 R >>",
             "<< /Type /Page /Parent 2 0 R >>",
+            "<< /Type /Font >>",
+        ];
+        let doc = Doc::open(scanned(&objs)).unwrap();
+        let pages = doc.pages(10);
+        assert_eq!(pages.len(), 2);
+        assert!(pages[0].resources.get("Font").is_some());
+        assert!(std::rc::Rc::ptr_eq(
+            &pages[0].resources,
+            &pages[1].resources
+        ));
+    }
+
+    /// Pages that each name the same /Resources object share one copy of it too: an indirect
+    /// /Resources on the page was resolved and deep-copied for every page (#542 review).
+    #[test]
+    fn indirect_resources_are_shared_by_the_pages() {
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /Resources 5 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /Resources 5 0 R >>",
+            "<< /Font << /F1 6 0 R >> >>",
             "<< /Type /Font >>",
         ];
         let doc = Doc::open(scanned(&objs)).unwrap();
