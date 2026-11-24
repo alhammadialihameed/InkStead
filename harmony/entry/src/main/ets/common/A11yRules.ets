@@ -165,3 +165,17 @@ export function touchArea(width: number, height: number): Rectangle {
   return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
 }
 
+/**
+ * A screen that stays built under another, for the way back (Settings under Sync, Backup,
+ * Encryption, App lock and Location): while it is covered the screen reader must not reach it.
+ * An opaque cover does not take it out of the accessibility tree, so it says so itself.
+ */
+export function coveredScreenLevel(covered: boolean): string {
+  return covered ? 'no-hide-descendants' : 'auto';
+}
+
+/** Whether Settings is covered by one of the screens opened from it. */
+export function settingsCovered(sync: boolean, encryption: boolean, appLock: boolean, location: boolean,
+  backup: boolean): boolean {
+  return sync || encryption || appLock || location || backup;
+}

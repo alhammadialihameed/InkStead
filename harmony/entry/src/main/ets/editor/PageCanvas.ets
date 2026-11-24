@@ -2013,8 +2013,8 @@ export struct PageCanvas {
       return;
     }
     const mirrored = input.mirroredPoints();
-    if (mirrored.length === 0 && input.straightFrom < 0 && this.settings.ruler === undefined &&
-      this.inkLayersReady >= 2) {
+    if (this.settings.coreWetInk && mirrored.length === 0 && input.straightFrom < 0 &&
+      this.settings.ruler === undefined && this.inkLayersReady >= 2) {
       // Only this event's new points go to the core, and only its new piece and the live end are
       // drawn: each event costs the same however long the stroke is (#190, #182).
       const draw = this.wetDraw({ tool: style.tool as PenTool, color: style.color, width: style.width }, pts);
