@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -15,10 +16,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -47,6 +48,8 @@ fun InkSegmented(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icons: List<InkIcon>? = null,
+    /** A test tag for each segment, where screens and their tests name them. */
+    tags: List<String>? = null,
 ) {
     require(options.size in 2..4) { "a segmented control has two to four choices; use a menu for more" }
     val ink = LocalInkColors.current
@@ -86,7 +89,8 @@ fun InkSegmented(
                     .semantics {
                         collectionItemInfo = CollectionItemInfo(rowIndex = 0, rowSpan = 1, columnIndex = i, columnSpan = 1)
                         if (icons != null) contentDescription = option
-                    },
+                    }
+                    .then(if (tags != null) Modifier.testTag(tags[i]) else Modifier),
             ) {
                 if (icons != null) {
                     Icon(painterResource(icons[i].res), contentDescription = null)

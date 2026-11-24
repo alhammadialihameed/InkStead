@@ -78,6 +78,7 @@ import java.util.Date
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 
 private enum class BackupPage { Main, Restore }
@@ -625,11 +626,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag
             .testTag(tag),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
-        )
+        InkRadio(selected = selected, onClick = null)
     }
 }
 

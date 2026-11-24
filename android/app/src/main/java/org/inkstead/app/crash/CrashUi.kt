@@ -57,6 +57,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkRadio
 
 /**
  * The prompt on the next launch (PLT-14): "Inkstead quit unexpectedly last time…" with View,
@@ -341,7 +342,7 @@ private fun Choice(@StringRes label: Int, selected: Boolean, tag: String, onClic
             .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
             .testTag(tag),
     ) {
-        RadioButton(selected = selected, onClick = null)
+        InkRadio(selected = selected, onClick = null)
         Text(stringResource(label), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s3))
     }
 }

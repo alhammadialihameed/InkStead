@@ -81,6 +81,7 @@ import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
 // The AI panel, the consent sheet and the answer (AUD-16, AUD-17, AUD-20), built from the design
@@ -473,21 +474,18 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
             Text(stringResource(R.string.ai_summary), style = MaterialTheme.typography.headlineSmall, color = ink.onSurface)
             AiEngineChip(state.engine, state.config)
             val busy = state.stage == SummaryStage.Running || state.stage == SummaryStage.Preparing
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SummaryFormat.entries.forEachIndexed { i, f ->
-                    SegmentedButton(
-                        selected = state.format == f,
-                        onClick = {
-                            if (state.format != f) {
-                                state.format = f
-                                if (!busy) scope.launch { state.start() }
-                            }
-                        },
-                        enabled = !busy,
-                        shape = SegmentedButtonDefaults.itemShape(i, SummaryFormat.entries.size),
-                    ) { Text(formatTitle(f), maxLines = 1) }
-                }
-            }
+            InkSegmented(
+                options = SummaryFormat.entries.map { formatTitle(it) },
+                selected = SummaryFormat.entries.indexOf(state.format),
+                onSelect = { i ->
+                    val f = SummaryFormat.entries[i]
+                    if (state.format != f) {
+                        state.format = f
+                        if (!busy) scope.launch { state.start() }
+                    }
+                },
+                enabled = !busy,
+            )
             state.notices.forEach { n -> noticeText(n, true)?.let { AiBanner(BannerTone.Info, it) } }
             when (val stage = state.stage) {
                 SummaryStage.Idle -> if (state.config.engine == EngineKind.Off) {
@@ -617,16 +615,13 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
                         }
                     }, style = InkButtonStyle.Quiet, enabled = state.entries.isNotEmpty())
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = Spacing.s2)) {
-                state.scopes.forEachIndexed { i, s ->
-                    SegmentedButton(
-                        selected = state.scope == s,
-                        onClick = { state.scope = s },
-                        shape = SegmentedButtonDefaults.itemShape(i, state.scopes.size),
-                        modifier = Modifier.testTag("aiScope-${s.name}"),
-                    ) { Text(scopeTitle(s), maxLines = 1) }
-                }
-            }
+            InkSegmented(
+                options = state.scopes.map { scopeTitle(it) },
+                selected = state.scopes.indexOf(state.scope),
+                onSelect = { state.scope = state.scopes[it] },
+                modifier = Modifier.padding(vertical = Spacing.s2),
+                tags = state.scopes.map { "aiScope-${it.name}" },
+            )
             AiEngineChip(null, state.config)
             LazyColumn(
                 state = list,
