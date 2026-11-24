@@ -13,7 +13,7 @@ import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
 import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
 // surface, l radius, outline border, md shadow). Each edits the editor's ToolSettings in place and
@@ -379,13 +379,18 @@ export struct TapePanel {
         Text($r('app.string.tape_width'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-        Slider({ value: TAPE_WIDTHS_MM.indexOf(this.settings.tapeWidthMm), min: 0, max: TAPE_WIDTHS_MM.length - 1,
-          step: 1 })
-          .layoutWeight(1)
-          .selectedColor(this.c().accent)
-          .onChange((i: number) => this.set(() => {
+        InkSlider({
+          value: TAPE_WIDTHS_MM.indexOf(this.settings.tapeWidthMm),
+          min: 0,
+          max: TAPE_WIDTHS_MM.length - 1,
+          step: 1,
+          stops: true,
+          label: $r('app.string.tape_width'),
+          onValue: (i: number) => this.set(() => {
             this.settings.tapeWidthMm = TAPE_WIDTHS_MM[Math.round(i)];
-          }))
+          })
+        })
+          .layoutWeight(1)
         Text(this.widthText(this.v))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurface)

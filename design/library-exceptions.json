@@ -974,7 +974,7 @@
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/audio/AudioPanel.ets": {
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/audio/PlayerCapsule.ets": {
       "fixed-color": 2,
@@ -1014,7 +1014,7 @@
     },
     "harmony/entry/src/main/ets/canvas/ToolPanels.ets": {
       "fixed-color": 5,
-      "raw-control": 3
+      "raw-control": 2
     },
     "harmony/entry/src/main/ets/canvas/ToolsMath.ets": {
       "fixed-color": 20
@@ -1027,9 +1027,6 @@
     },
     "harmony/entry/src/main/ets/collab/ShareSheet.ets": {
       "raw-control": 10
-    },
-    "harmony/entry/src/main/ets/components/DisplaySettingsSection.ets": {
-      "raw-control": 1
     },
     "harmony/entry/src/main/ets/components/EmptyLibrary.ets": {
       "raw-control": 1
@@ -1077,7 +1074,7 @@
     },
     "harmony/entry/src/main/ets/components/SettingsView.ets": {
       "fixed-color": 1,
-      "raw-control": 5
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/components/Sidebar.ets": {
       "raw-control": 2
@@ -1126,7 +1123,7 @@
     },
     "harmony/entry/src/main/ets/document/PdfReader.ets": {
       "fixed-color": 5,
-      "raw-control": 21
+      "raw-control": 20
     },
     "harmony/entry/src/main/ets/document/WebPageImport.ets": {
       "raw-control": 1
@@ -1137,7 +1134,7 @@
     },
     "harmony/entry/src/main/ets/editor/NotebookEditor.ets": {
       "fixed-color": 22,
-      "raw-control": 20
+      "raw-control": 19
     },
     "harmony/entry/src/main/ets/editor/PageCanvas.ets": {
       "fixed-color": 8,
@@ -1156,7 +1153,7 @@
     },
     "harmony/entry/src/main/ets/editor/ToolTray.ets": {
       "fixed-color": 9,
-      "raw-control": 4
+      "raw-control": 2
     },
     "harmony/entry/src/main/ets/editor/TrayObject.ets": {
       "fixed-color": 24
@@ -1250,7 +1247,7 @@
       "fixed-color": 11
     },
     "harmony/entry/src/main/ets/math/MathSheets.ets": {
-      "raw-control": 17
+      "raw-control": 16
     },
     "harmony/entry/src/main/ets/planner/PlannerBuilder.ets": {
       "raw-control": 4

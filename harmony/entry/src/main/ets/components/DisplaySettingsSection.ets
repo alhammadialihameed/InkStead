@@ -10,7 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { toolIcon, toolLabel } from '../editor/PenState';
 import { InkIcon } from './InkIcon';
 import { inkSheet, inkTimePicker } from '../design/SheetStyle';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 const POSITIONS: string[] = ['top', 'left', 'right', 'floating'];
 
@@ -126,19 +126,20 @@ export struct DisplaySettingsSection {
                 .fontColor(this.c().onSurfaceMuted)
             }
             .width('100%')
-            Slider({ value: this.comfort.strength * 100, min: 10, max: 100, step: 5 })
-              .width('100%')
-              .selectedColor(this.c().accent)
-              .accessibilityText($r('app.string.display_strength'))
-              .id('eyeComfortStrength')
-              .onChange((value: number, mode: SliderChangeMode) => {
-                if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
-                  this.update({
-                    on: true, strength: value / 100, scheduled: this.comfort.scheduled,
-                    fromMinute: this.comfort.fromMinute, toMinute: this.comfort.toMinute
-                  });
-                }
-              })
+            InkSlider({
+              value: this.comfort.strength * 100,
+              min: 10,
+              max: 100,
+              step: 5,
+              label: $r('app.string.display_strength'),
+              controlId: 'eyeComfortStrength',
+              onValueEnd: (value: number) => {
+                this.update({
+                  on: true, strength: value / 100, scheduled: this.comfort.scheduled,
+                  fromMinute: this.comfort.fromMinute, toMinute: this.comfort.toMinute
+                });
+              }
+            })
           }
           .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s2 })
           Divider().color(this.c().outline)

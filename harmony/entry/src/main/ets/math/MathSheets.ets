@@ -36,7 +36,7 @@ import {
   viewY
 } from './MathModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 // The math sheet (AUD-18) and the graph sheet (AUD-19) of the notebook editor. Formulas are read
 // and shown left to right in every language.
@@ -583,10 +583,15 @@ export struct GraphSheet {
               Text(this.paramLabel(p.name))
                 .fontSize(TypeSize.subhead)
                 .fontColor(this.c().onSurface)
-              Slider({ value: p.value, min: p.min, max: Math.max(p.max, p.min + 1e-6), step: (p.max - p.min) / 200 })
-                .width('100%')
-                .onChange((value: number) => this.setParam(p.name, value))
-                .id(`graphSlider-${p.name}`)
+              InkSlider({
+                value: p.value,
+                min: p.min,
+                max: Math.max(p.max, p.min + 1e-6),
+                step: (p.max - p.min) / 200,
+                label: this.paramLabel(p.name),
+                controlId: `graphSlider-${p.name}`,
+                onValue: (value: number) => this.setParam(p.name, value)
+              })
             }
             .width('100%')
             .alignItems(HorizontalAlign.Start)

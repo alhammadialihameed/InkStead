@@ -20,6 +20,7 @@ import {
   InkSearchFieldLook,
   InkSegmentedLook,
   InkSliderLook,
+  InkSliderReport,
   InkStepperLook,
   InkStepperRepeat,
   InkSwitchLook,
@@ -180,6 +181,20 @@ export default function inkDesignTest() {
         expect(off.thumbEdge).assertEqual(c.onSurfaceDisabled); // slider-thumb-edge-disabled
         expect(off.label).assertEqual(c.onSurfaceDisabled);   // slider-label-disabled
       });
+    });
+
+    it('aSliderReportsWhileDraggingAndOnceOnRelease', 0, () => {
+      const moving = InkSliderReport.of(SliderChangeMode.Moving, false);
+      expect(moving.live).assertTrue();
+      expect(moving.end).assertFalse();
+      const lifted = InkSliderReport.of(SliderChangeMode.End, false);
+      expect(lifted.live).assertTrue();
+      expect(lifted.end).assertTrue();
+      expect(InkSliderReport.of(SliderChangeMode.Click, false).end).assertTrue();
+      expect(InkSliderReport.of(SliderChangeMode.Begin, false).end).assertFalse();
+      // E-ink: nothing while the finger moves, everything when it lifts.
+      expect(InkSliderReport.of(SliderChangeMode.Moving, true).live).assertFalse();
+      expect(InkSliderReport.of(SliderChangeMode.End, true).live).assertTrue();
     });
 
     it('stepperTakesItsElementTokens', 0, () => {
