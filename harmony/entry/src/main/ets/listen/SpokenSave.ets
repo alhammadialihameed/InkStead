@@ -98,22 +98,30 @@ export async function saveSpoken(lib: InkLibrary, script: ListenUtterance[], spe
   const stamp = Date.now();
   const wav = `${cacheDir}/spoken-${stamp}.wav`;
   const aac = `${cacheDir}/spoken-${stamp}.aac`;
-  const file = fileIo.openSync(wav, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
   try {
-    fileIo.writeSync(file.fd, wavOf(format, chunks));
-  } finally {
-    fileIo.closeSync(file);
-  }
-  try {
+    const file = fileIo.openSync(wav, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+    try {
+      fileIo.writeSync(file.fd, wavOf(format, chunks));
+    } finally {
+      fileIo.closeSync(file);
+    }
     await convertToAac(wav, aac, 64000);
     if (target.notebookId.length > 0) {
       return lib.importSpokenRecording(target.notebookId, aac, target.title).id;
     }
     return lib.saveSpokenForNote(target.notePath, aac);
   } finally {
+    // Both files hold the note's text as audio, outside any encryption: each is removed, whatever
+    // happened to the other, also when writing failed halfway.
+    removeAll([wav, aac], (p: string) => fileIo.unlinkSync(p));
+  }
+}
+
+/** Removes each of `paths` with `unlink`; one that is gone or fails doesn't keep the others. */
+export function removeAll(paths: string[], unlink: (path: string) => void): void {
+  for (const p of paths) {
     try {
-      fileIo.unlinkSync(wav);
-      fileIo.unlinkSync(aac);
+      unlink(p);
     } catch (e) {
       // Already gone.
     }

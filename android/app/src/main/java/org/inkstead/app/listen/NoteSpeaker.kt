@@ -112,7 +112,8 @@ class NoteSpeaker(context: Context, onReady: (Boolean) -> Unit) {
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                done(Result.failure(IllegalStateException("The spoken version could not be saved.")))
+                tts.stop()
+                failed(files, IllegalStateException("The spoken version could not be saved."), done)
             }
         })
         try {
@@ -121,7 +122,7 @@ class NoteSpeaker(context: Context, onReady: (Boolean) -> Unit) {
                 tts.synthesizeToFile(u.text, Bundle(), files[i], "w-$i")
             }
         } catch (e: NoVoice) {
-            done(Result.failure(e))
+            failed(files, e, done)
         }
     }
 
@@ -131,6 +132,15 @@ class NoteSpeaker(context: Context, onReady: (Boolean) -> Unit) {
     class NoVoice(val lang: String) : Exception("No voice is installed for $lang.")
 
     companion object {
+        /**
+         * A save that failed: the pieces written so far are deleted (they hold the note's text as
+         * audio, outside any encryption), then [done] hears of it.
+         */
+        internal fun failed(files: List<File>, e: Throwable, done: (Result<List<File>>) -> Unit) {
+            for (f in files) f.delete()
+            done(Result.failure(e))
+        }
+
         /** The system's text-to-speech settings, for "No voice for this language". */
         const val VOICE_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
 

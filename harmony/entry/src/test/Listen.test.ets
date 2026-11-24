@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { ttsLanguage, ttsSpeed } from '../main/ets/listen/NoteSpeaker';
 import { PcmFormat, silence, wavHeader, wavOf } from '../main/ets/listen/WavWriter';
+import { removeAll } from '../main/ets/listen/SpokenSave';
 
 export default function listenTest() {
   describe('Listen', () => {
@@ -33,6 +34,21 @@ export function wavTest() {
       const wav = wavOf(f, [new ArrayBuffer(10), silence(f, 10)]);
       expect(wav.byteLength).assertEqual(44 + 10 + 320);
       expect(new DataView(wav).getUint32(40, true)).assertEqual(330);
+    });
+  });
+
+  // AUD-26 "Save as recording": a failed save leaves neither file, even when removing one fails.
+  describe('ListenSpokenFiles', () => {
+    it('removesEachFileWhateverHappensToTheOther', 0, () => {
+      const removed: string[] = [];
+      removeAll(['/tmp/spoken-1.wav', '/tmp/spoken-1.aac'], (p: string) => {
+        if (p.endsWith('.wav')) {
+          throw new Error('already gone');
+        }
+        removed.push(p);
+      });
+      expect(removed.length).assertEqual(1);
+      expect(removed[0]).assertEqual('/tmp/spoken-1.aac');
     });
   });
 }
