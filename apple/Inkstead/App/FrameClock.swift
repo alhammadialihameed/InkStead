@@ -65,6 +65,12 @@ final class FrameClock: NSObject {
         measureFocusUpdates()
     }
 
+    /// The canvas's part of a focus update: UIKit asks it for its focusable
+    /// items (#261). Wraps the container only while measuring.
+    func timedFocusItems(_ container: UIFocusItemContainer) -> UIFocusItemContainer {
+        isMeasuring ? TimedFocusItems(container) : container
+    }
+
     /// Times UIKit's focus updates (#261): after a scroll comes to rest, the
     /// focus system walks the editor's views on the main thread. Only while
     /// measuring (`-perf.frames`), never in a normal run.
@@ -175,5 +181,20 @@ final class FrameClock: NSObject {
     private func stop() {
         link?.invalidate()
         link = nil
+    }
+}
+
+/// Times how long a view's subtree takes to list its focusable items.
+private final class TimedFocusItems: NSObject, UIFocusItemContainer {
+    private let wrapped: UIFocusItemContainer
+
+    init(_ wrapped: UIFocusItemContainer) {
+        self.wrapped = wrapped
+    }
+
+    var coordinateSpace: UICoordinateSpace { wrapped.coordinateSpace }
+
+    func focusItems(in rect: CGRect) -> [UIFocusItem] {
+        Perf.measure("uikit: focus items in the canvas") { wrapped.focusItems(in: rect) }
     }
 }
