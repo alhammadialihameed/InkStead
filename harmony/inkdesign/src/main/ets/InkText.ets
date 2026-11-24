@@ -15,7 +15,18 @@ export function inkString(context: common.Context | undefined, text: ResourceStr
     return '';
   }
   try {
-    return context.resourceManager.getStringSync((text as Resource).id);
+    const res = text as Resource;
+    // A string with arguments ("Close %s") keeps them.
+    const args: Array<string | number> = [];
+    const params: Array<Object> = res.params ?? [];
+    for (const a of params) {
+      if (typeof a === 'string') {
+        args.push(a as string);
+      } else if (typeof a === 'number') {
+        args.push(a as number);
+      }
+    }
+    return context.resourceManager.getStringSync(res.id, ...args);
   } catch (e) {
     return '';
   }

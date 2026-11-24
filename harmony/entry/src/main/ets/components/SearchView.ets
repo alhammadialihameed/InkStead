@@ -29,7 +29,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField } from 'inkdesign';
+import { InkQuickSwitcherLook, InkSearchField } from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -573,53 +573,55 @@ export struct QuickSwitcher {
         .onClick(() => this.onClose())
 
       Column() {
-        TextInput({ text: this.query, placeholder: $r('app.string.switcher_placeholder') })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget + 8)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .placeholderColor(this.c().onSurfaceMuted)
-          .backgroundColor(Color.Transparent)
-          .defaultFocus(true)
-          .onChange((value: string) => {
+        // Quick switcher (group 2): the field, the results with the top one marked, the panel.
+        InkSearchField({
+          value: this.query,
+          placeholder: $r('app.string.switcher_placeholder'),
+          focusFirst: true,
+          controlId: 'switcherField',
+          editMenu: aiTextMenu(),
+          onQuery: (value: string) => {
             this.query = value;
             this.highlighted = 0;
             this.refresh();
-          })
-          .onSubmit(() => this.choose(this.highlighted))
-          .id('switcherField')
-        Divider().color(this.c().outline)
+          },
+          onSearch: () => this.choose(this.highlighted)
+        })
+          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+        Divider().color(this.look().divider)
         List() {
           ForEach(this.items, (item: LibraryItem, i: number) => {
             ListItem() {
               Row({ space: Spacing.s3 }) {
-                InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted, iconSize: 20 })
+                InkIcon({ path: iconForKind(item.kind), color: i === this.highlighted ? this.look().topText :
+                  this.look().icon, iconSize: 20 })
                 Text(shownName(item))
                   .fontSize(TypeSize.body)
-                  .fontColor(this.c().onSurface)
+                  .fontColor(i === this.highlighted ? this.look().topText : this.look().name)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .layoutWeight(1)
                 Text(isolate(item.parent))
                   .fontSize(TypeSize.footnote)
-                  .fontColor(this.c().onSurfaceMuted)
+                  .fontColor(i === this.highlighted ? this.look().topText : this.look().place)
                   .maxLines(1)
               }
               .width('100%')
               .height(Size.hitTarget + 4)
               .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
               .borderRadius(Radius.m)
-              .backgroundColor(i === this.highlighted ? this.c().accentContainer : Color.Transparent)
+              .backgroundColor(i === this.highlighted ? this.look().top : Color.Transparent)
+              .border(i === this.highlighted ? { width: 1.5, color: this.look().topEdge } : { width: 0 })
               .onClick(() => this.choose(i))
             }
           }, (item: LibraryItem) => item.path)
           if (this.query.trim().length > 0 && !this.exactMatch()) {
             ListItem() {
               Row({ space: Spacing.s3 }) {
-                InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 20 })
+                InkIcon({ path: IconPaths.plus, color: this.look().action, iconSize: 20 })
                 Text($r('app.string.create_note_named', this.query.trim()))
                   .fontSize(TypeSize.body)
-                  .fontColor(this.c().accent)
+                  .fontColor(this.look().action)
                   .maxLines(1)
                   .layoutWeight(1)
               }
@@ -627,7 +629,8 @@ export struct QuickSwitcher {
               .height(Size.hitTarget + 4)
               .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
               .borderRadius(Radius.m)
-              .backgroundColor(this.highlighted >= this.items.length ? this.c().accentContainer : Color.Transparent)
+              .backgroundColor(this.highlighted >= this.items.length ? this.look().top : Color.Transparent)
+              .border(this.highlighted >= this.items.length ? { width: 1.5, color: this.look().topEdge } : { width: 0 })
               .onClick(() => this.onCreateNote(this.query.trim()))
               .id('switcherCreate')
             }
@@ -647,7 +650,8 @@ export struct QuickSwitcher {
       .margin({ top: 72 })
       .padding({ top: Spacing.s1 })
       .borderRadius(Radius.xl)
-      .backgroundColor(this.c().surfaceRaised)
+      .backgroundColor(this.look().panel)
+      .border({ width: 1, color: this.look().edge })
       .clip(true)
       .onKeyEvent((event: KeyEvent) => this.onKey(event))
     }
@@ -694,5 +698,9 @@ export struct QuickSwitcher {
 
   private c(): ThemeColors {
     return inkColors(this.colorMode);
+  }
+
+  private look(): InkQuickSwitcherLook {
+    return InkQuickSwitcherLook.of(this.c());
   }
 }

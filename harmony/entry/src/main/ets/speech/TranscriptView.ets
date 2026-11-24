@@ -14,7 +14,7 @@ import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSidePanelHeader, InkTextField } from 'inkdesign';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
@@ -187,33 +187,13 @@ export struct TranscriptView {
   /** "Transcript", how and where it was made (or how far it is), and Close (flow 5, Transcript A1). */
   @Builder
   panelHeader() {
-    Row({ space: Spacing.s2 }) {
-      Column({ space: 2 }) {
-        Text($r('app.string.transcript_title'))
-          .fontSize(TypeSize.body)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
-        if (this.subtitle().length > 0) {
-          Text(this.subtitle())
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.transcript_close'))
-      .id('transcriptClose')
-      .onClick(() => this.onClose())
-    }
-    .width('100%')
+    InkSidePanelHeader({
+      title: $r('app.string.transcript_title'),
+      line: this.subtitle(),
+      closeLabel: $r('app.string.transcript_close'),
+      controlId: 'transcript',
+      onClose: () => this.onClose()
+    })
   }
 
   /** A chip per speaker with its dot; a tap names it (flow 5, Main). */

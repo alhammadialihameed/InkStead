@@ -107,6 +107,10 @@
     {
       "name": "ink_find_done",
       "value": "تم"
+    },
+    {
+      "name": "ink_toolbar_back",
+      "value": "رجوع"
     }
   ]
 }

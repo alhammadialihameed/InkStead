@@ -146,7 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkFindBar, InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkFindBar, InkSidePanelLook, InkSlider, InkSwitch, InkToolbarButton, InkToolbarLook } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -2333,7 +2333,7 @@ export struct NotebookEditor {
           $r('app.string.page_of_folder', folderOf(this.notebookPath), this.pageIndex + 1, Math.max(1, this.pages.length)) :
           $r('app.string.page_of', this.pageIndex + 1, Math.max(1, this.pages.length)))
           .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
+          .fontColor(InkToolbarLook.of(this.c()).context)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .id('pageCounter')
@@ -2461,29 +2461,26 @@ export struct NotebookEditor {
     .width('100%')
     .height(Size.toolbarHeight)
     .padding({ left: Spacing.s2, right: Spacing.s2 })
-    .backgroundColor(this.c().surface)
+    .backgroundColor(InkToolbarLook.of(this.c()).bar)
+    .border({ width: { bottom: 1 }, color: InkToolbarLook.of(this.c()).edge })
   }
 
   // Builder parameters are passed by value and do not update, so the button's state is read from
   // the component's own state through barActive and barEnabled.
   @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        // Back, Undo and Redo point the other way in right to left, as on Android (HDS bidirectional icons).
-        directional: id === 'editorBack' || id === 'undo' || id === 'redo',
-        color: !this.barEnabled(id) ? this.c().outlineStrong :
-          (this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface)
-      })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .enabled(this.barEnabled(id))
-    .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(action)
+    // Toolbar (group 2): on state with its fill, edge and icon; unavailable in on-surface-disabled.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      // Toggles say on or off; plain actions say neither.
+      on: this.barToggle(id) ? this.barActive(id) : undefined,
+      available: this.barEnabled(id),
+      // Back, Undo and Redo point the other way in right to left, as on Android (HDS bidirectional icons).
+      directional: id === 'editorBack' || id === 'undo' || id === 'redo',
+      controlId: id,
+      onTap: action
+    })
   }
 
   /** A 38 vp button of the insert group, on the accent container while its tool or the recording is on. */
@@ -4558,6 +4555,11 @@ export struct NotebookEditor {
     return page === undefined ? '' : page.id;
   }
 
+  private barToggle(id: string): boolean {
+    return ['togglePages', 'readMode', 'fingerDrawing', 'audioRecord', 'audioPanel', 'transcriptButton', 'bookmark']
+      .indexOf(id) >= 0;
+  }
+
   private barActive(id: string): boolean {
     if (id === 'togglePages') {
       return this.panelOpen && this.usesPanel();
@@ -4634,20 +4636,21 @@ export struct NotebookEditor {
   sidePanel() {
     if (this.usesPanel() && this.panelOpen && !this.focus) {
       if (this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
       Column() {
         this.sidebar(1)
       }
       .width(PANEL_WIDTH)
       .height('100%')
+      .backgroundColor(InkSidePanelLook.of(this.c()).pane)
       .transition(InkMotion.slide(this.panelAtEnd() ? TransitionEdge.END : TransitionEdge.START, Motion.panel))
       if (!this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
     } else if (this.usesPanel() && !this.focus && !this.readMode) {
       if (this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
       // The page strip stands in for the closed panel (flow 2, Writing A3).
       PageStrip({
@@ -4665,7 +4668,7 @@ export struct NotebookEditor {
       })
         .transition(InkMotion.fade(Motion.panel))
       if (!this.panelAtEnd()) {
-        Divider().vertical(true).color(this.c().outline)
+        Divider().vertical(true).color(InkSidePanelLook.of(this.c()).edge)
       }
     }
   }

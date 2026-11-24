@@ -45,3 +45,36 @@ export class InkRadioCard implements AttributeModifier<ColumnAttribute> {
     }
   }
 }
+
+/**
+ * Tells the screen reader that a row is the chosen one (a sidebar place, a document tab, a tab),
+ * where the system can (API 13). On API 12 the row's fill and edge still show it.
+ */
+export class InkSelectedRow implements AttributeModifier<RowAttribute> {
+  selected: boolean = false;
+
+  constructor(selected: boolean) {
+    this.selected = selected;
+  }
+
+  applyNormalAttribute(instance: RowAttribute): void {
+    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+      instance.accessibilitySelected(this.selected);
+    }
+  }
+}
+
+/** InkSelectedRow for a Column (a tab bar item). */
+export class InkSelectedColumn implements AttributeModifier<ColumnAttribute> {
+  selected: boolean = false;
+
+  constructor(selected: boolean) {
+    this.selected = selected;
+  }
+
+  applyNormalAttribute(instance: ColumnAttribute): void {
+    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+      instance.accessibilitySelected(this.selected);
+    }
+  }
+}

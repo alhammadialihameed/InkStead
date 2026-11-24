@@ -4,10 +4,20 @@ import { describe, expect, it } from '@ohos/hypium';
 import {
   InkButtonLook,
   InkCardLook,
+  InkDocumentTabsLook,
+  InkEditBarLook,
+  InkFloatingWindowLook,
+  InkPagePillLook,
+  InkQuickSwitcherLook,
+  InkSplitViewLook,
   InkFindBarLook,
   InkMenuItemLook,
   InkOverlayLook,
   InkSectionHeaderLook,
+  InkSidebarLook,
+  InkSidePanelLook,
+  InkTabBarLook,
+  InkToolbarLook,
   InkCalendarLook,
   InkCalendarMath,
   InkChoiceCardLook,
@@ -581,11 +591,78 @@ export default function inkDesignTest() {
       });
     });
 
+    it('barsAndPanesTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const bar = InkToolbarLook.of(c);
+        expect(bar.bar).assertEqual(c.surfaceRaised);          // toolbar-bar
+        expect(bar.edge).assertEqual(c.outlineStrong);         // toolbar-edge
+        expect(bar.title).assertEqual(c.onSurface);            // toolbar-title
+        expect(bar.context).assertEqual(c.onSurfaceMuted);     // toolbar-context
+        expect(bar.icon).assertEqual(c.onSurface);             // toolbar-icon
+        expect(bar.onFill).assertEqual(c.accentContainer);     // toolbar-on-fill
+        expect(bar.onEdge).assertEqual(c.accent);              // toolbar-on-edge
+        expect(bar.iconDisabled).assertEqual(c.onSurfaceDisabled); // toolbar-icon-disabled
+        const tabs = InkTabBarLook.of(c);
+        expect(tabs.bar).assertEqual(c.surfaceRaised);         // tab-bar-bar
+        expect(tabs.label).assertEqual(c.onSurfaceMuted);      // tab-bar-label
+        expect(tabs.selected).assertEqual(c.accent);           // tab-bar-selected
+        expect(tabs.divider).assertEqual(c.outline);           // tab-bar-divider
+        const side = InkSidebarLook.of(c);
+        expect(side.pane).assertEqual(c.surfaceRaised);        // sidebar-pane
+        expect(side.edge).assertEqual(c.outlineStrong);        // sidebar-edge
+        expect(side.row).assertEqual(c.onSurface);             // sidebar-row
+        expect(side.selected).assertEqual(c.accentContainer);  // sidebar-selected
+        expect(side.selectedEdge).assertEqual(c.accent);       // sidebar-selected-edge
+        expect(side.selectedLabel).assertEqual(c.onAccentContainer); // sidebar-selected-label
+        expect(side.search).assertEqual(c.surfaceSunken);      // sidebar-search
+        const panel = InkSidePanelLook.of(c);
+        expect(panel.pane).assertEqual(c.surfaceRaised);       // side-panel-pane
+        expect(panel.edge).assertEqual(c.outlineStrong);       // side-panel-edge
+        expect(panel.title).assertEqual(c.onSurface);          // side-panel-title
+        expect(panel.current).assertEqual(c.accent);           // side-panel-current
+      });
+    });
+
+    it('workspaceElementsTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const eb = InkEditBarLook.of(c);
+        expect(eb.bar).assertEqual(c.surfaceRaised);          // edit-bar-bar
+        expect(eb.edge).assertEqual(c.outlineStrong);         // edit-bar-edge
+        expect(eb.label).assertEqual(c.onSurface);            // edit-bar-label
+        expect(eb.open).assertEqual(c.accentContainer);       // edit-bar-open
+        const tabs = InkDocumentTabsLook.of(c);
+        expect(tabs.strip).assertEqual(c.surfaceSunken);      // document-tabs-strip
+        expect(tabs.open).assertEqual(c.surfaceRaised);       // document-tabs-open
+        expect(tabs.openEdge).assertEqual(c.outlineStrong);   // document-tabs-open-edge
+        expect(tabs.openLabel).assertEqual(c.onSurface);      // document-tabs-open-label
+        expect(tabs.label).assertEqual(c.onSurfaceMuted);     // document-tabs-label
+        const split = InkSplitViewLook.of(c);
+        expect(split.divider).assertEqual(c.surfaceSunken);   // split-view-divider
+        expect(split.grip).assertEqual(c.outlineStrong);      // split-view-grip
+        expect(split.gripActive).assertEqual(c.accent);       // split-view-grip-active
+        const pip = InkFloatingWindowLook.of(c);
+        expect(pip.fill).assertEqual(c.surfaceRaised);        // floating-window-fill
+        expect(pip.edge).assertEqual(c.outlineStrong);        // floating-window-edge
+        const qs = InkQuickSwitcherLook.of(c);
+        expect(qs.panel).assertEqual(c.surfaceRaised);        // quick-switcher-panel
+        expect(qs.top).assertEqual(c.accentContainer);        // quick-switcher-top
+        expect(qs.topEdge).assertEqual(c.accent);             // quick-switcher-top-edge
+        expect(qs.name).assertEqual(c.onSurface);             // quick-switcher-name
+        const pill = InkPagePillLook.of(c);
+        expect(pill.fill).assertEqual(c.surfaceRaised);       // page-position-pill-fill
+        expect(pill.edge).assertEqual(c.outlineStrong);       // page-position-pill-edge
+        expect(pill.label).assertEqual(c.onSurface);          // page-position-pill-label
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
-        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar'].forEach((id: string) => {
+        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar', 'toolbar', 'tab-bar', 'sidebar', 'side-panel',
+        'document-tabs', 'split-view', 'page-position-pill'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.
