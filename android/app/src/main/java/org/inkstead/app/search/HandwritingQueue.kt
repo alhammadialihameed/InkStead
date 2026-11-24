@@ -125,6 +125,10 @@ object HandwritingQueue {
     private val pictures = HashMap<String, PicturesToRead>()
     private var needsModel = false
     private var retryAtMs = 0L
+
+    /** Pages waiting at the last scan, less those read since: a big backlog on battery waits. */
+    @Volatile
+    private var backlog = 0
     private val foreground = MutableStateFlow(false)
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var observing = false
@@ -218,6 +222,9 @@ object HandwritingQueue {
             inBackground = !foreground.value,
             recording = org.inkstead.app.audio.AudioRecorder.isRecording || org.inkstead.app.speech.VoiceNoteRecorder.isRecording,
             lastEditMs = HandwritingQueueEdits.lastEditMs,
+            lastTouchMs = HandwritingQueueEdits.lastTouchMs,
+            charging = ctx?.getSystemService(android.os.BatteryManager::class.java)?.isCharging != false,
+            backlog = backlog,
             batterySaver = power?.isPowerSaveMode == true,
             thermalStatus = power?.currentThermalStatus ?: 0,
             needsModel = needsModel,
@@ -245,10 +252,12 @@ object HandwritingQueue {
             val reason = HandwritingQueueRules.pause(c)
             if (reason != null) {
                 showPause(reason)
-                val wait = if (reason == QueuePause.Writing) {
-                    (HandwritingQueueRules.WRITING_PAUSE_MS - (c.nowMs - (c.lastEditMs ?: c.nowMs))).coerceIn(250, HandwritingQueueRules.WRITING_PAUSE_MS)
-                } else {
-                    LASTING_PAUSE_POLL_MS
+                val wait = when (reason) {
+                    QueuePause.Writing ->
+                        (HandwritingQueueRules.WRITING_PAUSE_MS - (c.nowMs - (c.lastEditMs ?: c.nowMs))).coerceIn(250, HandwritingQueueRules.WRITING_PAUSE_MS)
+                    QueuePause.Touching ->
+                        (HandwritingQueueRules.TOUCH_PAUSE_MS - (c.nowMs - (c.lastTouchMs ?: c.nowMs))).coerceIn(250, HandwritingQueueRules.TOUCH_PAUSE_MS)
+                    else -> LASTING_PAUSE_POLL_MS
                 }
                 delay(wait)
                 continue
@@ -284,6 +293,7 @@ object HandwritingQueue {
             runCatching {
                 val lib = repository.library
                 val pending = if (recognizes) SearchMathBridge.search?.search(lib)?.pendingPages() ?: 1 else 0
+                backlog = pending.toInt()
                 val locked = runCatching { org.inkstead.app.encryption.AppLockBridge.support?.locks(lib)?.lockedPaths() }
                     .getOrNull().orEmpty().toSet()
                 val all = HandwritingQueueRules.notebooks(lib, locked)
@@ -355,6 +365,7 @@ object HandwritingQueue {
             if (key in failed) continue
             // A page open in an editor is read through that editor, with what is on screen.
             val held = editors.firstNotNullOfOrNull { e -> if (e.notebookId == book.notebookId) e.openPageHandle(id) else null }
+            val started = SystemClock.elapsedRealtime()
             val result = withContext(worker) {
                 runCatching {
                     (held ?: notebook.openPage(id)).recognizePage()
@@ -376,6 +387,10 @@ object HandwritingQueue {
             }
             needsModel = false
             finished++
+            if (backlog > 0) backlog--
+            // A rest after each page, longer on battery: the reading never takes the device.
+            val charging = app?.getSystemService(android.os.BatteryManager::class.java)?.isCharging != false
+            delay(HandwritingQueueRules.rest(SystemClock.elapsedRealtime() - started, charging))
         }
         return true
     }

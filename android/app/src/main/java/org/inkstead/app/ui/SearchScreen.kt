@@ -374,7 +374,9 @@ private fun pausedReason(pause: org.inkstead.app.search.QueuePause?): Int? = whe
     org.inkstead.app.search.QueuePause.BatterySaver -> R.string.search_queue_paused_battery_saver
     org.inkstead.app.search.QueuePause.Hot -> R.string.search_queue_paused_hot
     org.inkstead.app.search.QueuePause.Metered -> R.string.search_queue_paused_metered
-    org.inkstead.app.search.QueuePause.Writing, org.inkstead.app.search.QueuePause.Background, null -> null
+    org.inkstead.app.search.QueuePause.WaitsForCharger -> R.string.search_queue_paused_waits_for_charger
+    org.inkstead.app.search.QueuePause.Writing, org.inkstead.app.search.QueuePause.Touching,
+    org.inkstead.app.search.QueuePause.Background, null -> null
 }
 
 /** Locked and encrypted notebooks are not read for search, so their handwriting is not found. */

@@ -7,4 +7,5 @@
     <string name="search_queue_paused_hot">Paused while the device cools down.</string>
     <string name="search_queue_paused_metered">Paused until Wi-Fi: the handwriting model still has to download.</string>
     <string name="search_queue_locked_note">Handwriting in locked notebooks can’t be found while they are locked.</string>
+    <string name="search_queue_paused_waits_for_charger">Waits for the charger, or until the device is left alone for a while.</string>
 </resources>

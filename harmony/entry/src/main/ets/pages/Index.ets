@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { HandwritingEdits } from '../common/HandwritingEdits';
 import { common } from '@kit.AbilityKit';
 import { coveredScreenLevel, settingsCovered } from '../common/A11yRules';
 import { componentSnapshot, LengthMetrics, promptAction } from '@kit.ArkUI';
@@ -542,6 +543,8 @@ struct Index {
     })
     // The first touch ends the open notebook transition, so the pen writes on the page it sees.
     .onTouch((event: TouchEvent) => {
+      // The handwriting queue waits while the screen is touched (scrolling, zooming).
+      HandwritingEdits.touched();
       if (this.openActive && event.type === TouchType.Down) {
         this.endOpen();
       }

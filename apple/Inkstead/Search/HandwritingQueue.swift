@@ -44,6 +44,10 @@ struct QueueNotebook: Equatable, Hashable {
 /// Why the queue waits.
 enum QueuePause: String, Equatable, CaseIterable {
     case background, recording, writing, lowPower, hot
+    /// The screen was touched just now: a scroll, a zoom, a tap.
+    case touching
+    /// Many pages wait, the device is on battery and someone is using it.
+    case waitsForCharger
 }
 
 /// What the queue looks at before each page.
@@ -51,6 +55,12 @@ struct QueueConditions: Equatable {
     var inBackground = false
     var recording = false
     var lastEdit: Date?
+    /// When the screen was last touched, in any window.
+    var lastTouch: Date?
+    /// On the charger (or full on it).
+    var charging = true
+    /// Pages waiting to be read.
+    var backlog = 0
     var lowPower = false
     var thermal: ProcessInfo.ThermalState = .nominal
     var now = Date()
@@ -60,15 +70,39 @@ struct QueueConditions: Equatable {
 enum HandwritingQueueRules {
     /// The core asks for recognition 5 seconds after writing stops.
     static let writingPause: TimeInterval = 5
+    /// After a touch the queue waits this long: a scroll comes in many touches.
+    static let touchPause: TimeInterval = 1.5
+    /// More pages than this is a big backlog: on battery it waits for the
+    /// charger or a quiet while.
+    static let bigBacklog = 20
+    /// No edit or touch for this long is a quiet while.
+    static let idle: TimeInterval = 30
+    /// The shortest and longest rest after a page.
+    static let minRest: TimeInterval = 0.2
+    static let maxRest: TimeInterval = 10
 
-    /// Why the queue should wait now, or nil to go on.
+    /// Why the queue should wait now, or nil to go on. It yields to the
+    /// person (writing, touching the screen, recording), to the device (Low
+    /// Power Mode, heat) and, with a big backlog on battery, waits for the
+    /// charger or a quiet moment: fifty pages cost real battery and warmth.
     static func pause(_ c: QueueConditions) -> QueuePause? {
         if c.inBackground { return .background }
         if c.recording { return .recording }
         if let edit = c.lastEdit, c.now.timeIntervalSince(edit) < writingPause { return .writing }
+        if let touch = c.lastTouch, c.now.timeIntervalSince(touch) < touchPause { return .touching }
         if c.lowPower { return .lowPower }
         if c.thermal == .serious || c.thermal == .critical { return .hot }
+        if c.backlog > bigBacklog, !c.charging,
+           [c.lastEdit, c.lastTouch].compactMap({ $0 }).contains(where: { c.now.timeIntervalSince($0) < idle }) {
+            return .waitsForCharger
+        }
         return nil
+    }
+
+    /// How long to rest after a page that took `work`: as long again on the
+    /// charger (half of one core at most), three times as long on battery.
+    static func rest(after work: TimeInterval, charging: Bool) -> TimeInterval {
+        min(maxRest, max(minRest, work * (charging ? 1 : 3)))
     }
 
     /// The notebooks to read, in order: the open ones first, in the order
@@ -144,6 +178,9 @@ final class HandwritingQueue {
     @ObservationIgnored private var openByWindow: [String: [String]] = [:]
     @ObservationIgnored private var editors = NSHashTable<NotebookEditorModel>.weakObjects()
     @ObservationIgnored private var lastEdit: Date?
+    @ObservationIgnored private var lastTouch: Date?
+    /// Pages waiting at the last scan, less those read since.
+    @ObservationIgnored private var backlog = 0
     @ObservationIgnored private var edits: [String: Int] = [:]
     /// Unread pictures by item path, and the ones not to read: found on no
     /// page, or not readable.
@@ -227,9 +264,26 @@ final class HandwritingQueue {
             inBackground: UIApplication.shared.applicationState == .background,
             recording: RecordingController.shared.isRecording && !RecordingController.shared.isPaused,
             lastEdit: lastEdit,
+            lastTouch: lastTouch,
+            charging: Self.charging,
+            backlog: backlog,
             lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
             thermal: ProcessInfo.processInfo.thermalState
         )
+    }
+
+    /// Any window saw a touch (TouchWatcher): the queue waits a moment.
+    func touched() {
+        lastTouch = Date()
+    }
+
+    /// On the charger, or full on it. Unknown (the simulator) counts as charging.
+    private static var charging: Bool {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        switch UIDevice.current.batteryState {
+        case .unplugged: return false
+        default: return true
+        }
     }
 
     // MARK: - The loop
@@ -239,7 +293,7 @@ final class HandwritingQueue {
         while !Task.isCancelled, let backend {
             if let reason = HandwritingQueueRules.pause(conditions) {
                 if pause != reason, !queue.isEmpty || reason == .background { pause = reason }
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .seconds(reason == .touching ? 0.5 : 1))
                 continue
             }
             if pause != nil { pause = nil }
@@ -261,7 +315,7 @@ final class HandwritingQueue {
         needsScan = false
         lastScan = Date()
         let box = UncheckedSendable(backend)
-        let found = await Task.detached(priority: .utility) { () -> [QueueNotebook]? in
+        let found = await Task.detached(priority: .utility) { () -> ([QueueNotebook], Int)? in
             let pending = (box.value as? SourceSearchBackend)?.pendingPages() ?? 1
             let info = box.value.encryptionInfo()
             var all = Self.notebooks(in: box.value, encrypted: Set(info.encryptedNotebooks + info.lockedNotebooks))
@@ -273,9 +327,10 @@ final class HandwritingQueue {
             }
             // Nothing waiting: only the locked ones count, for search's note.
             let pictures = all.contains { !$0.isClosed && !$0.unreadPictures.isEmpty }
-            return pending == 0 && !pictures ? all.filter(\.isClosed) : all
+            return (pending == 0 && !pictures ? all.filter(\.isClosed) : all, Int(pending))
         }.value
-        guard let found, self.backend === backend else { return }
+        guard let (found, pending) = found, self.backend === backend else { return }
+        backlog = pending
         let closed = HandwritingQueueRules.closed(found)
         closedPaths = Set(closed.map(\.path))
         if closedNotebooks != closed.count { closedNotebooks = closed.count }
@@ -332,6 +387,7 @@ final class HandwritingQueue {
             let editor = editors.allObjects.first { $0.notebookID == book.notebookID && $0.currentPage?.id == id && $0.page != nil }
             editor?.saveNow()
             let page = UncheckedSendable(editor?.page)
+            let started = Date()
             _ = await Task.detached(priority: .utility) {
                 let open = page.value ?? (try? notebook.value.openPage(id: id))
                 return try? open?.recognizePage()
@@ -340,6 +396,10 @@ final class HandwritingQueue {
                 (box.value as? SourceSearchBackend)?.refreshSearchSources(book.path)
             }.value
             finished += 1
+            backlog = max(0, backlog - 1)
+            // A rest after each page, longer on battery: the reading never takes the device.
+            let rest = HandwritingQueueRules.rest(after: Date().timeIntervalSince(started), charging: Self.charging)
+            try? await Task.sleep(for: .seconds(rest))
         }
         guard await readPictures(of: book, notebook: notebook, in: backend) else { return }
         if (edits[book.notebookID] ?? 0) == editsBefore { drop(book) }

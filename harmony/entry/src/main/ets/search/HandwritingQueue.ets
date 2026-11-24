@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { power, thermal } from '@kit.BasicServicesKit';
+import { batteryInfo, power, thermal } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, InkNotebook, InkPage, LibraryItem, SortOrder } from 'libinkstead_ohos.so';
 import { AppKeys } from '../common/Breakpoints';
@@ -22,7 +22,9 @@ import {
   queuePages,
   queuePause,
   queueRequeue,
+  queueRest,
   queueWaiting,
+  TOUCH_PAUSE_MS,
   WRITING_PAUSE_MS
 } from './HandwritingQueueRules';
 import { notebookToRead, PagePicture, PicturesToRead } from './NotebookPictures';
@@ -45,7 +47,6 @@ const SCAN_INTERVAL_MS = 20000;
 const IDLE_CHECK_MS = 10000;
 const LASTING_PAUSE_POLL_MS = 3000;
 /** Each page is followed by a short rest, so the drawing and the kit never hog the UI thread. */
-const PAGE_REST_MS = 250;
 
 const SORT: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
 
@@ -87,6 +88,8 @@ export class HandwritingQueue {
   private edits: Map<string, number> = new Map();
   private failed: Set<string> = new Set();
   private lastEditMs: number = -1;
+  /** Pages waiting at the last scan, less those read since: a big backlog on battery waits. */
+  private backlog: number = 0;
   private needsScan: boolean = true;
   private lastScanMs: number = -1;
   private libraryVersion: number = -1;
@@ -197,11 +200,24 @@ export class HandwritingQueue {
     }
   }
 
+  /** On the charger, or full on it; unknown counts as charging. */
+  private static charging(): boolean {
+    try {
+      const s = batteryInfo.chargingStatus;
+      return s === batteryInfo.BatteryChargeState.ENABLE || s === batteryInfo.BatteryChargeState.FULL;
+    } catch (e) {
+      return true;
+    }
+  }
+
   private conditions(): QueueConditions {
     const c = queueConditions();
     c.inBackground = this.inBackground;
     c.recording = LiveRecordings.any();
     c.lastEditMs = this.lastEditMs;
+    c.lastTouchMs = HandwritingEdits.lastTouchMs;
+    c.charging = HandwritingQueue.charging();
+    c.backlog = this.backlog;
     try {
       const mode = power.getPowerMode();
       c.powerSave = mode === power.DevicePowerMode.MODE_POWER_SAVE || mode === power.DevicePowerMode.MODE_EXTREME_POWER_SAVE;
@@ -273,6 +289,8 @@ export class HandwritingQueue {
           await this.wait(60 * 60 * 1000);
         } else if (reason === 'writing') {
           await this.wait(Math.max(250, WRITING_PAUSE_MS - (c.nowMs - c.lastEditMs)));
+        } else if (reason === 'touching') {
+          await this.wait(Math.max(250, TOUCH_PAUSE_MS - (c.nowMs - c.lastTouchMs)));
         } else {
           await this.wait(LASTING_PAUSE_POLL_MS);
         }
@@ -301,6 +319,7 @@ export class HandwritingQueue {
     let pending = 1;
     try {
       pending = Number(lib.searchPendingPages());
+      this.backlog = pending;
     } catch (e) {
       pending = 1;
     }
@@ -374,6 +393,7 @@ export class HandwritingQueue {
         continue;
       }
       let done = false;
+      const started = Date.now();
       try {
         // A page open in an editor is read through that editor, with what is on screen.
         const held: QueueEditor | undefined = editors.find((e: QueueEditor) =>
@@ -396,7 +416,9 @@ export class HandwritingQueue {
         // Skipped until its notebook is edited again.
         this.failed.add(key);
       }
-      await this.wait(PAGE_REST_MS);
+      this.backlog = Math.max(0, this.backlog - 1);
+      // A rest after each page, longer on battery: the reading never takes the device.
+      await this.wait(queueRest(Date.now() - started, HandwritingQueue.charging()));
     }
     if (!(await this.readPictures(book, run, lib))) {
       return;
@@ -426,6 +448,7 @@ export class HandwritingQueue {
       if (this.failed.has(key)) {
         continue;
       }
+      const started = Date.now();
       const done = await readNotebookPicture(lib, book.path, picture.src, `${dir}/${picture.src}`);
       if (!this.alive(run, lib)) {
         return false;
@@ -439,7 +462,7 @@ export class HandwritingQueue {
       this.pictures.set(book.path, left);
       this.setPicturePages(this.picturesWaiting());
       this.finished();
-      await this.wait(PAGE_REST_MS);
+      await this.wait(queueRest(Date.now() - started, HandwritingQueue.charging()));
     }
     return true;
   }

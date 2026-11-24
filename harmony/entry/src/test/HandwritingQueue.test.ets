@@ -14,7 +14,13 @@ import {
   queueOrder,
   queuePages,
   queuePause,
-  queueRequeue
+  queueRequeue,
+  queueRest,
+  BIG_BACKLOG,
+  IDLE_MS,
+  MAX_REST_MS,
+  MIN_REST_MS,
+  TOUCH_PAUSE_MS
 } from '../main/ets/search/HandwritingQueueRules';
 import { LiveRecordings } from '../main/ets/common/LiveRecordings';
 
@@ -92,6 +98,44 @@ export default function handwritingQueueTest() {
       expect(openNotebookPaths(['Note.md', 'A.ink', 'B.ink'], 2).join(',')).assertEqual('B.ink,A.ink');
       expect(openNotebookPaths(['A.ink', 'Book.pdf'], 1).join(',')).assertEqual('A.ink');
       expect(openNotebookPaths([], 0).length).assertEqual(0);
+    });
+  });
+
+  // Politeness: the reading never competes with the person, and goes slowly on battery.
+  describe('HandwritingQueuePoliteness', () => {
+    it('waitsWhileTheScreenIsTouched', 0, () => {
+      const c = queueConditions();
+      c.nowMs = 100000;
+      c.lastTouchMs = 99500;
+      expect(queuePause(c)).assertEqual('touching');
+      expect(pauseLasts('touching')).assertFalse();
+      c.lastTouchMs = 100000 - TOUCH_PAUSE_MS;
+      expect(queuePause(c)).assertEqual('');
+    });
+
+    it('waitsWithABigBacklogOnBatteryForTheChargerOrAQuietMoment', 0, () => {
+      const c = queueConditions();
+      c.nowMs = 1000000;
+      c.backlog = BIG_BACKLOG + 1;
+      c.charging = false;
+      c.lastTouchMs = 990000;
+      expect(queuePause(c)).assertEqual('waitsForCharger');
+      expect(pauseLasts('waitsForCharger')).assertTrue();
+      c.charging = true;
+      expect(queuePause(c)).assertEqual('');
+      c.charging = false;
+      c.lastTouchMs = 1000000 - IDLE_MS;
+      expect(queuePause(c)).assertEqual('');
+      c.lastTouchMs = 990000;
+      c.backlog = BIG_BACKLOG;
+      expect(queuePause(c)).assertEqual('');
+    });
+
+    it('restsAfterEachPageLongerOnBattery', 0, () => {
+      expect(queueRest(800, true)).assertEqual(800);
+      expect(queueRest(800, false)).assertEqual(2400);
+      expect(queueRest(5, true)).assertEqual(MIN_REST_MS);
+      expect(queueRest(60000, false)).assertEqual(MAX_REST_MS);
     });
   });
 

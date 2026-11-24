@@ -6,4 +6,5 @@
     <string name="search_queue_paused_hot">Gepauzeerd tot het apparaat is afgekoeld.</string>
     <string name="search_queue_paused_metered">Gepauzeerd tot er wifi is: het handschriftmodel moet nog worden gedownload.</string>
     <string name="search_queue_locked_note">Handschrift in vergrendelde schriften is niet te vinden zolang ze vergrendeld zijn.</string>
+    <string name="search_queue_paused_waits_for_charger">Wacht op de lader, of tot het apparaat even niet gebruikt wordt.</string>
 </resources>

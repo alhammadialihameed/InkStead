@@ -485,6 +485,9 @@ export struct SearchView {
     if (this.handwritingPause === 'hot') {
       return $r('app.string.search_queue_paused_hot');
     }
+    if (this.handwritingPause === 'waitsForCharger') {
+      return $r('app.string.search_queue_paused_waits_for_charger');
+    }
     return undefined;
   }
 
