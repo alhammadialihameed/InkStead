@@ -100,7 +100,7 @@ final class FrameClock: NSObject {
                 self.passStart = now
             } else if self.passStart > 0 {
                 let ms = (now - self.passStart) * 1000
-                if ms > 16 { Perf.log.notice("main thread busy \(Int(ms.rounded()), privacy: .public) ms") }
+                if ms > 16, !Perf.quiet { Perf.log.notice("main thread busy \(Int(ms.rounded()), privacy: .public) ms") }
             }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
@@ -149,8 +149,9 @@ final class FrameClock: NSObject {
             // left the previous one on screen: a hitch.
             if expected > 0, interval > expected * 1.5 {
                 hitches += 1
-                // Each one with its time, to line up with the work logged around it.
-                Perf.log.notice("late frame \(Int((interval * 1000).rounded()), privacy: .public) ms")
+                // Each one with its time, to line up with the work logged around it (not in UI
+                // tests: the two-second summary counts them).
+                if !Perf.quiet { Perf.log.notice("late frame \(Int((interval * 1000).rounded()), privacy: .public) ms") }
             }
         } else {
             windowStart = link.timestamp
