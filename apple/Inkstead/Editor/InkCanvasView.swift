@@ -1712,6 +1712,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var rulerShown = false
     /// The ruler's element for VoiceOver, made once.
     private var rulerAXElement: RulerElement?
+    /// Each live math answer's element by line, and each tape strip's by stroke, kept between reads for
+    /// the same reason as the ruler's: VoiceOver reads them after the page hands them over, and one made
+    /// anew each time and kept by nothing reads as empty.
+    private var answerAXElements: [Int: TapeElement] = [:]
+    private var tapeAXElements: [String: TapeElement] = [:]
     private var rulerSettle: DispatchWorkItem?
 
     /// Tells VoiceOver the page's layout changed. Tests count the calls.
@@ -1763,8 +1768,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func tapeElements() -> [Any] {
         let tapes = strokes.values.filter { $0.style.tool == .tape && !hiddenIDs.contains($0.id) }
             .sorted { ($0.bbox.minY, $0.bbox.minX) < ($1.bbox.minY, $1.bbox.minX) }
+        let kept = tapeAXElements
+        tapeAXElements = [:]
         return tapes.map { stroke in
-            let element = TapeElement(accessibilityContainer: self)
+            let element = kept[stroke.id] ?? TapeElement(accessibilityContainer: self)
+            tapeAXElements[stroke.id] = element
             element.accessibilityIdentifier = "page.tape"
             element.accessibilityLabel = CanvasL10n.tr("Tape")
             element.accessibilityValue = TapeStrip.state(open: renderContext.openTape.contains(stroke.id))
@@ -1772,9 +1780,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             // At least 44 pt tall, even for a thin strip.
             let box = stroke.bbox.offsetBy(dx: -origin.x, dy: -origin.y)
             element.accessibilityFrameInContainerSpace = box.insetBy(dx: 0, dy: min(0, (box.height - 44) / 2))
-            element.onActivate = { [weak self] in
+            element.onActivate = { [weak self, weak element] in
                 self?.toggleTape(stroke.id)
-                element.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
+                element?.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
             }
             return element
         }
@@ -1783,8 +1791,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Each live math answer, "?" or "Loop" as a button: VoiceOver reads it,
     /// and activating it opens its card, as a tap does (AUD-21, HIG Accessibility).
     func liveMathElements() -> [Any] {
-        liveMathLayer.answerRects.map { answer in
-            let element = TapeElement(accessibilityContainer: self)
+        let kept = answerAXElements
+        answerAXElements = [:]
+        return liveMathLayer.answerRects.map { answer in
+            let element = kept[answer.line.line] ?? TapeElement(accessibilityContainer: self)
+            answerAXElements[answer.line.line] = element
             element.accessibilityIdentifier = "livemath.answer"
             element.accessibilityLabel = MathL10n.format("Answer %@", answer.line.shown)
             element.accessibilityTraits = .button

@@ -446,6 +446,40 @@ final class InkToolsTests: XCTestCase {
         XCTAssertTrue(LiveMathNotice.newAnswers(in: reading, hidden: [3])[1].hasSuffix("?"))
     }
 
+    /// VoiceOver (and a UI test) reads an answer's element after the page handed it over, so the
+    /// page keeps each one. Made anew on every read and kept by nothing, all but the last read as
+    /// empty: the first iPad and iPhone gate runs found "Answer 10" and not the 11 drawn above it.
+    @MainActor
+    func testThePageKeepsEachAnswersElement() throws {
+        let view = InkPageView(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
+        func line(_ n: Int, _ answer: String, y: CGFloat) -> LiveMathLine {
+            LiveMathLine(line: n, text: "", bbox: CGRect(x: 72, y: y, width: 220, height: 40), name: nil, nameSpan: nil,
+                         showsAnswer: true, status: "ok", answer: answer, answerAt: CGPoint(x: 300, y: y + 20),
+                         missing: [], loopLines: [], duplicates: [], active: true, uses: [], latex: "", filled: "")
+        }
+        view.liveMathLayer.show(LiveMathReading(on: true, lines: [line(1, "11", y: 180), line(2, "10", y: 260)]),
+                                hidden: [], flash: false)
+        weak var first: UIAccessibilityElement?
+        weak var second: UIAccessibilityElement?
+        autoreleasepool {
+            let elements = view.liveMathElements().compactMap { $0 as? UIAccessibilityElement }
+            XCTAssertEqual(elements.count, 2)
+            first = elements.first
+            second = elements.last
+        }
+        XCTAssertNotNil(first, "nothing keeps the first answer's element")
+        XCTAssertNotNil(second, "nothing keeps the second answer's element")
+        XCTAssertTrue(view.liveMathElements().first as AnyObject === first, "a new element on each read")
+        XCTAssertEqual(first?.accessibilityLabel, MathL10n.format("Answer %@", "11"))
+        XCTAssertEqual(second?.accessibilityLabel, MathL10n.format("Answer %@", "10"))
+        // A new reading updates the kept element; a line with no answer any more has none.
+        view.liveMathLayer.show(LiveMathReading(on: true, lines: [line(1, "15", y: 180)]), hidden: [], flash: false)
+        let now = view.liveMathElements()
+        XCTAssertEqual(now.count, 1)
+        XCTAssertTrue(now.first as AnyObject === first)
+        XCTAssertEqual(first?.accessibilityLabel, MathL10n.format("Answer %@", "15"))
+    }
+
     func testTheLiveMathSwitchHasThreePositions() throws {
         let (_, notebook, page, pageID) = try coreNotebook()
         let tools = try XCTUnwrap(notebook as? InkToolsNotebookBackend)
