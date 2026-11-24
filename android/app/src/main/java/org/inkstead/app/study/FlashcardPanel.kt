@@ -75,6 +75,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * The panel, the editor and the menu items save in the editor's [CoroutineScope]: they close when
@@ -234,14 +235,13 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                     Text(stringResource(R.string.study_quick_mode), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     Text(stringResource(R.string.study_quick_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
-                Switch(
+                InkSwitch(
                     checked = draft.quick,
                     onCheckedChange = { on ->
                         update {
                             if (on) it.copy(quick = true, answerMode = CardDraft.AnswerMode.Select, waitingForAnswer = it.answer == null) else it.copy(quick = false)
                         }
                     },
-                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent),
                     modifier = Modifier.testTag("cardQuick"),
                 )
             }

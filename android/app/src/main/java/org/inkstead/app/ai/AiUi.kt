@@ -78,6 +78,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.inkdesign.InkCheckbox
 
 // The AI panel, the consent sheet and the answer (AUD-16, AUD-17, AUD-20), built from the design
 // system's Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button with the tokens.
@@ -412,7 +413,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                                 }
                                 .padding(Spacing.s3),
                         ) {
-                            Checkbox(checked = on, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = ink.accent, uncheckedColor = ink.outlineStrong))
+                            InkCheckbox(checked = on, onCheckedChange = null)
                             Column(Modifier.weight(1f)) {
                                 Text(passageLabel(context, p), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(p.text, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)

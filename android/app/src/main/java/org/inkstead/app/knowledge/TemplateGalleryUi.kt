@@ -74,6 +74,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.inkdesign.InkSwitch
 
 /** A template in the gallery; [item] is null for Blank. */
 class GalleryTemplate(val item: LibraryItem?, val source: String, val category: String?)
@@ -205,10 +206,9 @@ fun NewNoteGallery(
                                     .heightIn(min = 44.dp)
                                     .testTag("galleryDefault"),
                             ) {
-                                Switch(
+                                InkSwitch(
                                     checked = makeDefault,
                                     onCheckedChange = null,
-                                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
                                 )
                                 Text(stringResource(R.string.f3_gallery_default), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                             }

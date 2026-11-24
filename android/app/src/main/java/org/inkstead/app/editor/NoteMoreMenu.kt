@@ -38,6 +38,7 @@ import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkSwitch
 
 /** A group of the note's More: its rows, each a composable that emits zero or more rows. */
 typealias MoreGroup = List<@Composable () -> Unit>
@@ -64,7 +65,7 @@ fun MoreItem(
         text = { Text(label, color = if (danger) ink.danger else ink.onSurface) },
         leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = if (danger) ink.danger else ink.onSurfaceMuted, modifier = Modifier.size(22.dp)) },
         trailingIcon = when {
-            switch != null -> ({ Switch(checked = switch, onCheckedChange = null) })
+            switch != null -> ({ InkSwitch(checked = switch, onCheckedChange = null) })
             shortcut != null -> ({ Text(shortcut, style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted) })
             else -> null
         },

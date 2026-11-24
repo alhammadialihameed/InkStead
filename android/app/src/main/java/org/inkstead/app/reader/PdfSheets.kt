@@ -67,6 +67,7 @@ import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import java.io.File
+import org.inkstead.inkdesign.InkCheckbox
 
 /** Export types (DOC-06). */
 enum class ExportType { Flattened, Layers, Original }
@@ -114,7 +115,7 @@ internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit
 @Composable
 private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }) {
-        Checkbox(checked = checked, onCheckedChange = null)
+        InkCheckbox(checked = checked, onCheckedChange = null)
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = Spacing.s2))
     }
 }
