@@ -23,7 +23,8 @@ export interface QueueNotebook {
 }
 
 /** Why the queue waits; '' when it goes on. */
-export type QueuePause = '' | 'background' | 'recording' | 'writing' | 'powerSave' | 'hot';
+export type QueuePause = '' | 'background' | 'recording' | 'writing' | 'touching' | 'powerSave' | 'hot' |
+  'waitsForCharger';
 
 /** What the queue looks at before each page. */
 export interface QueueConditions {
@@ -31,6 +32,12 @@ export interface QueueConditions {
   recording: boolean;
   /** When the person last changed a page, in ms; -1 for never. */
   lastEditMs: number;
+  /** When the screen was last touched, in ms; -1 for never. */
+  lastTouchMs: number;
+  /** On the charger (or full on it). */
+  charging: boolean;
+  /** Pages waiting to be read. */
+  backlog: number;
   powerSave: boolean;
   /** thermal.ThermalLevel: COOL 0, NORMAL 1, WARM 2, HOT 3 … ESCAPE 7. */
   thermalLevel: number;
@@ -43,11 +50,32 @@ export const WRITING_PAUSE_MS = 5000;
 /** thermal.ThermalLevel.HOT: the level at which the transcription queue waits too. */
 export const THERMAL_HOT = 3;
 
+/** After a touch the queue waits this long: a scroll comes in many touches. */
+export const TOUCH_PAUSE_MS = 1500;
+/** More pages than this is a big backlog: on battery it waits for the charger or a quiet while. */
+export const BIG_BACKLOG = 20;
+/** No edit or touch for this long is a quiet while. */
+export const IDLE_MS = 30000;
+/** The shortest and longest rest after a page. */
+export const MIN_REST_MS = 200;
+export const MAX_REST_MS = 10000;
+
+/**
+ * How long to rest after a page that took `workMs`: as long again on the charger (half of one core at
+ * most), three times as long on battery (a quarter).
+ */
+export function queueRest(workMs: number, charging: boolean): number {
+  return Math.min(MAX_REST_MS, Math.max(MIN_REST_MS, workMs * (charging ? 1 : 3)));
+}
+
 export function queueConditions(): QueueConditions {
   const c: QueueConditions = {
     inBackground: false,
     recording: false,
     lastEditMs: -1,
+    lastTouchMs: -1,
+    charging: true,
+    backlog: 0,
     powerSave: false,
     thermalLevel: 0,
     nowMs: 0
@@ -71,18 +99,27 @@ export function queuePause(c: QueueConditions): QueuePause {
   if (c.lastEditMs >= 0 && c.nowMs - c.lastEditMs < WRITING_PAUSE_MS) {
     return 'writing';
   }
+  if (c.lastTouchMs >= 0 && c.nowMs - c.lastTouchMs < TOUCH_PAUSE_MS) {
+    return 'touching';
+  }
   if (c.powerSave) {
     return 'powerSave';
   }
   if (c.thermalLevel >= THERMAL_HOT) {
     return 'hot';
   }
+  // A big backlog on battery, with someone using the device: fifty pages cost real battery and warmth.
+  const active = (c.lastEditMs >= 0 && c.nowMs - c.lastEditMs < IDLE_MS) ||
+    (c.lastTouchMs >= 0 && c.nowMs - c.lastTouchMs < IDLE_MS);
+  if (c.backlog > BIG_BACKLOG && !c.charging && active) {
+    return 'waitsForCharger';
+  }
   return '';
 }
 
 /** True for the pauses search mentions: they last, so the count stands still for a while. */
 export function pauseLasts(p: QueuePause): boolean {
-  return p === 'recording' || p === 'powerSave' || p === 'hot';
+  return p === 'recording' || p === 'powerSave' || p === 'hot' || p === 'waitsForCharger';
 }
 
 /**

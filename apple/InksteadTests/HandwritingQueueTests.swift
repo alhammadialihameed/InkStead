@@ -13,6 +13,35 @@ final class HandwritingQueueTests: XCTestCase {
 
     // MARK: Order
 
+    // Politeness: the reading never competes with the person, and goes slowly on battery.
+
+    func testTheQueueWaitsWhileTheScreenIsTouched() {
+        let now = Date()
+        XCTAssertEqual(HandwritingQueueRules.pause(QueueConditions(lastTouch: now.addingTimeInterval(-0.5), now: now)), .touching)
+        XCTAssertNil(HandwritingQueueRules.pause(QueueConditions(lastTouch: now.addingTimeInterval(-HandwritingQueueRules.touchPause), now: now)))
+    }
+
+    func testABigBacklogOnBatteryWaitsForTheChargerOrAQuietMoment() {
+        let now = Date()
+        let big = HandwritingQueueRules.bigBacklog + 1
+        let active = now.addingTimeInterval(-10)
+        XCTAssertEqual(
+            HandwritingQueueRules.pause(QueueConditions(lastTouch: active, charging: false, backlog: big, now: now)),
+            .waitsForCharger)
+        XCTAssertNil(HandwritingQueueRules.pause(QueueConditions(lastTouch: active, charging: true, backlog: big, now: now)))
+        XCTAssertNil(HandwritingQueueRules.pause(QueueConditions(
+            lastTouch: now.addingTimeInterval(-HandwritingQueueRules.idle), charging: false, backlog: big, now: now)))
+        XCTAssertNil(HandwritingQueueRules.pause(QueueConditions(
+            lastTouch: active, charging: false, backlog: HandwritingQueueRules.bigBacklog, now: now)))
+    }
+
+    func testAfterEachPageTheQueueRestsLongerOnBattery() {
+        XCTAssertEqual(HandwritingQueueRules.rest(after: 0.8, charging: true), 0.8, accuracy: 1e-9)
+        XCTAssertEqual(HandwritingQueueRules.rest(after: 0.8, charging: false), 2.4, accuracy: 1e-9)
+        XCTAssertEqual(HandwritingQueueRules.rest(after: 0.005, charging: true), HandwritingQueueRules.minRest)
+        XCTAssertEqual(HandwritingQueueRules.rest(after: 60, charging: false), HandwritingQueueRules.maxRest)
+    }
+
     func testOpenNotebooksComeFirstThenTheMostRecentlyEdited() {
         let all = [book("Old.ink", 10), book("New.ink", 30), book("Open.ink", 5), book("Middle.ink", 20)]
         XCTAssertEqual(HandwritingQueueRules.order(all, open: ["Open.ink"]).map(\.path),

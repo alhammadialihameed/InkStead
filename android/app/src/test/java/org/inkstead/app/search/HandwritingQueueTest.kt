@@ -26,6 +26,52 @@ class HandwritingQueueTest {
         HandwritingQueueEdits.listener = null
     }
 
+    // Politeness: the reading never competes with the person, and goes slowly on battery.
+
+    @Test
+    fun theQueueWaitsWhileTheScreenIsTouched() {
+        val now = 100_000L
+        // Scrolling, zooming or tapping just now: it waits; a moment later it goes on.
+        assertEquals(QueuePause.Touching, HandwritingQueueRules.pause(QueueConditions(lastTouchMs = now - 500, nowMs = now)))
+        assertNull(HandwritingQueueRules.pause(QueueConditions(lastTouchMs = now - HandwritingQueueRules.TOUCH_PAUSE_MS, nowMs = now)))
+        assertFalse(HandwritingQueueRules.lasts(QueuePause.Touching))
+    }
+
+    @Test
+    fun aBigBacklogOnBatteryWaitsForTheChargerOrAQuietMoment() {
+        val now = 1_000_000L
+        val big = HandwritingQueueRules.BIG_BACKLOG + 1
+        val active = now - 10_000
+        // Many pages, on battery, someone using the app: it waits.
+        assertEquals(
+            QueuePause.WaitsForCharger,
+            HandwritingQueueRules.pause(QueueConditions(backlog = big, charging = false, lastTouchMs = active, nowMs = now)),
+        )
+        assertTrue(HandwritingQueueRules.lasts(QueuePause.WaitsForCharger))
+        // On the charger, after a quiet while, or with only a few pages: it reads.
+        assertNull(HandwritingQueueRules.pause(QueueConditions(backlog = big, charging = true, lastTouchMs = active, nowMs = now)))
+        assertNull(
+            HandwritingQueueRules.pause(
+                QueueConditions(backlog = big, charging = false, lastTouchMs = now - HandwritingQueueRules.IDLE_MS, nowMs = now),
+            ),
+        )
+        assertNull(
+            HandwritingQueueRules.pause(
+                QueueConditions(backlog = HandwritingQueueRules.BIG_BACKLOG, charging = false, lastTouchMs = active, nowMs = now),
+            ),
+        )
+    }
+
+    @Test
+    fun afterEachPageTheQueueRestsLongerOnBattery() {
+        // At most half of one core on the charger, a quarter on battery.
+        assertEquals(800L, HandwritingQueueRules.rest(workMs = 800, charging = true))
+        assertEquals(2_400L, HandwritingQueueRules.rest(workMs = 800, charging = false))
+        // A quick page still leaves a breath; a slow one never stops the queue for long.
+        assertEquals(HandwritingQueueRules.MIN_REST_MS, HandwritingQueueRules.rest(workMs = 5, charging = true))
+        assertEquals(HandwritingQueueRules.MAX_REST_MS, HandwritingQueueRules.rest(workMs = 60_000, charging = false))
+    }
+
     // Order
 
     @Test

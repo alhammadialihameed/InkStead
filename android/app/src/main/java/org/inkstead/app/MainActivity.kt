@@ -127,6 +127,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Touches that start while an editor closes wait for the library (see [TouchGate]). */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // The handwriting queue waits while the screen is touched (scrolling, zooming).
+        org.inkstead.app.search.HandwritingQueueEdits.touched()
         if (TouchGate.offer(ev)) return true
         return super.dispatchTouchEvent(ev)
     }

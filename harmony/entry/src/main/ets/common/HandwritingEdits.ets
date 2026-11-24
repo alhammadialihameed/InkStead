@@ -21,4 +21,12 @@ export class HandwritingEdits {
   static edited(notebookId: string): void {
     HandwritingEdits.onEdit(notebookId);
   }
+
+  /** When the screen was last touched, in ms; -1 for never. */
+  static lastTouchMs: number = -1;
+
+  /** The app's root saw a touch: the queue waits a moment. */
+  static touched(): void {
+    HandwritingEdits.lastTouchMs = Date.now();
+  }
 }

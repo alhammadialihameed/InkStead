@@ -312,7 +312,8 @@ struct SearchScreen: View {
         case .recording: SearchL10n.tr("Paused while you record.")
         case .lowPower: SearchL10n.tr("Paused while Low Power Mode is on.")
         case .hot: SearchL10n.tr("Paused while the iPad cools down.")
-        case .writing, .background, nil: nil
+        case .waitsForCharger: SearchL10n.tr("Waits for the charger, or until the iPad is left alone for a while.")
+        case .writing, .touching, .background, nil: nil
         }
     }
 
