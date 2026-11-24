@@ -74,7 +74,7 @@ in the page's `.inkj`, with the base fields every object has (`objects::sticky`)
 
 | Behaviour | Core | Apple | Android | HarmonyOS |
 |---|---|---|---|---|
-| T1 insert, defaults | `objects::sticky` `a_new_note_is_a_yellow_60_mm_square`; `edit::objects` `a_sticky_note_is_added_with_its_defaults` | `StickyNoteTests.testInsertPutsAYellowNoteWhereTapped` | `StickyNoteTest.insertPutsAYellowNoteWhereTapped` | `StickyNote.test` `insertPutsAYellowNote` |
+| T1 insert, defaults | `objects::sticky` `a_new_note_is_a_yellow_60_mm_square`; `edit::objects` `a_sticky_note_is_added_with_its_defaults` | `StickyNoteTests.testInsertPutsAYellowNoteWhereTapped`, `PhoneToolsUITests.testMoreToolsInsertsAStickyNoteAndOpensTheVideoPickerOnAPhone` (iPhone) | `StickyNoteTest.insertPutsAYellowNoteWhereTapped` | `StickyNote.test` `insertPutsAYellowNote` |
 | T2 text grows, scrolls | `objects::sticky` `long_text_grows_the_note_to_three_times_then_scrolls`; `edit::objects` `typing_in_a_note_edits_its_text` | `StickyNoteTests.testTypingGoesIntoTheNote` | `StickyNoteTest.typingGoesIntoTheNote` | `StickyNote.test` `typingGrowsTheNote` |
 | T2 pen ink joins the note | `edit::objects` `ink_written_on_an_open_note_belongs_to_it` | (core) | (core) | (core) |
 | T3 one piece | `edit::objects` `the_notes_ink_moves_scales_and_turns_with_it` | (core) | (core) | (core) |
