@@ -269,3 +269,79 @@ final class InkTabsStepperTextFieldTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkSearchAndChipTests: XCTestCase {
+    func testEveryChipStateDrawsItsTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            for (selected, enabled) in [(false, true), (true, true), (false, false), (true, false)] {
+                let look = InkChipLook.of(selected: selected, enabled: enabled, theme.colors)
+                let image = try Pixels(InkChipBody(label: Text(verbatim: "homework"), selected: selected, enabledOverride: enabled, focusedOverride: false), theme: theme)
+                let state = "\(theme.rawValue), \(selected ? "selected" : "rest")\(enabled ? "" : ", disabled")"
+                // The chip is drawn 32 pt high in the middle of its 44 pt target.
+                let top = (image.height - InkChipMetrics.height) / 2
+                try image.assert(x: image.width / 2, y: top + 0.5, is: look.edge, "edge, \(state)")
+                try image.assert(x: 7, y: image.height / 2, is: look.fill, "fill, \(state)")
+                try image.assertClear(x: image.width / 2, y: 1, "outside the chip, \(state)")
+            }
+            XCTAssertEqual(InkChipLook.of(selected: true, enabled: true, theme.colors).edgeWidth, 1.5)
+            XCTAssertEqual(InkChipLook.of(selected: true, enabled: true, theme.colors).check, TagChipTokens.check(theme.colors))
+        }
+    }
+
+    func testTheSearchBoxIsSunkenWithItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            for enabled in [true, false] {
+                let look = InkSearchLook.of(enabled: enabled, theme.colors)
+                let image = try Pixels(InkSearchBox(look: look) { Text(verbatim: "") }.frame(width: 240), theme: theme)
+                try image.assert(x: 120, y: 0.5, is: look.edge, "edge, \(theme.rawValue), enabled \(enabled)")
+                try image.assert(x: 120, y: image.height / 2, is: SearchFieldTokens.fill(theme.colors), "fill, \(theme.rawValue)")
+            }
+            XCTAssertEqual(InkSearchLook.of(enabled: true, theme.colors).placeholder, SearchFieldTokens.placeholder(theme.colors))
+            XCTAssertEqual(InkSearchLook.of(enabled: false, theme.colors).edge, SearchFieldTokens.disabled(theme.colors))
+        }
+    }
+}
+
+@MainActor
+final class InkFilterAndChoiceTests: XCTestCase {
+    func testTheFilterChipShowsTheSetStateWithItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            for set in [false, true] {
+                let look = InkFilterChipLook.of(set: set, enabled: true, c)
+                let label = InkFilterChipLabel(name: Text(verbatim: "Folder"), value: set ? Text(verbatim: "Biology") : nil, look: look)
+                    .background(Capsule().fill(look.fill))
+                    .overlay(Capsule().strokeBorder(look.edge, lineWidth: look.edgeWidth))
+                let image = try Pixels(label, theme: theme)
+                try image.assert(x: image.width / 2, y: 0.5, is: look.edge, "edge, \(theme.rawValue), set \(set)")
+                try image.assert(x: 6, y: image.height / 2, is: look.fill, "fill, \(theme.rawValue), set \(set)")
+            }
+            XCTAssertEqual(InkFilterChipLook.of(set: true, enabled: true, c).edgeWidth, 1.5)
+            XCTAssertEqual(InkFilterChipLook.of(set: false, enabled: true, c).chevron, FilterMenuChipTokens.chevron(c))
+        }
+    }
+
+    func testTheChosenCardHasTwoMarks() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            for chosen in [false, true] {
+                let look = InkChoiceLook.of(chosen: chosen, enabled: true, c)
+                let card = InkChoiceCardBody(choice: InkChoice(0, Text(verbatim: "Left hand")), chosen: chosen).frame(width: 220)
+                let image = try Pixels(card, theme: theme)
+                try image.assert(x: 110, y: 0.75, is: look.edge, "edge, \(theme.rawValue), chosen \(chosen)")
+                try image.assert(x: 8, y: image.height / 2, is: look.fill, "fill, \(theme.rawValue), chosen \(chosen)")
+                // The mark's middle: the filled circle, or the empty circle's inside (the card fill).
+                let markX = 220 - Tokens.Spacing.s4 - InkChoiceMetrics.mark / 2
+                let markY = image.height / 2
+                if chosen {
+                    try image.assert(x: markX - 6, y: markY - 6, is: ChoiceCardTokens.selectedMark(c), "mark, \(theme.rawValue)")
+                } else {
+                    try image.assert(x: markX, y: markY, is: look.fill, "empty mark, \(theme.rawValue)")
+                }
+            }
+            XCTAssertEqual(InkChoiceLook.of(chosen: true, enabled: true, c).edgeWidth, 2)
+            XCTAssertEqual(InkChoiceLook.of(chosen: false, enabled: false, c).title, ChoiceCardTokens.disabled(c))
+        }
+    }
+}
