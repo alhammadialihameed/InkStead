@@ -50,3 +50,5 @@ Designs: `f12-lasso`, `f12-recognize*`, `f12-formula-object`, `f12-graph*`, `md-
 | T5 unreadable | `errors_are_named`, `division_by_zero_is_undefined` | `MathTests.testFailureMessages` | `MathReadingTest.noReadingOrAFailingRecognizerAsksToTypeIt`, `withoutARecognizerTheFormulaIsTyped` | |
 | T6 back to ink | `edit::objects` `a_formula_keeps_the_strokes_it_was_read_from` | `FormulaToolTests.testAFormulaGoesBackToItsHandwriting`, `testATypedFormulaHasNoHandwritingToGoBackTo`, `FormulaUITests.testAFormulaGoesBackToItsHandwriting` | `CanvasControllerTest.aFormulaGoesBackToItsHandwriting`, `aFormulaWithoutItsStrokesHasNothingToGoBackTo`, `FormulaToolTest.lassoThenMathShowsTheHandwritingAndTheFormulaGoesBackToIt` | |
 | T7 Arabic | `eastern_arabic_digits_and_separators`, `settings_change_angles_and_separators` | | | |
+
+HarmonyOS (local ArkTS tests; HarmonyOS is not part of the Phase 2 gate): T3 `SearchMath.test` `thePreviewKeepsTheHandwritingsProportions`, `thePreviewDrawsInTheThemesInk`. On HarmonyOS reading and the formula object go through the native core and the editor screen, so T1, T2 and T4 to T6 are the core's tests and a device check; T7 is the core's.

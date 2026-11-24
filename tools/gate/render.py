@@ -27,6 +27,9 @@ def keep(tool, beh, col, cell):
         return cell
     was = old[COLS.index(col)]
     if was.startswith('✅') and not cell.startswith('✅'):
+        # Already carried over in the previous file: it keeps its one mark.
+        if '†' in was:
+            return was
         return was.replace(' · ', '† · ', 1) if ' · ' in was else was + '†'
     return cell
 

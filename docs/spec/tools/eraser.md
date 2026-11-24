@@ -58,4 +58,5 @@ the most-used tools.
 | T9 eraser end, button | | `PenToolTests.testDoubleTapFollowsTheSystemPreference` (a fake preference) | `PenToolTest.theEraserEndErases`, `theSideButtonHeldErases`, `EraserToolTest.theSideButtonErasesOnlyWhileHeld` (synthetic stylus events) | a real Apple Pencil double tap and an Android pen's eraser end and side button, on a device |
 | T10 big page | `whole_stroke_erasing_on_10000_strokes_fits_in_a_frame` (release: `cargo test --release -p inkstead-core -- --ignored whole_stroke_erasing`) | | | |
 
-HarmonyOS: nothing for the eraser in Phase 2; the eraser end works where the pen reports it, which needs a device.
+HarmonyOS (local ArkTS tests; HarmonyOS is not part of the Phase 2 gate): T1 `InkEditor.test` `splitsStrokesWithThePreciseEraser`; T3 `InkEditor.test` `erasesWholeStrokes`; T4 `CanvasInput.test` `theEraserRemovesTape`, `Canvas.test` `erasesOnlyHighlightsWithTheFilter`; T6 `CanvasInput.test` `eraserFilterSkipsHighlights`, `Canvas.test` `marksAnActiveEraserFilter`; T7 `CanvasInput.test` `clearingThePageTakesEveryStrokeInOneUndo`; T8 `CanvasInput.test` `scribbleErases`. The mode switch in the tray (T2), the size on screen (T5) and the pen's eraser end and button (T9) need a device; T10 is the core's.
+

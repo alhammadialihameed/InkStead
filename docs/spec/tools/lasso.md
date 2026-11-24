@@ -90,9 +90,7 @@ No lasso item in the owner's feedback. The lasso's Math action is part of the fo
 | T14 nothing to undo | (nothing is committed) | `CircleToLassoTests.testUndoAfterACircleToLassoPutsNothingBack` | `CircleToLassoTest.aHeldLoopAroundAShapeSelectsItAndDrawsNothing` | |
 | T15 tip and setting | | `CircleToLassoTests.testTheTipShowsThreeTimesAndTheSettingTurnsItOff`, `testCircleToSelectIsOnByDefaultAndBelongsToTheDevice` | `CircleToLassoTest.theTipShowsThreeTimes` | the tip's look and the Settings switch wait for the design system approval (#308–#341) |
 
-HarmonyOS: circle to lasso has local tests in `harmony/entry/src/test/CircleLasso.test.ets` (only real loops, a held loop
-selects and leaves no ink, an empty loop goes on to hold to shape, the setting, moving what was circled); the screens
-need a device.
+HarmonyOS (local ArkTS tests; HarmonyOS is not part of the Phase 2 gate): T1 `CanvasInput.test` `lassoSelectsAndMoves`, `InkEditor.test` `selectsMovesAndDeletesWithTheLasso`; T2 and T9 `CanvasInput.test` `rectLassoAndTapSelect`; T3 `Canvas.test` `snapsRotationEvery15Degrees`, `rotatesAboutTheCenter`, `keepsProportionsOnCornerHandles`, `hitsHandlesBeforeTheBox`, `selectsRotatesAndUndoesInOneStep`; T4 `CanvasInput.test` `aSelectionDraggedPastThePageEdgeGoesToTheNextPage`; T5 `CanvasInput.test` `lassoBarCommands`; T6 `Canvas.test` `copiesAndPastesAFragment`; T8 `Canvas.test` `skipsLockedObjects`; T10 `InkTools.test` `theLassoAddsToTheSelection`; T11 to T15 `CircleLasso.test` `onlyAClosedLoopThatTurnsRoundIsALoop`, `aHeldLoopAroundInkSelectsItAndLeavesNoInk`, `aLoopAroundNothingGoesOnToHoldToShape`, `withTheSettingOffAHeldLoopIsAShape`, `thePenMovesWhatItCircledAndWritesElsewhere`. A smooth move (T7) needs a device.
 
 ## Questions for the owner
 
