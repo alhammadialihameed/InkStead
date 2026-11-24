@@ -607,29 +607,12 @@ private fun SelectionFooter(passages: Int, onInsert: (() -> Unit)?, onCopy: (() 
         )
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (onInsert != null) {
-                Button(
-                    onClick = onInsert,
-                    shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.heightIn(min = 38.dp).testTag("transcriptInsert"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_text), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.transcript_insert))
-                }
+                InkButton(stringResource(R.string.transcript_insert), onInsert, icon = painterResource(R.drawable.ic_text), modifier = Modifier.heightIn(min = 38.dp).testTag("transcriptInsert"))
             }
             if (onCopy != null) {
-                OutlinedButton(onClick = onCopy, shape = RoundedCornerShape(11.dp), modifier = Modifier.heightIn(min = 38.dp)) {
-                    Icon(painterResource(R.drawable.ic_copy), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.transcript_copy), color = ink.onSurface)
-                }
+                InkButton(stringResource(R.string.transcript_copy), onCopy, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_copy), modifier = Modifier.heightIn(min = 38.dp))
             }
-            OutlinedButton(onClick = onPlay, shape = RoundedCornerShape(11.dp), modifier = Modifier.heightIn(min = 38.dp)) {
-                Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.transcript_play), color = ink.onSurface)
-            }
+            InkButton(stringResource(R.string.transcript_play), onPlay, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_play), modifier = Modifier.heightIn(min = 38.dp))
         }
     }
 }

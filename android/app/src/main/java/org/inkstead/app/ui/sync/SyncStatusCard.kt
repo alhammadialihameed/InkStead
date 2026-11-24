@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
@@ -246,14 +248,8 @@ private fun SyncStatusDialog(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
-                    OutlinedButton(onClick = onAddDevice, modifier = Modifier.weight(1f).testTag("syncAddDevice")) {
-                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.sync_add_device_short), modifier = Modifier.padding(start = Spacing.s1), maxLines = 1)
-                    }
-                    OutlinedButton(onClick = onOpenSyncSettings, modifier = Modifier.weight(1f).testTag("syncOpenSettings")) {
-                        Icon(painterResource(R.drawable.ic_settings), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.sync_settings_button), modifier = Modifier.padding(start = Spacing.s1), maxLines = 1)
-                    }
+                    InkButton(stringResource(R.string.sync_add_device_short), onAddDevice, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).testTag("syncAddDevice"))
+                    InkButton(stringResource(R.string.sync_settings_button), onOpenSyncSettings, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_settings), modifier = Modifier.weight(1f).testTag("syncOpenSettings"))
                 }
             }
         }

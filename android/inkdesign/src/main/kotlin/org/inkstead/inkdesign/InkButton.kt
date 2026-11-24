@@ -57,13 +57,21 @@ fun InkButton(
     modifier: Modifier = Modifier,
     style: InkButtonStyle = InkButtonStyle.Primary,
     enabled: Boolean = true,
+    /** An icon before the label (Back to page, Add page); it doesn't mirror unless the drawable does. */
+    icon: androidx.compose.ui.graphics.painter.Painter? = null,
 ) {
     val ink = LocalInkColors.current
     val interactions = remember { MutableInteractionSource() }
     val shaped = modifier
         .heightIn(min = 48.dp)
         .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
-    val label: @Composable () -> Unit = { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+    val label: @Composable () -> Unit = {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
     when (style) {
         InkButtonStyle.Primary, InkButtonStyle.Danger -> Button(
             onClick = onClick,

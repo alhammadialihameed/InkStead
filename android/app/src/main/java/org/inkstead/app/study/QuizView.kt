@@ -756,27 +756,16 @@ private fun QuizResults(model: QuizModel, repository: InkRepository, notePath: S
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2),
             ) {
                 if (wrong.isNotEmpty()) {
-                    OutlinedButton(onClick = { model.practiceMistakes() }, modifier = Modifier.heightIn(min = 48.dp).testTag("quizPractice")) {
-                        Icon(painterResource(R.drawable.ic_kb_repeat), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(Spacing.s2))
-                        Text(stringResource(R.string.study_quiz_practice_mistakes))
-                    }
+                    InkButton(stringResource(R.string.study_quiz_practice_mistakes), { model.practiceMistakes() }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_kb_repeat), modifier = Modifier.heightIn(min = 48.dp).testTag("quizPractice"))
                 }
-                OutlinedButton(
-                    onClick = {
+                InkButton(stringResource(R.string.study_quiz_export), {
                         scope.launch {
                             val lang = StudyFormat.locale(context).language
                             runCatching { repository.studying { quizHtml(model.quiz, lang) } }
                                 .onSuccess { html -> shareText(context, html, model.quiz.title.replace(Regex("[/\\\\:]"), "-") + ".html", "text/html") }
                                 .onFailure { exportFailed = it.message ?: failed }
                         }
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("quizExport"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(Spacing.s2))
-                    Text(stringResource(R.string.study_quiz_export))
-                }
+                    }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_share), modifier = Modifier.heightIn(min = 48.dp).testTag("quizExport"))
                 Spacer(Modifier.weight(1f))
                 InkButton(stringResource(R.string.study_done), onDone, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 100.dp).testTag("quizDone"))
             }
