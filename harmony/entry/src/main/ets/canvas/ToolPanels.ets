@@ -58,9 +58,9 @@ export struct ShapePanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.isKind(this.v, 'auto') ? this.c().onAccentContainer : this.c().onSurface)
           .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .height(36)
-          // A 48 vp touch target around the smaller visual (design/accessibility.md).
-          .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
+          .constraintSize({ minHeight: 36 })
+          // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+          .responseRegion([{ x: 0, y: -6, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.isKind(this.v, 'auto') ? this.c().accentContainer : this.c().surface)
           .border({ width: 1, color: this.c().outline })
@@ -207,9 +207,9 @@ export struct ShapePanel {
       .fontSize(TypeSize.subhead)
       .fontColor(this.headsIs(this.v, heads) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .height(32)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+      .constraintSize({ minHeight: 32 })
+      // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.headsIs(this.v, heads) ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })
@@ -359,9 +359,9 @@ export struct TapePanel {
             .fontSize(TypeSize.subhead)
             .fontColor(this.patternIs(this.v, p) ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
-            .height(32)
-            // A 48 vp touch target around the smaller visual (design/accessibility.md).
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+            .constraintSize({ minHeight: 32 })
+            // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.patternIs(this.v, p) ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.c().outline })
@@ -386,7 +386,7 @@ export struct TapePanel {
         Text(this.widthText(this.v))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurface)
-          .width(48)
+          .constraintSize({ minWidth: 48 })
       }
       .width('100%')
 
@@ -587,6 +587,7 @@ export struct MoreToolsPanel {
                 .fontSize(TypeSize.caption)
                 .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
                 .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .justifyContent(FlexAlign.Center)
             .width('100%')
@@ -643,9 +644,9 @@ export struct MoreToolsPanel {
             .fontSize(TypeSize.subhead)
             .fontColor(this.scaleIs(this.v, k) ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s2, right: Spacing.s2 })
-            .height(32)
-            // A 48 vp touch target around the smaller visual (design/accessibility.md).
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+            .constraintSize({ minHeight: 32 })
+            // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.scaleIs(this.v, k) ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.c().outline })
@@ -672,9 +673,9 @@ export struct MoreToolsPanel {
       .fontSize(TypeSize.subhead)
       .fontColor(this.rulerIs(this.v, kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .height(32)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+      .constraintSize({ minHeight: 32 })
+      // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.rulerIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })
@@ -690,9 +691,9 @@ export struct MoreToolsPanel {
       .fontSize(TypeSize.subhead)
       .fontColor(this.mirrorIs(this.v, kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .height(32)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+      .constraintSize({ minHeight: 32 })
+      // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.mirrorIs(this.v, kind) ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })

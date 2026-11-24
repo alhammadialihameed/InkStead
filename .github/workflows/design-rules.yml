@@ -31,3 +31,6 @@ jobs:
 
       - name: Raw controls, fixed colors and opacity on tokens
         run: python tools/design/check_raw_controls.py
+
+      - name: Text has room at the largest font size and edges mirror (HarmonyOS editor)
+        run: python tools/design/check_text_room.py

@@ -874,6 +874,7 @@ export struct PageCanvas {
         .fontWeight(FontWeights.callout)
         .fontColor(this.c().onSurface)
         .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .constraintSize({ minWidth: 58, minHeight: Size.hitTarget })
     .justifyContent(FlexAlign.Center)
@@ -893,6 +894,7 @@ export struct PageCanvas {
         .fontWeight(FontWeights.callout)
         .fontColor(this.c().onSurface)
         .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .constraintSize({ minWidth: 58, minHeight: Size.hitTarget })
     .justifyContent(FlexAlign.Center)
@@ -963,6 +965,7 @@ export struct PageCanvas {
         .fontWeight(FontWeights.callout)
         .fontColor(danger ? this.c().danger : this.c().onSurface)
         .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .constraintSize({ minWidth: 58, minHeight: Size.hitTarget })
     .justifyContent(FlexAlign.Center)

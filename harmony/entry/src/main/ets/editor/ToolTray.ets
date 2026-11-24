@@ -493,16 +493,16 @@ export struct PenBox {
             .fontSize(TypeSize.subhead)
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
-            .width(110)
+            .constraintSize({ minWidth: 110 })
         }
         ForEach(this.canvasTools ? CLASSIC_PENS.concat(ART_PENS) : CLASSIC_PENS, (t: string) => {
           Text(toolLabel(t))
             .fontSize(TypeSize.footnote)
             .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
-            .height(32)
-            // A 48 vp touch target around the smaller visual (design/accessibility.md).
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+            .constraintSize({ minHeight: 32 })
+            // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.tool === t ? this.c().accentContainer : this.c().surfaceRaised)
             .border({ width: 1, color: this.tool === t ? this.c().accentContainer : this.c().outline })
@@ -528,9 +528,9 @@ export struct PenBox {
               .fontSize(TypeSize.subhead)
               .fontColor(this.lineStyle === st ? this.c().onAccentContainer : this.c().onSurface)
               .padding({ left: Spacing.s3, right: Spacing.s3 })
-              .height(32)
-              // A 48 vp touch target around the smaller visual (design/accessibility.md).
-              .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+              .constraintSize({ minHeight: 32 })
+              // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+              .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.full)
               .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
               .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
@@ -565,7 +565,7 @@ export struct PenBox {
           .height(38)
           .borderRadius(Radius.full)
           .border({ width: 2, color: rgbPart(this.color) === rgbPart(color) ? this.c().accent : Color.Transparent })
-          .margin({ right: 4 })
+          .margin({ end: LengthMetrics.vp(4) })
           .responseRegion({ x: -5, y: -5, width: 48, height: 48 })
           .accessibilityText(colorLabel(getContext(this), color))
           .onClick(() => this.onColor(coreColor(color)))
@@ -664,7 +664,7 @@ export struct PenBox {
       Text(label)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-        .width(96)
+        .constraintSize({ minWidth: 96 })
       Slider({ value: angle ? this.nibAngle : this.ratio, min: angle ? 0 : 1, max: angle ? 90 : 12,
         step: angle ? 5 : 1 })
         .layoutWeight(1)
@@ -679,7 +679,7 @@ export struct PenBox {
       Text(angle ? `${Math.round(this.nibAngle)}°` : `${Math.round(this.ratio)}:1`)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurface)
-        .width(40)
+        .constraintSize({ minWidth: 40 })
     }
     .width('100%')
   }
@@ -697,9 +697,9 @@ export struct PenBox {
           .fontSize(TypeSize.subhead)
           .fontColor(this.wetnessIs(i) ? this.c().onAccentContainer : this.c().onSurface)
           .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .height(32)
-          // A 48 vp touch target around the smaller visual (design/accessibility.md).
-          .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+          .constraintSize({ minHeight: 32 })
+          // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+          .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
           .borderRadius(Radius.full)
           .backgroundColor(this.wetnessIs(i) ? this.c().accentContainer : this.c().surface)
           .border({ width: 1, color: this.wetnessIs(i) ? this.c().accentContainer : this.c().outline })
@@ -731,8 +731,8 @@ export struct PenBox {
             .fontSize(TypeSize.subhead)
             .fontColor(this.fillMode === fill ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
-            .height(32)
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+            .constraintSize({ minHeight: 32 })
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.fillMode === fill ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.fillMode === fill ? this.c().accentContainer : this.c().outline })
@@ -882,9 +882,9 @@ export struct EraserPanel {
       .fontSize(TypeSize.subhead)
       .fontColor(this.kindOn(kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .height(32)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+      .constraintSize({ minHeight: 32 })
+      // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
@@ -928,8 +928,8 @@ export struct EraserPanel {
       .fontSize(TypeSize.subhead)
       .fontColor(this.partial === partial ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .height(36)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .constraintSize({ minHeight: 36 })
+      // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.partial === partial ? this.c().accentContainer : this.c().surfaceRaised)

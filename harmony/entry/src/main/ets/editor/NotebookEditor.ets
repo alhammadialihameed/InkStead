@@ -1149,7 +1149,7 @@ export struct NotebookEditor {
           .constraintSize({ maxWidth: 360 })
       }
       .height(36)
-      .padding({ left: 6, right: 14 })
+      .padding({ start: LengthMetrics.vp(6), end: LengthMetrics.vp(14) })
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 1, color: this.c().outline })
@@ -1445,7 +1445,7 @@ export struct NotebookEditor {
                   x: this.trayPosition() === 'left' ? 0 : this.trayPosition() === 'right' ? '100%' : '50%',
                   y: this.trayPosition() === 'top' ? 0 : '50%'
                 })
-                .margin({ right: this.trayPosition() === 'right' ? Spacing.s3 : 0 })
+                .margin({ right: this.trayPosition() === 'right' ? Spacing.s3 : 0 }) // physical: the side the person put the tray on
                 .constraintSize({ maxHeight: '90%', maxWidth: '96%' })
               }
             }
@@ -1668,6 +1668,7 @@ export struct NotebookEditor {
           .fontWeight(FontWeights.headline)
           .fontColor(this.cardPicking ? this.c().onAccentContainer : this.c().onSurface)
           .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
     .height(40)
@@ -1765,7 +1766,7 @@ export struct NotebookEditor {
       .fontSize(TypeSize.footnote)
       .fontWeight(this.findScope === scope ? FontWeights.headline : FontWeights.body)
       .fontColor(this.findScope === scope ? this.c().onAccent : this.c().onSurface)
-      .height(36)
+      .constraintSize({ minHeight: 36 })
       .padding({ left: 10, right: 10 })
       .borderRadius(10)
       .backgroundColor(this.findScope === scope ? this.c().accent : Color.Transparent)
@@ -1884,6 +1885,7 @@ export struct NotebookEditor {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
     .height(40)
@@ -1941,6 +1943,7 @@ export struct NotebookEditor {
                 .fontWeight(FontWeights.headline)
                 .fontColor(this.c().onAccent)
                 .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
           }
           .type(ButtonType.Normal)
@@ -1977,9 +1980,10 @@ export struct NotebookEditor {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: Radius.l })
     .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
-    .position({ x: '100%', y: 0 })
-    .markAnchor({ x: '100%', y: 0 })
-    .margin({ top: Spacing.s4, right: Spacing.s4 })
+    // On the trailing edge: the right, or the left in right to left.
+    .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
+    .markAnchor({ x: AppSettings.isRtl() ? 0 : '100%', y: 0 })
+    .margin({ top: Spacing.s4, right: AppSettings.isRtl() ? 0 : Spacing.s4 }) // physical: mirrored by hand above
     .zIndex(2)
     .id('tapeCard')
   }
@@ -2020,6 +2024,7 @@ export struct NotebookEditor {
                 .fontWeight(FontWeights.headline)
                 .fontColor(this.c().onAccent)
                 .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
           }
           .type(ButtonType.Normal)
@@ -2056,9 +2061,10 @@ export struct NotebookEditor {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: Radius.l })
     .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
-    .position({ x: '100%', y: 0 })
-    .markAnchor({ x: '100%', y: 0 })
-    .margin({ top: Spacing.s4, right: Spacing.s4 })
+    // On the trailing edge: the right, or the left in right to left.
+    .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
+    .markAnchor({ x: AppSettings.isRtl() ? 0 : '100%', y: 0 })
+    .margin({ top: Spacing.s4, right: AppSettings.isRtl() ? 0 : Spacing.s4 }) // physical: mirrored by hand above
     .zIndex(2)
     .id('tapeMade')
   }
@@ -2116,6 +2122,7 @@ export struct NotebookEditor {
                 .fontSize(TypeSize.caption)
                 .fontColor(this.c().onSurfaceMuted)
                 .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .alignItems(HorizontalAlign.Start)
             .constraintSize({ maxWidth: 140 })
@@ -2158,10 +2165,12 @@ export struct NotebookEditor {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(draft.question === undefined ? $r('app.string.cg_quick_line') : $r('app.string.study_now_answer'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
           .flexShrink(1)
         Text(plural(getContext(this), $r('app.plural.cg_cards'), cards.quickMade))
           .fontSize(TypeSize.subhead)
@@ -2187,7 +2196,7 @@ export struct NotebookEditor {
           })
           .id('quickDone')
       }
-      .padding({ left: 18, right: 8, top: 6, bottom: 6 })
+      .padding({ start: LengthMetrics.vp(18), end: LengthMetrics.vp(8), top: LengthMetrics.vp(6), bottom: LengthMetrics.vp(6) })
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 1, color: this.c().outline, radius: 24 })
       .shadow({ radius: 10, color: '#1F000000', offsetY: 2 })
@@ -2490,7 +2499,8 @@ export struct NotebookEditor {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
       InkIcon({
         path: icon,
-        directional: id === 'editorBack',
+        // Back, Undo and Redo point the other way in right to left, as on Android (HDS bidirectional icons).
+        directional: id === 'editorBack' || id === 'undo' || id === 'redo',
         color: !this.barEnabled(id) ? this.c().outlineStrong :
           (this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface)
       })
@@ -4739,7 +4749,7 @@ export struct NotebookEditor {
         .fontSize(TypeSize.footnote)
         .fontColor('#F6F8F8')
     }
-    .padding({ left: 12, right: 16, top: 9, bottom: 9 })
+    .padding({ start: LengthMetrics.vp(12), end: LengthMetrics.vp(16), top: LengthMetrics.vp(9), bottom: LengthMetrics.vp(9) })
     .borderRadius(14)
     .backgroundColor('#152022')
     .shadow({ radius: 14, color: '#2E102022', offsetY: 6 })
@@ -4756,7 +4766,8 @@ export struct NotebookEditor {
       Column({ space: Spacing.s2 }) {
         Row({ space: Spacing.s3 }) {
           Stack() {
-            InkIcon({ path: this.tip === 'lassoDrag' ? IconPaths.lasso : IconPaths.undo, iconSize: 18, color: '#7FD3DF' })
+            InkIcon({ path: this.tip === 'lassoDrag' ? IconPaths.lasso : IconPaths.undo, directional: this.tip !== 'lassoDrag',
+              iconSize: 18, color: '#7FD3DF' })
           }
           .width(32)
           .height(32)
@@ -4809,7 +4820,7 @@ export struct NotebookEditor {
         .width('100%')
       }
       .width(340)
-      .padding({ left: 14, right: 8, top: 12, bottom: 10 })
+      .padding({ start: LengthMetrics.vp(14), end: LengthMetrics.vp(8), top: LengthMetrics.vp(12), bottom: LengthMetrics.vp(10) })
       .borderRadius(16)
       .backgroundColor('#152022')
       .shadow({ radius: 16, color: '#33000000', offsetY: 4 })

@@ -105,7 +105,7 @@ export struct PageOverview {
           .id('pagesOverview')
         }
         .width('100%')
-        .padding({ left: Spacing.s4, right: Spacing.s2 })
+        .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
         Grid() {
           ForEach(this.gridCells(), (cell: OverviewCell) => {
             if (cell.heading.length > 0) {
@@ -500,8 +500,7 @@ export struct PageStrip {
         .fontSize(TypeSize.caption)
         .fontWeight(FontWeights.headline)
         .fontColor('#3D2F00')
-        .height(20)
-        .constraintSize({ minWidth: 20 })
+        .constraintSize({ minHeight: 20, minWidth: 20 })
         .textAlign(TextAlign.Center)
         .padding({ left: 6, right: 6 })
         .borderRadius(10)
@@ -558,7 +557,7 @@ export struct DeletedPagesRow {
       Text(`${this.deletedPages.length}`)
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurfaceMuted)
-      InkIcon({ path: IconPaths.chevronRight, color: this.c().onSurfaceMuted, iconSize: 16 })
+      InkIcon({ path: IconPaths.chevronRight, directional: true, color: this.c().onSurfaceMuted, iconSize: 16 })
         .direction(Direction.Auto)
     }
     .width('100%')
@@ -641,7 +640,7 @@ export struct DeletedPagesRow {
         .fontColor(d.daysLeft <= 3 ? this.c().danger : this.c().onSurfaceMuted)
       Button() {
         Row({ space: Spacing.s1 }) {
-          InkIcon({ path: IconPaths.undo, color: this.c().accent, iconSize: 16 })
+          InkIcon({ path: IconPaths.undo, directional: true, color: this.c().accent, iconSize: 16 })
           Text($r('app.string.restore'))
             .fontSize(TypeSize.footnote)
             .fontWeight(FontWeights.headline)

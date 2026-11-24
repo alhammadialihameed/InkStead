@@ -39,7 +39,7 @@ export struct SheetHeader {
       .onClick(() => this.onClose())
     }
     .width('100%')
-    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2 })
+    .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2), top: LengthMetrics.vp(Spacing.s2) })
   }
 }
 
@@ -146,9 +146,9 @@ export struct StickerSheet {
               .fontSize(TypeSize.subhead)
               .fontColor(this.pack === p.id ? this.c().onAccentContainer : this.c().onSurface)
               .padding({ left: Spacing.s3, right: Spacing.s3 })
-              .height(32)
-              // A 48 vp touch target around the smaller visual (design/accessibility.md).
-              .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+              .constraintSize({ minHeight: 32 })
+              // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+              .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
               .borderRadius(Radius.full)
               .backgroundColor(this.pack === p.id ? this.c().accentContainer : this.c().surface)
               .border({ width: 1, color: this.c().outline })
@@ -179,6 +179,7 @@ export struct StickerSheet {
                   .fontSize(TypeSize.caption)
                   .fontColor(this.c().onSurface)
                   .maxLines(2)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .textAlign(TextAlign.Center)
               } else {
                 Image(`file://${s.path}`)
@@ -269,7 +270,7 @@ export struct LinkSheet {
         Text($r('app.string.link_pages'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-          .padding({ left: Spacing.s4, top: Spacing.s2 })
+          .padding({ start: LengthMetrics.vp(Spacing.s4), top: LengthMetrics.vp(Spacing.s2) })
         Scroll() {
           Row({ space: Spacing.s2 }) {
             ForEach(this.pages.filter((p: PageSummary) => p.id !== this.currentPage), (p: PageSummary) => {
@@ -277,9 +278,9 @@ export struct LinkSheet {
                 .fontSize(TypeSize.subhead)
                 .fontColor(this.c().onSurface)
                 .padding({ left: Spacing.s3, right: Spacing.s3 })
-                .height(32)
-                // A 48 vp touch target around the smaller visual (design/accessibility.md).
-                .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+                .constraintSize({ minHeight: 32 })
+                // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+                .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
                 .borderRadius(Radius.full)
                 .backgroundColor(this.c().surface)
                 .border({ width: 1, color: this.c().outline })
@@ -296,12 +297,12 @@ export struct LinkSheet {
       Text($r('app.string.link_linked_from'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-        .padding({ left: Spacing.s4, top: Spacing.s3 })
+        .padding({ start: LengthMetrics.vp(Spacing.s4), top: LengthMetrics.vp(Spacing.s3) })
       if (this.backlinks.length === 0) {
         Text($r('app.string.link_no_backlinks'))
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
-          .padding({ left: Spacing.s4 })
+          .padding({ start: LengthMetrics.vp(Spacing.s4) })
       }
       List() {
         ForEach(this.backlinks, (ref: LinkRef) => {
@@ -311,10 +312,12 @@ export struct LinkSheet {
                 .fontSize(TypeSize.body)
                 .fontColor(this.c().onSurface)
                 .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(ref.context)
                 .fontSize(TypeSize.footnote)
                 .fontColor(this.c().onSurfaceMuted)
                 .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .alignItems(HorizontalAlign.Start)
             .width('100%')
@@ -371,16 +374,16 @@ export struct PdfExportSheet {
       Text($r('app.string.canvas_layers'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-        .padding({ left: Spacing.s4 })
+        .padding({ start: LengthMetrics.vp(Spacing.s4) })
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
         ForEach(this.layers, (l: LayerInfo) => {
           Text(l.name)
             .fontSize(TypeSize.subhead)
             .fontColor(this.chosen.indexOf(l.id) >= 0 ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
-            .height(32)
-            // A 48 vp touch target around the smaller visual (design/accessibility.md).
-            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+            .constraintSize({ minHeight: 32 })
+            // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+            .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
             .borderRadius(Radius.full)
             .backgroundColor(this.chosen.indexOf(l.id) >= 0 ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.c().outline })
@@ -409,7 +412,7 @@ export struct PdfExportSheet {
         .padding({ left: Spacing.s4, right: Spacing.s4 })
       Button($r('app.string.export_pdf_action'))
         .enabled(this.chosen.length > 0)
-        .margin({ left: Spacing.s4 })
+        .margin({ start: LengthMetrics.vp(Spacing.s4) })
         .id('exportPdf')
         .onClick(() => this.onExport(this.allPages, this.chosen, this.tape))
     }
@@ -423,9 +426,9 @@ export struct PdfExportSheet {
       .fontSize(TypeSize.subhead)
       .fontColor(this.allPages === all ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .height(32)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
+      .constraintSize({ minHeight: 32 })
+      // A 48 vp touch target around the smaller visual, and the whole chip once large text makes it taller (design/accessibility.md).
+      .responseRegion([{ x: 0, y: -8, width: '100%', height: 48 }, { x: 0, y: 0, width: '100%', height: '100%' }])
       .borderRadius(Radius.full)
       .backgroundColor(this.allPages === all ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })
