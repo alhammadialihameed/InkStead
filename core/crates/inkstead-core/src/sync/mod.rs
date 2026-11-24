@@ -808,7 +808,12 @@ fn prepare_target(target: &Path, shared: &Shared) -> Result<()> {
 /// Opens the joined library and waits until the manifest is in.
 fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<Arc<Library>> {
     // The id came from the other device (or the recovery bundle) and becomes a path.
-    let data_dir = crate::ids::library_data_dir(Path::new(app_data_dir), &cfg.shared.library_id)?;
+    // An id already used on this device by another library folder is refused too.
+    let data_dir = crate::library::claim_library_data(
+        Path::new(app_data_dir),
+        &cfg.shared.library_id,
+        Path::new(target_dir),
+    )?;
     let target = PathBuf::from(target_dir);
     std::fs::create_dir_all(&target).map_err(|source| Error::Io {
         path: target.clone(),
@@ -900,8 +905,11 @@ impl JoinPending {
             }
         })?;
         let (shared, joined) = finished;
-        let data_dir =
-            crate::ids::library_data_dir(Path::new(&state.app_data_dir), &shared.library_id)?;
+        let data_dir = crate::library::claim_library_data(
+            Path::new(&state.app_data_dir),
+            &shared.library_id,
+            Path::new(&state.target_dir),
+        )?;
         match joined {
             Joined::Server => {}
             Joined::Lan(address) => {
@@ -1257,6 +1265,50 @@ mod join_tests {
         assert!(
             !dir.path().join("escape").exists(),
             "nothing is written outside libraries/"
+        );
+    }
+
+    /// A join whose library id a library on this device already has for another folder is
+    /// refused before anything is written: it would take over that library's sync settings.
+    #[test]
+    fn a_join_into_an_id_in_use_here_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let app_data = dir.path().join("app");
+        let mine = crate::Library::open_with(
+            dir.path().join("Mine"),
+            crate::OpenOptions {
+                app_data_dir: Some(app_data.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let id = mine.id().to_owned();
+        drop(mine);
+        let cfg = SyncConfig {
+            shared: Shared {
+                server_url: "https://sync.example".into(),
+                identity_seed: vec![1; 32],
+                space_id: vec![2; 16],
+                library_id: id.clone(),
+                library_name: "Joined".into(),
+                keys: Default::default(),
+                recovery_secret: vec![3; 28],
+            },
+            device_seed: vec![4; 32],
+            box_seed: vec![5; 32],
+            device_name: "Test".into(),
+            platform: "test".into(),
+            registered: false,
+            invite: None,
+            created_ms: 0,
+        };
+        let target = dir.path().join("Joined");
+        let joined = finish_join(target.to_str().unwrap(), app_data.to_str().unwrap(), cfg);
+        assert!(joined.is_err());
+        let data = app_data.join("libraries").join(&id);
+        assert!(
+            !SyncConfig::path(&data).exists(),
+            "no sync settings were written"
         );
     }
 }
