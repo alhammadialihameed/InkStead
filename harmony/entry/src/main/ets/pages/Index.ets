@@ -43,7 +43,7 @@ import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
-import { lockedIntent } from '../encryption/AppLockModel';
+import { backWhileLocked, LockedBack, lockedIntent } from '../encryption/AppLockModel';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
@@ -322,6 +322,15 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    // The app lock (UI-26): Back never acts on the app under it (closing tabs, leaving focus mode).
+    const locked: LockedBack = backWhileLocked(this.appLocked, this.lockedCapture.length > 0);
+    if (locked === 'closeCapture') {
+      this.lockedCapture = '';
+      return true;
+    }
+    if (locked === 'leave') {
+      return false;
+    }
     // Back leaves focus mode first, wherever it was started.
     if (FocusMode.active()) {
       FocusMode.request(false);
@@ -371,6 +380,11 @@ struct Index {
       } else {
         this.showBackup = false;
       }
+      return true;
+    }
+    // Settings › App lock sits over Settings: Back closes it, not the Settings page under it.
+    if (this.showAppLock) {
+      this.showAppLock = false;
       return true;
     }
     if (this.showSettings) {
