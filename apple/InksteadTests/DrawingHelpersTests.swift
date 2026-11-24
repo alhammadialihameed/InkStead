@@ -32,11 +32,29 @@ final class SVGPathTests: XCTestCase {
     }
 
     func testEveryIconParsesInsideItsViewBox() {
-        let icons: [InkIcon] = [.pen, .fountainPen, .pencil, .highlighter, .eraser, .lasso, .undo, .redo, .sidebar, .plus, .more]
+        let icons: [InkIcon] = [
+            .pen, .fountainPen, .pencil, .highlighter, .eraser, .lasso, .undo, .redo, .sidebar, .plus, .more,
+            .play, .pause, .stop, .send, .skipBack, .skipForward, .tablet, .phone, .laptop,
+        ]
         for icon in icons {
             let box = SVGPath.parse(icon.pathData).boundingBoxOfPath
             XCTAssertFalse(box.isNull, "\(icon)")
             XCTAssertTrue(CGRect(x: 0, y: 0, width: 24, height: 24).insetBy(dx: -0.5, dy: -0.5).contains(box), "\(icon): \(box)")
+        }
+    }
+
+    /// The media and device icons are the paths of design/icons (#637), letter for letter.
+    func testTheMediaAndDeviceIconsMatchTheDesignFiles() throws {
+        let files: [(InkIcon, String)] = [
+            (.play, "play"), (.pause, "pause"), (.stop, "stop"), (.send, "send"), (.skipBack, "skip-back"),
+            (.skipForward, "skip-forward"), (.tablet, "tablet"), (.phone, "phone"), (.laptop, "laptop"),
+        ]
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for (icon, name) in files {
+            let url = root.appendingPathComponent("design/icons/\(name).svg")
+            guard let svg = try? String(contentsOf: url, encoding: .utf8) else { continue }  // Not on a device run.
+            let paths = svg.components(separatedBy: " d=\"").dropFirst().compactMap { $0.components(separatedBy: "\"").first }
+            XCTAssertEqual(icon.pathData, paths.joined(separator: " "), name)
         }
     }
 }
