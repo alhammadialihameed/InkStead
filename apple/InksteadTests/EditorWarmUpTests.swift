@@ -58,4 +58,44 @@ final class EditorWarmUpTests: XCTestCase {
         }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 10), .completed, "the warm-up did not run")
     }
+
+    private func waitUntilDone(_ message: String) {
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { !EditorWarmUp.isBusy }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 10), .completed, message)
+    }
+
+    /// Once per process: a second window or a library switch loads the store again, and the
+    /// runtime's lookups are cached already.
+    func testItRunsOncePerProcess() {
+        EditorWarmUp.runWhenIdle(quiet: .zero) { false }
+        waitUntilDone("the first warm-up")
+        let built = EditorWarmUp.builds
+        EditorWarmUp.runWhenIdle(quiet: .zero) { false }
+        waitUntilDone("the second warm-up")
+        XCTAssertEqual(EditorWarmUp.builds, built, "built again")
+    }
+
+    /// The stub notebook's page is remembered under its id like any notebook's; nothing of it stays.
+    func testItLeavesNoSettingsBehind() {
+        let before = Set(UserDefaults.standard.dictionaryRepresentation().keys)
+        EditorWarmUp.run()
+        waitUntilDone("the warm-up")
+        let added = Set(UserDefaults.standard.dictionaryRepresentation().keys).subtracting(before)
+        XCTAssertEqual(added.filter { $0.hasPrefix("editor.") }, [], "left behind")
+    }
+
+    /// VoiceOver hears nothing of an editor nobody sees: no layout change about 3 s after launch.
+    func testItTellsVoiceOverNothing() {
+        let post = InkPageView.postAccessibility
+        var posts = 0
+        InkPageView.postAccessibility = { _ in posts += 1 }
+        defer { InkPageView.postAccessibility = post }
+        EditorWarmUp.run()
+        waitUntilDone("the warm-up")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual(posts, 0)
+    }
 }
+

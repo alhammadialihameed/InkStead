@@ -1720,7 +1720,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var rulerSettle: DispatchWorkItem?
 
     /// Tells VoiceOver the page's layout changed. Tests count the calls.
-    var postLayoutChanged: () -> Void = { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+    var postLayoutChanged: () -> Void = { InkPageView.postAccessibility(.layoutChanged) }
+
+    /// Where every page posts to VoiceOver by default (the tests count the posts).
+    static var postAccessibility: (UIAccessibility.Notification) -> Void = { UIAccessibility.post(notification: $0, argument: nil) }
 
     /// The stroke count and handwriting. Read when VoiceOver next reaches
     /// the page; no notification.
