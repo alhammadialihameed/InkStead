@@ -5,6 +5,7 @@ package org.inkstead.app.ink
 import org.inkstead.app.canvas.CanvasController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,4 +61,59 @@ class WetPencilGrainTest {
         val again = editor.commitStroke(points.map { it.copy(y = 120f) }, id)?.id
         assertTrue(again != null && again != id)
     }
+
+    private fun cellOf(atlas: GrainAtlas, bx: Int, by: Int, i: Int, j: Int): Int {
+        val n = PencilGrainBlocks.CELLS
+        val x = (bx - atlas.bx0) * n + i
+        val y = (by - atlas.by0) * n + j
+        return atlas.alphas[y * atlas.cols * n + x].toInt() and 0xff
+    }
+
+    /** The wet grain is one image that grows with the stroke: a block is computed once, and a frame that reaches no new paper does no grain work. */
+    @Test
+    fun theAtlasMakesEachBlockOnceAndOnlyWhenTheStrokeReachesIt() {
+        val seed = PencilGrain.seed("s-atlas")
+        val atlas = GrainAtlas(seed)
+        assertEquals(GrainAtlas.Change.NEW_BLOCKS, atlas.cover(10f, 10f, 150f, 13f))
+        assertEquals(3, atlas.blocksMade)
+        assertEquals(listOf(0, 0, 3, 1), listOf(atlas.bx0, atlas.by0, atlas.cols, atlas.rows))
+        val before = atlas.alphas
+        // The same paper again, or a part of it: nothing to do, not even a copy.
+        assertEquals(GrainAtlas.Change.NONE, atlas.cover(10f, 10f, 150f, 13f))
+        assertEquals(GrainAtlas.Change.NONE, atlas.cover(70f, 10f, 80f, 20f))
+        assertSame(before, atlas.alphas)
+        assertEquals(3, atlas.blocksMade)
+        // Each cell is the block's own grain.
+        val block = PencilGrainBlocks.alphas(seed, 1, 0)
+        for ((i, j) in listOf(0 to 0, 127 to 5, 64 to 127)) {
+            assertEquals(block[j * PencilGrainBlocks.CELLS + i].toInt() and 0xff, cellOf(atlas, 1, 0, i, j))
+        }
+    }
+
+    /** Growing up and to the left keeps the cells already made, at their new place, and adds only the new blocks. */
+    @Test
+    fun growingKeepsTheBlocksMadeAndAddsOnlyTheNewOnes() {
+        val seed = PencilGrain.seed("s-atlas")
+        val atlas = GrainAtlas(seed)
+        atlas.cover(10f, 10f, 150f, 13f)
+        val kept = cellOf(atlas, 1, 0, 30, 40)
+        assertEquals(GrainAtlas.Change.NEW_BLOCKS, atlas.cover(-20f, -20f, 20f, 20f))
+        assertEquals(listOf(-1, -1, 4, 2), listOf(atlas.bx0, atlas.by0, atlas.cols, atlas.rows))
+        assertEquals(6, atlas.blocksMade)
+        assertEquals(kept, cellOf(atlas, 1, 0, 30, 40))
+        val fresh = PencilGrainBlocks.alphas(seed, -1, -1)
+        assertEquals(fresh[5 * PencilGrainBlocks.CELLS + 7].toInt() and 0xff, cellOf(atlas, -1, -1, 7, 5))
+        // A block inside the image that the stroke never touched stays clear.
+        assertEquals(0, cellOf(atlas, 2, -1, 10, 10))
+    }
+
+    /** A stroke wider than the image may get is filled plainly. */
+    @Test
+    fun aStrokeTooWideIsFilledPlainly() {
+        val atlas = GrainAtlas(PencilGrain.seed("s-atlas"), maxSide = 4)
+        assertEquals(GrainAtlas.Change.NEW_BLOCKS, atlas.cover(0f, 0f, 200f, 10f))
+        assertEquals(GrainAtlas.Change.TOO_BIG, atlas.cover(0f, 0f, 400f, 10f))
+        assertEquals(GrainAtlas.Change.TOO_BIG, atlas.cover(Float.NaN, 0f, 10f, 10f))
+    }
 }
+
