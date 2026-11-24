@@ -3,7 +3,7 @@
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { StepperTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
-import { inkString, inkLocale } from '../InkText';
+import { inkNumber, inkString } from '../InkText';
 
 /** The colors of a Stepper (design/elements/stepper.json). Pure, for the tests. */
 export class InkStepperLook {
@@ -162,7 +162,7 @@ export struct InkStepper {
   }
 
   private shownValue(): string {
-    return new Intl.NumberFormat(inkLocale()).format(this.value);
+    return inkNumber(this.value);
   }
 
   private mode(): number {

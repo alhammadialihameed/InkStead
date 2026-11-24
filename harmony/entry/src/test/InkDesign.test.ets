@@ -1770,6 +1770,9 @@ export default function inkDesignTest() {
       expect(InkTimerText.of(5)).assertEqual('00:05');
       expect(InkTimerText.of(3725)).assertEqual('01:02:05');
       expect(InkTimerText.of(-3)).assertEqual('00:00');
+      // Numbers stay readable when Intl rejects the app's language (as in these tests).
+      expect(InkWidthScale.number(0.7).length > 0).assertTrue();
+      expect(InkWidthScale.shown(12).indexOf('mm') > 0).assertTrue();
       expect(InkSessionSegments.range(7).length).assertEqual(7);
       expect(InkSessionSegments.range(-1).length).assertEqual(0);
     });
