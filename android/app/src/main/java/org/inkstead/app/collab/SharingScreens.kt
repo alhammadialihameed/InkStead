@@ -88,6 +88,8 @@ import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.formatDate
 import org.inkstead.app.ui.isolate
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /*
@@ -292,12 +294,8 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
         }
         Spacer(Modifier.height(Spacing.s6))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            Button(onClick = { actions.shareSheetOpen = true }, modifier = Modifier.testTag("shareLibrary")) {
-                Text(stringResource(R.string.collab_share_library))
-            }
-            OutlinedButton(onClick = { actions.joinLink = "" }, modifier = Modifier.testTag("joinWithLink")) {
-                Text(stringResource(R.string.collab_join_with_link))
-            }
+            InkButton(stringResource(R.string.collab_share_library), { actions.shareSheetOpen = true }, modifier = Modifier.testTag("shareLibrary"))
+            InkButton(stringResource(R.string.collab_join_with_link), { actions.joinLink = "" }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("joinWithLink"))
         }
     }
 }
@@ -451,7 +449,7 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.onSurfaceMuted)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
+                    InkButton(stringResource(R.string.cancel), ::cancel, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("joinCancel"))
                 }
             }
             else -> {
@@ -613,13 +611,13 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             NameField(name, { name = it }, tag = "shareName", modifier = Modifier.weight(1f))
             if (name.isNotBlank() && name.trim() != savedName) {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.collab_save_name), {
                     val n = name.trim()
                     run {
                         setDisplayName(n)
                         savedName = n
                     }
-                }) { Text(stringResource(R.string.collab_save_name)) }
+                }, style = InkButtonStyle.Quiet)
             }
         }
         message?.let {
@@ -668,10 +666,8 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { run { answerJoinRequest(r.id, false) } }, enabled = !busy) { Text(stringResource(R.string.collab_decline)) }
-                        Button(onClick = { run { answerJoinRequest(r.id, true) } }, enabled = !busy, modifier = Modifier.testTag("accept-${r.name}")) {
-                            Text(stringResource(R.string.collab_accept))
-                        }
+                        InkButton(stringResource(R.string.collab_decline), { run { answerJoinRequest(r.id, false) } }, style = InkButtonStyle.Quiet, enabled = !busy)
+                        InkButton(stringResource(R.string.collab_accept), { run { answerJoinRequest(r.id, true) } }, enabled = !busy, modifier = Modifier.testTag("accept-${r.name}"))
                     }
                 }
             }
@@ -690,10 +686,9 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                     InkSwitch(checked = askFirst, onCheckedChange = { askFirst = it }, modifier = Modifier.testTag("inviteAskFirst"))
                 }
             }
-            Button(
-                onClick = {
-                    val s = service ?: return@Button
-                    if (busy) return@Button
+            InkButton(stringResource(R.string.collab_create_invite), {
+                    val s = service ?: return@InkButton
+                    if (busy) return@InkButton
                     busy = true
                     message = null
                     scope.launch {
@@ -703,10 +698,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                         reload(network = false)
                         busy = false
                     }
-                },
-                enabled = !busy && service != null,
-                modifier = Modifier.testTag("createInvite"),
-            ) { Text(stringResource(R.string.collab_create_invite)) }
+                }, enabled = !busy && service != null, modifier = Modifier.testTag("createInvite"))
             created?.let { invite -> CreatedInvite(invite, overLan) }
 
             if (invites.isNotEmpty()) {
@@ -724,9 +716,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                                 Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.collab_share_link))
                             }
                         }
-                        TextButton(onClick = { run { revokeInvite(inv.id) } }, enabled = !busy) {
-                            Text(stringResource(R.string.collab_revoke), color = ink.danger)
-                        }
+                        InkButton(stringResource(R.string.collab_revoke), { run { revokeInvite(inv.id) } }, style = InkButtonStyle.QuietDanger, enabled = !busy)
                     }
                 }
             }
@@ -734,7 +724,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
         Spacer(Modifier.height(Spacing.s4))
         Row {
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("shareSheetDone")) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("shareSheetDone"))
         }
     }
     removing?.let { m ->
@@ -847,13 +837,11 @@ private fun CreatedInvite(invite: Invite, overLan: Boolean) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { shareLink(context, invite.link, CollabText.nameInLink(invite.link)) }, modifier = Modifier.testTag("inviteShare")) {
-                Text(stringResource(R.string.collab_share_link))
-            }
-            OutlinedButton(onClick = {
+            InkButton(stringResource(R.string.collab_share_link), { shareLink(context, invite.link, CollabText.nameInLink(invite.link)) }, modifier = Modifier.testTag("inviteShare"))
+            InkButton(stringResource(R.string.collab_copy_link), {
                 org.inkstead.app.editor.copyToClipboard(context, invite.link, "inkstead-invite")
                 copied = true
-            }, modifier = Modifier.testTag("inviteCopy")) { Text(stringResource(R.string.collab_copy_link)) }
+            }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("inviteCopy"))
             if (copied) Text(stringResource(R.string.collab_copied), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
     }
@@ -927,7 +915,7 @@ fun ShareItemDialog(repository: InkRepository, item: LibraryItem, onDismiss: () 
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.collab_share_item_action))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, enabled = !busy) },
         modifier = Modifier.testTag("shareItemDialog"),
     )
 }

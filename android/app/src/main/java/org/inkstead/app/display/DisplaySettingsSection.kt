@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
@@ -158,7 +160,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Spacing.s3).testTag("toolbarEditor")) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s4)) {
                     Text(stringResource(R.string.display_customize_toolbar), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClose, modifier = Modifier.testTag("toolbarDone")) { Text(stringResource(R.string.display_done)) }
+                    InkButton(stringResource(R.string.display_done), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("toolbarDone"))
                 }
                 Label(stringResource(R.string.display_position))
                 // M9: a phone keeps the floating tray, so the position would do nothing there.
@@ -256,9 +258,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(Spacing.s3))
-                TextButton(onClick = { display.resetToolbar() }, modifier = Modifier.padding(horizontal = Spacing.s2).testTag("toolbarReset")) {
-                    Text(stringResource(R.string.display_reset_toolbar), color = ink.danger)
-                }
+                InkButton(stringResource(R.string.display_reset_toolbar), { display.resetToolbar() }, style = InkButtonStyle.QuietDanger, modifier = Modifier.padding(horizontal = Spacing.s2).testTag("toolbarReset"))
                 Hint(stringResource(R.string.display_toolbar_hint))
             }
         }
@@ -309,10 +309,10 @@ private fun TimeRow(label: String, minute: Int, tag: String, onChange: (Int) -> 
         InkAlertDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.display_done), {
                     onChange(state.hour * 60 + state.minute)
                     picking = false
-                }) { Text(stringResource(R.string.display_done)) }
+                }, style = InkButtonStyle.Quiet)
             },
             text = { TimePicker(state) },
         )

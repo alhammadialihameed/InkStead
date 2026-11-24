@@ -81,6 +81,8 @@ import org.inkstead.app.inktools.LiveMathLine
 import org.inkstead.app.inktools.LiveMathMode
 import org.inkstead.app.inktools.LiveMathPage
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 // M10 on the notebook page: the chip next to a held finger (PEN-31, flow 12 chip A1) and live math
 // (AUD-21, flow 12: page A1, card A1, errors A1, page-menu switch A2).
@@ -438,15 +440,9 @@ private fun LiveMathCard(controller: EditorController, ui: LiveMathUi, line: Liv
                         Text(stringResource(R.string.live_math_uses, joinNames(context, line.uses)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { keepAsInk(controller, line); ui.card = null }, modifier = Modifier.testTag("liveMathKeep")) {
-                            Text(stringResource(R.string.live_math_keep))
-                        }
-                        TextButton(onClick = { copy(context, line.answer); ui.card = null }, modifier = Modifier.testTag("liveMathCopy")) {
-                            Text(stringResource(R.string.live_math_copy))
-                        }
-                        TextButton(onClick = { ui.hidden = ui.hidden + ui.key(line); ui.card = null }, modifier = Modifier.testTag("liveMathHide")) {
-                            Text(stringResource(R.string.live_math_hide))
-                        }
+                        InkButton(stringResource(R.string.live_math_keep), { keepAsInk(controller, line); ui.card = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("liveMathKeep"))
+                        InkButton(stringResource(R.string.live_math_copy), { copy(context, line.answer); ui.card = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("liveMathCopy"))
+                        InkButton(stringResource(R.string.live_math_hide), { ui.hidden = ui.hidden + ui.key(line); ui.card = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("liveMathHide"))
                     }
                 }
             }

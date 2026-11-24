@@ -101,6 +101,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * todo.txt (LRN-13) and calendar.txt (LRN-14): plain text files with a list view and a text
@@ -475,11 +477,11 @@ private fun LineEditDialog(title: String, initial: String, onDismiss: () -> Unit
                 modifier = Modifier.fillMaxWidth().testTag("lineEdit"),
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }, modifier = Modifier.testTag("lineSave")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onSave(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("lineSave")) },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                if (onDelete != null) InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
             }
         },
     )
@@ -580,7 +582,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                     modifier = Modifier.fillMaxWidth().background(ink.warningContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
                     Text(stringResource(R.string.kb_calendar_unsorted), style = MaterialTheme.typography.bodySmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { change { repository.know { calendarSortMerge(path) } } }) { Text(stringResource(R.string.kb_sort_merge)) }
+                    InkButton(stringResource(R.string.kb_sort_merge), { change { repository.know { calendarSortMerge(path) } } }, style = InkButtonStyle.Quiet)
                 }
             }
             if (view == "week" || view == "month") {
@@ -743,7 +745,7 @@ private fun CalendarInputBar(picked: LocalDate, today: LocalDate, locale: Locale
                     pickDate = false
                 })
             },
-            confirmButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { InkButton(stringResource(R.string.close), { pickDate = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }

@@ -79,6 +79,8 @@ import org.inkstead.app.library.SyncTiming
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.sync.QrCodes
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** A QR code drawn module by module: black on white with a quiet zone, in every theme. */
 @Composable
@@ -242,7 +244,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                 secondsLeft == 0L && request == null -> {
                                     Text(stringResource(R.string.pair_expired), color = ink.onSurface, textAlign = TextAlign.Center)
                                     Spacer(Modifier.height(Spacing.s3))
-                                    Button(onClick = { attempt++ }) { Text(stringResource(R.string.pair_new_code)) }
+                                    InkButton(stringResource(R.string.pair_new_code), { attempt++ })
                                 }
                                 showWords && o.words.isNotEmpty() -> {
                                     PairingWords(o.words, Modifier.fillMaxWidth().widthIn(max = 300.dp))
@@ -338,7 +340,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    OutlinedButton(onClick = ::close, modifier = Modifier.testTag("pairDone")) { Text(stringResource(R.string.done)) }
+                    InkButton(stringResource(R.string.done), ::close, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("pairDone"))
                 }
             }
         }
@@ -521,7 +523,7 @@ fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
         )
         if (answer == Answer.Added || answer == Answer.TurnedAway) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
+                InkButton(stringResource(R.string.done), ::close, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -588,11 +590,7 @@ private fun PairingRequestBody(
                             colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
                             modifier = Modifier.weight(1f).testTag("pairAdd"),
                         ) { Text(stringResource(R.string.pair_request_add, name), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-                        OutlinedButton(
-                            onClick = { onAnswer(false) },
-                            enabled = answer == Answer.None,
-                            modifier = Modifier.testTag("pairDecline"),
-                        ) { Text(stringResource(R.string.pair_request_decline)) }
+                        InkButton(stringResource(R.string.pair_request_decline), { onAnswer(false) }, style = InkButtonStyle.Secondary, enabled = answer == Answer.None, modifier = Modifier.testTag("pairDecline"))
                     }
                 }
                 Answer.Added -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -612,7 +610,7 @@ private fun PairingRequestBody(
                     )
                     if (onNewCode != null) {
                         Spacer(Modifier.height(Spacing.s3))
-                        Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+                        InkButton(stringResource(R.string.pair_new_code), onNewCode, modifier = Modifier.testTag("pairNewCode"))
                     }
                 }
             }
@@ -676,11 +674,7 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                         Spacer(Modifier.width(Spacing.s2))
                         Text(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy))
                     }
-                    Button(
-                        onClick = onSaved,
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.weight(1f).testTag("recoverySaved"),
-                    ) { Text(stringResource(R.string.recovery_saved)) }
+                    InkButton(stringResource(R.string.recovery_saved), onSaved, modifier = Modifier.weight(1f).testTag("recoverySaved"))
                 }
             }
         }
@@ -720,8 +714,7 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
         HorizontalDivider(color = ink.outline)
         Spacer(Modifier.height(Spacing.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = {
+            InkButton(stringResource(if (testing) R.string.diag_testing else R.string.diag_test), {
                     testing = true
                     repository.syncNow()
                     scope.launch {
@@ -729,17 +722,11 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
                         repository.refreshSync()
                         testing = false
                     }
-                },
-                enabled = !testing && status.isOn,
-                modifier = Modifier.weight(1f).testTag("diagTest"),
-            ) { Text(stringResource(if (testing) R.string.diag_testing else R.string.diag_test)) }
-            OutlinedButton(
-                onClick = {
+                }, style = InkButtonStyle.Secondary, enabled = !testing && status.isOn, modifier = Modifier.weight(1f).testTag("diagTest"))
+            InkButton(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy), {
                     DeviceAuth.copy(context, context.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
                     copied = true
-                },
-                modifier = Modifier.weight(1f),
-            ) { Text(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy)) }
+                }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f))
         }
         Text(
             stringResource(R.string.diag_copy_detail),
@@ -748,7 +735,7 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
             modifier = Modifier.padding(top = Spacing.s2),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet)
         }
     }
 }

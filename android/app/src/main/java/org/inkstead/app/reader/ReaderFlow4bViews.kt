@@ -81,6 +81,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The handle on the page's edge (Margin A2): pulling it makes room for notes, the width following
@@ -469,13 +471,9 @@ internal fun FlashcardDialog(back: String, source: String, onDismiss: () -> Unit
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = front.isNotBlank() && answer.isNotBlank(),
-                onClick = { onAdd(front, answer) },
-                modifier = Modifier.testTag("flashcardAdd"),
-            ) { Text(stringResource(R.string.reader_add_card)) }
+            InkButton(stringResource(R.string.reader_add_card), { onAdd(front, answer) }, style = InkButtonStyle.Quiet, enabled = front.isNotBlank() && answer.isNotBlank(), modifier = Modifier.testTag("flashcardAdd"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

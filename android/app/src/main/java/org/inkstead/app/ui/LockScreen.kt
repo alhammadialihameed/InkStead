@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
 
 /**
  * A lock screen: the lock in a circle, a title, a message, one secure field and the unlock
@@ -110,12 +111,7 @@ fun LockScreen(
         }
         Spacer(Modifier.height(Spacing.s4))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Button(
-                onClick = onUnlock,
-                enabled = canUnlock,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("lockUnlock"),
-            ) { Text(if (busy) busyLabel else unlockLabel) }
+            InkButton(if (busy) busyLabel else unlockLabel, onUnlock, enabled = canUnlock, modifier = Modifier.testTag("lockUnlock"))
             if (busy) {
                 CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
             }

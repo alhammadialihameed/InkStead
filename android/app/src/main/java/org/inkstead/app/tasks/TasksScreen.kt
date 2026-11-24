@@ -112,6 +112,8 @@ import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
 import java.time.LocalDate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The Tasks overview (LRN-01, flow 9): every open task in the library, from notes, todo.txt and
@@ -599,9 +601,7 @@ private fun FilterRow(
             KbChip(stringResource(R.string.kb_show_done), selected = filter.includeDone, tag = "showDone") { onChange(filter.copy(includeDone = !filter.includeDone), sources) }
         }
         if (filtered) {
-            TextButton(onClick = { onChange(TaskFilter(includeDone = filter.includeDone), emptyList()) }, modifier = Modifier.testTag("clearFilters")) {
-                Text(stringResource(R.string.kb_clear), color = ink.accent)
-            }
+            InkButton(stringResource(R.string.kb_clear), { onChange(TaskFilter(includeDone = filter.includeDone), emptyList()) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("clearFilters"))
             Text(
                 stringResource(R.string.kb_n_of_m, shownCount, tasks.size),
                 style = MaterialTheme.typography.bodySmall,
@@ -1104,11 +1104,9 @@ private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Uni
             }
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onAdd(text, due?.toString()) }, modifier = Modifier.testTag("addTask")) {
-                Text(stringResource(R.string.kb_add_task))
-            }
+            InkButton(stringResource(R.string.kb_add_task), { onAdd(text, due?.toString()) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank(), modifier = Modifier.testTag("addTask"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1186,10 +1184,8 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim(), icon) }, modifier = Modifier.testTag("confirmSaveView")) {
-                Text(stringResource(R.string.kb_save_view))
-            }
+            InkButton(stringResource(R.string.kb_save_view), { onSave(name.trim(), icon) }, style = InkButtonStyle.Quiet, enabled = name.isNotBlank(), modifier = Modifier.testTag("confirmSaveView"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

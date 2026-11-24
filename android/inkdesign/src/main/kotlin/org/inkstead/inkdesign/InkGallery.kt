@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.InkTokens
+import kotlinx.coroutines.launch
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.toColorScheme
 import kotlin.math.roundToInt
@@ -72,6 +73,18 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("split-view", "Split view", 2) { SplitViewGallery() },
     GalleryEntry("floating-window", "Floating window", 2) { FloatingWindowGallery() },
     GalleryEntry("quick-switcher", "Quick switcher", 2) { QuickSwitcherGallery() },
+    GalleryEntry("banner", "Banner", 3) { BannerGallery() },
+    GalleryEntry("toast", "Toast", 3) { ToastGallery() },
+    GalleryEntry("tip", "Tip", 3) { TipGallery() },
+    GalleryEntry("sync-status", "Sync status", 3) { SyncStatusGallery() },
+    GalleryEntry("progress", "Progress", 3) { ProgressGallery() },
+    GalleryEntry("empty-state", "Empty state", 3) { EmptyStateGallery() },
+    GalleryEntry("context-bar", "Context bar", 3) { ContextBarGallery() },
+    GalleryEntry("badge", "Badge", 3) { BadgeGallery() },
+    GalleryEntry("reminder-card", "Reminder card", 3) { ReminderCardGallery() },
+    GalleryEntry("stat-tile", "Stat tile", 3) { StatTileGallery() },
+    GalleryEntry("numbered-steps", "Numbered steps", 3) { NumberedStepsGallery() },
+    GalleryEntry("consent-sheet", "Consent sheet", 3) { ConsentSheetGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -671,6 +684,124 @@ private fun QuickSwitcherGallery() {
             highlighted = 0,
             onOpen = { opened = results[it].name; open = false },
             onDismiss = { open = false },
+        )
+    }
+}
+
+@Composable
+private fun BannerGallery() {
+    var shown by remember { mutableStateOf(true) }
+    if (shown) {
+        InkBanner("Couldn't open Lab 4.pdf", InkBannerKind.Danger, message = "The file is damaged.", actionLabel = "Restore", closeLabel = "Close", onClose = { shown = false }, modifier = Modifier.testTag("banner-danger"))
+    }
+    InkBanner("Sync is paused", InkBannerKind.Warning, message = "No connection.", modifier = Modifier.testTag("banner-warning"))
+}
+
+@Composable
+private fun ToastGallery() {
+    val host = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var undone by remember { mutableStateOf(false) }
+    InkButton("Move to trash", {
+        scope.launch {
+            if (host.showSnackbar("Moved 3 items to the trash.", actionLabel = "Undo") == androidx.compose.material3.SnackbarResult.ActionPerformed) undone = true
+        }
+    }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("toast-open"))
+    Text("Undone $undone", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("toast-undone"))
+    androidx.compose.material3.SnackbarHost(host) { InkToast(it) }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun TipGallery() {
+    val state = androidx.compose.material3.rememberTooltipState(isPersistent = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    InkTip("Tip", "Tap with two fingers to undo.", state, "Got it", { state.dismiss() }) {
+        InkButton("Show tip", { scope.launch { state.show() } }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("tip-open"))
+    }
+}
+
+@Composable
+private fun SyncStatusGallery() {
+    var taps by remember { mutableStateOf(0) }
+    InkSyncStatus(InkSyncState.Synced, "Synced", "Up to date", { taps++ }, modifier = Modifier.testTag("sync-synced"))
+    InkSyncStatus(InkSyncState.Syncing, "Indexing", "Handwriting", {}, progress = 0.26f, progressText = "26 percent", modifier = Modifier.testTag("sync-indexing"))
+    Text("Taps $taps", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("sync-taps"))
+}
+
+@Composable
+private fun ProgressGallery() {
+    var cancelled by remember { mutableStateOf(false) }
+    InkProgress("Importing from Goodnotes", 0.3f, percent = "30 percent", detail = "12 of 40 notebooks", cancelLabel = "Cancel", onCancel = { cancelled = true }, modifier = Modifier.testTag("progress"))
+    InkProgress("Preparing", null, modifier = Modifier.testTag("progress-indeterminate"))
+    Text("Cancelled $cancelled", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("progress-cancelled"))
+}
+
+@Composable
+private fun EmptyStateGallery() {
+    InkEmptyState("No notebooks yet", text = "Make one, or import from another app.", primaryLabel = "New notebook", quietLabel = "Import", modifier = Modifier.testTag("empty-state"))
+}
+
+@Composable
+private fun ContextBarGallery() {
+    var recognized by remember { mutableStateOf(false) }
+    InkContextBar("This looks like a scan. Recognize text?", quiet = listOf("Not now" to {}), mainLabel = "Recognize", onMain = { recognized = true }, modifier = Modifier.testTag("context-bar"))
+    Text("Recognized $recognized", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("context-recognized"))
+}
+
+@Composable
+private fun BadgeGallery() {
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkBadge("3", kind = InkBadgeKind.Count, modifier = Modifier.testTag("badge-count"))
+        InkBadge("Pinned", modifier = Modifier.testTag("badge-pinned"))
+        InkBadge("New", kind = InkBadgeKind.New)
+        InkBadge("Leaves this device", kind = InkBadgeKind.Warning)
+    }
+}
+
+@Composable
+private fun ReminderCardGallery() {
+    var result by remember { mutableStateOf("none") }
+    InkReminderCard("Reminder, today 16:00", "Hand in the lab report", "Week plan, line 12", "Done", { result = "done" }, "Later", { result = "later" }, { result = "open" }, modifier = Modifier.testTag("reminder"))
+    Text("Result $result", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("reminder-result"))
+}
+
+@Composable
+private fun StatTileGallery() {
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkStatTile("12", "Streak", "Streak, 12 days", modifier = Modifier.weight(1f).testTag("stat-streak"))
+        InkStatTile("3", "Need a look", "Warning, need a look, 3", warning = true, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun NumberedStepsGallery() {
+    InkNumberedSteps(
+        steps = listOf("On your other tablet, open Sync.", "Point this camera at the code.", "Wait for the library."),
+        states = listOf(InkStepState.Done, InkStepState.Current, InkStepState.Todo),
+        spoken = { i -> "Step ${i + 1} of 3, " + listOf("done", "current", "to do")[i] },
+        modifier = Modifier.testTag("steps"),
+    )
+}
+
+@Composable
+private fun ConsentSheetGallery() {
+    var open by remember { mutableStateOf(false) }
+    var answer by remember { mutableStateOf("none") }
+    var tick by remember { mutableStateOf(false) }
+    InkButton("Record", { open = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("consent-open"))
+    Text("Answer $answer", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("consent-answer"))
+    if (open) {
+        InkConsentSheet(
+            title = "Record while you write",
+            points = listOf("The recording stays on this device.", "You can delete it at any time."),
+            notNowLabel = "Not now",
+            onNotNow = { open = false; answer = "not now" },
+            actionLabel = "Record",
+            onAction = { open = false; answer = "record" },
+            tickLabel = "Don't ask again",
+            ticked = tick,
+            onTick = { tick = it },
         )
     }
 }

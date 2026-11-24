@@ -68,6 +68,8 @@ import org.inkstead.app.search.RecognizedWords
 import org.inkstead.app.search.SearchMarks
 import org.inkstead.app.search.SpokenMatch
 import org.inkstead.app.search.placedOnPages
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * Find in this notebook (flow 5, Main and Search A3): what the bar has found and where it is.
@@ -236,9 +238,7 @@ fun NotebookFindBar(
             }
             if (!compact) scopeSwitch()
             if (!compact) Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDone, modifier = Modifier.testTag("findDone")) {
-                Text(stringResource(R.string.find_done), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
-            }
+            InkButton(stringResource(R.string.find_done), onDone, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("findDone"))
         }
         if (compact && hasAudio) Box(Modifier.padding(start = 16.dp, bottom = 8.dp)) { scopeSwitch() }
         if (find.current != null && find.current?.box == null) {

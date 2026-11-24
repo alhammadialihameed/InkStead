@@ -83,6 +83,7 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.encryption.EncryptionSheet
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.inkdesign.InkButton
 
 /** The sheet the looks actions show. */
 sealed interface LooksSheet {
@@ -432,11 +433,7 @@ private fun DoneButton(onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Row(Modifier.fillMaxWidth().padding(top = Spacing.s6)) {
         Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onClick,
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.testTag("looksDone"),
-        ) { Text(stringResource(R.string.looks_done)) }
+        InkButton(stringResource(R.string.looks_done), onClick, modifier = Modifier.testTag("looksDone"))
     }
 }
 
