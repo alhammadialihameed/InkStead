@@ -121,7 +121,7 @@
     {"platform": "android", "step": "none", "control": "Our own capsule in the top app bar and the card as a Popup (phones: a ModalBottomSheet); the foreground service notification is the system's.", "colors": "Surface(color = recording-bar-capsule, border = BorderStroke(1.5.dp, recording-bar-capsule-edge)); paused uses the paused tokens; buttons are FilledTonalButton with containerColor recording-bar-button and contentColor recording-bar-button-label; Stop uses recording-bar-stop and recording-bar-stop-icon.", "behaviour": "Ours: Role.Button with the state as stateDescription, ripple, keyboard focus, a live region only for Paused and Stopped. To be checked on a device with TalkBack (#236)."},
     {"platform": "harmony", "step": "none", "control": "Our own capsule in the title bar and the card as a bindPopup with our builder (phones: bindSheet); the live view notification is the system's.", "colors": "Capsule backgroundColor recording-bar-capsule, border 1.5 vp recording-bar-capsule-edge; card backgroundColor recording-bar-card with border recording-bar-card-edge; buttons and Stop from the tokens; focusBox in recording-bar-focus.", "behaviour": "Ours: accessibilityText with the time, press effect, the haptic on Mark moment. To be checked on a device with ScreenReader (#236)."}
   ],
-  "icons": [],
+  "icons": ["pause", "stop"],
   "sources": [
     "Canvas \"Inkstead screens\": Recording while writing, Moment marked, Name this moment, Recording paused, Recording paused by another app (flow 5); Recording: Ask and Ask during the recording (flow 5, M12 additions).",
     "Finished element pages (the catalog): Recording bar.",

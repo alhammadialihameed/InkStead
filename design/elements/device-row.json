@@ -90,7 +90,7 @@
     {"platform": "android", "step": "native", "control": "Material 3 ListItem in a LazyColumn, with Modifier.clickable", "colors": "ListItemDefaults.colors: headlineColor on-surface, supportingColor on-surface-muted, leadingIconColor on-surface-muted, trailingIconColor from the state token; disabled colors on-surface-disabled.", "behaviour": "Native ripple, 72 dp two-line rows, 48 dp targets; the state in stateDescription."},
     {"platform": "harmony", "step": "own-style", "control": "ArkUI List with ListItem; our row content built from Row, Image and Text", "colors": "List divider outline; the row's colors from the element tokens through stateStyles (pressed surface-sunken).", "behaviour": "Kept from List: press effect and ScreenReader list semantics. Check on a device that the row reads as one item (#236)."}
   ],
-  "icons": ["synced", "syncing", "offline"],
+  "icons": ["synced", "syncing", "offline", "tablet", "phone", "laptop"],
   "sources": [
     "Canvas \"Inkstead screens\", flow 7 Sync: Sync and devices, sync on; eight devices with long names; Device details (this device, iPhone, Galaxy Tab, Mac); Revoke a device.",
     "Finished element pages (the catalog): Device row.",
