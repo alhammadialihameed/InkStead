@@ -111,4 +111,17 @@ class CircleToLassoTest {
         assertFalse(StubCanvasGeometry.isLoop(flat(zigzag)))
         assertEquals(22.68f, StubCanvasGeometry.circleToLassoClosePt(), 0.01f)
     }
+
+    /** T12: "8 mm across" both ways, as the core: a small round loop or a long flat one is no circle. */
+    @Test
+    fun aLoopIsEightMillimetresAcrossBothWays() {
+        val mm = 72f / 25.4f
+        fun ellipse(w: Float, h: Float) = (0..80).flatMap { k ->
+            val a = Math.PI * 2 * k / 80
+            listOf(100f + w / 2 * cos(a).toFloat(), 100f + h / 2 * sin(a).toFloat())
+        }.toFloatArray()
+        assertTrue(StubCanvasGeometry.isLoop(ellipse(9 * mm, 9 * mm)))
+        assertFalse(StubCanvasGeometry.isLoop(ellipse(6 * mm, 6 * mm)))
+        assertFalse(StubCanvasGeometry.isLoop(ellipse(40 * mm, 5 * mm)))
+    }
 }

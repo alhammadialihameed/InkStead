@@ -51,7 +51,8 @@ export function isLoopLocal(points: number[]): boolean {
   }
   const diag = Math.hypot(maxX - minX, maxY - minY);
   const gap = Math.hypot(pts[(n - 1) * 2] - pts[0], pts[(n - 1) * 2 + 1] - pts[1]);
-  if (diag < CIRCLE_MIN_SIZE_PT || gap > CIRCLE_CLOSE_PT || gap > diag * 0.5) {
+  // 8 mm across both ways, as the core.
+  if (Math.min(maxX - minX, maxY - minY) < CIRCLE_MIN_SIZE_PT || gap > CIRCLE_CLOSE_PT || gap > diag * 0.5) {
     return false;
   }
   // Turning over segments of at least 2 pt, so jitter at the pen's slow start and end doesn't count.

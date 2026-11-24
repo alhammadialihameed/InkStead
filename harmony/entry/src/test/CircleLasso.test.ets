@@ -166,5 +166,21 @@ export default function circleLassoTest() {
       expect(input.circleSelected).assertFalse();
       expect(host.strokes.length).assertEqual(2);
     });
+
+    // T12: "8 mm across" both ways, as the core: a small round loop or a long flat one is no circle.
+    it('aLoopIsEightMillimetresAcrossBothWays', 0, () => {
+      const mm = 72 / 25.4;
+      const ellipse = (w: number, h: number): number[] => {
+        const out: number[] = [];
+        for (let k = 0; k <= 80; k++) {
+          const a = Math.PI * 2 * k / 80;
+          out.push(100 + w / 2 * Math.cos(a), 100 + h / 2 * Math.sin(a));
+        }
+        return out;
+      };
+      expect(isLoopLocal(ellipse(9 * mm, 9 * mm))).assertTrue();
+      expect(isLoopLocal(ellipse(6 * mm, 6 * mm))).assertFalse();
+      expect(isLoopLocal(ellipse(40 * mm, 5 * mm))).assertFalse();
+    });
   });
 }
