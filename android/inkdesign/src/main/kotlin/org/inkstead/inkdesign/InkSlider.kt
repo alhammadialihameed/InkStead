@@ -6,11 +6,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.LocalInkColors
 import kotlin.math.roundToInt
@@ -30,6 +31,7 @@ import kotlin.math.roundToInt
  * in the element's colors with no alpha. [steps] gives the stops between the ends (0 for continuous); the platform's
  * tick plays at each stop and at the ends. TalkBack: "Target retention, 90 percent, slider".
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InkSlider(
     label: String,
@@ -45,6 +47,18 @@ fun InkSlider(
     val ink = LocalInkColors.current
     val haptics = LocalHapticFeedback.current
     val interactions = remember { MutableInteractionSource() }
+    val colors = SliderDefaults.colors(
+        thumbColor = SliderTokens.fill(ink),
+        activeTrackColor = SliderTokens.fill(ink),
+        inactiveTrackColor = SliderTokens.track(ink),
+        activeTickColor = SliderTokens.fill(ink),
+        inactiveTickColor = SliderTokens.fill(ink),
+        disabledThumbColor = SliderTokens.fillDisabled(ink),
+        disabledActiveTrackColor = SliderTokens.fillDisabled(ink),
+        disabledInactiveTrackColor = SliderTokens.trackDisabled(ink),
+        disabledActiveTickColor = SliderTokens.fillDisabled(ink),
+        disabledInactiveTickColor = SliderTokens.fillDisabled(ink),
+    )
     val muted = if (enabled) SliderTokens.value(ink) else SliderTokens.labelDisabled(ink)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Read once, with the slider.
@@ -64,22 +78,18 @@ fun InkSlider(
             valueRange = valueRange,
             steps = steps,
             interactionSource = interactions,
-            colors = SliderDefaults.colors(
-                thumbColor = SliderTokens.fill(ink),
-                activeTrackColor = SliderTokens.fill(ink),
-                inactiveTrackColor = SliderTokens.track(ink),
-                activeTickColor = SliderTokens.fill(ink),
-                inactiveTickColor = SliderTokens.fill(ink),
-                disabledThumbColor = SliderTokens.fillDisabled(ink),
-                disabledActiveTrackColor = SliderTokens.fillDisabled(ink),
-                disabledInactiveTrackColor = SliderTokens.trackDisabled(ink),
-                disabledActiveTickColor = SliderTokens.fillDisabled(ink),
-                disabledInactiveTickColor = SliderTokens.fillDisabled(ink),
-            ),
+            colors = colors,
+            // Material's bar is 44 dp tall and the slider as tall as its bar: 48 dp makes the touch target 48 dp.
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = interactions,
+                    colors = colors,
+                    enabled = enabled,
+                    thumbSize = DpSize(4.dp, 48.dp),
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                // The touch target reaches 48 dp around the 44 dp track and bar.
-                .minimumInteractiveComponentSize()
                 .inkFocusRing(interactions, SliderTokens.focus(ink), corner = 12.dp)
                 .semantics {
                     contentDescription = label
