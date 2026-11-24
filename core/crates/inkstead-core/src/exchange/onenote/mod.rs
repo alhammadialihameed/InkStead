@@ -116,6 +116,7 @@ pub(super) fn read(
         match store::inspect_file(&file) {
             Some(f) if f.kind == store::Kind::TableOfContents => return Err(bad(TOC.into())),
             Some(f) if f.encrypted => return Err(bad(LOCKED.into())),
+            Some(f) if f.damaged => return Err(bad(DAMAGED.into())),
             _ => {}
         }
         drop(file);
@@ -137,6 +138,9 @@ pub(super) fn read(
 /// The message for a notebook's table of contents.
 const TOC: &str = "this is the table of contents of a notebook, not a section: export the \
                    notebook as a OneNote package (.onepkg) or pick its .one files";
+
+/// The message for a section whose lists point to far more than it holds.
+const DAMAGED: &str = "the section is damaged: its lists point to far more than the file holds";
 
 /// The message for a password-protected section.
 const LOCKED: &str = "the section is protected with a password: remove the password in OneNote \
@@ -162,13 +166,20 @@ fn leave_out_locked(dir: &Path, root: &Path, report: &mut ImportReport) -> Resul
         {
             continue;
         }
-        let locked = fs::File::open(&path)
+        let facts = fs::File::open(&path)
             .ok()
-            .and_then(|f| store::inspect_file(&f))
-            .is_some_and(|f| f.encrypted);
-        if locked {
+            .and_then(|f| store::inspect_file(&f));
+        if facts.as_ref().is_some_and(|f| f.encrypted) {
             fs::remove_file(&path).at(&path)?;
             report.issue(ImportIssueKind::Encrypted, &section_name(&path, root), "");
+        } else if facts.as_ref().is_some_and(|f| f.damaged) {
+            // Not given to the parser either.
+            fs::remove_file(&path).at(&path)?;
+            report.issue(
+                ImportIssueKind::Unreadable,
+                &section_name(&path, root),
+                DAMAGED,
+            );
         }
     }
     Ok(())

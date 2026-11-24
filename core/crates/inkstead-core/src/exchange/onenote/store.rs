@@ -65,7 +65,14 @@ pub(in crate::exchange) enum Kind {
 pub(super) struct Facts {
     pub kind: Kind,
     pub encrypted: bool,
+    /// Its lists point to far more than a section holds (more than `MAX_READ` to look
+    /// through): damage or a hostile file, not given to the parser.
+    pub damaged: bool,
 }
+
+/// The most bytes the first look reads in all: 100,000 lists of up to 64 MB each was hundreds of
+/// gigabytes of reading.
+const MAX_READ: u64 = 256 * 1024 * 1024;
 
 /// A file node list fragment is never larger than this; a reference to
 /// more is damage, not data.
@@ -107,15 +114,21 @@ fn inspect_with(read: impl Fn(u64, u64) -> Option<Vec<u8>>) -> Option<Facts> {
         _ => return None,
     };
     let root = chunk64x32(&header, ROOT_LIST)?;
+    let (encrypted, damaged) = match walk(&read, root) {
+        Some(encrypted) => (encrypted, false),
+        None => (false, true),
+    };
     Some(Facts {
         kind,
-        encrypted: walk(&read, root),
+        encrypted,
+        damaged,
     })
 }
 
 /// True when any list reachable from `root` marks an object space as
-/// encrypted.
-fn walk(read: &impl Fn(u64, u64) -> Option<Vec<u8>>, root: (u64, u64)) -> bool {
+/// encrypted; `None` when the lists need more than `MAX_READ` to look through.
+fn walk(read: &impl Fn(u64, u64) -> Option<Vec<u8>>, root: (u64, u64)) -> Option<bool> {
+    let mut budget = MAX_READ;
     let mut queue = vec![root];
     let mut seen = HashSet::new();
     let mut nodes = 0usize;
@@ -131,6 +144,10 @@ fn walk(read: &impl Fn(u64, u64) -> Option<Vec<u8>>, root: (u64, u64)) -> bool {
             if hops > 1 && (seen.len() >= MAX_LISTS || !seen.insert(stp)) {
                 break;
             }
+            if cb > budget {
+                return None;
+            }
+            budget -= cb;
             let Some(data) = read(stp, cb) else {
                 break;
             };
@@ -160,7 +177,7 @@ fn walk(read: &impl Fn(u64, u64) -> Option<Vec<u8>>, root: (u64, u64)) -> bool {
                     matches!(id, REVISION_MANIFEST_START6 | REVISION_MANIFEST_START7)
                         && u16_at(body, 44) == Some(ENCRYPTED);
                 if id == ENCRYPTION_KEY || encrypted_revision {
-                    return true;
+                    return Some(true);
                 }
                 // BaseType 2: the node starts with a reference to another
                 // file node list.
@@ -179,7 +196,7 @@ fn walk(read: &impl Fn(u64, u64) -> Option<Vec<u8>>, root: (u64, u64)) -> bool {
             }
         }
     }
-    false
+    Some(false)
 }
 
 /// A `FileNodeChunkReference` ([MS-ONESTORE] 2.2.4.2) in the formats the
@@ -451,6 +468,29 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(5))
             .expect("the walk did not end");
         assert_eq!(found, Some(false));
+    }
+
+    /// The first look reads at most `MAX_READ` in all: 100,000 lists of up to 64 MB each was
+    /// hundreds of gigabytes of reading. A section that needs more is damage.
+    #[test]
+    fn lists_that_need_more_than_the_budget_are_damage() {
+        let mut bytes = build::section(false);
+        // The root list says it is 300 MB long.
+        bytes[ROOT_LIST + 8..ROOT_LIST + 12].copy_from_slice(&(300u32 << 20).to_le_bytes());
+        let asked = std::cell::Cell::new(0u64);
+        let facts = inspect_with(|stp, cb| {
+            asked.set(asked.get() + cb);
+            slice(&bytes, stp, cb).map(<[u8]>::to_vec)
+        })
+        .unwrap();
+        assert!(facts.damaged);
+        assert!(!facts.encrypted);
+        assert!(
+            asked.get() <= HEADER_SIZE as u64,
+            "nothing past the header was read"
+        );
+        // A plain section is no damage.
+        assert!(!inspect(&build::section(false)).unwrap().damaged);
     }
 
     #[test]

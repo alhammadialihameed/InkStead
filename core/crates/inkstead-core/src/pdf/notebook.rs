@@ -768,6 +768,16 @@ fn jpeg_info(b: &[u8]) -> Option<(u32, u32, u8)> {
 
 /// Decodes an 8-bit, non-interlaced PNG (gray, RGB, palette, with or
 /// without alpha).
+/// The most pixels a picture on a page is decoded with for the PDF (8192 × 8192): a small file
+/// that declares 16384 × 16384 and inflates to it took about 3 GB (inflated rows, pixels and the
+/// palette's colors). A bigger picture is left out of the PDF.
+const MAX_PNG_PIXELS: u64 = 64 << 20;
+
+/// Whether a picture of `w` × `h` pixels is decoded for the PDF.
+fn png_fits(w: u32, h: u32) -> bool {
+    w > 0 && h > 0 && u64::from(w) * u64::from(h) <= MAX_PNG_PIXELS
+}
+
 fn decode_png(b: &[u8]) -> Option<Image> {
     if !b.starts_with(b"\x89PNG\r\n\x1a\n") {
         return None;
@@ -800,7 +810,7 @@ fn decode_png(b: &[u8]) -> Option<Image> {
         }
         i += 12 + len;
     }
-    if depth != 8 || interlace != 0 || w == 0 || h == 0 || w > 16384 || h > 16384 {
+    if depth != 8 || interlace != 0 || !png_fits(w, h) {
         return None;
     }
     let channels: usize = match ctype {
@@ -1822,6 +1832,30 @@ impl Notebook {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_is_decoded_up_to_a_pixel_budget() {
+        assert!(png_fits(8192, 8192));
+        assert!(png_fits(16384, 4096));
+        assert!(!png_fits(16384, 4097));
+        assert!(!png_fits(16384, 16384));
+        assert!(!png_fits(0, 10));
+        // A header that declares more than the budget is no picture, before anything is
+        // inflated.
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&16384u32.to_be_bytes());
+        ihdr.extend_from_slice(&16384u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png.extend_from_slice(&(ihdr.len() as u32).to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&ihdr);
+        png.extend_from_slice(&[0; 4]);
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IEND");
+        png.extend_from_slice(&[0; 4]);
+        assert!(decode_png(&png).is_none());
+    }
     use crate::Library;
     use crate::edit::pen::{CommitOptions, PenExtras};
     use crate::ink::{Color, InkPoint, StrokeStyle, Tool};
