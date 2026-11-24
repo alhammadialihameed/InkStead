@@ -77,6 +77,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSegmented
 
 /**
  * The local graph of a note (MD-22): the note in the middle, what it links to and what links to it
@@ -191,17 +192,13 @@ private fun GraphControls(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
     ) {
         Text(stringResource(R.string.graph_depth), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
-        SingleChoiceSegmentedButtonRow(Modifier.width(120.dp).testTag("graphDepth")) {
-            (1..3).forEach { d ->
-                SegmentedButton(
-                    selected = options.depth == d,
-                    onClick = { onOptions(options.copy(depth = d), true) },
-                    shape = SegmentedButtonDefaults.itemShape(d - 1, 3),
-                    icon = {},
-                    modifier = Modifier.testTag("graphDepth$d"),
-                ) { Text("$d") }
-            }
-        }
+        InkSegmented(
+            options = listOf("1", "2", "3"),
+            selected = options.depth - 1,
+            onSelect = { onOptions(options.copy(depth = it + 1), true) },
+            modifier = Modifier.width(168.dp).testTag("graphDepth"),
+            tags = listOf("graphDepth1", "graphDepth2", "graphDepth3"),
+        )
         Box(Modifier.weight(1f))
         Box {
             val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing

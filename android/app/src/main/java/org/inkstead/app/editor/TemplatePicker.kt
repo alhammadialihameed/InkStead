@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.toArgb
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.Templates
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 
 /** Display name of a template; unknown names (newer cores) are shown as they are. */
@@ -410,11 +411,7 @@ private fun PaperOptions(
                             .clip(RoundedCornerShape(10.dp))
                             .selectable(selected = position == pos, role = Role.RadioButton, onClick = { onPosition(pos) }),
                     ) {
-                        RadioButton(
-                            selected = position == pos,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(selectedColor = ink.accent),
-                        )
+                        InkRadio(selected = position == pos, onClick = null)
                         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
                     }
                 }

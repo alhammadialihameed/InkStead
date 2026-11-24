@@ -73,6 +73,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkTextField
 
 /**
@@ -231,11 +232,11 @@ fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (Export
             // Scrolls: with many layers (up to 64) the tape option went below the dialog.
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = all, onClick = { all = true })
+                    InkRadio(selected = all, onClick = { all = true })
                     Text(stringResource(R.string.cv_export_all_pages))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = !all, onClick = { all = false })
+                    InkRadio(selected = !all, onClick = { all = false })
                     Text(stringResource(R.string.cv_export_this_page))
                 }
                 if (live.size > 1) {

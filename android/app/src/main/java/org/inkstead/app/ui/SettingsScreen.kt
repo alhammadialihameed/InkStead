@@ -77,6 +77,7 @@ import org.inkstead.app.design.LocalInkOpen
 import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.document.DarkPages
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkRadio
 
 /**
  * Settings (UI-03, flow 8): the fourteen groups in a list with the search field, and the open
@@ -950,12 +951,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag
             .testTag(tag),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) ink.onSurface else ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            enabled = enabled,
-            colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
-        )
+        InkRadio(selected = selected, onClick = null, enabled = enabled)
     }
 }
 
