@@ -424,7 +424,12 @@ private struct KnowledgeChrome: ViewModifier {
                     openedDailyOnLaunch = true
                     actions.request = .daily
                 }
-                if let request = actions.request { perform(request) }
+                if let request = actions.request {
+                    perform(request)
+                } else {
+                    // Requests that waited for an unlock before the system ended the app.
+                    WaitingRequests.shared.handOn()
+                }
             }
             .task(id: store.revision) {
                 // Widgets and reminders follow the library, a moment after the last change.
@@ -512,11 +517,16 @@ private struct KnowledgeChrome: ViewModifier {
     /// ORG-20: an action from Siri or Shortcuts that opened the app. While
     /// the app lock is on it waits for the unlock.
     private func performAssistant(_ request: AssistantRequest) {
+        // The next request waiting for the unlock, once this one is handled.
+        defer { WaitingRequests.shared.handOn() }
         let lock = AppLockController.shared
         // `isLockedNow`: Siri or Shortcuts may open the app before it is active again, while
         // `isLocked` only turns on when it is.
         if lock.isLockedNow {
-            lock.afterUnlock = { AssistantRequests.post(request) }
+            switch request {
+            case .open(let path): WaitingRequests.shared.add(.openNote(path))
+            case .record: WaitingRequests.shared.add(.record)
+            }
             return
         }
         guard store.isLoaded, let backend = store.backend else {
@@ -536,6 +546,8 @@ private struct KnowledgeChrome: ViewModifier {
 
     private func perform(_ request: KnowledgeActions.Request) {
         actions.request = nil
+        // The next request waiting for the unlock, once this one is handled.
+        defer { WaitingRequests.shared.handOn() }
         guard let knowledge = store.backend?.knowledge else { return }
         do {
             switch request {
@@ -545,7 +557,7 @@ private struct KnowledgeChrome: ViewModifier {
                 let lock = AppLockController.shared
                 if KnowledgeLockGate.step(for: request, lockedNow: lock.isLockedNow,
                                           capturesWhileLocked: lock.capturesWhileLocked) == .waitForUnlock {
-                    lock.afterUnlock = { KnowledgeActions.shared.request = request }
+                    WaitingRequests.shared.add(.daily)
                     return
                 }
                 let entry = try knowledge.dailyNote(date: "")
@@ -558,7 +570,7 @@ private struct KnowledgeChrome: ViewModifier {
                 let step = KnowledgeLockGate.step(for: request, lockedNow: lock.isLockedNow,
                                                   capturesWhileLocked: lock.capturesWhileLocked)
                 if step == .waitForUnlock {
-                    lock.afterUnlock = { KnowledgeActions.shared.request = request }
+                    WaitingRequests.shared.add(.capture(kind: kind, via: via))
                     return
                 }
                 let entry = try knowledge.quickCapture(kind: step == .captureLocked ? "note" : kind, via: via)
@@ -570,8 +582,7 @@ private struct KnowledgeChrome: ViewModifier {
                 } else {
                     // Locked but not yet shown (the app is coming back): the lock screen comes up
                     // as it does, and the note opens once unlocked.
-                    let store = store
-                    lock.afterUnlock = { store.open(entry, from: KL.tr("Quick note")) }
+                    WaitingRequests.shared.add(.openNote(entry.path))
                 }
             case .newFromTemplate(let parent):
                 templatePreselected = nil

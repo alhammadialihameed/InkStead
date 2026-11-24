@@ -52,7 +52,9 @@ class MainActivity : AppCompatActivity() {
         supportFragmentManager.findFragmentByTag(EPUB_TAG)?.let { old ->
             supportFragmentManager.beginTransaction().remove(old).commitNowAllowingStateLoss()
         }
-        if (savedInstanceState == null) PendingShare.take(intent)
+        // The links waiting from before (also when the system ended the app), then this one.
+        PendingShare.load(this)
+        if (savedInstanceState == null) PendingShare.take(this, intent)
         // Debug builds: a notebook of handwriting for checking the background queue of search.
         if (BuildConfig.DEBUG && intent?.getBooleanExtra("demo.handwriting", false) == true) {
             org.inkstead.app.search.HandwritingDemo.requested = true
@@ -156,6 +158,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        PendingShare.take(intent)
+        PendingShare.take(this, intent)
     }
 }

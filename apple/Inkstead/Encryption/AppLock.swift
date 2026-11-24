@@ -72,7 +72,6 @@ final class AppLockController {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
     }
     /// What waited for the lock to go: a capture without "Quick capture while locked".
-    @ObservationIgnored var afterUnlock: (() -> Void)?
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
     @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
@@ -159,9 +158,8 @@ final class AppLockController {
         isLocked = false
         capture = nil
         updateWindows()
-        let next = afterUnlock
-        afterUnlock = nil
-        next?()
+        // What waited for the unlock, in turn (kept on disk while it waited).
+        WaitingRequests.shared.handOn()
     }
 
     /// Whether a quick capture may show its note now.
