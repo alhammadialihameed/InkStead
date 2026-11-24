@@ -12,6 +12,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant, InkGallery } from 'inkdesign';
 
 function settingText(s: CrashSettingValue): Resource {
   if (s === 'never') {
@@ -196,6 +197,8 @@ export struct CrashSettingsSection {
   @State reports: CrashReportSummary[] = [];
   @State viewing: string = '';
   @State showReport: boolean = false;
+  /** Developer builds: the design system's component gallery (Phase 3). */
+  @State showGallery: boolean = false;
 
   aboutToAppear(): void {
     this.setting = CrashCenter.setting();
@@ -317,8 +320,17 @@ export struct CrashSettingsSection {
                 .onClick(() => CrashCenter.testPanic())
                 .id('crashTestRust')
             }
+            InkButton({
+              label: $r('app.string.design_gallery'),
+              variant: InkButtonVariant.QUIET,
+              onTap: () => {
+                this.showGallery = true;
+              }
+            })
+              .id('designGallery')
           }
           .padding({ left: Spacing.s2, right: Spacing.s2 })
+          .bindContentCover($$this.showGallery, this.galleryCover(), { modalTransition: ModalTransition.DEFAULT })
         }
       }
       .width('100%')
@@ -335,6 +347,22 @@ export struct CrashSettingsSection {
         this.showReport = false;
       }
     }))
+  }
+
+  @Builder
+  galleryCover() {
+    Column() {
+      if (this.showGallery) {
+        InkGallery({
+          onClose: () => {
+            this.showGallery = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
   }
 
   @Builder

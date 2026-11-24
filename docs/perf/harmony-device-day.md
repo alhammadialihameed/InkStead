@@ -80,6 +80,7 @@ both, runs one class at a time and records the results in `docs/spec/tools/evide
 | ScreenReaderLabels | screen-reader labels | The library's and the editor's controls have a label | 30 s |
 | AppLock | App lock | It is in Settings, with a label | 30 s |
 | PageChangeBuilds | builds per page change | Turning pages hands the page list to the strip and the overview again 0 times | 1 min |
+| DesignGallery | Phase 3: the component gallery | Every element in the six themes; a settings row flips its switch, a button takes a tap, a task's box checks; the width follows phone, foldable and tablet | 1 min |
 
 About 6–8 min of tests per device, plus about 10 s per class to start `aa test`.
 

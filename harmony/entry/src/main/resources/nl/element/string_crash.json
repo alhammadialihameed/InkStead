@@ -123,6 +123,10 @@
     {
       "name": "crash_test_arkts",
       "value": "Crash in ArkTS"
+    },
+    {
+      "name": "design_gallery",
+      "value": "Ontwerpgalerij"
     }
   ]
 }
