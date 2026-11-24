@@ -570,10 +570,15 @@ private fun AppFrameBody(
 
     val currentFolder = (place as? Place.Folder)?.path ?: ""
 
-    // A link shared from a browser becomes a PDF in Web/ and opens (DOC-12).
+    // A link shared from a browser becomes a PDF in Web/ and opens (DOC-12). While the app is
+    // locked it waits (the effect runs again once it is unlocked).
     val sharedUrl = PendingShare.url
-    LaunchedEffect(sharedUrl) {
+    val shareLocked = org.inkstead.app.encryption.AppLockController.of(context).locked
+    LaunchedEffect(sharedUrl, shareLocked) {
         if (sharedUrl == null) return@LaunchedEffect
+        if (org.inkstead.app.knowledge.LinkSafety.share(shareLocked) == org.inkstead.app.knowledge.LinkSafety.Step.AfterUnlock) {
+            return@LaunchedEffect
+        }
         // Read again: another screen may have taken it already.
         val url = PendingShare.claim() ?: return@LaunchedEffect
         // Clearing the pending link restarts this effect, which would cancel the saving, so it

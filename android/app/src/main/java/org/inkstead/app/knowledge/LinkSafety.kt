@@ -29,4 +29,10 @@ object LinkSafety {
             link is KnowledgeRoutes.Link.AddTask || link == KnowledgeRoutes.Link.Record -> Step.Confirm
         else -> Step.Follow
     }
+
+    /**
+     * A link shared from another app (DOC-12): saving it fetches the page and writes a PDF into
+     * Web/, and any app can share. It waits while the app is locked, like a link.
+     */
+    fun share(appLocked: Boolean): Step = if (appLocked) Step.AfterUnlock else Step.Follow
 }
