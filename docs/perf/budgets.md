@@ -448,6 +448,45 @@ The UIKit way is kept: the library's views stay, so Back and the zoom are as bef
 Access and the focus search no longer go through the library while the notebooks cover it. Each window hides only
 its own library (M9). Whether VoiceOver behaves the same on an iPad is on the device list.
 
+## Cold start and opening a notebook after #438 and #554 (#258, #183), iPad simulator, 24 November 2026
+
+Release build of main `46714b69` without coverage counters, iPad Air 11 (M2) simulator, the performance notebook's tab
+restored at launch, five cold starts 17 seconds apart, then five opens of the notebook from the library.
+
+**Cold start (#258).** The 2.5 s of Phase 1 stays gone:
+
+| Run | 1-minute load | First frame starts | First screen shown | `launch: open library` | Restored notebook opened in | Worst late frame in the first 2 s |
+|---|---|---|---|---|---|---|
+| 1 | 6.3 | 381 ms | 407 ms | 24 ms | 25 ms | 286 ms |
+| 2 | 5.3 | 372 ms | 607 ms | 20 ms | 211 ms | 261 ms |
+| 3 | 5.4 | 412 ms | 708 ms | 22 ms | 249 ms | 301 ms |
+| 4 | 4.8 | 396 ms | 427 ms | 23 ms | 38 ms | 517 ms |
+| 5 | 7.8 | 603 ms | 881 ms | 73 ms | 320 ms | 400 ms |
+
+- **The library is usable in 0.4 to 0.9 s**, against the budget of 1.5 s.
+- **Restoring the notebook takes 25 to 320 ms**, against the budget of 400 ms for a first open after launch.
+- **No other launch phase reached 2 ms before the first frame.** The deferred work starts 3 s later and does not show.
+- **Still left:** one or two late frames of 257 to 517 ms while the restored notebook appears. The main thread is busy
+  for only 23 to 27 ms at that point, so the time is not in the app's own work on the main thread. Whether this is
+  the simulator's first render of the editor or Core Animation needs a trace on a device. It is in the iPad trace
+  guide (`ipad-check.md`).
+
+**Opening the notebook from the library (#183)**, 1-minute load 5.1 to 6.4:
+
+| Open | Open took | Main thread busy | Worst late frame | Back before it |
+|---|---|---|---|---|
+| 1st after the launch's restore | 89 ms | 127 ms | 143 ms | 32 ms |
+| 2nd | 86 ms | 149 ms | 165 ms | 32 ms |
+| 3rd | 37 ms | 32 + 37 ms | 67 ms, then 49 ms | 15 ms |
+| 4th | 34 ms | 33 + 38 ms | 67 ms, then 47 ms | 32 ms |
+| 5th | 35 ms | 33 + 38 ms | 67 ms, then 49 ms | 16 ms |
+
+- **Within budget:** opening again stays well under 200 ms, and Back under 100 ms.
+- **The worst frame of a warm open is now a steady 67 ms**, down from 67 to 90 ms before #438 and #554.
+- **The first two opens after a launch are slower:** one main-thread pass of 127 to 149 ms. That is SwiftUI building
+  the editor while its caches are cold. Phases 3 and 4 rebuild the editor's chrome; until then there is no obvious
+  single cause to fix.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
