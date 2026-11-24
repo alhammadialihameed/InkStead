@@ -134,7 +134,7 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkZoomWindowLook } from 'inkdesign';
 
 interface ScreenPoint {
   x: number;
@@ -313,6 +313,8 @@ export struct PageCanvas {
     showUntimestamped: true };
   /** Timestamped strokes, shown with a dotted underline while the panel is open (AUD-02). */
   @Prop stampedIds: string[] = [];
+  /** The zoom window's frame on this page (PEN-26) as x, y, width, height in pt; empty when it is off. */
+  @Prop @Watch('onRevision') zoomFrame: number[] = [];
 
   @State private selectionCount: number = 0;
   /** Flow 2, Lasso A3: the count's tag over the selection's top edge, in canvas vp. */
@@ -2078,6 +2080,7 @@ export struct PageCanvas {
     this.drawPointShape(ctx, input, colors, hair);
     this.drawLaser(ctx, input);
     this.drawCardMarks(ctx, hair);
+    this.drawZoomFrame(ctx, hair);
     this.drawFindMarks(ctx, hair);
     this.drawSelectionBox(ctx, input, colors, hair);
     this.drawRuler(ctx, colors, hair);
@@ -2461,6 +2464,24 @@ export struct PageCanvas {
       ctx.strokeStyle = current ? colors.accent : '#B38600';
       ctx.stroke();
     }
+  }
+
+  /** The zoom window's frame (PEN-26): the 1.5 vp dashed box in lasso on its page-colored halo. */
+  private drawZoomFrame(ctx: CanvasRenderingContext2D, hair: number): void {
+    const f = this.zoomFrame;
+    if (f.length !== 4) {
+      return;
+    }
+    const look = InkZoomWindowLook.of(this.c());
+    ctx.save();
+    ctx.lineWidth = 4 * hair;
+    ctx.strokeStyle = look.halo;
+    ctx.strokeRect(f[0], f[1], f[2], f[3]);
+    ctx.lineWidth = 1.5 * hair;
+    ctx.setLineDash([5 * hair, 4 * hair]);
+    ctx.strokeStyle = look.box;
+    ctx.strokeRect(f[0], f[1], f[2], f[3]);
+    ctx.restore();
   }
 
   private drawCardMarks(ctx: CanvasRenderingContext2D, hair: number): void {

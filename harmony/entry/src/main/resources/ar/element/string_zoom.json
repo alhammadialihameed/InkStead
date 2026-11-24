@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "zoom_window",
+      "value": "نافذة التكبير"
+    },
+    {
+      "name": "zoom_move_back",
+      "value": "رجوع"
+    },
+    {
+      "name": "zoom_new_line",
+      "value": "سطر جديد"
+    },
+    {
+      "name": "zoom_close",
+      "value": "إغلاق نافذة التكبير"
+    },
+    {
+      "name": "zoom_area",
+      "value": "نافذة التكبير، مساحة الكتابة"
+    },
+    {
+      "name": "zoom_last_line",
+      "value": "آخر سطر في الصفحة. أضف صفحة للمتابعة."
+    }
+  ]
+}

@@ -146,6 +146,8 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { ZoomWindow } from '../canvas/ZoomWindow';
+import { ZOOM_AREA_HEIGHT, ZoomWindowPane } from './ZoomWindowPane';
 import {
   InkButton,
   InkButtonVariant,
@@ -401,6 +403,8 @@ export struct NotebookEditor {
   @State recordingMarks: number[] = [];
   /** Stamped strokes, shown with a dotted underline while the panel is open. */
   @State stampedIds: string[] = [];
+  /** The zoom window's frame on the current page (PEN-26), x, y, width, height in pt; empty when off. */
+  @State zoomFrame: number[] = [];
   /** The audio long-press menu: the hit and where to show it (view vp). */
   @State audioMenuHit: AudioHit | undefined = undefined;
   @State audioMenuX: number = 0;
@@ -1338,6 +1342,7 @@ export struct NotebookEditor {
                 replayMs: this.audioPositionMs,
                 replaySettings: this.replay,
                 stampedIds: this.audioActive() ? this.stampedIds : [],
+                zoomFrame: this.zoomFrame,
                 strokeReplayOn: this.replayOn,
                 strokeReplayHidden: this.replayHidden,
                 replayDot: this.replayDot
@@ -1447,6 +1452,9 @@ export struct NotebookEditor {
                   this.tipBubble()
                 }
                 this.toolPanels()
+                if (this.zoomFrame.length === 4 && !this.replayOn) {
+                  this.zoomPane()
+                }
                 if (this.replayOn) {
                   this.replayBar()
                 } else if (this.trayPosition() === 'floating') {
@@ -3411,6 +3419,7 @@ export struct NotebookEditor {
               this.settings.mirror = axis;
               this.canvasChanged();
             },
+            onZoomWindow: (on: boolean) => this.setZoomWindow(on),
             onChanged: () => this.canvasChanged()
           })
         }
@@ -4619,6 +4628,51 @@ export struct NotebookEditor {
   private canvasChanged(): void {
     this.canvasRev++;
     this.handle.redraw();
+  }
+
+  /** The zoom window (PEN-26) on or off: it starts at the top margin of the writing side. */
+  private setZoomWindow(on: boolean): void {
+    this.settings.zoomWindow = on;
+    if (!on) {
+      this.zoomFrame = [];
+      this.canvasChanged();
+      return;
+    }
+    const size = this.currentPageSize();
+    const areaW = Math.max(320, this.viewW - 2 * Spacing.s3);
+    const viewScale = areaW / Math.max(1, size[0]);
+    const rtl = this.controller?.direction === 'rtl';
+    const z = ZoomWindow.start(size[0], size[1], areaW, ZOOM_AREA_HEIGHT, viewScale, this.settings.magnify, rtl);
+    this.zoomFrame = [z.frame.x, z.frame.y, z.frame.width, z.frame.height];
+    this.canvasChanged();
+  }
+
+  /** The zoom window docked above the tray: its writing area writes into the frame on the page. */
+  @Builder
+  zoomPane() {
+    ZoomWindowPane({
+      controller: this.controller,
+      fx: this.zoomFrame[0],
+      fy: this.zoomFrame[1],
+      fw: this.zoomFrame[2],
+      fh: this.zoomFrame[3],
+      pageW: this.currentPageSize()[0],
+      pageH: this.currentPageSize()[1],
+      rtl: this.controller?.direction === 'rtl',
+      autoAdvance: this.settings.autoAdvance,
+      tool: this.tool,
+      color: this.currentColor(),
+      penWidth: this.currentWidth(),
+      revision: this.canvasRev,
+      onZoom: (z: ZoomWindow) => {
+        this.zoomFrame = [z.frame.x, z.frame.y, z.frame.width, z.frame.height];
+        this.canvasChanged();
+      },
+      // PEN-26: on the last line the app offers a new page.
+      onLastLine: () => this.toast($r('app.string.zoom_last_line')),
+      onStroke: () => this.canvasChanged(),
+      onClose: () => this.setZoomWindow(false)
+    })
   }
 
   /** Flow 11 (UI-06): the panel sits on the side away from the writing hand. */

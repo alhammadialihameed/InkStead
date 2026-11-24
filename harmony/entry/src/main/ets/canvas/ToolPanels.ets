@@ -571,6 +571,9 @@ export struct MoreToolsPanel {
   };
   onMirror: (axis: MirrorAxis | undefined) => void = () => {
   };
+  /** The zoom window (PEN-26) on or off. */
+  onZoomWindow: (on: boolean) => void = () => {
+  };
   onChanged: () => void = () => {
   };
   @State private v: number = 0;
@@ -622,6 +625,19 @@ export struct MoreToolsPanel {
         this.mirrorChip($r('app.string.mirror_both'), 'both')
       }
 
+      Row() {
+        Text($r('app.string.zoom_window'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        InkSwitch({
+          isOn: this.settings.zoomWindow,
+          label: $r('app.string.zoom_window'),
+          controlId: 'zoomWindowSwitch',
+          onToggle: (on: boolean) => this.onZoomWindow(on)
+        })
+      }
+      .width('100%')
       Row() {
         Text($r('app.string.measure_inches'))
           .fontSize(TypeSize.subhead)
