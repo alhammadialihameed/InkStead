@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.IntOffset
@@ -48,7 +49,12 @@ class Thumbnail(
 fun loadThumbnail(svg: String, assetFile: ((String) -> File?)? = null): Thumbnail? {
     val image = SvgPreview.parse(svg) ?: return null
     val paths = image.shapes.mapNotNull { shape ->
-        runCatching { PathParser().parsePathString(shape.pathData).toPath() to shape }.getOrNull()
+        runCatching {
+            val path = PathParser().parsePathString(shape.pathData).toPath()
+            // A turned page's ink is in a turned group (#393).
+            shape.transform?.let { path.asAndroidPath().transform(it.toMatrix()) }
+            path to shape
+        }.getOrNull()
     }
     val pictures = if (assetFile == null) {
         emptyList()
@@ -140,8 +146,18 @@ internal fun DrawScope.drawThumbnail(t: Thumbnail) {
     for ((p, bitmap) in t.pictures) if (p.after >= t.paths.size) drawPicture(p, bitmap)
 }
 
-/** A picture fitted into its box and centred, as the preview's "xMidYMid meet" asks. */
+/** The preview's transform as an Android matrix. */
+internal fun SvgPreview.Transform.toMatrix(): android.graphics.Matrix =
+    android.graphics.Matrix().apply { setValues(floatArrayOf(a, c, e, b, d, f, 0f, 0f, 1f)) }
+
+/** A picture fitted into its box and centred, as the preview's "xMidYMid meet" asks; turned with its group. */
 internal fun DrawScope.drawPicture(p: SvgPreview.Picture, bitmap: ImageBitmap) {
+    val t = p.transform ?: return drawFitted(p, bitmap)
+    val m = androidx.compose.ui.graphics.Matrix(floatArrayOf(t.a, t.b, 0f, 0f, t.c, t.d, 0f, 0f, 0f, 0f, 1f, 0f, t.e, t.f, 0f, 1f))
+    withTransform({ transform(m) }) { drawFitted(p, bitmap) }
+}
+
+private fun DrawScope.drawFitted(p: SvgPreview.Picture, bitmap: ImageBitmap) {
     val k = minOf(p.width / bitmap.width, p.height / bitmap.height)
     val w = bitmap.width * k
     val h = bitmap.height * k

@@ -51,6 +51,17 @@ export default function pageRotateTest() {
       expect(near(right.x, 841.89) && near(right.y, 0)).assertTrue();
     });
 
+    it('aTurnedPageGetsANewThumbnail', 0, () => {
+      // A turn does not change a page's modification time: its thumbnail is made again anyway (#393).
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      expect(controller.open(library.createNotebook('Lab').id)).assertTrue();
+      const id = controller.pages[0].id;
+      const before = controller.thumbnailVersion(id);
+      controller.rotatePages([id], 1);
+      expect(controller.thumbnailVersion(id) > before).assertTrue();
+    });
+
     it('undoTurnsThePagesBack', 0, () => {
       const library = new StubLibrary();
       const controller = new EditorController(library, '/data/storage/el2/base/cache');
