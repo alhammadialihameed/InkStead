@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `32aa9a44`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `4db3c914`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -151,7 +151,7 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 straight along the edge | ✅ 1 24 Nov | ✅ 2/3 16 Nov† · app/stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | 📝 #380 21 Nov · app | 🟡 1 not run · app | — |
+| T1 straight along the edge | ✅ 1 24 Nov | ✅ 2/3 16 Nov† · app/stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | 📝 #381 21 Nov · app | 🟡 1 not run · app | — |
 | T2 away unaffected | — | 📝 #356 18 Nov · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T3 every edge, after rotating | ✅ 1 24 Nov | ✅ 16 Nov† · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T4 fingers move, palm doesn't | — | 📝 #356 18 Nov · app/stub | 🟡 1 not run · stub | — | 📝 #356 18 Nov · app | 🟡 2 not run · app | — |
@@ -217,7 +217,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 lasso › Math | — | 📝 #364 18 Nov · app | — iPad only | ✅ 1 24 Nov · stub | 📝 #380 21 Nov · app | 🟡 1 not run · app | — |
 | T2 reading | ✅ 2 24 Nov | ✅ 16 Nov† · stub | 🟡 2 not run · stub | ✅ 3 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T3 clean preview | — | 📝 #370 18 Nov · logic | 🟡 2 not run · logic | ✅ 1 24 Nov · stub | 📝 #364 18 Nov · app | 🟡 1 not run · app | — |
+| T3 clean preview | — | 📝 #364 18 Nov · logic | 🟡 2 not run · logic | ✅ 1 24 Nov · stub | 📝 #364 18 Nov · app | 🟡 1 not run · app | — |
 | T4 edit and act | ✅ 2 24 Nov | ✅ 2/3 16 Nov† · app/stub | 🟡 2 not run · stub | — | 📝 #364 18 Nov · app | 🟡 1 not run · app | — |
 | T5 unreadable | ✅ 2 24 Nov | ✅ 16 Nov† · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T6 back to ink | ✅ 1 24 Nov | 📝 #364 18 Nov · app/logic | 🟡 2 not run · logic | ✅ 2 24 Nov · stub | 📝 #380 21 Nov · app | 🟡 1 not run · app | — |
