@@ -31,19 +31,8 @@ final class RulerUITests: XCTestCase {
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
         app.buttons["tool.more"].firstMatch.tap()
-        // The aids are the last section of More tools, below the fold on an iPad in portrait, and
-        // each section is a lazy grid: its tiles exist only once scrolled into view. Scroll the
-        // panel until Ruler is there, then let the scroll settle. The panel is found by any of its
-        // tiles: the ones at the top may go while it scrolls.
-        let anyTile = NSPredicate(format: "identifier BEGINSWITH 'tool.' OR identifier BEGINSWITH 'insert.' OR identifier BEGINSWITH 'aid.'")
-        let panel = app.scrollViews.containing(anyTile).firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 5), "More tools did not open")
-        let tile = app.buttons["aid.ruler"].firstMatch
-        var swipes = 0
-        while !(tile.exists && tile.isHittable), swipes < 5, panel.waitForExistence(timeout: 2) {
-            panel.swipeUp(velocity: .slow)
-            swipes += 1
-        }
+        // The aids are the last section of More tools, below the fold on an iPad in portrait.
+        let tile = MoreToolsPanel.tile(app, "aid.ruler")
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "no Ruler in More tools")
         Thread.sleep(forTimeInterval: 0.8)
         tile.tap()
