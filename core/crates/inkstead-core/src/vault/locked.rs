@@ -175,9 +175,13 @@ impl Library {
             .map(|b| b.lock().unwrap_or_else(|e| e.into_inner()).id().to_string())
             .collect();
         let limit = u64::from(minutes) * 60;
+        // A notebook that records counts as used: its grant waits until
+        // the recording ends (its audio is in the app's private storage).
+        let recording = self.recorder.recording_notebook().map(|nb| nb.to_string());
         let due: Vec<String> = vault
             .grants()
             .into_iter()
+            .filter(|(id, _)| recording.as_deref() != Some(id.as_str()))
             .filter(|(id, since)| {
                 if minutes == 0 {
                     return in_background;
@@ -203,6 +207,15 @@ impl Library {
     fn close_notebooks(&self, ids: &[String]) -> Result<()> {
         let vault = self.log().vault();
         let mut result = Ok(());
+        // A recording into one of them is ended and kept first.
+        if self
+            .recorder
+            .recording_notebook()
+            .is_some_and(|nb| ids.iter().any(|id| *id == nb.as_str()))
+            && let Err(e) = self.stop_recording()
+        {
+            result = Err(e);
+        }
         for book in self.open_notebooks() {
             let book = book.lock().unwrap_or_else(|e| e.into_inner());
             if ids.iter().any(|id| id == book.id().as_str()) {
