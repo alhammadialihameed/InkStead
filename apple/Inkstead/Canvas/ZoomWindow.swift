@@ -14,6 +14,11 @@ final class ZoomWindowView: UIView {
 
     private let imageLayer = CALayer()
     private let wetLayer = CAShapeLayer()
+    /// The wet pencil's grain (pencil T3): the stroke's blocks, seen through `grainMask`.
+    private let grainLayer = CALayer()
+    private let grainMask = CAShapeLayer()
+    private var grainTiles: [CALayer] = []
+    private var grainStroke = -1
     private let guideLayer = CAShapeLayer()
     private var link: CADisplayLink?
     private var activeTouch: UITouch?
@@ -37,6 +42,10 @@ final class ZoomWindowView: UIView {
         layer.addSublayer(imageLayer)
         wetLayer.actions = ["path": NSNull(), "transform": NSNull()]
         layer.addSublayer(wetLayer)
+        grainLayer.actions = ["opacity": NSNull(), "sublayers": NSNull(), "frame": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        grainMask.actions = ["path": NSNull(), "frame": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        grainLayer.mask = grainMask
+        layer.addSublayer(grainLayer)
         guideLayer.strokeColor = UIColor.systemTeal.withAlphaComponent(0.6).cgColor
         guideLayer.lineWidth = 1
         guideLayer.lineDashPattern = [4, 4]
@@ -88,6 +97,8 @@ final class ZoomWindowView: UIView {
         buttons.frame = CGRect(x: rtl ? 4 : bounds.width - 48, y: 8, width: 44, height: bounds.height - 16)
         imageLayer.frame = area
         wetLayer.frame = area
+        grainLayer.frame = area
+        grainMask.frame = grainLayer.bounds
         guideLayer.frame = area
         let m = magnification
         sourceRect = CGRect(origin: boxOrigin, size: CGSize(width: area.width / m, height: area.height / m))
@@ -118,15 +129,48 @@ final class ZoomWindowView: UIView {
             )
         }
         let wet = pageView.wetPath
-        if let path = wet.path {
-            let m = magnification
-            var t = CGAffineTransform(scaleX: m, y: m).translatedBy(x: -sourceRect.minX, y: -sourceRect.minY)
-            wetLayer.path = path.copy(using: &t)
+        let m = magnification
+        var t = CGAffineTransform(scaleX: m, y: m).translatedBy(x: -sourceRect.minX, y: -sourceRect.minY)
+        let path = wet.path?.copy(using: &t)
+        showGrain(wet.grain, stroke: wet.stroke, transform: t)
+        if wet.grain.isEmpty {
+            wetLayer.path = path
             wetLayer.fillColor = wet.color
+            grainMask.path = nil
         } else {
+            // The pencil: its grain through the stroke, as on the page.
             wetLayer.path = nil
+            grainMask.path = path
+            grainLayer.opacity = Float(wet.color?.alpha ?? 1)
         }
         CATransaction.commit()
+    }
+
+    /// Shows `tiles` (page rects and their grain) placed by `transform`, reusing the layers of the
+    /// blocks this stroke already showed.
+    private func showGrain(_ tiles: [(rect: CGRect, image: CGImage)], stroke: Int, transform: CGAffineTransform) {
+        if stroke != grainStroke || tiles.count < grainTiles.count {
+            for tile in grainTiles { tile.removeFromSuperlayer() }
+            grainTiles = []
+            grainStroke = stroke
+        }
+        for tile in tiles.dropFirst(grainTiles.count) {
+            let l = CALayer()
+            l.actions = ["frame": NSNull(), "bounds": NSNull(), "position": NSNull(), "contents": NSNull()]
+            l.contents = tile.image
+            l.magnificationFilter = .nearest
+            l.minificationFilter = .nearest
+            grainLayer.addSublayer(l)
+            grainTiles.append(l)
+        }
+        for (l, tile) in zip(grainTiles, tiles) {
+            l.frame = Self.tileFrame(tile.rect, transform: transform)
+        }
+    }
+
+    /// Where a grain block's page rect sits in the window.
+    static func tileFrame(_ rect: CGRect, transform: CGAffineTransform) -> CGRect {
+        rect.applying(transform)
     }
 
     // MARK: Writing
