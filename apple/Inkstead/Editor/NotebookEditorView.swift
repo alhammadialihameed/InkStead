@@ -825,6 +825,8 @@ private struct EditorTitleBar: View {
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 38, height: 38)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
+                // The whole 44 pt is the button (HIG), the tile drawn inside it.
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

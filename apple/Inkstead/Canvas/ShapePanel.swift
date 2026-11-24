@@ -92,6 +92,8 @@ struct ShapeOptions: View {
                         Image(systemName: "circle.slash")
                             .frame(width: 36, height: 36)
                             .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outline, lineWidth: 2))
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(CanvasL10n.tr("No fill"))
@@ -105,6 +107,8 @@ struct ShapeOptions: View {
                                 .frame(width: 30, height: 30)
                                 .padding(3)
                                 .overlay(Circle().strokeBorder(model.shapeFill == fill ? colors.accent : Color.clear, lineWidth: 2))
+                                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(entry.title)

@@ -86,6 +86,7 @@ struct PenBoxView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .frame(width: 36, height: 36)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -102,6 +103,8 @@ struct PenBoxView: View {
                     .foregroundStyle(colors.onSurface)
                     .frame(width: 36, height: 36)
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
