@@ -288,9 +288,34 @@ impl Ruled {
     }
 }
 
-/// Snaps a stroke to the nearest tool edge when most of it lies within
-/// 4 mm of that edge. The line runs along the edge from where the stroke
-/// started to where it ended, kept on the edge.
+/// Whether the stroke spans more along the edge `a`-`b` than across it.
+fn runs_along(points: &[P], a: P, b: P) -> bool {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len = dx.hypot(dy);
+    if len < 1e-9 {
+        return false;
+    }
+    let (ux, uy) = (dx / len, dy / len);
+    let (mut lo_t, mut hi_t, mut lo_n, mut hi_n) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    for p in points {
+        let (px, py) = (p.0 - a.0, p.1 - a.1);
+        let t = px * ux + py * uy;
+        let n = -px * uy + py * ux;
+        lo_t = lo_t.min(t);
+        hi_t = hi_t.max(t);
+        lo_n = lo_n.min(n);
+        hi_n = hi_n.max(n);
+    }
+    hi_t - lo_t >= hi_n - lo_n
+}
+
+/// Snaps a stroke to a tool edge when it starts within 4 mm of that edge
+/// and runs along it more than across it (ruler T1: a hand that drifts
+/// away while drawing still gets the straight line; a stroke heading away
+/// from the edge, like a letter written next to the ruler, stays as
+/// drawn). The nearest such edge wins. The line runs along the edge from
+/// where the stroke started to where it ended, kept on the edge. An arc
+/// (the protractor) still needs most of the stroke near it.
 pub fn rule(points: &[P], pose: &RulerPose) -> Option<Ruled> {
     if points.len() < 2 {
         return None;
@@ -301,14 +326,11 @@ pub fn rule(points: &[P], pose: &RulerPose) -> Option<Ruled> {
     };
     let mut best: Option<(f64, Ruled)> = None;
     for (a, b) in &e.lines {
-        let share = near_share(&|p| project(p, *a, *b).1);
-        if share >= 0.8 {
-            let pa = project(points[0], *a, *b).0;
+        let (pa, start_d) = project(points[0], *a, *b);
+        if start_d <= EDGE_SNAP && runs_along(points, *a, *b) {
             let pb = project(points[points.len() - 1], *a, *b).0;
-            let mean_d =
-                points.iter().map(|p| project(*p, *a, *b).1).sum::<f64>() / points.len() as f64;
-            if best.as_ref().is_none_or(|(d, _)| mean_d < *d) {
-                best = Some((mean_d, Ruled::Line(pa, pb)));
+            if best.as_ref().is_none_or(|(d, _)| start_d < *d) {
+                best = Some((start_d, Ruled::Line(pa, pb)));
             }
         }
     }
@@ -397,6 +419,25 @@ mod tests {
         }
         let far: Vec<P> = wobbly.iter().map(|p| (p.0, p.1 + 30.0)).collect();
         assert!(rule(&far, &pose).is_none());
+        // Started 3 mm off and drifting away while drawing (the owner's
+        // feedback): still the line along the edge, from start to end.
+        let drift: Vec<P> = (0..=50)
+            .map(|i| {
+                let x = 110.0 + f64::from(i) * 0.1 * PT_PER_CM * 2.0;
+                (x, 100.0 - 3.0 * 72.0 / 25.4 - f64::from(i) * 0.5)
+            })
+            .collect();
+        match rule(&drift, &pose) {
+            Some(Ruled::Line(a, b)) => {
+                assert_eq!(a.1, 100.0);
+                assert_eq!(b.1, 100.0);
+            }
+            other => panic!("{other:?}"),
+        }
+        // Started near the edge but heading away from it, as a letter does:
+        // left as drawn.
+        let away: Vec<P> = (0..=30).map(|i| (150.0 + f64::from(i) * 0.5, 98.0 - f64::from(i) * 2.0)).collect();
+        assert!(rule(&away, &pose).is_none());
     }
 
     /// A hand-drawn stroke along `a`→`b`, `off` pt outside the body, with wobble.

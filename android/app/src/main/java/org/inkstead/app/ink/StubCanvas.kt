@@ -245,18 +245,20 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         return s.points.count { box.contains(it.x, it.y) }.toFloat() / s.points.size
     }
 
-    /** A straight line along the ruler edge when every point is within 4 mm of it (PEN-21). */
+    /**
+     * A straight line along the ruler edge when the stroke starts within 4 mm of it and runs along it more than
+     * across it, as the core rules it (PEN-21, ruler T1): a hand that drifts away still gets the line.
+     */
     private fun ruled(points: List<InkPoint>, ruler: RulerPose): List<InkPoint>? {
+        if (points.size < 2) return null
         val a = Math.toRadians(ruler.angleDeg.toDouble())
         val ux = cos(a).toFloat()
         val uy = sin(a).toFloat()
         val reach = PenDefaults.mm(4f)
-        val ts = points.map { p ->
-            val dx = p.x - ruler.x
-            val dy = p.y - ruler.y
-            if (abs(-uy * dx + ux * dy) > reach) return null
-            dx * ux + dy * uy
-        }
+        val ts = points.map { p -> (p.x - ruler.x) * ux + (p.y - ruler.y) * uy }
+        val ns = points.map { p -> -uy * (p.x - ruler.x) + ux * (p.y - ruler.y) }
+        if (abs(ns.first()) > reach) return null
+        if (ts.max() - ts.min() < ns.max() - ns.min()) return null
         val t0 = ts.first()
         val t1 = ts.last()
         val p0 = points.first()

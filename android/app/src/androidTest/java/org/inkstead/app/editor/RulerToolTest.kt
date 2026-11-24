@@ -109,25 +109,23 @@ class RulerToolTest {
         assertTrue(shape!!, shape!!.contains("\"line\""))
     }
 
-    /** The stroke drawn last is a line, and its points lie on the ruler's edge (within [slack] pt). */
+    /** The stroke drawn last is a line on the ruler's edge: its outline within half its width plus [slack] pt of it. */
     private fun assertLineOnEdge(pose: RulerPose, before: Int, slack: Float = 1.5f) {
         assertEquals("no stroke kept", before + 1, strokes())
         var shape: String? = null
-        var far = 0f
+        var off = emptyList<Float>()
         compose.runOnUiThread {
             val s = controller.scene.strokes().last()
             shape = s.shape
-            // How far the stroke's box reaches across the edge's normal.
-            val b = s.bbox
-            val corners = listOf(b.x to b.y, b.x + b.width to b.y, b.x to b.y + b.height, b.x + b.width to b.y + b.height)
             val a = Math.toRadians(pose.angleDeg.toDouble())
             val (nx, ny) = -kotlin.math.sin(a).toFloat() to kotlin.math.cos(a).toFloat()
-            val across = corners.map { (x, y) -> (x - pose.x) * nx + (y - pose.y) * ny }
-            far = across.max() - across.min() - s.style.width
+            off = (0 until s.outline.size / 2).map { k ->
+                kotlin.math.abs((s.outline[2 * k] - pose.x) * nx + (s.outline[2 * k + 1] - pose.y) * ny) - s.style.width / 2
+            }
         }
         assertNotNull("the stroke along the ruler is not a line", shape)
         assertTrue("not a line: $shape", shape!!.contains("\"line\""))
-        assertTrue("the line leaves the edge by $far pt", far <= slack)
+        assertTrue("the line leaves the edge by ${off.maxOrNull()} pt", off.all { it <= slack })
     }
 
     /** Owner's feedback: with the ruler on, a stroke started near it (3 mm off, wandering) is straight along it. */
