@@ -58,6 +58,17 @@ pub fn renumber(strokes: Vec<Stroke>, objects: Vec<ObjectJson>) -> (Vec<Stroke>,
             if let Some(m) = s.mirror_of().and_then(|m| map(m, &ids)) {
                 s.set_field(fields::MIRROR_OF, Some(json!(m)));
             }
+            // Ink written while a video played follows the copied video
+            // (PAG-27); ink copied without it keeps its tie to the original.
+            if let Some(mut t) = s
+                .extra
+                .get(obj::video::FIELD)
+                .and_then(obj::video::VideoTime::from_value)
+                && let Some(n) = map(&t.media, &ids)
+            {
+                t.media = n;
+                s.set_field(obj::video::FIELD, Some(t.to_value()));
+            }
             if let Some((o, cell)) = s.anchor().map(|(o, c)| (o.to_owned(), c.to_owned())) {
                 match map(&o, &ids) {
                     Some(n) => {
@@ -285,6 +296,47 @@ mod tests {
         ed.undo();
         assert_eq!(ed.strokes().len(), 2);
         assert!(ed.paste("{not json", 0.0, 0.0).is_err());
+    }
+
+    #[test]
+    fn ink_tied_to_a_video_follows_the_copied_video() {
+        let (_dir, mut ed) = editor();
+        let video = ed
+            .add_object(r#"{"type":"video","x":10,"y":10,"w":320,"h":180,"src":"assets/a.mp4","duration":60}"#)
+            .unwrap();
+        let ink = ed.add_stroke(pen(), horizontal(300.0)).unwrap();
+        let mut s = ed.stroke(&ink.id).unwrap().clone();
+        let before = s.clone();
+        s.set_field(
+            obj::video::FIELD,
+            Some(json!({ "media": video.id.clone(), "at": 4200 })),
+        );
+        ed.commit(vec![before], vec![s]);
+        let tied = ed.video_time_at(ink.bbox[0] + 5.0, 300.0, 4.0).unwrap();
+        assert_eq!(tied.media, video.id);
+        let all = ed.select_rect([-10.0, -10.0, 600.0, 400.0], false, SelectKinds::default());
+        let fragment = ed.copy(&all);
+        // Cut and pasted lower down: the ink still plays its video, at the same time.
+        ed.delete_items(&all);
+        let change = ed.paste(&fragment, 10.0, 500.0).unwrap();
+        let pasted_video = change.added_objects[0].id.clone();
+        let v = &change.added[0];
+        let t = ed
+            .video_time_at(v.bbox[0] + 5.0, (v.bbox[1] + v.bbox[3]) / 2.0, 4.0)
+            .expect("the pasted ink is tied to the pasted video");
+        assert_eq!(t.media, pasted_video);
+        assert_eq!(t.at, 4200);
+        // Ink copied alone keeps its tie to the video it was written over.
+        let only_ink = Selection {
+            strokes: vec![v.id.clone()],
+            ..Selection::default()
+        };
+        let again = ed.paste(&ed.copy(&only_ink), 400.0, 500.0).unwrap();
+        let a = &again.added[0];
+        let t = ed
+            .video_time_at(a.bbox[0] + 5.0, (a.bbox[1] + a.bbox[3]) / 2.0, 4.0)
+            .unwrap();
+        assert_eq!(t.media, pasted_video);
     }
 
     #[test]
