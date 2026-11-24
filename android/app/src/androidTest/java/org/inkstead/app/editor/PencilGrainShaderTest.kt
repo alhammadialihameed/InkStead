@@ -100,6 +100,9 @@ class PencilGrainShaderTest {
         assertEquals(1, canvas.paths)
         assertEquals(4, grain.blockCount)
         grain.prepare(samples, samples.size, 4f)
+        // A new frame starts from a clear wet layer, as SceneRenderer clears it. Drawn over the first
+        // frame, a cell of 0.884 read 1 - 0.116² = 0.984 (the phone gate's failure).
+        bitmap.eraseColor(Color.TRANSPARENT)
         grain.draw(canvas, band, Color.BLACK)
         assertEquals(2, canvas.paths)
         assertEquals(4, grain.blockCount)
