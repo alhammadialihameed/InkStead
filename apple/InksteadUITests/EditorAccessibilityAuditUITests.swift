@@ -40,6 +40,44 @@ final class EditorAccessibilityAuditUITests: XCTestCase {
         ))
     }
 
+    /// HIG: every button is a hit area of at least 44 by 44 pt. The pen box's Close and Delete and the
+    /// shape panel's fills were 36, the title bar's Text, Shapes and Image 38.
+    @MainActor
+    func testTheSmallButtonsOfTheEditorAreAtLeast44Points() {
+        var small: [String] = []
+        func check(_ element: XCUIElement, _ name: String) {
+            guard element.exists else { return small.append("\(name) not found") }
+            let frame = element.frame
+            if frame.width < 44 - 0.01 || frame.height < 44 - 0.01 { small.append("\(name): \(frame.size)") }
+        }
+        for part in parts where ["editor", "pen box", "shape panel"].contains(part.name) {
+            let app = XCUIApplication()
+            XCUIDevice.shared.orientation = .portrait
+            app.launchArguments += ["-pen.fingerDrawing", "always"]
+            app.launchArguments += UITestLaunch.fresh()
+            UITestLaunch.silenceLogs(app)
+            app.launch()
+            guard let canvas = openNotebook(app, titled: nil), part.open(app, canvas) else {
+                small.append("\(part.name) not reached")
+                continue
+            }
+            switch part.name {
+            case "editor":
+                // Beside the title only where the title bar is wide enough.
+                for id in ["editor.insert.text", "editor.insert.shapes", "editor.insert.image"] where app.buttons[id].firstMatch.exists {
+                    check(app.buttons[id].firstMatch, id)
+                }
+            case "pen box":
+                let box = app.descendants(matching: .any)["penBox"].firstMatch
+                check(box.buttons["Close"].firstMatch, "pen box Close")
+                if app.buttons["penBox.delete"].firstMatch.exists { check(app.buttons["penBox.delete"].firstMatch, "penBox.delete") }
+            default:
+                check(app.buttons["No fill"].firstMatch, "shape panel No fill")
+            }
+        }
+        XCTAssertTrue(small.isEmpty, "buttons under 44 pt:\n" + small.joined(separator: "\n"))
+    }
+
     // MARK: The walk
 
     private struct Look {
