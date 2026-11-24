@@ -173,6 +173,38 @@ fn an_outside_edit_that_is_still_settling_is_kept_when_the_log_brings_another() 
 }
 
 #[test]
+fn an_open_note_does_not_write_over_an_outside_edit_that_is_settling() {
+    let folder = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let a = open(folder.path(), data.path(), A, 300);
+    a.create_note("", "Plan").unwrap();
+    let note = a.open_note("Plan.md").unwrap();
+
+    // Another app edits the file while the note is open in Inkstead...
+    let plan = folder.path().join("Plan.md");
+    std::thread::sleep(Duration::from_millis(20));
+    fs::write(&plan, "# Plan\n\noutside edit\n").unwrap();
+    // The app rescans when the folder changes; the edit waits to settle.
+    a.rescan().unwrap();
+    // ...and the person types meanwhile.
+    let end = note.text().encode_utf16().count() as u32;
+    note.replace(end, 0, "\ntyped in Inkstead\n").unwrap();
+    note.save().unwrap();
+    assert!(
+        fs::read_to_string(&plan).unwrap().contains("outside edit"),
+        "the outside edit was written over"
+    );
+    // Once it settles both are in the note and the file.
+    std::thread::sleep(Duration::from_millis(400));
+    a.rescan().unwrap();
+    note.take_remote_edits().unwrap();
+    note.save().unwrap();
+    let text = fs::read_to_string(&plan).unwrap();
+    assert!(text.contains("outside edit"), "{text}");
+    assert!(text.contains("typed in Inkstead"), "{text}");
+}
+
+#[test]
 fn files_not_on_the_device_are_kept() {
     let folder = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();

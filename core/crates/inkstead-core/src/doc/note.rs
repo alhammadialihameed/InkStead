@@ -385,7 +385,10 @@ impl Note {
             if let Some(parent) = inner.path.parent() {
                 fs::create_dir_all(parent).at(parent)?;
             }
-            if crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) {
+            if !self.log.may_write(&inner.path) {
+                // A change made outside waits to be read in; the text is in
+                // the log and the file is written once that change merged.
+            } else if crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) {
                 if let Some(bytes) = self.log.vault().write_note(&inner.path, &text)? {
                     self.log.wrote_file(&inner.path, &bytes);
                 }

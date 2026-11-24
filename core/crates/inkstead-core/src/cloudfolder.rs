@@ -129,6 +129,15 @@ impl CloudFolder {
     /// True once the item under `key` has stayed at (`size`, `mtime`) for
     /// the settle time and the log is quiet. It stays known until
     /// [`CloudFolder::forget`].
+    /// Whether `key` waits to settle, still as it was when first seen.
+    pub(crate) fn waiting(&self, key: &str, size: u64, mtime: i64) -> bool {
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(key)
+            .is_some_and(|&(_, s, m)| s == size && m == mtime)
+    }
+
     pub(crate) fn settled(&self, key: &str, size: u64, mtime: i64, log_pending: bool) -> bool {
         if self.settle_ms <= 0 {
             return true;

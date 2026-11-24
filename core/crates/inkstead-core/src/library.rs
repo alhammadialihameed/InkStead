@@ -171,6 +171,8 @@ pub(crate) struct Hub {
     observer: RwLock<Option<Observer>>,
     /// Seals the updates of encrypted notes before they go out.
     vault: Arc<crate::vault::Vault>,
+    /// Cloud folder mode: files changed outside settle before they are read.
+    cloud: Option<Arc<crate::cloudfolder::CloudFolder>>,
 }
 
 impl Hub {
@@ -237,6 +239,19 @@ impl LogHooks for Hub {
         };
         let _ = self.cache.set_file(&rel, &record);
     }
+
+    /// In cloud folder mode, a file the scan saw changed outside, and that
+    /// is still settling as it was then, is not written over: an open note
+    /// writes it once that change is read in.
+    fn may_write(&self, path: &Path) -> bool {
+        let Some(cf) = &self.cloud else {
+            return true;
+        };
+        let (Some(rel), Ok(meta)) = (self.rel_of(path), fs::metadata(path)) else {
+            return true;
+        };
+        !cf.waiting(&format!("chg:{rel}"), meta.len(), mtime_ms(&meta))
+    }
 }
 
 /// An open library. Safe to share between threads: changes to the folder
@@ -281,7 +296,7 @@ pub struct Library {
     /// Versions this device saves (ORG-12).
     pub(crate) history: Arc<crate::history::History>,
     /// Cloud folder mode (M8), when the library was opened in it.
-    cloud: Option<crate::cloudfolder::CloudFolder>,
+    cloud: Option<Arc<crate::cloudfolder::CloudFolder>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -325,6 +340,11 @@ impl Library {
             Some(dir) => Cache::open(&dir.join("libraries").join(&info.id))?,
             None => Cache::in_memory()?,
         });
+        let cloud = options.cloud_folder.then(|| {
+            Arc::new(crate::cloudfolder::CloudFolder::new(
+                options.settle_ms.unwrap_or(crate::cloudfolder::SETTLE_MS),
+            ))
+        });
         let hub = Arc::new(Hub {
             root: root.clone(),
             cache: Arc::clone(&cache),
@@ -332,6 +352,7 @@ impl Library {
             outbox_wake: Arc::new(tokio::sync::Notify::new()),
             observer: RwLock::new(None),
             vault: Arc::clone(log.vault()),
+            cloud: cloud.clone(),
         });
         // Updates made while the library opens must reach the outbox too.
         if let Some(dir) = &options.app_data_dir
@@ -372,11 +393,7 @@ impl Library {
             recorder: crate::audio::Recorder::default(),
             speech: crate::speech::Speech::default(),
             history,
-            cloud: options.cloud_folder.then(|| {
-                crate::cloudfolder::CloudFolder::new(
-                    options.settle_ms.unwrap_or(crate::cloudfolder::SETTLE_MS),
-                )
-            }),
+            cloud,
         };
         crate::vault::files::register(&lib.root, lib.log.vault());
         lib.log.vault().set_mirror_root(Some(match lib.data_dir() {
@@ -479,7 +496,7 @@ impl Library {
     }
 
     pub(crate) fn cloud(&self) -> Option<&crate::cloudfolder::CloudFolder> {
-        self.cloud.as_ref()
+        self.cloud.as_deref()
     }
 
     pub(crate) fn ignore(&self) -> RwLockReadGuard<'_, IgnoreRules> {
