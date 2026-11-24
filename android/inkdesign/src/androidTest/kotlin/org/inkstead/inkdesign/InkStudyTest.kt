@@ -4,6 +4,7 @@ package org.inkstead.inkdesign
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
@@ -79,11 +80,15 @@ class InkStudyTest {
     }
 
     @Test
-    fun everyThemeAndWindowShowsTheStudyPiecesAtTouchSize() {
-        compose.inEveryThemeAndWindow("review") { theme, window ->
+    fun everyThemeAndWindowShowsTheQuizAtTouchSize() {
+        compose.inEveryThemeAndWindow("review") { _, _ ->
             for (k in listOf("quiz-A", "quiz-B")) compose.onNodeWithTag(k).assertHeightIsAtLeast(48.dp)
         }
-        compose.inEveryThemeAndWindow("study-timer") { theme, window ->
+    }
+
+    @Test
+    fun everyThemeAndWindowShowsTheTimerPresetsAtTouchSize() {
+        compose.inEveryThemeAndWindow("study-timer") { _, _ ->
             compose.onNodeWithTag("preset-0").assertHeightIsAtLeast(48.dp)
         }
     }
