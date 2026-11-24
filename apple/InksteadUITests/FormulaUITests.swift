@@ -65,8 +65,12 @@ final class FormulaUITests: XCTestCase {
     /// The sheet's formula field; types `fallback` when the handwriting was not read.
     @MainActor
     private func formulaField(_ app: XCUIApplication, fallback: String) -> XCUIElement {
-        let field = app.textFields["math.formula"].firstMatch.exists ? app.textFields["math.formula"].firstMatch
-            : app.textViews["math.formula"].firstMatch
+        // A text field or a text view: waited for as either, since the sheet is still coming up
+        // when this is asked (choosing one by `exists` at once picked the wrong one).
+        let field = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND (elementType == %d OR elementType == %d)", "math.formula",
+            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue
+        )).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the math sheet did not open")
         // Reading takes a moment; then the field holds the best reading, or nothing.
         _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
