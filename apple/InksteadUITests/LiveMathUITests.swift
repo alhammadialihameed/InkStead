@@ -105,8 +105,12 @@ final class LiveMathUITests: XCTestCase {
         line(0.115, 0.535, 0.145, 0.535)
         line(0.20, 0.52, 0.26, 0.52)
         line(0.20, 0.545, 0.26, 0.545)
+        // Each 1 as a hand writes it, a short upstroke into the top of the bar, and the two close together: two
+        // bare bars apart were not read as 11 (the line got no name).
+        line(0.295, 0.515, 0.31, 0.50)
         line(0.31, 0.50, 0.31, 0.56)
-        line(0.35, 0.50, 0.35, 0.56)
+        line(0.325, 0.515, 0.34, 0.50)
+        line(0.34, 0.50, 0.34, 0.56)
         let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")

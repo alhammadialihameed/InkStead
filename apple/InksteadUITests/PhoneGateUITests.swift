@@ -320,8 +320,12 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.115, dy: 0.535), to: CGVector(dx: 0.145, dy: 0.535))
         drag(canvas, from: CGVector(dx: 0.20, dy: 0.52), to: CGVector(dx: 0.26, dy: 0.52))
         drag(canvas, from: CGVector(dx: 0.20, dy: 0.545), to: CGVector(dx: 0.26, dy: 0.545))
+        // Each 1 as a hand writes it, a short upstroke into the top of the bar, and the two close together: two
+        // bare bars apart were not read as 11 (the line got no name).
+        drag(canvas, from: CGVector(dx: 0.295, dy: 0.515), to: CGVector(dx: 0.31, dy: 0.50))
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
-        drag(canvas, from: CGVector(dx: 0.35, dy: 0.50), to: CGVector(dx: 0.35, dy: 0.56))
+        drag(canvas, from: CGVector(dx: 0.325, dy: 0.515), to: CGVector(dx: 0.34, dy: 0.50))
+        drag(canvas, from: CGVector(dx: 0.34, dy: 0.50), to: CGVector(dx: 0.34, dy: 0.56))
         let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
