@@ -67,6 +67,7 @@ import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.library.Snippets
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSearchField
 
 /** Where search looks (Nav A3). */
 enum class SearchScope { Book, Chapter, Notes }
@@ -125,19 +126,17 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
         Column {
             Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                        placeholder = { Text(stringResource(R.string.doc_search_hint)) },
-                        shape = RoundedCornerShape(11.dp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
+                    InkSearchField(
+                        query,
+                        { query = it },
+                        stringResource(R.string.doc_search_hint),
+                        stringResource(R.string.clear_search),
+                        modifier = Modifier.weight(1f),
+                        onSearch = {
                             active = -1
                             session.search(query)
-                        }),
-                        modifier = Modifier.weight(1f).focusRequester(focus).testTag("docSearchField"),
+                        },
+                        fieldModifier = Modifier.focusRequester(focus).testTag("docSearchField"),
                     )
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("docSearchClose"), tint = ink.onSurface)
                 }

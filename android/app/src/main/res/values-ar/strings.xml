@@ -789,4 +789,7 @@
     <string name="more_export">تصدير…</string>
     <string name="more_info">معلومات</string>
     <string name="more_tools_aids">أدوات</string>
+    <!-- The show and hide button of a password field. -->
+    <string name="password_show">إظهار</string>
+    <string name="password_hide">إخفاء</string>
 </resources>

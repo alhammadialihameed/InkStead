@@ -1,21 +1,12 @@
 {
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
-    "android/app/src/main/java/org/inkstead/app/ai/AiSettingsSection.kt": {
-      "raw-control": 1
-    },
     "android/app/src/main/java/org/inkstead/app/audio/AudioUi.kt": {
       "fixed-color": 1,
       "raw-control": 5,
       "token-opacity": 8
     },
     "android/app/src/main/java/org/inkstead/app/audio/EditorAudio.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/backup/BackupScreen.kt": {
-      "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/backup/WebDavSignIn.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasBars.kt": {
@@ -81,9 +72,6 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/encryption/EncryptionUi.kt": {
-      "raw-control": 1
-    },
     "android/app/src/main/java/org/inkstead/app/graph/GraphPanel.kt": {
       "token-opacity": 1
     },
@@ -135,7 +123,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/reader/EpubReaderScreen.kt": {
       "fixed-color": 8,
-      "raw-control": 1,
       "token-opacity": 4
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfOverlays.kt": {
@@ -147,7 +134,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfSearchPanel.kt": {
       "fixed-color": 2,
-      "raw-control": 1,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfSheets.kt": {
@@ -169,10 +155,6 @@
     "android/app/src/main/java/org/inkstead/app/reader/ReaderParts.kt": {
       "raw-control": 1,
       "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/scan/ScanCamera.kt": {
-      "fixed-color": 21,
-      "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanHost.kt": {
       "fixed-color": 1
@@ -276,9 +258,6 @@
     "android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt": {
       "raw-control": 2
     },
-    "android/app/src/main/java/org/inkstead/app/ui/LockScreen.kt": {
-      "raw-control": 1
-    },
     "android/app/src/main/java/org/inkstead/app/ui/SearchScreen.kt": {
       "raw-control": 3,
       "token-opacity": 2
@@ -293,7 +272,6 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsSearch.kt": {
-      "raw-control": 1,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/Sidebar.kt": {

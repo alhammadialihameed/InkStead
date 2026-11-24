@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -138,6 +139,11 @@ fun InkPasswordField(
     strength: InkPasswordStrength? = null,
     strengthText: String? = null,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** On the field itself (a test tag, a focus requester); [modifier] places the whole group. */
+    fieldModifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Done,
+    /** Marks the field wrong when the screen says why elsewhere (an unlock that failed). */
+    isError: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var shown by rememberSaveable { mutableStateOf(false) }
@@ -147,7 +153,7 @@ fun InkPasswordField(
             onValueChange = onValueChange,
             label = { Text(label) },
             supportingText = supporting(hint, error),
-            isError = error != null,
+            isError = error != null || isError,
             enabled = enabled,
             singleLine = true,
             visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
@@ -156,10 +162,10 @@ fun InkPasswordField(
                     Text(if (shown) hideLabel else showLabel, color = if (enabled) ButtonTokens.quietLabel(ink) else ButtonTokens.disabledLabel(ink))
                 }
             },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction, autoCorrectEnabled = false),
             keyboardActions = keyboardActions,
             colors = inkTextFieldColors(ink),
-            modifier = Modifier
+            modifier = fieldModifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .semantics { if (error != null) error(error) },

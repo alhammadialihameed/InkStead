@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import org.inkstead.app.document.DocBookmark
+import org.inkstead.inkdesign.InkSearchField
 import org.readium.r2.navigator.preferences.ColumnCount
 import org.readium.r2.navigator.preferences.TextAlign
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -913,19 +914,17 @@ private fun EpubDrawer(
             )
             when (panel) {
                 EpubPanel.Contents -> {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = {
+                    InkSearchField(
+                        query,
+                        {
                             query = it
                             if (it.isBlank()) onSearch("")
                         },
-                        singleLine = true,
-                        leadingIcon = { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_search), contentDescription = null) },
-                        placeholder = { Text(stringResource(R.string.reader_search_book)) },
-                        shape = RoundedCornerShape(11.dp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
-                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp).focusRequester(focus).testTag("epubSearchField"),
+                        stringResource(R.string.reader_search_book),
+                        stringResource(R.string.clear_search),
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+                        onSearch = { onSearch(query) },
+                        fieldModifier = Modifier.focusRequester(focus).testTag("epubSearchField"),
                     )
                     if (query.isNotBlank() && hits.isNotEmpty()) {
                         LazyColumn(Modifier.fillMaxSize().testTag("epubSearchResults")) {

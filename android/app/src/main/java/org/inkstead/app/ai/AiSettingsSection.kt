@@ -49,6 +49,7 @@ import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -254,14 +255,12 @@ private fun ConnectionGroup(
             }
         }
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            OutlinedTextField(
-                value = key,
-                onValueChange = { key = it },
-                label = { Text(stringResource(if (hasKey) R.string.ai_key_saved else R.string.ai_api_key)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth().testTag("aiKey"),
+            InkPasswordField(
+                key,
+                { key = it },
+                stringResource(if (hasKey) R.string.ai_key_saved else R.string.ai_api_key),
+                stringResource(R.string.password_show), stringResource(R.string.password_hide),
+                fieldModifier = Modifier.testTag("aiKey"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 InkButton(stringResource(R.string.ai_save_key), {
