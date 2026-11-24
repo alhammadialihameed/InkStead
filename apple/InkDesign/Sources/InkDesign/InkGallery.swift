@@ -586,7 +586,7 @@ public struct InkGallery: View {
             List(selection: Binding<String?>(get: { sidebarPick }, set: { if let new = $0 { sidebarPick = new } })) {
                 ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { item in
                     InkSidebarRow(Text(verbatim: item.1), systemImage: "folder", count: Text(verbatim: item.2), isSelected: sidebarPick == item.0)
-                        .tag(item.0)
+                        .tag(Optional(item.0))
                         .listRowBackground(InkSidebarRowBackground(isSelected: sidebarPick == item.0))
                 }
             }
