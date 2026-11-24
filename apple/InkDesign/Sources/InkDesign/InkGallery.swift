@@ -582,18 +582,17 @@ public struct InkGallery: View {
                 InkToolbarToggle(Text("Draw with finger"), systemImage: "hand.draw", isOn: $fingerDraws)
                     .accessibilityIdentifier("gallery.toolbar.finger")
             }
-            VStack(spacing: 2) {
-                ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { id, name, count in
-                    Button { sidebarPick = id } label: {
-                        InkSidebarRow(Text(verbatim: name), systemImage: "folder", count: Text(verbatim: count), isSelected: sidebarPick == id)
-                            .padding(.horizontal, Tokens.Spacing.s3)
-                            .background(InkSidebarRowBackground(isSelected: sidebarPick == id))
-                    }
-                    .buttonStyle(.plain)
-                    // In an app the sidebar's List(selection:) gives this; a plain Button needs it said.
-                    .accessibilityAddTraits(sidebarPick == id ? .isSelected : [])
+            // As a sidebar is: a List with selection, our row and its background (sidebar.json).
+            List(selection: Binding<String?>(get: { sidebarPick }, set: { if let new = $0 { sidebarPick = new } })) {
+                ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { item in
+                    InkSidebarRow(Text(verbatim: item.1), systemImage: "folder", count: Text(verbatim: item.2), isSelected: sidebarPick == item.0)
+                        .tag(item.0)
+                        .listRowBackground(InkSidebarRowBackground(isSelected: sidebarPick == item.0))
                 }
             }
+            .listStyle(.plain)
+            .scrollDisabled(true)
+            .frame(height: 104)
             .accessibilityIdentifier("gallery.sidebar")
             Text(verbatim: "Sidebar: \(sidebarPick)").font(.caption).accessibilityIdentifier("gallery.sidebar.pick")
         }
