@@ -135,15 +135,16 @@ fun InkSwatchPicker(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(size)
-                    .border(if (chosen) 2.5.dp else 0.dp, if (chosen) CoverPickerTokens.ring(ink) else Color.Transparent, shape)
-                    .padding(4.dp)
-                    .background(pick.fill ?: CoverPickerTokens.page(ink), shape)
-                    .border(1.dp, CoverPickerTokens.edge(ink), shape)
+                    // The whole swatch, ring included, is the touch target.
                     .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(i) })
                     .semantics {
                         contentDescription = pick.name
                         collectionItemInfo = CollectionItemInfo(0, 1, i, 1)
-                    },
+                    }
+                    .border(if (chosen) 2.5.dp else 0.dp, if (chosen) CoverPickerTokens.ring(ink) else Color.Transparent, shape)
+                    .padding(4.dp)
+                    .background(pick.fill ?: CoverPickerTokens.page(ink), shape)
+                    .border(1.dp, CoverPickerTokens.edge(ink), shape),
             ) {
                 pick.art?.invoke()
                 if (chosen) Icon(painterResource(InkIcon.Check.res), contentDescription = null, tint = CoverPickerTokens.check(ink), modifier = Modifier.size(20.dp))
