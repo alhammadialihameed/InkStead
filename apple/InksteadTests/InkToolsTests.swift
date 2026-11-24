@@ -151,6 +151,36 @@ final class InkToolsTests: XCTestCase {
         XCTAssertFalse(model.longPress(atMS: 1600))
     }
 
+    /// A finger that settles a moment before the press time (a 3 pt move at 450 ms) is not resting yet
+    /// when the press recognizer fires at 550 ms. The page asks the core again every 60 ms until 1 s, as
+    /// Android does, so it still becomes a long press; asked once it never did (iOS and HarmonyOS).
+    func testAFingerThatSettlesLateStillBecomesALongPressWhenAskedAgain() {
+        func press(settlingAt settle: Double, dy: CGFloat) -> (once: Bool, polled: Bool) {
+            func run(polling: Bool) -> Bool {
+                let model = PageTouches.makeModel()
+                model.setRules(PageTouchRules())
+                _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 300, y: 300), radius: 12, timeMS: 0, onObject: false)
+                _ = model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 300, y: 300 + dy), radius: 12, timeMS: settle, onObject: false)
+                var t = 550.0
+                if model.longPress(atMS: t) { return true }
+                guard polling else { return false }
+                while true {
+                    t += PageTouches.longPressPollMS
+                    guard PageTouches.asksLongPressAgain(sinceDownMS: t) else { return false }
+                    if model.longPress(atMS: t) { return true }
+                }
+            }
+            return (run(polling: false), run(polling: true))
+        }
+        let settled = press(settlingAt: 450, dy: 3)
+        XCTAssertFalse(settled.once, "the core does not count a finger that moved 100 ms ago as resting")
+        XCTAssertTrue(settled.polled, "asked again, the settled finger is a long press")
+        // Asking again never makes a finger that went away a long press.
+        let moved = press(settlingAt: 450, dy: 40)
+        XCTAssertFalse(moved.polled)
+        XCTAssertFalse(PageTouches.asksLongPressAgain(sinceDownMS: 1000))
+    }
+
     /// #247: a scroll that starts slowly, or after a slight hold, scrolls: no long press, and a
     /// finger on its way is not the held finger when the pen lands (no Straight line chip). The
     /// same with the core and the stub.

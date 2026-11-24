@@ -234,6 +234,8 @@ extension NotebookEditorModel {
         clearSelection()
     }
 
+    /// On the main actor: after the cards are made it changes observable state and the page.
+    @MainActor
     func saveOcclusion() async {
         guard let draft = occlusionDraft, let study = library.study, !draft.shapes.isEmpty else { return }
         let mode = draft.hideAll ? "hide-all-guess-one" : "hide-one-guess-one"
@@ -329,7 +331,9 @@ extension NotebookEditorModel {
         if count == 0, showsTapeCard { showsTapeCard = false }
     }
 
-    /// The card icons and the tape count of the page now open.
+    /// The card icons and the tape count of the page now open. Called on the main thread; the task
+    /// that puts the icons on the page after reading them is on the main actor too (in Swift 5 mode a
+    /// plain `Task` in a nonisolated method runs on the global executor, and the page view is UIKit).
     func refreshPageCards() {
         guard let study = library.study, let page = currentPage else { return }
         let notebook = notebookID
@@ -337,7 +341,7 @@ extension NotebookEditorModel {
         tapeStrips = (canvas?.pageView.allStrokes ?? []).filter { $0.style.tool == .tape }.count
         peeledTape = canvas?.pageView.openTapeCount ?? 0
         if tapeStrips == 0 { showsTapeCard = false }
-        Task { [weak self] in
+        Task { @MainActor [weak self] in
             let marks = await Task.detached { (try? study.pageCardMarks(notebook: notebook, page: pageID)) ?? [] }.value
             guard let self, self.currentPage?.id == pageID else { return }
             self.pageCardMarks = marks

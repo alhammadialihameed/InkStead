@@ -6,8 +6,8 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { TouchModel, TouchPhase, TouchPointer, TouchRules } from 'libinkstead_ohos.so';
 import { palmSizeOf } from '../main/ets/common/DeviceSettings';
-import { defaultTouchRules, LONG_PRESS_MS, newPageTouchModel, palmRadiusFor, PEN_GUARD_MS,
-  StubTouchModel } from '../main/ets/canvas/PageTouch';
+import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_MS, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor,
+  PEN_GUARD_MS, StubTouchModel } from '../main/ets/canvas/PageTouch';
 import { pinchView } from '../main/ets/canvas/Pinch';
 
 /** A recorded touch: who, pointer, phase, x, y, radius, time. */
@@ -299,6 +299,33 @@ export default function pageTouchTest() {
       m.setWhiteboard(true);
       expect(m.zoomLimits(1.2, null).min).assertEqual(0.1);
       expect(m.zoomLimits(1.2, null).max).assertEqual(8);
+    });
+
+    // A finger that settles a moment before the press time (3 pt at 450 ms) is not resting yet when the
+    // page first asks (520 ms); asked again every 60 ms until 1 s, as Android does, it still is a long press.
+    it('aFingerThatSettlesLateStillBecomesALongPressWhenAskedAgain', 0, () => {
+      const run = (dy: number, polling: boolean): boolean => {
+        const m = new StubTouchModel();
+        play(m, [finger(1, 'down', 300, 300, 0), finger(1, 'move', 300, 300 + dy, 450)]);
+        let t = LONG_PRESS_MS + 20;
+        if (m.longPress(t)) {
+          return true;
+        }
+        while (polling) {
+          t += LONG_PRESS_POLL_MS;
+          if (!asksLongPressAgain(t)) {
+            return false;
+          }
+          if (m.longPress(t)) {
+            return true;
+          }
+        }
+        return false;
+      };
+      expect(run(3, false)).assertFalse();
+      expect(run(3, true)).assertTrue();
+      expect(run(40, true)).assertFalse();
+      expect(asksLongPressAgain(LONG_PRESS_MS * 2)).assertFalse();
     });
 
     it('aStillFingerBecomesALongPress', 0, () => {

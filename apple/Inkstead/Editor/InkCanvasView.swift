@@ -1198,6 +1198,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // Hold to snap (PEN-18).
     private var holdTimer: Timer?
+    /// Asks the core again while a resting finger is not a long press yet (#194, #247).
+    private var pressPoll: Timer?
     /// When the pen will have rested long enough.
     private var heldShape: InkShapeFit?
 
@@ -3519,15 +3521,45 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// it counts: one finger on its own, with the pen away. It never starts
     /// a stroke or a scroll.
     @objc private func fingerPressed(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, let delegate else { return }
-        if delegate.canvasAudioTaps, let canvas,
-           delegate.canvasAudioPress(at: pagePoint(fromView: press.location(in: self)), viewPoint: press.location(in: canvas)) {
-            return
+        switch press.state {
+        case .began:
+            stopPressPoll()
+            guard let delegate else { return }
+            if delegate.canvasAudioTaps, let canvas,
+               delegate.canvasAudioPress(at: pagePoint(fromView: press.location(in: self)), viewPoint: press.location(in: canvas)) {
+                return
+            }
+            guard !delegate.canvasReadOnly, !askLongPress(press) else { return }
+            // The core may not agree yet: the finger still settling after a slight move (#247) or
+            // the pen just lifted. Ask again, as Android does, until twice the press time.
+            let downMS = (CACurrentMediaTime() - press.minimumPressDuration) * 1000
+            pressPoll = Timer.scheduledTimer(withTimeInterval: PageTouches.longPressPollMS / 1000, repeats: true) { [weak self, weak press] _ in
+                guard let self else { return }
+                guard let press, press.state == .began || press.state == .changed,
+                      PageTouches.asksLongPressAgain(sinceDownMS: CACurrentMediaTime() * 1000 - downMS),
+                      !self.askLongPress(press) else {
+                    self.stopPressPoll()
+                    return
+                }
+            }
+        case .ended, .cancelled, .failed:
+            stopPressPoll()
+        default:
+            break
         }
-        guard !delegate.canvasReadOnly, touchState.model.longPress(atMS: CACurrentMediaTime() * 1000) else { return }
+    }
+
+    private func stopPressPoll() {
+        pressPoll?.invalidate()
+        pressPoll = nil
+    }
+
+    /// Asks the core once; when it agrees, the press opens its menu.
+    private func askLongPress(_ press: UILongPressGestureRecognizer) -> Bool {
+        guard let delegate, !delegate.canvasReadOnly, touchState.model.longPress(atMS: CACurrentMediaTime() * 1000) else { return false }
         // A finger that draws started a stroke: the press is none.
         if activeTouch?.type == .direct { cancelInput() }
-        guard gesture == .none else { return }
+        guard gesture == .none else { return true }
         let viewPoint = press.location(in: self)
         let point = pagePoint(fromView: viewPoint)
         let hit = objectHit(at: point)
@@ -3540,6 +3572,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             clearSelection(notify: true)
             showPasteMenu(at: viewPoint)
         }
+        return true
     }
 
     // MARK: Hover (PEN-06)
@@ -4132,6 +4165,7 @@ extension InkPageView {
 
     /// Draws a small pair of cards at the top trailing corner of each box.
     func setCardMarks(_ boxes: [CGRect]) {
+        assert(Thread.isMainThread, "the card icons change the page view, which is UIKit")
         guard !boxes.isEmpty else {
             cardMarksLayer.path = nil
             return

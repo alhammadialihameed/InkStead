@@ -20,6 +20,14 @@ export const PEN_TAP_MS: number = 350;
 export const PEN_TAP_SLOP_PT: number = 4;
 /** A finger resting still this long (ms) is a long press. */
 export const LONG_PRESS_MS: number = 500;
+/** While the model does not agree yet (the finger still settling, #247, or the pen just lifted), the page
+ * asks again this often (ms), as Android does, until twice LONG_PRESS_MS after the finger landed. */
+export const LONG_PRESS_POLL_MS: number = 60;
+
+/** Whether the page asks the model about a long press again `sinceDownMs` after the finger landed. */
+export function asksLongPressAgain(sinceDownMs: number): boolean {
+  return sinceDownMs < LONG_PRESS_MS * 2;
+}
 /** A drawing stroke whose end moves less than this (pt) is resting, for hold to shape. */
 export const HOLD_SLOP_PT: number = 3;
 /** A finger is resting while its end moves less than this (pt) (#247). */

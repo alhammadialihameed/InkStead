@@ -148,6 +148,31 @@ class Evidence(unittest.TestCase):
             self.assertEqual(devices, {'Tablet'})
 
 
+class RunAndroid(unittest.TestCase):
+    """run-android.sh's check that the APK carries the native core."""
+
+    def _has_core(self, script, apk):
+        fn = subprocess.run(['sed', '-n', '/^apk_has_core()/,/^}/p', os.path.join(HERE, 'run-android.sh')],
+                            capture_output=True, text=True).stdout
+        return subprocess.run(['bash', '-c', f'set -uo pipefail\n{fn}\n{script}', 'x', apk]).returncode == 0
+
+    def test_a_big_apk_with_the_core_has_the_core(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            apk = os.path.join(d, 'app.apk')
+            with zipfile.ZipFile(apk, 'w') as z:
+                z.writestr('lib/arm64-v8a/libinkstead_ffi.so', b'x')
+                for i in range(20000):  # enough listing that a pipe to `grep -q` breaks
+                    z.writestr(f'res/drawable/r{i}.xml', b'')
+            self.assertTrue(self._has_core('apk_has_core "$1"', apk))
+            # What run-android.sh did before: under pipefail, false although the library is there.
+            self.assertFalse(self._has_core("unzip -l \"$1\" 2>/dev/null | grep -q 'libinkstead_ffi.so'", apk))
+            empty = os.path.join(d, 'none.apk')
+            with zipfile.ZipFile(empty, 'w') as z:
+                z.writestr('classes.dex', b'')
+            self.assertFalse(self._has_core('apk_has_core "$1"', empty))
+
+
 class Inventory(unittest.TestCase):
     def test_a_skipped_jvm_test_reads_as_skipped(self):
         with tempfile.TemporaryDirectory() as repo:

@@ -125,12 +125,93 @@ object PencilGrainBlocks {
 }
 
 /**
+ * The wet pencil's grain as one image (pencil T3): the blocks the stroke has reached, side by side in one
+ * alpha buffer that grows with the stroke. A block is computed once, when the stroke first reaches it;
+ * the buffer is copied out only when a block was added, so a frame that reaches no new paper does no
+ * grain work at all. Plain Kotlin, so a JVM test checks it.
+ */
+class GrainAtlas(val seed: Int, private val maxSide: Int = MAX_SIDE) {
+    enum class Change { NONE, NEW_BLOCKS, TOO_BIG }
+
+    /** The first block (column, row) and the size in blocks; the buffer is [cols] × [rows] blocks. */
+    var bx0 = 0; private set
+    var by0 = 0; private set
+    var cols = 0; private set
+    var rows = 0; private set
+
+    /** One byte per cell, rows top to bottom, [cols] × CELLS wide. */
+    var alphas = ByteArray(0); private set
+
+    private val made = HashSet<Long>()
+
+    /** The blocks computed so far. */
+    val blocksMade: Int get() = made.size
+
+    /**
+     * Makes sure every block the box ([x0], [y0])–([x1], [y1]) pt touches is in the buffer. NONE: nothing
+     * changed; NEW_BLOCKS: blocks were added (and the buffer may have grown); TOO_BIG: the box is wider
+     * than [maxSide] blocks, so the stroke is filled plainly.
+     */
+    fun cover(x0: Float, y0: Float, x1: Float, y1: Float): Change {
+        val blocks = PencilGrainBlocks.covering(x0, y0, x1, y1)
+        if (blocks.isEmpty()) return Change.TOO_BIG
+        val fresh = blocks.filter { (bx, by) -> key(bx, by) !in made }
+        if (fresh.isEmpty()) return Change.NONE
+        var nx0 = blocks.minOf { it.first }
+        var ny0 = blocks.minOf { it.second }
+        var nx1 = blocks.maxOf { it.first }
+        var ny1 = blocks.maxOf { it.second }
+        if (cols > 0) {
+            nx0 = minOf(nx0, bx0); ny0 = minOf(ny0, by0)
+            nx1 = maxOf(nx1, bx0 + cols - 1); ny1 = maxOf(ny1, by0 + rows - 1)
+        }
+        if (nx1 - nx0 + 1 > maxSide || ny1 - ny0 + 1 > maxSide) return Change.TOO_BIG
+        if (nx0 != bx0 || ny0 != by0 || nx1 - nx0 + 1 != cols || ny1 - ny0 + 1 != rows) grow(nx0, ny0, nx1 - nx0 + 1, ny1 - ny0 + 1)
+        val n = PencilGrainBlocks.CELLS
+        val width = cols * n
+        for ((bx, by) in fresh) {
+            val block = PencilGrainBlocks.alphas(seed, bx, by)
+            val left = (bx - bx0) * n
+            val top = (by - by0) * n
+            for (j in 0 until n) System.arraycopy(block, j * n, alphas, (top + j) * width + left, n)
+            made += key(bx, by)
+        }
+        return Change.NEW_BLOCKS
+    }
+
+    /** A bigger buffer for [c] × [r] blocks from ([x0], [y0]); the blocks made so far keep their cells. */
+    private fun grow(x0: Int, y0: Int, c: Int, r: Int) {
+        val n = PencilGrainBlocks.CELLS
+        val next = ByteArray(c * n * r * n)
+        if (cols > 0) {
+            val oldWidth = cols * n
+            val width = c * n
+            val dx = (bx0 - x0) * n
+            val dy = (by0 - y0) * n
+            for (j in 0 until rows * n) System.arraycopy(alphas, j * oldWidth, next, (dy + j) * width + dx, oldWidth)
+        }
+        alphas = next
+        bx0 = x0; by0 = y0; cols = c; rows = r
+    }
+
+    private fun key(bx: Int, by: Int) = (bx.toLong() shl 32) or (by.toLong() and 0xffffffffL)
+
+    companion object {
+        /** The most blocks a side: 1,024 pt, more than a page's height; a 2,048 px alpha image at most. */
+        const val MAX_SIDE = 16
+    }
+}
+
+/**
  * The grain of the pencil stroke being written (pencil T3), seeded by the id it keeps once
- * committed: its outline is filled once per block it touches, clipped to the block, through that
- * block's grain. Blocks are made when the stroke first reaches them and kept until the pen lifts.
+ * committed: the outline is filled once per frame through one shader over [GrainAtlas]'s image. The
+ * image is copied to the bitmap only when the stroke reached a new block.
  */
 class WetPencilGrain(val seed: Int) {
-    private val shaders = HashMap<Long, android.graphics.BitmapShader>()
+    private val atlas = GrainAtlas(seed)
+    private var bitmap: android.graphics.Bitmap? = null
+    private var shader: android.graphics.BitmapShader? = null
+    private var plain = false
     private val bounds = android.graphics.RectF()
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.FILL
@@ -139,41 +220,44 @@ class WetPencilGrain(val seed: Int) {
     }
 
     /** The blocks made so far. */
-    val blockCount: Int @Synchronized get() = shaders.size
+    val blockCount: Int @Synchronized get() = atlas.blocksMade
 
     @Synchronized
     fun draw(canvas: android.graphics.Canvas, path: android.graphics.Path, argb: Int) {
         @Suppress("DEPRECATION")
         path.computeBounds(bounds, true)
         paint.color = argb
-        val blocks = PencilGrainBlocks.covering(bounds.left, bounds.top, bounds.right, bounds.bottom)
-        if (blocks.isEmpty()) {
-            paint.shader = null
-            canvas.drawPath(path, paint)
-            return
+        if (!plain) {
+            when (atlas.cover(bounds.left, bounds.top, bounds.right, bounds.bottom)) {
+                GrainAtlas.Change.NONE -> {}
+                GrainAtlas.Change.NEW_BLOCKS -> upload()
+                GrainAtlas.Change.TOO_BIG -> plain = true
+            }
         }
-        val side = PencilGrainBlocks.PT.toFloat()
-        for ((bx, by) in blocks) {
-            paint.shader = shaders.getOrPut((bx.toLong() shl 32) or (by.toLong() and 0xffffffffL)) { shader(bx, by) }
-            canvas.save()
-            canvas.clipRect(bx * side, by * side, (bx + 1) * side, (by + 1) * side)
-            canvas.drawPath(path, paint)
-            canvas.restore()
-        }
+        paint.shader = if (plain) null else shader
+        canvas.drawPath(path, paint)
         paint.shader = null
     }
 
-    private fun shader(bx: Int, by: Int): android.graphics.BitmapShader {
+    /** The atlas's cells into the bitmap, a new one when it grew. */
+    private fun upload() {
         val n = PencilGrainBlocks.CELLS
-        val bitmap = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ALPHA_8)
-        bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(PencilGrainBlocks.alphas(seed, bx, by)))
-        val cell = PencilGrain.CELL_PT.toFloat()
-        return android.graphics.BitmapShader(bitmap, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
-            // A bitmap pixel is a cell: scaled to 0.5 pt and put at the block's corner.
-            setLocalMatrix(android.graphics.Matrix().apply {
-                setScale(cell, cell)
-                postTranslate(bx * PencilGrainBlocks.PT.toFloat(), by * PencilGrainBlocks.PT.toFloat())
-            })
+        val w = atlas.cols * n
+        val h = atlas.rows * n
+        var b = bitmap
+        if (b == null || b.width != w || b.height != h) {
+            b?.recycle()
+            b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ALPHA_8)
+            bitmap = b
+            val cell = PencilGrain.CELL_PT.toFloat()
+            shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
+                // A bitmap pixel is a cell: scaled to 0.5 pt and put at the first block's corner.
+                setLocalMatrix(android.graphics.Matrix().apply {
+                    setScale(cell, cell)
+                    postTranslate(atlas.bx0 * PencilGrainBlocks.PT.toFloat(), atlas.by0 * PencilGrainBlocks.PT.toFloat())
+                })
+            }
         }
+        b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(atlas.alphas))
     }
 }
