@@ -152,7 +152,7 @@ final class CoreGapsUITests: XCTestCase {
 
         // Mark A2: the underline becomes a strikethrough in its menu.
         pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
-        let kind = app.segmentedControls["pdf.highlight.kind"].firstMatch
+        let kind = app.otherElements["pdf.highlight.kind"].firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "no Highlight, Underline, Strike in the mark's menu")
         XCTAssertTrue(kind.buttons["Underline"].isSelected, "the mark is not an underline")
         kind.buttons["Strike"].tap()

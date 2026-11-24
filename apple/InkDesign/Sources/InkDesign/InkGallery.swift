@@ -208,8 +208,9 @@ public struct InkGallery: View {
 
     private var steppers: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            InkStepper(Text("New cards a day"), value: $newCards, in: 0...50, hint: Text("How many new cards each deck brings"))
+            InkStepper(Text("Cards"), value: $newCards, in: 0...50)
                 .accessibilityIdentifier("gallery.stepper")
+            InkStepper(Text("New cards a day"), value: .constant(20), in: 0...50, hint: Text("How many new cards each deck brings"))
             InkStepper(Text("Maximum reviews"), value: .constant(200), in: 0...500, step: 10)
                 .disabled(true)
                 .accessibilityIdentifier("gallery.stepper.disabled")
@@ -221,7 +222,7 @@ public struct InkGallery: View {
             InkTextField(Text("Server address"), text: $server, prompt: Text(verbatim: "sync.example.com"),
                          hint: Text("The address of your own sync server"), leftToRight: true)
                 .accessibilityIdentifier("gallery.textField")
-            InkTextField(Text("Server address"), text: $badServer, error: Text("Enter an address like sync.example.com, without spaces."))
+            InkTextField(Text("Backup server"), text: $badServer, error: Text("Enter an address like sync.example.com, without spaces."))
                 .accessibilityIdentifier("gallery.textField.error")
             InkTextField(Text("New password"), text: $password, kind: .password, strength: (.fair, Text("Fair")))
                 .accessibilityIdentifier("gallery.textField.password")

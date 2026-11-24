@@ -74,21 +74,10 @@ public struct InkSegmentedControl<Value: Hashable>: View {
             .padding(InkSegmentedMetrics.inset)
             .background(Capsule().fill(palette.track(colors)))
             .sensoryFeedback(.selection, trigger: selection)
-            // VoiceOver and UI tests get the system segmented control: "Pages, button, selected, 1 of 3".
-            .accessibilityRepresentation {
-                Picker(selection: $selection) {
-                    ForEach(segments) { segment in
-                        if let systemImage = segment.systemImage {
-                            Label { segment.title } icon: { Image(systemName: systemImage) }.tag(segment.value)
-                        } else {
-                            segment.title.tag(segment.value)
-                        }
-                    }
-                } label: {
-                    label
-                }
-                .pickerStyle(.segmented)
-            }
+            // Each segment is a button: "Pages, button, selected, 1 of 3". A system Picker as the accessibility
+            // representation reports zero-width segments on iOS 18, so the buttons speak for themselves.
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(label)
         }
     }
 
@@ -108,6 +97,8 @@ public struct InkSegmentedControl<Value: Hashable>: View {
         }
         .buttonStyle(InkSegmentButton(chosen: chosen, thumb: motion.moves ? thumb : nil, motion: motion))
         .focusEffectDisabled()
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityValue(Text("\(index + 1) of \(segments.count)"))
     }
 }
 
