@@ -62,6 +62,7 @@ struct WorkspaceScreen: View {
     private let dividerWidth: CGFloat = 14
 
     var body: some View {
+        let _ = EditorBodies.ran(.workspace)
         VStack(spacing: 0) {
             WorkspaceTabStrip(
                 workspace: workspace, allowsSplit: allowsSplit,
@@ -228,6 +229,7 @@ private struct WorkspaceTabEditor: View {
     }
 
     var body: some View {
+        let _ = EditorBodies.ran(.tab)
         if isClosed {
             WorkspaceLockedTab(title: store.tabTitle(tab)) { store.open(path: tab.path) }
         } else {

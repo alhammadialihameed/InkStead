@@ -28,9 +28,7 @@ final class PhoneUITests: XCTestCase {
         app.launch()
 
         // Tabs from an earlier run come back over the library.
-        let library = app.buttons["workspace.library"]
-        if library.waitForExistence(timeout: 3) { library.tap() }
-        app.tabBars.buttons["Notes"].tap()
+        PhoneLibrary.showNotes(app)
         XCTAssertTrue(app.buttons["notes.pinned"].waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
 
         // Pin a folder from its row's menu; the row shows the pin and Pinned lists it.
@@ -92,13 +90,7 @@ final class PhoneUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let library = app.buttons["workspace.library"]
-        if library.waitForExistence(timeout: 3) { library.tap() }
-        app.tabBars.buttons["Notes"].tap()
-        app.buttons["notes.allNotes"].firstMatch.tap()
-        let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
-        notebook.tap()
+        PhoneLibrary.openNotebook(app)
 
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
@@ -141,15 +133,7 @@ final class PhoneUITests: XCTestCase {
             app.launchArguments += UITestLaunch.fresh()
             UITestLaunch.silenceLogs(app)
             app.launch()
-            let library = app.buttons["workspace.library"]
-            if library.waitForExistence(timeout: 3) { library.tap() }
-            app.tabBars.buttons["Notes"].tap()
-            app.buttons["notes.allNotes"].firstMatch.tap()
-            let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-            for _ in 0..<4 where !notebook.waitForExistence(timeout: 5) { app.swipeUp() }
-            notebook.tap()
-            let canvas = app.otherElements["editor.canvas"].firstMatch
-            XCTAssertTrue(canvas.waitForExistence(timeout: 20), "canvas not shown")
+            let canvas = PhoneLibrary.openNotebook(app)
             app.buttons["tool.fan"].tap()
             app.buttons["tool.lasso"].firstMatch.tap()
             // The rectangle around the welcome page's title.
@@ -180,13 +164,7 @@ final class PhoneUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let library = app.buttons["workspace.library"]
-        if library.waitForExistence(timeout: 3) { library.tap() }
-        app.tabBars.buttons["Notes"].tap()
-        app.buttons["notes.allNotes"].firstMatch.tap()
-        let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
-        notebook.tap()
+        PhoneLibrary.openNotebook(app)
 
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")

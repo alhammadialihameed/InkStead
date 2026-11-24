@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// The way from launch to a notebook on an iPhone: the Notes tab, All notes, the notebook. Each step waits for
+/// what it taps and for the screen the tap leads to, and taps again when that screen did not come. The fixed waits
+/// this replaces lost under load (15 and over): tabs that open over the library at launch came after the test's 3 s
+/// look for them and covered All notes, and a tap sent while a screen was still sliding in was dropped by UIKit
+/// ("no notebook in All notes", "canvas not shown").
+@MainActor
+enum PhoneLibrary {
+    /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
+    /// away first (Library in the tab strip).
+    private static func tap(_ element: XCUIElement, until next: XCUIElement, in app: XCUIApplication,
+                            wait: TimeInterval = 10, keepTabs: Bool = false) -> Bool {
+        for _ in 0..<4 {
+            if next.exists { return true }
+            let library = app.buttons["workspace.library"]
+            if !keepTabs, library.exists, library.isHittable { library.tap() }
+            if element.waitForExistence(timeout: 15), element.isHittable { element.tap() }
+            if next.waitForExistence(timeout: wait) { return true }
+        }
+        return next.exists
+    }
+
+    /// The Notes tab of the library, past any tabs over it.
+    static func showNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let allNotes = app.buttons["notes.allNotes"].firstMatch
+        XCTAssertTrue(tap(app.tabBars.buttons["Notes"], until: allNotes, in: app),
+                      "no All notes on the Notes tab", file: file, line: line)
+    }
+
+    /// Opens the sample notebook, or the one whose title contains `titled`, and returns its canvas.
+    @discardableResult
+    static func openNotebook(_ app: XCUIApplication, titled: String? = nil,
+                             file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        showNotes(app, file: file, line: line)
+        let allNotes = app.buttons["notes.allNotes"].firstMatch
+        var notebooks = app.buttons.matching(identifier: "library.notebook")
+        XCTAssertTrue(tap(allNotes, until: notebooks.firstMatch, in: app, wait: 15),
+                      "no notebook in All notes", file: file, line: line)
+        if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
+        let notebook = notebooks.firstMatch
+        for _ in 0..<4 where !notebook.waitForExistence(timeout: 3) { app.swipeUp() }
+        XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes", file: file, line: line)
+        // Once the editor opens the notebook is no longer on screen, so no second tap goes out.
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(tap(notebook, until: canvas, in: app, wait: 15, keepTabs: true),
+                      "canvas not shown", file: file, line: line)
+        return canvas
+    }
+}
