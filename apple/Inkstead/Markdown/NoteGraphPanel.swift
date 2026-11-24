@@ -87,14 +87,8 @@ struct NoteGraphPanel: View {
             Text("Depth")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-            Picker(selection: Binding(get: { options.depth }, set: { d in setOptions { $0.depth = d } })) {
-                ForEach(1...3, id: \.self) { d in
-                    Text(verbatim: "\(d)").tag(d)
-                }
-            } label: {
-                Text("Depth")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text("Depth"), selection: Binding(get: { options.depth }, set: { d in setOptions { $0.depth = d } }),
+                segments: (1...3).map { InkSegment($0, Text(verbatim: "\($0)")) })
             .frame(maxWidth: 150)
             .accessibilityIdentifier("graph.depth")
             Spacer(minLength: 0)

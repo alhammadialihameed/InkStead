@@ -249,14 +249,9 @@ struct LinkPickerSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker(selection: $tab) {
-                    Text(canvas: "Page").tag(0)
-                    Text(canvas: "Note or file").tag(1)
-                    Text(canvas: "Web").tag(2)
-                } label: {
-                    Text(canvas: "Link to")
-                }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text(canvas: "Link to"), selection: $tab, segments: [
+                    InkSegment(0, Text(canvas: "Page")), InkSegment(1, Text(canvas: "Note or file")), InkSegment(2, Text(canvas: "Web")),
+                ])
                 .padding(Tokens.Spacing.s3)
                 switch tab {
                 case 0:

@@ -212,3 +212,60 @@ final class InkSliderTests: XCTestCase {
     }
     #endif
 }
+
+@MainActor
+final class InkTabsStepperTextFieldTests: XCTestCase {
+    func testTabsDrawWithTheTabsTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let look = InkSegmentLook.of(chosen: true, enabled: true, c, palette: .tabs)
+            XCTAssertEqual(look.thumb, TabsTokens.thumb(c))
+            XCTAssertEqual(look.edge, TabsTokens.edge(c))
+            XCTAssertEqual(look.label, TabsTokens.labelSelected(c))
+            XCTAssertEqual(InkSegmentLook.of(chosen: false, enabled: true, c, palette: .tabs).label, TabsTokens.label(c))
+            let tabs = InkTabs(Text("Study"), selection: .constant(1), tabs: [InkSegment(0, Text("A")), InkSegment(1, Text("B"))])
+                .frame(width: 200)
+            let image = try Pixels(tabs, theme: theme)
+            try image.assert(x: 12, y: image.height / 2, is: TabsTokens.track(c), "track, \(theme.rawValue)")
+            try image.assert(x: 112, y: image.height / 2, is: TabsTokens.thumb(c), "thumb, \(theme.rawValue)")
+        }
+    }
+
+    func testTheStepperUsesItsTokens() {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            XCTAssertEqual(InkStepperLook.of(c), InkStepperLook(fill: StepperTokens.fill(c), divider: StepperTokens.divider(c), symbol: StepperTokens.symbol(c), symbolDisabled: StepperTokens.symbolDisabled(c)))
+        }
+        XCTAssertEqual(InkStepperMetrics.size(eink: false).height, 44)
+        XCTAssertEqual(InkStepperMetrics.size(eink: true).height, 56)
+    }
+
+    func testTheFieldEdgeFollowsItsState() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let cases: [(InkTextFieldLook, Color, String)] = [
+                (.of(enabled: true, focused: false, error: false, c), TextFieldTokens.edge(c), "rest"),
+                (.of(enabled: true, focused: true, error: false, c), TextFieldTokens.focus(c), "focused"),
+                (.of(enabled: true, focused: false, error: true, c), TextFieldTokens.error(c), "error"),
+                (.of(enabled: false, focused: false, error: false, c), TextFieldTokens.disabled(c), "disabled"),
+            ]
+            for (look, edge, state) in cases {
+                let image = try Pixels(InkTextFieldBox(look: look) { Text(verbatim: "") }.frame(width: 200), theme: theme)
+                try image.assert(x: 100, y: 0.5, is: edge, "edge, \(theme.rawValue), \(state)")
+                try image.assert(x: 100, y: image.height / 2, is: look.fill, "fill, \(theme.rawValue), \(state)")
+            }
+            XCTAssertEqual(InkTextFieldLook.of(enabled: true, focused: true, error: false, c).edgeWidth, 2)
+            XCTAssertEqual(InkTextFieldLook.of(enabled: true, focused: false, error: false, c).edgeWidth, 1.5)
+            XCTAssertEqual(InkTextFieldLook.of(enabled: true, focused: false, error: false, c).placeholder, TextFieldTokens.placeholder(c))
+        }
+    }
+
+    func testPasswordStrengthUsesItsColors() {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            XCTAssertEqual(InkPasswordStrengthBar.color(.weak, c), TextFieldTokens.strengthWeak(c))
+            XCTAssertEqual(InkPasswordStrengthBar.color(.fair, c), TextFieldTokens.strengthFair(c))
+            XCTAssertEqual(InkPasswordStrengthBar.color(.strong, c), TextFieldTokens.strengthStrong(c))
+        }
+    }
+}

@@ -417,11 +417,9 @@ struct WebPageImportSheet: View {
                     Text("Web address")
                 }
                 Section {
-                    Picker("Layout", selection: $readerView) {
-                        Text("Reader view").tag(true)
-                        Text("Full page").tag(false)
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Layout"), selection: $readerView, segments: [
+                        InkSegment(true, Text("Reader view")), InkSegment(false, Text("Full page")),
+                    ])
                     if !readerView {
                         Picker("Paper", selection: $paper) {
                             ForEach(PaperSize.allCases) { size in

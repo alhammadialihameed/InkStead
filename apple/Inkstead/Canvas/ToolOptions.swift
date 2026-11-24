@@ -51,13 +51,10 @@ struct LassoOptions: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
-            Picker(selection: $settings.lassoRectangle) {
-                Image(systemName: "lasso").tag(false).accessibilityLabel(CanvasL10n.tr("Freeform"))
-                Image(systemName: "rectangle.dashed").tag(true).accessibilityLabel(CanvasL10n.tr("Rectangle"))
-            } label: {
-                Text(canvas: "Lasso shape")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text(canvas: "Lasso shape"), selection: $settings.lassoRectangle, segments: [
+                InkSegment(false, Text(verbatim: CanvasL10n.tr("Freeform")), systemImage: "lasso"),
+                InkSegment(true, Text(verbatim: CanvasL10n.tr("Rectangle")), systemImage: "rectangle.dashed"),
+            ])
             .frame(width: 96)
             .accessibilityIdentifier("lasso.mode")
             Menu {

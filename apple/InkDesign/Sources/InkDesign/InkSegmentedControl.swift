@@ -39,6 +39,7 @@ public struct InkSegmentedControl<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
     @Environment(\.inkEInk) private var eink
+    @Environment(\.inkSegmentPalette) private var palette
     @Namespace private var thumb
 
     public init(_ label: Text, selection: Binding<Value>, segments: [InkSegment<Value>]) {
@@ -71,8 +72,10 @@ public struct InkSegmentedControl<Value: Hashable>: View {
                 }
             }
             .padding(InkSegmentedMetrics.inset)
-            .background(Capsule().fill(SegmentedControlTokens.track(colors)))
+            .background(Capsule().fill(palette.track(colors)))
             .sensoryFeedback(.selection, trigger: selection)
+            // Each segment is a button: "Pages, button, selected, 1 of 3". A system Picker as the accessibility
+            // representation reports zero-width segments on iOS 18, so the buttons speak for themselves.
             .accessibilityElement(children: .contain)
             .accessibilityLabel(label)
         }
@@ -104,25 +107,60 @@ enum InkSegmentedMetrics {
     static let edgeWidth: CGFloat = 1
 }
 
-/// The colors of one segment, each from its element token (`segmented-control-…`).
+/// Whose element tokens a segmented row draws with: the Segmented control's, or the Tabs' (the same control on iPad
+/// and iPhone, by the Tabs page).
+struct InkSegmentPalette: Sendable {
+    let track: @Sendable (Tokens.Color) -> Color
+    let thumb: @Sendable (Tokens.Color) -> Color
+    let edge: @Sendable (Tokens.Color) -> Color
+    let edgeDisabled: @Sendable (Tokens.Color) -> Color
+    let label: @Sendable (Tokens.Color) -> Color
+    let labelSelected: @Sendable (Tokens.Color) -> Color
+    let labelDisabled: @Sendable (Tokens.Color) -> Color
+    let focus: @Sendable (Tokens.Color) -> Color
+
+    static let segmented = InkSegmentPalette(
+        track: SegmentedControlTokens.track, thumb: SegmentedControlTokens.thumb, edge: SegmentedControlTokens.edge,
+        edgeDisabled: SegmentedControlTokens.edgeDisabled, label: SegmentedControlTokens.label,
+        labelSelected: SegmentedControlTokens.labelSelected, labelDisabled: SegmentedControlTokens.labelDisabled,
+        focus: SegmentedControlTokens.focus
+    )
+
+    /// The Tabs page has no disabled edge: a disabled thumb's edge is the disabled label color, as for segments.
+    static let tabs = InkSegmentPalette(
+        track: TabsTokens.track, thumb: TabsTokens.thumb, edge: TabsTokens.edge, edgeDisabled: TabsTokens.labelDisabled,
+        label: TabsTokens.label, labelSelected: TabsTokens.labelSelected, labelDisabled: TabsTokens.labelDisabled,
+        focus: TabsTokens.focus
+    )
+}
+
+private struct InkSegmentPaletteKey: EnvironmentKey {
+    static let defaultValue = InkSegmentPalette.segmented
+}
+
+extension EnvironmentValues {
+    var inkSegmentPalette: InkSegmentPalette {
+        get { self[InkSegmentPaletteKey.self] }
+        set { self[InkSegmentPaletteKey.self] = newValue }
+    }
+}
+
+/// The colors of one segment, each from its element token (`segmented-control-…` or `tabs-…`).
 struct InkSegmentLook: Equatable {
     let thumb: Color?
     let edge: Color?
     let label: Color
 
-    static func of(chosen: Bool, enabled: Bool, _ c: Tokens.Color) -> InkSegmentLook {
+    static func of(chosen: Bool, enabled: Bool, _ c: Tokens.Color, palette: InkSegmentPalette = .segmented) -> InkSegmentLook {
         switch (enabled, chosen) {
         case (true, true):
-            InkSegmentLook(thumb: SegmentedControlTokens.thumb(c), edge: SegmentedControlTokens.edge(c), label: SegmentedControlTokens.labelSelected(c))
+            InkSegmentLook(thumb: palette.thumb(c), edge: palette.edge(c), label: palette.labelSelected(c))
         case (true, false):
-            InkSegmentLook(thumb: nil, edge: nil, label: SegmentedControlTokens.label(c))
+            InkSegmentLook(thumb: nil, edge: nil, label: palette.label(c))
         case (false, true):
-            InkSegmentLook(
-                thumb: SegmentedControlTokens.thumb(c), edge: SegmentedControlTokens.edgeDisabled(c),
-                label: SegmentedControlTokens.labelDisabled(c)
-            )
+            InkSegmentLook(thumb: palette.thumb(c), edge: palette.edgeDisabled(c), label: palette.labelDisabled(c))
         case (false, false):
-            InkSegmentLook(thumb: nil, edge: nil, label: SegmentedControlTokens.labelDisabled(c))
+            InkSegmentLook(thumb: nil, edge: nil, label: palette.labelDisabled(c))
         }
     }
 }
@@ -138,9 +176,10 @@ struct InkSegmentBody<Content: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
+    @Environment(\.inkSegmentPalette) private var palette
 
     var body: some View {
-        let look = InkSegmentLook.of(chosen: chosen, enabled: enabled, colors)
+        let look = InkSegmentLook.of(chosen: chosen, enabled: enabled, colors, palette: palette)
         let shape = Capsule()
         content
             .font(.subheadline.weight(chosen ? .semibold : .medium))
@@ -155,7 +194,7 @@ struct InkSegmentBody<Content: View>: View {
                 }
             }
             .contentShape(shape)
-            .modifier(InkFocusRing(shape: shape, color: SegmentedControlTokens.focus(colors), isFocused: focused))
+            .modifier(InkFocusRing(shape: shape, color: palette.focus(colors), isFocused: focused))
             .scaleEffect(pressed && !chosen ? 0.97 : 1)
     }
 
@@ -196,4 +235,27 @@ private struct InkSegmentButtonBody<Label: View>: View {
         InkSegmentBody(content: label, chosen: chosen, enabled: isEnabled, pressed: pressed && motion.moves, focused: isFocused, thumb: thumb)
             .animation(motion.movement(Tokens.Motion.crossfade), value: pressed)
     }
+}
+
+/// The design system's Tabs on iPad and iPhone: switches between whole views of one screen (Decks and Statistics in
+/// Study). By the Tabs page it is the segmented control, drawn with the `tabs-…` tokens; the view below changes without
+/// a push and crossfades (`InkTabs.viewTransition`). HIG: Segmented controls (to switch views within a screen).
+public struct InkTabs<Value: Hashable>: View {
+    @Binding private var selection: Value
+    private let label: Text
+    private let tabs: [InkSegment<Value>]
+
+    public init(_ label: Text, selection: Binding<Value>, tabs: [InkSegment<Value>]) {
+        _selection = selection
+        self.label = label
+        self.tabs = tabs
+    }
+
+    public var body: some View {
+        InkSegmentedControl(label, selection: $selection, segments: tabs)
+            .environment(\.inkSegmentPalette, .tabs)
+    }
+
+    /// How the view under the tabs changes: a crossfade in duration-short, at once in e-ink mode.
+    public static var viewTransition: AnyTransition { .opacity }
 }

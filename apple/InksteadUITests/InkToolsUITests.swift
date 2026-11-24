@@ -41,7 +41,7 @@ final class InkToolsUITests: XCTestCase {
         let before = strokes(canvas)
         app.buttons["tool.highlighter"].firstMatch.tap()
         app.buttons["tool.penBox"].firstMatch.tap()
-        let mode = app.segmentedControls["penBox.fillMode"].firstMatch
+        let mode = app.otherElements["penBox.fillMode"].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: 5), "the highlighter panel has no Stroke | Fill within lines")
         mode.buttons.element(boundBy: 1).tap()
         XCTAssertTrue(app.sliders["penBox.fillGap"].firstMatch.waitForExistence(timeout: 3), "no gap closing")

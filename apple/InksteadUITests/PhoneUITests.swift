@@ -208,17 +208,17 @@ final class PhoneUITests: XCTestCase {
         audio.tap()
 
         for segment in ["Standard", "High", "Ask", "Always", "Never"] {
-            XCTAssertTrue(app.segmentedControls.buttons[segment].firstMatch.waitForExistence(timeout: 5), "no \(segment) segment")
+            XCTAssertTrue(app.buttons[segment].firstMatch.waitForExistence(timeout: 5), "no \(segment) segment")
         }
         XCTAssertTrue(app.switches["audio.settings.long"].firstMatch.exists, "no Long recordings switch")
         // Rows the design leaves out of Settings.
         XCTAssertFalse(app.staticTexts["After stop"].exists, "After stop is still in Settings")
         XCTAssertFalse(app.staticTexts["Lead-in when you tap a stroke"].exists, "Lead-in is still in Settings")
-        app.segmentedControls.buttons["Always"].firstMatch.tap()
+        app.buttons["Always"].firstMatch.tap()
         attach(app, "settings-audio-phone")
 
         app.swipeUp()
-        XCTAssertTrue(app.segmentedControls.buttons["30 s"].firstMatch.waitForExistence(timeout: 5), "no Skip step segments")
+        XCTAssertTrue(app.buttons["30 s"].firstMatch.waitForExistence(timeout: 5), "no Skip step segments")
         let speech = app.buttons["settings.speech"].firstMatch
         XCTAssertTrue(speech.waitForExistence(timeout: 5), "no Speech row")
         XCTAssertTrue(app.descendants(matching: .any)["audio.settings.storage"].firstMatch.exists, "no Storage row")
