@@ -50,9 +50,9 @@ class StraightLineFingerTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        TouchTestSettings.reset(context)
-        // Draw with finger: Automatic, so a held finger is the second behavior (another test may have left it on).
-        org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
+        // Every setting at a new device's (Draw with finger: Automatic, a pen seen), so a held finger is the
+        // second behavior whatever another test or run left on the emulator.
+        TouchTestSettings.resetAll(context)
         val core = StubCore()
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Lines").id)
@@ -141,7 +141,13 @@ class StraightLineFingerTest {
         if (wait > 0) SystemClock.sleep(wait)
         write(finger = true)
         val (held, heldHeight) = lastStroke()
-        assertEquals("with the finger held the line snaps to 15°: $held°", 15.0, held, 2.0)
+        var tool = ""
+        compose.runOnUiThread { tool = controller.state.tool.name }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertEquals(
+            "with the finger held the line snaps to 15°: $held° (tool $tool; settings ${TouchTestSettings.leftovers(context)})",
+            15.0, held, 2.0,
+        )
         assertTrue("the straight line is narrower than the wobbly one: $heldHeight < $plainHeight", heldHeight < plainHeight)
     }
 }
