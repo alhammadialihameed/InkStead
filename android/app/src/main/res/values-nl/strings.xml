@@ -729,4 +729,7 @@
     <string name="more_export">Exporteren…</string>
     <string name="more_info">Info</string>
     <string name="more_tools_aids">Hulpmiddelen</string>
+    <!-- The show and hide button of a password field. -->
+    <string name="password_show">Tonen</string>
+    <string name="password_hide">Verbergen</string>
 </resources>

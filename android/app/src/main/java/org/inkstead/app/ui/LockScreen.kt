@@ -42,6 +42,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkPasswordField
 
 /**
  * A lock screen: the lock in a circle, a title, a message, one secure field and the unlock
@@ -89,17 +90,15 @@ fun LockScreen(
         Spacer(Modifier.height(Spacing.s2))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Spacing.s6))
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            label = { Text(fieldLabel) },
-            singleLine = true,
+        InkPasswordField(
+            password,
+            onPasswordChange,
+            fieldLabel,
+            stringResource(R.string.password_show), stringResource(R.string.password_hide),
             enabled = !busy,
             isError = error != null,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onDone = { if (canUnlock) onUnlock() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("lockPassword"),
+            fieldModifier = Modifier.focusRequester(focus).testTag("lockPassword"),
         )
         if (error != null) {
             Text(

@@ -78,6 +78,7 @@ import java.util.Date
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 
@@ -541,16 +542,14 @@ private fun BackupPasswordDialog(model: BackupModel, onDismiss: () -> Unit, onPa
             Column {
                 Text(stringResource(R.string.backup_password_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 Spacer(Modifier.height(Spacing.s3))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.backup_password_field)) },
-                    singleLine = true,
+                InkPasswordField(
+                    password,
+                    { password = it },
+                    stringResource(R.string.backup_password_field),
+                    stringResource(R.string.password_show), stringResource(R.string.password_hide),
                     enabled = !model.checkingPassword,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (canRestore) onPassword(password) }),
-                    modifier = Modifier.fillMaxWidth().testTag("backupBackupPassword"),
+                    fieldModifier = Modifier.testTag("backupBackupPassword"),
                 )
                 model.passwordProblem?.let { problem ->
                     Spacer(Modifier.height(Spacing.s2))

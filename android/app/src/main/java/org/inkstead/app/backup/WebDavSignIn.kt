@@ -50,6 +50,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
@@ -154,15 +155,13 @@ fun WebDavSignIn(
             Spacer(Modifier.height(Spacing.s2))
             InkTextField(user, { user = it }, stringResource(R.string.backup_user_label), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-user"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text(stringResource(R.string.backup_password_label)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+            InkPasswordField(
+                password,
+                { password = it },
+                stringResource(R.string.backup_password_label),
+                stringResource(R.string.password_show), stringResource(R.string.password_hide),
                 keyboardActions = KeyboardActions(onDone = { confirm() }),
-                modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-password"),
+                fieldModifier = Modifier.testTag("$tagPrefix-password"),
             )
             Spacer(Modifier.height(Spacing.s2))
             Text(stringResource(R.string.backup_password_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

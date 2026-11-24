@@ -43,6 +43,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSearchField
 
 /** Where a search result leads: a group of Settings (flow 8), whose name shows above the result. */
 enum class SettingsTarget(val group: SettingsGroup) {
@@ -258,26 +259,13 @@ data class SettingsHit<T>(val item: T, val title: String, val mark: IntRange?, v
 @Composable
 fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
     val ink = LocalInkColors.current
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQuery,
-        placeholder = { Text(stringResource(R.string.settings_search)) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, modifier = Modifier.size(20.dp)) },
-        trailingIcon = if (query.isEmpty()) null else {
-            {
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.cancel), { onQuery("") })
-            }
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        shape = MaterialTheme.shapes.large,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = ink.surfaceRaised,
-            unfocusedContainerColor = ink.surfaceRaised,
-            focusedBorderColor = ink.accent,
-            unfocusedBorderColor = ink.outline,
-        ),
-        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("settingsSearch"),
+    InkSearchField(
+        query,
+        onQuery,
+        stringResource(R.string.settings_search),
+        stringResource(R.string.cancel),
+        modifier = Modifier.padding(top = Spacing.s2),
+        fieldModifier = Modifier.testTag("settingsSearch"),
     )
 }
 
