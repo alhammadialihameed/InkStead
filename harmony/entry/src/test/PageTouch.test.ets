@@ -259,6 +259,19 @@ export default function pageTouchTest() {
       expect(m.tap(2, 1, 5000, 5110)).assertEqual('undo');
     });
 
+    // The page gives the model points on the glass (vp), as iPad (window points) and Android (dp) do.
+    // A finger that slides 12 vp over a table (past the 10 pt tap limit) is a scroll at every zoom. Given
+    // page points at 4x zoom it moved only 3, and the table took it as a tap (and at 0.5x a resting finger
+    // "moved" twice as far).
+    it('theMoveLimitIsASizeOnTheGlassAtEveryZoom', 0, () => {
+      const slide = (scale: number): string => play(new StubTouchModel(), [finger(1, 'down', 1050, 1050, 0),
+        finger(1, 'move', 1050 + 12 / scale, 1050, 40), finger(1, 'up', 1050 + 12 / scale, 1050, 90)]);
+      // Glass points: the zoom never enters.
+      expect(slide(1)).assertEqual('scroll scroll scroll');
+      // Page points at 4x (what the page gave before): the same slide was a tap on the table.
+      expect(slide(4)).assertEqual('scroll scroll objectTap');
+    });
+
     it('fingerAndPenTapsOnObjects', 0, () => {
       const m = new StubTouchModel();
       expect(play(m, [finger(1, 'down', 1050, 1050, 0), finger(1, 'move', 1053, 1052, 40),
