@@ -30,6 +30,7 @@ final class DrawingUITests: XCTestCase {
         app.launchArguments += ["-pen.fingerDrawing", "always"]
         // UI-15: past the first run, in a new library with only the sample.
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         if !isPad {
@@ -78,6 +79,7 @@ final class DrawingUITests: XCTestCase {
         let app = XCUIApplication()
         // UI-15: past the first run, in a new library with only the sample.
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
             app.tabBars.buttons["Notes"].tap()
@@ -139,6 +141,7 @@ final class DrawingUITests: XCTestCase {
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
             app.tabBars.buttons["Notes"].tap()
@@ -201,6 +204,7 @@ final class DrawingUITests: XCTestCase {
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
             app.tabBars.buttons["Notes"].tap()
@@ -251,6 +255,7 @@ final class DrawingUITests: XCTestCase {
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
             app.tabBars.buttons["Notes"].tap()
@@ -290,6 +295,7 @@ final class DrawingUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 10))
@@ -312,6 +318,7 @@ final class DrawingUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 10))
@@ -357,6 +364,7 @@ final class DrawingUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 10))

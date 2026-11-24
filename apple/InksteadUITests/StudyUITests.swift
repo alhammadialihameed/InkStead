@@ -71,6 +71,7 @@ final class StudyUITests: XCTestCase {
         app.launchArguments += ["-demo.seed"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
         return app

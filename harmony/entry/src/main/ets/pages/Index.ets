@@ -43,7 +43,7 @@ import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
-import { lockedIntent } from '../encryption/AppLockModel';
+import { backWhileLocked, LockedBack, lockedIntent } from '../encryption/AppLockModel';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
@@ -64,6 +64,7 @@ import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
 import { CrashPromptPanel } from '../crash/CrashViews';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { openNotebookPaths } from '../search/HandwritingQueueRules';
+import { launchSection, StartupGate } from '../perf/StartupGate';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -170,6 +171,12 @@ struct Index {
   @StorageLink('inkstead.intent') @Watch('onIntent') intent: string = '';
 
   aboutToAppear(): void {
+    launchSection('launch: page setup', () => this.setUp());
+    // #258: loading the AI models waits until the library is on screen.
+    StartupGate.openAfterFirstFrame(this.getUIContext());
+  }
+
+  private setUp(): void {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     // AUD-23: "Keep views up to date" follows the app's library.
@@ -315,6 +322,15 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    // The app lock (UI-26): Back never acts on the app under it (closing tabs, leaving focus mode).
+    const locked: LockedBack = backWhileLocked(this.appLocked, this.lockedCapture.length > 0);
+    if (locked === 'closeCapture') {
+      this.lockedCapture = '';
+      return true;
+    }
+    if (locked === 'leave') {
+      return false;
+    }
     // Back leaves focus mode first, wherever it was started.
     if (FocusMode.active()) {
       FocusMode.request(false);
@@ -364,6 +380,11 @@ struct Index {
       } else {
         this.showBackup = false;
       }
+      return true;
+    }
+    // Settings › App lock sits over Settings: Back closes it, not the Settings page under it.
+    if (this.showAppLock) {
+      this.showAppLock = false;
       return true;
     }
     if (this.showSettings) {

@@ -25,6 +25,7 @@ final class LiveMathUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always", "-demo.liveMath"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons.matching(identifier: "library.notebook")
             .matching(NSPredicate(format: "label CONTAINS %@", "Live math")).firstMatch

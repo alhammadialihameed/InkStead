@@ -5,6 +5,7 @@ import { AppLock, ItemKind, LibraryItem } from 'libinkstead_ohos.so';
 import {
   accessOf,
   APP_LOCK_AFTER,
+  backWhileLocked,
   closedTabs,
   defaultAppLock,
   lockActionFor,
@@ -83,6 +84,14 @@ export default function appLockTest() {
       expect(accessOf('AUTHENTICATE')).assertEqual('authenticate');
       expect(accessOf('unlock')).assertEqual('unlock');
       expect(accessOf('whatever')).assertEqual('open');
+    });
+
+    // Back with the lock up never reaches the app under it: from a quick note it goes to the lock
+    // screen, on the lock screen it leaves the app and the lock stays (as Android's moveTaskToBack).
+    it('backNeverActsOnTheAppUnderTheLock', 0, () => {
+      expect(backWhileLocked(false, false)).assertEqual('app');
+      expect(backWhileLocked(true, false)).assertEqual('leave');
+      expect(backWhileLocked(true, true)).assertEqual('closeCapture');
     });
 
     it('capturesATypedNoteWhileLockedOrWaits', 0, () => {

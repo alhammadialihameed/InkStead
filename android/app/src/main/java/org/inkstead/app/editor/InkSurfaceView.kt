@@ -297,7 +297,7 @@ class InkSurfaceView(
     private var fillPath: Path? = null
     /** The id the pen's stroke gets when committed, made at pen-down (pencil T3). */
     private var penStrokeId: String? = null
-    /** The wet pencil's grain, from [penStrokeId]; null for the other pens. */
+    /** The wet pencil's grain, from [penStrokeId]; null for the other pens and once the wet layer goes. */
     private var wetGrain: org.inkstead.app.ink.WetPencilGrain? = null
 
     /**
@@ -581,7 +581,10 @@ class InkSurfaceView(
                     object : SurfaceControlCompat.TransactionCommittedListener {
                         // The next dry frame may start now (#180, #181): waiting for the next
                         // animation frame as well allowed one dry frame every second vsync.
-                        override fun onTransactionCommitted() = dryApplied.run()
+                        override fun onTransactionCommitted() {
+                            org.inkstead.app.perf.PerfFrames.end("first page")
+                            dryApplied.run()
+                        }
                     },
                 )
             }.isSuccess
@@ -636,6 +639,7 @@ class InkSurfaceView(
     /** Moves the wet layer into the dry one in a single step (pen-up). */
     private fun commitWet() {
         lastWet = null
+        wetGrain = null
         val r = frontRenderer
         if (r == null || !r.isValid()) {
             drawFallback()
@@ -650,6 +654,7 @@ class InkSurfaceView(
 
     private fun clearWet() {
         lastWet = null
+        wetGrain = null
         val r = frontRenderer
         if (r != null && r.isValid()) r.cancel() else drawFallback()
     }
@@ -1558,9 +1563,12 @@ class InkSurfaceView(
         val sy = e.getY(i)
         val selection = c.state.selection
         val tool = if (isFinger && type == MotionEvent.TOOL_TYPE_FINGER) c.state.tool else effectiveTool(c, e, i)
+        // The nearest handle wins: the selected shape's own, or the box's corners and rotation (PEN-33 T12).
+        val shapeHandle = if (selection != null) gestures?.handleDistance(pageX(sx, sy), pageY(sx, sy)) else null
+        val boxHandle = selection?.let { boxHandleDistancePx(it.bounds, sx, sy) }?.let { it / maxOf(transform.scale, 1e-3f) }
         mode = when {
-            // The selected shape's own handles first; corner handles sit clear of the box's (PEN-33).
-            selection != null && gestures?.handleDown(pageX(sx, sy), pageY(sx, sy)) == true -> Mode.ShapeHandle
+            selection != null && org.inkstead.app.canvas.shapeHandleWins(shapeHandle, boxHandle) &&
+                gestures?.handleDown(pageX(sx, sy), pageY(sx, sy)) == true -> Mode.ShapeHandle
             selection != null && hitsRotateHandle(selection.bounds, sx, sy) -> Mode.RotateSelection
             selection != null && hitsHandle(selection.bounds, sx, sy) != null -> Mode.ScaleSelection
             selection != null && hitsSelection(selection.bounds, sx, sy) -> Mode.MoveSelection
@@ -1977,6 +1985,8 @@ class InkSurfaceView(
                 val withTail = if (settings.penSeen && !penIsFinger && straightFrom < 0) shaped + input.predict() else shaped
                 val outline = c.liveOutline(withTail)
                 val style = c.state.penStyle
+                // The grain the new part reaches, made here and not on the render thread (pencil T3).
+                wetGrain?.prepare(withTail, shaped.size, style.width, from = straightFrom)
                 val argb = InkColor.toArgb(style.color)
                 val alpha = (((argb ushr 24) and 0xFF) * PenDefaults.opacity(style.tool)).toInt()
                 val cc = canvasController
@@ -2048,6 +2058,17 @@ class InkSurfaceView(
         val corners = listOf(r[0] to r[1], r[2] to r[1], r[0] to r[3], r[2] to r[3])
         val reach = HANDLE_TOUCH_DP * density
         return corners.indexOfFirst { (x, y) -> hypot(sx - x, sy - y) <= reach }.takeIf { it >= 0 }
+    }
+
+    /** How far (px) the nearest corner or rotation handle within reach is from the point; null when none is. */
+    private fun boxHandleDistancePx(b: InkRect, sx: Float, sy: Float): Float? {
+        val r = selectionRectPx(b)
+        val handles = listOf(
+            r[0] to r[1], r[2] to r[1], r[0] to r[3], r[2] to r[3],
+            (r[0] + r[2]) / 2 to r[1] - SceneRenderer.ROTATE_HANDLE_OFFSET_DP * density,
+        )
+        val reach = HANDLE_TOUCH_DP * density
+        return handles.map { (x, y) -> hypot(sx - x, sy - y) }.filter { it <= reach }.minOrNull()
     }
 
     /** Whether the point is on the rotation handle above the box. */

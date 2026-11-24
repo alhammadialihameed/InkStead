@@ -114,7 +114,13 @@ fun knowledgeDocFor(context: Context, item: LibraryItem): OpenDoc.Knowledge? {
  * launch when that is on, schedules reminders, and asks for the reminder permissions.
  */
 @Composable
-fun KnowledgeAppEffects(repository: InkRepository, openPath: (String, Int?) -> Unit, openDoc: (OpenDoc) -> Unit, go: (Place) -> Unit) {
+fun KnowledgeAppEffects(
+    repository: InkRepository,
+    openPath: (String, Int?) -> Unit,
+    openDoc: (OpenDoc) -> Unit,
+    go: (Place) -> Unit,
+    snackbar: androidx.compose.material3.SnackbarHostState? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     SideEffect {
@@ -137,41 +143,68 @@ fun KnowledgeAppEffects(repository: InkRepository, openPath: (String, Int?) -> U
         }
     }
     val link = PendingLink.uri
-    LaunchedEffect(link) {
+    // Security review of ORG-20: links come from anywhere, a web page too. Nothing runs while the
+    // app is locked (the effect runs again once it is unlocked), and a link that writes or records
+    // asks the person first (LinkSafety).
+    val lock = org.inkstead.app.encryption.AppLockController.of(context)
+    val locked = lock.locked
+    suspend fun follow(l: KnowledgeRoutes.Link) {
+        when (l) {
+            is KnowledgeRoutes.Link.Go -> go(l.place)
+            is KnowledgeRoutes.Link.Open -> openPath(l.path, l.line)
+            KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
+                repository.changed()
+                openPath(it.path, null)
+            }
+            is KnowledgeRoutes.Link.Capture -> runCatching { repository.know { quickCapture(l.kind, l.via) } }.onSuccess {
+                repository.changed()
+                openPath(it.path, null)
+            }
+            is KnowledgeRoutes.Link.NewNote -> runCatching { repository.know { assistantNewNote(l.text) } }.onSuccess {
+                repository.changed()
+                openPath(it.path, null)
+            }
+            is KnowledgeRoutes.Link.AddToNote -> runCatching {
+                repository.know { assistantAddToNote(l.path, l.text, lock.locked, lock.capturesWhileLocked) }
+            }.onSuccess {
+                repository.changed()
+                openPath(l.path, null)
+            }
+            // Only after the person said yes: the recording starts as Voice notes opens.
+            KnowledgeRoutes.Link.Record -> {
+                org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
+                go(Place.VoiceNotes)
+            }
+            is KnowledgeRoutes.Link.AddTask -> runCatching { repository.know { assistantAddTask(l.text, l.due) } }.onSuccess {
+                repository.changed()
+                go(Place.Tasks)
+            }
+        }
+    }
+    LaunchedEffect(link, locked) {
         val uri = link ?: return@LaunchedEffect
-        PendingLink.uri = null
-        scope.launch {
-            when (val l = KnowledgeRoutes.parseLink(uri)) {
-                is KnowledgeRoutes.Link.Go -> go(l.place)
-                is KnowledgeRoutes.Link.Open -> openPath(l.path, l.line)
-                KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
-                    repository.changed()
-                    openPath(it.path, null)
+        val l = KnowledgeRoutes.parseLink(uri)
+        if (l == null) {
+            PendingLink.uri = null
+            return@LaunchedEffect
+        }
+        when (LinkSafety.step(l, locked, lock.capturesWhileLocked)) {
+            LinkSafety.Step.AfterUnlock -> return@LaunchedEffect
+            LinkSafety.Step.Follow -> {
+                PendingLink.uri = null
+                scope.launch { follow(l) }
+            }
+            LinkSafety.Step.Confirm -> {
+                PendingLink.uri = null
+                val host = snackbar ?: return@LaunchedEffect
+                val (question, action) = linkQuestion(context, l)
+                scope.launch {
+                    val answer = host.showSnackbar(
+                        question, actionLabel = action, withDismissAction = true,
+                        duration = androidx.compose.material3.SnackbarDuration.Indefinite,
+                    )
+                    if (answer == androidx.compose.material3.SnackbarResult.ActionPerformed) follow(l)
                 }
-                is KnowledgeRoutes.Link.Capture -> runCatching { repository.know { quickCapture(l.kind, l.via) } }.onSuccess {
-                    repository.changed()
-                    openPath(it.path, null)
-                }
-                // ORG-20: links are followed once the app is open and unlocked.
-                is KnowledgeRoutes.Link.NewNote -> runCatching { repository.know { assistantNewNote(l.text) } }.onSuccess {
-                    repository.changed()
-                    openPath(it.path, null)
-                }
-                is KnowledgeRoutes.Link.AddToNote -> runCatching {
-                    repository.know { assistantAddToNote(l.path, l.text, appLocked = false, capturesWhileLocked = true) }
-                }.onSuccess {
-                    repository.changed()
-                    openPath(l.path, null)
-                }
-                KnowledgeRoutes.Link.Record -> {
-                    org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
-                    go(Place.VoiceNotes)
-                }
-                is KnowledgeRoutes.Link.AddTask -> runCatching { repository.know { assistantAddTask(l.text, l.due) } }.onSuccess {
-                    repository.changed()
-                    go(Place.Tasks)
-                }
-                null -> Unit
             }
         }
     }
@@ -268,5 +301,20 @@ fun KnowledgePhoneTab(repository: InkRepository, today: Boolean) {
         TodayScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
     } else {
         TasksScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) }, sidebarViews = false)
+    }
+}
+
+/** The question a link that writes or records asks first, and its button. */
+private fun linkQuestion(context: Context, link: KnowledgeRoutes.Link): Pair<String, String> {
+    fun short(text: String) = text.trim().let { if (it.length > 80) it.take(79) + "…" else it }
+    return when (link) {
+        is KnowledgeRoutes.Link.NewNote -> context.getString(R.string.kb_link_ask_new, short(link.text)) to
+            context.getString(R.string.kb_link_make)
+        is KnowledgeRoutes.Link.AddToNote -> context.getString(
+            R.string.kb_link_ask_add, short(link.text), link.path.substringAfterLast('/').removeSuffix(".md"),
+        ) to context.getString(R.string.kb_link_add)
+        is KnowledgeRoutes.Link.AddTask -> context.getString(R.string.kb_link_ask_task, short(link.text)) to
+            context.getString(R.string.kb_link_add)
+        else -> context.getString(R.string.kb_link_ask_record) to context.getString(R.string.kb_link_record)
     }
 }

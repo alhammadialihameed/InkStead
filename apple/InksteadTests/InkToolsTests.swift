@@ -151,6 +151,36 @@ final class InkToolsTests: XCTestCase {
         XCTAssertFalse(model.longPress(atMS: 1600))
     }
 
+    /// A finger that settles a moment before the press time (a 3 pt move at 450 ms) is not resting yet
+    /// when the press recognizer fires at 550 ms. The page asks the core again every 60 ms until 1 s, as
+    /// Android does, so it still becomes a long press; asked once it never did (iOS and HarmonyOS).
+    func testAFingerThatSettlesLateStillBecomesALongPressWhenAskedAgain() {
+        func press(settlingAt settle: Double, dy: CGFloat) -> (once: Bool, polled: Bool) {
+            func run(polling: Bool) -> Bool {
+                let model = PageTouches.makeModel()
+                model.setRules(PageTouchRules())
+                _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 300, y: 300), radius: 12, timeMS: 0, onObject: false)
+                _ = model.touch(id: 1, pointer: .finger, phase: .move, at: CGPoint(x: 300, y: 300 + dy), radius: 12, timeMS: settle, onObject: false)
+                var t = 550.0
+                if model.longPress(atMS: t) { return true }
+                guard polling else { return false }
+                while true {
+                    t += PageTouches.longPressPollMS
+                    guard PageTouches.asksLongPressAgain(sinceDownMS: t) else { return false }
+                    if model.longPress(atMS: t) { return true }
+                }
+            }
+            return (run(polling: false), run(polling: true))
+        }
+        let settled = press(settlingAt: 450, dy: 3)
+        XCTAssertFalse(settled.once, "the core does not count a finger that moved 100 ms ago as resting")
+        XCTAssertTrue(settled.polled, "asked again, the settled finger is a long press")
+        // Asking again never makes a finger that went away a long press.
+        let moved = press(settlingAt: 450, dy: 40)
+        XCTAssertFalse(moved.polled)
+        XCTAssertFalse(PageTouches.asksLongPressAgain(sinceDownMS: 1000))
+    }
+
     /// #247: a scroll that starts slowly, or after a slight hold, scrolls: no long press, and a
     /// finger on its way is not the held finger when the pen lands (no Straight line chip). The
     /// same with the core and the stub.
@@ -275,8 +305,10 @@ final class InkToolsTests: XCTestCase {
         let out = InkTools.straightenFrom(wavy, from: 20)
         XCTAssertEqual(Array(out[...20]), Array(wavy[...20]))
         XCTAssertEqual(out.count, 22)
-        // Almost level: snapped flat at the height where the finger landed.
-        XCTAssertEqual(out.last?.y ?? 0, wavy[20].y, accuracy: 0.001)
+        // Almost level: snapped flat at the height where the finger landed. With the core linked
+        // the samples go through its stored points, which keep 1/100 pt (PEN-16: x and y in
+        // hundredths), so the height comes back rounded to 0.01 pt: within half of that.
+        XCTAssertEqual(out.last?.y ?? 0, wavy[20].y, accuracy: 0.005)
         XCTAssertEqual(out.last?.tMs, wavy.last?.tMs)
         XCTAssertEqual(InkTools.straightenFrom(wavy, from: 39), wavy)
         XCTAssertEqual(InkTools.straightenFrom(wavy, from: -1), wavy)
@@ -412,6 +444,40 @@ final class InkToolsTests: XCTestCase {
         XCTAssertEqual(LiveMathNotice.newAnswers(in: reading, hidden: [3]).count, 2)
         XCTAssertTrue(LiveMathNotice.newAnswers(in: reading, hidden: [3])[0].hasSuffix("42"))
         XCTAssertTrue(LiveMathNotice.newAnswers(in: reading, hidden: [3])[1].hasSuffix("?"))
+    }
+
+    /// VoiceOver (and a UI test) reads an answer's element after the page handed it over, so the
+    /// page keeps each one. Made anew on every read and kept by nothing, all but the last read as
+    /// empty: the first iPad and iPhone gate runs found "Answer 10" and not the 11 drawn above it.
+    @MainActor
+    func testThePageKeepsEachAnswersElement() throws {
+        let view = InkPageView(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
+        func line(_ n: Int, _ answer: String, y: CGFloat) -> LiveMathLine {
+            LiveMathLine(line: n, text: "", bbox: CGRect(x: 72, y: y, width: 220, height: 40), name: nil, nameSpan: nil,
+                         showsAnswer: true, status: "ok", answer: answer, answerAt: CGPoint(x: 300, y: y + 20),
+                         missing: [], loopLines: [], duplicates: [], active: true, uses: [], latex: "", filled: "")
+        }
+        view.liveMathLayer.show(LiveMathReading(on: true, lines: [line(1, "11", y: 180), line(2, "10", y: 260)]),
+                                hidden: [], flash: false)
+        weak var first: UIAccessibilityElement?
+        weak var second: UIAccessibilityElement?
+        autoreleasepool {
+            let elements = view.liveMathElements().compactMap { $0 as? UIAccessibilityElement }
+            XCTAssertEqual(elements.count, 2)
+            first = elements.first
+            second = elements.last
+        }
+        XCTAssertNotNil(first, "nothing keeps the first answer's element")
+        XCTAssertNotNil(second, "nothing keeps the second answer's element")
+        XCTAssertTrue(view.liveMathElements().first as AnyObject === first, "a new element on each read")
+        XCTAssertEqual(first?.accessibilityLabel, MathL10n.format("Answer %@", "11"))
+        XCTAssertEqual(second?.accessibilityLabel, MathL10n.format("Answer %@", "10"))
+        // A new reading updates the kept element; a line with no answer any more has none.
+        view.liveMathLayer.show(LiveMathReading(on: true, lines: [line(1, "15", y: 180)]), hidden: [], flash: false)
+        let now = view.liveMathElements()
+        XCTAssertEqual(now.count, 1)
+        XCTAssertTrue(now.first as AnyObject === first)
+        XCTAssertEqual(first?.accessibilityLabel, MathL10n.format("Answer %@", "15"))
     }
 
     func testTheLiveMathSwitchHasThreePositions() throws {

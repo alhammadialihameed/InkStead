@@ -32,6 +32,15 @@ interface AiCardsService {
 
     /** Writes the ticked cards; returns how many were added. */
     fun keepCards(deckFile: String, deckName: String, cards: List<CardDraft>): Int
+
+    /**
+     * True when ticked cards come from an encrypted note or a locked notebook and the deck is not
+     * encrypted: [keepCards] refuses them, and the draft list offers "Keep in this deck anyway".
+     */
+    fun cardsLeaveEncryption(deckFile: String, cards: List<CardDraft>): Boolean
+
+    /** "Keep in this deck anyway", after the person chose it. */
+    fun keepCardsFromPrivate(deckFile: String, deckName: String, cards: List<CardDraft>): Int
     val cardsSettings: CardsSettings
     fun setCardsSettings(settings: CardsSettings)
 }

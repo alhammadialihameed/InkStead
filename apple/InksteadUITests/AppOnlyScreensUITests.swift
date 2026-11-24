@@ -30,6 +30,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         // The sample goes to the trash, so the library is empty.
@@ -50,16 +51,20 @@ final class AppOnlyScreensUITests: XCTestCase {
         shot("library-empty", app)
 
         // Record starts a recording in Voice notes, after the microphone is allowed.
+        // The system's alert is in the simulator's own language (the app's is set by the test):
+        // Allow is its last button whatever it says.
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
-            let allow = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "OK"])).firstMatch
-            guard allow.exists else { return false }
-            allow.tap()
+            let buttons = alert.buttons
+            guard buttons.count > 0 else { return false }
+            buttons.element(boundBy: buttons.count - 1).tap()
             return true
         }
         record.tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "OK"])).firstMatch
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        let alert = springboard.alerts.firstMatch
+        if alert.waitForExistence(timeout: 5), alert.buttons.count > 0 {
+            alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+        }
         let cancel = app.buttons["voice.cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 10), "Record did not start a recording")
         sleep(2)
@@ -74,6 +79,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(language: language) + ["-ui.tips.seen", "(undo, lasso)"]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let settings = app.buttons["settings.open"].firstMatch
@@ -87,8 +93,21 @@ final class AppOnlyScreensUITests: XCTestCase {
             group.tap()
             sleep(1)
         }
+        // The group's page, not the list of groups beside it: app.swipeUp() lands in the middle of
+        // the window, which is that list, and the page stayed where it was.
         func scrollDown(_ times: Int = 3) {
-            for _ in 0..<times { app.swipeUp() }
+            let window = app.windows.firstMatch
+            let groups = app.buttons["settings.group.general"].firstMatch
+            // Beside the list: to its right, or to its left in a right-to-left language.
+            let rtl = groups.exists && groups.frame.midX > window.frame.midX
+            let x = !groups.exists ? window.frame.midX
+                : rtl ? max(groups.frame.minX - 160, window.frame.minX + 40)
+                : min(groups.frame.maxX + 160, window.frame.maxX - 40)
+            let dx = x / window.frame.width
+            for _ in 0..<times {
+                window.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.8))
+                    .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.3)))
+            }
             sleep(1)
         }
 
@@ -142,6 +161,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always"]
         app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -167,7 +187,11 @@ final class AppOnlyScreensUITests: XCTestCase {
         let quick = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Quick mode")).firstMatch
         XCTAssertTrue(quick.waitForExistence(timeout: 5), "no Quick mode switch in the card panel")
         if !quick.isHittable { app.swipeUp() }
-        quick.tap()
+        // The switch itself, at the row's trailing end: the middle of the row is its label, and a
+        // tap there does not turn the switch on in this panel.
+        // (Its leading end in a right-to-left language.)
+        let rtl = ["ar", "he", "fa", "ur"].contains(language)
+        quick.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.08 : 0.92, dy: 0.5)).tap()
         let quickDone = app.buttons["quick.done"].firstMatch
         XCTAssertTrue(quickDone.waitForExistence(timeout: 5), "quick mode is not over the page")
         XCTAssertEqual(app.staticTexts["quick.line"].firstMatch.label, "Now lasso its answer")

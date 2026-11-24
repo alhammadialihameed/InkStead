@@ -93,14 +93,19 @@ object NativeAi : AiSupport {
         return services.getOrPut(lib.id()) {
             NativeAiService(lib.aiAssistant()).also { service ->
                 // Loads the downloaded local models and brings the vectors up to date, off the
-                // main thread. The memory is not known here: the models were checked on download.
-                thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
-                    // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
-                    runCatching { service.attachSystemModel(systemModel()) }
-                    runCatching {
-                        if (service.loadLocalModels(0).embed != null) service.updateIndex()
-                    }
-                }
+                // main thread, once the library is on screen (#258). The memory is not known here:
+                // the models were checked on download.
+                org.inkstead.app.perf.StartupGate.later("launch: ai models") { startModels(service) }
+            }
+        }
+    }
+
+    private fun startModels(service: NativeAiService) {
+        thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
+            // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
+            runCatching { service.attachSystemModel(systemModel()) }
+            runCatching {
+                if (service.loadLocalModels(0).embed != null) service.updateIndex()
             }
         }
     }
@@ -326,6 +331,15 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
             cards.map { FfiCardDraft(it.cloze, it.question, it.answer, it.source, it.sourceLabel, it.alreadyInDeck, it.keep) },
         ).toInt()
     }
+
+    override fun cardsLeaveEncryption(deckFile: String, cards: List<CardDraft>): Boolean =
+        assistant.cardsLeaveEncryption(deckFile, cards.map { it.ffi() })
+
+    override fun keepCardsFromPrivate(deckFile: String, deckName: String, cards: List<CardDraft>): Int = ai {
+        assistant.keepCardsFromPrivate(deckFile, deckName, cards.map { it.ffi() }).toInt()
+    }
+
+    private fun CardDraft.ffi() = FfiCardDraft(cloze, question, answer, source, sourceLabel, alreadyInDeck, keep)
 
     override val cardsSettings: CardsSettings
         get() = assistant.cardsSettings().let { CardsSettings(it.perThousandWords.toInt(), it.types) }

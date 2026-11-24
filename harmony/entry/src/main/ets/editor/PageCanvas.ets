@@ -66,12 +66,12 @@ import {
 } from '../canvas/CanvasRenderer';
 import { watercolorTile, watercolorTileCellPt } from '../canvas/CanvasBridge';
 import { WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
-import { CIRCLE_TIPS } from '../canvas/CircleLasso';
+import { circleTipDue } from '../canvas/CircleLasso';
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
-import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
+import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
@@ -1228,7 +1228,7 @@ export struct PageCanvas {
    */
   private circleSelected(): void {
     const shown = CanvasPrefs.num('circleTipsShown', 0);
-    if (shown >= CIRCLE_TIPS) {
+    if (!circleTipDue(DeviceSettings.tips.on(), shown)) {
       return;
     }
     CanvasPrefs.set('circleTipsShown', shown + 1);
@@ -2681,9 +2681,12 @@ export struct PageCanvas {
           }
         }
         this.pointerOf.set(touch.id, pointer);
-        this.landedAt.set(touch.id, p);
+        // The touch model gets points on the glass (vp), not on the page: its move, tap and palm limits
+        // are sizes under the finger at every zoom, as with window points on iPad and dp on Android.
+        this.landedAt.set(touch.id, { x: touch.x, y: touch.y });
         const onObject = this.input?.hasTapTarget(p.x, p.y) === true;
-        const meaning = this.touches.touch(touch.id, pointer, 'down', p.x, p.y, this.radiusPt(touch), now, onObject);
+        const meaning = this.touches.touch(touch.id, pointer, 'down', touch.x, touch.y, this.radiusPt(touch), now,
+          onObject);
         this.touchLanded(event, touch, meaning, isPen);
         break;
       }
@@ -2702,7 +2705,7 @@ export struct PageCanvas {
         if (isMouse) {
           this.secondaryClick = false;
         }
-        const lifted = this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', p.x, p.y,
+        const lifted = this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', touch.x, touch.y,
           this.radiusPt(touch), now, false);
         this.pointerOf.delete(touch.id);
         this.landedAt.delete(touch.id);
@@ -2813,8 +2816,8 @@ export struct PageCanvas {
     });
     if (this.modifierFinger >= 0) {
       this.fingers.delete(this.modifierFinger);
-      const s = this.toScreen(held[0], held[1]);
-      this.startModifier(s.x, s.y);
+      // The model's points are on the glass already.
+      this.startModifier(held[0], held[1]);
     }
   }
 
@@ -2825,8 +2828,7 @@ export struct PageCanvas {
       if (pointer === undefined) {
         continue;
       }
-      const p = this.toPage(t.x, t.y);
-      const meaning = this.touches.touch(t.id, pointer, 'move', p.x, p.y, this.radiusPt(t), now, false);
+      const meaning = this.touches.touch(t.id, pointer, 'move', t.x, t.y, this.radiusPt(t), now, false);
       if (meaning === 'palm' && t.id === this.modifierFinger) {
         // It moved: the pen goes back to its own behavior, and the finger never scrolls.
         this.input?.dropBehavior();
@@ -3756,12 +3758,18 @@ export struct PageCanvas {
   /** One finger resting: ask the core when it could have become a long press (#203). */
   private armLongPressCheck(sx: number, sy: number): void {
     this.cancelLongPressCheck();
-    this.longPressTimer = setTimeout(() => {
+    const downMs = Date.now();
+    const ask = (): void => {
       this.longPressTimer = -1;
-      if (this.touches.longPress(Date.now())) {
+      const now = Date.now();
+      if (this.touches.longPress(now)) {
         this.longPressed(sx, sy);
+      } else if (asksLongPressAgain(now - downMs)) {
+        // The model may not agree yet: the finger still settling (#247) or the pen just lifted.
+        this.longPressTimer = setTimeout(ask, LONG_PRESS_POLL_MS);
       }
-    }, LONG_PRESS_MS + 20);
+    };
+    this.longPressTimer = setTimeout(ask, LONG_PRESS_MS + 20);
   }
 
   private cancelLongPressCheck(): void {

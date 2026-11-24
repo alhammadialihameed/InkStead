@@ -5,19 +5,39 @@ package org.inkstead.app.ink
 /**
  * Reads the SVG previews the core writes for each page (PEN-16): a viewBox in pt and plain
  * `path`, `line`, `circle` and `rect` elements, and `image` elements for pictures in the notebook
- * (`assets/…`, a scan saved as pages). This is not a general SVG parser. Groups, CSS and
- * transforms are ignored, which is enough for thumbnails.
+ * (`assets/…`, a scan saved as pages). This is not a general SVG parser: CSS is ignored, and a
+ * group gives its shapes its paint and its transform (a turned page is one turned group).
  */
 object SvgPreview {
 
-    /** One shape as SVG path data with its paint. Colors are ARGB with the opacity applied. */
-    data class Shape(val pathData: String, val fill: Int?, val stroke: Int?, val strokeWidth: Float)
+    /**
+     * An SVG transform `matrix(a b c d e f)`: a point (x, y) goes to (a x + c y + e, b x + d y + f).
+     */
+    data class Transform(val a: Float, val b: Float, val c: Float, val d: Float, val e: Float, val f: Float) {
+        fun map(x: Float, y: Float): Pair<Float, Float> = (a * x + c * y + e) to (b * x + d * y + f)
+
+        /** This transform after [inner]: what a group's transform does to its children's. */
+        fun then(inner: Transform): Transform = Transform(
+            a * inner.a + c * inner.b,
+            b * inner.a + d * inner.b,
+            a * inner.c + c * inner.d,
+            b * inner.c + d * inner.d,
+            a * inner.e + c * inner.f + e,
+            b * inner.e + d * inner.f + f,
+        )
+    }
+
+    /**
+     * One shape as SVG path data with its paint. Colors are ARGB with the opacity applied; [transform]
+     * is that of the groups around it, null when there is none.
+     */
+    data class Shape(val pathData: String, val fill: Int?, val stroke: Int?, val strokeWidth: Float, val transform: Transform? = null)
 
     /**
      * A picture drawn in [x], [y], [width], [height] (pt), scaled to fit and centred; [href] is
      * `assets/<file>`. It comes after the first [after] shapes (the paper is under it, the ink over it).
      */
-    data class Picture(val href: String, val x: Float, val y: Float, val width: Float, val height: Float, val after: Int = 0)
+    data class Picture(val href: String, val x: Float, val y: Float, val width: Float, val height: Float, val after: Int = 0, val transform: Transform? = null)
 
     data class Image(
         val viewX: Float,
@@ -28,8 +48,12 @@ object SvgPreview {
         val pictures: List<Picture> = emptyList(),
     )
 
-    private val elementRegex = Regex("""<(path|line|circle|rect|svg|g|image)\b([^>]*)>""", RegexOption.IGNORE_CASE)
-    private val attrRegex = Regex("""([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
+    // One java.util.regex Matcher per text, not Kotlin's Regex.findAll: on Android, findAll hands
+    // the whole text to ICU again for every match, so a page's preview cost time in its length
+    // times its shapes. The performance notebook's thumbnails took 0.5 to 1 s of CPU after each
+    // open (#183).
+    private val elementPattern = java.util.regex.Pattern.compile("""<(path|line|circle|rect|svg|g|/g|image)\b([^>]*)>""", java.util.regex.Pattern.CASE_INSENSITIVE)
+    private val attrPattern = java.util.regex.Pattern.compile("""([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
 
     fun parse(svg: String): Image? {
         if (svg.isBlank()) return null
@@ -37,16 +61,28 @@ object SvgPreview {
         val shapes = ArrayList<Shape>()
         val pictures = ArrayList<Picture>()
         var groupAttrs: Map<String, String> = emptyMap()
-        for (m in elementRegex.findAll(svg)) {
-            val tag = m.groupValues[1].lowercase()
-            val attrs = attributes(m.groupValues[2])
+        // The transform of each open group, its parents' included.
+        val transforms = ArrayDeque<Transform?>()
+        val m = elementPattern.matcher(svg)
+        while (m.find()) {
+            val tag = m.group(1).lowercase()
+            val text = m.group(2)
+            val attrs = attributes(text)
+            val transform = transforms.lastOrNull()
             when (tag) {
                 "svg" -> view = viewBox(attrs)
                 // Only the paint of the innermost open group is inherited. Good enough for the
                 // flat files the core writes.
-                "g" -> groupAttrs = attrs
-                "image" -> pictureOf(attrs, shapes.size)?.let { pictures += it }
-                else -> shapeOf(tag, groupAttrs + attrs)?.let { shapes += it }
+                "g" -> {
+                    groupAttrs = attrs
+                    if (!text.trimEnd().endsWith("/")) {
+                        val own = attrs["transform"]?.let(::transformOf)
+                        transforms.addLast(if (own == null) transform else transform?.then(own) ?: own)
+                    }
+                }
+                "/g" -> transforms.removeLastOrNull()
+                "image" -> pictureOf(attrs, shapes.size)?.let { pictures += it.copy(transform = transform) }
+                else -> shapeOf(tag, groupAttrs + attrs)?.let { shapes += it.copy(transform = transform) }
             }
         }
         val v = view ?: return null
@@ -61,8 +97,42 @@ object SvgPreview {
         return Picture(href, a["x"]?.let(::number) ?: 0f, a["y"]?.let(::number) ?: 0f, w, h, after)
     }
 
-    private fun attributes(text: String): Map<String, String> =
-        attrRegex.findAll(text).associate { it.groupValues[1].lowercase() to (it.groups[3]?.value ?: it.groups[4]?.value ?: "") }
+    private fun attributes(text: String): Map<String, String> {
+        val out = HashMap<String, String>()
+        val m = attrPattern.matcher(text)
+        while (m.find()) out[m.group(1).lowercase()] = m.group(3) ?: m.group(4) ?: ""
+        return out
+    }
+
+    private val transformFunction = java.util.regex.Pattern.compile("""(matrix|translate|scale|rotate)\s*\(([^)]*)\)""")
+
+    /** `matrix`, `translate`, `scale` and `rotate`, in a list applied right to left; null for none. */
+    internal fun transformOf(text: String): Transform? {
+        var out: Transform? = null
+        val m = transformFunction.matcher(text)
+        while (m.find()) {
+            val n = m.group(2).trim().split(Regex("[\\s,]+")).mapNotNull { it.toFloatOrNull() }
+            val t = when (m.group(1)) {
+                "matrix" -> if (n.size == 6) Transform(n[0], n[1], n[2], n[3], n[4], n[5]) else null
+                "translate" -> n.getOrNull(0)?.let { x -> Transform(1f, 0f, 0f, 1f, x, n.getOrElse(1) { 0f }) }
+                "scale" -> n.getOrNull(0)?.let { x -> Transform(x, 0f, 0f, n.getOrElse(1) { x }, 0f, 0f) }
+                "rotate" -> n.getOrNull(0)?.let { deg ->
+                    val r = Math.toRadians(deg.toDouble())
+                    val cos = kotlin.math.cos(r).toFloat()
+                    val sin = kotlin.math.sin(r).toFloat()
+                    val turn = Transform(cos, sin, -sin, cos, 0f, 0f)
+                    if (n.size >= 3) {
+                        Transform(1f, 0f, 0f, 1f, n[1], n[2]).then(turn).then(Transform(1f, 0f, 0f, 1f, -n[1], -n[2]))
+                    } else {
+                        turn
+                    }
+                }
+                else -> null
+            } ?: continue
+            out = out?.then(t) ?: t
+        }
+        return out
+    }
 
     private fun viewBox(attrs: Map<String, String>): FloatArray? {
         attrs["viewbox"]?.let { box ->

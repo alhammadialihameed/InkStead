@@ -530,9 +530,14 @@ extension CoreLibraryBackend: AILibraryBackend {
         if let service = CoreAIRegistry.services[key] { return service }
         let service = CoreAIService(library.aiAssistant())
         service.setExternalAllowed(!AIManaged.externalDisabled)
-        service.attachSystemModel()
         CoreAIRegistry.services[key] = service
-        AIWork.prepareLocal(service)
+        // #258: the system model and the local models load once the library is on screen.
+        Task { @MainActor in
+            StartupGate.shared.later("launch: ai models") {
+                Task.detached(priority: .utility) { service.attachSystemModel() }
+                AIWork.prepareLocal(service)
+            }
+        }
         return service
     }
 }
@@ -666,6 +671,14 @@ extension CoreAIService {
 
     func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 {
         try ai { try assistant.keepCards(deckFile: deckFile, deckName: deckName, cards: cards.map(\.core)) }
+    }
+
+    func cardsLeaveEncryption(deckFile: String, cards: [AICardDraft]) -> Bool {
+        assistant.cardsLeaveEncryption(deckFile: deckFile, cards: cards.map(\.core))
+    }
+
+    func keepCardsFromPrivate(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 {
+        try ai { try assistant.keepCardsFromPrivate(deckFile: deckFile, deckName: deckName, cards: cards.map(\.core)) }
     }
 
     var cardsSettings: AICardsSettings {

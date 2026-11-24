@@ -205,6 +205,11 @@ class EditorController(
     val canvas: CanvasSupport? = null,
     /** Where "Recognize this page" runs the recognizer; a thread of its own in the app. */
     private val background: Executor = Executor { Thread(it, "inkstead-recognize").start() },
+    /**
+     * The page to open on, such as a restored tab or a search hit; the first page when null or
+     * gone. Opening there directly reads one page, not the first page and then this one (#183).
+     */
+    startPageId: String? = null,
 ) {
     val scene = PageScene()
 
@@ -271,6 +276,9 @@ class EditorController(
     /** Also called with the page id each time a page comes on screen: page turns while recording (AUD-01). */
     var onPageTurned: (String) -> Unit = {}
 
+    /** Called just before another page comes on screen, while the one leaving still is (shapes T10). */
+    var onLeavingPage: () -> Unit = {}
+
     init {
         // Text in a font the library keeps shows in that font (UI-27).
         CatalogFonts.keep(runCatching { library.keptFonts() }.getOrDefault(emptyList()))
@@ -298,7 +306,7 @@ class EditorController(
             flowDirection = PageFlows.direction(notebook),
             deletedPages = runCatching { notebook.deletedPages() }.getOrDefault(emptyList()),
         )
-        loadPage(0)
+        loadPage(startPageId?.let { id -> state.pages.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0)
     }
 
     fun addStateListener(l: (EditorState) -> Unit) { stateListeners += l }
@@ -658,6 +666,7 @@ class EditorController(
 
     fun goToPage(index: Int) {
         if (index !in state.pages.indices || index == state.currentIndex) return
+        onLeavingPage()
         org.inkstead.app.perf.PerfFrames.begin("go to page")
         scheduleSave(state.currentPage.id, now = true, edited = false)
         trimEndlessPage(state.currentPage.id)
@@ -907,6 +916,7 @@ class EditorController(
         val index = pages.indexOfFirst { it.id == selectId }.takeIf { it >= 0 }
             ?: state.currentIndex.coerceAtMost(pages.lastIndex)
         val pageChanged = pages[index].id != state.currentPage.id
+        if (pageChanged) onLeavingPage()
         val papers = runCatching { paper.pagePapers() }.getOrDefault(state.papers)
         val deleted = runCatching { notebook.deletedPages() }.getOrDefault(state.deletedPages)
         update { it.copy(pages = pages, currentIndex = index, papers = papers, deletedPages = deleted) }

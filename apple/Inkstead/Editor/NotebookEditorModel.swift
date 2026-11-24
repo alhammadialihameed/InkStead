@@ -325,7 +325,9 @@ final class NotebookEditorModel {
     /// Strokes read ahead for the page `open(index:)` is opening; used once.
     @ObservationIgnored var strokesReadAhead: [InkStroke]?
     /// The strokes read while no canvas was attached yet (the editor opening):
-    /// attaching shows these instead of reading them again (#183).
+    /// attaching shows these instead of reading them again (#183). Only the
+    /// attaching canvas takes them, and any edit drops them: they are the page
+    /// as it was then, not as it is.
     @ObservationIgnored private var strokesWithoutCanvas: (pageID: String, strokes: [InkStroke])?
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
@@ -437,7 +439,7 @@ final class NotebookEditorModel {
         guard let info = currentPage, page != nil else { return }
         // Objects first: see canvasContent(for:).
         let content = Perf.measure("page: content") { canvasContent(for: info) }
-        let unchanged = kept.flatMap { $0.pageID == info.id ? $0.strokes : nil }
+        let unchanged = canvas == nil ? nil : kept.flatMap { $0.pageID == info.id ? $0.strokes : nil }
         let strokes = Perf.measure("page: strokes") { ahead ?? unchanged ?? ((try? page?.strokes()) ?? []) }
         strokeCount = strokes.count
         if canvas == nil { strokesWithoutCanvas = (info.id, strokes) }
@@ -632,6 +634,8 @@ final class NotebookEditorModel {
         // Another page ends a replay of this one, and stops a video playing on it (PAG-27).
         if strokeReplay != nil { stopStrokeReplay() }
         if videoPlayback != nil { stopVideo() }
+        // A shape made point by point is finished at its last point, on its own page (shapes T10).
+        if !pointShapePoints.isEmpty { finishPointShape() }
         canvas?.endTextEditing()
         Perf.measure("page: save") { saveNow() }
         // Leaving an endless page trims it back to its ink.
@@ -933,6 +937,7 @@ final class NotebookEditorModel {
     // MARK: - Saving
 
     func markEdited() {
+        strokesWithoutCanvas = nil
         if !hasEdits { hasEdits = true }
         dirty = true
         fitEndlessPage()
@@ -1349,7 +1354,8 @@ extension NotebookEditorModel: InkCanvasDelegate {
 }
 
 /// Page thumbnails rendered from the SVG previews the core saves, cached per
-/// page and modification time.
+/// page, modification time and turn (rotating a page does not change its
+/// modification time).
 final class ThumbnailCache {
     private let cache = NSCache<NSString, UIImage>()
 
@@ -1375,7 +1381,7 @@ final class ThumbnailCache {
     private var epoch = 0
 
     private func key(_ page: InkPageInfo) -> NSString {
-        "\(page.id)-\(page.modifiedMs)-\(generation[page.id] ?? 0)-\(epoch)" as NSString
+        "\(page.id)-\(page.modifiedMs)-\(page.rotation)-\(generation[page.id] ?? 0)-\(epoch)" as NSString
     }
 
     func cached(_ page: InkPageInfo) -> UIImage? {
@@ -1402,10 +1408,13 @@ final class ThumbnailCache {
                 background.setFill()
                 context.fill(CGRect(origin: .zero, size: size))
                 // The template is drawn here from its name, so a thumbnail looks
-                // right even if the preview carries only the ink.
-                let scale = min(size.width / page.width, size.height / page.height)
+                // right even if the preview carries only the ink. A turned page's
+                // paper turns with it, as the preview's ink does (PAG-28).
+                let shown = page.shownSize
+                let scale = min(size.width / shown.width, size.height / shown.height)
                 ctx.saveGState()
                 ctx.scaleBy(x: scale, y: scale)
+                ctx.concatenate(InkPageTurn(rotation: page.rotation, size: page.size).toView)
                 PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor)
                 ctx.restoreGState()
                 if let text, let svg = SVGImage(text) {

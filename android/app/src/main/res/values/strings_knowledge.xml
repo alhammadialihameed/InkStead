@@ -361,4 +361,12 @@
         <item quantity="one">year</item>
         <item quantity="other">years</item>
     </plurals>
+    <!-- Security review of ORG-20: a link that writes or records asks first. -->
+    <string name="kb_link_ask_new">Make a note with “%1$s”?</string>
+    <string name="kb_link_ask_add">Add “%1$s” to %2$s?</string>
+    <string name="kb_link_ask_task">Add the task “%1$s”?</string>
+    <string name="kb_link_ask_record">Start a recording?</string>
+    <string name="kb_link_make">Make note</string>
+    <string name="kb_link_add">Add</string>
+    <string name="kb_link_record">Record</string>
 </resources>

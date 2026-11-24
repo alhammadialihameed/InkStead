@@ -16,6 +16,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
@@ -95,6 +96,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         app.buttons["library.new"].firstMatch.tap()
@@ -138,6 +140,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 15), "sample notebook not shown")
@@ -179,6 +182,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         app.buttons["library.new"].firstMatch.tap()
@@ -250,6 +254,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         app.buttons["library.new"].firstMatch.tap()
@@ -285,6 +290,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh(language: "ar")
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let new = app.buttons["library.new"].firstMatch
         XCTAssertTrue(new.waitForExistence(timeout: 15), "app did not start")
@@ -311,6 +317,7 @@ final class ScanUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-scan.samples"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         app.buttons["library.new"].firstMatch.tap()

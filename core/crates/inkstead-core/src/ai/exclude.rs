@@ -5,7 +5,9 @@
 //! `ai.exclude`. A PDF, picture or notebook counts as tagged when its
 //! companion `.md` (such as `Chapter3.pdf.md`) has the tag.
 //!
-//! Encrypted folders (SYN-23) join this list once the core has them.
+//! Encrypted notes, encrypted folders and locked notebooks (SYN-23, UI-26)
+//! always stay on the device: they are read decrypted while unlocked, so
+//! the rules check the item's encryption first.
 
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +49,8 @@ impl Default for ExcludeRules {
 pub enum Exclusion {
     Tag(String),
     Folder(String),
+    /// An encrypted note, in an encrypted folder or a locked notebook.
+    Encrypted,
 }
 
 impl Exclusion {
@@ -54,6 +58,7 @@ impl Exclusion {
         match self {
             Exclusion::Tag(t) => format!("tagged #{t}"),
             Exclusion::Folder(f) => format!("in the folder {f}"),
+            Exclusion::Encrypted => "encrypted".to_owned(),
         }
     }
 }
@@ -108,6 +113,11 @@ pub(crate) fn exclusion_with(
     lib: &crate::library::Library,
     item: &ItemRef,
 ) -> Option<Exclusion> {
+    // First, and whatever the rules: an encrypted note is read decrypted
+    // while unlocked, and its tags are inside the encryption.
+    if lib.is_sealed(&item.path) {
+        return Some(Exclusion::Encrypted);
+    }
     let key = item.path.to_lowercase();
     for f in &rules.folders {
         let f_key = f.to_lowercase();

@@ -670,6 +670,103 @@ fn consent_per_session_ends_in_the_background() {
     assert!(after.needs_consent);
 }
 
+/// SYN-23 with AUD-17: an encrypted note is read decrypted while the notes
+/// are unlocked, yet it never reaches an external engine, never sits in the
+/// AI index outside the encryption, and what AI makes from it is encrypted.
+#[test]
+fn encrypted_notes_stay_encrypted_and_on_the_device() {
+    let fake = Fake::start(Arc::new(|_: &Seen| {
+        Reply::Events(openai_events(&["Zebrafish regrow fins [1]"]))
+    }));
+    let (dir, lib) = library();
+    let ai = external(&lib, &fake.base, "");
+    let secret = write_note(
+        &lib,
+        "Secret",
+        "# Secret\n\nThe quokka knows where zebrafish hide their fins.\n",
+    );
+    write_note(
+        &lib,
+        "Fish",
+        "# Fish\n\nZebrafish regrow their fins after an injury.\n",
+    );
+    lib.set_up_encryption("correct horse battery", false)
+        .unwrap();
+    let secret = lib.encrypt_item(&secret).unwrap().path;
+    assert!(secret.ends_with(".md.age"), "{secret}");
+
+    // Never to an external engine, however it's asked for.
+    let target = SummaryTarget::Item {
+        path: secret.clone(),
+        pages: None,
+    };
+    assert!(matches!(
+        ai.prepare_summary(&target, None, Some(KEY.into())),
+        Err(AiError::Blocked(_))
+    ));
+    let plan = ai
+        .prepare_ask(
+            &Conversation::default(),
+            "Where do zebrafish hide their fins?",
+            &Scope::Library,
+            Some(KEY.into()),
+        )
+        .unwrap();
+    assert!(
+        plan.items.iter().all(|i| i.path == "Fish.md"),
+        "{:?}",
+        plan.items
+    );
+    if !plan.items.is_empty() {
+        ai.run(
+            &plan,
+            Decision::Send,
+            &mut |_| {},
+            &mut |_, _| {},
+            &Cancel::new(),
+        )
+        .unwrap();
+    }
+    for r in fake.requests() {
+        assert!(!r.body.contains("quokka"), "the encrypted note was sent");
+    }
+
+    // Not in the AI index, and not usable from it on the device either.
+    ai.update_index(&Cancel::new()).unwrap();
+    let local = Assistant::new(Arc::clone(&lib));
+    local
+        .set_engine_config(
+            None,
+            Some(&EngineConfig {
+                engine: EngineKind::Local,
+                ..EngineConfig::default()
+            }),
+        )
+        .unwrap();
+    local.set_local_model(Some(FakeModel::new(&[], 8192)));
+    let plan = local
+        .prepare_ask(&Conversation::default(), "quokka", &Scope::Library, None)
+        .unwrap();
+    assert!(plan.items.is_empty(), "{:?}", plan.items);
+
+    // A quiz made from it on the device is encrypted from the start.
+    let draft = local
+        .save_quiz_draft(&secret, "## Who knows?\n> Answer: the quokka\n")
+        .unwrap();
+    assert_eq!(draft, "Quizzes/Secret (draft).md.age");
+    let summary = local
+        .summary_note(&secret, "Summary of Secret", "- The quokka knows.")
+        .unwrap();
+    assert!(summary.ends_with(".md.age"), "{summary}");
+
+    // Nowhere on disk in the clear: not in the library, its index or its logs.
+    assert!(
+        files_containing(dir.path(), "quokka").is_empty(),
+        "{:?}",
+        files_containing(dir.path(), "quokka")
+    );
+}
+
 #[test]
 fn private_notes_never_reach_an_external_engine() {
     let fake = Fake::start(Arc::new(|_: &Seen| {

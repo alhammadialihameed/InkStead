@@ -734,6 +734,45 @@ mod tests {
         );
     }
 
+    /// A shape's handles sit where its outline is: a moved shape keeps them, a mirrored, turned or
+    /// scaled one has none (they were placed by its size only, on the wrong side).
+    #[test]
+    fn a_turned_or_mirrored_shape_has_no_handles() {
+        let (_dir, mut ed) = editor();
+        let fit = crate::shapes::panel_shape("callout", (100.0, 100.0, 200.0, 120.0)).unwrap();
+        let add = |ed: &mut PageEditor| -> StrokeId {
+            ed.add_shape(pen(), &PenExtras::default(), &fit)
+                .unwrap()
+                .added[0]
+                .id
+                .clone()
+        };
+        let handles_of = |ed: &PageEditor, id: &StrokeId| {
+            let view = ed.strokes().into_iter().find(|v| &v.id == id).unwrap();
+            let m: serde_json::Map<String, Value> =
+                serde_json::from_str(view.shape.as_deref().unwrap()).unwrap();
+            (
+                crate::shapes::handles::handles(&m).len(),
+                crate::shapes::handles::drag(&m, "tail", 0.0, 0.0, false).is_some(),
+            )
+        };
+        let moved = add(&mut ed);
+        ed.transform(
+            std::slice::from_ref(&moved),
+            &[1.0, 0.0, 0.0, 1.0, 40.0, 30.0],
+        );
+        assert!(handles_of(&ed, &moved).0 > 0);
+        for m in [
+            [-1.0, 0.0, 0.0, 1.0, 600.0, 0.0],
+            [-1.0, 0.0, 0.0, -1.0, 400.0, 320.0],
+            [0.0, 1.0, -1.0, 0.0, 400.0, 0.0],
+        ] {
+            let id = add(&mut ed);
+            ed.transform(std::slice::from_ref(&id), &m);
+            assert_eq!(handles_of(&ed, &id), (0, false), "{m:?}");
+        }
+    }
+
     /// PEN-33: a handle drag changes the shape in one undo step; the
     /// stroke keeps its id and style.
     #[test]

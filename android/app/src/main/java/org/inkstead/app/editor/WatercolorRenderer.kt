@@ -81,13 +81,25 @@ object WatercolorRenderer {
     private val paints = ThreadLocal.withInitial { Paints() }
 
     /**
-     * Blur for a Gaussian of [sigmaPt] pt at [scale] px per pt, as a [BlurMaskFilter] radius in
-     * page pt (Skia: sigma = 0.57735 × radius + 0.5 px); null under half a pixel, as the core.
+     * The Gaussian σ (px) that matches the core's reference blur of [sigmaPx]: three box blurs of
+     * radius r = round(σ √3), whose spread is √(r (r + 1)), as the iPad and HarmonyOS draw it
+     * (`referenceBlur`); null under half a pixel, where the core doesn't blur.
+     */
+    internal fun referenceSigmaPx(sigmaPx: Float): Float? {
+        if (sigmaPx < 0.5f) return null
+        val r = maxOf(1, Math.round(sigmaPx * Math.sqrt(3.0).toFloat()))
+        return Math.sqrt(r * (r + 1.0)).toFloat()
+    }
+
+    /**
+     * The [BlurMaskFilter] radius, in page pt, for the core's blur of [sigmaPt] pt at [scale] px per pt.
+     * Android turns a radius into σ = 0.57735 × radius + 0.5 in the canvas's own units (pt here) and
+     * scales that by the canvas's matrix, so the radius is worked out in pt. A σ under half a pt can't
+     * be asked for that way; the smallest radius gives half a pt.
      */
     internal fun blurRadiusPt(sigmaPt: Float, scale: Float): Float? {
-        val sigmaPx = sigmaPt * scale
-        if (sigmaPx < 0.5f) return null
-        return maxOf(0.1f, (sigmaPx - 0.5f) / 0.57735f) / scale
+        val sigmaPx = referenceSigmaPx(sigmaPt * scale) ?: return null
+        return maxOf(0.01f, (sigmaPx / scale - 0.5f) / 0.57735f)
     }
 
     /** Draws one watercolor stroke; [alpha] fades it (the eraser's preview, a layer's opacity). */
@@ -97,7 +109,9 @@ object WatercolorRenderer {
         val rgb = InkColor.toArgb(w.color) and 0xFFFFFF
         val colorAlpha = (InkColor.toArgb(w.color) ushr 24) / 255f
         fun argb(a: Float) = ((a * colorAlpha).coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 24 or rgb
-        val reach = w.bleedPt * 3f + w.edgeWidthPt + 2f
+        // The bleed reaches three of its (reference) σ past the outline: the core's three box blurs of radius r.
+        val bleedReach = referenceSigmaPx(w.bleedPt * scale)?.let { it / scale * 3f } ?: 0f
+        val reach = bleedReach + w.edgeWidthPt + 2f
         val bounds = RectF(v.bbox.x - reach, v.bbox.y - reach, v.bbox.right + reach, v.bbox.bottom + reach)
         val texture = w.textureStrength > 0f && tile != null
         p.layer.alpha = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()

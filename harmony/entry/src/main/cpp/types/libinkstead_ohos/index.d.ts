@@ -142,6 +142,9 @@ export interface InkLibrary {
   assistantAddToNote(path: string, text: string, appLocked: boolean, capturesWhileLocked: boolean): void;
   /** `due` is YYYY-MM-DD; returns the task file's path. */
   assistantAddTask(text: string, due: string | null): string;
+  /** ORG-08 "Titles in system search" (per library, synced, on). HarmonyOS has no system index. */
+  systemSearchOn(): boolean;
+  setSystemSearchOn(on: boolean): void;
 }
 
 export interface InkLibrary {
@@ -3172,6 +3175,10 @@ export interface AiAssistant {
   prepareCards(path: string, key: string | null): AiPlan;
   cardDrafts(plan: AiPlan, deckFile: string | null): AiCardDrafts;
   keepCards(deckFile: string, deckName: string, cards: AiCardDraft[]): number;
+  /** True when ticked cards come from an encrypted note or a locked notebook and the deck is not encrypted: keepCards refuses them. */
+  cardsLeaveEncryption(deckFile: string, cards: AiCardDraft[]): boolean;
+  /** "Keep in this deck anyway", after the person chose it. */
+  keepCardsFromPrivate(deckFile: string, deckName: string, cards: AiCardDraft[]): number;
   cardsSettings(): AiCardsSettings;
   setCardsSettings(settings: AiCardsSettings): void;
   /**

@@ -11,6 +11,13 @@ enum Perf {
     static let log = Logger(subsystem: "org.inkstead.app", category: "perf")
     static let signposter = OSSignposter(subsystem: "org.inkstead.app", category: .pointsOfInterest)
 
+    /// UI tests (`-ui.quietLogs`, from `UITestLaunch.fresh()`): no line or signpost per measured
+    /// call or per frame. Under XCTest's element queries a run of those got the process
+    /// quarantined for its logging volume, and XCTest's own fault callback then crashed the app
+    /// (`__LIBTRACE_CLIENT_QUARANTINED_DUE_TO_HIGH_LOGGING_VOLUME__`). The budget intervals and the
+    /// two-second summaries stay, for PerfUITests.
+    static let quiet = ProcessInfo.processInfo.arguments.contains("-ui.quietLogs")
+
     /// Calls slower than this are logged; in performance runs (`-perf.frames`)
     /// every measured call over 2 ms, to see where a frame goes.
     static let slowThreshold: Duration = ProcessInfo.processInfo.arguments.contains("-perf.frames")
@@ -19,6 +26,7 @@ enum Perf {
     /// Runs `body`, logging it when it is slow and marking it for Instruments.
     @discardableResult
     static func measure<T>(_ name: StaticString, _ body: () throws -> T) rethrows -> T {
+        if quiet { return try body() }
         let state = signposter.beginInterval(name)
         let start = ContinuousClock.now
         defer {
@@ -109,7 +117,7 @@ enum Perf {
                 let answered = DispatchSemaphore(value: 0)
                 let start = ContinuousClock.now
                 DispatchQueue.main.async { answered.signal() }
-                if answered.wait(timeout: .now() + 0.25) == .timedOut {
+                if answered.wait(timeout: .now() + 0.25) == .timedOut, !quiet {
                     answered.wait()
                     log.notice("main thread hung for \(milliseconds(ContinuousClock.now - start), privacy: .public) ms")
                 }

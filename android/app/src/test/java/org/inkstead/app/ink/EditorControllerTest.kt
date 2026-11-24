@@ -332,4 +332,33 @@ class EditorControllerTest {
         controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Off)
         assertTrue(messages.isEmpty())
     }
+
+    /** Records which pages the editor opens. */
+    private class Opened(private val inner: InkNotebookHandle) : InkNotebookHandle by inner {
+        val pages = ArrayList<String>()
+        override fun openPage(pageId: String): InkPageHandle = inner.openPage(pageId).also { pages += pageId }
+    }
+
+    @Test
+    fun opensOnTheStartPageWithoutReadingTheFirstPage() {
+        val core = StubCore()
+        val lib = core.openLibrary("t", null)
+        val nb = lib.openNotebook(lib.createNotebook("Chemistry").id)
+        nb.addPage(1, "lined")
+        nb.addPage(2, "lined")
+        val third = nb.pages()[2].id
+        val opened = Opened(nb)
+        val c = EditorController(core, lib, opened, ManualSaver(), { it.run() }, startPageId = third)
+        assertEquals(2, c.state.currentIndex)
+        assertEquals(listOf(third), opened.pages)
+    }
+
+    @Test
+    fun aStartPageThatIsGoneOpensTheFirstPage() {
+        val core = StubCore()
+        val lib = core.openLibrary("t", null)
+        val nb = lib.openNotebook(lib.createNotebook("Physics").id)
+        val c = EditorController(core, lib, nb, ManualSaver(), { it.run() }, startPageId = "gone")
+        assertEquals(0, c.state.currentIndex)
+    }
 }

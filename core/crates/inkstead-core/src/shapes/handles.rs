@@ -14,7 +14,7 @@ use std::f64::consts::PI;
 use serde_json::{Map, Value, json};
 
 use super::render::{self, callout_tail, fillet, read_radii, sharp_corners, sine_periods};
-use super::{P, ShapeFit, f, is_box_kind, points_value, r2, read_points};
+use super::{P, ShapeFit, f, is_box_kind, points_value, r2, r4, read_points};
 
 /// How far inside a corner its radius handle sits when the corner is
 /// sharp, in pt: clear of the corner itself, where the selection box has
@@ -148,8 +148,25 @@ fn bisector(prev: P, c: P, next: P) -> Option<(P, f64)> {
     Some(((bis.0 / l, bis.1 / l), theta / 2.0))
 }
 
-/// Every handle of a shape, in a fixed order.
+/// Marks the `shape` JSON of a stroke whose transform is more than a move: its handles would be in
+/// the wrong place, so it has none.
+pub const TRANSFORMED: &str = "transformed";
+
+/// Whether a transform only moves (no turn, mirror or scale).
+pub fn is_translation(t: &[f64; 6]) -> bool {
+    const EPS: f64 = 1e-6;
+    (t[0] - 1.0).abs() < EPS && t[1].abs() < EPS && t[2].abs() < EPS && (t[3] - 1.0).abs() < EPS
+}
+
+fn transformed(m: &Map<String, Value>) -> bool {
+    m.get(TRANSFORMED).and_then(Value::as_bool) == Some(true)
+}
+
+/// Every handle of a shape, in a fixed order; none for a turned, mirrored or scaled one.
 pub fn handles(m: &Map<String, Value>) -> Vec<Handle> {
+    if transformed(m) {
+        return Vec::new();
+    }
     let kind = kind_of(m);
     let mut out = Vec::new();
     match kind {
@@ -260,6 +277,9 @@ fn deg_of(c: P, p: P) -> f64 {
 /// corner: every corner takes the same radius. `None` for a handle the
 /// shape doesn't have.
 pub fn drag(m: &Map<String, Value>, id: &str, x: f64, y: f64, all: bool) -> Option<HandleDrag> {
+    if transformed(m) {
+        return None;
+    }
     let kind = kind_of(m);
     let mut out = m.clone();
     let p = (x, y);
@@ -380,7 +400,8 @@ pub fn drag(m: &Map<String, Value>, id: &str, x: f64, y: f64, all: bool) -> Opti
             }
             ("callout", "tail") => {
                 let t = box_fraction(m, p)?;
-                out.insert("tail".into(), json!([r2(t.0), r2(t.1)]));
+                // As fine as panel_shape writes it, so a dragged tail lands where the finger is.
+                out.insert("tail".into(), json!([r4(t.0), r4(t.1)]));
             }
             _ => return None,
         }
@@ -515,6 +536,20 @@ mod tests {
         let t = callout_tail(&back.fit.params_map().unwrap());
         let t0 = callout_tail(&m);
         assert!((t.0 - t0.0).abs() < 0.01 && (t.1 - t0.1).abs() < 0.01);
+    }
+
+    /// A dragged callout tail lands where the finger is, not on the nearest 1 % of the box.
+    #[test]
+    fn a_dragged_callout_tail_lands_where_the_finger_is() {
+        let m = params("callout");
+        let tip = handle_of(&m, "tail");
+        let (x, y) = (tip.x + 3.3, tip.y + 1.7);
+        let d = drag(&m, "tail", x, y, false).unwrap();
+        let moved = handle_of(&d.fit.params_map().unwrap(), "tail");
+        assert!(
+            (moved.x - x).abs() < 0.05 && (moved.y - y).abs() < 0.05,
+            "{moved:?} for ({x}, {y})"
+        );
     }
 
     #[test]

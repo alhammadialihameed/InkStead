@@ -93,21 +93,7 @@ impl Library {
     /// Never shown to the system: an encrypted note, a note in an
     /// encrypted folder, a locked notebook or anything inside one.
     pub fn hidden_from_assistant(&self, path: &str) -> bool {
-        let Ok(rel) = paths::normalize(path) else {
-            return true;
-        };
-        let locked = self.locked_notebook_paths(false);
-        let mut at = rel.as_str();
-        loop {
-            if self.is_encrypted(at).unwrap_or(true) || locked.iter().any(|l| l == at) {
-                return true;
-            }
-            let parent = paths::parent(at);
-            if parent.is_empty() || parent == at {
-                return false;
-            }
-            at = parent;
-        }
+        self.is_sealed(path)
     }
 
     fn assistant_note(&self, path: &str, title: &str) -> AssistantNote {

@@ -124,6 +124,17 @@ enum PageTouches {
         #endif
     }
 
+    /// A long press is asked again this often while the core does not agree yet (the finger still
+    /// settling, #247, or the pen just lifted), as Android does.
+    static let longPressPollMS: Double = 60
+    /// How long after the finger landed a long press is still asked: twice the core's half second.
+    static let longPressAskUntilMS: Double = 1000
+
+    /// Whether to ask the core again `sinceDownMS` after the finger landed.
+    static func asksLongPressAgain(sinceDownMS: Double) -> Bool {
+        sinceDownMS < longPressAskUntilMS
+    }
+
     /// The page's touch model: the core's when it is linked.
     static func makeModel() -> PageTouchModel {
         #if canImport(InksteadCore)

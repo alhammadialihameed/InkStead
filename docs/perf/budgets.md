@@ -362,6 +362,76 @@ What this says:
 3. **What that is worth in frame time needs a device.** One icon read from XML at the first pen-up after launch was a
    first-use cost, not a per-stroke one.
 
+## Opening a notebook and Back (#183), Android tablet emulator, 24 November 2026
+
+Release build of main `84e290d7` with `-Pinkstead.perfHooks=true`, tablet emulator (Inkstead_Tablet, Android 16,
+`-gpu host`), 1-minute load 3 to 6, the performance notebook (50 pages) opened from its tile in All notes and closed
+with the bar's Library button, 4 times after a cold start. `first page` runs from the tap's composition to the first
+dry frame committed to the screen; `open editor` is the controller's setup on the main thread (opening the notebook,
+its pages, papers, presets and the first page's strokes); both are new in this change.
+
+| Measurement | Result |
+|---|---|
+| Open, to the first page on the screen | 152 ms the first time after launch, then 66 to 78 ms (budget 200 ms) |
+| `open editor` | 5 to 12 ms (115 ms once right after a cold start of the emulator) |
+| Back | 40 to 75 ms (budget 100 ms) |
+| Worst window frame within 2 s of an open or a Back | 50 to 182 ms; 1 to 6 late frames of about 35 |
+
+What this says:
+1. **Opening and Back are within their budgets** on the emulator, and the editor's setup on the main thread is small.
+2. **An open on a page read two pages.** A search hit, a reminder, a handoff or an ink link opened the first page
+   (strokes, objects, undo state) and then the requested one. The editor now opens on that page directly; the first
+   page's read cost at most what `open editor` takes, 5 to 12 ms here. A plain open does not change (80 to 248 ms to
+   the first page in the same runs with the change: the emulator's spread).
+3. **The late frames around an open or a Back are not broken down yet.** They need a Perfetto trace, ideally on a
+   device; the emulator's GPU makes them longer than they would be there.
+
+## Page thumbnails' SVG previews (#183), Android tablet emulator, 24 November 2026
+
+A Perfetto trace of three opens and Backs of the performance notebook (tablet emulator, `-gpu host`, load 13 to 20)
+had half of the app's CPU samples on a Default dispatcher thread right after each open: 0.5 to 1 s each time, in
+`SvgPreview.parse` for the page thumbnails. It read the preview with Kotlin's `Regex.findAll`, which on Android hands
+the whole text to ICU again for every match, so a page cost its preview's length times its shapes. It now uses one
+`java.util.regex.Matcher` per text. `SvgPreviewCostTest` (instrumented; the JVM's regex engine does not copy, so a JVM
+test cannot show it) reads a page of 800 and of 3200 paths:
+
+| Preview | Before | After |
+|---|---|---|
+| 800 paths, 273,000 characters | 680 to 721 ms | 54 to 75 ms |
+| 1600 paths, 548,000 characters | 1,437 ms | 54 ms |
+| 3200 paths, 1.1 million characters | 14.8 to 17.8 s | 77 ms |
+| The Default dispatcher thread over 3 opens and Backs (Perfetto samples) | 485 | 128 |
+
+What it does not show yet: a shorter time to the first page. The open frame itself (up to 255 ms on the emulator) is
+the editor's setup inside composition (the page's strokes and objects over JNA) and composing the editor, and the
+thumbnails, now ready at once, are drawn in the same frames. An A/B of two builds from the same commit, and a device,
+are needed before a frame-time number goes here. `NotebookPictures.inSvg` also uses `findAll` on the previews, but
+only for their few groups and pictures, so its cost stays small. HarmonyOS shows thumbnails through an image URI and
+has no such parser.
+
+## The first page after an open, the same commit with and without changes (#183), 24 November 2026
+
+After #465 the first page seemed slower (247 to 510 ms against 101 to 194 ms), but those builds came from different
+main commits and were measured right after installing. Four release builds with perf hooks were measured one after
+the other on the tablet emulator (`-gpu host`): main `8cc7f5e8`; the same with `SvgPreview` reading through
+`Regex.findAll` again; the same with `StartupGate.DELAY_MS` at 60 s instead of 3 s (no start-up work during the
+opens); and main `84e290d7` from before both. Each run is one open of the performance notebook from its tile per
+cold start, 4 s or 20 s after launch.
+
+| Build | First page, 4 s after launch | First page, 20 s after launch | 1-minute load |
+|---|---|---|---|
+| main `8cc7f5e8` | 134 to 292 ms | 159 to 273 ms | 4 to 10 |
+| the same, `SvgPreview` through `findAll` | 133 to 237 ms | 149 to 252 ms | 5 to 9 |
+| the same, start-up work after 60 s | 126 to 178 ms | 146 to 194 ms | 3 to 5 |
+| main `84e290d7` | 138 to 213 ms | 170 to 206 ms | 3 to 4 |
+
+What this says:
+1. **Main did not get slower, and the start-up work (#440) is not in the way.** Interleaved at the same load, main
+   took 134 to 199 ms and the build with the start-up work after 60 s took 136 to 194 ms. The earlier difference came
+   from the load and from measuring right after installing.
+2. **The emulator spreads about 100 ms either way around the 200 ms budget**, with rare outliers (one round of 0.7 to
+   1.2 s at a load of 5 that could not be explained). A device is needed for a closer number.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.

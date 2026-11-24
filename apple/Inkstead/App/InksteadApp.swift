@@ -8,6 +8,10 @@ struct InksteadApp: App {
     @UIApplicationDelegateAdaptor(InksteadAppDelegate.self) private var appDelegate
 
     init() {
+        let launch = Perf.signposter.beginInterval("launch: app init")
+        defer { Perf.signposter.endInterval("launch: app init", launch) }
+        // #258: what can wait starts a few seconds after the first frame.
+        MainActor.assumeIsolated { StartupGate.shared.openAfterFirstFrame() }
         // M9: crash reports and safe mode first, before the library opens (PLT-14).
         CrashCenter.shared.start()
         Perf.startHangWatch()
@@ -24,6 +28,9 @@ struct InksteadApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // AUD-22: Writing Tools in every SwiftUI text field follow the AI switch (voice
+                // notes, transcripts, cards...); UIKit text views follow it themselves.
+                .aiWritingTools()
         }
     }
 }

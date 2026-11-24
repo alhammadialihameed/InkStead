@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import XCTest
+
 /// The launch arguments every UI test starts from, so a test finds the app
 /// the same way whatever ran before it: a new library on this device with
 /// only the sample, one interface language, no crash reports waiting, past
@@ -11,7 +13,8 @@
 /// the welcome and the settings.
 enum UITestLaunch {
     static func fresh(language: String = "en", firstRunDone: Bool = true, keepCrashes: Bool = false, tips: Bool = false) -> [String] {
-        var arguments = ["-library.reset", "-library.readyCard", "NO", "-ui.tips", tips ? "YES" : "NO",
+        // `-ui.quietLogs`: no log line or signpost per frame or per measured call (Perf.quiet).
+        var arguments = ["-ui.quietLogs", "-library.reset", "-library.readyCard", "NO", "-ui.tips", tips ? "YES" : "NO",
                          "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
         if !keepCrashes {
             arguments.append("-crash.reset")
@@ -20,5 +23,14 @@ enum UITestLaunch {
             arguments += ["-ui.onboarding.completed", "YES"]
         }
         return arguments
+    }
+
+    /// Turns the app's os_log off for a UI test (`OS_ACTIVITY_MODE=disable`). XCTest logs from
+    /// inside the app for every element whose attributes it fetches during a query; on the iPad
+    /// simulator that got the process quarantined for its logging volume, and XCTest's own
+    /// runtime-issue callback then crashed the app (`__LIBTRACE_CLIENT_QUARANTINED_DUE_TO_HIGH_LOGGING_VOLUME__`,
+    /// Formula, NoteMenu and Perf UI tests). Not for PerfUITests: its metrics are signposts.
+    static func silenceLogs(_ app: XCUIApplication) {
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
     }
 }

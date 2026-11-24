@@ -147,6 +147,10 @@ private class NativeKnowledgeLibrary(private val lib: InkLibrary) : KnowledgeLib
     override fun systemSearchItems(): List<SystemSearchEntry> =
         lib.systemSearchItems().map { SystemSearchEntry(it.id, it.path, it.title, it.notebook, it.modifiedMs) }
 
+    override fun systemSearchOn(): Boolean = lib.systemSearchOn()
+
+    override fun setSystemSearchOn(on: Boolean) = lib.setSystemSearchOn(on)
+
     override fun assistantNewNote(text: String): LibraryItem = lib.assistantNewNote(text).toApp()
 
     override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) =

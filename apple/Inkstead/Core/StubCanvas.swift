@@ -980,7 +980,7 @@ extension StubPageBackend: CanvasPageBackend {
         guard pts.count >= 8, let first = pts.first, let last = pts.last else { return nil }
         let reach = CGFloat(Units.mm(8))
         let box = InkGeometry.union(pts.map { CGRect(origin: $0, size: .zero) })
-        guard hypot(last.x - first.x, last.y - first.y) <= reach, max(box.width, box.height) >= reach else { return nil }
+        guard hypot(last.x - first.x, last.y - first.y) <= reach, min(box.width, box.height) >= reach else { return nil }
         var turn: CGFloat = 0
         var previous: CGFloat?
         for (a, b) in zip(pts, pts.dropFirst()) where hypot(b.x - a.x, b.y - a.y) > 0.5 {

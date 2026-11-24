@@ -527,6 +527,13 @@ class CanvasGestures(private val canvas: CanvasController) {
     /** The stroke whose handle is dragged, to hide while the dragged shape stands in for it. */
     val draggedShape: String? get() = handleTarget?.strokeId?.takeIf { handleId != null }
 
+    /** How far (pt) the selected shape's nearest own handle within reach is from the point; null when none is. */
+    fun handleDistance(x: Float, y: Float): Float? {
+        val t = canvas.shapeTarget() ?: return null
+        val reach = HANDLE_REACH_DP * density / scale
+        return t.handles.map { kotlin.math.hypot(it.x + t.dx - x, it.y + t.dy - y) }.filter { it <= reach }.minOrNull()
+    }
+
     /** Pen-down on the selection: true when it landed on a handle of the selected shape (48 × 48 dp). */
     fun handleDown(x: Float, y: Float): Boolean {
         val t = canvas.shapeTarget() ?: return false

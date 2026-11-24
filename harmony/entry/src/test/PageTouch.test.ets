@@ -6,8 +6,8 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { TouchModel, TouchPhase, TouchPointer, TouchRules } from 'libinkstead_ohos.so';
 import { palmSizeOf } from '../main/ets/common/DeviceSettings';
-import { defaultTouchRules, LONG_PRESS_MS, newPageTouchModel, palmRadiusFor, PEN_GUARD_MS,
-  StubTouchModel } from '../main/ets/canvas/PageTouch';
+import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_MS, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor,
+  PEN_GUARD_MS, StubTouchModel } from '../main/ets/canvas/PageTouch';
 import { pinchView } from '../main/ets/canvas/Pinch';
 
 /** A recorded touch: who, pointer, phase, x, y, radius, time. */
@@ -259,6 +259,19 @@ export default function pageTouchTest() {
       expect(m.tap(2, 1, 5000, 5110)).assertEqual('undo');
     });
 
+    // The page gives the model points on the glass (vp), as iPad (window points) and Android (dp) do.
+    // A finger that slides 12 vp over a table (past the 10 pt tap limit) is a scroll at every zoom. Given
+    // page points at 4x zoom it moved only 3, and the table took it as a tap (and at 0.5x a resting finger
+    // "moved" twice as far).
+    it('theMoveLimitIsASizeOnTheGlassAtEveryZoom', 0, () => {
+      const slide = (scale: number): string => play(new StubTouchModel(), [finger(1, 'down', 1050, 1050, 0),
+        finger(1, 'move', 1050 + 12 / scale, 1050, 40), finger(1, 'up', 1050 + 12 / scale, 1050, 90)]);
+      // Glass points: the zoom never enters.
+      expect(slide(1)).assertEqual('scroll scroll scroll');
+      // Page points at 4x (what the page gave before): the same slide was a tap on the table.
+      expect(slide(4)).assertEqual('scroll scroll objectTap');
+    });
+
     it('fingerAndPenTapsOnObjects', 0, () => {
       const m = new StubTouchModel();
       expect(play(m, [finger(1, 'down', 1050, 1050, 0), finger(1, 'move', 1053, 1052, 40),
@@ -299,6 +312,33 @@ export default function pageTouchTest() {
       m.setWhiteboard(true);
       expect(m.zoomLimits(1.2, null).min).assertEqual(0.1);
       expect(m.zoomLimits(1.2, null).max).assertEqual(8);
+    });
+
+    // A finger that settles a moment before the press time (3 pt at 450 ms) is not resting yet when the
+    // page first asks (520 ms); asked again every 60 ms until 1 s, as Android does, it still is a long press.
+    it('aFingerThatSettlesLateStillBecomesALongPressWhenAskedAgain', 0, () => {
+      const run = (dy: number, polling: boolean): boolean => {
+        const m = new StubTouchModel();
+        play(m, [finger(1, 'down', 300, 300, 0), finger(1, 'move', 300, 300 + dy, 450)]);
+        let t = LONG_PRESS_MS + 20;
+        if (m.longPress(t)) {
+          return true;
+        }
+        while (polling) {
+          t += LONG_PRESS_POLL_MS;
+          if (!asksLongPressAgain(t)) {
+            return false;
+          }
+          if (m.longPress(t)) {
+            return true;
+          }
+        }
+        return false;
+      };
+      expect(run(3, false)).assertFalse();
+      expect(run(3, true)).assertTrue();
+      expect(run(40, true)).assertFalse();
+      expect(asksLongPressAgain(LONG_PRESS_MS * 2)).assertFalse();
     });
 
     it('aStillFingerBecomesALongPress', 0, () => {

@@ -15,6 +15,7 @@ final class TipsUITests: XCTestCase {
         let app = XCUIApplication()
         // The pen line of flow 2 counts as seen, so the lasso tip is this open's one.
         app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "(pen)"]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -55,6 +56,7 @@ final class TipsUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(tips: true) + ["-ui.tips.seen", "()"]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch

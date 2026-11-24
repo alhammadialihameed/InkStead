@@ -591,7 +591,7 @@ private fun AppFrameBody(
 
     // M6: app links, daily note at launch, reminders, and the routes M6 screens use.
     // An app link to a place (a reminder's "open Tasks", inkstead://todo) leaves the open document.
-    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { workspace.open(it) }, go = { workspace.shown = false; go(it) })
+    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { workspace.open(it) }, go = { workspace.shown = false; go(it) }, snackbar = snackbar)
 
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
@@ -1254,14 +1254,17 @@ private fun NotebookHost(
 ) {
     val controller = remember(doc.id) {
         org.inkstead.app.perf.PerfFrames.begin("open notebook")
-        runCatching { repository.openEditor(doc.id) }.getOrNull()
+        // Until the page's first frame is on the screen (InkSurfaceView), and the editor's own setup.
+        org.inkstead.app.perf.PerfFrames.begin("first page")
+        org.inkstead.app.perf.PerfFrames.begin("open editor")
+        runCatching { repository.openEditor(doc.id, doc.pageId) }.getOrNull()
+            .also { org.inkstead.app.perf.PerfFrames.end("open editor") }
     }
     LaunchedEffect(controller) { org.inkstead.app.perf.PerfFrames.endAtNextFrame("open notebook") }
     DisposableEffect(controller) {
         val listener: (String?) -> Unit = { controller?.remoteChanged() }
         if (controller != null) {
             controller.notebookPath = doc.path
-            if (doc.pageId != null) controller.goToPageId(doc.pageId)
             if (doc.path.isNotEmpty()) {
                 controller.onPageShown = { pageId ->
                     repository.setPosition(doc.path, pageId)

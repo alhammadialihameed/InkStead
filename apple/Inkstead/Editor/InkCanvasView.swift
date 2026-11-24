@@ -1198,6 +1198,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     // Hold to snap (PEN-18).
     private var holdTimer: Timer?
+    /// Asks the core again while a resting finger is not a long press yet (#194, #247).
+    private var pressPoll: Timer?
     /// When the pen will have rested long enough.
     private var heldShape: InkShapeFit?
 
@@ -1710,6 +1712,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var rulerShown = false
     /// The ruler's element for VoiceOver, made once.
     private var rulerAXElement: RulerElement?
+    /// Each live math answer's element by line, and each tape strip's by stroke, kept between reads for
+    /// the same reason as the ruler's: VoiceOver reads them after the page hands them over, and one made
+    /// anew each time and kept by nothing reads as empty.
+    private var answerAXElements: [Int: TapeElement] = [:]
+    private var tapeAXElements: [String: TapeElement] = [:]
     private var rulerSettle: DispatchWorkItem?
 
     /// Tells VoiceOver the page's layout changed. Tests count the calls.
@@ -1761,8 +1768,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func tapeElements() -> [Any] {
         let tapes = strokes.values.filter { $0.style.tool == .tape && !hiddenIDs.contains($0.id) }
             .sorted { ($0.bbox.minY, $0.bbox.minX) < ($1.bbox.minY, $1.bbox.minX) }
+        let kept = tapeAXElements
+        tapeAXElements = [:]
         return tapes.map { stroke in
-            let element = TapeElement(accessibilityContainer: self)
+            let element = kept[stroke.id] ?? TapeElement(accessibilityContainer: self)
+            tapeAXElements[stroke.id] = element
             element.accessibilityIdentifier = "page.tape"
             element.accessibilityLabel = CanvasL10n.tr("Tape")
             element.accessibilityValue = TapeStrip.state(open: renderContext.openTape.contains(stroke.id))
@@ -1770,9 +1780,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             // At least 44 pt tall, even for a thin strip.
             let box = stroke.bbox.offsetBy(dx: -origin.x, dy: -origin.y)
             element.accessibilityFrameInContainerSpace = box.insetBy(dx: 0, dy: min(0, (box.height - 44) / 2))
-            element.onActivate = { [weak self] in
+            element.onActivate = { [weak self, weak element] in
                 self?.toggleTape(stroke.id)
-                element.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
+                element?.accessibilityValue = TapeStrip.state(open: self?.renderContext.openTape.contains(stroke.id) == true)
             }
             return element
         }
@@ -1781,8 +1791,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Each live math answer, "?" or "Loop" as a button: VoiceOver reads it,
     /// and activating it opens its card, as a tap does (AUD-21, HIG Accessibility).
     func liveMathElements() -> [Any] {
-        liveMathLayer.answerRects.map { answer in
-            let element = TapeElement(accessibilityContainer: self)
+        let kept = answerAXElements
+        answerAXElements = [:]
+        return liveMathLayer.answerRects.map { answer in
+            let element = kept[answer.line.line] ?? TapeElement(accessibilityContainer: self)
+            answerAXElements[answer.line.line] = element
             element.accessibilityIdentifier = "livemath.answer"
             element.accessibilityLabel = MathL10n.format("Answer %@", answer.line.shown)
             element.accessibilityTraits = .button
@@ -2687,7 +2700,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             updateErase(at: startPoint)
         case .lasso:
             let fingerLasso = gestureBehavior == .addToSelection || gestureBehavior == .removeFromSelection
-            if !fingerLasso, let hit = shapeHandleHit(startPoint) {
+            // The nearest handle wins: the shape's own, or the box's corners and rotation (PEN-33 T12).
+            let shapeHit = fingerLasso ? nil : shapeHandleHit(startPoint)
+            let shapeDistance = shapeHit == nil ? nil : shapeHandleFrame?.nearestDistance(to: startPoint, reach: 22 / max(zoom, 0.01))
+            if let hit = shapeHit, ShapeHandleFrame.shapeHandleWins(shape: shapeDistance, box: boxHandleDistance(startPoint)) {
                 // A handle of the selected shape reshapes it (PEN-33).
                 gesture = .shapeHandle
                 handleDrag = (hit.stroke, hit.id, nil)
@@ -3481,6 +3497,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if delegate.canvasAudioTaps { tapObjectWithFinger(at: point) }
             return
         }
+        paperTap(at: point)
+    }
+
+    /// A finger tap that is no object's: the editor's tap first, then the tool's. An open sticky
+    /// note is no tap target (its double tap types, #423), so this is where a tap on it follows its
+    /// link, and where a tap anywhere folds back the note a tap opened (PAG-26 T4).
+    func paperTap(at point: CGPoint) {
+        guard let delegate else { return }
+        if handleTap(at: point) { return }
         guard !delegate.canvasReadOnly else { return }
         toolTap(at: point)
     }
@@ -3510,15 +3535,45 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// it counts: one finger on its own, with the pen away. It never starts
     /// a stroke or a scroll.
     @objc private func fingerPressed(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, let delegate else { return }
-        if delegate.canvasAudioTaps, let canvas,
-           delegate.canvasAudioPress(at: pagePoint(fromView: press.location(in: self)), viewPoint: press.location(in: canvas)) {
-            return
+        switch press.state {
+        case .began:
+            stopPressPoll()
+            guard let delegate else { return }
+            if delegate.canvasAudioTaps, let canvas,
+               delegate.canvasAudioPress(at: pagePoint(fromView: press.location(in: self)), viewPoint: press.location(in: canvas)) {
+                return
+            }
+            guard !delegate.canvasReadOnly, !askLongPress(press) else { return }
+            // The core may not agree yet: the finger still settling after a slight move (#247) or
+            // the pen just lifted. Ask again, as Android does, until twice the press time.
+            let downMS = (CACurrentMediaTime() - press.minimumPressDuration) * 1000
+            pressPoll = Timer.scheduledTimer(withTimeInterval: PageTouches.longPressPollMS / 1000, repeats: true) { [weak self, weak press] _ in
+                guard let self else { return }
+                guard let press, press.state == .began || press.state == .changed,
+                      PageTouches.asksLongPressAgain(sinceDownMS: CACurrentMediaTime() * 1000 - downMS),
+                      !self.askLongPress(press) else {
+                    self.stopPressPoll()
+                    return
+                }
+            }
+        case .ended, .cancelled, .failed:
+            stopPressPoll()
+        default:
+            break
         }
-        guard !delegate.canvasReadOnly, touchState.model.longPress(atMS: CACurrentMediaTime() * 1000) else { return }
+    }
+
+    private func stopPressPoll() {
+        pressPoll?.invalidate()
+        pressPoll = nil
+    }
+
+    /// Asks the core once; when it agrees, the press opens its menu.
+    private func askLongPress(_ press: UILongPressGestureRecognizer) -> Bool {
+        guard let delegate, !delegate.canvasReadOnly, touchState.model.longPress(atMS: CACurrentMediaTime() * 1000) else { return false }
         // A finger that draws started a stroke: the press is none.
         if activeTouch?.type == .direct { cancelInput() }
-        guard gesture == .none else { return }
+        guard gesture == .none else { return true }
         let viewPoint = press.location(in: self)
         let point = pagePoint(fromView: viewPoint)
         let hit = objectHit(at: point)
@@ -3531,6 +3586,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             clearSelection(notify: true)
             showPasteMenu(at: viewPoint)
         }
+        return true
     }
 
     // MARK: Hover (PEN-06)
@@ -3721,9 +3777,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         (dryImageCache, renderRect)
     }
 
-    /// The stroke in progress, for the zoom window.
-    var wetPath: (path: CGPath?, color: CGColor?) {
-        fillStroke != nil ? (wetLayer.path, wetLayer.fillColor) : (wetInk.path, wetInk.color)
+    /// The stroke in progress, for the zoom window: the wet pencil with its grain's blocks (pencil T3),
+    /// tagged with the stroke they belong to.
+    var wetPath: (path: CGPath?, color: CGColor?, grain: [(rect: CGRect, image: CGImage)], stroke: Int) {
+        if fillStroke != nil {
+            let none: [(rect: CGRect, image: CGImage)] = []
+            return (wetLayer.path, wetLayer.fillColor, none, wetInk.generation)
+        }
+        return (wetInk.path, wetInk.color, wetInk.grainTiles, wetInk.generation)
     }
 
     // MARK: Lasso and selection
@@ -3935,6 +3996,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         return nil
     }
 
+    /// How far (pt) the nearest corner or rotation handle within reach is from `point`; nil when none is.
+    private func boxHandleDistance(_ point: CGPoint) -> CGFloat? {
+        guard !selection.isEmpty, !selectionIsLocked else { return nil }
+        let reach = max(handleRadius * 3, 22 / max(zoom, 0.01))
+        return (selectionCorners + [rotateHandle])
+            .map { hypot(point.x - $0.x, point.y - $0.y) }
+            .filter { $0 <= reach }
+            .min()
+    }
+
     private func rotateHandleHit(_ point: CGPoint) -> Bool {
         guard !selectionIsLocked else { return false }
         let handle = rotateHandle
@@ -4123,6 +4194,7 @@ extension InkPageView {
 
     /// Draws a small pair of cards at the top trailing corner of each box.
     func setCardMarks(_ boxes: [CGRect]) {
+        assert(Thread.isMainThread, "the card icons change the page view, which is UIKit")
         guard !boxes.isEmpty else {
             cardMarksLayer.path = nil
             return

@@ -35,6 +35,7 @@ final class LooksUITests: XCTestCase {
         app.launchArguments = ["-demo.seed"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         // A color and a symbol for School.

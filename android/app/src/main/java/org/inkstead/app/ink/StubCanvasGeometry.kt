@@ -322,9 +322,12 @@ object StubCanvasGeometry : CanvasGeometry {
             if (last == null || hypot(last.first - p.first, last.second - p.second) >= 0.5f) pts += p
         }
         if (pts.size < 8) return false
-        val diag = hypot(pts.maxOf { it.first } - pts.minOf { it.first }, pts.maxOf { it.second } - pts.minOf { it.second })
+        val w = pts.maxOf { it.first } - pts.minOf { it.first }
+        val h = pts.maxOf { it.second } - pts.minOf { it.second }
+        val diag = hypot(w, h)
         val gap = hypot(pts.last().first - pts.first().first, pts.last().second - pts.first().second)
-        if (diag < PenDefaults.mm(8f) || gap > circleToLassoClosePt() || gap > diag * 0.5f) return false
+        // 8 mm across both ways, as the core.
+        if (minOf(w, h) < PenDefaults.mm(8f) || gap > circleToLassoClosePt() || gap > diag * 0.5f) return false
         val kept = arrayListOf(pts[0])
         for (p in pts.drop(1)) if (hypot(p.first - kept.last().first, p.second - kept.last().second) >= 2f) kept += p
         var turn = 0.0

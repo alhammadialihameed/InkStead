@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.perf.StartupGate
 
 // Titles in system search (ORG-08, Q-ORG-10): note and notebook titles go into the device's
 // AppSearch index, shown by system search (Android 12 and later), so a note can be found from the
@@ -53,6 +54,57 @@ data class SystemSearchPlan(val index: List<SystemSearchEntry> = emptyList(), va
     }
 }
 
+/** Where the titles go: AppSearch in the app, a fake in the tests. Each call returns the ids it handled. */
+interface TitleIndex {
+    fun remove(ids: List<String>): Set<String>
+
+    fun put(entries: List<SystemSearchEntry>): Set<String>
+}
+
+/** What this run put in the index, and bringing it in line with the core's list; pure, so the JVM tests run it. */
+class SystemSearchSync(private val batch: Int = 200) {
+    private val indexed = HashMap<String, SystemSearchEntry>()
+
+    val indexedIds: Set<String> get() = indexed.keys.toSet()
+
+    /**
+     * What the index holds already, read when it opens: the next [apply] sends only what changed
+     * since, and removes what is gone, instead of rebuilding every title at each start.
+     */
+    fun seed(stored: List<SystemSearchEntry>) {
+        indexed.clear()
+        stored.forEach { indexed[it.id] = it }
+    }
+
+    companion object {
+        /** The namespaces in the index that belong to another library (one opened before). */
+        fun staleNamespaces(found: Set<String>, current: String): List<String> = found.filter { it != current }.sorted()
+    }
+
+    /**
+     * Brings [index] in line with [listed]. A failed listing (a core error) changes nothing: an error
+     * must not empty the index. An id is forgotten only once the index reports it removed, so a
+     * title that must leave (an encrypted note, a locked notebook, the setting off) is removed again
+     * on the retry. Returns false when something failed and a retry is due.
+     */
+    fun apply(listed: Result<List<SystemSearchEntry>>, index: TitleIndex): Boolean {
+        val now = listed.getOrNull() ?: return false
+        val plan = SystemSearchPlan.make(indexed, now)
+        var ok = true
+        if (plan.remove.isNotEmpty()) {
+            val removed = runCatching { index.remove(plan.remove) }.getOrDefault(emptySet())
+            removed.forEach { indexed.remove(it) }
+            if (!removed.containsAll(plan.remove)) ok = false
+        }
+        for (chunk in plan.index.chunked(batch)) {
+            val put = runCatching { index.put(chunk) }.getOrDefault(emptySet())
+            chunk.filter { it.id in put }.forEach { indexed[it.id] = it }
+            if (put.size < chunk.size) ok = false
+        }
+        return ok
+    }
+}
+
 /**
  * Keeps the open library's titles in AppSearch: all of them when the library opens, then what
  * changed, two seconds after the last change. Below Android 12 there is no system index to fill.
@@ -61,78 +113,135 @@ object SystemSearchKeeper {
     private const val DATABASE = "inkstead-titles"
     private const val SCHEMA = "NoteTitle"
     private const val BATCH = 200
+    /** A failed removal, addition or listing is tried again this much later. */
+    private const val RETRY_SECONDS = 30L
 
     private val worker = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "inkstead-system-search").apply { priority = Thread.MIN_PRIORITY }
     }
-    private val indexed = HashMap<String, SystemSearchEntry>()
+    private val sync = SystemSearchSync(BATCH)
     private var session: AppSearchSession? = null
     private var namespace = ""
     private var pending: ScheduledFuture<*>? = null
+    private var context: Context? = null
 
     @Volatile private var started = false
 
     fun attach(context: Context, repository: InkRepository) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || started) return
         started = true
-        val app = context.applicationContext
+        this.context = context.applicationContext
+        // Until the first full pass there is no session, and a change refreshes nothing.
         repository.addChangeListener { schedule(repository, 2) }
-        worker.execute {
-            runCatching { open(app, repository) }
-            refresh(repository)
-        }
+        // #258: reading every title of the library waits until the library is on screen.
+        StartupGate.later("launch: system search titles") { worker.execute { refresh(repository) } }
+    }
+
+    /** "Titles in system search" for the open library (Q-ORG-10). */
+    fun isOn(repository: InkRepository): Boolean = repository.knowledge.systemSearchOn()
+
+    /** Off removes the library's titles from system search; on puts them back. */
+    fun setOn(repository: InkRepository, on: Boolean) {
+        repository.knowledge.setSystemSearchOn(on)
+        schedule(repository, 0)
     }
 
     private fun schedule(repository: InkRepository, seconds: Long) {
+        if (!started) return
         synchronized(this) {
             pending?.cancel(false)
             pending = worker.schedule({ refresh(repository) }, seconds, TimeUnit.SECONDS)
         }
     }
 
-    /** Opens the index and starts this library from nothing (also another library's entries). */
-    private fun open(context: Context, repository: InkRepository) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    /**
+     * Opens the index and reads what it holds. Another library's titles are removed; this
+     * library's seed the sync, so the first pass removes what must go (deleted, encrypted, locked,
+     * the setting off) and sends only what changed. Nothing is added before that removal succeeded.
+     */
+    private fun open(context: Context, repository: InkRepository): AppSearchSession {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) error("no AppSearch before Android 12")
         val s = PlatformStorage.createSearchSessionAsync(PlatformStorage.SearchContext.Builder(context, DATABASE).build()).get()
         val title = AppSearchSchema.StringPropertyConfig.Builder("title")
             .setCardinality(AppSearchSchema.PropertyConfig.CARDINALITY_REQUIRED)
             .setIndexingType(AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_PREFIXES)
             .setTokenizerType(AppSearchSchema.StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
             .build()
-        val url = AppSearchSchema.StringPropertyConfig.Builder("url")
+        fun plain(name: String) = AppSearchSchema.StringPropertyConfig.Builder(name)
             .setCardinality(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
             .build()
-        val schema = AppSearchSchema.Builder(SCHEMA).addProperty(title).addProperty(url).build()
+        val schema = AppSearchSchema.Builder(SCHEMA).addProperty(title).addProperty(plain("url"))
+            .addProperty(plain("path")).addProperty(plain("kind")).build()
         s.setSchemaAsync(
             SetSchemaRequest.Builder().addSchemas(schema).setSchemaTypeDisplayedBySystem(SCHEMA, true).setForceOverride(true).build(),
         ).get()
-        // Nothing from an earlier run or another library stays behind.
-        s.removeAsync("", SearchSpec.Builder().addFilterSchemas(SCHEMA).build()).get()
-        namespace = runCatching { repository.knowledge.systemSearchLibraryId() }.getOrDefault("")
-        session = s
+        namespace = repository.knowledge.systemSearchLibraryId()
+        // What the last run left: another library's titles go; this library's are the start for
+        // the first pass, which then sends only what changed since (#258 follow-up).
+        val stored = stored(s)
+        for (ns in SystemSearchSync.staleNamespaces(stored.map { it.namespace }.toSet(), namespace)) {
+            s.removeAsync("", SearchSpec.Builder().addFilterSchemas(SCHEMA).addFilterNamespaces(ns).build()).get()
+        }
+        sync.seed(stored.filter { it.namespace == namespace }.map { it.entry })
+        return s
+    }
+
+    private class Stored(val namespace: String, val entry: SystemSearchEntry)
+
+    /** Every title the index holds, read page by page. */
+    private fun stored(session: AppSearchSession): List<Stored> {
+        val results = session.search("", SearchSpec.Builder().addFilterSchemas(SCHEMA).setResultCountPerPage(500).build())
+        val out = ArrayList<Stored>()
+        try {
+            while (true) {
+                val page = results.nextPageAsync.get()
+                if (page.isEmpty()) break
+                for (r in page) {
+                    val d = r.genericDocument
+                    out += Stored(
+                        d.namespace,
+                        SystemSearchEntry(
+                            id = d.id,
+                            path = d.getPropertyString("path").orEmpty(),
+                            title = d.getPropertyString("title").orEmpty(),
+                            notebook = d.getPropertyString("kind") == "notebook",
+                            modifiedMs = d.creationTimestampMillis,
+                        ),
+                    )
+                }
+            }
+        } finally {
+            results.close()
+        }
+        return out
     }
 
     private fun refresh(repository: InkRepository) {
-        val s = session ?: return
-        val now = runCatching { repository.knowledge.systemSearchItems() }.getOrNull() ?: return
-        val plan = SystemSearchPlan.make(indexed, now)
-        runCatching {
-            if (plan.remove.isNotEmpty()) {
-                s.removeAsync(RemoveByDocumentIdRequest.Builder(namespace).addIds(plan.remove).build()).get()
-                plan.remove.forEach { indexed.remove(it) }
+        val s = session ?: runCatching { open(context ?: return, repository) }.getOrNull()?.also { session = it }
+        val ok = s != null && sync.apply(runCatching { repository.knowledge.systemSearchItems() }, AppSearchIndex(s, namespace))
+        if (ok) {
+            runCatching { s?.requestFlushAsync()?.get() }
+        } else {
+            schedule(repository, RETRY_SECONDS)
+        }
+    }
+
+    /** AppSearch as [SystemSearchSync] uses it: the ids each batch handled, from its batch result. */
+    private class AppSearchIndex(private val session: AppSearchSession, private val namespace: String) : TitleIndex {
+        override fun remove(ids: List<String>): Set<String> =
+            session.removeAsync(RemoveByDocumentIdRequest.Builder(namespace).addIds(ids).build()).get().successes.keys
+
+        override fun put(entries: List<SystemSearchEntry>): Set<String> {
+            val docs = entries.map { e ->
+                GenericDocument.Builder<GenericDocument.Builder<*>>(namespace, e.id, SCHEMA)
+                    .setPropertyString("title", e.title)
+                    .setPropertyString("url", SystemSearchPlan.link(e))
+                    .setPropertyString("path", e.path)
+                    .setPropertyString("kind", if (e.notebook) "notebook" else "note")
+                    .setCreationTimestampMillis(e.modifiedMs)
+                    .build()
             }
-            for (batch in plan.index.chunked(BATCH)) {
-                val docs = batch.map { e ->
-                    GenericDocument.Builder<GenericDocument.Builder<*>>(namespace, e.id, SCHEMA)
-                        .setPropertyString("title", e.title)
-                        .setPropertyString("url", SystemSearchPlan.link(e))
-                        .setCreationTimestampMillis(e.modifiedMs)
-                        .build()
-                }
-                s.putAsync(PutDocumentsRequest.Builder().addGenericDocuments(docs).build()).get()
-                batch.forEach { indexed[it.id] = it }
-            }
-            s.requestFlushAsync().get()
+            return session.putAsync(PutDocumentsRequest.Builder().addGenericDocuments(docs).build()).get().successes.keys
         }
     }
 }

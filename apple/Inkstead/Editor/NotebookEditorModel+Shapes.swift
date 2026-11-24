@@ -36,6 +36,24 @@ struct ShapeHandleFrame: Equatable {
         return out
     }
 
+    /// How far (pt) the nearest handle within `reach` is from `point` (page points); nil when none is.
+    func nearestDistance(to point: CGPoint, reach: CGFloat) -> CGFloat? {
+        handles.map { h in
+            let p = pagePoint(h)
+            return hypot(p.x - point.x, p.y - point.y)
+        }
+        .filter { $0 <= reach }
+        .min()
+    }
+
+    /// Whether a pen-down takes the shape's own handle (`shape` pt away, nil when none is in reach)
+    /// rather than the selection box's (`box` pt): the nearest wins, so a corner-radius handle next to
+    /// the box's corner never hides it (PEN-33 T12).
+    static func shapeHandleWins(shape: CGFloat?, box: CGFloat?) -> Bool {
+        guard let shape else { return false }
+        return box.map { shape <= $0 } ?? true
+    }
+
     /// The shift from the centerline's box (shape coordinates) to the stroke's box on the page, or
     /// nil when the sizes differ by more than the pen's width allows: the stroke was scaled or turned.
     static func offset(strokeBox: CGRect, width: CGFloat, centerline: [Float]) -> CGVector? {

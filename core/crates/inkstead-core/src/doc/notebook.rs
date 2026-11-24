@@ -555,6 +555,8 @@ impl Notebook {
         let mut editor =
             PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
         editor.set_paper_color(crate::paper::color_of(entry));
+        // A turned page's preview stays turned (PAG-28).
+        editor.set_rotation(crate::turn::rotation_of(entry));
         editor.set_layers(self.layer_states(&entry.id));
         Ok(editor)
     }
@@ -1141,12 +1143,68 @@ impl Notebook {
 
     /// Applies an update from another device.
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
-        self.state.apply_remote(update)
+        let before = self.turns();
+        self.state.apply_remote(update)?;
+        self.follow_turns(&before)
     }
 
     /// Applies an update from another device that is already in the log.
     pub(crate) fn apply_logged(&self, update: &[u8]) -> Result<()> {
-        self.state.apply_logged(update)
+        let before = self.turns();
+        self.state.apply_logged(update)?;
+        self.follow_turns(&before)
+    }
+
+    /// Each page's turn (PAG-28), deleted pages included.
+    fn turns(&self) -> HashMap<PageId, u32> {
+        self.all_pages()
+            .iter()
+            .map(|e| (e.id.clone(), crate::turn::rotation_of(e)))
+            .collect()
+    }
+
+    /// The turns `book.json` on disk has, for a notebook loaded from the
+    /// log after another device changed it (before it is saved).
+    pub(crate) fn saved_turns(&self) -> HashMap<PageId, u32> {
+        let path = self.dir().join(BOOK_FILE);
+        crate::vault::files::read_file(&path)
+            .ok()
+            .and_then(|bytes| BookFile::parse(&bytes, &path).ok())
+            .map(|book| {
+                book.pages
+                    .iter()
+                    .map(|e| (e.id.clone(), crate::turn::rotation_of(e)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Pages another device turned since `before`: an open editor takes
+    /// the new turn and every such page gets its preview rewritten, as
+    /// when the page is turned here.
+    pub(crate) fn follow_turns(&self, before: &HashMap<PageId, u32>) -> Result<()> {
+        for entry in self.all_pages() {
+            let Some(&was) = before.get(&entry.id) else {
+                continue;
+            };
+            let now = crate::turn::rotation_of(&entry);
+            if now == was {
+                continue;
+            }
+            match self.cached_editor(&entry.id) {
+                Some(editor) => {
+                    let mut editor = editor.lock().unwrap_or_else(|e| e.into_inner());
+                    editor.set_rotation(now);
+                    editor.write_svg()?;
+                }
+                None if self.page_path(&entry.id).exists() => {
+                    let template = entry.template.as_deref().unwrap_or("");
+                    self.fresh_editor(&entry.id, template)?.write_svg()?;
+                }
+                None => {}
+            }
+        }
+        Ok(())
     }
 
     /// Loads a notebook document from the log alone and writes its folder:

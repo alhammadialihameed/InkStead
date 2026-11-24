@@ -13,16 +13,6 @@ import Foundation
 // Privacy: the titles stay in the device's own Spotlight index (each entry
 // is local to this device); the note's text is never handed over.
 
-/// A note or notebook as Spotlight sees it.
-struct SystemSearchEntry: Hashable, Sendable {
-    /// `<library id>:<path>`, the Spotlight identifier.
-    var id: String
-    var path: String
-    var title: String
-    var notebook: Bool
-    var modifiedMs: Int64
-}
-
 protocol SystemSearchBackend: AnyObject {
     var systemSearchLibraryID: String { get }
     /// Every title that may be in Spotlight now; empty while the setting is off.
@@ -31,21 +21,9 @@ protocol SystemSearchBackend: AnyObject {
     func systemSearchItem(_ path: String) -> SystemSearchEntry?
     /// The path a Spotlight identifier names in this library.
     func systemSearchPath(_ id: String) -> String?
-}
-
-/// What to add and remove so Spotlight matches the core's list; pure, so the tests run it.
-struct SystemSearchPlan: Equatable {
-    var index: [SystemSearchEntry] = []
-    var remove: [String] = []
-
-    /// `indexed` is what this session put in, by identifier, with title and change time.
-    static func make(indexed: [String: SystemSearchEntry], now: [SystemSearchEntry]) -> SystemSearchPlan {
-        let ids = Set(now.map(\.id))
-        return SystemSearchPlan(
-            index: now.filter { indexed[$0.id] != $0 },
-            remove: indexed.keys.filter { !ids.contains($0) }.sorted()
-        )
-    }
+    /// "Titles in system search" for this library (Q-ORG-10; per library, synced, on).
+    var systemSearchOn: Bool { get }
+    func setSystemSearchOn(_ on: Bool) throws
 }
 
 // MARK: - The entity Spotlight shows
@@ -120,35 +98,75 @@ final class SpotlightKeeper {
 
     private weak var library: SystemSearchBackend?
     private var libraryID = ""
-    private var indexed: [String: SystemSearchEntry] = [:]
+    private var sync = SystemSearchSync()
     private var subscription: LibraryEventSubscription?
     private var pending: Task<Void, Never>?
+    /// The first full pass has started (after launch).
+    private(set) var ready = false
+
+    /// Where the first full pass waits for the library to be on screen.
+    private let gate: StartupGate
+
+    private let defaults: UserDefaults
+    private let index: SpotlightIndexing
+    /// How long to wait before trying a failed removal or addition again.
+    private let retryDelay: Duration
+
+    init(gate: StartupGate = .shared, defaults: UserDefaults = .standard,
+         index: SpotlightIndexing = CoreSpotlightIndex(), retryDelay: Duration = .seconds(30)) {
+        self.gate = gate
+        self.defaults = defaults
+        self.index = index
+        self.retryDelay = retryDelay
+    }
+
+    /// The work running now or waiting to run (for the tests).
+    var pendingWork: Task<Void, Never>? { pending }
+
+    /// "Titles in system search" for the open library (Q-ORG-10). Off removes the library's titles
+    /// from Spotlight; on puts them back.
+    var isOn: Bool { library?.systemSearchOn ?? false }
+
+    func setOn(_ on: Bool) throws {
+        guard let library else { return }
+        try library.setSystemSearchOn(on)
+        guard ready else { return }
+        pending?.cancel()
+        pending = Task { await refresh() }
+    }
 
     func attach(_ backend: LibraryBackend) {
         guard let search = backend as? SystemSearchBackend else { return }
+        attach(search, events: (backend as? SyncBackend)?.events)
+    }
+
+    func attach(_ search: SystemSearchBackend, events: LibraryEventHub?) {
         library = search
         let id = search.systemSearchLibraryID
-        let previous = UserDefaults.standard.string(forKey: Self.lastLibraryKey)
-        UserDefaults.standard.set(id, forKey: Self.lastLibraryKey)
+        let previous = defaults.string(forKey: Self.lastLibraryKey)
+        defaults.set(id, forKey: Self.lastLibraryKey)
         libraryID = id
-        indexed = [:]
-        subscription = (backend as? SyncBackend)?.events.subscribe { event in
+        sync = SystemSearchSync()
+        subscription = events?.subscribe { [weak self] event in
             guard event.kind == .tree || event.kind == .settings else { return }
-            Task { @MainActor in SpotlightKeeper.shared.changed() }
+            Task { @MainActor in self?.changed() }
         }
-        // What an earlier session (or another library) left behind goes first.
+        // What an earlier session (or another library) left behind goes first. All of it waits
+        // until the library is on screen (#258): listing every title reads the whole library.
         var stale = [id]
         if let previous, previous != id { stale.append(previous) }
+        ready = false
         pending?.cancel()
-        pending = Task {
-            try? await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: stale)
-            await refresh()
+        gate.later("launch: spotlight titles") { [weak self] in
+            guard let self, self.libraryID == id else { return }
+            self.pending = Task { await self.firstPass(removing: stale) }
         }
     }
 
     /// Something in the library changed; Spotlight follows two seconds after the last change.
+    /// Before the first full pass has started there is nothing to bring up to date.
     func changed() {
-        guard library != nil else { return }
+        guard library != nil, ready else { return }
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .seconds(2))
@@ -157,29 +175,58 @@ final class SpotlightKeeper {
         }
     }
 
+    /// Removes what earlier sessions left (until that succeeds: it may hold titles that must not
+    /// stay), then puts the library's titles in.
+    private func firstPass(removing domains: [String]) async {
+        while !Task.isCancelled {
+            do {
+                try await index.removeDomains(domains)
+                break
+            } catch {
+                try? await Task.sleep(for: retryDelay)
+            }
+        }
+        guard !Task.isCancelled else { return }
+        ready = true
+        await refresh()
+    }
+
     private func refresh() async {
         guard let library else { return }
-        let now = await Task.detached(priority: .utility) { (try? library.systemSearchItems()) ?? [] }.value
+        let listed = await Task.detached(priority: .utility) { Result { try library.systemSearchItems() } }.value
         guard !Task.isCancelled else { return }
-        let plan = SystemSearchPlan.make(indexed: indexed, now: now)
-        let index = CSSearchableIndex.default()
-        if !plan.remove.isEmpty {
-            try? await index.deleteSearchableItems(withIdentifiers: plan.remove)
-            for id in plan.remove { indexed[id] = nil }
+        let ok = await sync.apply(listed, to: index, domain: libraryID)
+        guard !ok, !Task.isCancelled else { return }
+        // A removal or an addition failed, or the core could not list: try again later.
+        let delay = retryDelay
+        pending = Task {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await refresh()
         }
-        let domain = libraryID
-        for start in stride(from: 0, to: plan.index.count, by: 500) {
-            let batch = Array(plan.index[start..<min(start + 500, plan.index.count)])
-            let items = batch.map { entry in
+    }
+}
+
+/// Core Spotlight, as `SystemSearchSync` uses it.
+struct CoreSpotlightIndex: SpotlightIndexing {
+    func removeDomains(_ domains: [String]) async throws {
+        try await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: domains)
+    }
+
+    func remove(_ ids: [String]) async throws {
+        try await CSSearchableIndex.default().deleteSearchableItems(withIdentifiers: ids)
+    }
+
+    func add(_ entries: [SystemSearchEntry], domain: String) async throws {
+        let items = await MainActor.run {
+            entries.map { entry in
                 let entity = NoteTitleEntity(entry)
                 let set = entity.attributeSet
                 set.contentModificationDate = Date(timeIntervalSince1970: Double(entry.modifiedMs) / 1000)
                 set.associateAppEntity(entity)
                 return CSSearchableItem(uniqueIdentifier: entry.id, domainIdentifier: domain, attributeSet: set)
             }
-            if (try? await index.indexSearchableItems(items)) != nil {
-                for entry in batch { indexed[entry.id] = entry }
-            }
         }
+        try await CSSearchableIndex.default().indexSearchableItems(items)
     }
 }

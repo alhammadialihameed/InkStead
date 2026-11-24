@@ -99,7 +99,10 @@ with SurfaceFlinger: find the layer with `adb shell dumpsys SurfaceFlinger --lis
 clear it with `--latency-clear "MultiBufferedLayer#N"` before a gesture and read the present times with
 `--latency "MultiBufferedLayer#N"` after it. Two traps on the emulator: on a fresh library Draw with finger is
 on, so finger swipes write instead of scrolling (turn it off in the editor bar first), and argent's
-`gesture-pinch` does not zoom; a two-finger `gesture-custom` does.
+`gesture-pinch` does not zoom; a two-finger `gesture-custom` does. Boot the emulator with the host's GPU for frame
+numbers: `emulator -avd Inkstead_Tablet -gpu host`. argent's `boot-device` starts it with `-gpu auto -feature -Vulkan`,
+which on this Mac gave window frames of 1 to 5 s at a load under 10 (24 November 2026). Wait until the emulator is
+idle after installing a build (`adb shell top`) before measuring.
 
 **HarmonyOS** (a device; there is no emulator for phone or tablet outside China):
 
@@ -109,6 +112,24 @@ hdc shell aa start -a EntryAbility -b org.inkstead.app --pb demo.perf true
 
 then record with SmartPerf or `hitrace` while scrolling, writing and going back.
 
+## Cold start phases (#258)
+
+A launch trace shows these phases on every platform: signposts under Points of Interest on iPad and iPhone
+(Instruments, App Launch template), trace sections on Android (Perfetto, `am start -W` for the total) and hiTrace
+sections on HarmonyOS (SmartPerf).
+
+| Phase | iPad and iPhone | Android | HarmonyOS |
+|---|---|---|---|
+| App set-up before the first screen | `launch: app init` | (Application.onCreate) | `launch: page setup` |
+| The core opens the library | `launch: load library`, `launch: open library` | `launch: open library` | inside `launch: page setup` |
+| The first frame | `launch: first frame` (event) | `launch: first frame` | `launch: first frame` |
+| Work that waited for the screen | `launch: deferred work` | `launch: deferred work` | `launch: deferred work` |
+
+The deferred work starts 3 s after the first frame (`StartupGate`): loading the local AI models and the system model
+and updating the AI index (`launch: ai models`), the titles for Spotlight or system search (`launch: spotlight titles`,
+`launch: system search titles`) and, on iPad, emptying old trash (`launch: purge trash`). None of it should show
+before `launch: first frame`.
+
 ## Flags
 
 | Flag | Apple launch argument | Android extra | HarmonyOS parameter |
@@ -116,6 +137,7 @@ then record with SmartPerf or `hitrace` while scrolling, writing and going back.
 | Make the performance notebook | `-demo.perf` | `--ez demo.perf true` | `--pb demo.perf true` |
 | Frame and ink latency counters | `-perf.frames` | `--ez perf.frames true` | (trace sections are always on) |
 | Record touches | `-touch.record` | `--ez touch.record true` | `--pb touch.record true` |
+| The core's wet-ink path (#182) | (always) | (always) | `--pb coreWetInk true` or `false`; kept until set again |
 
 All of them are read only in debug builds, except that Apple's launch arguments are read in any build started from
 Xcode.

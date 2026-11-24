@@ -42,6 +42,18 @@ data class ViewTransform(val scale: Float, val offsetX: Float, val offsetY: Floa
     /** The screen rectangle that covers a page rectangle. */
     fun toScreenRect(r: InkRect): InkRect = pageToScreen.mapRect(r)
 
+    /**
+     * Where a view showing page rectangle [r] goes on a turned page (PAG-28): its own size on screen,
+     * centered where the rectangle's center is, and the clockwise turn (0, 90, 180, 270) to give it.
+     * [toScreenRect] would give the turned box, whose sides are swapped at a quarter turn.
+     */
+    fun toScreenFrame(r: InkRect): Pair<InkRect, Int> {
+        val (cx, cy) = toScreen(r.x + r.width / 2f, r.y + r.height / 2f)
+        val w = r.width * scale
+        val h = r.height * scale
+        return InkRect(cx - w / 2f, cy - h / 2f, w, h) to (if (turned) turn!!.rotation else 0)
+    }
+
     val pageToScreen: Affine get() {
         val view = Affine(a = scale, d = scale, tx = offsetX, ty = offsetY)
         return if (turned) view.after(turn!!.toView) else view

@@ -1,0 +1,35 @@
+{
+ "iPad": {
+  "InksteadTests": [
+   "MoreShapesTests",
+   "PencilGrainTests"
+  ],
+  "InksteadUITests": [
+   "AppOnlyScreensUITests",
+   "FormulaUITests",
+   "LiveMathUITests",
+   "NoteMenuUITests",
+   "PerfUITests",
+   "RulerUITests"
+  ]
+ },
+ "iPhone": {
+  "InksteadTests": [
+   "MoreShapesTests",
+   "PencilGrainTests"
+  ],
+  "InksteadUITests": [
+   "PhoneGateUITests"
+  ]
+ },
+ "Tablet": [
+  "org.inkstead.app.editor.NoteMenuTest",
+  "org.inkstead.app.editor.PenToolTest",
+  "org.inkstead.app.editor.PencilGrainShaderTest"
+ ],
+ "Phone": [
+  "org.inkstead.app.editor.NoteMenuTest",
+  "org.inkstead.app.editor.PencilGrainShaderTest",
+  "org.inkstead.app.editor.TouchRulesTest"
+ ]
+}
