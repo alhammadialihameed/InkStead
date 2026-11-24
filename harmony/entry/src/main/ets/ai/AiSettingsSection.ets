@@ -23,6 +23,7 @@ import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFo
 import { LocalModelsGroup } from './LocalModelsGroup';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 class Opt {
   id: string;
@@ -479,9 +480,11 @@ export struct AiSettingsSection {
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .selectedColor(this.c().accent)
-        .onChange(onChange)
+      InkSwitch({
+        isOn: on,
+        label: label,
+        onToggle: onChange
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget })

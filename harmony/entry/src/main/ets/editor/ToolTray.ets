@@ -36,6 +36,7 @@ import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -851,9 +852,11 @@ export struct EraserPanel {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.scribble })
-            .selectedColor(this.c().accent)
-            .onChange((on: boolean) => this.onScribble(on))
+          InkSwitch({
+            isOn: this.scribble,
+            label: $r('app.string.eraser_scribble'),
+            onToggle: (on: boolean) => this.onScribble(on)
+          })
         }
         .width(280)
         Button($r('app.string.eraser_erase_all', this.matchCount))

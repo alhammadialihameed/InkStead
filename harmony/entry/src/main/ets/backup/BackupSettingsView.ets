@@ -30,6 +30,7 @@ import {
 } from './BackupModel';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -390,8 +391,10 @@ export struct BackupSettingsView {
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
         // Shows the core's setting; the row's tap changes it.
-        Toggle({ type: ToggleType.Switch, isOn: this.view.encrypt })
-          .selectedColor(this.c().accent)
+        InkSwitch({
+          isOn: this.view.encrypt,
+          label: $r('app.string.backup_encrypt')
+        })
           .hitTestBehavior(HitTestMode.None)
       }
       .width('100%')

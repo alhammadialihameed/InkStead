@@ -14,6 +14,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
 import { cleanSpeechError, effectiveModel, isMissingModelList, LANGUAGES, modelListNotOnline } from './SpeechModel';
+import { InkSwitch } from 'inkdesign';
 
 // Settings for voice notes and transcription (AUD-07 to AUD-09): record by, when to transcribe,
 // language, translate, vocabulary, transcript times, the model list with download, progress,
@@ -162,14 +163,16 @@ export struct SpeechSettingsSection {
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurface)
               .layoutWeight(1)
-            Toggle({ type: ToggleType.Switch, isOn: this.speakersOn(this.epoch) })
-              .selectedColor(this.c().accent)
-              .enabled(this.speakerInstalled())
-              .onChange((on: boolean) => {
+            InkSwitch({
+              isOn: this.speakersOn(this.epoch),
+              available: this.speakerInstalled(),
+              label: $r('app.string.speech_set_speakers'),
+              controlId: 'speechSpeakers',
+              onToggle: (on: boolean) => {
                 DeviceStore.put(getContext(this), SpeechKeys.SPEAKERS, on ? 'true' : 'false');
                 this.epoch++;
-              })
-              .id('speechSpeakers')
+              }
+            })
           }
           .width('100%')
           .constraintSize({ minHeight: Size.hitTarget })
@@ -238,12 +241,14 @@ export struct SpeechSettingsSection {
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: this.boolOf(key, fallback, this.epoch) })
-        .selectedColor(this.c().accent)
-        .onChange((on: boolean) => {
+      InkSwitch({
+        isOn: this.boolOf(key, fallback, this.epoch),
+        label: label,
+        onToggle: (on: boolean) => {
           DeviceStore.put(getContext(this), key, on ? 'true' : 'false');
           this.epoch++;
-        })
+        }
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget })

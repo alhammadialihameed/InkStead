@@ -60,6 +60,7 @@ import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 function readAppVersion(): string {
   try {
@@ -1276,11 +1277,17 @@ export struct SettingsView {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: $$this.lockSwitch })
-          .selectedColor(this.c().accent)
-          .enabled(this.lockAvailable || this.lock.on)
-          .onChange((on: boolean) => this.setLockOn(on))
-          .id('appLockToggle')
+        InkSwitch({
+          isOn: this.lockSwitch,
+          available: this.lockAvailable || this.lock.on,
+          label: $r('app.string.applock_toggle'),
+          hint: this.lockAvailable ? '' : $r('app.string.applock_no_screen_lock'),
+          controlId: 'appLockToggle',
+          onToggle: (on: boolean) => {
+            this.lockSwitch = on; // as the old two-way binding did
+            this.setLockOn(on);
+          }
+        })
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })
@@ -1559,11 +1566,14 @@ export struct SettingsView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .selectedColor(this.c().accent)
-        .enabled(enabled)
-        .onChange(change)
-        .id(id)
+      InkSwitch({
+        isOn: on,
+        available: enabled,
+        label: title,
+        hint: detail ?? '',
+        controlId: id,
+        onToggle: change
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget })

@@ -13,6 +13,7 @@ import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
 import { Announcer } from '../common/Accessibility';
 import { inkDialog } from '../design/SheetStyle';
+import { InkSwitch } from 'inkdesign';
 
 /** "Lock after" choice labels. */
 export function autoLockLabel(minutes: number): Resource {
@@ -208,10 +209,12 @@ export struct EncryptionSettingsView {
             .fontSize(TypeSize.body)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.view.showLockedTitles })
-            .selectedColor(this.c().accent)
-            .onChange((on: boolean) => this.setShowLockedTitles(on))
-            .id('encShowLockedTitles')
+          InkSwitch({
+            isOn: this.view.showLockedTitles,
+            label: $r('app.string.applock_show_titles'),
+            controlId: 'encShowLockedTitles',
+            onToggle: (on: boolean) => this.setShowLockedTitles(on)
+          })
         }
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget })
@@ -319,11 +322,16 @@ export struct EncryptionSettingsView {
         if (this.bioBusy) {
           LoadingProgress().width(24).height(24).color(this.c().accent)
         }
-        Toggle({ type: ToggleType.Switch, isOn: $$this.bioOn })
-          .selectedColor(this.c().accent)
-          .enabled(this.bio.enabled && !this.bioBusy)
-          .onChange((on: boolean) => this.setBiometrics(on))
-          .id('encBiometrics')
+        InkSwitch({
+          isOn: this.bioOn,
+          available: this.bio.enabled && !this.bioBusy,
+          label: $r('app.string.enc_bio_toggle'),
+          controlId: 'encBiometrics',
+          onToggle: (on: boolean) => {
+            this.bioOn = on; // as the old two-way binding did
+            this.setBiometrics(on);
+          }
+        })
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })

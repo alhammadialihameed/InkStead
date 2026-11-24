@@ -1,0 +1,661 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { LengthMetrics } from '@kit.ArkUI';
+import { InkTheme } from '../InkTheme';
+import { InkButton, InkButtonVariant } from '../controls/InkButton';
+import { InkCheckbox, InkCheckboxRow } from '../controls/InkCheckbox';
+import { InkSwitch, InkSwitchRow } from '../controls/InkSwitch';
+import { InkSegment, InkSegmentedControl } from '../controls/InkSegmentedControl';
+import { InkTabs } from '../controls/InkTabs';
+import { InkSlider, InkSliderRow } from '../controls/InkSlider';
+import { InkStepper, InkStepperRow } from '../controls/InkStepper';
+import { InkTextField, InkTextFieldKind } from '../controls/InkTextField';
+import { InkSearchField } from '../controls/InkSearchField';
+import { InkNewChip, InkTagChip } from '../controls/InkTagChip';
+import { InkFilterMenuChip, InkFilterValue } from '../controls/InkFilterMenuChip';
+import { InkChoiceCard } from '../controls/InkChoiceCard';
+import { InkDateQuickPicks, InkDateRow } from '../controls/InkDateQuickPicks';
+import {
+  InkCalendarEntry,
+  InkCalendarMath,
+  InkCalendarMonth,
+  InkStudyYear,
+  InkWeekColumns,
+  InkWeekStrip
+} from '../controls/InkCalendar';
+import { InkComposer, InkComposerKind, InkRecording } from '../controls/InkComposer';
+import { InkDialog, InkDialogContent } from '../controls/InkDialog';
+import { InkFont, InkFontMenu, InkFontRow, InkFontState } from '../controls/InkFontPicker';
+
+/** One element in the gallery: its id in design/elements and its name there. */
+export class InkGalleryEntry {
+  id: string = '';
+  name: string = '';
+  group: number = 1;
+
+  constructor(id: string, name: string, group: number) {
+    this.id = id;
+    this.name = name;
+    this.group = group;
+  }
+}
+
+/** The widths the gallery shows an element at (vp). */
+export class InkGalleryDevice {
+  id: string = '';
+  name: string = '';
+  /** 0: the whole window. */
+  width: number = 0;
+
+  constructor(id: string, name: string, width: number) {
+    this.id = id;
+    this.name = name;
+    this.width = width;
+  }
+}
+
+/**
+ * The component gallery (Phase 3 gate: "a component gallery per platform matches its own design").
+ * Every element of the library has an entry, drawn in each of the six themes, in its states from
+ * its element page, at the width of a phone (and a foldable's outer screen), a foldable's inner
+ * screen or a tablet. Debug builds open it from Settings › Crash reports.
+ */
+export class InkGalleryCatalog {
+  static readonly ENTRIES: InkGalleryEntry[] = [
+    new InkGalleryEntry('switch', 'Switch', 1),
+    new InkGalleryEntry('button', 'Button', 1),
+    new InkGalleryEntry('checkbox', 'Checkbox', 1),
+    new InkGalleryEntry('segmented-control', 'Segmented control', 1),
+    new InkGalleryEntry('tabs', 'Tabs', 1),
+    new InkGalleryEntry('slider', 'Slider', 1),
+    new InkGalleryEntry('stepper', 'Stepper', 1),
+    new InkGalleryEntry('text-field', 'Text field', 1),
+    new InkGalleryEntry('search-field', 'Search field', 1),
+    new InkGalleryEntry('tag-chip', 'Tag chip', 1),
+    new InkGalleryEntry('filter-menu-chip', 'Filter menu chip', 1),
+    new InkGalleryEntry('choice-card', 'Choice card', 1),
+    new InkGalleryEntry('date-quick-picks', 'Date quick picks', 1),
+    new InkGalleryEntry('calendar', 'Calendar', 1),
+    new InkGalleryEntry('composer', 'Composer', 1),
+    new InkGalleryEntry('dialog', 'Dialog', 1),
+    new InkGalleryEntry('font-picker', 'Font picker', 1)
+  ];
+
+  static readonly DEVICES: InkGalleryDevice[] = [
+    new InkGalleryDevice('phone', 'Phone · foldable outer', 360),
+    new InkGalleryDevice('foldable', 'Foldable inner', 720),
+    new InkGalleryDevice('tablet', 'Tablet', 0)
+  ];
+
+  static readonly THEME_NAMES: string[] = ['Light', 'Dark', 'Paper', 'High contrast light', 'High contrast dark',
+    'E-ink'];
+}
+
+@Component
+export struct InkGallery {
+  @State device: string = 'phone';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onClose: () => void = () => {};
+
+  build() {
+    Column() {
+      Row({ space: Spacing.s2 }) {
+        InkButton({
+          label: 'Close',
+          variant: InkButtonVariant.ICON,
+          icon: $r('sys.media.ohos_ic_public_cancel'),
+          onTap: () => this.onClose()
+        })
+          .id('gallery-close')
+        ForEach(InkGalleryCatalog.DEVICES, (d: InkGalleryDevice) => {
+          InkButton({
+            label: d.name,
+            variant: d.id === this.device ? InkButtonVariant.PRIMARY : InkButtonVariant.SECONDARY,
+            onTap: () => {
+              this.device = d.id;
+            }
+          })
+            .id(`gallery-device-${d.id}`)
+        }, (d: InkGalleryDevice) => d.id)
+      }
+      .padding(Spacing.s4)
+
+      List({ space: Spacing.s8 }) {
+        ForEach(InkGalleryCatalog.ENTRIES, (e: InkGalleryEntry) => {
+          ListItem() {
+            Column({ space: Spacing.s3 }) {
+              Text(`${e.group}. ${e.name}`)
+                .fontSize(TypeSize.title)
+                .lineHeight(LineHeight.title)
+                .fontWeight(FontWeights.title)
+                .fontColor(this.c().onSurface)
+                .accessibilityLevel('yes')
+              ForEach(InkTheme.IDS, (theme: string, i: number) => {
+                Column({ space: Spacing.s2 }) {
+                  Text(InkGalleryCatalog.THEME_NAMES[i])
+                    .fontSize(TypeSize.footnote)
+                    .fontColor(InkTheme.colors(InkTheme.modeOf(theme)).onSurfaceMuted)
+                  InkGallerySamples({ entry: e.id, theme: theme })
+                }
+                .width(this.panelWidth())
+                .padding(Spacing.s4)
+                .borderRadius(Radius.l)
+                .backgroundColor(InkTheme.colors(InkTheme.modeOf(theme)).surface)
+                .alignItems(HorizontalAlign.Start)
+                .id(`gallery-${e.id}-${theme}`)
+              }, (theme: string) => theme)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .id(`gallery-${e.id}`)
+          }
+        }, (e: InkGalleryEntry) => e.id)
+      }
+      .layoutWeight(1)
+      .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
+      .id('gallery-list')
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+  }
+
+  private panelWidth(): Length {
+    for (const d of InkGalleryCatalog.DEVICES) {
+      if (d.id === this.device && d.width > 0) {
+        return d.width;
+      }
+    }
+    return '100%';
+  }
+
+  private c(): ThemeColors {
+    return InkTheme.colors(this.appColorMode);
+  }
+}
+
+/** An element's states from its element page, in one theme. */
+@Component
+struct InkGallerySamples {
+  @Prop entry: string = '';
+  @Prop theme: string = '';
+  @State switchOn: boolean = true;
+  @State checked: boolean = true;
+  @State taskDone: boolean = false;
+  @State taps: number = 0;
+  @State segment: number = 0;
+  @State tab: number = 0;
+  @State retention: number = 90;
+  @State textSize: number = 3;
+  @State perDay: number = 20;
+  @State server: string = 'sync.inkstead.org';
+  @State query: string = '';
+  @State homework: boolean = true;
+  @State tags: string[] = ['biology', 'exam'];
+  @State place: number = 0;
+  @State hand: number = 1;
+  @State pick: number = 1;
+  @State chosenDay: string = InkCalendarMath.today();
+  @State shownYear: number = new Date().getFullYear();
+  @State shownMonth: number = new Date().getMonth();
+  @State ask: string = '';
+  @State voice: InkRecording = InkRecording.OFF;
+  @State line: string = 'Hand in lab report due:tomorrow +biology';
+  @State answer: string = '';
+  @State font: string = 'Atkinson Hyperlegible';
+  @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
+    new InkFilterValue('Very long folder name from last year', 2)];
+
+  build() {
+    Column({ space: Spacing.s2 }) {
+      if (this.entry === 'switch') {
+        Row({ space: Spacing.s4 }) {
+          InkSwitch({ isOn: false, label: 'Off', theme: this.theme })
+          InkSwitch({ isOn: true, label: 'On', theme: this.theme })
+          InkSwitch({ isOn: false, available: false, label: 'Disabled, off', theme: this.theme })
+          InkSwitch({ isOn: true, available: false, label: 'Disabled, on', theme: this.theme })
+        }
+        InkSwitchRow({
+          title: 'Show streak',
+          hint: 'On the Study screen',
+          isOn: this.switchOn,
+          theme: this.theme,
+          onToggle: (on: boolean) => {
+            this.switchOn = on;
+          }
+        })
+          .id(`gallery-switch-row-${this.theme}`)
+        InkSwitchRow({ title: 'Sync over mobile data', isOn: false, available: false, theme: this.theme })
+      } else if (this.entry === 'button') {
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Spacing.s2),
+          cross: LengthMetrics.vp(Spacing.s2) } }) {
+          InkButton({ label: 'Import PDF', variant: InkButtonVariant.PRIMARY, theme: this.theme,
+            onTap: () => { this.taps++; } })
+            .id(`gallery-button-primary-${this.theme}`)
+          InkButton({ label: 'Choose folder', variant: InkButtonVariant.SECONDARY, theme: this.theme })
+          InkButton({ label: 'Cancel', variant: InkButtonVariant.QUIET, theme: this.theme })
+          InkButton({ label: 'Delete forever', variant: InkButtonVariant.DANGER, theme: this.theme })
+          InkButton({ label: 'More', variant: InkButtonVariant.ICON, icon: $r('sys.media.ohos_ic_public_more'),
+            theme: this.theme })
+        }
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Spacing.s2),
+          cross: LengthMetrics.vp(Spacing.s2) } }) {
+          InkButton({ label: 'Import PDF', variant: InkButtonVariant.PRIMARY, available: false, theme: this.theme })
+          InkButton({ label: 'Choose folder', variant: InkButtonVariant.SECONDARY, available: false,
+            theme: this.theme })
+          InkButton({ label: 'Cancel', variant: InkButtonVariant.QUIET, available: false, theme: this.theme })
+          InkButton({ label: 'Delete forever', variant: InkButtonVariant.DANGER, available: false, theme: this.theme })
+          InkButton({ label: 'More', variant: InkButtonVariant.ICON, icon: $r('sys.media.ohos_ic_public_more'),
+            available: false, theme: this.theme })
+        }
+        Text(`${this.taps}`)
+          .fontSize(TypeSize.caption)
+          .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurfaceMuted)
+          .id(`gallery-button-taps-${this.theme}`)
+      } else if (this.entry === 'checkbox') {
+        Row({ space: Spacing.s4 }) {
+          InkCheckbox({ isOn: false, label: 'Off', theme: this.theme })
+          InkCheckbox({ isOn: true, label: 'On', theme: this.theme })
+          InkCheckbox({ isOn: false, available: false, label: 'Disabled, off', theme: this.theme })
+          InkCheckbox({ isOn: true, available: false, label: 'Disabled, on', theme: this.theme })
+        }
+        InkCheckboxRow({
+          label: 'Hand in the lab report',
+          meta: 'Tomorrow · Biology',
+          task: true,
+          isOn: this.taskDone,
+          theme: this.theme,
+          onToggle: (on: boolean) => {
+            this.taskDone = on;
+          }
+        })
+          .id(`gallery-checkbox-task-${this.theme}`)
+        InkCheckboxRow({
+          label: 'Back up recordings',
+          isOn: this.checked,
+          theme: this.theme,
+          onToggle: (on: boolean) => {
+            this.checked = on;
+          }
+        })
+        InkCheckboxRow({ label: 'Back up the models', isOn: false, available: false, theme: this.theme })
+      } else if (this.entry === 'segmented-control') {
+        InkSegmentedControl({
+          segments: [new InkSegment('Pages'), new InkSegment('Outline'), new InkSegment('Bookmarks')],
+          selected: this.segment,
+          theme: this.theme,
+          onSelect: (i: number) => {
+            this.segment = i;
+          }
+        })
+          .id(`gallery-segmented-${this.theme}`)
+        InkSegmentedControl({
+          segments: [new InkSegment('Short'), new InkSegment('Detailed'), new InkSegment('Key points'),
+            new InkSegment('Action items')],
+          selected: 1,
+          theme: this.theme
+        })
+        InkSegmentedControl({
+          segments: [new InkSegment('Grid', $r('sys.media.ohos_ic_public_albums')),
+            new InkSegment('List', $r('sys.media.ohos_ic_public_text'))],
+          selected: 0,
+          theme: this.theme
+        })
+        InkSegmentedControl({
+          segments: [new InkSegment('Pages'), new InkSegment('Outline')],
+          selected: 0,
+          available: false,
+          theme: this.theme
+        })
+      } else if (this.entry === 'tabs') {
+        InkTabs({
+          labels: ['Decks', 'Statistics'],
+          selected: this.tab,
+          theme: this.theme,
+          onSelect: (i: number) => {
+            this.tab = i;
+          },
+          view: (i: number) => {
+            this.tabView(i)
+          }
+        })
+          .height(160)
+          .id(`gallery-tabs-${this.theme}`)
+        InkTabs({ labels: ['Decks', 'Statistics', 'Review'], selected: 0, available: false, theme: this.theme,
+          view: (i: number) => {
+            this.tabView(i)
+          }
+        })
+          .height(120)
+      } else if (this.entry === 'slider') {
+        InkSliderRow({
+          label: 'Target retention',
+          hint: 'You remember 9 in 10 cards; about 40 reviews a day.',
+          valueText: `${this.retention} %`,
+          value: this.retention,
+          min: 70,
+          max: 97,
+          theme: this.theme,
+          onValue: (v: number) => {
+            this.retention = Math.round(v);
+          }
+        })
+          .id(`gallery-slider-${this.theme}`)
+        InkSliderRow({
+          label: 'Text size',
+          value: this.textSize,
+          min: 1,
+          max: 5,
+          step: 1,
+          stops: true,
+          theme: this.theme,
+          onValue: (v: number) => {
+            this.textSize = v;
+          }
+        })
+        Row({ space: Spacing.s3 }) {
+          Text('g = 2')
+            .fontSize(TypeSize.body)
+            .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurface)
+          InkSlider({ value: 2, min: -5, max: 5, step: 0.1, label: 'g', theme: this.theme })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        InkSliderRow({ label: 'Eye comfort', value: 40, available: false, theme: this.theme })
+      } else if (this.entry === 'stepper') {
+        InkStepperRow({
+          label: 'New cards a day',
+          value: this.perDay,
+          min: 0,
+          max: 100,
+          theme: this.theme,
+          onValue: (v: number) => {
+            this.perDay = v;
+          }
+        })
+          .id(`gallery-stepper-${this.theme}`)
+        Text(`${this.perDay}`)
+          .fontSize(TypeSize.caption)
+          .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurfaceMuted)
+          .id(`gallery-stepper-value-${this.theme}`)
+        InkStepperRow({ label: 'Maximum reviews', hint: 'In steps of 10', value: 200, min: 10, max: 200, step: 10,
+          theme: this.theme })
+        Row({ space: Spacing.s4 }) {
+          InkStepper({ value: 0, min: 0, max: 10, label: 'At the limit', theme: this.theme })
+          InkStepper({ value: 5, label: 'Disabled', available: false, theme: this.theme })
+        }
+      } else if (this.entry === 'text-field') {
+        InkTextField({
+          label: 'Server address',
+          value: this.server,
+          placeholder: 'sync.example.org',
+          hint: 'Your own Inkstead Sync server.',
+          theme: this.theme,
+          onValue: (v: string) => {
+            this.server = v;
+          }
+        })
+          .id(`gallery-text-field-${this.theme}`)
+        InkTextField({ label: 'Notebook name', value: '', error: 'A notebook needs a name.', theme: this.theme })
+        InkTextField({ label: 'New password', value: 'correct horse', kind: InkTextFieldKind.NEW_PASSWORD, strength: 2,
+          strengthText: 'Fair', theme: this.theme })
+        InkTextField({ label: 'Cue', value: 'What does the mitochondrion do?', kind: InkTextFieldKind.MULTI_LINE,
+          theme: this.theme })
+        InkTextField({ label: 'Due date', optional: true, placeholder: 'Tomorrow', theme: this.theme })
+        InkTextField({ label: 'Server address', value: 'sync.inkstead.org', available: false, theme: this.theme })
+      } else if (this.entry === 'search-field') {
+        InkSearchField({
+          value: this.query,
+          placeholder: 'Search notes and handwriting',
+          theme: this.theme,
+          onQuery: (q: string) => {
+            this.query = q;
+          }
+        })
+          .id(`gallery-search-${this.theme}`)
+        InkSearchField({ placeholder: 'Search templates', action: 'Search', theme: this.theme })
+        InkSearchField({ placeholder: 'Search settings', available: false, theme: this.theme })
+      } else if (this.entry === 'tag-chip') {
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Spacing.s2),
+          cross: LengthMetrics.vp(Spacing.s2) } }) {
+          InkTagChip({ label: 'homework', selected: this.homework, theme: this.theme,
+            onTap: () => {
+              this.homework = !this.homework;
+            } })
+            .id(`gallery-tag-chip-${this.theme}`)
+          InkTagChip({ label: 'lab', selectable: false, dot: '#2A9D4B', theme: this.theme })
+          ForEach(this.tags, (t: string) => {
+            InkTagChip({ label: t, selectable: false, clearable: true, theme: this.theme,
+              onClear: () => {
+                this.tags = this.tags.filter((x: string) => x !== t);
+              } })
+          }, (t: string) => t)
+          InkTagChip({ label: 'Speaker 1', count: 14, selected: true, theme: this.theme })
+          InkTagChip({ label: 'tomorrow', selectable: false, theme: this.theme })
+          InkTagChip({ label: 'mitochondria', selected: true, theme: this.theme })
+          InkTagChip({ label: 'archived', available: false, theme: this.theme })
+          InkNewChip({ label: 'New', theme: this.theme })
+        }
+      } else if (this.entry === 'filter-menu-chip') {
+        Scroll() {
+          Row({ space: Spacing.s2 }) {
+            InkFilterMenuChip({ name: 'Kind', values: [new InkFilterValue('Notebooks', 30),
+              new InkFilterValue('PDFs', 8)], theme: this.theme })
+            InkFilterMenuChip({
+              name: 'Folder',
+              values: this.folders,
+              theme: this.theme,
+              onToggle: (i: number, on: boolean) => {
+                const next = this.folders.map((v: InkFilterValue) => new InkFilterValue(v.label, v.count, v.checked));
+                next[i].checked = on;
+                this.folders = next;
+              },
+              onClear: () => {
+                this.folders = this.folders.map((v: InkFilterValue) => new InkFilterValue(v.label, v.count, false));
+              }
+            })
+              .id(`gallery-filter-chip-${this.theme}`)
+            InkFilterMenuChip({ name: 'Tag', values: [new InkFilterValue('homework', 3, true),
+              new InkFilterValue('exam', 5, true)], theme: this.theme })
+            InkFilterMenuChip({ name: 'Date', values: [], available: false, theme: this.theme })
+          }
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+      } else if (this.entry === 'choice-card') {
+        InkChoiceCard({ title: 'On this device', badge: 'Recommended', line: 'Your notes stay here.',
+          selected: this.place === 0, group: `place-${this.theme}`, theme: this.theme,
+          onChoose: () => {
+            this.place = 0;
+          } })
+          .id(`gallery-choice-card-${this.theme}`)
+        InkChoiceCard({ title: 'In a cloud folder', line: 'Dropbox, OneDrive or WebDAV.', selected: this.place === 1,
+          group: `place-${this.theme}`, theme: this.theme,
+          onChoose: () => {
+            this.place = 1;
+          } })
+          .id(`gallery-choice-card-2-${this.theme}`)
+        InkChoiceCard({ title: 'Inkstead Sync', line: 'End-to-end encrypted.', notYet: 'Not available yet',
+          group: `place-${this.theme}`, theme: this.theme })
+        Row({ space: Spacing.s2 }) {
+          InkChoiceCard({ title: 'Left hand', selected: this.hand === 0, group: `hand-${this.theme}`,
+            theme: this.theme, onChoose: () => {
+              this.hand = 0;
+            } })
+            .layoutWeight(1)
+          InkChoiceCard({ title: 'Right hand', badge: 'Suggested', selected: this.hand === 1,
+            group: `hand-${this.theme}`, theme: this.theme, onChoose: () => {
+              this.hand = 1;
+            } })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+      } else if (this.entry === 'date-quick-picks') {
+        InkDateQuickPicks({
+          picks: ['Today', 'Tomorrow', 'Next week', 'Pick a date…', 'No date'],
+          chosen: this.pick,
+          theme: this.theme,
+          onPick: (i: number) => {
+            this.pick = i;
+          }
+        })
+          .id(`gallery-date-picks-${this.theme}`)
+        Column() {
+          InkDateRow({ icon: $r('sys.media.ohos_ic_public_clock'), label: 'Remind me', value: '9:00',
+            theme: this.theme })
+          InkDateRow({ icon: $r('sys.media.ohos_ic_public_restore'), label: 'Repeat', value: 'Never',
+            theme: this.theme })
+          InkDateRow({ icon: $r('sys.media.ohos_ic_public_ok'), label: 'Priority', value: 'None',
+            reason: 'Notifications are off', divider: false, theme: this.theme })
+        }
+        .width('100%')
+      } else if (this.entry === 'calendar') {
+        InkCalendarMonth({
+          year: this.shownYear,
+          month: this.shownMonth,
+          chosen: this.chosenDay,
+          marked: [InkCalendarMath.ymd(this.shownYear, this.shownMonth, 3),
+            InkCalendarMath.ymd(this.shownYear, this.shownMonth, 17)],
+          theme: this.theme,
+          onChoose: (ymd: string) => {
+            this.chosenDay = ymd;
+          },
+          onMonth: (delta: number) => {
+            const d = new Date(this.shownYear, this.shownMonth + delta, 1);
+            this.shownYear = d.getFullYear();
+            this.shownMonth = d.getMonth();
+          }
+        })
+          .id(`gallery-calendar-${this.theme}`)
+        InkWeekStrip({ marked: [InkCalendarMath.today()], theme: this.theme })
+        InkWeekColumns({
+          entries: [new InkCalendarEntry(InkCalendarMath.today(), '9:00', 'Biology lab'),
+            new InkCalendarEntry(InkCalendarMath.today(), '14:00', 'Study group')],
+          stacked: true,
+          theme: this.theme
+        })
+        InkStudyYear({
+          studied: [InkCalendarMath.today()],
+          summary: 'Studied on 1 day of the last year.',
+          theme: this.theme
+        })
+      } else if (this.entry === 'composer') {
+        InkComposer({
+          kind: InkComposerKind.CHAT,
+          value: this.ask,
+          placeholder: 'Ask about your notes',
+          theme: this.theme,
+          onValue: (v: string) => {
+            this.ask = v;
+          },
+          onSend: () => {
+            this.ask = '';
+          }
+        })
+          .id(`gallery-composer-${this.theme}`)
+        InkComposer({
+          kind: InkComposerKind.VOICE,
+          placeholder: 'Voice note',
+          recording: this.voice,
+          seconds: 7,
+          theme: this.theme,
+          onRecordStart: (locked: boolean) => {
+            this.voice = locked ? InkRecording.LOCKED : InkRecording.HELD;
+          },
+          onRecordLock: () => {
+            this.voice = InkRecording.LOCKED;
+          },
+          onRecordCancel: () => {
+            this.voice = InkRecording.OFF;
+          },
+          onRecordSend: () => {
+            this.voice = InkRecording.OFF;
+          }
+        })
+        InkComposer({
+          kind: InkComposerKind.QUICK_ADD,
+          value: this.line,
+          theme: this.theme,
+          onValue: (v: string) => {
+            this.line = v;
+          }
+        })
+      } else if (this.entry === 'dialog') {
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+          InkButton({ label: 'Delete recording…', variant: InkButtonVariant.SECONDARY, theme: this.theme,
+            onTap: () => this.showDialog(0) })
+            .id(`gallery-dialog-${this.theme}`)
+          InkButton({ label: 'Two ways…', variant: InkButtonVariant.SECONDARY, theme: this.theme,
+            onTap: () => this.showDialog(1) })
+          InkButton({ label: 'Rename…', variant: InkButtonVariant.SECONDARY, theme: this.theme,
+            onTap: () => this.showDialog(2) })
+        }
+        Text(this.answer)
+          .fontSize(TypeSize.caption)
+          .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurfaceMuted)
+          .id(`gallery-dialog-answer-${this.theme}`)
+      } else if (this.entry === 'font-picker') {
+        InkFontMenu({
+          fonts: [new InkFont('System', ''), new InkFont('Atkinson Hyperlegible', 'Atkinson Hyperlegible'),
+            new InkFont('Noto Naskh Arabic', 'Noto Naskh Arabic'), new InkFont('Lexend', 'Lexend', false)],
+          current: this.font,
+          theme: this.theme,
+          onPick: (f: InkFont) => {
+            this.font = f.name;
+          }
+        })
+          .id(`gallery-font-menu-${this.theme}`)
+        InkFontRow({ font: new InkFont('Lexend', 'Lexend'), preview: 'Mitochondria make the energy of the cell.',
+          details: 'SIL Open Font License · 180 KB', state: InkFontState.GET, theme: this.theme })
+        InkFontRow({ font: new InkFont('Literata', 'Literata'), preview: 'Mitochondria make the energy of the cell.',
+          details: 'SIL Open Font License · 420 KB', state: InkFontState.DOWNLOADING, progress: 40, theme: this.theme })
+        InkFontRow({ font: new InkFont('Inter', 'Inter'), details: '310 KB · used in 4 notes', state: InkFontState.USED,
+          theme: this.theme })
+        InkFontRow({ font: new InkFont('Lora', 'Lora'), details: '260 KB · used in no note',
+          state: InkFontState.REMOVABLE, divider: false, theme: this.theme })
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+  }
+
+  private showDialog(which: number): void {
+    const content = new InkDialogContent();
+    content.theme = this.theme;
+    content.cancel = 'Cancel';
+    if (which === 0) {
+      content.title = 'Delete this recording?';
+      content.message = 'It goes to the trash for 30 days.';
+      content.actions = ['Delete'];
+      content.danger = true;
+    } else if (which === 1) {
+      content.title = 'Delete this recording?';
+      content.message = 'The timestamps in the note can stay.';
+      content.actions = ['Delete recording and timestamps', 'Delete recording, keep timestamps'];
+    } else {
+      content.title = 'Rename notebook';
+      content.fieldLabel = 'Name';
+      content.fieldValue = 'Biology';
+      content.actions = ['Rename'];
+      content.valid = (v: string) => v.trim().length > 0;
+    }
+    content.onAnswer = (i: number, v: string) => {
+      this.answer = i < 0 ? 'Cancelled' : `Answer ${i + 1}${which === 2 ? `: ${v}` : ''}`;
+    };
+    InkDialog.show(this.getUIContext(), content);
+  }
+
+  @Builder
+  tabView(i: number) {
+    Column() {
+      Text(i === 0 ? 'The decks' : i === 1 ? 'The statistics' : 'The reviews')
+        .fontSize(TypeSize.body)
+        .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurface)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+  }
+}

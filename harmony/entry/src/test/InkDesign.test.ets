@@ -1,13 +1,470 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { InkDesign } from 'inkdesign';
+import {
+  InkButtonLook,
+  InkCalendarLook,
+  InkCalendarMath,
+  InkChoiceCardLook,
+  InkComposerLook,
+  InkComposerSlide,
+  InkDatePicksLook,
+  InkDay,
+  InkDialogLook,
+  InkFontPickerLook,
+  InkButtonVariant,
+  InkCheckboxLook,
+  InkDesign,
+  InkGalleryCatalog,
+  InkFilterMenuChipLook,
+  InkSearchFieldLook,
+  InkSegmentedLook,
+  InkSliderLook,
+  InkStepperLook,
+  InkStepperRepeat,
+  InkSwitchLook,
+  InkTabsLook,
+  InkTagChipLook,
+  InkTextFieldLook,
+  InkTheme,
+  ThemeColors,
+  themeColors,
+  ThemeId,
+  themeIds
+} from 'inkdesign';
 
+// The element tokens of design/elements/<id>.json, theme by theme: each part of each state has the
+// shared token its element token points to.
 export default function inkDesignTest() {
   describe('InkDesign', () => {
     it('theAppReachesTheLibrary', 0, () => {
       // #240: the design system's code library is its own HAR module the app depends on.
       expect(InkDesign.ELEMENTS_DIR).assertEqual('design/elements');
+    });
+
+    it('everyThemeHasItsColorMode', 0, () => {
+      // The six themes of design/tokens, each reachable by an element's `theme` and by the app's mode.
+      expect(InkTheme.IDS.length).assertEqual(6);
+      themeIds.forEach((id: ThemeId) => {
+        expect(InkTheme.IDS.indexOf(id) >= 0).assertTrue();
+        expect(InkTheme.colors(InkTheme.modeOf(id))).assertEqual(themeColors(id));
+      });
+      expect(InkTheme.colors(InkTheme.modeFor('', InkTheme.HC_DARK))).assertEqual(themeColors('hc-dark'));
+      expect(InkTheme.colors(InkTheme.modeFor('paper', InkTheme.DARK))).assertEqual(themeColors('paper'));
+    });
+
+    it('einkHasLargerTargetsAndNoAnimation', 0, () => {
+      expect(InkTheme.hitTarget(InkTheme.EINK)).assertEqual(56);
+      expect(InkTheme.hitTarget(InkTheme.LIGHT)).assertEqual(48);
+      expect(InkTheme.duration(200, InkTheme.EINK)).assertEqual(0);
+      expect(InkTheme.duration(200, InkTheme.HC_DARK)).assertEqual(200);
+    });
+
+    it('switchTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const off = InkSwitchLook.of(c, false, true);
+        expect(off.track).assertEqual(c.surfaceSunken);       // switch-track-off
+        expect(off.edge).assertEqual(c.outlineStrong);        // switch-edge-off
+        expect(off.knob).assertEqual(c.outlineStrong);        // switch-knob-off
+        expect(off.label).assertEqual(c.onSurface);           // switch-label
+        expect(off.hint).assertEqual(c.onSurfaceMuted);       // switch-hint
+        const on = InkSwitchLook.of(c, true, true);
+        expect(on.track).assertEqual(c.accent);               // switch-track-on
+        expect(on.knob).assertEqual(c.onAccent);              // switch-knob-on
+        const disabledOff = InkSwitchLook.of(c, false, false);
+        expect(disabledOff.track).assertEqual(c.surfaceSunken);      // switch-track-disabled
+        expect(disabledOff.edge).assertEqual(c.onSurfaceDisabled);   // switch-edge-disabled
+        expect(disabledOff.knob).assertEqual(c.onSurfaceDisabled);   // switch-knob-disabled-off
+        expect(disabledOff.label).assertEqual(c.onSurfaceDisabled);  // switch-label-disabled
+        const disabledOn = InkSwitchLook.of(c, true, false);
+        expect(disabledOn.track).assertEqual(c.onSurfaceDisabled);   // switch-track-disabled-on
+        expect(disabledOn.knob).assertEqual(c.surfaceRaised);        // switch-knob-disabled-on
+      });
+    });
+
+    it('buttonTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const primary = InkButtonLook.of(c, InkButtonVariant.PRIMARY, true);
+        expect(primary.fill).assertEqual(c.accent);
+        expect(primary.label).assertEqual(c.onAccent);
+        expect(primary.edge).assertEqual('');
+        const secondary = InkButtonLook.of(c, InkButtonVariant.SECONDARY, true);
+        expect(secondary.fill).assertEqual(c.surfaceRaised);
+        expect(secondary.edge).assertEqual(c.outlineStrong);
+        expect(secondary.label).assertEqual(c.onSurface);
+        const quiet = InkButtonLook.of(c, InkButtonVariant.QUIET, true);
+        expect(quiet.fill).assertEqual(InkButtonLook.TRANSPARENT);
+        expect(quiet.label).assertEqual(c.accent);
+        const danger = InkButtonLook.of(c, InkButtonVariant.DANGER, true);
+        expect(danger.fill).assertEqual(c.danger);
+        expect(danger.label).assertEqual(c.onDanger);
+        expect(InkButtonLook.of(c, InkButtonVariant.ICON, true).label).assertEqual(c.onSurface);
+        // Disabled: button-disabled-fill, -edge and -label, never opacity on a token.
+        const variants: InkButtonVariant[] = [InkButtonVariant.PRIMARY, InkButtonVariant.SECONDARY,
+          InkButtonVariant.QUIET, InkButtonVariant.DANGER, InkButtonVariant.ICON];
+        variants.forEach((v: InkButtonVariant) => {
+          const look = InkButtonLook.of(c, v, false);
+          expect(look.label).assertEqual(c.onSurfaceDisabled);
+          const filled = v === InkButtonVariant.PRIMARY || v === InkButtonVariant.DANGER ||
+            v === InkButtonVariant.SECONDARY;
+          expect(look.fill).assertEqual(filled ? c.surfaceSunken : InkButtonLook.TRANSPARENT);
+          expect(look.edge).assertEqual(v === InkButtonVariant.SECONDARY ? c.onSurfaceDisabled : '');
+        });
+      });
+    });
+
+    it('checkboxTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkCheckboxLook.of(c, true, true, false);
+        expect(on.edge).assertEqual(c.outlineStrong);         // checkbox-edge
+        expect(on.box).assertEqual(c.accent);                 // checkbox-box-on
+        expect(on.check).assertEqual(c.onAccent);             // checkbox-check
+        expect(on.label).assertEqual(c.onSurface);            // checkbox-label
+        expect(on.meta).assertEqual(c.onSurfaceMuted);        // checkbox-meta
+        // A done task: checkbox-label-done.
+        expect(InkCheckboxLook.of(c, true, true, true).label).assertEqual(c.onSurfaceMuted);
+        expect(InkCheckboxLook.of(c, false, true, true).label).assertEqual(c.onSurface);
+        const disabled = InkCheckboxLook.of(c, true, false, false);
+        expect(disabled.edge).assertEqual(c.onSurfaceDisabled);   // checkbox-edge-disabled
+        expect(disabled.box).assertEqual(c.onSurfaceDisabled);    // checkbox-box-disabled-on
+        expect(disabled.check).assertEqual(c.surfaceRaised);      // checkbox-check-disabled
+        expect(disabled.label).assertEqual(c.onSurfaceDisabled);  // checkbox-label-disabled
+      });
+    });
+
+    it('segmentedControlTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkSegmentedLook.of(c, true);
+        expect(on.track).assertEqual(c.surfaceSunken);        // segmented-control-track
+        expect(on.pill).assertEqual(c.accent);                // segmented-control-pill
+        expect(on.label).assertEqual(c.onSurfaceMuted);       // segmented-control-label
+        expect(on.labelOnPill).assertEqual(c.onAccent);       // segmented-control-label-on-pill
+        const off = InkSegmentedLook.of(c, false);
+        expect(off.pill).assertEqual(c.onSurfaceDisabled);    // segmented-control-pill-disabled
+        expect(off.label).assertEqual(c.onSurfaceDisabled);   // segmented-control-label-disabled
+        expect(off.labelOnPill).assertEqual(c.surfaceRaised); // segmented-control-label-on-pill-disabled
+      });
+    });
+
+    it('tabsTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkTabsLook.of(c, true);
+        expect(on.label).assertEqual(c.onSurfaceMuted);       // tabs-label
+        expect(on.labelSelected).assertEqual(c.accent);       // tabs-label-active
+        expect(on.indicator).assertEqual(c.accent);           // tabs-indicator
+        const off = InkTabsLook.of(c, false);
+        expect(off.label).assertEqual(c.onSurfaceDisabled);   // tabs-label-disabled
+        expect(off.indicator).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('sliderTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkSliderLook.of(c, true);
+        expect(on.track).assertEqual(c.outlineStrong);        // slider-track
+        expect(on.fill).assertEqual(c.accent);                // slider-fill
+        expect(on.thumb).assertEqual(c.surfaceRaised);        // slider-thumb
+        expect(on.thumbEdge).assertEqual(c.outlineStrong);    // slider-thumb-edge
+        expect(on.label).assertEqual(c.onSurface);            // slider-label
+        expect(on.value).assertEqual(c.onSurfaceMuted);       // slider-value
+        expect(on.hint).assertEqual(c.onSurfaceMuted);        // slider-hint
+        const off = InkSliderLook.of(c, false);
+        expect(off.fill).assertEqual(c.onSurfaceDisabled);    // slider-fill-disabled
+        expect(off.track).assertEqual(c.outline);             // slider-track-disabled
+        expect(off.thumbEdge).assertEqual(c.onSurfaceDisabled); // slider-thumb-edge-disabled
+        expect(off.label).assertEqual(c.onSurfaceDisabled);   // slider-label-disabled
+      });
+    });
+
+    it('stepperTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkStepperLook.of(c, true);
+        expect(on.fill).assertEqual(c.surfaceSunken);         // stepper-fill
+        expect(on.edge).assertEqual(c.outlineStrong);         // stepper-edge
+        expect(on.divider).assertEqual(c.outline);            // stepper-divider
+        expect(on.symbol).assertEqual(c.onSurface);           // stepper-symbol
+        expect(on.value).assertEqual(c.onSurface);            // stepper-value
+        expect(on.label).assertEqual(c.onSurface);            // stepper-label
+        expect(on.hint).assertEqual(c.onSurfaceMuted);        // stepper-hint
+        expect(on.symbolDisabled).assertEqual(c.onSurfaceDisabled); // stepper-symbol-disabled, at the limit
+        const off = InkStepperLook.of(c, false);
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);    // stepper-edge-disabled
+        expect(off.label).assertEqual(c.onSurfaceDisabled);   // stepper-label-disabled
+      });
+    });
+
+    it('stepperStaysInItsRangeAndRepeatsFasterAfterASecond', 0, () => {
+      expect(InkStepperLook.stepped(20, 1, 0, 100)).assertEqual(21);
+      expect(InkStepperLook.stepped(100, 1, 0, 100)).assertEqual(100);
+      expect(InkStepperLook.stepped(5, -10, 0, 100)).assertEqual(0);
+      expect(InkStepperLook.stepped(190, 10, 10, 200)).assertEqual(200);
+      expect(InkStepperRepeat.intervalAfter(0)).assertEqual(InkStepperRepeat.SLOW_MS);
+      expect(InkStepperRepeat.intervalAfter(999)).assertEqual(InkStepperRepeat.SLOW_MS);
+      expect(InkStepperRepeat.intervalAfter(1000)).assertEqual(InkStepperRepeat.FAST_MS);
+    });
+
+    it('textFieldTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkTextFieldLook.of(c, true);
+        expect(on.edge).assertEqual(c.outlineStrong);         // text-field-edge
+        expect(on.focusEdge).assertEqual(c.focusRing);        // text-field-focus
+        expect(on.label).assertEqual(c.onSurface);            // text-field-label
+        expect(on.value).assertEqual(c.onSurface);            // text-field-value
+        expect(on.placeholder).assertEqual(c.onSurfaceMuted); // text-field-placeholder
+        expect(on.caret).assertEqual(c.accent);               // text-field-caret
+        expect(on.clear).assertEqual(c.onSurfaceMuted);       // text-field-clear
+        expect(on.hint).assertEqual(c.onSurfaceMuted);        // text-field-hint
+        expect(on.error).assertEqual(c.danger);               // text-field-error
+        const off = InkTextFieldLook.of(c, false);
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);    // text-field-disabled
+        expect(off.value).assertEqual(c.onSurfaceDisabled);
+        // The strength bar: text-field-strength-track, -weak, -fair, -strong.
+        expect(InkTextFieldLook.strengthColor(c, 1, 2)).assertEqual(c.surfaceSunken);
+        expect(InkTextFieldLook.strengthColor(c, 1, 1)).assertEqual(c.danger);
+        expect(InkTextFieldLook.strengthColor(c, 2, 2)).assertEqual(c.warning);
+        expect(InkTextFieldLook.strengthColor(c, 3, 3)).assertEqual(c.success);
+      });
+    });
+
+    it('searchFieldTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkSearchFieldLook.of(c, true);
+        expect(on.fill).assertEqual(c.surfaceSunken);         // search-field-fill
+        expect(on.edge).assertEqual(c.outlineStrong);         // search-field-edge
+        expect(on.icon).assertEqual(c.onSurfaceMuted);        // search-field-icon
+        expect(on.placeholder).assertEqual(c.onSurfaceMuted); // search-field-placeholder
+        expect(on.value).assertEqual(c.onSurface);            // search-field-value
+        expect(on.caret).assertEqual(c.accent);               // search-field-caret
+        expect(on.clear).assertEqual(c.onSurfaceMuted);       // search-field-clear
+        expect(on.action).assertEqual(c.accent);              // search-field-action
+        const off = InkSearchFieldLook.of(c, false);
+        expect(off.placeholder).assertEqual(c.onSurfaceDisabled); // search-field-disabled
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('tagChipTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkTagChipLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // tag-chip-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // tag-chip-edge
+        expect(rest.label).assertEqual(c.onSurface);          // tag-chip-label
+        expect(rest.clear).assertEqual(c.onSurfaceMuted);     // tag-chip-clear
+        expect(rest.meta).assertEqual(c.onSurfaceMuted);      // tag-chip-meta
+        const on = InkTagChipLook.of(c, true, true);
+        expect(on.fill).assertEqual(c.accentContainer);       // tag-chip-selected-fill
+        expect(on.edge).assertEqual(c.accent);                // tag-chip-selected-edge
+        expect(on.label).assertEqual(c.onAccentContainer);    // tag-chip-selected-label
+        expect(on.check).assertEqual(c.onAccentContainer);    // tag-chip-check
+        const off = InkTagChipLook.of(c, false, false);
+        expect(off.fill).assertEqual(c.surfaceSunken);        // tag-chip-disabled-fill
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);    // tag-chip-disabled-edge
+        expect(off.label).assertEqual(c.onSurfaceDisabled);   // tag-chip-disabled-label
+      });
+    });
+
+    it('filterMenuChipTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkFilterMenuChipLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // filter-menu-chip-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // filter-menu-chip-edge
+        expect(rest.label).assertEqual(c.onSurface);          // filter-menu-chip-label
+        expect(rest.chevron).assertEqual(c.onSurfaceMuted);   // filter-menu-chip-chevron
+        expect(rest.count).assertEqual(c.onSurfaceMuted);     // filter-menu-chip-count
+        const set = InkFilterMenuChipLook.of(c, true, true);
+        expect(set.fill).assertEqual(c.accentContainer);      // filter-menu-chip-set-fill
+        expect(set.edge).assertEqual(c.accent);               // filter-menu-chip-set-edge
+        expect(set.label).assertEqual(c.onAccentContainer);   // filter-menu-chip-set-label
+        expect(set.clear).assertEqual(c.onAccentContainer);   // filter-menu-chip-clear
+        expect(InkFilterMenuChipLook.of(c, true, false).label).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('aLongFilterValueIsCutInTheMiddle', 0, () => {
+      expect(InkFilterMenuChipLook.shortened('Biology')).assertEqual('Biology');
+      const cut = InkFilterMenuChipLook.shortened('Very long folder name from last year');
+      expect(cut.length).assertEqual(24);
+      expect(cut.startsWith('Very long fo')).assertTrue();
+      expect(cut.endsWith('last year')).assertTrue();
+      expect(cut.indexOf('…') > 0).assertTrue();
+    });
+
+    it('choiceCardTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkChoiceCardLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // choice-card-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // choice-card-edge
+        expect(rest.edgeWidth).assertEqual(1);
+        expect(rest.mark).assertEqual(c.outlineStrong);       // choice-card-mark
+        expect(rest.title).assertEqual(c.onSurface);          // choice-card-title
+        expect(rest.text).assertEqual(c.onSurfaceMuted);      // choice-card-text
+        const on = InkChoiceCardLook.of(c, true, true);
+        expect(on.fill).assertEqual(c.accentContainer);       // choice-card-selected-fill
+        expect(on.edge).assertEqual(c.accent);                // choice-card-selected-edge
+        expect(on.edgeWidth).assertEqual(2);
+        expect(on.mark).assertEqual(c.accent);                // choice-card-selected-mark
+        expect(on.markCheck).assertEqual(c.onAccent);         // choice-card-mark-check
+        expect(on.title).assertEqual(c.onAccentContainer);    // choice-card-selected-title
+        expect(on.badgeFill).assertEqual(c.accent);           // choice-card-badge-fill
+        expect(on.badgeLabel).assertEqual(c.onAccent);        // choice-card-badge-label
+        // Not available yet: the words stay readable, only the edge and the mark are disabled.
+        const notYet = InkChoiceCardLook.of(c, false, false);
+        expect(notYet.title).assertEqual(c.onSurface);
+        expect(notYet.edge).assertEqual(c.onSurfaceDisabled); // choice-card-disabled
+        expect(notYet.mark).assertEqual(c.onSurfaceDisabled);
+        expect(notYet.pillFill).assertEqual(c.surfaceSunken); // choice-card-pill-fill
+        expect(notYet.pillLabel).assertEqual(c.onSurfaceMuted); // choice-card-pill-label
+      });
+    });
+
+    it('dateQuickPicksTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkDatePicksLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // date-quick-picks-chip-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // date-quick-picks-chip-edge
+        expect(rest.label).assertEqual(c.onSurface);          // date-quick-picks-chip-label
+        expect(rest.rowLabel).assertEqual(c.onSurface);       // date-quick-picks-row-label
+        expect(rest.rowIcon).assertEqual(c.onSurfaceMuted);   // date-quick-picks-row-icon
+        expect(rest.rowValue).assertEqual(c.onSurfaceMuted);  // date-quick-picks-row-value
+        expect(rest.divider).assertEqual(c.outline);          // date-quick-picks-divider
+        const chosen = InkDatePicksLook.of(c, true, true);
+        expect(chosen.fill).assertEqual(c.accentContainer);   // date-quick-picks-chosen-fill
+        expect(chosen.edge).assertEqual(c.accent);            // date-quick-picks-chosen-edge
+        expect(chosen.edgeWidth).assertEqual(1.5);
+        expect(chosen.label).assertEqual(c.onAccentContainer); // date-quick-picks-chosen-label
+        expect(InkDatePicksLook.of(c, false, false).label).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('calendarTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkCalendarLook.of(c);
+        expect(look.title).assertEqual(c.onSurface);          // calendar-title
+        expect(look.nav).assertEqual(c.accent);               // calendar-nav
+        expect(look.weekday).assertEqual(c.onSurfaceMuted);   // calendar-weekday
+        expect(look.day).assertEqual(c.onSurface);            // calendar-day
+        expect(look.todayRing).assertEqual(c.accent);         // calendar-today-ring
+        expect(look.todayLabel).assertEqual(c.accent);        // calendar-today-label
+        expect(look.chosenFill).assertEqual(c.accent);        // calendar-chosen-fill
+        expect(look.chosenLabel).assertEqual(c.onAccent);     // calendar-chosen-label
+        expect(look.dot).assertEqual(c.onSurfaceMuted);       // calendar-dot
+        expect(look.dotChosen).assertEqual(c.onAccent);       // calendar-dot-chosen
+        expect(look.entryEdge).assertEqual(c.accent);         // calendar-entry-edge
+        expect(look.line).assertEqual(c.outline);             // calendar-line
+        expect(look.study).assertEqual(c.accent);             // calendar-study
+        expect(look.empty).assertEqual(c.surfaceSunken);      // calendar-empty
+      });
+    });
+
+    it('aMonthIsSixWeeksFromTheRegionsFirstDay', 0, () => {
+      // November 2026 starts on a Sunday.
+      const monday: InkDay[] = InkCalendarMath.monthCells(2026, 10, 1);
+      expect(monday.length).assertEqual(42);
+      expect(monday[0].ymd).assertEqual('2026-10-26');
+      expect(monday[0].inMonth).assertFalse();
+      expect(monday[6].ymd).assertEqual('2026-11-01');
+      expect(monday[6].inMonth).assertTrue();
+      const sunday: InkDay[] = InkCalendarMath.monthCells(2026, 10, 0);
+      expect(sunday[0].ymd).assertEqual('2026-11-01');
+      // Saturday first (much of the Arab world).
+      expect(InkCalendarMath.monthCells(2026, 10, 6)[0].ymd).assertEqual('2026-10-31');
+      const week: InkDay[] = InkCalendarMath.weekOf('2026-11-24', 1);
+      expect(week[0].ymd).assertEqual('2026-11-23');
+      expect(week[6].ymd).assertEqual('2026-11-29');
+      const year: InkDay[] = InkCalendarMath.yearOf('2026-11-24', 1);
+      expect(year.length % 7 === 0 || year[year.length - 1].ymd === '2026-11-24').assertTrue();
+      expect(year[year.length - 1].ymd).assertEqual('2026-11-24');
+    });
+
+    it('composerTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkComposerLook.of(c, true);
+        expect(look.field).assertEqual(c.surfaceRaised);      // composer-field
+        expect(look.edge).assertEqual(c.outlineStrong);       // composer-edge
+        expect(look.placeholder).assertEqual(c.onSurfaceMuted); // composer-placeholder
+        expect(look.value).assertEqual(c.onSurface);          // composer-value
+        expect(look.mic).assertEqual(c.onSurface);            // composer-mic
+        expect(look.sendFill).assertEqual(c.accent);          // composer-send-fill
+        expect(look.sendIcon).assertEqual(c.onAccent);        // composer-send-icon
+        expect(look.recordFill).assertEqual(c.accent);        // composer-record-fill
+        expect(look.recordDot).assertEqual(c.danger);         // composer-record-dot
+        expect(look.lockOn).assertEqual(c.accent);            // composer-lock-on
+        expect(look.cancel).assertEqual(c.danger);            // composer-cancel
+        expect(look.add).assertEqual(c.accent);               // composer-add
+        expect(InkComposerLook.of(c, false).value).assertEqual(c.onSurfaceDisabled); // composer-disabled
+      });
+    });
+
+    it('theVoiceMicrophoneLocksUpAndCancelsTowardTheStart', 0, () => {
+      expect(InkComposerSlide.result(0, -70, false)).assertEqual('lock');
+      expect(InkComposerSlide.result(-90, 0, false)).assertEqual('cancel');
+      expect(InkComposerSlide.result(90, 0, false)).assertEqual('');
+      // Arabic: the start is on the right.
+      expect(InkComposerSlide.result(90, 0, true)).assertEqual('cancel');
+      expect(InkComposerSlide.result(-90, 0, true)).assertEqual('');
+      expect(InkComposerLook.time(7)).assertEqual('0:07');
+      expect(InkComposerLook.time(75)).assertEqual('1:15');
+    });
+
+    it('dialogTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkDialogLook.of(c);
+        expect(look.container).assertEqual(c.surfaceRaised);  // dialog-container
+        expect(look.edge).assertEqual(c.outline);             // dialog-edge
+        expect(look.title).assertEqual(c.onSurface);          // dialog-title
+        expect(look.message).assertEqual(c.onSurfaceMuted);   // dialog-message
+        expect(look.action).assertEqual(c.accent);            // dialog-action
+        expect(look.danger).assertEqual(c.danger);            // dialog-danger
+        expect(look.disabled).assertEqual(c.onSurfaceDisabled); // dialog-action-disabled
+        expect(look.scrim).assertEqual(c.scrim);
+      });
+    });
+
+    it('fontPickerTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkFontPickerLook.of(c);
+        expect(look.name).assertEqual(c.onSurface);           // font-picker-name
+        expect(look.preview).assertEqual(c.onSurface);        // font-picker-preview
+        expect(look.meta).assertEqual(c.onSurfaceMuted);      // font-picker-meta
+        expect(look.check).assertEqual(c.accent);             // font-picker-check
+        expect(look.more).assertEqual(c.accent);              // font-picker-more
+        expect(look.get).assertEqual(c.accent);               // font-picker-get
+        expect(look.progress).assertEqual(c.accent);          // font-picker-progress
+        expect(look.track).assertEqual(c.surfaceSunken);      // font-picker-track
+        expect(look.remove).assertEqual(c.danger);            // font-picker-remove
+        expect(look.divider).assertEqual(c.outline);          // font-picker-divider
+      });
+    });
+
+    it('everyElementIsInTheGallery', 0, () => {
+      const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
+      ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
+        'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
+        'composer', 'dialog', 'font-picker'].forEach((id: string) => {
+        expect(ids.indexOf(id) >= 0).assertTrue();
+      });
+      // Group 1, Controls: all 17 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 1).length).assertEqual(17);
+      expect(InkGalleryCatalog.THEME_NAMES.length).assertEqual(InkTheme.IDS.length);
+      // A phone and a foldable's outer screen, a foldable's inner screen, a tablet.
+      expect(InkGalleryCatalog.DEVICES.map((d) => d.id).join(',')).assertEqual('phone,foldable,tablet');
     });
   });
 }

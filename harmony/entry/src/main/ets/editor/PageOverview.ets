@@ -26,6 +26,7 @@ import {
   PageMenuState
 } from './PageMenuItems';
 import { pageItemKey } from './PageItemKey';
+import { InkSwitch } from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -1039,8 +1040,10 @@ export struct PaperSheet {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.useForNew })
-            .selectedColor(this.c().accent)
+          InkSwitch({
+            isOn: this.useForNew,
+            label: $r('app.string.use_for_new_pages')
+          })
             .hitTestBehavior(HitTestMode.None)
         }
         .width('100%')

@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "ink_stepper_more",
+      "value": "More"
+    },
+    {
+      "name": "ink_stepper_fewer",
+      "value": "Fewer"
+    },
+    {
+      "name": "ink_text_field_optional",
+      "value": "Optional"
+    },
+    {
+      "name": "ink_chip_remove",
+      "value": "Remove"
+    },
+    {
+      "name": "ink_filter_menu",
+      "value": "Menu"
+    },
+    {
+      "name": "ink_filter_clear",
+      "value": "Clear filter"
+    },
+    {
+      "name": "ink_calendar_previous",
+      "value": "Previous month"
+    },
+    {
+      "name": "ink_calendar_next",
+      "value": "Next month"
+    },
+    {
+      "name": "ink_calendar_has_item",
+      "value": "has a note"
+    },
+    {
+      "name": "ink_composer_send",
+      "value": "Send"
+    },
+    {
+      "name": "ink_composer_dictate",
+      "value": "Dictate"
+    },
+    {
+      "name": "ink_composer_hold",
+      "value": "Hold to record"
+    },
+    {
+      "name": "ink_composer_recording",
+      "value": "Recording"
+    },
+    {
+      "name": "ink_composer_slide_lock",
+      "value": "Slide up to lock"
+    },
+    {
+      "name": "ink_composer_release_cancel",
+      "value": "Release here to cancel"
+    },
+    {
+      "name": "ink_composer_lock",
+      "value": "Lock"
+    },
+    {
+      "name": "ink_composer_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "ink_composer_add",
+      "value": "Add"
+    },
+    {
+      "name": "ink_font_more",
+      "value": "More fonts…"
+    },
+    {
+      "name": "ink_font_get",
+      "value": "Get"
+    },
+    {
+      "name": "ink_font_here",
+      "value": "In this library"
+    },
+    {
+      "name": "ink_font_remove",
+      "value": "Remove"
+    }
+  ]
+}
