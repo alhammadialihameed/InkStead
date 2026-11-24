@@ -2689,7 +2689,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             updateErase(at: startPoint)
         case .lasso:
             let fingerLasso = gestureBehavior == .addToSelection || gestureBehavior == .removeFromSelection
-            if !fingerLasso, let hit = shapeHandleHit(startPoint) {
+            // The nearest handle wins: the shape's own, or the box's corners and rotation (PEN-33 T12).
+            let shapeHit = fingerLasso ? nil : shapeHandleHit(startPoint)
+            let shapeDistance = shapeHit == nil ? nil : shapeHandleFrame?.nearestDistance(to: startPoint, reach: 22 / max(zoom, 0.01))
+            if let hit = shapeHit, ShapeHandleFrame.shapeHandleWins(shape: shapeDistance, box: boxHandleDistance(startPoint)) {
                 // A handle of the selected shape reshapes it (PEN-33).
                 gesture = .shapeHandle
                 handleDrag = (hit.stroke, hit.id, nil)
@@ -3978,6 +3981,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             return corners[(i + 2) % 4]
         }
         return nil
+    }
+
+    /// How far (pt) the nearest corner or rotation handle within reach is from `point`; nil when none is.
+    private func boxHandleDistance(_ point: CGPoint) -> CGFloat? {
+        guard !selection.isEmpty, !selectionIsLocked else { return nil }
+        let reach = max(handleRadius * 3, 22 / max(zoom, 0.01))
+        return (selectionCorners + [rotateHandle])
+            .map { hypot(point.x - $0.x, point.y - $0.y) }
+            .filter { $0 <= reach }
+            .min()
     }
 
     private func rotateHandleHit(_ point: CGPoint) -> Bool {

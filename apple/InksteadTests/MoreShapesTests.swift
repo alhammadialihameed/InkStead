@@ -173,6 +173,20 @@ final class MoreShapesTests: XCTestCase {
         XCTAssertNil(ShapeHandleFrame.offset(strokeBox: CGRect(x: 100, y: 100, width: 202, height: 122), width: 2, centerline: centerline))
     }
 
+    /// T12: a shape's own handle next to the selection box's corner never hides it, nor the other
+    /// way: the nearest wins (Android and HarmonyOS take the same rule).
+    func testTheNearestHandleWinsOverTheBoxCorner() {
+        XCTAssertFalse(ShapeHandleFrame.shapeHandleWins(shape: nil, box: 3))
+        XCTAssertTrue(ShapeHandleFrame.shapeHandleWins(shape: 2, box: nil))
+        XCTAssertTrue(ShapeHandleFrame.shapeHandleWins(shape: 2, box: 3))
+        XCTAssertFalse(ShapeHandleFrame.shapeHandleWins(shape: 4, box: 3))
+        // A rectangle's first corner-radius handle about 15 pt in from the box's corner.
+        let frame = ShapeHandleFrame(handles: [InkShapeHandle(id: "c0", x: 110, y: 111), InkShapeHandle(id: "c1", x: 290, y: 111)], offset: CGVector(dx: 5, dy: 0))
+        XCTAssertEqual(frame.nearestDistance(to: CGPoint(x: 115, y: 111), reach: 22) ?? -1, 0, accuracy: 0.01)
+        XCTAssertEqual(frame.nearestDistance(to: CGPoint(x: 115, y: 121), reach: 22) ?? -1, 10, accuracy: 0.01)
+        XCTAssertNil(frame.nearestDistance(to: CGPoint(x: 200, y: 111), reach: 22))
+    }
+
     func testADraggedHandleReshapesInOneUndoStep() throws {
         model.selectTool(.shape)
         model.shapeKind = .polyline

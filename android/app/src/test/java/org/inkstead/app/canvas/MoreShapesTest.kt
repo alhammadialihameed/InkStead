@@ -203,6 +203,33 @@ class MoreShapesTest {
         assertFalse(gestures.handleDown(0f, 0f))
     }
 
+    /**
+     * T12: a shape's own handle next to the selection box's corner never hides it, nor the other way:
+     * the nearest wins (iOS and HarmonyOS take the same rule).
+     */
+    @Test
+    fun theNearestHandleWinsOverTheBoxCorner() {
+        assertFalse(shapeHandleWins(null, 3f))
+        assertTrue(shapeHandleWins(2f, null))
+        assertTrue(shapeHandleWins(2f, 3f))
+        assertFalse(shapeHandleWins(4f, 3f))
+        editor.selectTool(EditorTool.Shapes)
+        canvas.setShapeKind("pie")
+        gestures.down(EditorTool.Shapes, 100f, 100f, 0)
+        gestures.move(300f, 300f, 40)
+        gestures.up(300f, 300f, 80)
+        val pie = shapes().last()
+        assertTrue(editor.select(org.inkstead.app.ink.CanvasSelection(listOf(pie.id), emptyList())))
+        val target = canvas.shapeTarget()!!
+        val angle = target.handles.single { it.id == "angle" }
+        gestures.density = 1f
+        gestures.scale = 1f
+        // On the handle: 0 pt; 10 pt off: 10 pt; out of the 24 pt reach: none.
+        assertEquals(0f, gestures.handleDistance(angle.x + target.dx, angle.y + target.dy)!!, 0.01f)
+        assertEquals(10f, gestures.handleDistance(angle.x + target.dx + 10f, angle.y + target.dy)!!, 0.01f)
+        assertNull(gestures.handleDistance(angle.x + target.dx + 30f, angle.y + target.dy))
+    }
+
     @Test
     fun handleLabelsAndTheSegmentTick() {
         assertEquals("60 % · 40 %", CanvasGestures.defaultHandleLabel("percent", 60f))

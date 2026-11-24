@@ -1563,9 +1563,12 @@ class InkSurfaceView(
         val sy = e.getY(i)
         val selection = c.state.selection
         val tool = if (isFinger && type == MotionEvent.TOOL_TYPE_FINGER) c.state.tool else effectiveTool(c, e, i)
+        // The nearest handle wins: the selected shape's own, or the box's corners and rotation (PEN-33 T12).
+        val shapeHandle = if (selection != null) gestures?.handleDistance(pageX(sx, sy), pageY(sx, sy)) else null
+        val boxHandle = selection?.let { boxHandleDistancePx(it.bounds, sx, sy) }?.let { it / maxOf(transform.scale, 1e-3f) }
         mode = when {
-            // The selected shape's own handles first; corner handles sit clear of the box's (PEN-33).
-            selection != null && gestures?.handleDown(pageX(sx, sy), pageY(sx, sy)) == true -> Mode.ShapeHandle
+            selection != null && org.inkstead.app.canvas.shapeHandleWins(shapeHandle, boxHandle) &&
+                gestures?.handleDown(pageX(sx, sy), pageY(sx, sy)) == true -> Mode.ShapeHandle
             selection != null && hitsRotateHandle(selection.bounds, sx, sy) -> Mode.RotateSelection
             selection != null && hitsHandle(selection.bounds, sx, sy) != null -> Mode.ScaleSelection
             selection != null && hitsSelection(selection.bounds, sx, sy) -> Mode.MoveSelection
@@ -2055,6 +2058,17 @@ class InkSurfaceView(
         val corners = listOf(r[0] to r[1], r[2] to r[1], r[0] to r[3], r[2] to r[3])
         val reach = HANDLE_TOUCH_DP * density
         return corners.indexOfFirst { (x, y) -> hypot(sx - x, sy - y) <= reach }.takeIf { it >= 0 }
+    }
+
+    /** How far (px) the nearest corner or rotation handle within reach is from the point; null when none is. */
+    private fun boxHandleDistancePx(b: InkRect, sx: Float, sy: Float): Float? {
+        val r = selectionRectPx(b)
+        val handles = listOf(
+            r[0] to r[1], r[2] to r[1], r[0] to r[3], r[2] to r[3],
+            (r[0] + r[2]) / 2 to r[1] - SceneRenderer.ROTATE_HANDLE_OFFSET_DP * density,
+        )
+        val reach = HANDLE_TOUCH_DP * density
+        return handles.map { (x, y) -> hypot(sx - x, sy - y) }.filter { it <= reach }.minOrNull()
     }
 
     /** Whether the point is on the rotation handle above the box. */

@@ -1317,6 +1317,13 @@ data class ShapeTarget(
 )
 
 /**
+ * Whether a pen-down takes the selected shape's own handle ([shape] pt away, null when none is in
+ * reach) rather than the selection box's ([box] pt): the nearest wins, so a corner-radius handle next
+ * to the box's corner never hides it (PEN-33 T12).
+ */
+fun shapeHandleWins(shape: Float?, box: Float?): Boolean = shape != null && (box == null || shape <= box)
+
+/**
  * How far a shape stroke moved since it was drawn: its drawn centre line [outline] against the box
  * of the stroke on the page ([bbox], [width] wide). Null when the stroke was scaled (or turned off
  * its box), where the handles would not sit on the shape.

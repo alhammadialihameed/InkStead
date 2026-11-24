@@ -20,7 +20,7 @@ import {
   shapeNewKinds,
   shapePanelGroups
 } from '../main/ets/canvas/CanvasBridge';
-import { CanvasInput, CanvasToast, InkHost, shapeOffset } from '../main/ets/canvas/CanvasInput';
+import { CanvasInput, CanvasToast, InkHost, shapeHandleWins, shapeOffset } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { isOpenShape, NEW_SHAPE_KINDS, SHAPE_KINDS, shapeIconPath, shapeOutline } from '../main/ets/canvas/ShapeCatalog';
 import { canonicalKindLocal, MAX_SHAPE_POINTS, stubPointShape } from '../main/ets/canvas/StubMoreShapes';
@@ -284,6 +284,36 @@ export default function moreShapesTest() {
       host.strokes = host.page.strokes();
       const back = jArr(parseJson((host.strokes[0] as StrokeViewM4).shape ?? ''), 'points')[1] as number[];
       expect(back[1]).assertClose(110, 0.5);
+    });
+
+    // T12: a shape's handle next to the selection box's corner never hides it, nor the other way: the
+    // nearest wins, on every platform.
+    it('theNearestHandleWinsOverTheBoxCorner', 0, () => {
+      expect(shapeHandleWins(undefined, 3)).assertFalse();
+      expect(shapeHandleWins(2, undefined)).assertTrue();
+      expect(shapeHandleWins(2, 3)).assertTrue();
+      expect(shapeHandleWins(4, 3)).assertFalse();
+      const host = new ShapeHost();
+      const input = shapeInput(host, 'polyline');
+      tap(input, 100, 100, 1000);
+      tap(input, 220, 110, 2000);
+      tap(input, 300, 200, 3000);
+      input.syncPointShape('lasso');
+      input.tool = 'lasso';
+      const sel = emptySelection();
+      sel.strokes = [host.strokes[0].id];
+      input.setSelection(sel);
+      // Zoomed out: the box's reach and the shape's overlap at the first point.
+      input.handleReach = 24;
+      const box = input.box!;
+      expect(Math.hypot(box.x - 100, box.y - 100) > 0.5).assertTrue();
+      input.down(pt(100, 100, 0), 5000);
+      expect(input.mode).assertEqual('shapeHandle');
+      input.up(5040);
+      input.setSelection(sel);
+      input.down(pt(box.x, box.y, 0), 6000);
+      expect(input.mode).assertEqual('drag');
+      input.up(6040);
     });
 
     it('handlesFollowAMovedShapeAndHideOnAScaledOne', 0, () => {

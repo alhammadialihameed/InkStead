@@ -54,6 +54,7 @@ import { PageVideo } from './PageVideo';
 import { pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
+  boxHandleDistance,
   compose,
   crossPageShift,
   flipAbout,
@@ -139,6 +140,26 @@ export class ShapeTarget {
     this.dy = dy;
     this.handles = handles;
   }
+}
+
+/** How far (pt) the shape's nearest own handle within `reach` is from (x, y); undefined when none is. */
+export function shapeHandleDistance(t: ShapeTarget, x: number, y: number, reach: number): number | undefined {
+  let best: number | undefined = undefined;
+  for (const h of t.handles) {
+    const d = Math.hypot(h.x + t.dx - x, h.y + t.dy - y);
+    if (d <= reach && (best === undefined || d < best)) {
+      best = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether a pen-down takes the shape's own handle rather than the selection box's: the nearest wins,
+ * so a corner-radius handle next to the box's corner never hides it (PEN-33 T12).
+ */
+export function shapeHandleWins(shape: number | undefined, box: number | undefined): boolean {
+  return shape !== undefined && (box === undefined || shape <= box);
 }
 
 /**
@@ -1093,7 +1114,11 @@ export class CanvasInput {
     const box = this.box;
     if (box !== undefined && this.hasSelection()) {
       const h = hitHandle(box, this.rotateGap, p.x, p.y, this.handleReach);
-      if ((h === 'none' || h === 'move') && this.startShapeHandle(p.x, p.y)) {
+      // The nearest handle wins: the shape's own, or the box's (PEN-33 T12).
+      const t = this.shapeTarget();
+      const shapeD = t === undefined ? undefined : shapeHandleDistance(t, p.x, p.y, this.shapeHandleReach);
+      const boxD = boxHandleDistance(box, this.rotateGap, p.x, p.y, this.handleReach);
+      if (shapeHandleWins(shapeD, boxD) && this.startShapeHandle(p.x, p.y)) {
         return;
       }
       if (h !== 'none') {
