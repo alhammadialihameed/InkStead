@@ -33,6 +33,8 @@ pub mod epub;
 pub mod error;
 pub mod exchange;
 pub mod fonts;
+#[cfg(test)]
+mod fuzz;
 pub mod graph;
 pub mod history;
 pub mod hlc;

@@ -248,7 +248,11 @@ fn parse_tag(s: &str) -> (Tag, bool, usize) {
         if !name.is_empty() {
             tag.attrs.entry(name).or_insert(value);
         } else {
+            // Past one whole character, never into the middle of one.
             i += 1;
+            while i < bytes.len() && !s.is_char_boundary(i) {
+                i += 1;
+            }
         }
     }
     (tag, closed, i.min(s.len()))
@@ -1162,6 +1166,22 @@ mod tests {
 
     fn md(html: &str) -> String {
         to_markdown(html, &mut Plain).markdown
+    }
+
+    #[test]
+    fn damaged_html_never_panics() {
+        let valid = "<div class=\"x\" id='y'>Café <b>bold</b> &amp; <a href=\"u\">l</a>\
+            <img src=\"a.png\" width=3><table><tr><td>1</td></tr></table></div>";
+        for input in crate::fuzz::inputs(valid.as_bytes(), 3000) {
+            let _ = md(&String::from_utf8_lossy(&input));
+        }
+    }
+
+    #[test]
+    fn odd_attributes_never_split_a_character() {
+        // An attribute without a name, then a character of two bytes.
+        assert!(md("<a =\"x\"é>link</a>").contains("link"));
+        assert!(md("<p =é ü>Café</p>").contains("Café"));
     }
 
     #[test]

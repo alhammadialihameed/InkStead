@@ -783,6 +783,9 @@ fn decode_png(b: &[u8]) -> Option<Image> {
         let data = b.get(i + 8..i + 8 + len)?;
         match kind {
             b"IHDR" => {
+                if data.len() < 13 {
+                    return None;
+                }
                 w = u32::from_be_bytes(data[0..4].try_into().ok()?);
                 h = u32::from_be_bytes(data[4..8].try_into().ok()?);
                 depth = data[8];
@@ -808,11 +811,15 @@ fn decode_png(b: &[u8]) -> Option<Image> {
         6 => 4,
         _ => return None,
     };
+    let stride = w as usize * channels;
+    // Inflated only as far as the picture needs: a small IDAT can inflate
+    // to gigabytes.
+    let need = (stride + 1) * h as usize;
     let mut raw = Vec::new();
     flate2::read::ZlibDecoder::new(&idat[..])
+        .take(need as u64)
         .read_to_end(&mut raw)
         .ok()?;
-    let stride = w as usize * channels;
     if raw.len() < (stride + 1) * h as usize {
         return None;
     }
@@ -2244,5 +2251,37 @@ pub(crate) mod tests {
         assert_eq!((img.width, img.height), (2, 1));
         assert_eq!(img.pixels, vec![255, 0, 0, 0, 0, 255]);
         assert_eq!(img.alpha, Some(vec![255, 128]));
+    }
+
+    #[test]
+    fn damaged_pngs_never_panic() {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut chunk = |kind: &[u8], data: &[u8]| {
+            png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            png.extend_from_slice(kind);
+            png.extend_from_slice(data);
+            png.extend_from_slice(&[0, 0, 0, 0]);
+        };
+        chunk(b"IHDR", &[0, 0, 0, 2, 0, 0, 0, 2, 8, 3, 0, 0, 0]);
+        chunk(b"PLTE", &[255, 0, 0, 0, 0, 255]);
+        chunk(b"tRNS", &[255, 128]);
+        chunk(
+            b"IDAT",
+            &crate::import::pdflite::deflate(&[0, 0, 1, 1, 1, 0]),
+        );
+        chunk(b"IEND", &[]);
+        assert!(decode_png(&png).is_some());
+        for input in crate::fuzz::inputs(&png, 3000) {
+            let _ = decode_png(&input);
+        }
+    }
+
+    #[test]
+    fn a_png_with_a_short_header_is_refused() {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&[0, 0, 0, 0]);
+        assert!(decode_png(&png).is_none());
     }
 }

@@ -15,6 +15,9 @@ use crate::ink::Tool;
 
 const MAX_MEMBER: u64 = 512 << 20;
 
+/// The most pages a note becomes.
+const MAX_PAGES: usize = 5000;
+
 /// Page width of an export, in pt: Notability lays pages out as US Letter.
 const EXPORT_WIDTH: f64 = 612.0;
 
@@ -139,6 +142,7 @@ pub(super) fn read<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Book,
         .iter()
         .flat_map(|l| l.points.iter().map(|d| d.y))
         .chain(images.iter().map(|(_, p)| p.y + p.h))
+        .filter(|y| y.is_finite())
         .fold(0.0f64, f64::max);
     let mut tops = Vec::with_capacity(slots.len());
     let mut y = 0.0;
@@ -146,7 +150,9 @@ pub(super) fn read<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<Book,
         tops.push(y);
         y += h;
     }
-    while y < bottom || slots.is_empty() {
+    // Pages are added down to the lowest content, up to `MAX_PAGES`: a
+    // point far below (from the file) doesn't add pages without end.
+    while (y < bottom && slots.len() < MAX_PAGES) || slots.is_empty() {
         tops.push(y);
         slots.push((plain_height, Background::default(), scale));
         y += plain_height;
