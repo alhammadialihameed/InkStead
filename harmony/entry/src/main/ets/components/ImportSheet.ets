@@ -34,7 +34,7 @@ import { BrandMark } from './FirstRunView';
 import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkCheckbox, InkSwitch } from 'inkdesign';
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -825,10 +825,11 @@ export struct ImportSheet {
           }
           ForEach(this.oneNoteBooks, (b: OneNoteNotebook) => {
             Row({ space: Spacing.s3 }) {
-              Checkbox({ name: b.id })
-                .select(this.chosenBooks.indexOf(b.id) >= 0)
-                .selectedColor(this.c().accent)
-                .onChange((on: boolean) => this.setBook(b.id, on))
+              InkCheckbox({
+                isOn: this.chosenBooks.indexOf(b.id) >= 0,
+                label: b.name,
+                onToggle: (on: boolean) => this.setBook(b.id, on)
+              })
               Column() {
                 Text(b.name)
                   .fontSize(TypeSize.callout)

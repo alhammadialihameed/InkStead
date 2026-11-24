@@ -20,6 +20,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
+import { InkCheckbox } from 'inkdesign';
 
 /** One choice of a segmented row. */
 class AiChoice {
@@ -546,10 +547,11 @@ export struct AiPanel {
             Divider().color(this.c().outline)
           }
           Row({ space: Spacing.s3 }) {
-            Checkbox({ name: p.id })
-              .select(this.left.indexOf(p.id) < 0)
-              .selectedColor(this.c().accent)
-              .onChange((on: boolean) => this.include(p.id, on))
+            InkCheckbox({
+              isOn: this.left.indexOf(p.id) < 0,
+              label: this.passageLabel(p),
+              onToggle: (on: boolean) => this.include(p.id, on)
+            })
             Column({ space: 2 }) {
               Text(this.passageLabel(p))
                 .fontSize(TypeSize.subhead)
