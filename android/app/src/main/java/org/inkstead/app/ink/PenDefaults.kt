@@ -44,20 +44,21 @@ object PenDefaults {
     val tapeWidths: List<Float> = listOf(3f, 4f, 5f, 6f, 8f, 10f, 12f, 15f, 18f, 22f, 26f, 30f).map { mm(it) }
 
     /**
-     * The pen's three widths, thin to thick, with its default in the middle (width-picker.json: three quick widths;
-     * the owner chose three steps on 2026-11-24). Any other width comes from the Width slider.
+     * The three width steps of every platform, in mm (the owner chose three steps on 2026-11-24): 0.3, 0.5 and 1.0, as
+     * on the width-picker page. Other widths come from the Width slider (long press, 0.1 to 20 mm).
+     */
+    private val widthStepsMm = listOf(0.3f, 0.5f, 1.0f)
+
+    /**
+     * The pen's three widths, thin to thick: the steps, times 4 for the highlighter and 8 for watercolor (its default
+     * stays 14 mm), times 3 for the broad pens; tape keeps its own three.
      */
     fun widthOptions(tool: PenTool): List<Float> = when (tool) {
-        PenTool.Ballpoint -> listOf(0.3f, 0.5f, 1.0f)
-        PenTool.Fountain -> listOf(0.5f, 0.7f, 1.4f)
-        PenTool.Pencil -> listOf(0.3f, 0.6f, 1.2f)
-        PenTool.Highlighter -> listOf(3f, 5f, 8f)
-        PenTool.Calligraphy -> listOf(1f, 2f, 4f)
-        PenTool.SoftPaint -> listOf(2f, 4f, 8f)
-        PenTool.Brush -> listOf(0.8f, 1.5f, 3f)
-        PenTool.Tape -> listOf(5f, 8f, 15f)
-        // A broad brush (PEN-34): 14 mm on the design.
-        PenTool.Watercolor -> listOf(8f, 14f, 20f)
+        PenTool.Tape -> listOf(5f, 8f, 12f)
+        PenTool.Highlighter -> widthStepsMm.map { it * 4f }
+        PenTool.Watercolor -> widthStepsMm.map { it * 8f }
+        PenTool.Calligraphy, PenTool.Brush, PenTool.SoftPaint -> widthStepsMm.map { it * 3f }
+        else -> widthStepsMm
     }.map { mm(it) }
 
     /** Slider range in pt: pens 0.1 to 20 mm, highlighter 1 to 30 mm, tape 3 to 30 mm. */
