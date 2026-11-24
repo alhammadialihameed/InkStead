@@ -161,6 +161,9 @@ final class VisionTextReader: TextRecognizerAdapter, @unchecked Sendable {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
+        // The search queue reads at utility priority: Vision may then take longer and use less.
+        let qos = Thread.current.qualityOfService
+        request.preferBackgroundProcessing = qos == .utility || qos == .background
         let supported = Set(languages())
         let wanted = langs.filter { supported.contains($0) }
         if !wanted.isEmpty { request.recognitionLanguages = wanted }

@@ -46,7 +46,7 @@ class TouchRulesTest {
     fun setUp() {
         // As on a device where a pen was already used: one finger scrolls, the pen writes.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
         val core = StubCore()
         val lib = core.openLibrary("test", null)
@@ -134,6 +134,34 @@ class TouchRulesTest {
         // The page went on past where the finger lifted.
         val finger = kotlin.math.abs(from.second - to.second)
         assertTrue("the page did not glide on: $before → $after, finger $finger px", kotlin.math.abs(before.offsetY - after.offsetY) > finger * 1.5f)
+    }
+
+    /** Two fingers that move together scroll the page and keep its zoom (#192); see the pinch test below. */
+    @Test
+    fun twoFingersTogetherScrollThePage() {
+        zoomIn()
+        val before = touches.transform()
+        // Toward the top of the zoomed page: the zoom may have left the view at its bottom edge.
+        touches.drag(touches.at(0.4f, 0.4f), touches.at(0.4f, 0.7f), points = 2, spread = 160f)
+        val after = touches.transform()
+        assertTrue("two fingers did not scroll: ${before.offsetY} → ${after.offsetY}", after.offsetY > before.offsetY + 50f)
+        assertTrue("two fingers that kept their distance zoomed: ${before.scale} → ${after.scale}", kotlin.math.abs(after.scale / before.scale - 1f) < 0.05f)
+    }
+
+    /**
+     * Two fingers moving apart zoom in, and together zoom back out (#181), on a phone as on a tablet. On the phone
+     * emulator argent's two-finger input gave no page frame (24 November 2026): this is the system's own input.
+     */
+    @Test
+    fun twoFingersApartZoomInAndTogetherZoomOut() {
+        val width = touches.transform().scale
+        val middle = touches.at(0.5f, 0.45f)
+        touches.pinch(middle, from = 200f, to = 640f)
+        val zoomed = touches.transform().scale
+        assertTrue("two fingers apart did not zoom in: $width → $zoomed", zoomed > width * 1.5f)
+        touches.pinch(middle, from = 640f, to = 220f)
+        val back = touches.transform().scale
+        assertTrue("two fingers together did not zoom out: $zoomed → $back", back < zoomed / 1.5f)
     }
 
     @Test

@@ -40,7 +40,7 @@ class PageOverviewTest {
 
     private fun open() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         val core = StubCore()
         lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Overview").id)

@@ -199,6 +199,38 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
         compose.waitForIdle()
     }
 
+    /**
+     * Two fingers around [center], [from] px apart, moving to [to] px apart along a horizontal line (apart: zoom in),
+     * then resting before they lift so nothing glides.
+     */
+    fun pinch(center: Pair<Float, Float>, from: Float, to: Float, steps: Int = 24, stepMs: Long = 12) {
+        val props = Array(2) { k -> MotionEvent.PointerProperties().apply { id = k; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, t: Long, gap: Float, count: Int) {
+            val coords = Array(count) { k ->
+                MotionEvent.PointerCoords().apply {
+                    x = center.first + (if (k == 0) -gap / 2 else gap / 2); y = center.second
+                    pressure = 0.6f; touchMajor = 12f; touchMinor = 12f
+                }
+            }
+            val e = MotionEvent.obtain(down, t, action, count, props.copyOf(count).requireNoNulls(), coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
+            e.recycle()
+        }
+        var t = down
+        send(MotionEvent.ACTION_DOWN, t, from, 1)
+        send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, from, 2)
+        for (i in 1..steps) {
+            t += stepMs
+            send(MotionEvent.ACTION_MOVE, t, from + (to - from) * i / steps, 2)
+        }
+        t += 120
+        send(MotionEvent.ACTION_MOVE, t, to, 2)
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, to, 2)
+        send(MotionEvent.ACTION_UP, t, to, 1)
+        compose.waitForIdle()
+    }
+
     /** A straight path from [from] to [to] in [steps] steps. */
     fun line(from: Pair<Float, Float>, to: Pair<Float, Float>, steps: Int = 24): List<Pair<Float, Float>> =
         (0..steps).map { k -> (from.first + (to.first - from.first) * k / steps) to (from.second + (to.second - from.second) * k / steps) }

@@ -15,6 +15,10 @@
     {
       "name": "search_queue_locked_note",
       "value": "لا يمكن العثور على خط اليد في الدفاتر المقفلة ما دامت مقفلة."
+    },
+    {
+      "name": "search_queue_paused_waits_for_charger",
+      "value": "ينتظر الشاحن، أو حتى يُترك الجهاز اللوحي دون استخدام لبعض الوقت."
     }
   ]
 }

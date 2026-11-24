@@ -138,6 +138,24 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(m.page(of: m.tabs[0]), "p-9")
     }
 
+    /// A page turn saves the tabs but changes nothing the panes read: setting the split's ratio
+    /// again, even to the same value, rebuilt both editors of a split on every page turn.
+    func testAPageTurnChangesNothingThePanesRead() {
+        let m = model(["a.md", "b.md"], backend: StubLibraryBackend())
+        m.openBeside(m.tabs[0].id)
+        var changed = false
+        withObservationTracking {
+            _ = m.splitRatio
+            _ = m.tabs
+            _ = m.split
+            _ = m.active
+        } onChange: { changed = true }
+        m.notePage(m.tabs[1].id, page: "p-2")
+        m.notePage(m.tabs[1].id, page: "p-3")
+        XCTAssertFalse(changed)
+        XCTAssertEqual(m.page(of: m.tabs[1]), "p-3")
+    }
+
     func testFloatingFrameStaysOnScreen() {
         let container = CGSize(width: 1000, height: 700)
         let frame = WorkspaceScreen.clamped(CGRect(x: 900, y: -50, width: 100, height: 2000), in: container)

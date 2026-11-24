@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { EditorBuilds } from './EditorBuilds';
 import { LengthMetrics } from '@kit.ArkUI';
 import { DeletedPage, PageSummary } from 'libinkstead_ohos.so';
 import { OutlineItem } from '../canvas/CanvasApi';
@@ -17,6 +18,7 @@ import { arkColor, DARK_LINE, ENDLESS, isDarkPaper, normalizedPaperColor, PAPER_
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 import { PageMenuSheet, PageMenuPopup } from './PageMenu';
 import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
+import { pageItemKey } from './PageItemKey';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -34,7 +36,10 @@ interface OverviewCell {
 export struct PageOverview {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   controller: EditorController | undefined = undefined;
-  @Prop pages: PageSummary[] = [];
+  @Prop @Watch('countPages') pages: PageSummary[] = [];
+  private countPages(): void {
+    EditorBuilds.count('pageOverviewPages');
+  }
   @Prop currentIndex: number = 0;
   @Prop columns: number = 1;
   /** The notebook's outline: its top-level headings group the pages (flow 2, Pages A1). */
@@ -392,7 +397,10 @@ export struct PageOverview {
 export struct PageStrip {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   controller: EditorController | undefined = undefined;
-  @Prop pages: PageSummary[] = [];
+  @Prop @Watch('countPages') pages: PageSummary[] = [];
+  private countPages(): void {
+    EditorBuilds.count('pageStripPages');
+  }
   @Prop @Watch('scrollToCurrent') currentIndex: number = 0;
   /** Flow 5: how many find matches each page has, in page order; empty when find is closed. */
   @Prop hitCounts: number[] = [];
@@ -449,7 +457,7 @@ export struct PageStrip {
             `${i + 1}`)
           .id(`stripPage-${i}`)
         }
-      }, (p: PageSummary) => `${p.id}-${p.index}-${p.modifiedMs}`)
+      }, (p: PageSummary) => pageItemKey(p))
       ListItem() {
         Column() {
           InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })

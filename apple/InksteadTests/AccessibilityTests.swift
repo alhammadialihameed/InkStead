@@ -215,6 +215,24 @@ final class PageAnnouncementTests: XCTestCase {
         XCTAssertEqual(posts, 1, "moved")
     }
 
+    /// The text boxes' elements are made once and again only when the page's objects change: each read
+    /// laid every text box out with Core Text, and VoiceOver and the UI tests read them often.
+    func testObjectElementsAreMadeAgainOnlyWhenThePageChanges() {
+        model.addTextBox(at: CGPoint(x: 100, y: 300), text: "milk", edit: false)
+        func milk() -> UIAccessibilityElement? {
+            (canvas.pageView.accessibilityElements ?? []).compactMap { $0 as? UIAccessibilityElement }
+                .first { $0.accessibilityLabel?.contains("milk") == true }
+        }
+        let first = try? XCTUnwrap(milk(), "the text box is not an element")
+        XCTAssertTrue(first === milk(), "read again, the same element")
+        guard var box = model.canvasContent(for: model.currentPage!).objects.first else { return XCTFail("no text box") }
+        box.x += 40
+        canvas.pageView.apply(InkPageChange(addedObjects: [box]))
+        let moved = milk()
+        XCTAssertFalse(first === moved, "the box moved: a new element")
+        XCTAssertNotEqual(first?.accessibilityFrameInContainerSpace, moved?.accessibilityFrameInContainerSpace)
+    }
+
     func testRecognizedHandwritingOnTheSamePageIsNoLayoutChange() {
         stroke(at: 100)
         posts = 0

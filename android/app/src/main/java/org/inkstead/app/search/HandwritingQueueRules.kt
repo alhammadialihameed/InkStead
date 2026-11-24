@@ -12,7 +12,10 @@ import org.inkstead.app.library.SortOrder
 // recognize each page whose text is missing or out of date, one page at a time.
 //
 // It yields to the person: it waits while they write (5 seconds after the last edit, as the core
-// asks) or record, in battery saver, while the device is hot, and while the app is not on screen.
+// asks), touch the screen (scrolling, zooming) or record, in battery saver, while the device is hot,
+// and while the app is not on screen. After each page it rests, longer on battery, so it never
+// takes more than half of one core; a big backlog on battery waits for the charger or a quiet
+// moment, since reading fifty pages costs real battery and warmth.
 // Locked and encrypted notebooks are left alone: reading them would write their words next to
 // them unencrypted, so their handwriting stays out of search while they are locked.
 
@@ -33,6 +36,12 @@ enum class QueuePause {
 
     /** Less than 5 seconds since the last edit. */
     Writing,
+
+    /** The screen was touched just now: a scroll, a zoom, a tap. */
+    Touching,
+
+    /** Many pages wait, the device is on battery and someone is using it. */
+    WaitsForCharger,
     BatterySaver,
 
     /** Thermal status severe or worse. */
@@ -48,6 +57,12 @@ data class QueueConditions(
     val recording: Boolean = false,
     /** When the person last changed a page, in ms; null for never. */
     val lastEditMs: Long? = null,
+    /** When the screen was last touched (any screen of the app), in ms; null for never. */
+    val lastTouchMs: Long? = null,
+    /** On the charger (or full on it). */
+    val charging: Boolean = true,
+    /** Pages waiting to be read. */
+    val backlog: Int = 0,
     val batterySaver: Boolean = false,
     /** PowerManager.THERMAL_STATUS_*: 0 none … 6 shutdown. */
     val thermalStatus: Int = 0,
@@ -64,21 +79,47 @@ object HandwritingQueueRules {
     /** PowerManager.THERMAL_STATUS_SEVERE. */
     const val THERMAL_SEVERE = 3
 
+    /** After a touch the queue waits this long: a scroll comes in many touches. */
+    const val TOUCH_PAUSE_MS = 1_500L
+
+    /** More pages than this is a big backlog: on battery it waits for the charger or a quiet while. */
+    const val BIG_BACKLOG = 20
+
+    /** No edit or touch for this long is a quiet while. */
+    const val IDLE_MS = 30_000L
+
+    /** The shortest and longest rest after a page. */
+    const val MIN_REST_MS = 200L
+    const val MAX_REST_MS = 10_000L
+
+    /**
+     * How long to rest after a page that took [workMs]: as long again on the charger (half of one
+     * core at most), three times as long on battery (a quarter).
+     */
+    fun rest(workMs: Long, charging: Boolean): Long =
+        (workMs * if (charging) 1 else 3).coerceIn(MIN_REST_MS, MAX_REST_MS)
+
     /** Why the queue should wait now, or null to go on. */
     fun pause(c: QueueConditions): QueuePause? = when {
         c.inBackground -> QueuePause.Background
         c.recording -> QueuePause.Recording
         c.lastEditMs != null && c.nowMs - c.lastEditMs < WRITING_PAUSE_MS -> QueuePause.Writing
+        c.lastTouchMs != null && c.nowMs - c.lastTouchMs < TOUCH_PAUSE_MS -> QueuePause.Touching
         c.batterySaver -> QueuePause.BatterySaver
         c.thermalStatus >= THERMAL_SEVERE -> QueuePause.Hot
         c.needsModel && c.metered -> QueuePause.Metered
+        c.backlog > BIG_BACKLOG && !c.charging && active(c) -> QueuePause.WaitsForCharger
         else -> null
     }
 
+    /** Someone edited or touched the screen within [IDLE_MS]. */
+    private fun active(c: QueueConditions): Boolean =
+        listOfNotNull(c.lastEditMs, c.lastTouchMs).any { c.nowMs - it < IDLE_MS }
+
     /** True for the pauses search mentions: they last, so the count stands still for a while. */
     fun lasts(pause: QueuePause?): Boolean = when (pause) {
-        QueuePause.Recording, QueuePause.BatterySaver, QueuePause.Hot, QueuePause.Metered -> true
-        QueuePause.Background, QueuePause.Writing, null -> false
+        QueuePause.Recording, QueuePause.BatterySaver, QueuePause.Hot, QueuePause.Metered, QueuePause.WaitsForCharger -> true
+        QueuePause.Background, QueuePause.Writing, QueuePause.Touching, null -> false
     }
 
     /**
@@ -163,5 +204,15 @@ object HandwritingQueueEdits {
     fun edited(notebookId: String, path: String, nowMs: Long = System.currentTimeMillis()) {
         lastEditMs = nowMs
         listener?.invoke(notebookId, path)
+    }
+
+    /** When the screen was last touched; see [touched]. */
+    @Volatile
+    var lastTouchMs: Long? = null
+        private set
+
+    /** The app's window saw a touch (MainActivity): the queue waits a moment. */
+    fun touched(nowMs: Long = System.currentTimeMillis()) {
+        lastTouchMs = nowMs
     }
 }

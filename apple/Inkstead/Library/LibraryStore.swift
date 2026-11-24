@@ -324,7 +324,8 @@ final class LibraryStore {
             // #183: the editor built once out of sight, so the first notebook opened opens as fast as
             // the next ones; not when the launch already brought a notebook back.
             StartupGate.shared.later("launch: warm editor") { [weak self] in
-                if self?.presented == nil, !ProcessInfo.processInfo.arguments.contains("-perf.noWarmEditor") { EditorWarmUp.run() }
+                guard !ProcessInfo.processInfo.arguments.contains("-perf.noWarmEditor") else { return }
+                EditorWarmUp.runWhenIdle { [weak self] in self?.presented != nil }
             }
             isLoaded = true
             refreshEncryption()

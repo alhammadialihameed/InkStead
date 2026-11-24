@@ -6,4 +6,5 @@
     <string name="search_queue_paused_hot">متوقف مؤقتًا حتى يبرد الجهاز.</string>
     <string name="search_queue_paused_metered">متوقف مؤقتًا حتى الاتصال بشبكة Wi-Fi: لا يزال نموذج خط اليد بحاجة إلى التنزيل.</string>
     <string name="search_queue_locked_note">لا يمكن العثور على خط اليد في الدفاتر المقفلة ما دامت مقفلة.</string>
+    <string name="search_queue_paused_waits_for_charger">ينتظر الشاحن، أو حتى يُترك الجهاز دون استخدام لبعض الوقت.</string>
 </resources>

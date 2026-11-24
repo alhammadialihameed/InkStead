@@ -49,6 +49,8 @@ struct RootView: View {
         }
         // M9: the app lock's window over the whole scene (UI-26).
         .background(AppLockHost().allowsHitTesting(false))
+        // The handwriting queue waits while the screen is touched.
+        .background(TouchWatcherHost().allowsHitTesting(false))
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:

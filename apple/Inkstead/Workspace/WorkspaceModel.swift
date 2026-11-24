@@ -321,7 +321,9 @@ final class WorkspaceModel {
 
     private func save() {
         guard let backend else { return }
-        let saved = backend.setWorkspace(state, window: window)
-        splitRatio = saved.splitRatio
+        let saved = Perf.measure("workspace: save") { backend.setWorkspace(state, window: window) }
+        // Runs on every page change: setting an observed value, even to what it was, rebuilds every view
+        // that reads it (the split's panes and both editors).
+        if saved.splitRatio != splitRatio { splitRatio = saved.splitRatio }
     }
 }

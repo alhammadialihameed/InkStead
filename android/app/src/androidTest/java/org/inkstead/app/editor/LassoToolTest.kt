@@ -43,7 +43,7 @@ class LassoToolTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
     }
 
     @After

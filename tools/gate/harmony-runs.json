@@ -1,0 +1,4 @@
+{
+  "Tablet": ["PenWriting", "ScrollGlide", "Pinch", "PageMenu", "Tape", "LiveMath", "ScreenReaderLabels", "AppLock", "PageChangeBuilds"],
+  "Phone": ["PenWriting", "ScrollGlide", "Pinch", "PageMenu", "LiveMath", "ScreenReaderLabels", "AppLock", "PageChangeBuilds"]
+}

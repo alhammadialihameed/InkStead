@@ -2398,6 +2398,7 @@ class InkSurfaceView(
         lastCx = pts.map { it[0] }.average().toFloat()
         lastCy = pts.map { it[1] }.average().toFloat()
         lastSpan = if (pts.size >= 2) pts.map { hypot(it[0] - lastCx, it[1] - lastCy) }.average().toFloat() else 0f
+        startSpan = lastSpan
     }
 
     private fun fingerMove(e: MotionEvent) {
@@ -2409,7 +2410,9 @@ class InkSurfaceView(
         val cy = pts.map { it[1] }.average().toFloat()
         val span = if (pts.size >= 2) pts.map { hypot(it[0] - cx, it[1] - cy) }.average().toFloat() else 0f
         if (!gestureMoved && hypot(cx - startCx, cy - startCy) > TAP_SLOP_DP * density) gestureMoved = true
-        if (!gestureMoved && pts.size >= 2 && abs(span - lastSpan) > TAP_SLOP_DP * density) gestureMoved = true
+        // A pinch starts once the fingers' spread changed by the slop since they landed: against the last event, a
+        // steady pinch never got there on a phone, whose screen reports small steps (#181).
+        if (!gestureMoved && pts.size >= 2 && abs(span - startSpan) > TAP_SLOP_DP * density) gestureMoved = true
         // While the pen writes, a palm rests or a finger is held, fingers don't move the page
         // (the core's rule); the page doesn't jump when they may again.
         if (!gestureMoved || fixedTransform != null || touchModel.scrollBlocked(e.eventTime.toDouble())) {
@@ -2540,6 +2543,9 @@ class InkSurfaceView(
 
     /** The zoom when the fingers landed: a gesture that changed it was a pinch (#181). */
     private var gestureStartScale = 1f
+
+    /** The fingers' spread when the last of them landed, for when a pinch starts. */
+    private var startSpan = 0f
 
     /** The gesture began with a finger (not the pen or the mouse scrolling in read mode). */
     private var gestureByFinger = true
