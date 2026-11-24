@@ -445,24 +445,44 @@ impl Library {
             format!("{rec}.{}", crate::speech::sidecar::VTT_EXT),
             format!("{rec}{}", crate::speech::sidecar::JSON_SUFFIX),
         ];
+        // In an encrypted notebook the files are `<name>.age`; they go to
+        // the trash as they are, still encrypted.
+        let sealed = crate::vault::files::sealed_for(&dir);
         for name in names.iter().filter(|n| !n.is_empty()) {
-            let from = dir.join(name);
-            if from.is_file() {
-                let to = into.join(name);
-                fs::rename(&from, &to).at(&to)?;
-                kept.push(name.clone());
+            for name in [
+                name.clone(),
+                format!("{name}{}", crate::vault::ENCRYPTED_EXT),
+            ] {
+                let from = dir.join(&name);
+                if from.is_file() {
+                    let to = into.join(&name);
+                    fs::rename(&from, &to).at(&to)?;
+                    kept.push(name);
+                }
             }
         }
         if kept.is_empty() {
-            // The audio never reached this device: keep the metadata.
+            // The audio never reached this device: keep the metadata,
+            // encrypted when the notebook is.
             let to = into.join(format!("{rec}.json"));
-            write_atomic(&to, r.to_json().as_bytes())?;
-            kept.push(format!("{rec}.json"));
+            match &sealed {
+                Some(vault) => {
+                    crate::vault::files::write_sealed(vault, &to, r.to_json().as_bytes())?;
+                    kept.push(format!("{rec}.json{}", crate::vault::ENCRYPTED_EXT));
+                }
+                None => {
+                    write_atomic(&to, r.to_json().as_bytes())?;
+                    kept.push(format!("{rec}.json"));
+                }
+            }
         }
         let mut extra = Map::new();
         extra.insert("notebook".into(), Value::String(notebook.to_string()));
         extra.insert("recording".into(), Value::String(rec.to_owned()));
-        extra.insert("title".into(), Value::String(r.title.clone()));
+        // The trash lists it by title, which stays inside the encryption.
+        if sealed.is_none() {
+            extra.insert("title".into(), Value::String(r.title.clone()));
+        }
         let path = self.notebook_path(notebook).unwrap_or_default();
         let now = now_ms();
         self.write_trash_meta(&trash_id, &kept[0], ItemKind::File, &path, now, extra)?;
@@ -509,8 +529,11 @@ impl Library {
             if !name.starts_with(&rec) {
                 continue;
             }
-            if super::id_of_file(&name).is_some() {
-                file = Some(name.clone());
+            let plain = name
+                .strip_suffix(crate::vault::ENCRYPTED_EXT)
+                .unwrap_or(&name);
+            if super::id_of_file(plain).is_some() {
+                file = Some(plain.to_owned());
             }
             let to = dir.join(&name);
             fs::rename(entry.path(), &to).at(&to)?;

@@ -303,6 +303,67 @@ fn deleted_recordings_go_to_the_trash_and_come_back() {
 }
 
 #[test]
+fn a_recording_deleted_from_an_encrypted_notebook_stays_encrypted() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        inkstead_core::OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let summary = lib.create_notebook("Biology").unwrap();
+    let id = NotebookId::parse(&summary.id).unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.encrypt_item("Biology.ink").unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let aac = src.path().join("talk.aac");
+    fs::write(&aac, TONE).unwrap();
+    let title = "Session with Dr Okafor";
+    let r = lib.import_recording(&id, &aac, title).unwrap();
+    let audio = dir.path().join("Biology.ink/audio");
+    assert!(audio.join(format!("{}.age", r.file)).is_file());
+
+    let entry = lib.delete_recording(&id, &r.id, false).unwrap();
+    // The audio left the notebook, and nothing in the library reads the title.
+    assert!(!audio.join(format!("{}.age", r.file)).exists());
+    let readable = |root: &Path| {
+        fn walk(p: &Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in fs::read_dir(p).into_iter().flatten().flatten() {
+                if e.path().is_dir() {
+                    walk(&e.path(), out);
+                } else {
+                    out.push(e.path());
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(root, &mut files);
+        files
+            .into_iter()
+            .filter(|f| {
+                fs::read(f).is_ok_and(|b| b.windows(title.len()).any(|w| w == title.as_bytes()))
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        readable(dir.path()).is_empty(),
+        "{:?}",
+        readable(dir.path())
+    );
+
+    // It comes back whole.
+    lib.restore_trash(&entry.id).unwrap();
+    assert!(audio.join(format!("{}.age", r.file)).is_file());
+    let book = lib.open_notebook_shared(&id).unwrap();
+    assert_eq!(book.lock().unwrap().recordings().len(), 1);
+}
+
+#[test]
 fn imports_keep_m4a_and_aac_as_they_are() {
     let s = setup();
     let src = tempfile::tempdir().unwrap();
