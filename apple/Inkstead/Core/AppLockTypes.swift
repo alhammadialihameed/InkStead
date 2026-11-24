@@ -107,6 +107,15 @@ enum AppLockRules {
         #endif
     }
 
+    /// Whether Inkstead counts as locked now, for actions from outside the app such as Siri's
+    /// "Add to a note" (ORG-20). In the background the lock screen only comes up on return, so
+    /// the lock that will show then counts already: away longer than "Lock after" is locked.
+    static func lockedNow(_ value: AppLockValue, isLocked: Bool, leftAt: Date?, now: Date = Date()) -> Bool {
+        if isLocked { return true }
+        guard let leftAt else { return false }
+        return locksOnReturn(value, leftAt: leftAt, now: now)
+    }
+
     static func capturesWhileLocked(_ value: AppLockValue) -> Bool {
         #if canImport(InksteadCore)
         return appLockCapturesWhileLocked(lock: value.core)

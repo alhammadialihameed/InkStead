@@ -139,3 +139,12 @@ export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, k
   }
   return 'wait';
 }
+
+/**
+ * Whether Inkstead counts as locked now, for actions from outside the app such as Celia's "Add to
+ * a note" (ORG-20). Today's rule: the lock screen's own flag.
+ */
+export function lockedNow(rules: AppLockRules, lock: AppLock, started: boolean, locked: boolean,
+  leftAtMs: number | null, nowMs: number): boolean {
+  return locked;
+}
