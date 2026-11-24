@@ -155,7 +155,7 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(field.label, "Server address", "the field reads its label")
         scrollTo(field)
         focus(field)
-        field.typeText("x")
+        app.typeText("x")
         XCTAssertEqual(field.value as? String, "sync.inkstead.orgx")
         let clear = app.buttons["Clear text"]
         XCTAssertTrue(clear.waitForExistence(timeout: 2))
@@ -280,23 +280,19 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Dictate"].exists)
         XCTAssertFalse(app.buttons["Send"].exists)
         focus(field)
-        field.typeText("What is a pendulum?")
+        app.typeText("What is a pendulum?")
         let send = app.buttons["Send"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 2))
         send.tap()
         XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
     }
 
-    /// Taps a field in its middle and waits for the keyboard focus, so a missing focus fails here with a plain
-    /// message. The field's frame for XCUITest spans its label and hint too; its middle is the box.
+    /// Taps a field in its middle (its XCUITest frame spans the label and hint too; the middle is the box) and gives
+    /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
+    /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.
     private func focus(_ field: XCUIElement) {
-        let hasFocus = NSPredicate(format: "hasKeyboardFocus == true")
-        for _ in 0..<3 {
-            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let expectation = XCTNSPredicateExpectation(predicate: hasFocus, object: field)
-            if XCTWaiter.wait(for: [expectation], timeout: 2) == .completed { return }
-        }
-        XCTFail("\(field.label): the field did not take the keyboard focus")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 1)
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
