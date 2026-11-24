@@ -7,6 +7,15 @@ import XCTest
 /// the next ones.
 @MainActor
 final class EditorWarmUpTests: XCTestCase {
+    /// The test host is the app: its own warm-up after launch waits for a quiet moment and may still
+    /// come; these tests start once it is done.
+    override func setUp() async throws {
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { !EditorWarmUp.isBusy }
+        }, object: nil)
+        await fulfillment(of: [done], timeout: 60)
+    }
+
     func testTheEditorIsBuiltOutOfSightAndTakenDownAgain() throws {
         let window = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -28,5 +37,25 @@ final class EditorWarmUpTests: XCTestCase {
         // Past the editor's 600 ms before it shows the pen settings tip: the warm-up shows none.
         RunLoop.main.run(until: Date().addingTimeInterval(0.8))
         XCTAssertEqual(Tips.shared.current, tip)
+    }
+
+    func testItWaitsForAQuietMomentAndSkipsWhenNotNeeded() throws {
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+        try XCTSkipIf(window == nil, "the test host has no key window")
+        // A notebook is open by then: nothing is built.
+        let unbuilt = EditorWarmUp.builds
+        EditorWarmUp.runWhenIdle(quiet: .zero) { true }
+        XCTAssertEqual(EditorWarmUp.builds, unbuilt)
+        XCTAssertFalse(EditorWarmUp.isBusy)
+        // Nobody touches the screen in a unit test: it is built, then taken down.
+        let before = EditorWarmUp.builds
+        EditorWarmUp.runWhenIdle(quiet: .zero) { false }
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { EditorWarmUp.builds > before && !EditorWarmUp.isBusy }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 10), .completed, "the warm-up did not run")
     }
 }
