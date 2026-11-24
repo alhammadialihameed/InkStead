@@ -131,11 +131,13 @@ final class PhoneGateUITests: XCTestCase {
         XCTAssertEqual(editor.frame.width, width, accuracy: width * 0.15, "the box is not as wide as the drag")
         editor.typeText("A line")
         let oneLine = editor.frame.height
-        // At a phone's page scale the text is small: the first iPhone run's 56 letters fitted on one line of a
-        // box 60 % of the screen wide. Twice that is sure to wrap; a wrap is measured against one line.
+        // The box's height has padding, so a wrap is measured against one line of this box, not a fixed size (the
+        // first iPhone run's box had wrapped to two lines at 26.5 pt, under the 40 pt the test asked for).
         editor.typeText(" long enough to wrap in a box this wide on a phone, even at the small scale of a phone's page")
         XCTAssertEqual(editor.frame.width, width, accuracy: width * 0.15, "the box grew wider")
-        XCTAssertGreaterThan(editor.frame.height, oneLine * 1.5, "the text did not wrap (one line is \(oneLine) pt)")
+        // A second line adds one line height, not the box's padding: on the iPhone one line was 17.8 pt and two
+        // 26.5 pt (1.49 times), so more than 1.25 times one line is a wrap and one line stays at 1.0.
+        XCTAssertGreaterThan(editor.frame.height, oneLine * 1.25, "the text did not wrap (one line is \(oneLine) pt)")
     }
 
     // MARK: Shapes T3, T8
@@ -321,7 +323,8 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.35, dy: 0.50), to: CGVector(dx: 0.35, dy: 0.56))
         let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
-        XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast; answers: \(labels(answers(app)))")
+        XCTAssertTrue(toast.waitForExistence(timeout: 20),
+                      "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")
     }
 

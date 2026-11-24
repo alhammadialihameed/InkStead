@@ -108,7 +108,8 @@ final class LiveMathUITests: XCTestCase {
         line(0.31, 0.50, 0.31, 0.56)
         line(0.35, 0.50, 0.35, 0.56)
         let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
-        XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast; answers: \(labels(answers(app)))")
+        XCTAssertTrue(toast.waitForExistence(timeout: 20),
+                      "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")
     }
 }
