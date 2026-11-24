@@ -306,6 +306,35 @@ What this says:
    search would also take it away from keyboard navigation (Full Keyboard Access), so nothing is changed until a
    Time Profiler trace on a real iPad (without a keyboard, and with one) shows the passes there.
 
+## Opening a notebook without double work, and where the focus pass comes from (#183, #261), 24 November 2026
+
+Release build of main `5ba8948f` plus this change, iPad Air 11 (M2) simulator, real touch input, 1-minute load 2.6 to 8.4.
+
+**Opening a notebook did two things twice:**
+- The model read the page's strokes while no canvas was attached yet, then again when the canvas was attached (7 to
+  10 ms each on the performance notebook). The first read is now kept for the canvas.
+- The page was drawn at the starting zoom and drawn again right after, when the first layout set the zoom to page
+  width (6 to 7 ms each). Before the first fit, the page is now drawn once, by that layout, at its scale.
+
+After the change, opening the performance notebook reads its strokes once (9 ms) and draws the page once (9 ms). The
+open still takes 100 to 133 ms, with a main-thread pass of 133 to 173 ms. Most of that is SwiftUI building the editor,
+which Phases 3 and 4 rebuild.
+
+**Where UIKit's focus pass comes from.** `-perf.frames` now also times the canvas's part of the focus search
+(`uikit: focus items in the canvas`, logged when longer than 2 ms). It never reached 2 ms. The pass costs 9 to 17 ms,
+in the SwiftUI views around the canvas.
+
+| State | Focus updates after a scroll |
+|---|---|
+| The editor | about once a second, 14 to 17 ms each, still going after 10 s |
+| The editor in focus mode (no page strip, no title bar) | 11 to 15 ms each, stopping after about 3 s |
+| The library alone | one of 7 ms |
+
+The library stays under the workspace's full-screen cover, and its views are likely still part of the editor's focus
+search: their accessibility elements show next to the editor's. Keeping the library out of the focus and
+accessibility search while the workspace covers it is the next step. It needs a check that Back, the zoom to the
+tile and keyboard navigation in the library still work.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
