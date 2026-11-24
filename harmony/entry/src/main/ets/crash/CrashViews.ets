@@ -12,7 +12,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkGallery } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkGallery } from 'inkdesign';
 
 function settingText(s: CrashSettingValue): Resource {
   if (s === 'never') {
@@ -140,12 +140,14 @@ export struct CrashPromptPanel {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
           Row({ space: Spacing.s2 }) {
-            Checkbox({ name: 'crashAlways' })
-              .select(this.always)
-              .onChange((on: boolean) => {
+            InkCheckbox({
+              isOn: this.always,
+              label: $r('app.string.crash_always'),
+              controlId: 'crashAlways',
+              onToggle: (on: boolean) => {
                 this.always = on;
-              })
-              .id('crashAlways')
+              }
+            })
             Text($r('app.string.crash_always'))
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurface)

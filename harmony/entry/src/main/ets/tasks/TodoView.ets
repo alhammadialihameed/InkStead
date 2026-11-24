@@ -31,6 +31,7 @@ import {
 } from './TodoTxt';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkCheckbox } from 'inkdesign';
 
 class GroupChoice {
   id: string;
@@ -249,10 +250,11 @@ export struct TodoView {
   @Builder
   row(t: TodoTask) {
     Row({ space: Spacing.s3 }) {
-      Checkbox({ name: `todo${t.line}` })
-        .select(t.done)
-        .selectedColor(this.c().accent)
-        .onChange((on: boolean) => this.toggle(t, on))
+      InkCheckbox({
+        isOn: t.done,
+        label: t.text,
+        onToggle: (on: boolean) => this.toggle(t, on)
+      })
       if (t.priority.length > 0) {
         Text(t.priority)
           .fontSize(TypeSize.caption)
