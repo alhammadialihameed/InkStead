@@ -1238,9 +1238,6 @@
     "harmony/entry/src/main/ets/tasks/TodoView.ets": {
       "raw-control": 3
     },
-    "harmony/entry/src/main/ets/widget/pages/CaptureCard.ets": {
-      "fixed-color": 8
-    },
     "harmony/entry/src/main/ets/workspace/WorkspaceView.ets": {
       "raw-control": 1
     }

@@ -3,6 +3,62 @@
     {
       "name": "start_window_background",
       "value": "#F6F8F8"
+    },
+    {
+      "name": "widget_fill",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "widget_title",
+      "value": "#152022"
+    },
+    {
+      "name": "widget_icon",
+      "value": "#00687A"
+    },
+    {
+      "name": "widget_text",
+      "value": "#152022"
+    },
+    {
+      "name": "widget_meta",
+      "value": "#4B5B5D"
+    },
+    {
+      "name": "widget_task_mark",
+      "value": "#6F8284"
+    },
+    {
+      "name": "widget_overdue",
+      "value": "#B3261E"
+    },
+    {
+      "name": "widget_button",
+      "value": "#00687A"
+    },
+    {
+      "name": "widget_button_label",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "widget_button_2",
+      "value": "#E9EEEE"
+    },
+    {
+      "name": "widget_button_2_edge",
+      "value": "#6F8284"
+    },
+    {
+      "name": "widget_button_2_label",
+      "value": "#152022"
+    },
+    {
+      "name": "widget_accessory",
+      "value": "#E9EEEE"
+    },
+    {
+      "name": "widget_accessory_content",
+      "value": "#152022"
     }
   ]
 }
