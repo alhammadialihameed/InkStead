@@ -12,7 +12,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkGallery } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkGallery, InkTextField } from 'inkdesign';
 
 function settingText(s: CrashSettingValue): Resource {
   if (s === 'never') {
@@ -234,22 +234,22 @@ export struct CrashSettingsSection {
           })
         }, (kind: string) => `${kind}:${this.target.kind}`)
         if (this.target.kind !== 'inkstead') {
-          TextInput({
-            text: this.target.address,
-            placeholder: this.target.kind === 'email' ? $r('app.string.crash_email_hint') : $r('app.string.crash_dsn_hint')
-          })
-            .editMenuOptions(aiTextMenu())
-            .direction(Direction.Ltr)
-            .type(this.target.kind === 'email' ? InputType.Email : InputType.URL)
-            .onChange((value: string) => {
+          InkTextField({
+            value: this.target.address,
+            placeholder: this.target.kind === 'email' ? $r('app.string.crash_email_hint') : $r('app.string.crash_dsn_hint'),
+            inputType: this.target.kind === 'email' ? InputType.Email : InputType.URL,
+            ltr: true,
+            controlId: 'crashAddress',
+            editMenu: aiTextMenu(),
+            onValue: (value: string) => {
               const next = new CrashTarget(this.target.kind, value);
               this.target = next;
               if (targetValid(next)) {
                 CrashCenter.setTarget(next);
               }
-            })
+            }
+          })
             .margin({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
-            .id('crashAddress')
           if (!targetValid(this.target)) {
             Text($r('app.string.crash_invalid'))
               .fontSize(TypeSize.footnote)

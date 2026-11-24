@@ -9,6 +9,7 @@ import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 import { InkMotion } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 // Small pieces shared by the library screens: the name prompt, the folder picker, the undo bar,
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
@@ -54,20 +55,17 @@ export struct NamePrompt {
             .fontColor(this.c().onSurfaceMuted)
             .width('100%')
         }
-        TextInput({ text: this.value, controller: this.inputController })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget + 4)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .defaultFocus(true)
-          .selectAll(true)
-          .onChange((v: string) => {
+        InkTextField({
+          value: this.value,
+          focusFirst: true,
+          selectAll: true,
+          controlId: 'namePromptInput',
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => {
             this.value = v;
-          })
-          .onSubmit(() => this.submit())
-          .id('namePromptInput')
+          },
+          onDone: () => this.submit()
+        })
         Row({ space: Spacing.s2 }) {
           Blank()
           Button($r('app.string.cancel'))

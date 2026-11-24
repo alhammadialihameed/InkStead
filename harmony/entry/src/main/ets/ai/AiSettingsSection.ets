@@ -23,7 +23,7 @@ import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFo
 import { LocalModelsGroup } from './LocalModelsGroup';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 class Opt {
   id: string;
@@ -245,22 +245,28 @@ export struct AiSettingsSection {
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurface)
               .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3 })
-            TextInput({ text: this.tags, placeholder: $r('app.string.ai_tags_hint') })
-              .editMenuOptions(aiTextMenu())
-              .margin({ left: Spacing.s4, right: Spacing.s4 })
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.tags,
+              placeholder: $r('app.string.ai_tags_hint'),
+              controlId: 'aiExcludeTags',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.tags = v;
                 this.saveRules();
-              })
-              .id('aiExcludeTags')
-            TextInput({ text: this.folders, placeholder: $r('app.string.ai_folders') })
-              .editMenuOptions(aiTextMenu())
+              }
+            })
               .margin({ left: Spacing.s4, right: Spacing.s4 })
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.folders,
+              placeholder: $r('app.string.ai_folders'),
+              controlId: 'aiExcludeFolders',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.folders = v;
                 this.saveRules();
-              })
-              .id('aiExcludeFolders')
+              }
+            })
+              .margin({ left: Spacing.s4, right: Spacing.s4 })
             this.toggle($r('app.string.ai_private_local'), this.privateLocal, (on: boolean) => {
               this.privateLocal = on;
               this.saveSettings();
@@ -322,35 +328,47 @@ export struct AiSettingsSection {
   connectionGroup() {
     this.groupTitle($r('app.string.ai_connection'))
     Column({ space: Spacing.s3 }) {
-      TextInput({ text: this.config.name, placeholder: $r('app.string.ai_connection_name') })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => this.saveConfig(v, this.config.baseUrl, this.config.model, this.config.adapter))
-        .id('aiName')
-      TextInput({ text: this.config.baseUrl, placeholder: $r('app.string.ai_base_url') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.URL)
-        .onChange((v: string) => this.saveConfig(this.config.name, v.trim(), this.config.model, this.config.adapter))
-        .id('aiBaseUrl')
+      InkTextField({
+        value: this.config.name,
+        placeholder: $r('app.string.ai_connection_name'),
+        controlId: 'aiName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.saveConfig(v, this.config.baseUrl, this.config.model, this.config.adapter)
+      })
+      InkTextField({
+        value: this.config.baseUrl,
+        placeholder: $r('app.string.ai_base_url'),
+        inputType: InputType.URL,
+        controlId: 'aiBaseUrl',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.saveConfig(this.config.name, v.trim(), this.config.model, this.config.adapter)
+      })
       if (this.config.baseUrl.startsWith('http://')) {
         Text($r('app.string.ai_http_footer'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      TextInput({ text: this.config.model, placeholder: $r('app.string.ai_model_name') })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => this.saveConfig(this.config.name, this.config.baseUrl, v.trim(), this.config.adapter))
-        .id('aiModel')
+      InkTextField({
+        value: this.config.model,
+        placeholder: $r('app.string.ai_model_name'),
+        controlId: 'aiModel',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.saveConfig(this.config.name, this.config.baseUrl, v.trim(), this.config.adapter)
+      })
       if (this.adapters.length > 1) {
         this.choices($r('app.string.ai_protocol'), this.adapterOpts(), this.config.adapter,
           (id: string) => this.saveConfig(this.config.name, this.config.baseUrl, this.config.model, id))
       }
-      TextInput({ text: this.apiKey, placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.Password)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.apiKey,
+        placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key'),
+        kind: InkTextFieldKind.PASSWORD,
+        controlId: 'aiKey',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.apiKey = v;
-        })
-        .id('aiKey')
+        }
+      })
       Row({ space: Spacing.s2 }) {
         Button($r('app.string.ai_save_key'))
           .fontSize(TypeSize.subhead)

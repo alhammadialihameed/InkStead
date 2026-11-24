@@ -5,6 +5,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /**
  * A generic lock screen: a lock in a circle, a title, a message, a password field and a button,
@@ -77,31 +78,21 @@ export struct LockScreen {
       }
 
       Column({ space: Spacing.s1 }) {
-        Text(this.passwordLabel)
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-        TextInput({ text: this.password })
-          .editMenuOptions(aiTextMenu())
-          .type(InputType.Password)
-          .height(Size.hitTarget + 4)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .enabled(!this.busy)
-          .defaultFocus(true)
-          .enterKeyType(EnterKeyType.Done)
-          .onChange((v: string) => {
+        InkTextField({
+          label: this.passwordLabel,
+          value: this.password,
+          error: this.error,
+          kind: InkTextFieldKind.PASSWORD,
+          available: !this.busy,
+          focusFirst: true,
+          enterKey: EnterKeyType.Done,
+          controlId: `${this.idPrefix}Password`,
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => {
             this.password = v;
-          })
-          .onSubmit(() => this.submit())
-          .id(`${this.idPrefix}Password`)
-        if (this.error !== '') {
-          Text(this.error)
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().danger)
-            .id(`${this.idPrefix}Error`)
-        }
+          },
+          onDone: () => this.submit()
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)

@@ -20,7 +20,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
-import { InkCheckbox } from 'inkdesign';
+import { InkCheckbox, InkTextField } from 'inkdesign';
 
 /** One choice of a segmented row. */
 class AiChoice {
@@ -408,15 +408,17 @@ export struct AiPanel {
       this.banner($r('app.string.ai_saved_as', stem(this.savedAs)), false)
     }
     Row({ space: Spacing.s2 }) {
-      TextInput({ text: this.question, placeholder: $r('app.string.ai_ask_question') })
-        .editMenuOptions(aiTextMenu())
-        .layoutWeight(1)
-        .height(Size.hitTarget)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.question,
+        placeholder: $r('app.string.ai_ask_question'),
+        controlId: 'aiQuestion',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.question = v;
-        })
-        .onSubmit(() => this.ask())
-        .id('aiQuestion')
+        },
+        onDone: () => this.ask()
+      })
+        .layoutWeight(1)
       if (this.stage === 'running' || this.stage === 'preparing') {
         this.secondaryButton($r('app.string.ai_stop'), true, 'aiStop', () => this.plan?.stop())
       } else {
