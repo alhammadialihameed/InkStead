@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.inkdesign
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.LocalInkColors
+import kotlin.math.roundToInt
+
+/**
+ * Slider (group 1, `design/elements/slider.json`): picks a value in a range by dragging, the [label] and its
+ * [valueText] above, a [hint] in words below. Android ladder step: native, the Material 3 Slider (the bar thumb),
+ * in the element's colors with no alpha. [steps] gives the stops between the ends (0 for continuous); the platform's
+ * tick plays at each stop and at the ends. TalkBack: "Target retention, 90 percent, slider".
+ */
+@Composable
+fun InkSlider(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueText: String,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    hint: String? = null,
+    enabled: Boolean = true,
+) {
+    val ink = LocalInkColors.current
+    val haptics = LocalHapticFeedback.current
+    val interactions = remember { MutableInteractionSource() }
+    val muted = if (enabled) SliderTokens.value(ink) else SliderTokens.labelDisabled(ink)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Read once, with the slider.
+        SideOrUnder(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) SliderTokens.label(ink) else SliderTokens.labelDisabled(ink))
+            Text(valueText, style = MaterialTheme.typography.bodyLarge, color = muted)
+        }
+        Slider(
+            value = value,
+            onValueChange = { next ->
+                if (stopOf(next, valueRange, steps) != stopOf(value, valueRange, steps)) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                onValueChange(next)
+            },
+            enabled = enabled,
+            valueRange = valueRange,
+            steps = steps,
+            interactionSource = interactions,
+            colors = SliderDefaults.colors(
+                thumbColor = SliderTokens.fill(ink),
+                activeTrackColor = SliderTokens.fill(ink),
+                inactiveTrackColor = SliderTokens.track(ink),
+                activeTickColor = SliderTokens.fill(ink),
+                inactiveTickColor = SliderTokens.fill(ink),
+                disabledThumbColor = SliderTokens.fillDisabled(ink),
+                disabledActiveTrackColor = SliderTokens.fillDisabled(ink),
+                disabledInactiveTrackColor = SliderTokens.trackDisabled(ink),
+                disabledActiveTickColor = SliderTokens.fillDisabled(ink),
+                disabledInactiveTickColor = SliderTokens.fillDisabled(ink),
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .inkFocusRing(interactions, SliderTokens.focus(ink), corner = 12.dp)
+                .semantics {
+                    contentDescription = label
+                    stateDescription = valueText
+                },
+        )
+        if (hint != null) Text(hint, style = MaterialTheme.typography.bodyMedium, color = muted)
+    }
+}
+
+/** The stop (or end, for a continuous slider) [value] is at: the tick plays when it changes. */
+private fun stopOf(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int): Int {
+    val span = range.endInclusive - range.start
+    if (span <= 0f) return 0
+    val t = ((value - range.start) / span).coerceIn(0f, 1f)
+    return if (steps > 0) (t * (steps + 1)).roundToInt() else when (t) {
+        0f -> 0
+        1f -> 2
+        else -> 1
+    }
+}

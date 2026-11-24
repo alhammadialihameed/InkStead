@@ -42,6 +42,9 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("checkbox", "Checkbox", 1) { CheckboxGallery() },
     GalleryEntry("segmented-control", "Segmented control", 1) { SegmentedGallery() },
     GalleryEntry("tabs", "Tabs", 1) { TabsGallery() },
+    GalleryEntry("slider", "Slider", 1) { SliderGallery() },
+    GalleryEntry("stepper", "Stepper", 1) { StepperGallery() },
+    GalleryEntry("text-field", "Text field", 1) { TextFieldGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -157,4 +160,53 @@ private fun TabsGallery() {
     var tab by remember { mutableStateOf(0) }
     InkTabs(listOf("Decks", "Statistics"), tab, { tab = it }, modifier = Modifier.testTag("tabs"))
     InkTabs(listOf("Edit", "Read", "Source"), 0, {}, disabled = setOf(2), modifier = Modifier.testTag("tabs-disabled"))
+}
+
+@Composable
+private fun SliderGallery() {
+    var retention by remember { mutableStateOf(0.90f) }
+    var size by remember { mutableStateOf(2f) }
+    InkSlider(
+        label = "Target retention",
+        value = retention,
+        onValueChange = { retention = it },
+        valueText = "${(retention * 100).toInt()} percent",
+        valueRange = 0.70f..0.97f,
+        hint = "Reviews come more often as it goes up",
+        modifier = Modifier.testTag("slider-continuous"),
+    )
+    InkSlider("Text size", size, { size = it }, valueText = "${size.toInt()}", valueRange = 0f..4f, steps = 3, modifier = Modifier.testTag("slider-stops"))
+    InkSlider("Eye comfort", 0.5f, {}, valueText = "50 percent", enabled = false, modifier = Modifier.testTag("slider-disabled"))
+}
+
+@Composable
+private fun StepperGallery() {
+    var cards by remember { mutableStateOf(20) }
+    var reviews by remember { mutableStateOf(200) }
+    InkStepper("New cards a day", cards, { cards = it }, 0..9999, "Fewer", "More", modifier = Modifier.testTag("stepper"))
+    InkStepper("Maximum reviews", reviews, { reviews = it }, 0..200, "Fewer", "More", step = 10, hint = "In steps of 10", modifier = Modifier.testTag("stepper-max"))
+}
+
+@Composable
+private fun TextFieldGallery() {
+    var address by remember { mutableStateOf("sync.inkstead.org") }
+    var bad by remember { mutableStateOf("sync inkstead") }
+    var password by remember { mutableStateOf("") }
+    var cue by remember { mutableStateOf("") }
+    InkTextField(address, { address = it }, "Server address", hint = "The address of your own sync server", clearLabel = "Clear", modifier = Modifier.testTag("text-field"))
+    InkTextField(bad, { bad = it }, "Server address", error = "Enter an address like sync.example.com, without spaces.", modifier = Modifier.testTag("text-field-error"))
+    InkPasswordField(
+        password, { password = it }, "New password", showLabel = "Show", hideLabel = "Hide",
+        strength = strength(password),
+        strengthText = strength(password).name,
+        modifier = Modifier.testTag("text-field-password"),
+    )
+    InkTextField(cue, { cue = it }, "Cue", placeholder = "What is the capital of Iraq?", lines = 3, modifier = Modifier.testTag("text-field-multiline"))
+    InkTextField("Notes", {}, "Notebook name", enabled = false, modifier = Modifier.testTag("text-field-disabled"))
+}
+
+private fun strength(password: String) = when {
+    password.length > 11 -> InkPasswordStrength.Strong
+    password.length > 7 -> InkPasswordStrength.Fair
+    else -> InkPasswordStrength.Weak
 }
