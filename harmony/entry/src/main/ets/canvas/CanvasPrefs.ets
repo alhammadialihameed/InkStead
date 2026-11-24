@@ -97,6 +97,7 @@ export class CanvasPrefs {
     s.inches = CanvasPrefs.bool('inches', s.inches);
     s.easternDigits = CanvasPrefs.bool('easternDigits', s.easternDigits);
     s.tapeFreehand = CanvasPrefs.bool('tapeFreehand', s.tapeFreehand);
+    s.coreWetInk = CanvasPrefs.bool('coreWetInk', s.coreWetInk);
     s.laserTrail = CanvasPrefs.bool('laserTrail', s.laserTrail);
     s.magnify = CanvasPrefs.num('magnify', s.magnify);
     s.autoAdvance = CanvasPrefs.bool('autoAdvance', s.autoAdvance);
