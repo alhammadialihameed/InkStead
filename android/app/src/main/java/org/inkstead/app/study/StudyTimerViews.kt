@@ -61,6 +61,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkPopIn
 import org.inkstead.app.design.inkPopOut
 import kotlin.math.abs
+import org.inkstead.inkdesign.InkButton
 
 /**
  * The small floating timer (flow 6 "Review" A4) in a corner of [this] box. Drag it to another
@@ -199,11 +200,7 @@ private fun TimerPill(s: TimerStateInfo) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurface,
                 )
-                Button(
-                    onClick = { StudyTimer.start(s.next, s.subject) },
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.padding(end = Spacing.s1).testTag("timerStartNext"),
-                ) { Text(stringResource(R.string.timer_start)) }
+                InkButton(stringResource(R.string.timer_start), { StudyTimer.start(s.next, s.subject) }, modifier = Modifier.padding(end = Spacing.s1).testTag("timerStartNext"))
             }
         }
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

@@ -297,15 +297,13 @@ struct TodoTxtScreen: View {
             }
             ForEach(lines) { line in
                 HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-                    Button {
-                        model.change { try $0.todoComplete(path, line: line.line) }
-                    } label: {
-                        Image(systemName: line.done ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(line.done ? colors.onSurfaceMuted : colors.accent)
-                    }
-                    .buttonStyle(.plain)
+                    // The design system's Checkbox (InkDesign); a done line stays done here, so its box is dimmed.
+                    InkCheckbox(
+                        isOn: Binding(get: { line.done }, set: { _ in model.change { try $0.todoComplete(path, line: line.line) } }),
+                        label: Text(k: "Mark as done")
+                    )
                     .disabled(line.done)
-                    .accessibilityLabel(Text(k: "Mark as done"))
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                     if let priority = line.priority {
                         Text(verbatim: "(\(priority))").font(.system(.body, design: .monospaced).weight(.bold))
                             .foregroundStyle(priority == "A" ? colors.danger : colors.accent)

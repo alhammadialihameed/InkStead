@@ -42,6 +42,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * "Your library is ready" (flow 11): under the library's notebooks after the first run made a new
@@ -102,9 +104,7 @@ fun LibraryReadyCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.ready_no_sample), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                TextButton(onClick = { onDeleteSample(sample) }, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyDelete")) {
-                    Text(stringResource(R.string.ready_delete_sample), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
-                }
+                InkButton(stringResource(R.string.ready_delete_sample), { onDeleteSample(sample) }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyDelete"))
             }
         }
     }

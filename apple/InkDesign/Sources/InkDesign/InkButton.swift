@@ -3,17 +3,18 @@
 import SwiftUI
 
 // The Button (design/elements/button.json, group 1 Controls). Apple step: own style, a SwiftUI Button with
-// InkButtonStyle, one ButtonStyle with the five variants. Pressed and disabled are drawn by the style from the element
+// InkButtonStyle, one ButtonStyle with the six variants. Pressed and disabled are drawn by the style from the element
 // tokens, because the system's pressed and disabled looks can't be colored; no opacity on any token (#237). Kept from
 // Button: tap, the button trait, keyboard activation, the pointer hover on iPad. VoiceOver: "Import PDF, button";
 // disabled "Import PDF, dimmed, button". HIG: Buttons (a capsule for the main action, at least 44 × 44 pt).
 
 /// The design system's Button. Pick the variant by what the action is: primary for the one main action of a screen or
-/// sheet, secondary for the others, quiet for Cancel and actions in bars, danger for actions that delete, icon for a
+/// sheet, secondary for the others, quiet for Cancel and actions in bars, quiet danger for a destructive action among quiet ones, danger for actions that
+/// delete, icon for a
 /// known action without a label.
 public struct InkButtonStyle: ButtonStyle {
     public enum Variant: String, CaseIterable, Sendable {
-        case primary, secondary, quiet, danger, icon
+        case primary, secondary, quiet, quietDanger, danger, icon
     }
 
     public var variant: Variant
@@ -34,6 +35,9 @@ public extension ButtonStyle where Self == InkButtonStyle {
     static var inkSecondary: InkButtonStyle { InkButtonStyle(.secondary) }
     /// Cancel, Done, the text buttons in sheet headers and actions in bars.
     static var inkQuiet: InkButtonStyle { InkButtonStyle(.quiet) }
+    /// A destructive action among quiet ones (Remove, Delete this recording, Sign out of the server): the label in
+    /// danger with no fill. Use it on `Button(role: .destructive)`; a Dialog asks first where it can't be undone.
+    static var inkQuietDanger: InkButtonStyle { InkButtonStyle(.quietDanger) }
     /// Delete forever, Erase, Sign out; always after a Dialog that asks first.
     static var inkDanger: InkButtonStyle { InkButtonStyle(.danger) }
     /// A known action without a label (More, Close). Give it a `Label`: the screen reader reads its title.
@@ -58,6 +62,7 @@ struct InkButtonLook: Equatable {
         case .secondary:
             InkButtonLook(fill: ButtonTokens.secondaryFill(c), edge: ButtonTokens.secondaryEdge(c), label: ButtonTokens.secondaryLabel(c))
         case .quiet: InkButtonLook(fill: nil, edge: nil, label: ButtonTokens.quietLabel(c))
+        case .quietDanger: InkButtonLook(fill: nil, edge: nil, label: ButtonTokens.quietDangerLabel(c))
         case .danger: InkButtonLook(fill: ButtonTokens.dangerFill(c), edge: nil, label: ButtonTokens.dangerLabel(c))
         case .icon: InkButtonLook(fill: nil, edge: nil, label: ButtonTokens.icon(c))
         }

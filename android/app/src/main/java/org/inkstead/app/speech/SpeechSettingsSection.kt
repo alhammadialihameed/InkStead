@@ -45,6 +45,8 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -183,15 +185,15 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
-                    m.installed -> TextButton(onClick = {
+                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteSpeechModel(m.id) } }
                             if (s.model == m.id) set(s.copy(model = ""))
                             reload()
                         }
-                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                    else -> TextButton(onClick = { download(m) }, enabled = m.fits, modifier = Modifier.testTag("speechDownload")) { Text(stringResource(R.string.speech_download)) }
+                    }, style = InkButtonStyle.QuietDanger)
+                    else -> InkButton(stringResource(R.string.speech_download), { download(m) }, style = InkButtonStyle.Quiet, enabled = m.fits, modifier = Modifier.testTag("speechDownload"))
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -238,15 +240,15 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
-                    m.installed -> TextButton(onClick = {
+                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteSpeakerModel(m.id) } }
                             reloadSpeakers()
                             if (speakerModels.none { it.installed }) set(s.copy(speakers = false))
                         }
-                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                    else -> TextButton(onClick = { downloadSpeaker(m) }, enabled = m.available, modifier = Modifier.testTag("speakerDownload")) { Text(stringResource(R.string.speech_download)) }
+                    }, style = InkButtonStyle.QuietDanger)
+                    else -> InkButton(stringResource(R.string.speech_download), { downloadSpeaker(m) }, style = InkButtonStyle.Quiet, enabled = m.available, modifier = Modifier.testTag("speakerDownload"))
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -291,14 +293,14 @@ fun SpeechSettingsSection(lib: SpeechLibrary?) {
                     }
                 }
                 when {
-                    downloads.containsKey(m.id) -> TextButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }) { Text(stringResource(R.string.audio_stop)) }
-                    m.installed -> TextButton(onClick = {
+                    downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), { scope.launch(Dispatchers.IO) { runCatching { lib.stopSpeechModelDownload(m.id) } } }, style = InkButtonStyle.Quiet)
+                    m.installed -> InkButton(stringResource(R.string.voice_delete), {
                         scope.launch {
                             withContext(Dispatchers.IO) { runCatching { lib.deleteMathModel(m.id) } }
                             reloadMath()
                         }
-                    }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                    else -> TextButton(onClick = { downloadMath(m) }, enabled = m.available, modifier = Modifier.testTag("mathDownload")) { Text(stringResource(R.string.speech_download)) }
+                    }, style = InkButtonStyle.QuietDanger)
+                    else -> InkButton(stringResource(R.string.speech_download), { downloadMath(m) }, style = InkButtonStyle.Quiet, enabled = m.available, modifier = Modifier.testTag("mathDownload"))
                 }
             }
             HorizontalDivider(color = ink.outline)

@@ -65,7 +65,9 @@ final class InkButtonTests: XCTestCase {
             for variant in InkButtonStyle.Variant.allCases {
                 for enabled in [true, false] {
                     let look = InkButtonLook.of(variant, enabled: enabled, theme.colors)
-                    let body = InkButtonBody(label: Text("Save"), variant: variant, enabledOverride: enabled, focusedOverride: false)
+                    // The icon variant gets an icon, as in the app.
+                    let label = variant == .icon ? AnyView(Label("More", systemImage: "ellipsis")) : AnyView(Text("Save"))
+                    let body = InkButtonBody(label: label, variant: variant, enabledOverride: enabled, focusedOverride: false)
                     let image = try Pixels(body, theme: theme)
                     let state = "\(theme.rawValue), \(variant.rawValue)\(enabled ? "" : ", disabled")"
                     // Inside the capsule, before the label.
@@ -89,6 +91,8 @@ final class InkButtonTests: XCTestCase {
             XCTAssertEqual(InkButtonLook.of(.primary, enabled: true, c).label, ButtonTokens.primaryLabel(c))
             XCTAssertEqual(InkButtonLook.of(.secondary, enabled: true, c).label, ButtonTokens.secondaryLabel(c))
             XCTAssertEqual(InkButtonLook.of(.quiet, enabled: true, c).label, ButtonTokens.quietLabel(c))
+            XCTAssertEqual(InkButtonLook.of(.quietDanger, enabled: true, c).label, ButtonTokens.quietDangerLabel(c))
+            XCTAssertNil(InkButtonLook.of(.quietDanger, enabled: true, c).fill)
             XCTAssertEqual(InkButtonLook.of(.danger, enabled: true, c).label, ButtonTokens.dangerLabel(c))
             XCTAssertEqual(InkButtonLook.of(.icon, enabled: true, c).label, ButtonTokens.icon(c))
             for variant in InkButtonStyle.Variant.allCases {
@@ -130,7 +134,7 @@ final class InkButtonTests: XCTestCase {
 
 /// A view drawn at 2× in sRGB, read back in points.
 @MainActor
-private struct Pixels {
+struct Pixels {
     private let bytes: [UInt8]
     private let pixelWidth: Int
     private let scale: CGFloat = 2

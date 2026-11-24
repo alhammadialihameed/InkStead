@@ -489,13 +489,12 @@ export struct ShareSheet {
             .accessibilityText($r('app.string.collab_copy'))
             .onClick(() => copyText(inv.link, $r('app.string.collab_copied')))
           }
-          Button($r('app.string.collab_revoke'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.revoke(inv))
-            .id(`revokeInvite-${inv.id}`)
+          InkButton({
+            label: $r('app.string.collab_revoke'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: `revokeInvite-${inv.id}`,
+            onTap: () => this.revoke(inv)
+          })
         }
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget + 12 })

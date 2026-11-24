@@ -61,6 +61,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.LayerInfo
 import java.util.concurrent.TimeUnit
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The tabs of the editor's sidebar once the canvas is there (PEN-20, PAG-11). */
 /** A pill in the Style A look: accent container when on, raised surface otherwise. */
@@ -156,7 +158,7 @@ fun LayersPanel(canvas: CanvasController, state: CanvasState) {
                             Text(layer.name, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                             Text(stringResource(R.string.cv_days_left, days), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                         }
-                        TextButton(onClick = { canvas.restoreLayer(layer.id) }, enabled = live.size < MAX_LAYERS) { Text(stringResource(R.string.cv_restore)) }
+                        InkButton(stringResource(R.string.cv_restore), { canvas.restoreLayer(layer.id) }, style = InkButtonStyle.Quiet, enabled = live.size < MAX_LAYERS)
                     }
                 }
             }
@@ -368,7 +370,7 @@ fun OutlinePanel(
                 Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
                 Text(stringResource(R.string.cv_add_heading), modifier = Modifier.padding(start = Spacing.s2))
             }
-            TextButton(onClick = { canvas.sortOutline() }) { Text(stringResource(R.string.cv_sort_by_page)) }
+            InkButton(stringResource(R.string.cv_sort_by_page), { canvas.sortOutline() }, style = InkButtonStyle.Quiet)
         }
     }
     renaming?.let { item ->
@@ -397,8 +399,8 @@ fun TextPrompt(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
                 modifier = Modifier.fillMaxWidth().testTag("textPrompt"),
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onConfirm(text.trim()) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank()) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

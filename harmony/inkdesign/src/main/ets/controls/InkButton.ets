@@ -15,6 +15,8 @@ export enum InkButtonVariant {
   QUIET = 'quiet',
   /** Delete forever, Erase, Sign out; always after a Dialog that asks first. */
   DANGER = 'danger',
+  /** A destructive action among quiet ones (Remove, Delete this recording): red text, no fill. */
+  QUIET_DANGER = 'quiet-danger',
   /** A known action without a label (More, Close); the label is still read out. */
   ICON = 'icon'
 }
@@ -51,6 +53,9 @@ export class InkButtonLook {
         break;
       case InkButtonVariant.QUIET:
         look.label = ButtonTokens.quietLabel(c);
+        break;
+      case InkButtonVariant.QUIET_DANGER:
+        look.label = ButtonTokens.quietDangerLabel(c);
         break;
       case InkButtonVariant.DANGER:
         look.fill = ButtonTokens.dangerFill(c);
@@ -154,7 +159,8 @@ export struct InkButton {
 
   /** Quiet buttons sit in headers and bars and need less room. */
   private sidePadding(): number {
-    return this.variant === InkButtonVariant.QUIET ? Spacing.s2 : Spacing.s4;
+    return this.variant === InkButtonVariant.QUIET || this.variant === InkButtonVariant.QUIET_DANGER ? Spacing.s2 :
+      Spacing.s4;
   }
 
   private mode(): number {

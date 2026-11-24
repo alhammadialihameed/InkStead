@@ -26,6 +26,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * "Continue in Biology (from iPad, 3 min ago)" (SYN-11), floating over the bottom of the library when another
@@ -58,10 +60,8 @@ fun HandoffBanner(handoff: Handoff, now: Long, onOpen: () -> Unit, onDismiss: ()
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.handoff_dismiss), color = ink.onAccentContainer) }
-            TextButton(onClick = onOpen, modifier = Modifier.testTag("handoffOpen")) {
-                Text(stringResource(R.string.handoff_open), color = ink.accent)
-            }
+            InkButton(stringResource(R.string.handoff_dismiss), onDismiss, style = InkButtonStyle.Quiet)
+            InkButton(stringResource(R.string.handoff_open), onOpen, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("handoffOpen"))
         }
     }
 }

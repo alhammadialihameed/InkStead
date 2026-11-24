@@ -93,6 +93,8 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
@@ -165,15 +167,7 @@ internal fun ScanReviewScreen(
                 Icon(painterResource(R.drawable.ic_scan), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.scan_add_pages), color = ink.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
             }
-            Button(
-                onClick = onSave,
-                enabled = count > 0 && flow.draft == null,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"),
-            ) {
-                Text(pluralStringResource(R.plurals.scan_save_pages, count, count), fontWeight = FontWeight.SemiBold)
-            }
+            InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
         }
         HorizontalDivider(color = ink.outline)
         Row(Modifier.weight(1f)) {
@@ -434,13 +428,8 @@ private fun CropBar(onWhole: () -> Unit, onCancel: () -> Unit, onDone: () -> Uni
             Text(stringResource(R.string.scan_whole_photo), color = ink.onSurface)
         }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropCancel")) { Text(stringResource(R.string.scan_crop_cancel), color = ink.onSurface) }
-        Button(
-            onClick = onDone,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropDone"),
-        ) { Text(stringResource(R.string.scan_crop_done), fontWeight = FontWeight.SemiBold) }
+        InkButton(stringResource(R.string.scan_crop_cancel), onCancel, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropCancel"))
+        InkButton(stringResource(R.string.scan_crop_done), onDone, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropDone"))
     }
 }
 
@@ -493,13 +482,10 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
                         )
                     }
                 }
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.scan_use_for_all), {
                         flow.pages = ScanPages.filterAll(flow.pages, page.filter)
                         onToast(allDone)
-                    },
-                    modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"),
-                ) { Text(stringResource(R.string.scan_use_for_all), color = ink.accent) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"))
                 Divider()
                 ToolButton(R.drawable.ic_camera, R.string.scan_retake, "scanRetake", onClick = onRetake)
                 ToolButton(R.drawable.ic_trash, R.string.scan_delete, "scanDelete", tint = ink.danger) {

@@ -203,6 +203,7 @@ public enum ButtonTokens {
     public static func quietLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func dangerFill(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func dangerLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onDanger }
+    public static func quietDangerLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func disabledFill(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabledEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }

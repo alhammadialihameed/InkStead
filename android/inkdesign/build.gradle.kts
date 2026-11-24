@@ -34,6 +34,8 @@ dependencies {
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.material3)
+    // Back closes a side panel (BackHandler).
+    implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
 

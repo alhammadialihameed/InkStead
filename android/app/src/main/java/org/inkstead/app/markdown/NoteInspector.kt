@@ -62,6 +62,8 @@ import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.ui.SectionLabel
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** A property value as the user reads it: a JSON list becomes "a, b". */
 fun propertyText(value: String): String {
@@ -398,11 +400,9 @@ private fun AddPropertyDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
             }
         },
         confirmButton = {
-            TextButton(enabled = key.isNotEmpty() && key.none { it in ":#{}[]," }, onClick = { onAdd(key, value.trim()) }, modifier = Modifier.testTag("propAdd")) {
-                Text(stringResource(R.string.f3_info_add_property))
-            }
+            InkButton(stringResource(R.string.f3_info_add_property), { onAdd(key, value.trim()) }, style = InkButtonStyle.Quiet, enabled = key.isNotEmpty() && key.none { it in ":#{}[]," }, modifier = Modifier.testTag("propAdd"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

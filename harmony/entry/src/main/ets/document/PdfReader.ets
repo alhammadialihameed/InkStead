@@ -1199,13 +1199,13 @@ export struct PdfReader {
 
   @Builder
   menuButton(label: Resource, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(id === 'hlDelete' ? this.c().danger : this.c().onSurface)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .id(id)
-      .onClick(action)
+    // The menu over a highlight: quiet actions, Delete in quiet danger.
+    InkButton({
+      label: label,
+      variant: id === 'hlDelete' ? InkButtonVariant.QUIET_DANGER : InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: action
+    })
   }
 
   // Search (DOC-04 step 5)
@@ -1384,10 +1384,11 @@ export struct PdfReader {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.doc_remove_margin'))
-          .fontColor(this.c().danger)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.applyMargin(true))
+        InkButton({
+          label: $r('app.string.doc_remove_margin'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.applyMargin(true)
+        })
         Blank()
         InkButton({
           label: $r('app.string.doc_apply'),

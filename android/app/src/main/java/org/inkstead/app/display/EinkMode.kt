@@ -42,6 +42,8 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalWindowTint
 import java.util.Calendar
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * How fast animations run in the app's compositions: not at all in e-ink mode, where each frame
@@ -160,16 +162,16 @@ fun EinkOffer(display: DisplaySettings) {
         title = { Text(stringResource(R.string.eink_offer_title)) },
         text = { Text(stringResource(R.string.eink_offer_body)) },
         confirmButton = {
-            TextButton(onClick = {
+            InkButton(stringResource(R.string.eink_offer_on), {
                 display.updateEink(true)
                 show = false
-            }, modifier = androidx.compose.ui.Modifier.testTag("einkOfferOn")) { Text(stringResource(R.string.eink_offer_on)) }
+            }, style = InkButtonStyle.Quiet, modifier = androidx.compose.ui.Modifier.testTag("einkOfferOn"))
         },
         dismissButton = {
-            TextButton(onClick = {
+            InkButton(stringResource(R.string.eink_offer_not_now), {
                 display.declineEink()
                 show = false
-            }) { Text(stringResource(R.string.eink_offer_not_now)) }
+            }, style = InkButtonStyle.Quiet)
         },
     )
 }

@@ -66,6 +66,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * Daily notes (MD-12) and the Today place: today's note, what is due, today's calendar.txt
@@ -312,7 +314,7 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
                     })
                 }
             },
-            confirmButton = { TextButton(onClick = { calendar = false }) { Text(stringResource(R.string.close)) } },
+            confirmButton = { InkButton(stringResource(R.string.close), { calendar = false }, style = InkButtonStyle.Quiet) },
         )
     }
     HorizontalDivider(color = ink.outline)

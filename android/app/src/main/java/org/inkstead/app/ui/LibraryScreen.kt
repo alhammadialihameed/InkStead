@@ -95,6 +95,8 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortField
 import org.inkstead.app.library.SortOrder
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The pending dialog of the folder screen. */
 private sealed interface FolderDialog {
@@ -841,9 +843,7 @@ private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             // Library A1: "Show all" opens Recent.
-            TextButton(onClick = onShowAll, modifier = Modifier.testTag("recentShowAll")) {
-                Text(stringResource(R.string.recent_show_all), color = ink.accent, fontWeight = FontWeight.Medium)
-            }
+            InkButton(stringResource(R.string.recent_show_all), onShowAll, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("recentShowAll"))
         }
         // Recent shelf (design/motion.md): flings, then settles on a card.
         val shelf = rememberLazyListState()

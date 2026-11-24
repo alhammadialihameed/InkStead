@@ -81,6 +81,8 @@ import org.inkstead.app.document.hitTest
 import org.inkstead.app.document.hitTestTap
 import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** Page rectangle to view pixels. */
 private fun ViewTransform.toView(r: DocRect): Pair<Offset, Size> =
@@ -633,15 +635,13 @@ internal fun FormBar(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3, vertical = 2.dp)) {
             Text(stringResource(R.string.doc_form_found), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-            TextButton(onClick = onToggleShow) {
-                Text(stringResource(if (showFields) R.string.doc_form_hide_fields else R.string.doc_form_show_fields), color = ink.onSurface)
-            }
+            InkButton(stringResource(if (showFields) R.string.doc_form_hide_fields else R.string.doc_form_show_fields), onToggleShow, style = InkButtonStyle.Quiet)
             if (filling) {
-                TextButton(onClick = onPrevious) { Text(stringResource(R.string.doc_form_previous), color = ink.onSurface) }
-                TextButton(onClick = onNext) { Text(stringResource(R.string.doc_form_next), color = ink.onSurface) }
-                TextButton(onClick = onDone) { Text(stringResource(R.string.done), color = ink.accent) }
+                InkButton(stringResource(R.string.doc_form_previous), onPrevious, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.doc_form_next), onNext, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.done), onDone, style = InkButtonStyle.Quiet)
             } else {
-                TextButton(onClick = onFill, modifier = Modifier.testTag("fillForm")) { Text(stringResource(R.string.doc_form_fill), color = ink.accent) }
+                InkButton(stringResource(R.string.doc_form_fill), onFill, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("fillForm"))
             }
         }
     }

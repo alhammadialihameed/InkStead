@@ -77,6 +77,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import kotlin.coroutines.resume
+import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkSwitch
 
 /**
@@ -301,11 +302,7 @@ fun AppLockScreen(onUnlock: () -> Unit) {
                 color = ink.onSurfaceMuted,
                 textAlign = TextAlign.Center,
             )
-            Button(
-                onClick = onUnlock,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget).testTag("appLockUnlock"),
-            ) { Text(stringResource(R.string.enc_unlock)) }
+            InkButton(stringResource(R.string.enc_unlock), onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget).testTag("appLockUnlock"))
         }
     }
 }

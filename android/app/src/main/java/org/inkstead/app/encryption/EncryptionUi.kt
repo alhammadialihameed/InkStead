@@ -74,6 +74,8 @@ import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.LockScreen
 import java.util.WeakHashMap
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /** One model per repository for the whole process, shared by the screens and auto-lock. */
@@ -379,14 +381,9 @@ private fun SheetButtons(
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.s6),
     ) {
         if (busy) CircularProgressIndicator(Modifier.padding(end = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
-        TextButton(onClick = onCancel, enabled = !busy) { Text(stringResource(R.string.cancel), color = ink.accent) }
+        InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Quiet, enabled = !busy)
         Spacer(Modifier.size(Spacing.s2))
-        Button(
-            onClick = onPrimary,
-            enabled = enabled && !busy,
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.testTag(tag),
-        ) { Text(if (busy) busyLabel else primary) }
+        InkButton(if (busy) busyLabel else primary, onPrimary, enabled = enabled && !busy, modifier = Modifier.testTag(tag))
     }
 }
 
@@ -479,19 +476,12 @@ private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s6),
                 ) {
-                    OutlinedButton(
-                        onClick = {
+                    InkButton(stringResource(if (copied) R.string.ai_copied else R.string.enc_copy), {
                             DeviceAuth.copy(context, context.getString(R.string.enc_recovery_code), code, sensitive = true)
                             copied = true
-                        },
-                        modifier = Modifier.testTag("recoveryCodeCopy"),
-                    ) { Text(stringResource(if (copied) R.string.ai_copied else R.string.enc_copy)) }
+                        }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("recoveryCodeCopy"))
                     Spacer(Modifier.size(Spacing.s2))
-                    Button(
-                        onClick = onDone,
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.testTag("recoveryCodeDone"),
-                    ) { Text(stringResource(R.string.enc_done)) }
+                    InkButton(stringResource(R.string.enc_done), onDone, modifier = Modifier.testTag("recoveryCodeDone"))
                 }
             }
         }
@@ -573,18 +563,12 @@ private fun UnlockSheet(actions: EncryptionActions) {
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3),
                 ) {
                     if (model.status.hasRecoveryCode) {
-                        TextButton(
-                            onClick = {
+                        InkButton(stringResource(R.string.enc_forgot), {
                                 model.clearProblem()
                                 recovering = true
-                            },
-                            enabled = !model.busy,
-                            modifier = Modifier.testTag("forgotPassword"),
-                        ) { Text(stringResource(R.string.enc_forgot), color = ink.accent) }
+                            }, style = InkButtonStyle.Quiet, enabled = !model.busy, modifier = Modifier.testTag("forgotPassword"))
                     }
-                    TextButton(onClick = model::dismiss, enabled = !model.busy, modifier = Modifier.testTag("lockCancel")) {
-                        Text(stringResource(R.string.cancel), color = ink.accent)
-                    }
+                    InkButton(stringResource(R.string.cancel), model::dismiss, style = InkButtonStyle.Quiet, enabled = !model.busy, modifier = Modifier.testTag("lockCancel"))
                 }
             }
         } else {

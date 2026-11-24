@@ -70,6 +70,8 @@ import org.inkstead.app.planner.PlannerEvents
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The tools on the tray when the canvas is there; phones get fewer so the tray fits. */
 fun canvasTrayTools(compact: Boolean): List<EditorTool> =
@@ -547,12 +549,12 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 title = { Text(stringResource(if (pending?.first?.isActive != false) R.string.cv_erase_all_kind else R.string.cv_clear_page)) },
                 text = { Text(context.resources.getQuantityString(R.plurals.cv_erase_all_confirm, pending?.second ?: 0, pending?.second ?: 0)) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.cv_erase), {
                         screen.dialog = CanvasDialog.None
                         pending?.let { canvas.eraseAll(it.first) }
-                    }, modifier = androidx.compose.ui.Modifier.testTag("eraser.confirmErase")) { Text(stringResource(R.string.cv_erase)) }
+                    }, style = InkButtonStyle.Quiet, modifier = androidx.compose.ui.Modifier.testTag("eraser.confirmErase"))
                 },
-                dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { InkButton(stringResource(R.string.cancel), { screen.dialog = CanvasDialog.None }, style = InkButtonStyle.Quiet) },
             )
         }
         CanvasDialog.Event -> {
@@ -562,12 +564,12 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 title = { Text(e?.event?.title.orEmpty()) },
                 text = { Text(e?.label.orEmpty()) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.cv_put_on_page), {
                         screen.dialog = CanvasDialog.None
                         e?.let { canvas.putEventOnPage(it) }
-                    }) { Text(stringResource(R.string.cv_put_on_page)) }
+                    }, style = InkButtonStyle.Quiet)
                 },
-                dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { InkButton(stringResource(R.string.cancel), { screen.dialog = CanvasDialog.None }, style = InkButtonStyle.Quiet) },
             )
         }
         else -> Unit
@@ -586,9 +588,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
     val page = canvas.editor.state.currentPage
     if (screen.state.backlinks.isNotEmpty() && !compact) {
         Box {
-            TextButton(onClick = { menu = "backlinks" }) {
-                Text(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size))
-            }
+            InkButton(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size), { menu = "backlinks" }, style = InkButtonStyle.Quiet)
             InkDropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
                 screen.state.backlinks.forEach { ref ->
                     DropdownMenuItem(text = { Text(ref.sourceTitle) }, onClick = { menu = null; canvas.followLink(ref.sourcePath) })

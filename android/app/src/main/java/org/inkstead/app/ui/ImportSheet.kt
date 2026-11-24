@@ -142,6 +142,8 @@ import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OneNoteRedirects
 import org.inkstead.app.library.StatKind
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkSwitch
 
@@ -1096,32 +1098,15 @@ private fun SourceStep(flow: ImportFlow) {
                         Text(picked.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onAccentContainer, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
                         if (picked.meta.isNotEmpty()) Text(picked.meta, style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
                     }
-                    TextButton(onClick = { flow.chooseExport() }, modifier = Modifier.testTag("importChange")) {
-                        Text(stringResource(R.string.imp_change), color = ink.onAccentContainer, fontWeight = FontWeight.SemiBold)
-                    }
+                    InkButton(stringResource(R.string.imp_change), { flow.chooseExport() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importChange"))
                 }
             }
         }
         if (app.signsIn && flow.oneNoteFile) {
-            TextButton(onClick = { flow.oneNoteFile = false }, modifier = Modifier.testTag("importOneNoteUseAccount")) {
-                Text(stringResource(R.string.import_onenote_use_account), color = ink.accent, fontWeight = FontWeight.SemiBold)
-            }
+            InkButton(stringResource(R.string.import_onenote_use_account), { flow.oneNoteFile = false }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteUseAccount"))
         }
         if (app.options.isNotEmpty()) OptionsStep(flow, app)
-        Button(
-            onClick = { flow.run() },
-            enabled = flow.canStart(app),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ink.accent,
-                contentColor = ink.onAccent,
-                disabledContainerColor = ink.outline,
-                disabledContentColor = ink.onSurfaceMuted,
-            ),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"),
-        ) {
-            Text(stringResource(R.string.imp_start), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        }
+        InkButton(stringResource(R.string.imp_start), { flow.run() }, enabled = flow.canStart(app), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"))
     }
 }
 
@@ -1215,9 +1200,7 @@ private fun AccountStep(flow: ImportFlow) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp)) {
                         Text(stringResource(R.string.import_onenote_signed_in), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { flow.signOut() }, modifier = Modifier.testTag("importOneNoteSignOut")) {
-                            Text(stringResource(R.string.import_onenote_sign_out), color = ink.accent)
-                        }
+                        InkButton(stringResource(R.string.import_onenote_sign_out), { flow.signOut() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteSignOut"))
                     }
                     if (flow.oneNoteBooks.isEmpty()) {
                         Text(stringResource(R.string.import_onenote_none), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp))
@@ -1249,9 +1232,7 @@ private fun AccountStep(flow: ImportFlow) {
                 }
             }
         }
-        TextButton(onClick = { flow.oneNoteFile = true }, modifier = Modifier.testTag("importOneNoteUseFile")) {
-            Text(stringResource(R.string.import_onenote_use_file), color = ink.accent, fontWeight = FontWeight.SemiBold)
-        }
+        InkButton(stringResource(R.string.import_onenote_use_file), { flow.oneNoteFile = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importOneNoteUseFile"))
     }
 }
 
@@ -1261,7 +1242,7 @@ private fun HowToExportDialog(apps: List<ImportApp>, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     org.inkstead.app.design.InkAlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("howToDone")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("howToDone")) },
         title = { Text(stringResource(R.string.import_how_to)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("importHowToList"), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -1546,7 +1527,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
     unlockHelp?.let { help ->
         org.inkstead.app.design.InkAlertDialog(
             onDismissRequest = { unlockHelp = null },
-            confirmButton = { TextButton(onClick = { unlockHelp = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { InkButton(stringResource(android.R.string.ok), { unlockHelp = null }, style = InkButtonStyle.Quiet) },
             title = { Text(stringResource(R.string.import_finding_unlock)) },
             text = { Text(help) },
         )
@@ -1647,12 +1628,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                     border = BorderStroke(1.dp, ink.outline),
                     modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"),
                 ) { Text(stringResource(R.string.ex_report_save), color = ink.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
-                Button(
-                    onClick = { flow.showInLibrary() },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"),
-                ) { Text(stringResource(R.string.ex_report_show), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+                InkButton(stringResource(R.string.ex_report_show), { flow.showInLibrary() }, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"))
             }
         }
     }

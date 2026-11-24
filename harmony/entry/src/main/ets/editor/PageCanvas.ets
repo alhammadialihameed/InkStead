@@ -3446,30 +3446,30 @@ export struct PageCanvas {
         Row({ space: 4 }) {
           InkButton({
             label: $r('app.string.live_math_keep'),
-            variant: InkButtonVariant.QUIET
-          }).fontColor(this.c().accent)
-            .onClick(() => this.keepAnswer(l))
-            .id('liveMathKeep')
+            variant: InkButtonVariant.QUIET,
+            controlId: 'liveMathKeep',
+            onTap: () => this.keepAnswer(l)
+          })
           InkButton({
             label: $r('app.string.live_math_copy'),
-            variant: InkButtonVariant.QUIET
-          }).fontColor(this.c().accent)
-            .onClick(() => {
+            variant: InkButtonVariant.QUIET,
+            controlId: 'liveMathCopy',
+            onTap: () => {
               copyText(l.answer);
               this.liveCard = null;
               this.redrawDry();
-            })
-            .id('liveMathCopy')
+            }
+          })
           InkButton({
             label: $r('app.string.live_math_hide'),
-            variant: InkButtonVariant.QUIET
-          }).fontColor(this.c().accent)
-            .onClick(() => {
+            variant: InkButtonVariant.QUIET,
+            controlId: 'liveMathHide',
+            onTap: () => {
               this.liveHidden.push(answerKey(l));
               this.liveCard = null;
               this.redrawDry();
-            })
-            .id('liveMathHide')
+            }
+          })
         }
       }
     }

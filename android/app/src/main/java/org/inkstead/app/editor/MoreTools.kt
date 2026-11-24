@@ -52,6 +52,8 @@ import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * More tools (flow 2 `e2-moretools`), the ⋯ at the end of the tray: the tools that aren't in the
@@ -81,9 +83,7 @@ internal fun MoreToolsPanel(
                             color = LocalInkColors.current.onSurface,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsDone")) {
-                            Text(stringResource(R.string.done))
-                        }
+                        InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsDone"))
                     }
                     MoreToolsContent(screen, pickers, trayTools, onTool, onEditTray, onDismiss, scrolls = true)
                 }
@@ -195,9 +195,7 @@ private fun MoreToolsContent(
             }
         }
         if (onEditTray != null) {
-            TextButton(onClick = { run(onEditTray) }, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsEditTray")) {
-                Text(stringResource(R.string.cv_edit_tray))
-            }
+            InkButton(stringResource(R.string.cv_edit_tray), { run(onEditTray) }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("moreToolsEditTray"))
         }
     }
 }
