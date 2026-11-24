@@ -10,7 +10,7 @@ import {
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
-import { inkLocale, inkString } from '../InkText';
+import { inkNumber, inkString } from '../InkText';
 import { InkGlyphs } from './InkGlyphs';
 import { inkIsSet, inkTextAction } from './InkNotices';
 
@@ -395,7 +395,7 @@ export struct InkNumberedSteps {
             if (this.stateOf(i) === InkStepState.DONE) {
               InkIcon({ path: InkGlyphs.check, color: this.look(i).check, iconSize: 16 })
             } else {
-              Text(new Intl.NumberFormat(inkLocale()).format(i + 1))
+              Text(inkNumber(i + 1))
                 .fontSize(TypeSize.footnote)
                 .fontWeight(FontWeights.headline)
                 .fontColor(this.look(i).number)

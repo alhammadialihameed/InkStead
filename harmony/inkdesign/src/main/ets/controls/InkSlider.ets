@@ -3,7 +3,7 @@
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { SliderTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
-import { inkString, inkLocale } from '../InkText';
+import { inkNumber, inkString } from '../InkText';
 
 /** The colors of a Slider (design/elements/slider.json). Pure, for the tests. */
 export class InkSliderLook {
@@ -185,7 +185,7 @@ export struct InkSliderRow {
     if (typeof this.valueText !== 'string' || this.valueText.length > 0) {
       return this.valueText;
     }
-    return new Intl.NumberFormat(inkLocale()).format(this.value);
+    return inkNumber(this.value);
   }
 
   private look(): InkSliderLook {

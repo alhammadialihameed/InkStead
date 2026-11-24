@@ -303,5 +303,35 @@ export {
   InkWritingPad
 } from './src/main/ets/study/InkStudyPieces';
 
+// Group 8: Recording and assistant.
+export {
+  InkAskCardLook,
+  InkAssistantMessagesLook,
+  InkAudioPlayerLook,
+  InkNoteViewsPanelLook,
+  InkRecognitionResultLook,
+  InkRecordingBarLook,
+  InkTranscriptLook
+} from './src/main/ets/audio/InkAudioLooks';
+export {
+  InkAskCard,
+  InkAudioPlayer,
+  InkMessageBubble,
+  InkPrimaryAction,
+  InkRecognitionCard,
+  InkRecordingButton,
+  InkRecordingCapsule,
+  InkRecordingCard,
+  InkSourceNumber,
+  InkTextActionButton,
+  InkTranscribingCard,
+  InkTranscriptPassage,
+  InkViewActionItem,
+  InkViewStaleNotice,
+  InkViewTab,
+  InkWave,
+  InkWaveform
+} from './src/main/ets/audio/InkAudioPieces';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

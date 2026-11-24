@@ -4,7 +4,7 @@ import { SwatchTokens, ToolButtonTokens, WidthPickerTokens, WidthSliderTokens } 
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
-import { inkLocale, inkString } from '../InkText';
+import { inkNumber, inkString } from '../InkText';
 import { InkSelectedButton } from '../InkA11y';
 import { InkSliderReport } from '../controls/InkSlider';
 
@@ -228,8 +228,7 @@ export class InkWidthScale {
 
   /** "0.7" in the app's language. */
   static number(mm: number): string {
-    return new Intl.NumberFormat(inkLocale(), { maximumFractionDigits: 1, minimumFractionDigits: mm < 10 ? 1 : 0 })
-      .format(mm);
+    return inkNumber(mm, { maximumFractionDigits: 1, minimumFractionDigits: mm < 10 ? 1 : 0 });
   }
 
   /** "0.7 mm". */
