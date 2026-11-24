@@ -40,6 +40,10 @@ const MAX_PAGES: usize = 5000;
 const MAX_CONTENT: usize = 64 * 1024 * 1024;
 /// Paths per page looked at most.
 const MAX_PATHS: usize = 50_000;
+/// The deepest graphics state stack kept (`q`), and the most operands kept before an operator:
+/// a hostile page of 64 MB of `q` or of numbers grew them to gigabytes. Real pages use a few.
+const MAX_SAVED_STATES: usize = 256;
+const MAX_OPERANDS: usize = 64;
 /// Line widths (pt) that can be handwriting.
 const MIN_WIDTH: f64 = 0.15;
 const MAX_STROKE_WIDTH: f64 = 60.0;
@@ -403,6 +407,7 @@ impl Run<'_, '_> {
         let mut current = (0.0, 0.0);
         let mut clip = false;
         let mut in_text = false;
+        let mut too_deep = 0usize;
         let mut lx = Lexer::new(content, 0);
         loop {
             lx.skip_white();
@@ -415,6 +420,9 @@ impl Run<'_, '_> {
                     match lx.object() {
                         Some(o) => {
                             op_start.get_or_insert(start);
+                            if operands.len() >= MAX_OPERANDS {
+                                operands.remove(0);
+                            }
                             operands.push(o);
                         }
                         None => break,
@@ -423,6 +431,9 @@ impl Run<'_, '_> {
                 }
                 Tok::Obj(o) => {
                     op_start.get_or_insert(start);
+                    if operands.len() >= MAX_OPERANDS {
+                        operands.remove(0);
+                    }
                     operands.push(o);
                     continue;
                 }
@@ -437,7 +448,10 @@ impl Run<'_, '_> {
                 }
             };
             match op.as_str() {
-                "q" => stack.push(gs.clone()),
+                // Past the deepest kept state a `q` is counted, so its `Q` matches it.
+                "q" if stack.len() < MAX_SAVED_STATES => stack.push(gs.clone()),
+                "q" => too_deep += 1,
+                "Q" if too_deep > 0 => too_deep -= 1,
                 "Q" => {
                     if let Some(s) = stack.pop() {
                         gs = s;
@@ -686,14 +700,17 @@ impl Run<'_, '_> {
         let Some(Obj::Ref((num, _))) = xobjects.as_dict().and_then(|d| d.get(name)).cloned() else {
             return;
         };
+        // Counted before the object is read: `get` copies the whole stream, and a page that
+        // places one big form millions of times copied it each time.
+        let uses = self.form_uses.entry(num).or_default();
+        *uses += 1;
+        if *uses > 1 {
+            return;
+        }
         let Obj::Stream(dict, raw) = self.doc.get(num) else {
             return;
         };
         if dict.get("Subtype").and_then(Obj::as_name) != Some("Form") {
-            return;
-        }
-        *self.form_uses.entry(num).or_default() += 1;
-        if self.form_uses[&num] > 1 {
             return;
         }
         let Some(content) = super::pdflite::decode(&dict, &raw, self.doc) else {
@@ -1095,6 +1112,51 @@ mod tests {
         }
         // Most damaged copies still open, so the deeper readers run too.
         assert!(opened > 1500, "{opened}");
+    }
+
+    /// A page that places one big form XObject hundreds of thousands of times: the form was
+    /// read (its whole stream copied) before the "used before" check, every time, which hung.
+    #[test]
+    fn a_form_placed_very_many_times_is_read_once() {
+        let form_body = format!("q Q\n{}", "%".repeat(8 << 20));
+        let content = "/F1 Do\n".repeat(300_000);
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 600 800] >>".to_owned(),
+            "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /F1 5 0 R >> >> >>"
+                .to_owned(),
+            format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+            format!(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 10 10] /Length {} >>\nstream\n{form_body}\nendstream",
+                form_body.len()
+            ),
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, o) in objs.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        let xref = out.len();
+        out.extend_from_slice(
+            format!("xref\n0 {}\n0000000000 65535 f\r\n", objs.len() + 1).as_bytes(),
+        );
+        for o in offsets {
+            out.extend_from_slice(format!("{o:010} 00000 n\r\n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objs.len() + 1
+            )
+            .as_bytes(),
+        );
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(recover(out, "Forms").is_some());
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the page never ends: the form is read again for every placement");
     }
 
     fn page_content(bytes: &[u8], page: usize) -> String {

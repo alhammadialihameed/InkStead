@@ -461,6 +461,10 @@ impl Archive {
             let frac = fractions.get(f..f + k + 1).unwrap_or(&[]);
             p += n;
             f += k + 1;
+            // A curve of no points (a damaged or hostile file) has no first anchor.
+            if pts.is_empty() {
+                continue;
+            }
             let rgba = colors
                 .get(i * 4..i * 4 + 4)
                 .map(|c| [c[0], c[1], c[2], c[3]])

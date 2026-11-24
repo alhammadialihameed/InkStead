@@ -757,9 +757,17 @@ impl Doc {
     /// Reads one cross-reference section at `off`; entries already known
     /// (from a newer section) are kept.
     fn read_section(&mut self, off: usize) -> Option<(XrefKind, Dict)> {
+        // An offset past the end (a hostile `/XRefStm`) is no section.
+        if off >= self.bytes.len() {
+            return None;
+        }
         let mut lx = Lexer::new(&self.bytes, off);
         lx.skip_white();
-        if self.bytes[lx.pos..].starts_with(b"xref") {
+        if self
+            .bytes
+            .get(lx.pos..)
+            .is_some_and(|rest| rest.starts_with(b"xref"))
+        {
             lx.pos += 4;
             loop {
                 let save = lx.pos;
@@ -1466,6 +1474,26 @@ mod tests {
             .unwrap();
         rx.recv_timeout(std::time::Duration::from_secs(secs))
             .expect("did not finish: it hangs or crashed")
+    }
+
+    /// A hybrid file's `/XRefStm` past the end of the file was sliced without a check and
+    /// panicked; it is ignored and the classic table still opens the file.
+    #[test]
+    fn an_xref_stream_offset_past_the_end_is_ignored() {
+        let pdf = super::tests_support::build_pdf(&["0 0 m 10 10 l S"], None);
+        let text = String::from_utf8(pdf).unwrap();
+        for stm in ["999999999", "18446744073709551615"] {
+            let hostile = text.replacen(
+                "/Root 1 0 R >>",
+                &format!("/Root 1 0 R /XRefStm {stm} >>"),
+                1,
+            );
+            assert_ne!(hostile, text);
+            let pages = within(10, move || {
+                Doc::open(hostile.into_bytes()).map(|d| d.pages(10).len())
+            });
+            assert_eq!(pages, Some(1), "/XRefStm {stm}");
+        }
     }
 
     #[test]

@@ -641,6 +641,50 @@ fn notability_note_with(path: &Path, origin: &str) {
     );
 }
 
+/// A curve with no points (a count of 0 or below in `curvesnumpoints`) was read at its first
+/// anchor and panicked; it is skipped and the curves after it come through.
+#[test]
+fn a_notability_curve_of_no_points_is_skipped() {
+    for empty in [0, -7] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("empty.note");
+        let mut b = Builder::new();
+        let pen: Vec<f32> = vec![100.0, 100.0, 130.0, 90.0, 170.0, 110.0, 200.0, 100.0];
+        let hash = b.dict(vec![
+            ("curvespoints", f32_bytes(&pen)),
+            ("curvesnumpoints", i32_bytes(&[empty, 4])),
+            ("curveswidth", f32_bytes(&[2.0, 2.0])),
+            (
+                "curvescolors",
+                Value::Data(vec![0, 0, 0, 0xFF, 0x20, 0x40, 0x80, 0xFF]),
+            ),
+            ("curvesstyles", Value::Data(vec![3, 3])),
+        ]);
+        let overlay = b.dict(vec![("SpatialHash", hash)]);
+        let reflow = b.dict(vec![("pageWidthInDocumentCoordsKey", Value::Real(612.0))]);
+        let rich = b.dict(vec![
+            ("Handwriting Overlay", overlay),
+            ("reflowState", reflow),
+        ]);
+        let root = b.dict(vec![("richText", rich)]);
+        let session = b.finish(root);
+        let mut m = Builder::new();
+        let meta_root = m.dict(vec![("noteName", Value::String("Empty".into()))]);
+        let metadata = m.finish(meta_root);
+        zip_file(
+            &src,
+            &[
+                ("Empty/Session.plist", session),
+                ("Empty/metadata.plist", metadata),
+            ],
+        );
+        let book = read(&src, NotebookFormat::Notability).unwrap();
+        let strokes: Vec<_> = book.pages.iter().flat_map(|p| p.strokes.iter()).collect();
+        assert_eq!(strokes.len(), 1, "{empty}: the pen stroke after it is kept");
+        assert_eq!(strokes[0].rgba, [0x20, 0x40, 0x80, 0xFF]);
+    }
+}
+
 #[test]
 fn a_notability_picture_far_below_ends_the_pages() {
     for origin in ["{300, 1e999}", "{300, 3e38}", "{300, nan}"] {
