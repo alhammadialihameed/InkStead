@@ -10,6 +10,12 @@ public struct InkGallery: View {
     @State private var rightToLeft: Bool
     @State private var liveSwitch = true
     @State private var liveSwitchOff = false
+    @State private var taskDone = false
+    @State private var pageNumbers = true
+    @State private var panel = "pages"
+    @State private var layout = "grid"
+    @State private var retention = 90.0
+    @State private var retentionEnds = 0
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -23,6 +29,9 @@ public struct InkGallery: View {
                 controls
                 section("Switch") { switches }
                 section("Button") { buttons }
+                section("Checkbox") { checkboxes }
+                section("Segmented control") { segmented }
+                section("Slider") { sliders }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -104,6 +113,70 @@ public struct InkGallery: View {
                     state("\(variant.rawValue)-disabled") { sample(variant, enabled: false) }
                 }
             }
+        }
+    }
+
+    private var checkboxes: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Toggle(isOn: $taskDone) { Text("Hand in the lab report") }
+                .toggleStyle(.inkCheckbox)
+                .accessibilityIdentifier("gallery.checkbox.task")
+            InkCheckbox(isOn: $taskDone, label: Text("Mark as done"))
+                .accessibilityIdentifier("gallery.checkbox.box")
+            InkChoiceRow(isSelected: pageNumbers, action: { pageNumbers.toggle() }) { Text("Show page numbers") }
+                .accessibilityIdentifier("gallery.checkbox.choice")
+            Toggle(isOn: .constant(true)) { Text("Dimmed, done") }
+                .toggleStyle(.inkCheckbox).disabled(true)
+                .accessibilityIdentifier("gallery.checkbox.disabled")
+            stateRow {
+                state("off") { InkCheckboxBox(on: false) }
+                state("on") { InkCheckboxBox(on: true) }
+                state("pressed-on") { InkCheckboxBox(on: true, pressed: true) }
+                state("focused-off") { InkCheckboxBox(on: false, focused: true) }
+                state("disabled-off") { InkCheckboxBox(on: false, enabled: false) }
+                state("disabled-on") { InkCheckboxBox(on: true, enabled: false) }
+            }
+        }
+    }
+
+    private var segmented: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkSegmentedControl(Text("Panel"), selection: $panel, segments: [
+                InkSegment("pages", Text("Pages")), InkSegment("outline", Text("Outline")), InkSegment("bookmarks", Text("Bookmarks")),
+            ])
+            .accessibilityIdentifier("gallery.segmented.text")
+            InkSegmentedControl(Text("View"), selection: $layout, segments: [
+                InkSegment("grid", Text("Grid"), systemImage: "square.grid.2x2"), InkSegment("list", Text("List"), systemImage: "list.bullet"),
+            ])
+            .frame(maxWidth: 160)
+            .accessibilityIdentifier("gallery.segmented.icons")
+            InkSegmentedControl(Text("Dimmed"), selection: .constant("a"), segments: [InkSegment("a", Text("Short")), InkSegment("b", Text("Detailed"))])
+                .disabled(true)
+                .accessibilityIdentifier("gallery.segmented.disabled")
+            stateRow {
+                state("chosen") { InkSegmentBody(content: Text("Pages"), chosen: true).frame(width: 110) }
+                state("other") { InkSegmentBody(content: Text("Outline"), chosen: false).frame(width: 110) }
+                state("pressed") { InkSegmentBody(content: Text("Outline"), chosen: false, pressed: true).frame(width: 110) }
+                state("focused") { InkSegmentBody(content: Text("Pages"), chosen: true, focused: true).frame(width: 110) }
+                state("disabled") { InkSegmentBody(content: Text("Pages"), chosen: true, enabled: false).frame(width: 110) }
+            }
+        }
+    }
+
+    private var sliders: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkSlider(
+                Text("Target retention"), value: $retention, in: 70...97, step: 1,
+                valueText: Text("\(Int(retention)) %"), hint: Text("More reviews, fewer cards forgotten"),
+                onValueEnd: { _ in retentionEnds += 1 }
+            )
+            .accessibilityIdentifier("gallery.slider")
+            Text("Ended \(retentionEnds) at \(Int(retention))")
+                .font(.caption)
+                .accessibilityIdentifier("gallery.slider.ends")
+            InkSlider(Text("Dimmed"), value: .constant(0.4), in: 0...1)
+                .disabled(true)
+                .accessibilityIdentifier("gallery.slider.disabled")
         }
     }
 
