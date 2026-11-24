@@ -18,6 +18,15 @@ object LinkSafety {
         AfterUnlock,
     }
 
-    /** Today's rule: every link is followed. */
-    fun step(link: KnowledgeRoutes.Link, appLocked: Boolean, capturesWhileLocked: Boolean): Step = Step.Follow
+    /**
+     * Nothing runs while the app is locked, except a blank quick note when quick capture while locked
+     * is on. A link that writes text from the link or starts the microphone asks first; one that
+     * only shows something is followed.
+     */
+    fun step(link: KnowledgeRoutes.Link, appLocked: Boolean, capturesWhileLocked: Boolean): Step = when {
+        appLocked && !(link is KnowledgeRoutes.Link.Capture && capturesWhileLocked) -> Step.AfterUnlock
+        link is KnowledgeRoutes.Link.NewNote || link is KnowledgeRoutes.Link.AddToNote ||
+            link is KnowledgeRoutes.Link.AddTask || link == KnowledgeRoutes.Link.Record -> Step.Confirm
+        else -> Step.Follow
+    }
 }
