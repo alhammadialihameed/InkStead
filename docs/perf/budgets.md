@@ -386,6 +386,29 @@ What this says:
 3. **The late frames around an open or a Back are not broken down yet.** They need a Perfetto trace, ideally on a
    device; the emulator's GPU makes them longer than they would be there.
 
+## Page thumbnails' SVG previews (#183), Android tablet emulator, 24 November 2026
+
+A Perfetto trace of three opens and Backs of the performance notebook (tablet emulator, `-gpu host`, load 13 to 20)
+had half of the app's CPU samples on a Default dispatcher thread right after each open: 0.5 to 1 s each time, in
+`SvgPreview.parse` for the page thumbnails. It read the preview with Kotlin's `Regex.findAll`, which on Android hands
+the whole text to ICU again for every match, so a page cost its preview's length times its shapes. It now uses one
+`java.util.regex.Matcher` per text. `SvgPreviewCostTest` (instrumented; the JVM's regex engine does not copy, so a JVM
+test cannot show it) reads a page of 800 and of 3200 paths:
+
+| Preview | Before | After |
+|---|---|---|
+| 800 paths, 273,000 characters | 680 to 721 ms | 54 to 75 ms |
+| 1600 paths, 548,000 characters | 1,437 ms | 54 ms |
+| 3200 paths, 1.1 million characters | 14.8 to 17.8 s | 77 ms |
+| The Default dispatcher thread over 3 opens and Backs (Perfetto samples) | 485 | 128 |
+
+What it does not show yet: a shorter time to the first page. The open frame itself (up to 255 ms on the emulator) is
+the editor's setup inside composition (the page's strokes and objects over JNA) and composing the editor, and the
+thumbnails, now ready at once, are drawn in the same frames. An A/B of two builds from the same commit, and a device,
+are needed before a frame-time number goes here. `NotebookPictures.inSvg` also uses `findAll` on the previews, but
+only for their few groups and pictures, so its cost stays small. HarmonyOS shows thumbnails through an image URI and
+has no such parser.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
