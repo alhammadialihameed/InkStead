@@ -85,6 +85,60 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(live.value as? String, "0")
     }
 
+    /// Checkbox: the box toggles and reads selected when done; the settings row shows its checkmark as selected.
+    func testTheCheckboxAndTheChoiceRowToggle() {
+        // The toggle trait makes the box a toggle for XCUITest, not a button.
+        let box = app.descendants(matching: .any)["gallery.checkbox.box"]
+        scrollTo(box)
+        XCTAssertFalse(isOn(box))
+        box.tap()
+        XCTAssertTrue(isOn(box))
+        XCTAssertGreaterThanOrEqual(box.frame.width, 44)
+        let choice = app.buttons["gallery.checkbox.choice"]
+        XCTAssertTrue(choice.isSelected)
+        choice.tap()
+        XCTAssertFalse(choice.isSelected)
+    }
+
+    /// Segmented control: a tap chooses a segment, exactly one is selected, the icon segments read their names.
+    func testTheSegmentedControlChoosesOne() {
+        let outline = app.buttons["Outline"]
+        scrollTo(outline)
+        XCTAssertTrue(app.buttons["Pages"].isSelected)
+        outline.tap()
+        XCTAssertTrue(outline.isSelected)
+        XCTAssertFalse(app.buttons["Pages"].isSelected)
+        XCTAssertTrue(app.buttons["List"].exists)
+        XCTAssertGreaterThanOrEqual(outline.frame.height, 40)
+    }
+
+    /// Slider: VoiceOver's adjustable slider with its label and value; letting go hands on the final value once.
+    func testTheSliderHandsOnTheFinalValue() {
+        let slider = app.sliders["Target retention"]
+        scrollTo(slider)
+        XCTAssertEqual(slider.value as? String, "90 %")
+        slider.adjust(toNormalizedSliderPosition: 0.9)
+        let value = (slider.value as? String) ?? ""
+        let ends = app.staticTexts["gallery.slider.ends"]
+        XCTAssertTrue(ends.waitForExistence(timeout: 2))
+        XCTAssertEqual(ends.label, "Ended 1 at \(value.replacingOccurrences(of: " %", with: ""))")
+        XCTAssertFalse(app.sliders["Dimmed"].isEnabled)
+    }
+
+    private func isOn(_ element: XCUIElement) -> Bool {
+        element.isSelected || (element.value as? String) == "1"
+    }
+
+    private func scrollTo(_ element: XCUIElement) {
+        let gallery = app.scrollViews.firstMatch
+        var tries = 0
+        while !element.isHittable && tries < 8 {
+            gallery.swipeUp()
+            tries += 1
+        }
+        XCTAssertTrue(element.isHittable)
+    }
+
     /// Right to left: on sits at the left of the track, the primary button at the left of its row.
     func testRightToLeftMirrors() {
         let primary = app.buttons["gallery.button.primary"]
