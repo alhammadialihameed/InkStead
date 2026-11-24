@@ -373,7 +373,6 @@ fun InkCropBar(line: String, done: InkLabelAction, modifier: Modifier = Modifier
 
 enum class InkDeviceKind { Tablet, Phone, Laptop }
 
-enum class InkSyncState { Synced, Syncing, Offline }
 
 /**
  * A device in Sync and devices: its kind, [name], [meta] ("Synced 2 minutes ago"), the [thisDevice] pill, its [state]
@@ -386,6 +385,7 @@ fun InkDeviceRow(kind: InkDeviceKind, name: String, meta: String, state: InkSync
         InkSyncState.Synced -> DeviceRowTokens.synced(ink)
         InkSyncState.Syncing -> DeviceRowTokens.syncing(ink)
         InkSyncState.Offline -> DeviceRowTokens.offline(ink)
+        InkSyncState.Attention -> DeviceRowTokens.danger(ink)
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -408,7 +408,7 @@ fun InkDeviceRow(kind: InkDeviceKind, name: String, meta: String, state: InkSync
             Text(meta, style = MaterialTheme.typography.bodySmall, color = if (enabled) DeviceRowTokens.meta(ink) else DeviceRowTokens.disabled(ink))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val icon = when (state) { InkSyncState.Synced -> InkIcon.Synced; InkSyncState.Syncing -> InkIcon.Syncing; InkSyncState.Offline -> InkIcon.Offline }
+            val icon = when (state) { InkSyncState.Synced -> InkIcon.Synced; InkSyncState.Syncing -> InkIcon.Syncing; InkSyncState.Offline -> InkIcon.Offline; InkSyncState.Attention -> InkIcon.Alert }
             Icon(painterResource(icon.res), contentDescription = null, tint = stateColor, modifier = Modifier.size(18.dp))
             Text(stateWords, style = MaterialTheme.typography.labelMedium, color = if (enabled) DeviceRowTokens.state(ink) else DeviceRowTokens.disabled(ink))
         }
