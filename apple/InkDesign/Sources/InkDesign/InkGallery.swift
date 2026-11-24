@@ -53,6 +53,14 @@ public struct InkGallery: View {
     @State private var goTo = 0
     @State private var switcherQuery = "phy"
     @State private var switched = "none"
+    @State private var fingerDraws = false
+    @State private var sidebarPick = "physics"
+    @State private var split = 0.5
+    @State private var openTab: String? = "lecture"
+    @State private var tabsOpen = ["notes", "lecture", "lab"]
+    @State private var windowOffset = CGSize.zero
+    @State private var windowSize = CGSize(width: 280, height: 200)
+    @State private var docked = 0
 
     /// Off in the package's drawing test: an inspector can't be drawn by ImageRenderer.
     var presentsPanels = true
@@ -89,6 +97,8 @@ public struct InkGallery: View {
                 section("Popover, Sheet, Side panel") { presented }
                 section("List menu, Edit bar") { menusAndBars }
                 section("Find bar, Page pill, Quick switcher") { finding }
+                section("Toolbar, Sidebar") { toolbarAndSidebar }
+                section("Split view, Document tabs, Floating window") { workspace }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -560,6 +570,56 @@ public struct InkGallery: View {
                 InkSwitcherResult(id: "2", name: "Physics notes", place: "Physics", systemImage: "doc.text", shortcut: "⌘2"),
             ], noMatch: Text("No notebook or note by that name")) { switched = $0.name }
             Text("Switched to \(switched)").font(.caption).accessibilityIdentifier("gallery.switcher.opened")
+        }
+    }
+
+    private var toolbarAndSidebar: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack {
+                InkToolbarTitle(Text(verbatim: "Physics lab"), context: Text("Physics, Notebook"))
+                Spacer()
+                InkToolbarToggle(Text("Draw with finger"), systemImage: "hand.draw", isOn: $fingerDraws)
+                    .accessibilityIdentifier("gallery.toolbar.finger")
+            }
+            VStack(spacing: 2) {
+                ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { id, name, count in
+                    Button { sidebarPick = id } label: {
+                        InkSidebarRow(Text(verbatim: name), systemImage: "folder", count: Text(verbatim: count), isSelected: sidebarPick == id)
+                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .background(InkSidebarRowBackground(isSelected: sidebarPick == id))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .accessibilityIdentifier("gallery.sidebar")
+        }
+    }
+
+    private var workspace: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkSplitView(fraction: $split, label: Text("Divider")) {
+                Text("Lecture 4.pdf").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } trailing: {
+                Text("Physics lab").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(height: 160)
+            .accessibilityIdentifier("gallery.split")
+            InkDocumentTabs(
+                tabs: tabsOpen.map { InkDocumentTab(id: $0, title: $0 == "lecture" ? "Lecture 4.pdf" : $0.capitalized, systemImage: "doc") },
+                selection: $openTab,
+                closeLabel: { Text("Close \($0.title)") },
+                onClose: { tab in tabsOpen.removeAll { $0 == tab.id } }
+            )
+            .accessibilityIdentifier("gallery.docTabs")
+            ZStack(alignment: .topLeading) {
+                Color.clear.frame(height: 260)
+                InkFloatingWindow(Text(verbatim: "Lecture 4.pdf"), offset: $windowOffset, size: $windowSize,
+                                  moveLabel: Text("Move window"), dockLabel: Text("Dock beside"), closeLabel: Text("Close window"),
+                                  onDock: { docked += 1 }, onClose: {}) {
+                    Text("Page 3")
+                }
+            }
+            Text("Docked \(docked)").font(.caption).accessibilityIdentifier("gallery.window.docked")
         }
     }
 

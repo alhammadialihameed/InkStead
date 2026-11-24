@@ -344,6 +344,27 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.switcher.opened"].label, "Switched to Physics lab")
     }
 
+    /// Toolbar toggle, sidebar selection, document tabs (select and close) and the floating window's Dock.
+    func testToolbarSidebarTabsAndWindow() {
+        let finger = app.buttons["gallery.toolbar.finger"].firstMatch
+        scrollTo(finger)
+        finger.tap()
+        XCTAssertEqual(finger.value as? String, "on")
+        let chemistry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chemistry'")).firstMatch
+        chemistry.tap()
+        XCTAssertTrue(chemistry.isSelected)
+        let lab = app.buttons["Lab"].firstMatch
+        scrollTo(lab)
+        lab.tap()
+        XCTAssertTrue(lab.isSelected)
+        app.buttons["Close Notes"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Close Notes"].exists)
+        let dock = app.buttons["Dock beside"].firstMatch
+        scrollTo(dock)
+        dock.tap()
+        XCTAssertEqual(app.staticTexts["gallery.window.docked"].label, "Docked 1")
+    }
+
     /// Taps a field in its middle (its XCUITest frame spans the label and hint too; the middle is the box) and gives
     /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
     /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.

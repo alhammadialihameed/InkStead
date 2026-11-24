@@ -475,3 +475,21 @@ final class InkBarsTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkNavigationTests: XCTestCase {
+    func testSelectedSidebarRowAndOpenDocumentTabUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let row = try Pixels(InkSidebarRowBackground(isSelected: true).frame(width: 200, height: 44), theme: theme)
+            try row.assert(x: 100, y: 0.75, is: SidebarTokens.selectedEdge(c), "row edge, \(theme.rawValue)")
+            try row.assert(x: 100, y: 22, is: SidebarTokens.selected(c), "row fill, \(theme.rawValue)")
+            let toggle = try Pixels(InkToolbarToggle(Text(verbatim: "Finger"), systemImage: "circle", isOn: .constant(true)), theme: theme)
+            try toggle.assert(x: toggle.width / 2, y: 0.75, is: ToolbarTokens.onEdge(c), "toolbar on edge, \(theme.rawValue)")
+        }
+    }
+
+    func testTheSplitSettlesOnItsStops() {
+        XCTAssertEqual(InkSplitView<EmptyView, EmptyView>.stops, [1.0 / 3, 0.5, 2.0 / 3])
+    }
+}
