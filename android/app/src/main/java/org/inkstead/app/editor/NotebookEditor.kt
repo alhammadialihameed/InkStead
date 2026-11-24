@@ -218,7 +218,10 @@ fun NotebookEditorScreen(
     val focus = remember { FocusRequester() }
     // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
     val cv = rememberCanvasScreen(controller)
-    val reading = cv?.state?.readMode == true
+    // The canvas's state changes with the page too: this function reads only the parts it needs.
+    val reading by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.readMode == true } }
+    val canvasNotice by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.notice } }
+    val canvasEditing by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.editing != null } }
     // Focus mode (LRN-10) hides the title bar and the pages panel; the pens stay.
     val focused = org.inkstead.app.study.FocusMode.active
     val bare = reading || focused
@@ -421,7 +424,7 @@ fun NotebookEditorScreen(
         onDispose { canvas?.onOpenLink = {} }
     }
 
-    LaunchedEffect(cv?.state?.notice) {
+    LaunchedEffect(canvasNotice) {
         val st = cv?.state ?: return@LaunchedEffect
         val n = st.notice ?: return@LaunchedEffect
         show(noticeText(context, n, st.noticeCount))
@@ -479,7 +482,8 @@ fun NotebookEditorScreen(
             cards?.refreshMarks()
         }
     }
-    LaunchedEffect(cards?.pageMarks) { surface?.refresh() }
+    // The card marks change with the page: watched here, not read in this function.
+    LaunchedEffect(cards) { androidx.compose.runtime.snapshotFlow { cards?.pageMarks }.collect { surface?.refresh() } }
     LaunchedEffect(state.selection) {
         val c = cards ?: return@LaunchedEffect
         if (state.selection != null) c.lassoMade()
@@ -502,7 +506,7 @@ fun NotebookEditorScreen(
     // and a swipe shows the predictive back preview on the way (P7; M3 Gestures, Predictive back).
     val backCloses = audio?.menu != null ||
         (audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen)) ||
-        cv?.state?.editing != null || cv?.dialog == CanvasDialog.InkBlockScratch || reading || focused ||
+        canvasEditing || cv?.dialog == CanvasDialog.InkBlockScratch || reading || focused ||
         cv?.shapePanel == true || penBoxOpen || state.selection != null || findOpen || infoOpen || panelOpen
     BackHandler(enabled = backCloses) {
         when {
