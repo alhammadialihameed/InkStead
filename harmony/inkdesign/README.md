@@ -149,3 +149,31 @@ checked in the local tests against its page).
 | Recognition result | `InkRecognitionCard` | none | The picked alternative read as selected |
 | Ask card | `InkAskCard` | none (popup or sheet) | "Ask about this, dialog"; Send off while empty |
 | Note views panel | `InkViewTab`, `InkViewActionItem`, `InkViewStaleNotice` | none (in the side bar or a sheet) | "Key points, tab, selected" |
+
+## Group 9, Security, devices and sharing
+
+Every element's colors are in `security/InkSecurityLooks.ets` (one `…Look` per element, from its element tokens,
+each checked in the local tests against its page). The names match Android's `InkSecurityPieces.kt`; the
+device row's state is group 3's `InkSyncState`, as on Android (Attention in danger with its icon).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Camera controls | `InkCameraTool`, `InkCameraBottomBar`, `InkScanDraw.outline` | none (on Camera Kit) | "Take page"; the line announced when it changes |
+| Crop handles | `InkScanDraw.crop`, `InkCropRatios`, `InkCropBar` | none | Corners moved with the screen reader |
+| QR pairing | `InkPairingCode`, `InkPairingWords`, `InkPairingDigits`, `InkPairingCamera`, `InkCodeStandIn` | none | The time left read each minute |
+| Recovery code | `InkRecoveryWords`, `InkRecoveryWarning`, `InkRecoveryActions`, `InkRecoveryField` | none | Each word one item with its number |
+| Device row | `InkDeviceRow`, `InkDeviceDetail`, `InkDeviceIcons` | own-style | "…, Synced 2 minutes ago, Synced" |
+| Sharing row | `InkSharingRow`, `InkJoinRequest` | own-style | The role chip opens its menu |
+| Author colors (a proposal until #310) | `InkAuthorRun`, `InkAuthorLegend`, `InkAuthorAvatar`, `InkWhoWrote`, `inkAuthorColors` | none | "… Written by Noor." |
+| App lock | `InkAppLock`, `InkLockShield`, `InkLockedTab` | none (over User Authentication Kit) | Privacy mode hides the recent-tasks picture |
+| Onboarding step | `InkOnboardingStep`, `InkStepDots`, `InkPromise` | none | "Step 2 of 3. …" |
+
+## Group 10, System surfaces
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Widget | `InkWidgetLook`, `InkWidgetPreview` (gallery); the app's service widget (`widget/pages/CaptureCard`) takes the widget tokens as color resources, light and dark | native (ArkTS service widget) | The card in dark mode; "Write, button" |
+| Live Activity | `InkLiveActivityLook`, `InkLiveViewPreview` (gallery) | native (Live View Kit, or an ongoing notification) | Whether Live View Kit lets Inkstead in |
+| Control Center control | `InkControlCenterControlLook` only | none: HarmonyOS Control Panel has no place for apps | The lock screen's note entry |
+
+The gallery now holds all 134 element pages; the local test checks the count.

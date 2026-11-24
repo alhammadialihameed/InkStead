@@ -333,5 +333,62 @@ export {
   InkWaveform
 } from './src/main/ets/audio/InkAudioPieces';
 
+// Group 9: Security, devices and sharing.
+export {
+  InkAppLockLook,
+  InkAuthorColorsLook,
+  InkCameraControlsLook,
+  InkCropHandlesLook,
+  InkDeviceRowLook,
+  InkOnboardingStepLook,
+  InkQrPairingLook,
+  InkRecoveryCodeLook,
+  InkSharingRowLook
+} from './src/main/ets/security/InkSecurityLooks';
+export {
+  InkAppLock,
+  InkAuthor,
+  InkAuthorAvatar,
+  inkAuthorColors,
+  InkAuthorLegend,
+  InkAuthorPair,
+  InkAuthorRun,
+  InkCameraBottomBar,
+  InkCameraTool,
+  InkCodeStandIn,
+  InkCropBar,
+  InkCropRatios,
+  InkDeviceDetail,
+  InkDeviceIcons,
+  InkDeviceKind,
+  InkDeviceRow,
+  InkJoinRequest,
+  InkLabelAction,
+  InkLockedTab,
+  InkLockShield,
+  InkOnboardingStep,
+  InkPairingCamera,
+  InkPairingCode,
+  InkPairingDigits,
+  InkPairingWords,
+  InkPromise,
+  InkRecoveryActions,
+  InkRecoveryField,
+  InkRecoveryWarning,
+  InkRecoveryWords,
+  InkScanDraw,
+  InkSharingRow,
+  InkStepDots,
+  InkWhoWrote
+} from './src/main/ets/security/InkSecurityPieces';
+
+// Group 10: System surfaces.
+export {
+  InkControlCenterControlLook,
+  InkLiveActivityLook,
+  InkWidgetLook
+} from './src/main/ets/system/InkSystemLooks';
+export { InkLiveViewPreview, InkWidgetPreview } from './src/main/ets/system/InkSystemPieces';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
