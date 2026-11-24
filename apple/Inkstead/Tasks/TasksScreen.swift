@@ -1088,14 +1088,11 @@ private struct TaskPanel: View {
                         .accessibilityLabel(Text(k: "Close"))
                     }
                     HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
-                        Button { model.setDone(task, !task.done) } label: {
-                            Image(systemName: task.done ? "checkmark.square.fill" : "square")
-                                .font(.title2)
-                                .foregroundStyle(task.done ? colors.accent : colors.outlineStrong)
-                                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
+                        // The design system's Checkbox (InkDesign): only the box toggles.
+                        InkCheckbox(
+                            isOn: Binding(get: { task.done }, set: { model.setDone(task, $0) }),
+                            label: Text(k: task.done ? "Mark as not done" : "Mark as done")
+                        )
                         if task.source == .notebook, task.objectID != nil {
                             // The ink as the title, as on the row.
                             TaskInkView(task: task, library: model.library, height: 40)

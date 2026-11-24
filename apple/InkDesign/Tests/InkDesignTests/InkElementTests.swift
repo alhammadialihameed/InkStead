@@ -130,7 +130,7 @@ final class InkButtonTests: XCTestCase {
 
 /// A view drawn at 2× in sRGB, read back in points.
 @MainActor
-private struct Pixels {
+struct Pixels {
     private let bytes: [UInt8]
     private let pixelWidth: Int
     private let scale: CGFloat = 2

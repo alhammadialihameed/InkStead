@@ -931,12 +931,12 @@
       "token-opacity": 1
     },
     "apple/Inkstead/Tasks/TasksScreen.swift": {
-      "raw-control": 36,
+      "raw-control": 35,
       "token-opacity": 4
     },
     "apple/Inkstead/Tasks/TextFileScreens.swift": {
       "fixed-color": 2,
-      "raw-control": 20
+      "raw-control": 19
     },
     "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
       "raw-control": 21
