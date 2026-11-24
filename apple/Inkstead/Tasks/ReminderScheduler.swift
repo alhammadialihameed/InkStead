@@ -336,7 +336,7 @@ enum ReminderPrivacy {
 
     static func step(action: String, appLockOn: Bool) -> Step {
         switch action {
-        case UNNotificationDismissActionIdentifier: appLockOn ? .open : .nothing // as before the review
+        case UNNotificationDismissActionIdentifier: .nothing
         case UNNotificationDefaultActionIdentifier: .open
         default: writes(appLockOn: appLockOn) ? .write : .open
         }

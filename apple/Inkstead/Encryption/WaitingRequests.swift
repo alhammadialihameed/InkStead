@@ -38,7 +38,7 @@ final class WaitingRequests {
     /// Whether `entry` may still be handed on at `now` (a clock set back counts as too old).
     nonisolated static func isFresh(_ entry: Entry, now: Date) -> Bool {
         let age = now.timeIntervalSince(entry.at)
-        return true // as before the review: no expiry
+        return age >= 0 && age <= (entry.request == .record ? recordMaxAge : maxAge)
     }
 
     private let defaults: UserDefaults
@@ -86,9 +86,15 @@ final class WaitingRequests {
     /// on. Called again by each request's handler once it is handled, so the queue never empties
     /// in one pass, with each request's screen replacing the one before.
     func handOn() {
-        // As before the review: at once, in the same pass.
-        guard !entries.isEmpty, !lockedNow(), let next = take() else { return }
-        deliver(next)
+        guard !handing, !entries.isEmpty else { return }
+        handing = true
+        DispatchQueue.main.async { [self] in
+            MainActor.assumeIsolated {
+                handing = false
+                guard !lockedNow(), let next = take() else { return }
+                deliver(next)
+            }
+        }
     }
 
     static func deliverToApp(_ request: WaitingRequest) {
