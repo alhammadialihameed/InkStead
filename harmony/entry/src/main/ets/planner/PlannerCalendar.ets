@@ -11,6 +11,7 @@ import { SheetHeader } from '../canvas/InsertSheets';
 import { isoOfMs } from '../knowledge/Dates';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { agendaEvents, eventText, PlannerEvent } from './PlannerModel';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // System calendar events on a planner page (Q-PAG-13), together with the library's own agenda (dated
 // tasks and calendar notes): read-only, fetched when the sheet opens and never stored. "Put on page"
@@ -126,11 +127,12 @@ export struct PlannerCalendarSheet {
                 .layoutWeight(1)
                 .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
-              Button($r('app.string.planner_put_on_page'))
-                .fontSize(TypeSize.footnote)
-                .height(32)
+              InkButton({
+                label: $r('app.string.planner_put_on_page'),
+                variant: InkButtonVariant.PRIMARY,
+                onTap: () => this.onPut(eventText(e, (ms: number) => this.time(ms)))
+              })
                 .responseRegion({ x: 0, y: (32 - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
-                .onClick(() => this.onPut(eventText(e, (ms: number) => this.time(ms))))
             }
             .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s1, bottom: Spacing.s1 })
           }

@@ -21,7 +21,7 @@ import {
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C';
@@ -300,27 +300,25 @@ export struct ScanView {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Button($r('app.string.sc_add_pages'))
-          .height(44)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline, radius: 12 })
-          .enabled(!this.cropping)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.sc_add_pages'),
+          variant: InkButtonVariant.SECONDARY,
+          available: !this.cropping,
+          controlId: 'scanAddPages',
+          onTap: () => {
             this.retake = -1;
             this.phase = 'scanner';
-          })
-          .id('scanAddPages')
-        Button(this.plural($r('app.plural.sc_save_pages'), this.pages.length))
-          .height(44)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .borderRadius(12)
-          .enabled(!this.cropping && this.pages.length > 0)
-          .onClick(() => {
+          }
+        })
+        InkButton({
+          label: this.plural($r('app.plural.sc_save_pages'), this.pages.length),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.cropping && this.pages.length > 0,
+          controlId: 'scanSaveOpen',
+          onTap: () => {
             this.saveOpen = true;
-          })
-          .id('scanSaveOpen')
+          }
+        })
       }
       .width('100%')
       .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
@@ -577,29 +575,27 @@ export struct ScanView {
   @Builder
   cropBar() {
     Row({ space: Spacing.s3 }) {
-      Button($r('app.string.sc_whole_photo'))
-        .height(44)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline, radius: 12 })
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.sc_whole_photo'),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'scanCropWhole',
+        onTap: () => {
           this.draft = wholeQuad();
-        })
-        .id('scanCropWhole')
+        }
+      })
       Blank()
-      Button($r('app.string.sc_cancel'))
-        .height(44)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.sc_cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => {
           this.cropping = false;
-        })
-      Button($r('app.string.sc_done'))
-        .height(44)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .borderRadius(12)
-        .onClick(() => {
+        }
+      })
+      InkButton({
+        label: $r('app.string.sc_done'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'scanCropDone',
+        onTap: () => {
           if (!usableQuad(this.draft)) {
             this.toast($r('app.string.sc_crop_unusable'));
             return;
@@ -609,8 +605,8 @@ export struct ScanView {
           this.update((p: ScanPage) => {
             p.quad = quad;
           });
-        })
-        .id('scanCropDone')
+        }
+      })
     }
     .width('100%')
     .padding({ left: Spacing.s6, right: Spacing.s6, top: Spacing.s3, bottom: Spacing.s3 })
@@ -668,19 +664,19 @@ export struct ScanView {
           .padding(3)
           .borderRadius(12)
           .backgroundColor(this.c().surfaceSunken)
-          Button($r('app.string.sc_use_for_all'))
-            .height(44)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.sc_use_for_all'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'scanFilterAll',
+            onTap: () => {
               const f = this.selected()?.filter ?? 'original';
               this.pages = this.pages.map((p: ScanPage) => {
                 const c = p.copy();
                 c.filter = f;
                 return c;
               });
-            })
-            .id('scanFilterAll')
+            }
+          })
           this.toolButton(IconPaths.scan, $r('app.string.sc_retake'), 'scanRetake', () => {
             this.retake = this.sel;
             this.phase = 'scanner';
@@ -780,27 +776,27 @@ export struct ScanView {
             this.recognizeRow()
           }
           Row({ space: Spacing.s3 }) {
-            Button($r('app.string.sc_cancel'))
-              .layoutWeight(1)
-              .height(48)
-              .fontColor(this.c().onSurface)
-              .backgroundColor(this.c().surfaceRaised)
-              .border({ width: 1, color: this.c().outline, radius: 12 })
-              .enabled(!this.saving)
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.sc_cancel'),
+              variant: InkButtonVariant.SECONDARY,
+              available: !this.saving,
+              fill: true,
+              onTap: () => {
                 this.saveOpen = false;
-              })
-            Button(this.saveLabel())
-              .layoutWeight(2)
-              .height(48)
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .borderRadius(12)
-              .enabled(!this.saving && this.problem().length === 0)
-              .onClick(() => {
+              }
+            })
+              .layoutWeight(1)
+            InkButton({
+              label: this.saveLabel(),
+              variant: InkButtonVariant.PRIMARY,
+              available: !this.saving && this.problem().length === 0,
+              fill: true,
+              controlId: 'scanSaveGo',
+              onTap: () => {
                 this.save();
-              })
-              .id('scanSaveGo')
+              }
+            })
+              .layoutWeight(2)
           }
           .width('100%')
         }
@@ -1118,12 +1114,13 @@ export struct ScanView {
         Text($r('app.string.sc_discard_body')).fontSize(TypeSize.body).fontColor(this.c().onSurfaceMuted)
         Row({ space: Spacing.s3 }) {
           Blank()
-          Button($r('app.string.sc_keep'))
-            .fontColor(this.c().onSurface)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.sc_keep'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => {
               this.discardOpen = false;
-            })
+            }
+          })
           Button($r('app.string.sc_discard'))
             .fontColor(this.c().danger)
             .backgroundColor(Color.Transparent)

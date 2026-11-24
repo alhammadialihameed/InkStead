@@ -24,7 +24,7 @@ import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 /**
  * Settings › Sync and devices (flow 7, design/sync.md). With sync off: "Sync is off", choose how
@@ -284,14 +284,13 @@ export struct SyncSettingsView {
         .accessibilityGroup(true)
       }
       .width('100%')
-      Button($r('app.string.sync_now'))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().accentContainer)
-        .height(Size.hitTarget - 8)
-        .enabled(this.view.state !== 'offline')
-        .onClick(() => SyncCenter.syncNow())
-        .id('syncNow')
+      InkButton({
+        label: $r('app.string.sync_now'),
+        variant: InkButtonVariant.SECONDARY,
+        available: this.view.state !== 'offline',
+        controlId: 'syncNow',
+        onTap: () => SyncCenter.syncNow()
+      })
       Divider().color(this.c().outline)
       if (this.view.server.length > 0) {
         this.valueRow($r('app.string.sync_server_row'), ltr(this.view.server))

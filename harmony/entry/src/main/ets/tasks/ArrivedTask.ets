@@ -19,6 +19,7 @@ import { AppSettings } from '../common/AppSettings';
 import { SearchJump, setSearchJump } from '../search/SearchModel';
 import { ReminderScheduler } from './ReminderScheduler';
 import { Arrival, ARRIVED_KEY, arrivalFor, decodeArrival, encodeArrival } from './ArrivedRules';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 export { ARRIVED_KEY } from './ArrivedRules';
 
@@ -104,33 +105,27 @@ export struct ArrivedTaskBar {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Button($r('app.string.r2_opened_done'), { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(12)
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .onClick(() => this.done())
-          .id('arrivedDone')
-        Button($r('app.string.r2_opened_later'), { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(12)
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .onClick(() => this.later())
-          .id('arrivedLater')
-        Button($r('app.string.r2_opened_tasks'), { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(12)
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.r2_opened_done'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'arrivedDone',
+          onTap: () => this.done()
+        })
+        InkButton({
+          label: $r('app.string.r2_opened_later'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'arrivedLater',
+          onTap: () => this.later()
+        })
+        InkButton({
+          label: $r('app.string.r2_opened_tasks'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'arrivedTasks',
+          onTap: () => {
             this.arrived = '';
             this.onTasks();
-          })
-          .id('arrivedTasks')
+          }
+        })
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 16 })
         }

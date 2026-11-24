@@ -43,7 +43,7 @@ import {
 } from './TaskFlow9';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkTextField } from 'inkdesign';
 
 /** Main's source menu order: notebooks, notes, todo.txt. */
 const SOURCES: string[] = ['notebook', 'markdown', 'todotxt'];
@@ -361,21 +361,20 @@ export struct TasksView {
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.t9_cancel'), { type: ButtonType.Normal })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .height(Size.hitTarget)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.t9_cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.newOpen = false;
-          })
-        Button($r('app.string.t9_add_task'), { type: ButtonType.Normal })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .borderRadius(Radius.m)
-          .height(Size.hitTarget)
-          .enabled(this.newTask.trim().length > 0)
-          .onClick(() => this.addTask())
-          .id('addTask')
+          }
+        })
+        InkButton({
+          label: $r('app.string.t9_add_task'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.newTask.trim().length > 0,
+          controlId: 'addTask',
+          onTap: () => this.addTask()
+        })
       }
       .width('100%')
     }
@@ -429,19 +428,20 @@ export struct TasksView {
       .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.t9_cancel'), { type: ButtonType.Normal })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.t9_cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.saveSheet = false;
-          })
-        Button($r('app.string.t9_save_view'), { type: ButtonType.Normal })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .borderRadius(Radius.m)
-          .enabled(this.saveName.trim().length > 0)
-          .onClick(() => this.saveView())
-          .id('confirmSaveView')
+          }
+        })
+        InkButton({
+          label: $r('app.string.t9_save_view'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.saveName.trim().length > 0,
+          controlId: 'confirmSaveView',
+          onTap: () => this.saveView()
+        })
       }
       .width('100%')
     }
@@ -465,13 +465,11 @@ export struct TasksView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.t9_turn_on'), { type: ButtonType.Normal })
-        .backgroundColor(this.c().surfaceRaised)
-        .fontColor(this.c().onSurface)
-        .border({ width: 1, color: this.c().outline })
-        .borderRadius(Radius.m)
-        .height(Size.hitTarget)
-        .onClick(() => this.askNotifications())
+      InkButton({
+        label: $r('app.string.t9_turn_on'),
+        variant: InkButtonVariant.SECONDARY,
+        onTap: () => this.askNotifications()
+      })
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 18 })
       }
@@ -941,14 +939,12 @@ export struct TasksView {
               .fontColor(this.c().onSurfaceMuted)
               .layoutWeight(1)
               .id('taskReadAs')
-            Button($r('app.string.cg_correct'), { type: ButtonType.Normal })
-              .height(Size.hitTarget)
-              .fontSize(TypeSize.footnote)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().accent)
-              .backgroundColor(Color.Transparent)
-              .onClick(() => this.openCorrect())
-              .id('taskCorrect')
+            InkButton({
+              label: $r('app.string.cg_correct'),
+              variant: InkButtonVariant.QUIET,
+              controlId: 'taskCorrect',
+              onTap: () => this.openCorrect()
+            })
           }
           .width('100%')
           .padding(Spacing.s2)
@@ -963,15 +959,17 @@ export struct TasksView {
         this.detailRow(KIcons.list, $r('app.string.kn_tags'), (this.detail as TaskItem).tags
           .concat((this.detail as TaskItem).projects).concat((this.detail as TaskItem).contexts).join(' '))
         Row({ space: Spacing.s2 }) {
-          Button($r('app.string.kn_open_source'), { type: ButtonType.Capsule })
-            .backgroundColor(this.c().surfaceRaised)
-            .fontColor(this.c().onSurface)
-            .onClick(() => this.openSource())
+          InkButton({
+            label: $r('app.string.kn_open_source'),
+            variant: InkButtonVariant.SECONDARY,
+            onTap: () => this.openSource()
+          })
           Blank()
-          Button($r('app.string.kn_edit_dates'), { type: ButtonType.Capsule })
-            .backgroundColor(this.c().accent)
-            .fontColor(this.c().onAccent)
-            .onClick(() => this.editDates())
+          InkButton({
+            label: $r('app.string.kn_edit_dates'),
+            variant: InkButtonVariant.PRIMARY,
+            onTap: () => this.editDates()
+          })
         }
         .width('100%')
       }
@@ -1025,18 +1023,20 @@ export struct TasksView {
       }
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().surfaceRaised)
-          .fontColor(this.c().onSurface)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => {
             this.correctSheet = false;
-          })
-        Button($r('app.string.cg_correct_save'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .enabled(!this.correctBusy && this.correctWords.length > 0)
-          .onClick(() => this.saveCorrect())
-          .id('taskCorrectSave')
+          }
+        })
+        InkButton({
+          label: $r('app.string.cg_correct_save'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.correctBusy && this.correctWords.length > 0,
+          controlId: 'taskCorrectSave',
+          onTap: () => this.saveCorrect()
+        })
       }
       .width('100%')
     }
