@@ -70,6 +70,7 @@ import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkTextField
 
 /** Export types (DOC-06). */
 enum class ExportType { Flattened, Layers, Original }
@@ -328,13 +329,7 @@ internal fun HighlightDialog(
                 Text(highlight.quote, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
                 if (onKind != null) MarkKindRow(highlight.kind, onKind)
                 if (!highlight.isLine) HighlightSwatches(selected = color) { color = it.hex }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.doc_note)) },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth().testTag("highlightNote"),
-                )
+                InkTextField(note, { note = it }, stringResource(R.string.doc_note), modifier = Modifier.fillMaxWidth().testTag("highlightNote"), lines = 2, minLines = 2)
                 Row {
                     InkButton(stringResource(R.string.doc_copy), onCopy, style = InkButtonStyle.Quiet)
                     InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.QuietDanger)
@@ -400,13 +395,7 @@ internal fun NotePickerDialog(repository: InkRepository, title: Int = R.string.d
         title = { Text(stringResource(title)) },
         text = {
             Column {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.doc_find_note)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                InkTextField(query, { query = it }, stringResource(R.string.doc_find_note), modifier = Modifier.fillMaxWidth(), showLabel = false)
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     items(notes, key = { it.path }) { n ->
                         Text(

@@ -165,14 +165,7 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                 )
                 when (draft.answerMode) {
                     CardDraft.AnswerMode.Select -> SidePicture(draft.answer, stringResource(R.string.study_lasso_answer))
-                    CardDraft.AnswerMode.Type -> OutlinedTextField(
-                        value = draft.answerText,
-                        onValueChange = { text -> update { it.copy(answerText = text) } },
-                        label = { Text(stringResource(R.string.study_answer)) },
-                        minLines = 2,
-                        maxLines = 6,
-                        modifier = Modifier.fillMaxWidth().testTag("cardAnswerText"),
-                    )
+                    CardDraft.AnswerMode.Type -> InkTextField(draft.answerText, { text -> update { it.copy(answerText = text) } }, stringResource(R.string.study_answer), modifier = Modifier.fillMaxWidth().testTag("cardAnswerText"), lines = 2, minLines = 2, maxLines = 6)
                     CardDraft.AnswerMode.Write -> {
                         val shape = RoundedCornerShape(Radius.m)
                         Box(Modifier.fillMaxWidth().background(ink.page, shape).border(1.dp, ink.outline, shape)) {

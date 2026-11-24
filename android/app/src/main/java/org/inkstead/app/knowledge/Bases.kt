@@ -332,14 +332,7 @@ fun BaseScreen(
                 onBack = onBack,
             ) {
                 if (searching) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.search)) },
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp).testTag("baseSearchField"),
-                    )
+                    InkTextField(query, { query = it }, stringResource(R.string.search), modifier = Modifier.widthIn(max = 260.dp).heightIn(min = 48.dp).testTag("baseSearchField"), showLabel = false, textStyle = MaterialTheme.typography.bodyMedium)
                 }
                 KbIconButton(R.drawable.ic_search, stringResource(R.string.search), pressed = searching, tag = "baseSearch") {
                     searching = !searching

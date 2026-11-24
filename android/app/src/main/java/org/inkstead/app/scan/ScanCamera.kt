@@ -410,12 +410,7 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanOpenSettings"))
                 }
-                OutlinedButton(
-                    onClick = onImport,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ink.outline),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"),
-                ) { Text(stringResource(R.string.scan_import_instead), color = ink.onSurface) }
+                InkButton(stringResource(R.string.scan_import_instead), onImport, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"))
                 InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose"))
             }
         }

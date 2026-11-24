@@ -92,6 +92,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * The screens of sharing (M8, SYN-24 and SYN-25, docs/collaboration.md 2 and 3): the list of
@@ -463,14 +464,7 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                     modifier = Modifier.testTag(if (overLan) "joinOverLan" else "joinIntro"),
                 )
                 Spacer(Modifier.height(Spacing.s3))
-                OutlinedTextField(
-                    value = link,
-                    onValueChange = { link = it; error = null },
-                    label = { Text(stringResource(R.string.collab_link)) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
-                    modifier = Modifier.fillMaxWidth().testTag("joinLink"),
-                )
+                InkTextField(link, { link = it; error = null }, stringResource(R.string.collab_link), modifier = Modifier.fillMaxWidth().testTag("joinLink"), textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
                 Spacer(Modifier.height(Spacing.s3))
                 NameField(name, { name = it }, tag = "joinName")
                 error?.let {
@@ -496,15 +490,7 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
 
 @Composable
 private fun NameField(value: String, onValueChange: (String) -> Unit, tag: String, modifier: Modifier = Modifier) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.collab_your_name)) },
-        supportingText = { Text(stringResource(R.string.collab_your_name_hint)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
-        modifier = modifier.fillMaxWidth().testTag(tag),
-    )
+    InkTextField(value, onValueChange, stringResource(R.string.collab_your_name), modifier = modifier.fillMaxWidth().testTag(tag), hint = stringResource(R.string.collab_your_name_hint), keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words))
 }
 
 /** The 6 digits both screens show, as "123 456". */

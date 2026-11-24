@@ -324,13 +324,7 @@ private fun ColumnScope.TranscriptBody(
     Status(job, t, percent, heldBack, onTranscribe = { queue(again = it) }, onStop = { j -> SpeechQueue.cancel(j) })
 
     if (searching && t != null) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text(stringResource(R.string.transcript_search)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.s2).testTag("transcriptSearch"),
-        )
+        InkTextField(query, { query = it }, stringResource(R.string.transcript_search), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.s2).testTag("transcriptSearch"), showLabel = false)
     }
 
     // Speakers: a chip each, tap to name (flow 5).

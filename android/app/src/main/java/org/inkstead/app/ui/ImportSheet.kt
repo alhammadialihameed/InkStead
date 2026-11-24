@@ -1355,12 +1355,7 @@ private fun ImportingStep(flow: ImportFlow) {
                 color = ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f).widthIn(min = 200.dp),
             )
-            OutlinedButton(
-                onClick = { flow.close() },
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"),
-            ) { Text(stringResource(R.string.imp_background), color = ink.onSurface, fontWeight = FontWeight.SemiBold) }
+            InkButton(stringResource(R.string.imp_background), { flow.close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"))
         }
     }
 }
@@ -1604,12 +1599,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedButton(
-                    onClick = { saveReport(context, outcome, title, rows) },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ink.outline),
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"),
-                ) { Text(stringResource(R.string.ex_report_save), color = ink.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+                InkButton(stringResource(R.string.ex_report_save), { saveReport(context, outcome, title, rows) }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"))
                 InkButton(stringResource(R.string.ex_report_show), { flow.showInLibrary() }, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"))
             }
         }
@@ -1644,19 +1634,7 @@ private fun LookRowView(row: LookRow, modifier: Modifier, onAction: (LookAction)
             }
         }
         row.action?.let { action ->
-            OutlinedButton(
-                onClick = { onAction(action) },
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, ink.outline),
-                modifier = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock"),
-            ) {
-                Text(
-                    stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock),
-                    color = ink.onSurface,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            InkButton(stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock), { onAction(action) }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock"))
         }
     }
 }

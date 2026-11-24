@@ -73,6 +73,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Typing in a text box or table cell (PAG-15, PAG-16). The field holds the raw Markdown; every
@@ -278,13 +279,7 @@ fun StickersSheet(canvas: CanvasController, lang: String, onPick: (StickerPack, 
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 packs.forEach { p -> CvChip(p.name, p.id == pack?.id, { pack = p }) }
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.cv_search_stickers)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            InkTextField(query, { query = it }, stringResource(R.string.cv_search_stickers), modifier = Modifier.fillMaxWidth(), showLabel = false)
             if (stickers.isEmpty()) {
                 Text(stringResource(R.string.cv_no_stickers), color = ink.onSurfaceMuted, modifier = Modifier.padding(Spacing.s3))
             } else {
@@ -425,13 +420,7 @@ fun LinkPrompt(
         title = { Text(stringResource(R.string.cv_link_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.cv_link_hint)) },
-                    modifier = Modifier.fillMaxWidth().testTag("textPrompt"),
-                )
+                InkTextField(text, { text = it }, stringResource(R.string.cv_link_hint), modifier = Modifier.fillMaxWidth().testTag("textPrompt"), showLabel = false)
                 if (pages.size > 1) {
                     Text(stringResource(R.string.cv_link_pages), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
                     Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
