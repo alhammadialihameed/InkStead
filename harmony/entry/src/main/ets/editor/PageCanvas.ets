@@ -134,7 +134,7 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant, InkEditBarLook } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook } from 'inkdesign';
 
 interface ScreenPoint {
   x: number;
@@ -192,8 +192,6 @@ const DOUBLE_TAP_MS = 300;
 /** Space around the page at the fitted zoom. */
 const PAGE_MARGIN_VP = 16;
 /** The small card beside strokes that became a flashcard. */
-const CARD_MARK_EDGE = '#2C8C99';
-const CARD_MARK_FILL = '#E6FFFFFF';
 const HANDLE_VP = 7;
 /** A shape's own handles take a 48 vp region (HDS, PEN-33): 24 vp around their center. */
 const SHAPE_HANDLE_REACH_VP = 24;
@@ -2473,8 +2471,10 @@ export struct PageCanvas {
     const w = 12 * hair;
     const h = 9 * hair;
     ctx.lineWidth = 1.2 * hair;
-    ctx.strokeStyle = CARD_MARK_EDGE;
-    ctx.fillStyle = CARD_MARK_FILL;
+    // Card mark (group 7): its icon color as the edge, on its fill.
+    const look = InkCardMarkLook.of(this.c());
+    ctx.strokeStyle = look.icon;
+    ctx.fillStyle = look.fill;
     for (const b of marks) {
       const x = b.x + b.width + 6 * hair;
       const y = b.y - 6 * hair;

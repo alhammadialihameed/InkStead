@@ -265,11 +265,14 @@ export class InkTipLook {
 @Component
 export struct InkTip {
   @Prop label: ResourceStr = $r('app.string.ink_tip');
+  /** The tip's title above its words ("Undo with two fingers"); empty for none. */
+  @Prop title: ResourceStr = '';
   @Prop text: ResourceStr = '';
   @Prop gotIt: ResourceStr = $r('app.string.ink_tip_got_it');
   @Prop turnOff: ResourceStr = '';
   @Prop closeLabel: ResourceStr = $r('app.string.ink_close');
   @Prop theme: string = '';
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onGotIt: () => void = () => {};
   onTurnOff: () => void = () => {};
@@ -288,6 +291,12 @@ export struct InkTip {
           () => this.onClose())
       }
       .width('100%')
+      if (inkIsSet(this.title)) {
+        Text(this.title)
+          .fontSize(TypeSize.callout)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.look().text)
+      }
       Text(this.text)
         .fontSize(TypeSize.subhead)
         .lineHeight(LineHeight.subhead)
@@ -295,10 +304,16 @@ export struct InkTip {
       Divider().color(this.look().divider)
       Row({ space: Spacing.s2 }) {
         if (inkIsSet(this.turnOff)) {
-          inkTextAction(this.turnOff, this.look().quietAction, true, () => this.onTurnOff())
+          Row() {
+            inkTextAction(this.turnOff, this.look().quietAction, true, () => this.onTurnOff())
+          }
+          .id(`${this.controlId}TurnOff`)
         }
         Blank()
-        inkTextAction(this.gotIt, this.look().action, true, () => this.onGotIt())
+        Row() {
+          inkTextAction(this.gotIt, this.look().action, true, () => this.onGotIt())
+        }
+        .id(`${this.controlId}GotIt`)
       }
       .width('100%')
     }
@@ -307,6 +322,7 @@ export struct InkTip {
     .backgroundColor(this.look().container)
     .border({ width: 1, color: this.look().edge })
     .borderRadius(Radius.l)
+    .id(this.controlId)
   }
 
   private look(): InkTipLook {
