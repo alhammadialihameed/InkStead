@@ -142,6 +142,7 @@ import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { ListMirror } from './ListMirror';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -242,6 +243,9 @@ export struct NotebookEditor {
   @State deletedPages: DeletedPage[] = [];
   /** Flow 2: headings found in the handwriting, the paper the sheet starts with, Notebook settings. */
   @State headings: HandwritingHeading[] = [];
+  private pagesMirror: ListMirror<PageSummary> = new ListMirror<PageSummary>();
+  private deletedMirror: ListMirror<DeletedPage> = new ListMirror<DeletedPage>();
+  private headingsMirror: ListMirror<HandwritingHeading> = new ListMirror<HandwritingHeading>();
   @State paperDefaultsMode: boolean = false;
   @State paperStart: PagePaper = plainPaper();
   @State notebookSettingsSheet: boolean = false;
@@ -4783,9 +4787,16 @@ export struct NotebookEditor {
     if (c === undefined) {
       return;
     }
-    this.pages = c.pages.slice();
-    this.deletedPages = c.deletedPages.slice();
-    this.headings = c.headings.slice();
+    // Only lists the controller replaced: a stroke changes none, and a new list builds the Pages panel again.
+    if (this.pagesMirror.changed(c.pages)) {
+      this.pages = c.pages.slice();
+    }
+    if (this.deletedMirror.changed(c.deletedPages)) {
+      this.deletedPages = c.deletedPages.slice();
+    }
+    if (this.headingsMirror.changed(c.headings)) {
+      this.headings = c.headings.slice();
+    }
     const turned = this.pageIndex !== c.pageIndex;
     this.pageIndex = c.pageIndex;
     // Another page ends a replay of this one.
