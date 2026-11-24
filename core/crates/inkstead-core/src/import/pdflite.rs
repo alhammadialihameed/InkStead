@@ -650,6 +650,10 @@ pub(crate) struct Doc {
     /// Where each `endstream` is, found once: a stream without a usable `/Length` looked for it
     /// from its start to the end of the file, for every object of a rebuilt file.
     endstreams: std::cell::OnceCell<Vec<usize>>,
+    /// Each /Resources object the page tree names, read once: pages that each name the same
+    /// object share one copy of it (a deep copy per page was the blowup of inherited resources
+    /// again, #542).
+    resources: std::cell::RefCell<HashMap<u32, std::rc::Rc<Dict>>>,
 }
 
 /// A decoded object stream: its data, where the objects start, and each object's number and
@@ -722,6 +726,7 @@ impl Doc {
             visits: Default::default(),
             object_stream: Default::default(),
             endstreams: Default::default(),
+            resources: Default::default(),
         };
         if !doc.read_xref() {
             doc.rebuild()?;
@@ -1195,8 +1200,8 @@ impl Doc {
             return;
         }
         let mut here = inherited.clone();
-        if let Some(res) = self.entry(node, "Resources").as_dict() {
-            here.resources = Some(std::rc::Rc::new(res.clone()));
+        if let Some(res) = self.resources_of(node) {
+            here.resources = Some(res);
         }
         if let Some(b) = self.rect(node, "MediaBox") {
             here.media = Some(b);
@@ -1246,6 +1251,23 @@ impl Doc {
         });
     }
 
+    /// A node's /Resources, shared: written in place it is the node's own; as an object it is
+    /// read once and shared by every node that names it.
+    fn resources_of(&self, node: &Dict) -> Option<std::rc::Rc<Dict>> {
+        let Some(Obj::Ref((num, _))) = node.get("Resources") else {
+            return self
+                .entry(node, "Resources")
+                .as_dict()
+                .map(|d| std::rc::Rc::new(d.clone()));
+        };
+        if let Some(res) = self.resources.borrow().get(num) {
+            return Some(res.clone());
+        }
+        let res = std::rc::Rc::new(self.entry(node, "Resources").as_dict()?.clone());
+        self.resources.borrow_mut().insert(*num, res.clone());
+        Some(res)
+    }
+
     fn rect(&self, dict: &Dict, key: &str) -> Option<[f64; 4]> {
         let v = self.entry(dict, key);
         let a = v.as_array()?;
@@ -1266,25 +1288,39 @@ impl Doc {
 
     /// The page's content, all streams joined by a line break; `None` past
     /// `MAX_PAGE_CONTENT` in all.
+    #[cfg(test)]
     pub fn page_content(&self, page: &PageInfo) -> Option<Vec<u8>> {
-        let contents = page.dict.get("Contents")?;
+        self.page_content_counted(page).0
+    }
+
+    /// The page's content as [`Doc::page_content`] gives it, and how many bytes were decoded on
+    /// the way, also when the content is then too big: a budget over many pages counts those too.
+    pub fn page_content_counted(&self, page: &PageInfo) -> (Option<Vec<u8>>, usize) {
+        let Some(contents) = page.dict.get("Contents") else {
+            return (None, 0);
+        };
         let parts: Vec<Obj> = match self.resolve(contents) {
             Obj::Array(a) => a,
             Obj::Stream(..) => vec![contents.clone()],
-            _ => return None,
+            _ => return (None, 0),
         };
         let mut out = Vec::new();
+        let mut used = 0usize;
         for part in parts {
             let Obj::Stream(d, raw) = self.resolve(&part) else {
                 continue;
             };
-            out.extend_from_slice(&decode(&d, &raw, self)?);
+            let Some(part) = decode(&d, &raw, self) else {
+                return (None, used);
+            };
+            used = used.saturating_add(part.len());
+            out.extend_from_slice(&part);
             out.push(b'\n');
             if out.len() > MAX_PAGE_CONTENT {
-                return None;
+                return (None, used);
             }
         }
-        Some(out)
+        (Some(out), used)
     }
 }
 
@@ -1439,6 +1475,16 @@ pub(crate) fn incremental_update(doc: &Doc, objects: &BTreeMap<u32, Obj>) -> Opt
 
 #[cfg(test)]
 pub(crate) mod tests_support {
+    /// A PDF of `objs` (numbered from 1) without a cross-reference table: it is read by scanning.
+    pub(crate) fn scanned(objs: &[impl AsRef<str>]) -> Vec<u8> {
+        let mut out = b"%PDF-1.4\n".to_vec();
+        for (i, o) in objs.iter().enumerate() {
+            out.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", i + 1, o.as_ref()).as_bytes());
+        }
+        out.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        out
+    }
+
     /// A one-page PDF with a classic cross-reference table.
     pub(crate) fn tiny(content: &str) -> Vec<u8> {
         build_pdf(&[content], None)
@@ -1472,11 +1518,17 @@ pub(crate) mod tests_support {
         if let Some(a) = annots {
             objs.push(a.to_owned());
         }
+        with_xref(&objs)
+    }
+
+    /// A PDF of `objs` (numbered from 1) with a classic cross-reference table, so it can be
+    /// updated incrementally.
+    pub(crate) fn with_xref(objs: &[impl AsRef<str>]) -> Vec<u8> {
         let mut out = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (i, o) in objs.iter().enumerate() {
             offsets.push(out.len());
-            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+            out.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", i + 1, o.as_ref()).as_bytes());
         }
         let xref = out.len();
         out.extend_from_slice(
@@ -1502,14 +1554,7 @@ mod tests {
     use super::*;
 
     /// A PDF without a cross-reference table, so it is rebuilt by scanning.
-    fn scanned(objs: &[&str]) -> Vec<u8> {
-        let mut out = b"%PDF-1.4\n".to_vec();
-        for (i, o) in objs.iter().enumerate() {
-            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
-        }
-        out.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
-        out
-    }
+    use super::tests_support::scanned;
 
     const TREE: [&str; 3] = [
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -1662,6 +1707,28 @@ mod tests {
             "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources << /Font << /F1 5 0 R >> >> >>",
             "<< /Type /Page /Parent 2 0 R >>",
             "<< /Type /Page /Parent 2 0 R >>",
+            "<< /Type /Font >>",
+        ];
+        let doc = Doc::open(scanned(&objs)).unwrap();
+        let pages = doc.pages(10);
+        assert_eq!(pages.len(), 2);
+        assert!(pages[0].resources.get("Font").is_some());
+        assert!(std::rc::Rc::ptr_eq(
+            &pages[0].resources,
+            &pages[1].resources
+        ));
+    }
+
+    /// Pages that each name the same /Resources object share one copy of it too: an indirect
+    /// /Resources on the page was resolved and deep-copied for every page (#542 review).
+    #[test]
+    fn indirect_resources_are_shared_by_the_pages() {
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /Resources 5 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /Resources 5 0 R >>",
+            "<< /Font << /F1 6 0 R >> >>",
             "<< /Type /Font >>",
         ];
         let doc = Doc::open(scanned(&objs)).unwrap();
