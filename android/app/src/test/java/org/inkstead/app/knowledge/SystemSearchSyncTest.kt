@@ -76,3 +76,48 @@ class SystemSearchSyncTest {
         assertTrue(sync.indexedIds.isEmpty())
     }
 }
+
+/** #258 follow-up: AppSearch is brought up to date from what it holds, not rebuilt at every start. */
+class SystemSearchIncrementalTest {
+    private fun entry(path: String, title: String, ms: Long = 1) = SystemSearchEntry("lib-1:$path", path, title, false, ms)
+
+    private class CountingIndex : TitleIndex {
+        val removed = ArrayList<List<String>>()
+        val put = ArrayList<List<String>>()
+
+        override fun remove(ids: List<String>): Set<String> {
+            removed += ids
+            return ids.toSet()
+        }
+
+        override fun put(entries: List<SystemSearchEntry>): Set<String> {
+            put += entries.map { it.id }
+            return entries.map { it.id }.toSet()
+        }
+    }
+
+    @Test
+    fun aStartSendsOnlyWhatChangedSinceLastTime() {
+        val index = CountingIndex()
+        val sync = SystemSearchSync()
+        val cells = entry("Cells.md", "Cells")
+        val lab = entry("Lab.md", "Lab")
+        // What the index kept from the last run.
+        sync.seed(listOf(cells, lab))
+        // Since then: Lab renamed, Notes added.
+        val renamed = entry("Lab.md", "Lab book", 2)
+        val notes = entry("Notes.md", "Notes")
+        assertTrue(sync.apply(Result.success(listOf(cells, renamed, notes)), index))
+        assertEquals(listOf(listOf(renamed.id, notes.id)), index.put)
+        assertTrue(index.removed.isEmpty())
+        // A note gone while the app was closed is removed.
+        assertTrue(sync.apply(Result.success(listOf(cells, renamed)), index))
+        assertEquals(listOf(listOf(notes.id)), index.removed)
+    }
+
+    @Test
+    fun anotherLibrarysTitlesAreRemoved() {
+        assertEquals(listOf("lib-2"), SystemSearchSync.staleNamespaces(setOf("lib-1", "lib-2"), "lib-1"))
+        assertTrue(SystemSearchSync.staleNamespaces(setOf("lib-1"), "lib-1").isEmpty())
+    }
+}

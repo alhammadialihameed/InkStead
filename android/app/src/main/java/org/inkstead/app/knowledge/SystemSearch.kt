@@ -68,6 +68,20 @@ class SystemSearchSync(private val batch: Int = 200) {
     val indexedIds: Set<String> get() = indexed.keys.toSet()
 
     /**
+     * What the index holds already, read when it opens: the next [apply] sends only what changed
+     * since, and removes what is gone, instead of rebuilding every title at each start.
+     */
+    fun seed(stored: List<SystemSearchEntry>) {
+        indexed.clear()
+        stored.forEach { indexed[it.id] = it }
+    }
+
+    companion object {
+        /** The namespaces in the index that belong to another library (one opened before). */
+        fun staleNamespaces(found: Set<String>, current: String): List<String> = found.filter { it != current }.sorted()
+    }
+
+    /**
      * Brings [index] in line with [listed]. A failed listing (a core error) changes nothing: an error
      * must not empty the index. An id is forgotten only once the index reports it removed, so a
      * title that must leave (an encrypted note, a locked notebook, the setting off) is removed again
@@ -141,8 +155,9 @@ object SystemSearchKeeper {
     }
 
     /**
-     * Opens the index and starts this library from nothing (also another library's entries). Until
-     * that removal succeeds nothing is added: what an earlier run left may hold titles that must go.
+     * Opens the index and reads what it holds. Another library's titles are removed; this
+     * library's seed the sync, so the first pass removes what must go (deleted, encrypted, locked,
+     * the setting off) and sends only what changed. Nothing is added before that removal succeeded.
      */
     private fun open(context: Context, repository: InkRepository): AppSearchSession {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) error("no AppSearch before Android 12")
@@ -152,16 +167,53 @@ object SystemSearchKeeper {
             .setIndexingType(AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_PREFIXES)
             .setTokenizerType(AppSearchSchema.StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
             .build()
-        val url = AppSearchSchema.StringPropertyConfig.Builder("url")
+        fun plain(name: String) = AppSearchSchema.StringPropertyConfig.Builder(name)
             .setCardinality(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
             .build()
-        val schema = AppSearchSchema.Builder(SCHEMA).addProperty(title).addProperty(url).build()
+        val schema = AppSearchSchema.Builder(SCHEMA).addProperty(title).addProperty(plain("url"))
+            .addProperty(plain("path")).addProperty(plain("kind")).build()
         s.setSchemaAsync(
             SetSchemaRequest.Builder().addSchemas(schema).setSchemaTypeDisplayedBySystem(SCHEMA, true).setForceOverride(true).build(),
         ).get()
-        s.removeAsync("", SearchSpec.Builder().addFilterSchemas(SCHEMA).build()).get()
         namespace = repository.knowledge.systemSearchLibraryId()
+        // What the last run left: another library's titles go; this library's are the start for
+        // the first pass, which then sends only what changed since (#258 follow-up).
+        val stored = stored(s)
+        for (ns in SystemSearchSync.staleNamespaces(stored.map { it.namespace }.toSet(), namespace)) {
+            s.removeAsync("", SearchSpec.Builder().addFilterSchemas(SCHEMA).addFilterNamespaces(ns).build()).get()
+        }
+        sync.seed(stored.filter { it.namespace == namespace }.map { it.entry })
         return s
+    }
+
+    private class Stored(val namespace: String, val entry: SystemSearchEntry)
+
+    /** Every title the index holds, read page by page. */
+    private fun stored(session: AppSearchSession): List<Stored> {
+        val results = session.search("", SearchSpec.Builder().addFilterSchemas(SCHEMA).setResultCountPerPage(500).build())
+        val out = ArrayList<Stored>()
+        try {
+            while (true) {
+                val page = results.nextPageAsync.get()
+                if (page.isEmpty()) break
+                for (r in page) {
+                    val d = r.genericDocument
+                    out += Stored(
+                        d.namespace,
+                        SystemSearchEntry(
+                            id = d.id,
+                            path = d.getPropertyString("path").orEmpty(),
+                            title = d.getPropertyString("title").orEmpty(),
+                            notebook = d.getPropertyString("kind") == "notebook",
+                            modifiedMs = d.creationTimestampMillis,
+                        ),
+                    )
+                }
+            }
+        } finally {
+            results.close()
+        }
+        return out
     }
 
     private fun refresh(repository: InkRepository) {
@@ -184,6 +236,8 @@ object SystemSearchKeeper {
                 GenericDocument.Builder<GenericDocument.Builder<*>>(namespace, e.id, SCHEMA)
                     .setPropertyString("title", e.title)
                     .setPropertyString("url", SystemSearchPlan.link(e))
+                    .setPropertyString("path", e.path)
+                    .setPropertyString("kind", if (e.notebook) "notebook" else "note")
                     .setCreationTimestampMillis(e.modifiedMs)
                     .build()
             }
