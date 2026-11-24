@@ -221,11 +221,16 @@ private fun Group(title: Int, tiles: @Composable () -> Unit) {
 @Composable
 private fun TileFrame(label: Int, tag: String, selected: Boolean, onClick: () -> Unit, glyph: @Composable () -> Unit) {
     val ink = LocalInkColors.current
+    // The tiles grow with the font, and a tile is never narrower than its longest word, so "Calligraphy pen"
+    // breaks between its words at the largest text (M3 accessibility).
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         modifier = Modifier
-            .size(width = 76.dp, height = 72.dp)
+            .widthIn(min = 76.dp * scale)
+            .width(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .heightIn(min = 72.dp * scale)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) ink.accentContainer else ink.surface)
             .border(1.dp, if (selected) ink.accent else ink.outline, RoundedCornerShape(12.dp))
@@ -244,6 +249,7 @@ private fun TileFrame(label: Int, tag: String, selected: Boolean, onClick: () ->
             color = if (selected) ink.onAccentContainer else ink.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }
