@@ -7,6 +7,7 @@ import { describe, expect, it } from '@ohos/hypium';
 import { InkPoint, StrokeStyle } from 'libinkstead_ohos.so';
 import { StubWetStroke } from '../main/ets/core/StubCore';
 import { WetDraw, WetLayer } from '../main/ets/canvas/WetLayer';
+import { ToolSettings } from '../main/ets/canvas/ToolSettings';
 
 function point(i: number): InkPoint {
   const p: InkPoint = { x: 100 + i * 2, y: 300 + Math.sin(i / 10) * 40, pressure: 0.5, altitude: 1.2, azimuth: 0, tMs: i * 4 };
@@ -37,6 +38,11 @@ function average(ds: WetDraw[]): number {
 
 export default function wetInkTest() {
   describe('WetInk', () => {
+    it('theWetStrokePathIsOffUntilAMeasurementShowsAGain', 0, () => {
+      // #182: the whole outline stays the default; the core's WetStroke only with `coreWetInk` on.
+      expect(new ToolSettings().coreWetInk).assertFalse();
+    });
+
     it('anEventCostsTheSameHoweverLongTheStrokeIs', 0, () => {
       const events = draw(4000, 4);
       const early = average(events.slice(10, 60));

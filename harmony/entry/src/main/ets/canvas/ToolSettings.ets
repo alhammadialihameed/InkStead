@@ -57,6 +57,15 @@ export class ToolSettings {
   tapeWidthMm: number = TAPE_DEFAULT_WIDTH_MM;
   tapeFreehand: boolean = false;
 
+  // Wet ink (#182)
+  /**
+   * Draw the stroke in progress from the core's WetStroke (each event adds only its new piece)
+   * instead of the whole outline. Off until a HarmonyOS device measurement shows a gain: on the
+   * Android emulator the whole outline was not the bottleneck. No control in the app; set the
+   * `coreWetInk` canvas preference to measure it.
+   */
+  coreWetInk: boolean = false;
+
   // Laser (PEN-23)
   laserTrail: boolean = true;
   laserColor: string = 'red';
