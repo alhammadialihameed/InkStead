@@ -149,6 +149,9 @@ import {
   InkAuthorColorsLook,
   InkAppLockLook,
   InkOnboardingStepLook,
+  InkDeviceIcons,
+  InkDeviceSync,
+  inkAuthorColors,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -2156,6 +2159,21 @@ export default function inkDesignTest() {
         expect(onboardingStep.focus).assertEqual(c.focusRing); // onboarding-step-focus
       });
     });
+    it('authorsAndDevicesTakeTheirColors', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        // Author colors (a proposal until #310): the first person in success, the second in warning.
+        const pairs = inkAuthorColors(c);
+        expect(pairs.length).assertEqual(2);
+        expect(pairs[0].line).assertEqual(c.success);
+        expect(pairs[0].wash).assertEqual(c.successContainer);
+        expect(pairs[1].line).assertEqual(c.warning);
+        const device = InkDeviceRowLook.of(c);
+        expect(InkDeviceIcons.stateColor(device, InkDeviceSync.SYNCED)).assertEqual(device.synced);
+        expect(InkDeviceIcons.stateColor(device, InkDeviceSync.OFFLINE)).assertEqual(device.offline);
+      });
+    });
+
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -2191,9 +2209,12 @@ export default function inkDesignTest() {
         'editor-blocks', 'format-bar', 'link-suggestions', 'backlinks', 'note-info', 'local-graph', 'table-view', 'kanban-board',
         'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card',
         'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row',
-        'recording-bar', 'audio-player', 'transcript', 'assistant-messages', 'recognition-result', 'ask-card', 'note-views-panel'].forEach((id: string) => {
+        'recording-bar', 'audio-player', 'transcript', 'assistant-messages', 'recognition-result', 'ask-card', 'note-views-panel',
+        'camera-controls', 'crop-handles', 'qr-pairing', 'recovery-code', 'device-row', 'sharing-row', 'author-colors', 'app-lock', 'onboarding-step'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 9, Security, devices and sharing: all 9 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 9).length).assertEqual(9);
       // Group 8, Recording and assistant: all 7 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 8).length).assertEqual(7);
       // Group 7, Study and tasks: all 10 elements.

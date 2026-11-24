@@ -345,6 +345,43 @@ export {
   InkRecoveryCodeLook,
   InkSharingRowLook
 } from './src/main/ets/security/InkSecurityLooks';
+export {
+  InkAppLock,
+  InkAuthor,
+  InkAuthorAvatar,
+  inkAuthorColors,
+  InkAuthorLegend,
+  InkAuthorPair,
+  InkAuthorRun,
+  InkCameraBottomBar,
+  InkCameraTool,
+  InkCodeStandIn,
+  InkCropBar,
+  InkCropRatios,
+  InkDeviceDetail,
+  InkDeviceIcons,
+  InkDeviceKind,
+  InkDeviceRow,
+  InkDeviceSync,
+  InkJoinRequest,
+  InkLabelAction,
+  InkLockedTab,
+  InkLockShield,
+  InkOnboardingStep,
+  InkPairingCamera,
+  InkPairingCode,
+  InkPairingDigits,
+  InkPairingWords,
+  InkPromise,
+  InkRecoveryActions,
+  InkRecoveryField,
+  InkRecoveryWarning,
+  InkRecoveryWords,
+  InkScanDraw,
+  InkSharingRow,
+  InkStepDots,
+  InkWhoWrote
+} from './src/main/ets/security/InkSecurityPieces';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
