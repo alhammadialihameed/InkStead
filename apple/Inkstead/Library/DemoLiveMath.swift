@@ -26,6 +26,8 @@ extension DemoContent {
     }
 
     /// The lines of the live math page, in page points from the top.
-    static let liveMathLines: [(String, CGFloat)] = [("x = 7", 120), ("m = x + 4 =", 200), ("q + 1 =", 280)]
+    /// The lines are set in a bold system font, and the page is read by the system's text reader, so the
+    /// letters are ones it can't take for a digit: a "q" read as "9+1=" gave 10 instead of "?" on an iPad.
+    static let liveMathLines: [(String, CGFloat)] = [("x = 7", 120), ("m = x + 4 =", 200), ("n + 1 =", 280)]
 }
 #endif
