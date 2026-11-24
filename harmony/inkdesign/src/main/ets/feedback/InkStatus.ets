@@ -111,7 +111,7 @@ export struct InkSyncStatus {
 
   private spoken(): string {
     const ctx = this.getUIContext().getHostContext();
-    const parts: string[] = [inkString(ctx, this.label)];
+    const parts: string[] = [inkString(ctx, $r('app.string.ink_sync')), inkString(ctx, this.label)];
     if (inkIsSet(this.detail)) {
       parts.push(inkString(ctx, this.detail));
     }
@@ -377,7 +377,7 @@ export class InkStepsLook {
  * Numbered steps (group 3, element 11): what to do, in order, ticking as each is done (join a
  * library, pair a device). HarmonyOS ladder step: none, our own list: a circle with the number (a
  * check when done, the accent edge when current) and the words. The screen reader says "Step 2 of
- * 3, current, Point this camera at the code"; `stepWords` gives "Step {n} of {total}".
+ * 3, current, Point this camera at the code";.
  */
 @Component
 export struct InkNumberedSteps {
@@ -415,9 +415,28 @@ export struct InkNumberedSteps {
         .width('100%')
         .alignItems(VerticalAlign.Top)
         .accessibilityGroup(true)
+        .accessibilityText(this.stepSpoken(step, i))
       }, (step: ResourceStr, i: number) => `${i}`)
     }
     .width('100%')
+  }
+
+  /** "Step 2 of 3, current, Point this camera at the code"; instructions read the words only. */
+  private stepSpoken(step: ResourceStr, i: number): string {
+    const ctx = this.getUIContext().getHostContext();
+    const words = inkString(ctx, step);
+    if (this.current < 0) {
+      return words;
+    }
+    const parts: string[] = [inkString(ctx, $r('app.string.ink_step', i + 1, this.steps.length))];
+    const state = this.stateOf(i);
+    if (state === InkStepState.CURRENT) {
+      parts.push(inkString(ctx, $r('app.string.ink_step_current')));
+    } else if (state === InkStepState.DONE) {
+      parts.push(inkString(ctx, $r('app.string.ink_step_done')));
+    }
+    parts.push(words);
+    return parts.join(', ');
   }
 
   private stateOf(i: number): InkStepState {

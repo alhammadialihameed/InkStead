@@ -135,6 +135,26 @@
     {
       "name": "ink_consent_not_now",
       "value": "Niet nu"
+    },
+    {
+      "name": "ink_step",
+      "value": "Stap %d van %d"
+    },
+    {
+      "name": "ink_step_current",
+      "value": "nu"
+    },
+    {
+      "name": "ink_step_done",
+      "value": "klaar"
+    },
+    {
+      "name": "ink_sync",
+      "value": "Synchronisatie"
+    },
+    {
+      "name": "ink_reminder",
+      "value": "Herinnering"
     }
   ]
 }

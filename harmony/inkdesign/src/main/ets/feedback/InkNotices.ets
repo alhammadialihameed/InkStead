@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { promptAction } from '@kit.ArkUI';
+import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { BannerTokens, ContextBarTokens, TipTokens, ToastTokens } from '../ElementTokens';
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
@@ -177,7 +177,7 @@ export struct InkToastView {
       }
     }
     .constraintSize({ maxWidth: 560, minHeight: InkTheme.hitTarget(this.mode()) })
-    .padding({ left: Spacing.s4, right: Spacing.s2 })
+    .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
     .backgroundColor(this.look().container)
     .borderRadius(Radius.full)
     .id(this.controlId)
@@ -352,7 +352,7 @@ export struct InkContextBar {
       }
     }
     .width('100%')
-    .padding({ left: Spacing.s3, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
+    .padding({ start: LengthMetrics.vp(Spacing.s3), end: LengthMetrics.vp(Spacing.s2), top: LengthMetrics.vp(Spacing.s1), bottom: LengthMetrics.vp(Spacing.s1) })
     .backgroundColor(this.look().fill)
     .border({ width: { bottom: 1 }, color: { bottom: this.look().edge } })
     .id(this.controlId)

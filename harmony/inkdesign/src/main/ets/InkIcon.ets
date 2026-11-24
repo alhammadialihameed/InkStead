@@ -33,9 +33,23 @@ export struct InkIcon {
 
   private scaledCommands(): string {
     const k = vp2px(this.iconSize) / 24;
-    // IconPaths separates every command letter and number with one space.
-    return this.path.split(' ')
-      .map((token: string) => Number.isNaN(Number(token)) ? token : (Number(token) * k).toFixed(2))
-      .join(' ');
+    // IconPaths separates every command letter and number with one space. After an arc (A), the
+    // 3rd to 5th numbers are its rotation and two flags, not lengths: they stay as they are.
+    const tokens = this.path.split(' ');
+    const out: Array<string> = [];
+    let arcAt = -1;
+    for (const token of tokens) {
+      if (Number.isNaN(Number(token))) {
+        arcAt = token === 'A' || token === 'a' ? 0 : -1;
+        out.push(token);
+        continue;
+      }
+      out.push(arcAt >= 2 && arcAt <= 4 ? token : (Number(token) * k).toFixed(2));
+      if (arcAt >= 0) {
+        arcAt = (arcAt + 1) % 7;
+      }
+    }
+    return out.join(' ');
   }
+
 }
