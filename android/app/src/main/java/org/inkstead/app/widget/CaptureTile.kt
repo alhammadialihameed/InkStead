@@ -5,10 +5,11 @@ package org.inkstead.app.widget
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.os.Build
-import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import org.inkstead.app.R
 import org.inkstead.app.capture.QuickCaptureActivity
 import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.inkdesign.InkQuickNoteTile
 
 /**
  * The Quick Settings tile (ORG-14): one tap starts a capture of the default kind, also from the
@@ -17,10 +18,7 @@ import org.inkstead.app.knowledge.KnowledgeSettings
 class CaptureTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.let {
-            it.state = Tile.STATE_INACTIVE
-            it.updateTile()
-        }
+        qsTile?.let { InkQuickNoteTile.apply(this, it, getString(R.string.kb_capture_tile), getString(R.string.app_name)) }
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
