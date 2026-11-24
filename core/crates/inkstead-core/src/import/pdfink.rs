@@ -97,17 +97,18 @@ fn recover_within(bytes: Vec<u8>, title: &str, limits: Limits) -> Option<Recover
     let mut form_uses: HashMap<u32, u32> = HashMap::new();
     let mut page_contents: HashMap<usize, Vec<u8>> = HashMap::new();
     let mut form_contents: HashMap<u32, (Dict, Vec<u8>)> = HashMap::new();
+    // All content decoded, pages and forms, counts towards `limits.decoded`, also what is then too
+    // big to look at; past it the rest of the file is not read for ink.
     let mut decoded = 0usize;
     for (i, page) in pages.iter().enumerate() {
-        if let Some(content) = doc.page_content(page)
+        let (content, used) = doc.page_content_counted(page);
+        decoded = decoded.saturating_add(used);
+        if decoded > limits.decoded {
+            break;
+        }
+        if let Some(content) = content
             && content.len() <= limits.content
         {
-            // The pages' content decodes to at most `MAX_DECODED_CONTENT` in all; past it the
-            // rest of the file is not read for ink.
-            decoded += content.len();
-            if decoded > limits.decoded {
-                break;
-            }
             let mut run = Run {
                 doc: &doc,
                 page: i,
@@ -115,9 +116,14 @@ fn recover_within(bytes: Vec<u8>, title: &str, limits: Limits) -> Option<Recover
                 form_uses: &mut form_uses,
                 form_contents: &mut form_contents,
                 paths: 0,
+                limits,
+                decoded: &mut decoded,
             };
             run.interpret(&content, &page.resources, identity(), Target::Page(i), 0);
             page_contents.insert(i, content);
+            if decoded > limits.decoded {
+                break;
+            }
         }
         annotations(&doc, page, i, &mut found);
     }
@@ -417,6 +423,9 @@ struct Run<'a, 'd> {
     form_uses: &'a mut HashMap<u32, u32>,
     form_contents: &'a mut HashMap<u32, (Dict, Vec<u8>)>,
     paths: usize,
+    limits: Limits,
+    /// All content decoded so far, pages and forms (see `recover_within`).
+    decoded: &'a mut usize,
 }
 
 impl Run<'_, '_> {
@@ -739,10 +748,18 @@ impl Run<'_, '_> {
         if dict.get("Subtype").and_then(Obj::as_name) != Some("Form") {
             return;
         }
+        if *self.decoded > self.limits.decoded {
+            return;
+        }
         let Some(content) = super::pdflite::decode(&dict, &raw, self.doc) else {
             return;
         };
-        if content.len() > MAX_CONTENT || has_text(&content) {
+        // A form counts towards the budget of all decoded content, as a page does (#542).
+        *self.decoded = self.decoded.saturating_add(content.len());
+        if *self.decoded > self.limits.decoded
+            || content.len() > self.limits.content
+            || has_text(&content)
+        {
             // A page of a document placed on the page: its drawings are
             // not ink.
             return;
@@ -760,8 +777,6 @@ impl Run<'_, '_> {
         };
         let own = self.doc.entry(&dict, "Resources");
         let res = own.as_dict().cloned().unwrap_or_else(|| resources.clone());
-        self.form_contents
-            .insert(num, (dict.clone(), content.clone()));
         self.interpret(
             &content,
             &res,
@@ -769,6 +784,8 @@ impl Run<'_, '_> {
             Target::Form(num),
             depth + 1,
         );
+        // Kept once, not copied: the cleaned PDF is written from it.
+        self.form_contents.insert(num, (dict, content));
     }
 }
 
@@ -1315,15 +1332,33 @@ mod tests {
     #[test]
     fn forms_count_towards_the_decoded_budget() {
         let form = format!("{INK}{}", " ".repeat(2000));
-        let pages: Vec<(String, Option<String>)> =
-            (0..20).map(|_| ("/F1 Do".to_owned(), Some(form.clone()))).collect();
+        let pages: Vec<(String, Option<String>)> = (0..20)
+            .map(|_| ("/F1 Do".to_owned(), Some(form.clone())))
+            .collect();
         let bytes = pdf_with_forms(&pages);
-        let all = recover_within(bytes.clone(), "Forms", Limits { content: 1 << 20, decoded: 1 << 30 })
-            .map_or(0, |r| r.book.pages.len());
+        let all = recover_within(
+            bytes.clone(),
+            "Forms",
+            Limits {
+                content: 1 << 20,
+                decoded: 1 << 30,
+            },
+        )
+        .map_or(0, |r| r.book.pages.len());
         assert_eq!(all, 20, "every page has its own form of ink");
-        let few = recover_within(bytes, "Forms", Limits { content: 1 << 20, decoded: 5 * 2100 })
-            .map_or(0, |r| r.book.pages.len());
-        assert!(few > 0 && few < 20, "the budget stops the forms: {few} of 20 pages read");
+        let few = recover_within(
+            bytes,
+            "Forms",
+            Limits {
+                content: 1 << 20,
+                decoded: 5 * 2100,
+            },
+        )
+        .map_or(0, |r| r.book.pages.len());
+        assert!(
+            few > 0 && few < 20,
+            "the budget stops the forms: {few} of 20 pages read"
+        );
     }
 
     /// Pages too big to look at count towards the budget too: they were decoded, and then left
@@ -1335,11 +1370,27 @@ mod tests {
         pages.push((INK.to_owned(), None));
         let bytes = pdf_with_forms(&pages);
         assert!(
-            recover_within(bytes.clone(), "Big", Limits { content: 200, decoded: 1 << 30 }).is_some(),
+            recover_within(
+                bytes.clone(),
+                "Big",
+                Limits {
+                    content: 200,
+                    decoded: 1 << 30
+                }
+            )
+            .is_some(),
             "the last page has ink"
         );
         assert!(
-            recover_within(bytes, "Big", Limits { content: 200, decoded: 1000 }).is_none(),
+            recover_within(
+                bytes,
+                "Big",
+                Limits {
+                    content: 200,
+                    decoded: 1000
+                }
+            )
+            .is_none(),
             "20 pages of 300 bytes are past a budget of 1,000 before the last page"
         );
     }
