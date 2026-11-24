@@ -31,3 +31,39 @@ class StartupQueueTest {
         assertEquals(listOf("models", "titles", "later"), ran)
     }
 }
+
+/** The Android A/B of #258: deferred work waits while a document opens, so it never lands on the first page. */
+class StartupQueueIdleTest {
+    @Test
+    fun nothingRunsWhileADocumentOpens() {
+        val queue = StartupQueue()
+        val ran = ArrayList<String>()
+        queue.later("launch: system search titles") { ran += "titles" }
+        queue.hold("first page")
+        queue.open()
+        assertTrue("the first page is still opening", ran.isEmpty())
+        // Work queued after launch waits too while a page opens.
+        queue.later("launch: ai models") { ran += "models" }
+        assertTrue(ran.isEmpty())
+        queue.release("first page")
+        assertEquals(listOf("titles", "models"), ran)
+    }
+
+    @Test
+    fun everyOpeningDocumentHolds() {
+        val queue = StartupQueue()
+        val ran = ArrayList<String>()
+        queue.open()
+        queue.hold("first page")
+        queue.hold("first page")
+        queue.later("work") { ran += "work" }
+        queue.release("first page")
+        assertTrue("a second document is still opening", ran.isEmpty())
+        queue.release("first page")
+        assertEquals(listOf("work"), ran)
+        // A release without a hold changes nothing.
+        queue.release("first page")
+        queue.later("more") { ran += "more" }
+        assertEquals(listOf("work", "more"), ran)
+    }
+}

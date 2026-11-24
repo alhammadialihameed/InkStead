@@ -32,5 +32,42 @@ export default function startupQueueTest() {
       queue.open();
       expect(ran.join(',')).assertEqual('models,later');
     });
+
+    it('nothingRunsWhileADocumentOpens', 0, () => {
+      const queue = new StartupQueue();
+      const ran: string[] = [];
+      queue.later('launch: ai models', () => {
+        ran.push('models');
+      });
+      queue.hold('open notebook');
+      queue.open();
+      expect(ran.length).assertEqual(0);
+      queue.later('later', () => {
+        ran.push('later');
+      });
+      expect(ran.length).assertEqual(0);
+      queue.release('open notebook');
+      expect(ran.join(',')).assertEqual('models,later');
+    });
+
+    it('everyOpeningDocumentHolds', 0, () => {
+      const queue = new StartupQueue();
+      const ran: string[] = [];
+      queue.open();
+      queue.hold('open notebook');
+      queue.hold('open notebook');
+      queue.later('work', () => {
+        ran.push('work');
+      });
+      queue.release('open notebook');
+      expect(ran.length).assertEqual(0);
+      queue.release('open notebook');
+      expect(ran.join(',')).assertEqual('work');
+      queue.release('open notebook');
+      queue.later('more', () => {
+        ran.push('more');
+      });
+      expect(ran.join(',')).assertEqual('work,more');
+    });
   });
 }

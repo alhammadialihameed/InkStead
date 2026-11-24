@@ -15,27 +15,49 @@ import androidx.core.view.OneShotPreDrawListener
  */
 class StartupQueue(private val section: (String, () -> Unit) -> Unit = { _, work -> work() }) {
     private val waiting = ArrayList<Pair<String, () -> Unit>>()
+    private val holds = HashMap<String, Int>()
+    private var opened = false
 
-    @Volatile
-    var isOpen = false
-        private set
+    /** The launch is over (the gate opened); work still waits while a document opens. */
+    val isOpen: Boolean get() = synchronized(this) { opened }
 
     val waitingNames: List<String> get() = synchronized(this) { waiting.map { it.first } }
 
-    fun later(name: String, work: () -> Unit) {
+    /** A document is opening: nothing runs until each hold is released. */
+    fun hold(reason: String) {
+        synchronized(this) { holds[reason] = (holds[reason] ?: 0) + 1 }
+    }
+
+    fun release(reason: String) {
         synchronized(this) {
-            if (!isOpen) {
+            val n = holds[reason] ?: return
+            if (n <= 1) holds.remove(reason) else holds[reason] = n - 1
+        }
+        runWaiting()
+    }
+
+    fun later(name: String, work: () -> Unit) {
+        val now = synchronized(this) {
+            if (!opened || holds.isNotEmpty()) {
                 waiting += name to work
                 return
             }
+            true
         }
-        section(name, work)
+        if (now) section(name, work)
     }
 
     fun open() {
+        synchronized(this) {
+            if (opened) return
+            opened = true
+        }
+        runWaiting()
+    }
+
+    private fun runWaiting() {
         val run = synchronized(this) {
-            if (isOpen) return
-            isOpen = true
+            if (!opened || holds.isNotEmpty() || waiting.isEmpty()) return
             waiting.toList().also { waiting.clear() }
         }
         section("launch: deferred work") {
@@ -61,7 +83,36 @@ object StartupGate {
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
+    /** After the first page is on screen the open animation still runs; work waits this much longer. */
+    const val SETTLE_MS = 1_000L
+
+    /** A hold nobody released (an open that failed) stops holding after this. */
+    const val HOLD_LIMIT_MS = 10_000L
+
     fun later(name: String, work: () -> Unit) = queue.later(name, work)
+
+    /**
+     * A document starts opening (#258 A/B): the deferred work waits until its first page is on
+     * screen and has settled, so loading models or indexing never lands on the first page.
+     */
+    fun opening(reason: String) {
+        queue.hold(reason)
+        val token = Any()
+        synchronized(limits) { limits.getOrPut(reason) { ArrayDeque() }.addLast(token) }
+        main.postDelayed({ if (takeLimit(reason, token)) queue.release(reason) }, token, HOLD_LIMIT_MS)
+    }
+
+    /** The document's first page is on screen. */
+    fun opened(reason: String) {
+        val token = synchronized(limits) { limits[reason]?.removeFirstOrNull() } ?: return
+        main.removeCallbacksAndMessages(token)
+        main.postDelayed({ queue.release(reason) }, SETTLE_MS)
+    }
+
+    private val limits = HashMap<String, ArrayDeque<Any>>()
+
+    private fun takeLimit(reason: String, token: Any): Boolean =
+        synchronized(limits) { limits[reason]?.remove(token) == true }
 
     /** A launch phase as a trace section (names are cut to the 127 characters Trace allows). */
     fun <T> section(name: String, body: () -> T): T {

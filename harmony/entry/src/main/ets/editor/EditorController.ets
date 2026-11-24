@@ -24,6 +24,7 @@ import { HandwritingEdits, QueueEditor } from '../common/HandwritingEdits';
 import { inlinePictures } from '../search/NotebookPictures';
 import { HandwritingHeading, PagePaper } from 'libinkstead_ohos.so';
 import { copyPaper, hasPaperCalls, plainPaper, readDirection, readHeadings, readPapers } from './Paper';
+import { StartupGate } from '../perf/StartupGate';
 import { PerfTrace } from '../perf/PerfTrace';
 
 const DOMAIN = 0x0000;
@@ -96,6 +97,9 @@ export class EditorController implements InkHost, QueueEditor {
   /** Opens the notebook on the page with `pageId` (from "Continue where you left off"), else the first. */
   open(notebookId: string, pageId?: string): boolean {
     PerfTrace.begin('open notebook');
+    // #258: start-up work (models, indexing) waits until the first page is on screen.
+    StartupGate.opening('open notebook');
+    setTimeout(() => StartupGate.opened('open notebook'), 16);
     try {
       this.notebook = this.library.openNotebook(notebookId);
       this.notebookId = notebookId;

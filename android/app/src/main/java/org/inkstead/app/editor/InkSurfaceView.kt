@@ -583,6 +583,7 @@ class InkSurfaceView(
                         // animation frame as well allowed one dry frame every second vsync.
                         override fun onTransactionCommitted() {
                             org.inkstead.app.perf.PerfFrames.end("first page")
+                            org.inkstead.app.perf.StartupGate.opened("first page")
                             dryApplied.run()
                         }
                     },

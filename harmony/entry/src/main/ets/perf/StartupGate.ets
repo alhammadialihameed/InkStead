@@ -38,8 +38,44 @@ export class StartupGate {
   static readonly DELAY_MS: number = 3000;
   static readonly queue: StartupQueue = new StartupQueue(launchSection);
 
+  /** After the first page is on screen the open animation still runs; work waits this much longer. */
+  static readonly SETTLE_MS: number = 1000;
+  /** A hold nobody released (an open that failed) stops holding after this. */
+  static readonly HOLD_LIMIT_MS: number = 10000;
+  private static limits: Map<string, number[]> = new Map();
+
   static later(name: string, work: () => void): void {
     StartupGate.queue.later(name, work);
+  }
+
+  /**
+   * A document starts opening (#258): start-up work (models, indexing) waits until its first page
+   * is on screen and has settled.
+   */
+  static opening(reason: string): void {
+    StartupGate.queue.hold(reason);
+    const timer = setTimeout(() => {
+      const timers = StartupGate.limits.get(reason) ?? [];
+      const i = timers.indexOf(timer);
+      if (i >= 0) {
+        timers.splice(i, 1);
+        StartupGate.queue.release(reason);
+      }
+    }, StartupGate.HOLD_LIMIT_MS);
+    const timers = StartupGate.limits.get(reason) ?? [];
+    timers.push(timer);
+    StartupGate.limits.set(reason, timers);
+  }
+
+  /** The document's first page is on screen. */
+  static opened(reason: string): void {
+    const timers = StartupGate.limits.get(reason) ?? [];
+    const timer = timers.shift();
+    if (timer === undefined) {
+      return;
+    }
+    clearTimeout(timer);
+    setTimeout(() => StartupGate.queue.release(reason), StartupGate.SETTLE_MS);
   }
 
   /** Opens the gate DELAY_MS after the next frame. */

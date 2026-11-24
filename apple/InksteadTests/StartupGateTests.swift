@@ -23,6 +23,36 @@ final class StartupGateTests: XCTestCase {
         XCTAssertEqual(ran, ["first", "second", "third"])
     }
 
+    func testNothingRunsWhileADocumentOpens() {
+        let gate = StartupGate()
+        var ran: [String] = []
+        gate.later("launch: spotlight titles") { ran.append("titles") }
+        gate.hold("open notebook")
+        gate.open()
+        XCTAssertTrue(ran.isEmpty, "the notebook is still opening")
+        // Work queued after launch waits too while a notebook opens.
+        gate.later("launch: ai models") { ran.append("models") }
+        XCTAssertTrue(ran.isEmpty)
+        gate.release("open notebook")
+        XCTAssertEqual(ran, ["titles", "models"])
+    }
+
+    func testEveryOpeningDocumentHolds() {
+        let gate = StartupGate()
+        var ran: [String] = []
+        gate.open()
+        gate.hold("open notebook")
+        gate.hold("open notebook")
+        gate.later("work") { ran.append("work") }
+        gate.release("open notebook")
+        XCTAssertTrue(ran.isEmpty, "a second notebook is still opening")
+        gate.release("open notebook")
+        XCTAssertEqual(ran, ["work"])
+        gate.release("open notebook")
+        gate.later("more") { ran.append("more") }
+        XCTAssertEqual(ran, ["work", "more"])
+    }
+
     func testSpotlightReadsNothingAtLaunch() {
         let gate = StartupGate()
         let defaults = UserDefaults(suiteName: "StartupGateTests")!

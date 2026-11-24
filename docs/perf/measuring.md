@@ -128,7 +128,8 @@ sections on HarmonyOS (SmartPerf).
 The deferred work starts 3 s after the first frame (`StartupGate`): loading the local AI models and the system model
 and updating the AI index (`launch: ai models`), the titles for Spotlight or system search (`launch: spotlight titles`,
 `launch: system search titles`) and, on iPad, emptying old trash (`launch: purge trash`). None of it should show
-before `launch: first frame`.
+before `launch: first frame`. It also waits while a notebook opens: until its first page is on screen plus 1 s (a hold that
+is never released gives way after 10 s), so it never lands on `first page` / `open notebook`.
 
 ## Flags
 

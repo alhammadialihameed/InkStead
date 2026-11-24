@@ -43,6 +43,9 @@ struct NotebookEditorScreen: View {
             guard model == nil, failure == nil else { return }
             Perf.begin(Perf.Mark.openNotebook)
             defer { Perf.endAtNextFrame(Perf.Mark.openNotebook) }
+            // #258: start-up work (models, indexing) waits until the first page is on screen.
+            StartupGate.shared.opening("open notebook")
+            defer { FrameClock.shared.afterNextFrame { StartupGate.shared.opened("open notebook") } }
             do {
                 let opened = try NotebookEditorModel(library: library, notebookID: notebook.id)
                 if let startPageID {

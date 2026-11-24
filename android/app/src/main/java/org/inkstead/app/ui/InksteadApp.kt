@@ -1256,6 +1256,8 @@ private fun NotebookHost(
         org.inkstead.app.perf.PerfFrames.begin("open notebook")
         // Until the page's first frame is on the screen (InkSurfaceView), and the editor's own setup.
         org.inkstead.app.perf.PerfFrames.begin("first page")
+        // #258: start-up work (models, indexing) waits until the first page is on screen.
+        org.inkstead.app.perf.StartupGate.opening("first page")
         org.inkstead.app.perf.PerfFrames.begin("open editor")
         runCatching { repository.openEditor(doc.id, doc.pageId) }.getOrNull()
             .also { org.inkstead.app.perf.PerfFrames.end("open editor") }
