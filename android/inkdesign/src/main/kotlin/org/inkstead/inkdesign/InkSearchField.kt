@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.inkdesign
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.LocalInkColors
+
+/**
+ * Search field (group 1, `design/elements/search-field.json`): searches as you type, or narrows a list, a picker or
+ * Settings. The [placeholder] says what is searched ("Search notes and handwriting"). Android ladder step: native,
+ * Material 3's search input (SearchBarDefaults.InputField) in the element's colors with the 1 dp edge; the screen
+ * that owns it decides whether it expands to a search view. [clearLabel] names the Clear button that shows while
+ * there is text. TalkBack: "Search notes and handwriting, edit box".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InkSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    clearLabel: String,
+    modifier: Modifier = Modifier,
+    onSearch: (String) -> Unit = {},
+    enabled: Boolean = true,
+) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(28.dp)
+    Surface(
+        shape = shape,
+        color = SearchFieldTokens.fill(ink),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .border(1.dp, if (enabled) SearchFieldTokens.edge(ink) else SearchFieldTokens.disabled(ink), shape),
+    ) {
+        SearchBarDefaults.InputField(
+            query = query,
+            onQueryChange = onQueryChange,
+            onSearch = onSearch,
+            expanded = false,
+            onExpandedChange = {},
+            enabled = enabled,
+            placeholder = { Text(placeholder) },
+            leadingIcon = { Icon(painterResource(InkIcon.Search.res), contentDescription = null) },
+            trailingIcon = if (query.isNotEmpty() && enabled) {
+                {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.semantics { contentDescription = clearLabel }) {
+                        Icon(painterResource(InkIcon.Close.res), contentDescription = null)
+                    }
+                }
+            } else {
+                null
+            },
+            colors = SearchBarDefaults.inputFieldColors(
+                focusedTextColor = SearchFieldTokens.value(ink),
+                unfocusedTextColor = SearchFieldTokens.value(ink),
+                disabledTextColor = SearchFieldTokens.disabled(ink),
+                cursorColor = SearchFieldTokens.caret(ink),
+                focusedPlaceholderColor = SearchFieldTokens.placeholder(ink),
+                unfocusedPlaceholderColor = SearchFieldTokens.placeholder(ink),
+                disabledPlaceholderColor = SearchFieldTokens.disabled(ink),
+                focusedLeadingIconColor = SearchFieldTokens.icon(ink),
+                unfocusedLeadingIconColor = SearchFieldTokens.icon(ink),
+                disabledLeadingIconColor = SearchFieldTokens.disabled(ink),
+                focusedTrailingIconColor = SearchFieldTokens.clear(ink),
+                unfocusedTrailingIconColor = SearchFieldTokens.clear(ink),
+                disabledTrailingIconColor = SearchFieldTokens.disabled(ink),
+            ),
+        )
+    }
+}
