@@ -146,7 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkFindBar, InkSidePanelLook, InkSlider, InkSwitch, InkToolbarButton, InkToolbarLook } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkFindBar, InkSettingsRow, InkSettingsRowKind, InkSidePanelLook, InkSlider, InkSwitch, InkToolbarButton, InkToolbarLook } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -3078,24 +3078,15 @@ export struct NotebookEditor {
 
   @Builder
   settingsRadio(label: Resource, on: boolean, id: string, pick: () => void) {
-    Row({ space: Spacing.s2 }) {
-      Radio({ value: id, group: 'newPages' })
-        .checked(on)
-        .radioStyle({ checkedBackgroundColor: this.c().accent, uncheckedBorderColor: this.c().outlineStrong })
-        .width(20)
-        .height(20)
-        .hitTestBehavior(HitTestMode.None)
-      Text(label)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .accessibilityGroup(true)
-    .accessibilityText(label)
-    .accessibilitySelected(on)
-    .onClick(() => pick())
-    .id(id)
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      on: on,
+      group: 'newPages',
+      divider: false,
+      controlId: id,
+      onTap: () => pick()
+    })
   }
 
   @Builder

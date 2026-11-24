@@ -999,9 +999,6 @@
     "harmony/entry/src/main/ets/core/StubLooks.ets": {
       "fixed-color": 12
     },
-    "harmony/entry/src/main/ets/crash/CrashViews.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/design/Motion.ets": {
       "fixed-color": 3
     },
@@ -1036,7 +1033,7 @@
     },
     "harmony/entry/src/main/ets/document/PdfReader.ets": {
       "fixed-color": 5,
-      "raw-control": 6
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/editor/DarkPages.ets": {
       "fixed-color": 2,
@@ -1044,14 +1041,14 @@
     },
     "harmony/entry/src/main/ets/editor/NotebookEditor.ets": {
       "fixed-color": 22,
-      "raw-control": 11
+      "raw-control": 10
     },
     "harmony/entry/src/main/ets/editor/PageCanvas.ets": {
       "fixed-color": 8
     },
     "harmony/entry/src/main/ets/editor/PageOverview.ets": {
       "fixed-color": 4,
-      "raw-control": 2
+      "raw-control": 1
     },
     "harmony/entry/src/main/ets/editor/PageOverviewScreen.ets": {
       "fixed-color": 1
@@ -1221,7 +1218,7 @@
       "token-opacity": 1
     },
     "harmony/entry/src/main/ets/sync/ChooseSyncView.ets": {
-      "raw-control": 2
+      "raw-control": 1
     },
     "harmony/entry/src/main/ets/sync/JoinViews.ets": {
       "raw-control": 3

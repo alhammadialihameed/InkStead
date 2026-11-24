@@ -49,6 +49,17 @@ import {
 } from '../feedback/InkStatus';
 import { InkConsentPoint, InkConsentSheet, InkEmptyState, InkReminderCard } from '../feedback/InkBlocks';
 import { InkGlyphs } from '../feedback/InkGlyphs';
+import {
+  InkListRow,
+  InkSearchHit,
+  InkSearchResult,
+  InkSettingsGroup,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkTrashRow,
+  InkVersionRow
+} from '../lists/InkRows';
+import { InkNotebookTile, InkQuickCaptureTile, InkSwatch, InkTemplateTile } from '../lists/InkTiles';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -126,7 +137,17 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('reminder-card', 'Reminder card', 3),
     new InkGalleryEntry('stat-tile', 'Stat tile', 3),
     new InkGalleryEntry('numbered-steps', 'Numbered steps', 3),
-    new InkGalleryEntry('consent-sheet', 'Consent sheet', 3)
+    new InkGalleryEntry('consent-sheet', 'Consent sheet', 3),
+    new InkGalleryEntry('list-row', 'List row', 4),
+    new InkGalleryEntry('settings-rows', 'Settings rows', 4),
+    new InkGalleryEntry('notebook-tile', 'Notebook tile', 4),
+    new InkGalleryEntry('cover-picker', 'Cover picker', 4),
+    new InkGalleryEntry('folder-look-picker', 'Folder look picker', 4),
+    new InkGalleryEntry('search-result', 'Search result', 4),
+    new InkGalleryEntry('trash-row', 'Trash row', 4),
+    new InkGalleryEntry('version-history', 'Version history', 4),
+    new InkGalleryEntry('quick-capture', 'Quick capture', 4),
+    new InkGalleryEntry('template-tile', 'Template tile', 4)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -268,6 +289,13 @@ struct InkGallerySamples {
   @State splitDragging: boolean = false;
   @State stepAt: number = 1;
   @State consentTick: boolean = true;
+  @State lockAfter: number = 0;
+  @State syncMobile: boolean = false;
+  @State cover: number = 1;
+  @State folderSymbol: number = 0;
+  @State version: number = 1;
+  @State template: number = 0;
+  @State picked: boolean = false;
   @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
     new InkFilterValue('Very long folder name from last year', 2)];
 
@@ -936,6 +964,101 @@ struct InkGallerySamples {
             this.consentTick = on;
           }
         })
+      } else if (this.entry === 'list-row') {
+        InkListRow({ icon: GALLERY_PEN, title: 'Organic chemistry', meta: 'Yesterday · 24 pages', divider: true,
+          theme: this.theme })
+        InkListRow({ icon: GALLERY_PEN, title: 'Physics lab', meta: 'Today · 3 pages', selected: true,
+          theme: this.theme })
+        InkListRow({ icon: GALLERY_PEN, title: 'Shared with me', available: false, theme: this.theme })
+      } else if (this.entry === 'settings-rows') {
+        InkSettingsGroup({ header: 'App lock', where: 'This device only', theme: this.theme }) {
+          InkSettingsRow({ title: 'Lock after', value: 'Immediately', tileIcon: GALLERY_PEN, theme: this.theme })
+          InkSettingsRow({ kind: InkSettingsRowKind.SWITCH, title: 'Sync over mobile data', hint: 'Uses your plan',
+            on: this.syncMobile, theme: this.theme, onToggle: (on: boolean) => {
+              this.syncMobile = on;
+            } })
+          ForEach(['Immediately', 'After 1 minute', 'After 5 minutes'], (label: string, i: number) => {
+            InkSettingsRow({ kind: InkSettingsRowKind.CHOICE, title: label, on: this.lockAfter === i,
+              group: `lock-${this.theme}`, theme: this.theme, controlId: `gallery-choice-${i}-${this.theme}`,
+              onTap: () => {
+                this.lockAfter = i;
+              } })
+          }, (label: string) => label)
+          InkSettingsRow({ kind: InkSettingsRowKind.ACTION, title: 'Restore defaults', divider: false,
+            theme: this.theme })
+        }
+      } else if (this.entry === 'notebook-tile') {
+        Row({ space: Spacing.s3 }) {
+          InkNotebookTile({ title: 'Organic chemistry', meta: 'Synced · 24 pages', theme: this.theme })
+            .width(110)
+          InkNotebookTile({ title: 'Physics lab', meta: 'Just added', isNew: true, selecting: true,
+            selected: this.picked, theme: this.theme, onTap: () => {
+              this.picked = !this.picked;
+            } })
+            .width(110)
+          InkNotebookTile({ title: 'New notebook', add: true, theme: this.theme })
+            .width(110)
+        }
+      } else if (this.entry === 'cover-picker' || this.entry === 'folder-look-picker') {
+        Row({ space: Spacing.s2 }) {
+          ForEach([0, 1, 2, 3], (i: number) => {
+            if (this.entry === 'cover-picker') {
+              InkSwatch({ fill: [InkTheme.colors(InkTheme.modeOf(this.theme)).success,
+                InkTheme.colors(InkTheme.modeOf(this.theme)).danger, InkTheme.colors(InkTheme.modeOf(this.theme)).warning,
+                InkTheme.colors(InkTheme.modeOf(this.theme)).onSurfaceMuted][i], label: ['Green', 'Red', 'Yellow',
+                'Grey'][i], selected: this.cover === i, theme: this.theme, onChoose: () => {
+                this.cover = i;
+              } })
+            } else {
+              InkSwatch({ symbol: i % 2 === 0 ? GALLERY_PEN : GALLERY_SEARCH, label: ['Pen', 'Search', 'Pen',
+                'Search'][i], folder: true, selected: this.folderSymbol === i, theme: this.theme, onChoose: () => {
+                this.folderSymbol = i;
+              } })
+            }
+          }, (i: number) => `${i}`)
+        }
+      } else if (this.entry === 'search-result') {
+        InkSearchResult({ icon: GALLERY_PEN, title: 'Physics lab', meta: 'Physics · 2 hits', theme: this.theme,
+          hits: [new InkSearchHit('Page 48, handwriting', 'so the ', 'period', ' is 2 s'),
+            new InkSearchHit('Page 50, typed', 'the ', 'period', ' of a pendulum')] })
+      } else if (this.entry === 'trash-row') {
+        InkTrashRow({ icon: GALLERY_PEN, name: 'Lab draft', meta: 'From Physics · deleted 12 November on iPhone',
+          days: '24 days left', theme: this.theme })
+        InkTrashRow({ icon: GALLERY_PEN, name: 'Old outline', meta: 'From Biology', days: '3 days left', soon: true,
+          theme: this.theme })
+      } else if (this.entry === 'version-history') {
+        InkVersionRow({ time: '10:42', detail: 'Autosave · iPad', current: true, chosen: this.version === 0,
+          theme: this.theme, onChoose: () => {
+            this.version = 0;
+          } })
+        InkVersionRow({ time: '09:15', detail: 'Autosave · iPhone', name: 'Before the exam',
+          chosen: this.version === 1, theme: this.theme, onChoose: () => {
+            this.version = 1;
+          } })
+        InkVersionRow({ time: '08:30', detail: 'Opened on Android', last: true, chosen: this.version === 2,
+          theme: this.theme, onChoose: () => {
+            this.version = 2;
+          } })
+      } else if (this.entry === 'quick-capture') {
+        Row({ space: Spacing.s2 }) {
+          InkQuickCaptureTile({ icon: GALLERY_PEN, title: 'Notebook', line: 'Pages to write on', theme: this.theme })
+            .layoutWeight(1)
+          InkQuickCaptureTile({ icon: GALLERY_SEARCH, title: 'Note', line: 'Typed text', theme: this.theme })
+            .layoutWeight(1)
+        }
+        InkQuickCaptureTile({ icon: GALLERY_PEN, title: 'Whiteboard', line: 'An endless canvas', asRow: true,
+          available: false, theme: this.theme })
+      } else if (this.entry === 'template-tile') {
+        Row({ space: Spacing.s3 }) {
+          ForEach(['Blank', 'Lined', 'Grid'], (name: string, i: number) => {
+            InkTemplateTile({ name: name, selected: this.template === i, theme: this.theme, onChoose: () => {
+              this.template = i;
+            } })
+              .width(88)
+          }, (name: string) => name)
+          InkTemplateTile({ name: 'Weekly review', line: 'Goals, wins, next steps', card: true, theme: this.theme })
+            .width(120)
+        }
       }
     }
     .alignItems(HorizontalAlign.Start)

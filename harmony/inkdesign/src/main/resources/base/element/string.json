@@ -135,6 +135,22 @@
     {
       "name": "ink_consent_not_now",
       "value": "Not now"
+    },
+    {
+      "name": "ink_tile_new",
+      "value": "New"
+    },
+    {
+      "name": "ink_trash_restore",
+      "value": "Restore"
+    },
+    {
+      "name": "ink_trash_delete",
+      "value": "Delete permanently"
+    },
+    {
+      "name": "ink_version_current",
+      "value": "Current"
     }
   ]
 }

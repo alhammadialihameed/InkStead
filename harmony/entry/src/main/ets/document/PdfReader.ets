@@ -70,7 +70,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSlider, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSettingsRow, InkSettingsRowKind, InkSlider, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -1435,28 +1435,16 @@ export struct PdfReader {
 
   @Builder
   exportOption(label: Resource, hint: Resource, flatten: boolean) {
-    Row({ space: Spacing.s3 }) {
-      Radio({ value: flatten ? 'flat' : 'layers', group: 'docExportType' })
-        .checked(this.exportFlatten === flatten)
-        .onChange((on: boolean) => {
-          if (on) {
-            this.exportFlatten = flatten;
-          }
-        })
-      Column({ space: 2 }) {
-        Text(label)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-        Text(hint)
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      hint: hint,
+      on: this.exportFlatten === flatten,
+      group: 'docExportType',
+      divider: false,
+      onTap: () => {
+        this.exportFlatten = flatten;
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-    }
-    .width('100%')
-    .onClick(() => {
-      this.exportFlatten = flatten;
     })
   }
 

@@ -12,7 +12,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkGallery, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkGallery, InkSettingsRow, InkSettingsRowKind, InkTextField } from 'inkdesign';
 
 function settingText(s: CrashSettingValue): Resource {
   if (s === 'never') {
@@ -411,24 +411,15 @@ export struct CrashSettingsSection {
 
   @Builder
   choice(label: Resource, selected: boolean, id: string, onPick: () => void) {
-    Row({ space: Spacing.s3 }) {
-      Radio({ value: id, group: id.split(':')[0] })
-        .checked(selected)
-        .onChange((on: boolean) => {
-          if (on) {
-            onPick();
-          }
-        })
-      Text(label)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget })
-    .padding({ left: Spacing.s4, right: Spacing.s4 })
-    .onClick(() => onPick())
-    .id(id)
+    InkSettingsRow({
+      kind: InkSettingsRowKind.CHOICE,
+      title: label,
+      on: selected,
+      group: id.split(':')[0],
+      divider: false,
+      controlId: id,
+      onTap: () => onPick()
+    })
   }
 
   private c(): ThemeColors {
