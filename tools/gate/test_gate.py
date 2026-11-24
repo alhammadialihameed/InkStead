@@ -252,6 +252,32 @@ class Committed(unittest.TestCase):
                       stamp='2026-11-26T03:00:00')
             self.assertEqual(self._evidence(home, store)[('ATest', 't')]['result'], 'Failed')
 
+    def test_a_retry_in_an_old_folder_keeps_the_old_results_commit(self):
+        """--retry-failed in a folder from an earlier commit: each result goes under the commit it ran on."""
+        with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
+            store = os.path.join(home, 'store')
+            run = os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone')
+            os.makedirs(run)
+            # Ran on an older commit, before the runners kept sessions.
+            for cls, stamp in (('OldTest', '2026-11-24T03:00:00'), ('RetriedTest', '2026-11-24T03:05:00')):
+                open(os.path.join(run, f'TEST-{cls}-Phone.xml'), 'w').write(
+                    f'<testsuite name="a.{cls}" timestamp="{stamp}"><testcase classname="a.{cls}" name="t">'
+                    f'<failure message="x"/></testcase></testsuite>')
+            # The retry: a new session at 05:00 on another commit, which runs RetriedTest again.
+            import datetime as dt
+            started = int(dt.datetime.fromisoformat('2026-11-24T05:00:00').timestamp())
+            open(os.path.join(run, 'sessions.jsonl'), 'w').write(
+                json.dumps({'commit': 'new5678', 'core': True, 'started': started}) + '\n')
+            open(os.path.join(run, 'TEST-RetriedTest-Phone.xml'), 'w').write(
+                '<testsuite name="a.RetriedTest" timestamp="2026-11-24T05:02:00">'
+                '<testcase classname="a.RetriedTest" name="t"/></testsuite>')
+            subprocess.run([PY, os.path.join(HERE, 'record.py'), run, '--out', store, '--commit', 'old1234'],
+                           check=True, capture_output=True)
+            files = {f: json.load(open(os.path.join(store, f))) for f in os.listdir(store)}
+            by_commit = {r['commit']: {t[0] for t in r['tests']} for r in files.values()}
+            self.assertEqual(by_commit, {'old1234': {'OldTest'}, 'new5678': {'RetriedTest'}}, files.keys())
+            self.assertTrue(next(r for r in files.values() if r['commit'] == 'new5678')['core'])
+
     def test_the_store_is_small(self):
         """One line per test, no paths or logs: a run of 300 tests stays a few kilobytes."""
         with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
