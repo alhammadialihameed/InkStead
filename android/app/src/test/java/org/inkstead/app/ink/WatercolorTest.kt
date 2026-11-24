@@ -105,9 +105,26 @@ class WatercolorTest {
         assertEquals(1, Watercolor.wetnessStep(0.5f))
         assertEquals(2, Watercolor.wetnessStep(0.9f))
         assertNull(WatercolorRenderer.blurRadiusPt(0.2f, 2f))
-        // Skia's sigma = 0.57735 × radius + 0.5 px gives back the core's 6 px.
-        val r = WatercolorRenderer.blurRadiusPt(3f, 2f)!!
-        assertEquals(6f, 0.57735f * r * 2f + 0.5f, 1e-3f)
+    }
+
+    /**
+     * PEN-34 T5: the blur is the core's. The core blurs a σ of n px with three box blurs of radius
+     * r = round(n √3), whose spread is √(r (r + 1)) px (HarmonyOS's referenceBlur, the iPad's blur); and
+     * Android's BlurMaskFilter turns a radius into σ = 0.57735 × radius + 0.5 in the canvas's own units
+     * (pt here), scaled by its matrix. At wetness 1.0 (bleed 4.8 pt, rim 2.16 pt at 2 px per pt) the
+     * renderer drew σ 10.1 and 4.8 px where the core has 17.5 and 7.5 px.
+     */
+    @Test
+    fun theBlurMatchesTheCoresReferenceBlur() {
+        assertEquals(Math.sqrt(306.0).toFloat(), WatercolorRenderer.referenceSigmaPx(9.6f)!!, 1e-4f)  // r = 17
+        assertEquals(Math.sqrt(56.0).toFloat(), WatercolorRenderer.referenceSigmaPx(4.32f)!!, 1e-4f)  // r = 7
+        assertEquals(Math.sqrt(2.0).toFloat(), WatercolorRenderer.referenceSigmaPx(0.5f)!!, 1e-4f)    // r = 1
+        assertNull(WatercolorRenderer.referenceSigmaPx(0.4f))
+        for ((sigmaPt, scale) in listOf(4.8f to 2f, 2.16f to 2f, 1.2f to 1f, 4.8f to 4f)) {
+            val radius = WatercolorRenderer.blurRadiusPt(sigmaPt, scale)!!
+            val drawnPx = (0.57735f * radius + 0.5f) * scale
+            assertEquals("σ $sigmaPt pt at $scale", WatercolorRenderer.referenceSigmaPx(sigmaPt * scale)!!, drawnPx, 1e-3f)
+        }
     }
 
     @Test
