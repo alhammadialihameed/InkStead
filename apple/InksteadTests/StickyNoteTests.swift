@@ -99,6 +99,22 @@ final class StickyNoteTests: XCTestCase {
         XCTAssertTrue(canvas.pageView.hasTapTarget(at: corner), "a folded note is a tap target")
     }
 
+    /// A finger tap that is no object's still goes through the editor's tap (#423 made open notes no
+    /// tap target): on another open note, or on paper, it folds back the note a tap opened (T4).
+    func testAFingerTapOnPaperOrAnotherOpenNoteFoldsBackTheNoteATapOpened() throws {
+        StickySettings.startFolded = true
+        let opened = try XCTUnwrap(model.insertStickyNote(at: CGPoint(x: 200, y: 300)))
+        XCTAssertTrue(model.stickyTap(objects: [opened]), "a tap opens the folded note")
+        XCTAssertEqual(current(opened.id).flatMap(StickyNote.init)?.folded, false)
+        StickySettings.startFolded = false
+        let other = try XCTUnwrap(model.insertStickyNote(at: CGPoint(x: 500, y: 700)))
+        let center = CGPoint(x: CGFloat(other.x) + StickyNote.side / 2, y: CGFloat(other.y) + StickyNote.side / 2)
+        XCTAssertFalse(canvas.pageView.hasTapTarget(at: center), "an open note is no tap target")
+        canvas.pageView.paperTap(at: center)
+        XCTAssertEqual(current(opened.id).flatMap(StickyNote.init)?.folded, true, "the note a tap opened stayed open")
+        XCTAssertEqual(current(other.id).flatMap(StickyNote.init)?.folded, false, "the tapped note folded")
+    }
+
     func testVoiceOverReadsTheFirstLineAndFolded() throws {
         let note = try XCTUnwrap(model.insertStickyNote())
         model.textEdited(note.id, cell: nil, range: NSRange(location: 0, length: 0), text: "## Bring scales\nand a ruler")
