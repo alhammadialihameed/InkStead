@@ -78,6 +78,7 @@ import org.inkstead.app.knowledge.KbIconButton
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * The panel, the editor and the menu items save in the editor's [CoroutineScope]: they close when
@@ -379,17 +380,11 @@ fun OcclusionEditorDialog(cards: NotebookCards, scope: CoroutineScope, onToast: 
                 for (shape in draft.shapes) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                         Text("${shape.id}", style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.widthIn(min = 28.dp))
-                        OutlinedTextField(
-                            value = shape.label.orEmpty(),
-                            onValueChange = { text ->
+                        InkTextField(shape.label.orEmpty(), { text ->
                                 cards.occlusion = cards.occlusion?.let { d ->
                                     d.copy(shapes = d.shapes.map { if (it.id == shape.id) it.copy(label = text.ifEmpty { null }) else it })
                                 }
-                            },
-                            label = { Text(stringResource(R.string.study_label)) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f).testTag("occlusionLabel${shape.id}"),
-                        )
+                            }, stringResource(R.string.study_label), modifier = Modifier.weight(1f).testTag("occlusionLabel${shape.id}"))
                         KbIconButton(R.drawable.ic_trash, stringResource(R.string.study_delete_shape, "${shape.id}")) {
                             cards.occlusion = cards.occlusion?.let { d -> d.copy(shapes = d.shapes.filter { it.id != shape.id }) }
                         }

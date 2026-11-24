@@ -83,6 +83,7 @@ import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /** Version history of a note. */
 @Composable
@@ -468,13 +469,7 @@ private fun Preview(
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     val hint = if (version.part == VersionPart.Note) R.string.history_name_hint else R.string.history_name_hint_item
                     Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = current,
-                        onValueChange = { naming = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.history_name)) },
-                        modifier = Modifier.testTag("historyNameField"),
-                    )
+                    InkTextField(current, { naming = it }, stringResource(R.string.history_name), modifier = Modifier.testTag("historyNameField"))
                 }
             },
             confirmButton = {

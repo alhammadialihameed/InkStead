@@ -50,6 +50,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Signing in to a WebDAV server (SYN-19), for backups and for folder sync: Nextcloud through
@@ -152,38 +153,14 @@ fun WebDavSignIn(
                 }
                 InkButton(stringResource(R.string.cancel), { job?.cancel(); flow.cancel() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("$tagPrefix-cancel"))
             } else {
-                OutlinedTextField(
-                    value = server,
-                    onValueChange = { server = it },
-                    label = { Text(stringResource(R.string.wd_nextcloud_server)) },
-                    placeholder = { Text(stringResource(R.string.backup_server_placeholder)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                    keyboardActions = KeyboardActions(onGo = { startNextcloud() }),
-                    modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-server"),
-                )
+                InkTextField(server, { server = it }, stringResource(R.string.wd_nextcloud_server), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-server"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions(onGo = { startNextcloud() }))
                 Spacer(Modifier.height(Spacing.s3))
                 InkButton(stringResource(R.string.wd_nextcloud_sign_in), ::startNextcloud, enabled = NextcloudSignIn.canStart(server) && !busy && !starting, modifier = Modifier.testTag("$tagPrefix-nextcloud"))
             }
         } else {
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text(stringResource(R.string.backup_server_label)) },
-                placeholder = { Text(stringResource(R.string.backup_server_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-url"),
-            )
+            InkTextField(url, { url = it }, stringResource(R.string.backup_server_label), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-url"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = user,
-                onValueChange = { user = it },
-                label = { Text(stringResource(R.string.backup_user_label)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-user"),
-            )
+            InkTextField(user, { user = it }, stringResource(R.string.backup_user_label), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-user"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
             OutlinedTextField(
                 value = password,

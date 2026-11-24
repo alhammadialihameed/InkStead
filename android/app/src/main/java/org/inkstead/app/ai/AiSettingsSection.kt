@@ -53,6 +53,7 @@ import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Settings › Speech and AI (AUD-15, AUD-16, AUD-17, AUD-20): the engine, the connection with its
@@ -179,28 +180,16 @@ fun AiSettingsSection(service: AiService?) {
         var folders by remember { mutableStateOf(rules.folders.joinToString(", ")) }
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
-            OutlinedTextField(
-                value = tags,
-                onValueChange = {
+            InkTextField(tags, {
                     tags = it
                     rules = rules.copy(tags = AiLogic.parseTags(it))
                     runCatching { service.setExcludeRules(rules) }
-                },
-                label = { Text(stringResource(R.string.ai_tags_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"),
-            )
-            OutlinedTextField(
-                value = folders,
-                onValueChange = {
+                }, stringResource(R.string.ai_tags_hint), modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"))
+            InkTextField(folders, {
                     folders = it
                     rules = rules.copy(folders = AiLogic.parseFolders(it))
                     runCatching { service.setExcludeRules(rules) }
-                },
-                label = { Text(stringResource(R.string.ai_folders)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"),
-            )
+                }, stringResource(R.string.ai_folders), modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"))
         }
         Toggle(R.string.ai_private_local, values.privateLocal) { saveValues(values.copy(privateLocal = it)) }
         Footer(stringResource(R.string.ai_never_send_footer))
@@ -252,31 +241,12 @@ private fun ConnectionGroup(
 
     Group(stringResource(R.string.ai_connection)) {
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            OutlinedTextField(
-                value = config.name,
-                onValueChange = { save(config.copy(name = it)) },
-                label = { Text(stringResource(R.string.ai_connection_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiName"),
-            )
-            OutlinedTextField(
-                value = config.baseUrl,
-                onValueChange = { save(config.copy(baseUrl = it.trim())) },
-                label = { Text(stringResource(R.string.ai_base_url)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth().testTag("aiBaseUrl"),
-            )
+            InkTextField(config.name, { save(config.copy(name = it)) }, stringResource(R.string.ai_connection_name), modifier = Modifier.fillMaxWidth().testTag("aiName"))
+            InkTextField(config.baseUrl, { save(config.copy(baseUrl = it.trim())) }, stringResource(R.string.ai_base_url), modifier = Modifier.fillMaxWidth().testTag("aiBaseUrl"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             if (config.baseUrl.startsWith("http://")) {
                 Text(stringResource(R.string.ai_http_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
-            OutlinedTextField(
-                value = config.model,
-                onValueChange = { save(config.copy(model = it.trim())) },
-                label = { Text(stringResource(R.string.ai_model_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("aiModel"),
-            )
+            InkTextField(config.model, { save(config.copy(model = it.trim())) }, stringResource(R.string.ai_model_name), modifier = Modifier.fillMaxWidth().testTag("aiModel"))
         }
         if (adapters.isNotEmpty()) {
             Choices(R.string.ai_protocol, adapters.map { (if (it.name == "openai-compatible") "" else it.name) to it.label }, config.adapter) {

@@ -36,6 +36,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The planner builder (PAG-22, LRN-15): a year or a 12/18-month period from any month, which page
@@ -74,7 +75,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
         title = { Text(stringResource(R.string.cv_new_planner)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("plannerBuilder"), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, label = { Text(stringResource(R.string.cv_planner_title)) }, modifier = Modifier.fillMaxWidth())
+                InkTextField(title, { title = it }, stringResource(R.string.cv_planner_title), modifier = Modifier.fillMaxWidth())
                 Label(R.string.cv_planner_period)
                 Chips {
                     CvChip(stringResource(R.string.cv_planner_year, year), period == "year", { period = "year" })

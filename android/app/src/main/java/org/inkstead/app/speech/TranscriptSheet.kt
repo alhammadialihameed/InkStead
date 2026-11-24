@@ -102,6 +102,7 @@ import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The transcript of a notebook's recording (AUD-08 to AUD-11, flow 5): a 420 dp panel beside the
@@ -699,13 +700,7 @@ private fun NameSpeakerDialog(speaker: TranscriptSpeaker, parts: Int, onDismiss:
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(pluralStringResource(R.plurals.transcript_speaker_parts, parts, speaker.name, parts), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.transcript_speaker_name)) },
-                    modifier = Modifier.fillMaxWidth().testTag("speakerName"),
-                )
+                InkTextField(value, { value = it }, stringResource(R.string.transcript_speaker_name), modifier = Modifier.fillMaxWidth().testTag("speakerName"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(R.string.transcript_suggest_teacher, R.string.transcript_suggest_me, R.string.transcript_suggest_guest).forEach { id ->
                         val s = stringResource(id)

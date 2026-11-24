@@ -41,6 +41,7 @@ import org.inkstead.app.ink.RecognizedWordInfo
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * "Correct" under "Read as" (flow 9, Main): the words a handwritten task was read as, each to type
@@ -175,14 +176,7 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
                     )
                     else -> {
                         list.indices.forEach { i ->
-                            OutlinedTextField(
-                                value = typed.getOrElse(i) { "" },
-                                onValueChange = { if (i < typed.size) typed[i] = it },
-                                singleLine = true,
-                                label = { Text(if (list.size == 1) stringResource(R.string.kb_correct_read_as) else stringResource(R.string.kb_correct_word, i + 1)) },
-                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = if (i == list.size - 1) ImeAction.Done else ImeAction.Next),
-                                modifier = Modifier.fillMaxWidth().testTag("taskCorrectField$i"),
-                            )
+                            InkTextField(typed.getOrElse(i) { "" }, { if (i < typed.size) typed[i] = it }, if (list.size == 1) stringResource(R.string.kb_correct_read_as) else stringResource(R.string.kb_correct_word, i + 1), modifier = Modifier.fillMaxWidth().testTag("taskCorrectField$i"), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = if (i == list.size - 1) ImeAction.Done else ImeAction.Next))
                         }
                         Text(stringResource(R.string.kb_correct_empty), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }

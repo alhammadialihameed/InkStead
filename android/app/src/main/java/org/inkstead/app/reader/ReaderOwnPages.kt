@@ -67,6 +67,7 @@ import org.inkstead.app.document.ReaderPages
 import org.inkstead.app.ink.Templates
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * Flow 4 parts the core added in PR #137:
@@ -389,13 +390,7 @@ internal fun OwnOutlineSection(
             onDismissRequest = { naming = null },
             title = { Text(stringResource(if (entry == null) R.string.reader_outline_add_title else R.string.reader_outline_rename)) },
             text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.reader_outline_title)) },
-                    modifier = Modifier.fillMaxWidth().testTag("ownOutlineTitle"),
-                )
+                InkTextField(draft, { draft = it }, stringResource(R.string.reader_outline_title), modifier = Modifier.fillMaxWidth().testTag("ownOutlineTitle"))
             },
             confirmButton = {
                 InkButton(stringResource(R.string.kb_correct_save), {
