@@ -712,6 +712,8 @@ export default function inkDesignTest() {
         const empty = InkEmptyStateLook.of(c);
         expect(empty.dots).assertEqual(c.templateLine);      // empty-state-dots
         expect(empty.primaryFill).assertEqual(c.accent);     // empty-state-primary-fill
+        expect(empty.disabledFill).assertEqual(c.surfaceSunken);  // empty-state-disabled-fill
+        expect(empty.disabled).assertEqual(c.onSurfaceDisabled);  // empty-state-disabled-label
         const bar = InkContextBarLook.of(c);
         expect(bar.fill).assertEqual(c.accentContainer);     // context-bar-fill
         expect(bar.edge).assertEqual(c.accent);              // context-bar-edge

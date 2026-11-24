@@ -19,6 +19,8 @@ export class InkEmptyStateLook {
   primaryFill: string = '';
   primaryLabel: string = '';
   quietLabel: string = '';
+  disabledFill: string = '';
+  disabled: string = '';
 
   static of(c: ThemeColors): InkEmptyStateLook {
     const look = new InkEmptyStateLook();
@@ -29,6 +31,8 @@ export class InkEmptyStateLook {
     look.primaryFill = EmptyStateTokens.primaryFill(c);
     look.primaryLabel = EmptyStateTokens.primaryLabel(c);
     look.quietLabel = EmptyStateTokens.quietLabel(c);
+    look.disabledFill = EmptyStateTokens.disabledFill(c);
+    look.disabled = EmptyStateTokens.disabledLabel(c);
     return look;
   }
 }
@@ -45,6 +49,12 @@ export struct InkEmptyState {
   @Prop line: ResourceStr = '';
   @Prop mainLabel: ResourceStr = '';
   @Prop quietLabel: ResourceStr = '';
+  /** Lists, panels and search: the title in the sans at headline size. */
+  @Prop small: boolean = false;
+  /** The big empty states' title font (the app's reading font); the sans when empty. */
+  @Prop titleFont: string = '';
+  /** False in a read-only library: the actions show and read as unavailable. */
+  @Prop available: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
@@ -53,6 +63,8 @@ export struct InkEmptyState {
 
   build() {
     Column({ space: Spacing.s3 }) {
+      // The e-ink theme leaves the drawing out.
+      if (!InkTheme.isEink(this.mode())) {
       Stack() {
         // A page of dots with one stroke on it: decoration.
         Grid() {
@@ -79,10 +91,12 @@ export struct InkEmptyState {
       .height(72)
       .direction(Direction.Ltr)
       .accessibilityLevel('no')
+      }
       Text(this.title)
-        .fontSize(TypeSize.title)
-        .lineHeight(LineHeight.title)
-        .fontWeight(FontWeights.title)
+        .fontSize(this.small ? TypeSize.headline : TypeSize.title)
+        .lineHeight(this.small ? LineHeight.headline : LineHeight.title)
+        .fontWeight(this.small ? FontWeights.headline : FontWeights.title)
+        .fontFamily(this.small || this.titleFont.length === 0 ? 'HarmonyOS Sans' : this.titleFont)
         .fontColor(this.look().title)
         .textAlign(TextAlign.Center)
       if (inkIsSet(this.line)) {
@@ -98,16 +112,22 @@ export struct InkEmptyState {
             Text(this.mainLabel)
               .fontSize(TypeSize.body)
               .fontWeight(FontWeights.headline)
-              .fontColor(this.look().primaryLabel)
+              .fontColor(this.available ? this.look().primaryLabel : this.look().disabled)
               .padding({ left: Spacing.s4, right: Spacing.s4 })
           }
-          .backgroundColor(this.look().primaryFill)
+          .backgroundColor(this.available ? this.look().primaryFill : this.look().disabledFill)
           .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
           .margin(Spacing.s1)
+          .enabled(this.available)
+          .id(`${this.controlId}Main`)
           .onClick(() => this.onMain())
         }
         if (inkIsSet(this.quietLabel)) {
-          inkTextAction(this.quietLabel, this.look().quietLabel, true, () => this.onQuiet())
+          Row() {
+            inkTextAction(this.quietLabel, this.available ? this.look().quietLabel : this.look().disabled,
+              this.available, () => this.onQuiet())
+          }
+          .id(`${this.controlId}Quiet`)
         }
       }
     }
