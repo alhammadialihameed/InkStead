@@ -59,6 +59,9 @@ fun InkSlider(
     // While a finger is on it in e-ink mode: where the bar is, not yet reported.
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: value
+    // The last value reported or dragged to: the end comes before [value] has caught up with it.
+    val last = remember { floatArrayOf(value) }
+    if (dragging == null) last[0] = value
     val interactions = remember { MutableInteractionSource() }
     val colors = SliderDefaults.colors(
         thumbColor = SliderTokens.fill(ink),
@@ -85,10 +88,11 @@ fun InkSlider(
                 if (stopOf(next, valueRange, steps) != stopOf(shown, valueRange, steps)) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 }
+                last[0] = next
                 if (eink) dragging = next else onValue(next)
             },
             onValueChangeFinished = {
-                val end = dragging ?: value
+                val end = last[0]
                 dragging = null
                 if (eink) onValue(end)
                 onValueEnd?.invoke(end)
