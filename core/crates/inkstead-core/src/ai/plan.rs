@@ -718,19 +718,45 @@ impl Assistant {
         }
         let name = paths::name(source);
         let title = name
-            .strip_suffix(".md")
+            .strip_suffix(".md.age")
+            .or_else(|| name.strip_suffix(".md"))
             .or_else(|| name.strip_suffix(".ink"))
             .or_else(|| name.strip_suffix(".pdf"))
             .unwrap_or(name);
         if self.lib.item_id("Quizzes").is_none() {
             self.lib.create_folder("", "Quizzes")?;
         }
-        let item = self
-            .lib
-            .create_note("Quizzes", &format!("{title} (draft)"))?;
         let text = format!("---\ntags: [quiz]\ndraft: true\nsource: \"[[{source}]]\"\n---\n{body}");
-        self.lib.edit_text(&item.path, |_| Some(text))?;
-        Ok(item.path)
+        let sealed = self.lib.is_sealed(source);
+        self.output_note("Quizzes", &format!("{title} (draft)"), sealed, &text)
+    }
+
+    /// A new note `parent/title` holding `text`. When it comes from a sealed
+    /// note (encrypted, or in a locked notebook) and doesn't land in an
+    /// encrypted folder, it is encrypted while still empty, so its text is
+    /// never on disk in the clear. Returns its item path.
+    fn output_note(
+        &self,
+        parent: &str,
+        title: &str,
+        sealed: bool,
+        text: &str,
+    ) -> Result<String, AiError> {
+        let item = self.lib.create_note(parent, title)?;
+        let mut path = item.path;
+        if sealed && !self.lib.is_sealed(&path) {
+            match self.lib.encrypt_item(&path) {
+                Ok(encrypted) => path = encrypted.path,
+                Err(e) => {
+                    let _ = self.lib.trash_item(&path);
+                    return Err(e.into());
+                }
+            }
+        }
+        let note = self.lib.open_note(&path)?;
+        note.set_text(text);
+        note.save()?;
+        Ok(path)
     }
 
     fn with_index<T>(
@@ -752,6 +778,8 @@ impl Assistant {
     /// there is a local embedding model. Blocking: run it in the
     /// background (while charging when more than 1,000 passages are new).
     pub fn update_index(&self, cancel: &Cancel) -> Result<IndexReport, AiError> {
+        // The index exists for Ask: with AI features or Ask off, no note is read.
+        self.check_feature(Feature::Ask)?;
         let sources = self
             .sources
             .read()
@@ -1279,16 +1307,13 @@ impl Assistant {
     ) -> Result<String, AiError> {
         let source = paths::normalize(source_path)?;
         let parent = paths::parent(&source).to_owned();
-        let item = self.lib.create_note(&parent, title)?;
-        let note = self.lib.open_note(&item.path)?;
         let link = source.strip_suffix(".md").unwrap_or(&source);
-        note.set_text(&format!(
+        let text = format!(
             "# {}\n\n[[{link}]]\n\n{}\n",
             title.trim(),
             markdown.trim_end()
-        ));
-        note.save()?;
-        Ok(item.path)
+        );
+        self.output_note(&parent, title, self.lib.is_sealed(&source), &text)
     }
 
     /// Saves a chat as a note in `AI chats/` (AUD-17 step 8). Returns its
@@ -1303,11 +1328,14 @@ impl Assistant {
         if self.lib.item(folder).is_err() {
             self.lib.create_folder("", folder)?;
         }
-        let item = self.lib.create_note(folder, title)?;
-        let note = self.lib.open_note(&item.path)?;
         let date = crate::util::rfc3339_utc(crate::util::now_ms());
-        note.set_text(&conversation.markdown(title.trim(), &date[..10], not_found));
-        note.save()?;
-        Ok(item.path)
+        let text = conversation.markdown(title.trim(), &date[..10], not_found);
+        // A chat that quotes a sealed note is sealed too.
+        let sealed = conversation
+            .turns
+            .iter()
+            .flat_map(|t| &t.outcome.sources)
+            .any(|s| self.lib.is_sealed(&s.path));
+        self.output_note(folder, title, sealed, &text)
     }
 }

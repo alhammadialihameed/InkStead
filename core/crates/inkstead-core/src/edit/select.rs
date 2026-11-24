@@ -356,24 +356,35 @@ impl PageEditor {
             .collect()
     }
 
-    /// Moves, scales or rotates strokes and objects. Ink anchored to a
-    /// selected table moves with it. One undo step.
-    pub fn transform_items(&mut self, sel: &Selection, m: &Transform) -> PageChange {
-        if *m == geometry::IDENTITY || !m.iter().all(|v| v.is_finite()) || self.is_locked() {
-            return PageChange::default();
-        }
-        let mut strokes = self.selected_strokes(sel);
-        let objects = self.selected_objects(sel);
-        let tables: HashSet<String> = objects
+    /// `strokes` plus the ink anchored to the tables and sticky notes among
+    /// `objects` (PAG-16, PAG-26): what moves, is copied or leaves the page
+    /// with them.
+    pub(crate) fn with_anchored(
+        &self,
+        mut strokes: Vec<Stroke>,
+        objects: &[ObjectJson],
+    ) -> Vec<Stroke> {
+        let hosts: HashSet<String> = objects
             .iter()
             .filter(|o| matches!(ObjectKind::of(o), ObjectKind::Table | ObjectKind::Sticky))
             .filter_map(|o| obj::id_of(o).map(str::to_owned))
             .collect();
-        for s in self.anchored_to(&tables) {
+        for s in self.anchored_to(&hosts) {
             if !strokes.iter().any(|x| x.id == s.id) {
                 strokes.push(s);
             }
         }
+        strokes
+    }
+
+    /// Moves, scales or rotates strokes and objects. Ink anchored to a
+    /// selected table or sticky note moves with it. One undo step.
+    pub fn transform_items(&mut self, sel: &Selection, m: &Transform) -> PageChange {
+        if *m == geometry::IDENTITY || !m.iter().all(|v| v.is_finite()) || self.is_locked() {
+            return PageChange::default();
+        }
+        let objects = self.selected_objects(sel);
+        let strokes = self.with_anchored(self.selected_strokes(sel), &objects);
         let after_strokes: Vec<Stroke> = strokes
             .iter()
             .map(|s| {
