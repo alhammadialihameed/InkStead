@@ -45,6 +45,9 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("slider", "Slider", 1) { SliderGallery() },
     GalleryEntry("stepper", "Stepper", 1) { StepperGallery() },
     GalleryEntry("text-field", "Text field", 1) { TextFieldGallery() },
+    GalleryEntry("search-field", "Search field", 1) { SearchFieldGallery() },
+    GalleryEntry("tag-chip", "Tag and filter chip", 1) { TagChipGallery() },
+    GalleryEntry("filter-menu-chip", "Filter menu chip", 1) { FilterMenuChipGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -209,4 +212,49 @@ private fun strength(password: String) = when {
     password.length > 11 -> InkPasswordStrength.Strong
     password.length > 7 -> InkPasswordStrength.Fair
     else -> InkPasswordStrength.Weak
+}
+
+@Composable
+private fun SearchFieldGallery() {
+    var query by remember { mutableStateOf("") }
+    InkSearchField(query, { query = it }, "Search notes and handwriting", "Clear", modifier = Modifier.testTag("search-field"))
+    InkSearchField("oxidation", {}, "Search notes and handwriting", "Clear", modifier = Modifier.testTag("search-field-text"))
+    InkSearchField("", {}, "Search templates", "Clear", enabled = false, modifier = Modifier.testTag("search-field-disabled"))
+}
+
+@Composable
+private fun TagChipGallery() {
+    var homework by remember { mutableStateOf(true) }
+    var exams by remember { mutableStateOf(false) }
+    var removed by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkFilterChip("homework", homework, { homework = it }, modifier = Modifier.testTag("chip-filter-on"))
+        InkFilterChip("exams", exams, { exams = it }, modifier = Modifier.testTag("chip-filter-off"))
+        InkFilterChip("Speaker 1", false, {}, count = "12", modifier = Modifier.testTag("chip-speaker"))
+        InkFilterChip("archive", false, {}, enabled = false, modifier = Modifier.testTag("chip-filter-disabled"))
+        InkTagChip("chemistry", {}, color = LocalInkColors.current.accent, modifier = Modifier.testTag("chip-tag"))
+        if (!removed) {
+            InkTagChip("biology", {}, onRemove = { removed = true }, removeLabel = "Remove biology", modifier = Modifier.testTag("chip-tag-remove"))
+        }
+    }
+}
+
+@Composable
+private fun FilterMenuChipGallery() {
+    val folders = listOf("Biology", "Chemistry", "A folder with a very long name for the middle")
+    var ticked by remember { mutableStateOf(setOf<Int>()) }
+    val shown = when (ticked.size) {
+        0 -> null
+        1 -> "Folder: ${folders[ticked.first()]}"
+        else -> "Folder: ${ticked.size}"
+    }
+    InkFilterMenuChip(
+        name = "Folder",
+        values = folders.mapIndexed { i, f -> InkFilterValue(f, "${3 + i}", i in ticked) },
+        onToggle = { i -> ticked = if (i in ticked) ticked - i else ticked + i },
+        onClear = { ticked = emptySet() },
+        clearLabel = "Clear filter",
+        shown = shown,
+        modifier = Modifier.testTag("filter-menu-chip"),
+    )
 }
