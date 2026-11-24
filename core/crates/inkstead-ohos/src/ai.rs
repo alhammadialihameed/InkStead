@@ -1534,19 +1534,32 @@ impl AiAssistant {
         deck_name: String,
         cards: Vec<AiCardDraft>,
     ) -> Result<u32> {
-        let cards: Vec<ai::CardDraft> = cards
-            .into_iter()
-            .map(|c| ai::CardDraft {
-                cloze: c.cloze,
-                question: c.question,
-                answer: c.answer,
-                source: c.source,
-                source_label: c.source_label,
-                already_in_deck: c.already_in_deck,
-                keep: c.keep,
-            })
-            .collect();
-        ai_result(self.inner.keep_cards(&deck_file, &deck_name, &cards))
+        ai_result(
+            self.inner
+                .keep_cards(&deck_file, &deck_name, &core_cards(cards)),
+        )
+    }
+
+    /// True when ticked cards come from an encrypted note or a locked
+    /// notebook and the deck is not encrypted.
+    #[napi]
+    pub fn cards_leave_encryption(&self, deck_file: String, cards: Vec<AiCardDraft>) -> bool {
+        self.inner
+            .cards_leave_encryption(&deck_file, &core_cards(cards))
+    }
+
+    /// "Keep in this deck anyway", after the person chose it.
+    #[napi]
+    pub fn keep_cards_from_private(
+        &self,
+        deck_file: String,
+        deck_name: String,
+        cards: Vec<AiCardDraft>,
+    ) -> Result<u32> {
+        ai_result(
+            self.inner
+                .keep_cards_from_private(&deck_file, &deck_name, &core_cards(cards)),
+        )
     }
 
     #[napi]
@@ -1894,4 +1907,19 @@ impl AiAssistant {
             charging,
         })
     }
+}
+
+fn core_cards(cards: Vec<AiCardDraft>) -> Vec<ai::CardDraft> {
+    cards
+        .into_iter()
+        .map(|c| ai::CardDraft {
+            cloze: c.cloze,
+            question: c.question,
+            answer: c.answer,
+            source: c.source,
+            source_label: c.source_label,
+            already_in_deck: c.already_in_deck,
+            keep: c.keep,
+        })
+        .collect()
 }

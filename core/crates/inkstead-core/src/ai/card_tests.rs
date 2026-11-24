@@ -163,3 +163,79 @@ fn cards_need_their_switch() {
         .unwrap();
     assert!(a.prepare_cards(&path, None).is_err());
 }
+
+/// Security review of LRN-16: cards made from an encrypted note or a locked notebook don't go into
+/// a plain deck unless the person chose that step; an encrypted deck is fine.
+#[test]
+fn cards_from_a_private_note_need_a_step_before_a_plain_deck() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Arc::new(
+        Library::open_with(
+            dir.path(),
+            crate::OpenOptions {
+                device_id: None,
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.create_folder("", "Private").unwrap();
+    lib.encrypt_item("Private").unwrap();
+    let a = Assistant::new(Arc::clone(&lib));
+    let card = |source: &str| super::cards::CardDraft {
+        cloze: false,
+        question: "What does the diary keep?".into(),
+        answer: "Saffron lighthouse".into(),
+        source: source.into(),
+        source_label: "Diary".into(),
+        already_in_deck: false,
+        keep: true,
+    };
+    let deck_text = |lib: &Library| {
+        std::fs::read_to_string(lib.root().join("Flashcards/Biology.md")).unwrap_or_default()
+    };
+    for source in ["Private/Diary#Monday", "Diary.md.age#Monday"] {
+        let refused = a.keep_cards("Flashcards/Biology.md", "Biology", &[card(source)]);
+        assert!(
+            matches!(refused, Err(super::model::AiError::Blocked(_))),
+            "{source}: {refused:?}"
+        );
+        assert!(!deck_text(&lib).contains("Saffron"), "{source}");
+    }
+    // An encrypted deck keeps them encrypted.
+    assert_eq!(
+        a.keep_cards(
+            "Private/Cards.md",
+            "Private cards",
+            &[card("Private/Diary#Monday")]
+        )
+        .unwrap(),
+        1
+    );
+    // The explicit step writes them into the plain deck.
+    assert_eq!(
+        a.keep_cards_from_private(
+            "Flashcards/Biology.md",
+            "Biology",
+            &[card("Private/Diary#Monday")]
+        )
+        .unwrap(),
+        1
+    );
+    assert!(deck_text(&lib).contains("Saffron"));
+    // Cards from a plain note need no step.
+    let plain = super::cards::CardDraft {
+        question: "Where is DNA?".into(),
+        answer: "In the nucleus".into(),
+        ..card("Biology/Cells#Nucleus")
+    };
+    assert_eq!(
+        a.keep_cards("Flashcards/Biology.md", "Biology", &[plain])
+            .unwrap(),
+        1
+    );
+}
