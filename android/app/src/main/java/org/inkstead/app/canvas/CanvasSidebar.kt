@@ -171,14 +171,7 @@ fun LayersPanel(canvas: CanvasController, state: CanvasState) {
                 modifier = Modifier.padding(horizontal = Spacing.s2, vertical = Spacing.s1),
             )
         }
-        TextButton(
-            onClick = { canvas.addLayer(defaultName) },
-            enabled = live.size < MAX_LAYERS,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addLayer"),
-        ) {
-            Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
-            Text(stringResource(R.string.cv_add_layer), modifier = Modifier.padding(start = Spacing.s2))
-        }
+        InkButton(stringResource(R.string.cv_add_layer), { canvas.addLayer(defaultName) }, style = InkButtonStyle.Quiet, enabled = live.size < MAX_LAYERS, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addLayer"))
     }
     renaming?.let { layer ->
         TextPrompt(
@@ -366,10 +359,7 @@ fun OutlinePanel(
         }
         HorizontalDivider(color = ink.outline)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(top = Spacing.s2)) {
-            TextButton(onClick = onAddHere, modifier = Modifier.weight(1f).testTag("addOutline")) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
-                Text(stringResource(R.string.cv_add_heading), modifier = Modifier.padding(start = Spacing.s2))
-            }
+            InkButton(stringResource(R.string.cv_add_heading), onAddHere, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).testTag("addOutline"))
             InkButton(stringResource(R.string.cv_sort_by_page), { canvas.sortOutline() }, style = InkButtonStyle.Quiet)
         }
     }

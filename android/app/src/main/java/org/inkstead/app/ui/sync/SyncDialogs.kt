@@ -333,11 +333,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                 ) {
                     // Over the LAN only the QR code works: no words there.
                     if (offer?.words?.isNotEmpty() == true && request == null) {
-                        TextButton(onClick = { showWords = !showWords }, modifier = Modifier.testTag("pairToggle")) {
-                            Icon(painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(Spacing.s2))
-                            Text(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan))
-                        }
+                        InkButton(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan), { showWords = !showWords }, style = InkButtonStyle.Quiet, icon = painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("pairToggle"))
                     }
                     Spacer(Modifier.weight(1f))
                     InkButton(stringResource(R.string.done), ::close, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("pairDone"))
@@ -663,17 +659,10 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
                 Text(stringResource(R.string.recovery_warning), style = MaterialTheme.typography.bodySmall, color = ink.warning)
                 Spacer(Modifier.height(Spacing.s4))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        onClick = {
+                    InkButton(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy), {
                             DeviceAuth.copy(context, context.getString(R.string.recovery_title), code, sensitive = true)
                             copied = true
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(Spacing.s2))
-                        Text(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy))
-                    }
+                        }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_copy), modifier = Modifier.weight(1f))
                     InkButton(stringResource(R.string.recovery_saved), onSaved, modifier = Modifier.weight(1f).testTag("recoverySaved"))
                 }
             }

@@ -813,10 +813,7 @@ private fun SheetHeader(flow: ImportFlow) {
     }
     Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Spacing.s3)) {
         if (flow.step == ImportStep.Source) {
-            TextButton(onClick = { flow.back() }, modifier = Modifier.align(Alignment.CenterStart).testTag("importBack")) {
-                Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.back), color = ink.accent, style = MaterialTheme.typography.bodyLarge)
-            }
+            InkButton(stringResource(R.string.back), { flow.back() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_chevron_left), modifier = Modifier.align(Alignment.CenterStart).testTag("importBack"))
         }
         Text(
             title,
@@ -873,16 +870,10 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                 }
             }
         }
-        TextButton(onClick = { flow.howTo = true }, modifier = Modifier.testTag("importHowTo")) {
-            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.import_how_to), color = ink.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-        }
+        InkButton(stringResource(R.string.import_how_to), { flow.howTo = true }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_info), modifier = Modifier.testTag("importHowTo"))
         if (flow.howTo) HowToExportDialog(apps) { flow.howTo = false }
         if (onExportLibrary != null) {
-            TextButton(onClick = onExportLibrary, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder")) {
-                Icon(painterResource(R.drawable.ic_share), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.ex_export_library), color = ink.accent, modifier = Modifier.padding(start = 6.dp))
-            }
+            InkButton(stringResource(R.string.ex_export_library), onExportLibrary, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_share), modifier = Modifier.align(Alignment.CenterHorizontally).testTag("exportFolder"))
         }
     }
 }
@@ -1073,10 +1064,7 @@ private fun SourceStep(flow: ImportFlow) {
             if (picked == null) {
                 ChooseButton(app) { flow.chooseExport() }
                 if (app.takesBackup) {
-                    TextButton(onClick = { flow.chooseBackupFolder() }, modifier = Modifier.testTag("importChooseFolder")) {
-                        Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = ink.accent, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.imp_choose_folder), color = ink.accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-                    }
+                    InkButton(stringResource(R.string.imp_choose_folder), { flow.chooseBackupFolder() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("importChooseFolder"))
                 }
             } else {
                 Row(

@@ -157,16 +157,7 @@ internal fun ScanReviewScreen(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            OutlinedButton(
-                onClick = onAddPages,
-                enabled = flow.draft == null,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, ink.outline),
-                modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"),
-            ) {
-                Icon(painterResource(R.drawable.ic_scan), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.scan_add_pages), color = ink.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
-            }
+            InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
             InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
         }
         HorizontalDivider(color = ink.outline)
