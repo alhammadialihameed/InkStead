@@ -247,6 +247,15 @@ impl Library {
         // file written next keeps it.
         let report = self.check_content(id, path, ItemKind::Note)?;
         self.after_reconcile(&report);
+        // Cloud folder mode: that edit is still settling. Writing the log's
+        // text now would lose it; the file is written once it is read in.
+        if report.settling {
+            self.dirty
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(doc.to_owned());
+            return Ok(false);
+        }
         let note = Note::open(
             Arc::clone(self.log()),
             doc.to_owned(),
@@ -414,6 +423,13 @@ impl Library {
                 if let Ok(id) = ItemId::parse(item)
                     && let Some(path) = tree.path(&id)
                 {
+                    // An outside edit goes in first; one still settling
+                    // keeps the note waiting.
+                    let report = self.check_content(&id, path, ItemKind::Note)?;
+                    self.after_reconcile(&report);
+                    if report.settling {
+                        continue;
+                    }
                     let note = Note::open(
                         Arc::clone(self.log()),
                         doc.clone(),

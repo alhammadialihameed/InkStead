@@ -140,6 +140,39 @@ fn a_note_file_that_comes_before_its_log_waits() {
 }
 
 #[test]
+fn an_outside_edit_that_is_still_settling_is_kept_when_the_log_brings_another() {
+    let (fa, fb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let a = open(fa.path(), da.path(), A, 300);
+    a.create_note("", "Plan").unwrap();
+    provider(fa.path(), fb.path(), &|_| true);
+    let b = open(fb.path(), db.path(), B, 300);
+
+    // On A, the note is edited in another app; it hasn't settled yet.
+    let plan = fa.path().join("Plan.md");
+    fs::write(&plan, "# Plan\n\noutside edit on A\n").unwrap();
+    // Meanwhile B's change to the same note arrives through its log.
+    let note = b.open_note("Plan.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.replace(end, 0, "\nline from B\n").unwrap();
+    note.save().unwrap();
+    provider(fb.path(), fa.path(), &|r| r.starts_with(".inkstead/crdt"));
+    a.rescan().unwrap();
+    assert!(
+        fs::read_to_string(&plan)
+            .unwrap()
+            .contains("outside edit on A"),
+        "the outside edit was written over"
+    );
+    // Once it settles, the note holds both.
+    std::thread::sleep(Duration::from_millis(400));
+    a.rescan().unwrap();
+    let text = fs::read_to_string(&plan).unwrap();
+    assert!(text.contains("outside edit on A"), "{text}");
+    assert!(text.contains("line from B"), "{text}");
+}
+
+#[test]
 fn files_not_on_the_device_are_kept() {
     let folder = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();

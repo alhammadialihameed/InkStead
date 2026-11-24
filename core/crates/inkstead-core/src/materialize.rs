@@ -51,6 +51,9 @@ pub(crate) struct Report {
     pub moved: Vec<(String, String)>,
     /// Plain-language notes for the sync status (SYN-02, SYN-05).
     pub notices: Vec<String>,
+    /// Cloud folder mode: a file changed outside Inkstead is still
+    /// settling and was not read in, so it must not be written over yet.
+    pub settling: bool,
 }
 
 impl Report {
@@ -59,6 +62,7 @@ impl Report {
         self.documents.extend(other.documents);
         self.moved.extend(other.moved);
         self.notices.extend(other.notices);
+        self.settling |= other.settling;
     }
 }
 
@@ -608,6 +612,7 @@ impl Library {
             if known || cf.settled(&key, fp.0, fp.1, self.log().others_pending()) {
                 cf.forget(&key);
             } else {
+                report.settling = true;
                 return Ok(report);
             }
         }
