@@ -10,6 +10,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
 import { pagePaint } from './DarkPages';
 import { tiltToAngles } from './InkGeometry';
+import { DEFAULT_PEN_COLORS } from './PenState';
 import { PenPressure } from '../common/PenPressure';
 import { EditorController } from './EditorController';
 import { InkZoomWindow } from 'inkdesign';
@@ -44,7 +45,7 @@ export struct ZoomWindowPane {
   @Prop rtl: boolean = false;
   @Prop autoAdvance: boolean = true;
   @Prop tool: string = 'ballpoint';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = DEFAULT_PEN_COLORS[0];
   @Prop penWidth: number = 1.42;
   /** Bumped by the editor when the page changed elsewhere. */
   @Prop @Watch('redraw') revision: number = 0;
