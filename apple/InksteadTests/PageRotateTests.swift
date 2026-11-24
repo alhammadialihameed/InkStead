@@ -104,4 +104,20 @@ final class PageRotateTests: XCTestCase {
         canvas.layoutIfNeeded()
         XCTAssertEqual(canvas.pageView.transform, .identity)
     }
+
+    /// A turn does not change a page's modification time, so the thumbnail cache must tell the
+    /// turned page from the unturned one, or the overview keeps the old thumbnail (#393).
+    func testATurnedPageGetsAThumbnailOfItsOwn() {
+        let cache = ThumbnailCache()
+        let a4 = Units.a4
+        let page = InkPageInfo(id: "p-1", index: 0, template: "lined", width: a4.width, height: a4.height,
+                               bookmarked: false, modifiedMs: 5, rotation: 0)
+        let drawn = expectation(description: "thumbnail")
+        cache.load(page, size: CGSize(width: 40, height: 56), background: .white, line: .lightGray, svg: { nil }) { _ in drawn.fulfill() }
+        wait(for: [drawn], timeout: 5)
+        XCTAssertNotNil(cache.cached(page))
+        var turned = page
+        turned.rotation = 90
+        XCTAssertNil(cache.cached(turned))
+    }
 }

@@ -541,7 +541,7 @@ struct PageThumbnail: View {
         }
         .aspectRatio(page.shownSize.width / max(page.shownSize.height, 1), contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .task(id: "\(page.id)-\(page.modifiedMs)-\(page.template)-\(model.pagePapers[page.id]?.color ?? "")-\(model.notebookDirection)") {
+        .task(id: "\(page.id)-\(page.modifiedMs)-\(page.rotation)-\(page.template)-\(model.pagePapers[page.id]?.color ?? "")-\(model.notebookDirection)") {
             load()
         }
     }
@@ -687,8 +687,12 @@ struct PageMenuPresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         if sizeClass == .compact {
+            // A high-priority hold: on a page that is a button (the overview), a plain
+            // onLongPressGesture lost to the button's tap, which opened the page and closed the
+            // overview with the sheet. VoiceOver gets the menu as an action (HIG: Accessibility).
             content
-                .onLongPressGesture(minimumDuration: 0.5) { if isOn { showsSheet = true } }
+                .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in if isOn { showsSheet = true } })
+                .accessibilityAction(named: Text("Page menu")) { if isOn { showsSheet = true } }
                 .sheet(isPresented: $showsSheet) {
                     PageMenuSheet(model: model, page: page, number: number, onChangePaper: onChangePaper)
                         .inkThemed()

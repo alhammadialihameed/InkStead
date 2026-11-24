@@ -337,6 +337,8 @@ export class EditorController implements InkHost, QueueEditor {
     this.saveNow();
     try {
       book.rotatePages(turnable, quarters);
+      // A turn does not change a page's modification time: its thumbnail is made again here.
+      turnable.forEach((id: string) => this.bumpThumb(id));
       this.reloadPages();
       this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
     } catch (e) {
@@ -675,6 +677,11 @@ export class EditorController implements InkHost, QueueEditor {
   }
 
   // Thumbnails (PAG-08). The core writes an SVG preview on save; Image shows it from a cache file.
+
+  /** Bumped each time a page's thumbnail has to be made again; part of its file name. */
+  thumbnailVersion(pageId: string): number {
+    return this.thumbVersions.get(pageId) ?? 0;
+  }
 
   thumbnailUri(pageId: string): string {
     const book = this.notebook;
