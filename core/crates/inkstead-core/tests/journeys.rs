@@ -12,7 +12,9 @@
 //! - once settled, both sides show the same items and the same text.
 //!
 //! Bugs between features (encryption × sync × recording) are what this
-//! is for; each one it found has its own test in the file it fixed.
+//! is for; each one it found has its own test in the file it fixed (#540,
+//! #544, #547, #556). Sharing needs the sync server and is left to the
+//! collaboration tests.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -50,7 +52,7 @@ impl Device {
 
     fn open(parent: &Path, device: &str) -> Arc<Library> {
         Library::open_shared(
-            &parent.join("library"),
+            parent.join("library"),
             OpenOptions {
                 device_id: Some(DeviceId::parse(device).unwrap()),
                 app_data_dir: Some(parent.join("data")),
@@ -108,7 +110,11 @@ fn provider(a: &Path, b: &Path, seen: &mut Seen) {
                 (Some(_), None) => true,
                 (None, Some(_)) => false,
                 _ => {
-                    let m = |root: &Path| fs::metadata(root.join(&rel)).and_then(|m| m.modified()).ok();
+                    let m = |root: &Path| {
+                        fs::metadata(root.join(&rel))
+                            .and_then(|m| m.modified())
+                            .ok()
+                    };
                     m(a) >= m(b)
                 }
             },
@@ -304,7 +310,11 @@ impl Journey {
                 .map(|e| e.file_name().to_string_lossy().into_owned())
                 .filter(|n| n != "library" && n != "data")
                 .collect();
-            assert!(outside.is_empty(), "[{step}] {}: written outside: {outside:?}", d.name);
+            assert!(
+                outside.is_empty(),
+                "[{step}] {}: written outside: {outside:?}",
+                d.name
+            );
             if !d.lib.encryption_status().is_ok_and(|s| s.set_up) {
                 continue;
             }
@@ -313,10 +323,18 @@ impl Journey {
                 // In the library folder never; in the app data only the
                 // decrypted mirror while unlocked.
                 let found = readable(&d.root(), secret, &[]);
-                assert!(found.is_empty(), "[{step}] {}: {secret:?} readable in {found:?}", d.name);
+                assert!(
+                    found.is_empty(),
+                    "[{step}] {}: {secret:?} readable in {found:?}",
+                    d.name
+                );
                 let skip: &[&str] = if locked { &[] } else { &["unlocked"] };
                 let found = readable(&d.data(), secret, skip);
-                assert!(found.is_empty(), "[{step}] {}: {secret:?} readable in {found:?}", d.name);
+                assert!(
+                    found.is_empty(),
+                    "[{step}] {}: {secret:?} readable in {found:?}",
+                    d.name
+                );
             }
         }
     }
@@ -327,9 +345,15 @@ impl Journey {
         let (sa, sb) = (shown(&self.a.lib), shown(&self.b.lib));
         assert_eq!(sa, sb, "[{step}] the two sides differ");
         let strokes: usize = sa.strokes.values().sum();
-        assert_eq!(strokes, self.strokes, "[{step}] strokes lost or doubled: {sa:?}");
+        assert_eq!(
+            strokes, self.strokes,
+            "[{step}] strokes lost or doubled: {sa:?}"
+        );
         let recordings: usize = sa.recordings.values().map(Vec::len).sum();
-        assert_eq!(recordings, self.recordings, "[{step}] recordings lost: {sa:?}");
+        assert_eq!(
+            recordings, self.recordings,
+            "[{step}] recordings lost: {sa:?}"
+        );
     }
 
     fn draw(&mut self, lib: &Library, notebook: &str, y: f64) {
@@ -376,7 +400,9 @@ fn notes_notebooks_and_recordings_through_encryption_sync_and_the_trash() {
     j.step("make on A");
     a.create_folder("", "Private").unwrap();
     let diary = a.create_note("Private", "Diary").unwrap().path;
-    write(&a, &diary, |_| "# Diary\n\nSaffron lighthouse at dawn.\n".into());
+    write(&a, &diary, |_| {
+        "# Diary\n\nSaffron lighthouse at dawn.\n".into()
+    });
     j.secrets.push("Saffron lighthouse".into());
     a.create_notebook_in("Private", "Lab").unwrap();
     j.draw(&a, "Private/Lab.ink", 100.0);
@@ -404,7 +430,9 @@ fn notes_notebooks_and_recordings_through_encryption_sync_and_the_trash() {
 
     j.step("both edit the diary at once");
     write(&a, &diary, |t| format!("{t}From A.\n"));
-    write(&b, &diary, |t| t.replacen("# Diary\n", "# Diary\n\nFrom B.\n", 1));
+    write(&b, &diary, |t| {
+        t.replacen("# Diary\n", "# Diary\n\nFrom B.\n", 1)
+    });
     j.check();
     j.settle();
     j.check();
@@ -458,7 +486,6 @@ fn notes_notebooks_and_recordings_through_encryption_sync_and_the_trash() {
     assert!(text.contains("Saffron lighthouse"), "{text}");
 }
 
-
 /// A small xorshift generator: a journey repeats from its seed.
 struct Rng(u64);
 
@@ -482,7 +509,9 @@ fn note_path(lib: &Library) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Random journeys from fixed seeds (more with `JOURNEY_SEEDS=n`): edits,
+/// Random journeys from fixed seeds: by default seed 13, which found a lost
+/// edit; `JOURNEY_FIRST=1 JOURNEY_SEEDS=22` runs every seed checked so far,
+/// `JOURNEY_TRACE=1` prints each step. Edits,
 /// ink and recordings on either side, syncs, locking, encrypting and
 /// decrypting the folder, the trash. Every word written must end up once
 /// on both sides; the invariants hold after every step.
@@ -491,8 +520,11 @@ fn random_journeys_keep_every_invariant() {
     let seeds: u64 = std::env::var("JOURNEY_SEEDS")
         .ok()
         .and_then(|s| s.parse().ok())
-        .unwrap_or(2);
-    let first: u64 = std::env::var("JOURNEY_FIRST").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+        .unwrap_or(1);
+    let first: u64 = std::env::var("JOURNEY_FIRST")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(13);
     for seed in first..first + seeds {
         random_journey(seed, 24);
     }
@@ -547,7 +579,9 @@ fn random_journey(seed: u64, steps: usize) {
                 j.settle();
                 if std::env::var("JOURNEY_TRACE").is_ok() {
                     for (l, nm) in [(&a, "A"), (&b, "B")] {
-                        let t = note_path(l).and_then(|p| l.open_note(&p).ok()).map(|n| n.text());
+                        let t = note_path(l)
+                            .and_then(|p| l.open_note(&p).ok())
+                            .map(|n| n.text());
                         eprintln!("TRACE   before op 5, {nm}: {t:?}");
                     }
                 }
@@ -626,9 +660,13 @@ fn random_journey(seed: u64, steps: usize) {
             let path = note_path(&a).expect("the diary is there");
             let text = a.open_note(&path).unwrap().text();
             for w in &words {
-                assert_eq!(text.matches(w.as_str()).count(), 1, "[{}] {w} in {text:?}", j.step);
+                assert_eq!(
+                    text.matches(w.as_str()).count(),
+                    1,
+                    "[{}] {w} in {text:?}",
+                    j.step
+                );
             }
         }
     }
 }
-
