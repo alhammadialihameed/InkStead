@@ -43,6 +43,8 @@ import org.inkstead.app.speech.ModelDownloadState
 import org.inkstead.app.speech.SpeechPrefs
 import org.inkstead.app.speech.deviceRamMb
 import org.inkstead.app.speech.onMeteredNetwork
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The local models (AUD-15): answer models and the embedding model for search by meaning, from the
@@ -111,9 +113,7 @@ fun LocalModelsGroup(service: AiService, chosen: String, onUse: (String) -> Unit
         Column {
             if (models.isEmpty()) {
                 Note(stringResource(R.string.ai_local_no_list))
-                TextButton(onClick = { scope.launch { reload(refresh = true) } }, modifier = Modifier.padding(horizontal = Spacing.s2)) {
-                    Text(stringResource(R.string.ai_local_refresh))
-                }
+                InkButton(stringResource(R.string.ai_local_refresh), { scope.launch { reload(refresh = true) } }, style = InkButtonStyle.Quiet, modifier = Modifier.padding(horizontal = Spacing.s2))
             }
             models.forEach { m ->
                 val inUse = if (m.isEmbedding) status.embed == m.id else status.chat == m.id
@@ -153,19 +153,17 @@ fun LocalModelsGroup(service: AiService, chosen: String, onUse: (String) -> Unit
                         }
                     }
                     when {
-                        downloads.containsKey(m.id) -> TextButton(onClick = {
+                        downloads.containsKey(m.id) -> InkButton(stringResource(R.string.audio_stop), {
                             scope.launch(Dispatchers.IO) { runCatching { service.stopLocalModelDownload(m.id) } }
-                        }) { Text(stringResource(R.string.audio_stop)) }
-                        m.installed -> TextButton(onClick = {
+                        }, style = InkButtonStyle.Quiet)
+                        m.installed -> InkButton(stringResource(R.string.voice_delete), {
                             scope.launch {
                                 withContext(Dispatchers.IO) { runCatching { service.deleteLocalModel(m.id) } }
                                 if (chosen == m.id) onUse("")
                                 changed()
                             }
-                        }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
-                        m.downloadable -> TextButton(onClick = { download(m) }, enabled = m.fits, modifier = Modifier.testTag("localDownload")) {
-                            Text(stringResource(R.string.speech_download))
-                        }
+                        }, style = InkButtonStyle.QuietDanger)
+                        m.downloadable -> InkButton(stringResource(R.string.speech_download), { download(m) }, style = InkButtonStyle.Quiet, enabled = m.fits, modifier = Modifier.testTag("localDownload"))
                     }
                 }
                 HorizontalDivider(color = ink.outline)

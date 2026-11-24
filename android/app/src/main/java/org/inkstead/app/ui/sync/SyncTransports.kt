@@ -70,6 +70,8 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OAuthRedirects
 import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /*
@@ -174,8 +176,7 @@ private fun TurnOnPanel(
             )
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.sync_turn_on), {
                         working = true
                         scope.launch {
                             val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
@@ -190,11 +191,7 @@ private fun TurnOnPanel(
                             }.onFailure(onFailed)
                             working = false
                         }
-                    },
-                    enabled = !working,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("syncMethodTurnOn"),
-                ) { Text(stringResource(R.string.sync_turn_on)) }
+                    }, enabled = !working, modifier = Modifier.testTag("syncMethodTurnOn"))
                 if (working) CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
             }
         }
@@ -274,13 +271,7 @@ private fun ProviderRow(provider: CloudProvider, signIn: CloudSignInState, join:
                 color = ink.onSurfaceMuted,
             )
         }
-        OutlinedButton(
-            onClick = { signIn.start(provider, join) },
-            enabled = configured && !signIn.busy,
-            modifier = Modifier.padding(start = Spacing.s2).testTag("cloudSignIn-${provider.name}"),
-        ) {
-            Text(stringResource(if (join) R.string.join_cloud_with else R.string.cloud_sign_in))
-        }
+        InkButton(stringResource(if (join) R.string.join_cloud_with else R.string.cloud_sign_in), { signIn.start(provider, join) }, style = InkButtonStyle.Secondary, enabled = configured && !signIn.busy, modifier = Modifier.padding(start = Spacing.s2).testTag("cloudSignIn-${provider.name}"))
     }
 }
 
@@ -313,7 +304,7 @@ private fun SignInProgress(signIn: CloudSignInState, joining: Boolean = false) {
             }
         }
         if (working == null) {
-            TextButton(onClick = { signIn.cancel() }) { Text(stringResource(R.string.cancel)) }
+            InkButton(stringResource(R.string.cancel), { signIn.cancel() }, style = InkButtonStyle.Quiet)
         }
     }
 }
@@ -487,15 +478,9 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
                 tag = "transport-${provider.name}",
             ) {
                 if (inUse) {
-                    TextButton(onClick = { disconnect = provider }, modifier = Modifier.testTag("cloudDisconnect-${provider.name}")) {
-                        Text(stringResource(R.string.cloud_disconnect), color = ink.danger)
-                    }
+                    InkButton(stringResource(R.string.cloud_disconnect), { disconnect = provider }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("cloudDisconnect-${provider.name}"))
                 } else {
-                    TextButton(
-                        onClick = { signIn.start(provider, join = false) },
-                        enabled = configured && !signIn.busy,
-                        modifier = Modifier.testTag("cloudConnect-${provider.name}"),
-                    ) { Text(stringResource(R.string.cloud_connect)) }
+                    InkButton(stringResource(R.string.cloud_connect), { signIn.start(provider, join = false) }, style = InkButtonStyle.Quiet, enabled = configured && !signIn.busy, modifier = Modifier.testTag("cloudConnect-${provider.name}"))
                 }
             }
             HorizontalDivider(color = ink.outline)
@@ -508,21 +493,15 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             tag = "transport-WebDav",
         ) {
             if (webDavInUse) {
-                TextButton(onClick = { disconnectWebDav = true }, modifier = Modifier.testTag("webdavDisconnect")) {
-                    Text(stringResource(R.string.cloud_disconnect), color = ink.danger)
-                }
+                InkButton(stringResource(R.string.cloud_disconnect), { disconnectWebDav = true }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("webdavDisconnect"))
             }
-            TextButton(onClick = { webDavOpen = !webDavOpen }, modifier = Modifier.testTag("webdavSetUp")) {
-                Text(
-                    stringResource(
+            InkButton(stringResource(
                         when {
                             webDavOpen -> R.string.cancel
                             webDavInUse -> R.string.sync_webdav_sign_in_again
                             else -> R.string.sync_webdav_set_up
                         },
-                    ),
-                )
-            }
+                    ), { webDavOpen = !webDavOpen }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webdavSetUp"))
         }
         if (webDavOpen) {
             Column(Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3)) {

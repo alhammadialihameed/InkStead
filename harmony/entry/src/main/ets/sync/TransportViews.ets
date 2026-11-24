@@ -19,7 +19,7 @@ import { transportIcon, transportLabel } from './SyncText';
 import { inkDialog } from '../design/SheetStyle';
 import { InkLoader } from '../design/Motion';
 import { WebDavSignIn } from '../backup/WebDavSignIn';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 /** The WebDAV way (SYN-19) in the rows that take a CloudOption; it needs no client id. */
 function webdavOption(): CloudOption {
@@ -93,13 +93,12 @@ export struct CloudAuthStatus {
         Text($r('app.string.cloud_waiting', this.provider))
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
-        Button($r('app.string.cancel'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget - 8)
-          .onClick(() => CloudAuth.cancel())
-          .id(`cloudCancel-${this.mode}`)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: `cloudCancel-${this.mode}`,
+          onTap: () => CloudAuth.cancel()
+        })
       } else if (this.authMode === this.mode && this.phase === 'finishing') {
         Row({ space: Spacing.s2 }) {
           InkLoader({ loaderSize: 24, markColor: this.c().accent })
@@ -331,22 +330,20 @@ export struct TransportsSection {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (this.view.uses(o.provider)) {
-        Button($r('app.string.cloud_disconnect'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().danger)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .onClick(() => this.confirmDisconnect(o))
-          .id(`cloudDisconnect-${o.provider}`)
+        InkButton({
+          label: $r('app.string.cloud_disconnect'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          controlId: `cloudDisconnect-${o.provider}`,
+          onTap: () => this.confirmDisconnect(o)
+        })
       } else {
-        Button($r('app.string.cloud_add', o.name))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget - 8)
-          .enabled(this.hasCloud && o.configured() && !this.authBusy)
-          .onClick(() => startCloudSignIn(getContext(this) as common.UIAbilityContext, o, 'connect', ''))
-          .id(`cloudAdd-${o.provider}`)
+        InkButton({
+          label: $r('app.string.cloud_add', o.name),
+          variant: InkButtonVariant.SECONDARY,
+          available: this.hasCloud && o.configured() && !this.authBusy,
+          controlId: `cloudAdd-${o.provider}`,
+          onTap: () => startCloudSignIn(getContext(this) as common.UIAbilityContext, o, 'connect', '')
+        })
       }
     }
     .width('100%')
@@ -384,35 +381,32 @@ export struct TransportsSection {
       .layoutWeight(1)
       if (this.view.uses('webdav')) {
         Column() {
-          Button($r('app.string.cloud_disconnect'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.confirmDisconnect(webdavOption()))
-            .id('cloudDisconnect-webdav')
-          Button($r('app.string.sync_webdav_sign_in_again'))
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget - 8)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.cloud_disconnect'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: 'cloudDisconnect-webdav',
+            onTap: () => this.confirmDisconnect(webdavOption())
+          })
+          InkButton({
+            label: $r('app.string.sync_webdav_sign_in_again'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'syncWebdavAgain',
+            onTap: () => {
               this.webdavOpen = !this.webdavOpen;
-            })
-            .id('syncWebdavAgain')
+            }
+          })
         }
         .alignItems(HorizontalAlign.End)
       } else {
-        Button(this.webdavOpen ? $r('app.string.cancel') : $r('app.string.sync_webdav_set_up'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget - 8)
-          .enabled(this.hasWebdav && !this.authBusy)
-          .onClick(() => {
+        InkButton({
+          label: this.webdavOpen ? $r('app.string.cancel') : $r('app.string.sync_webdav_set_up'),
+          variant: InkButtonVariant.SECONDARY,
+          available: this.hasWebdav && !this.authBusy,
+          controlId: 'syncWebdavSetUp',
+          onTap: () => {
             this.webdavOpen = !this.webdavOpen;
-          })
-          .id('syncWebdavSetUp')
+          }
+        })
       }
     }
     .width('100%')
@@ -486,16 +480,16 @@ export struct CloudJoinCard {
         .fontColor(this.c().onSurfaceMuted)
       ForEach(cloudOptions(), (o: CloudOption) => {
         Column({ space: 2 }) {
-          Button($r('app.string.choose_continue_cloud', o.name))
+          InkButton({
+            label: $r('app.string.choose_continue_cloud', o.name),
+            variant: InkButtonVariant.SECONDARY,
+            available: this.canJoin(o),
+            fill: true,
+            controlId: `joinCloud-${o.provider}`,
+            onTap: () => startCloudSignIn(getContext(this) as common.UIAbilityContext, o, 'join',
+              this.deviceName.trim())
+          })
             .width('100%')
-            .height(Size.hitTarget + 4)
-            .fontSize(TypeSize.callout)
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().accentContainer)
-            .enabled(this.canJoin(o))
-            .onClick(() => startCloudSignIn(getContext(this) as common.UIAbilityContext, o, 'join',
-              this.deviceName.trim()))
-            .id(`joinCloud-${o.provider}`)
           if (!o.configured()) {
             Text($r('app.string.cloud_not_configured'))
               .fontSize(TypeSize.footnote)
@@ -511,17 +505,17 @@ export struct CloudJoinCard {
           .fontColor(this.c().onSurfaceMuted)
       }
       // SYN-19: the same WebDAV server or Nextcloud the other device syncs through.
-      Button($r('app.string.join_webdav_button'))
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().accentContainer)
-        .enabled(this.canJoinWebdav())
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.join_webdav_button'),
+        variant: InkButtonVariant.SECONDARY,
+        available: this.canJoinWebdav(),
+        fill: true,
+        controlId: 'joinWebdav',
+        onTap: () => {
           this.webdavOpen = !this.webdavOpen;
-        })
-        .id('joinWebdav')
+        }
+      })
+        .width('100%')
       if (this.webdavOpen) {
         Text($r('app.string.join_webdav_body'))
           .fontSize(TypeSize.footnote)

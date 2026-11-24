@@ -120,6 +120,8 @@ import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 
 /*
@@ -533,7 +535,7 @@ fun ReviewSession(
             onDismissRequest = { model.failed = null },
             title = { Text(stringResource(R.string.study_rating_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { model.failed = null }) { Text(stringResource(R.string.study_ok)) } },
+            confirmButton = { InkButton(stringResource(R.string.study_ok), { model.failed = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -583,9 +585,7 @@ private fun ReviewTopBar(
                 Text(stringResource(R.string.study_source), style = MaterialTheme.typography.labelLarge, color = if (sourceOpen) ink.onAccentContainer else ink.onSurface)
             }
         }
-        TextButton(onClick = { FocusMode.request(true) }, modifier = Modifier.testTag("studyFocus")) {
-            Text(stringResource(R.string.timer_focus), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-        }
+        InkButton(stringResource(R.string.timer_focus), { FocusMode.request(true) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("studyFocus"))
         KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
             scope.launch { model.undo() }
         }
@@ -875,7 +875,7 @@ private fun ScratchArea(scratch: ScratchModel, modifier: Modifier) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s1)) {
             Text(stringResource(R.string.study_scratch), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-            TextButton(onClick = { scratch.clear() }, enabled = !scratch.isEmpty) { Text(stringResource(R.string.study_clear)) }
+            InkButton(stringResource(R.string.study_clear), { scratch.clear() }, style = InkButtonStyle.Quiet, enabled = !scratch.isEmpty)
         }
     }
 }
@@ -886,15 +886,7 @@ private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modi
     val context = LocalContext.current
     if (!model.flipped && !model.request.practice) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Button(
-                onClick = { model.flipped = true },
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                shape = RoundedCornerShape(Radius.l),
-                contentPadding = PaddingValues(horizontal = 44.dp),
-                modifier = Modifier.heightIn(min = 58.dp).testTag("studyFlip"),
-            ) {
-                Text(stringResource(R.string.study_show_answer), style = MaterialTheme.typography.titleMedium)
-            }
+            InkButton(stringResource(R.string.study_show_answer), { model.flipped = true }, modifier = Modifier.heightIn(min = 58.dp).testTag("studyFlip"))
         }
         return
     }
@@ -1007,18 +999,10 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.study_more_new), maxLines = 2)
                 }
-                Button(
-                    onClick = onDone,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyDone"),
-                ) {
-                    Text(stringResource(R.string.study_done))
-                }
+                InkButton(stringResource(R.string.study_done), onDone, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyDone"))
             }
             if (missed.isNotEmpty()) {
-                TextButton(onClick = { onMissed(missed) }, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("studyMissed")) {
-                    Text(pluralStringResource(R.plurals.study_review_missed, missed.size, missed.size), color = ink.accent)
-                }
+                InkButton(pluralStringResource(R.plurals.study_review_missed, missed.size, missed.size), { onMissed(missed) }, style = InkButtonStyle.Quiet, modifier = Modifier.align(Alignment.CenterHorizontally).testTag("studyMissed"))
             }
         }
     }

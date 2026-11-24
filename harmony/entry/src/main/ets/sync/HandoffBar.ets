@@ -11,6 +11,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkMotion } from '../design/Motion';
 import { relativeTime } from './SyncText';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** The name of an item as the bar shows it: the last path segment without .md or .ink. */
 export function handoffName(path: string): string {
@@ -63,20 +64,18 @@ export struct HandoffBar {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Button($r('app.string.handoff_dismiss'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onAccentContainer)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .onClick(() => this.dismiss())
-          .id('handoffDismiss')
-        Button($r('app.string.handoff_open'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget)
-          .onClick(() => this.continueThere())
-          .id('handoffContinue')
+        InkButton({
+          label: $r('app.string.handoff_dismiss'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'handoffDismiss',
+          onTap: () => this.dismiss()
+        })
+        InkButton({
+          label: $r('app.string.handoff_open'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'handoffContinue',
+          onTap: () => this.continueThere()
+        })
       }
       .width('100%')
       .constraintSize({ maxWidth: 640 })

@@ -55,6 +55,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.inktools.LiveMathMode
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /**
@@ -137,9 +139,7 @@ fun NotebookSettingsDialog(
                                     color = ink.onSurface,
                                     modifier = Modifier.weight(1f).testTag("notebookPaperSummary"),
                                 )
-                                TextButton(onClick = { onDismiss(); onChoosePaper() }, modifier = Modifier.testTag("notebookPaperChange")) {
-                                    Text(stringResource(R.string.paper_change), color = ink.accent)
-                                }
+                                InkButton(stringResource(R.string.paper_change), { onDismiss(); onChoosePaper() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("notebookPaperChange"))
                             }
                         }
                         Text(stringResource(R.string.notebook_paper_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

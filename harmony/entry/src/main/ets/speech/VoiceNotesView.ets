@@ -24,7 +24,7 @@ import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, 
 import { VoiceRecorder } from './VoiceRecorder';
 import { inkContextMenu, inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 // Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
 // messages. The sidebar place on tablets and the Voice tab on phones.
@@ -507,18 +507,18 @@ export struct VoiceNotesView {
             onDone: () => this.saveEdit()
           })
             .layoutWeight(1)
-          Button($r('app.string.voice_save'))
-            .height(Size.hitTarget)
-            .backgroundColor(this.c().accent)
-            .fontColor(this.c().onAccent)
-            .onClick(() => this.saveEdit())
-          Button($r('app.string.cancel'))
-            .height(Size.hitTarget)
-            .backgroundColor(Color.Transparent)
-            .fontColor(this.c().onSurface)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.voice_save'),
+            variant: InkButtonVariant.PRIMARY,
+            onTap: () => this.saveEdit()
+          })
+          InkButton({
+            label: $r('app.string.cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => {
               this.editing = '';
-            })
+            }
+          })
         }
         .width('100%')
       } else if (this.recording) {
@@ -536,12 +536,12 @@ export struct VoiceNotesView {
             .layoutWeight(1)
             .accessibilityLevel('no')
           if (this.locked) {
-            Button($r('app.string.cancel'))
-              .height(Size.hitTarget)
-              .backgroundColor(Color.Transparent)
-              .fontColor(this.c().danger)
-              .onClick(() => this.cancelRecording())
-              .id('voiceCancel')
+            InkButton({
+              label: $r('app.string.cancel'),
+              variant: InkButtonVariant.QUIET_DANGER,
+              controlId: 'voiceCancel',
+              onTap: () => this.cancelRecording()
+            })
           } else {
             Text($r('app.string.voice_slide_cancel'))
               .fontSize(TypeSize.footnote)

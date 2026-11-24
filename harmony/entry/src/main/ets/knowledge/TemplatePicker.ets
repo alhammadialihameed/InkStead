@@ -18,7 +18,7 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -201,16 +201,17 @@ export struct TemplatePicker {
       } else {
         Blank()
       }
-      Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-        .backgroundColor(Color.Transparent)
-        .fontColor(this.c().accent)
-        .border({ width: 1, color: this.c().outline })
-        .onClick(() => this.onCancel())
-      Button($r('app.string.f3_gallery_use'), { type: ButtonType.Capsule })
-        .backgroundColor(this.c().accent)
-        .fontColor(this.c().onAccent)
-        .onClick(() => this.useTemplate())
-        .id('galleryUse')
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onCancel()
+      })
+      InkButton({
+        label: $r('app.string.f3_gallery_use'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'galleryUse',
+        onTap: () => this.useTemplate()
+      })
     }
     .width('100%')
     .padding({ top: Spacing.s2 })
@@ -516,14 +517,16 @@ export struct TemplatePicker {
   actions(confirm: Resource, onConfirm: () => void) {
     Row({ space: Spacing.s2 }) {
       Blank()
-      Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-        .backgroundColor(Color.Transparent)
-        .fontColor(this.c().accent)
-        .onClick(() => this.onCancel())
-      Button(confirm, { type: ButtonType.Capsule })
-        .backgroundColor(this.c().accent)
-        .fontColor(this.c().onAccent)
-        .onClick(onConfirm)
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onCancel()
+      })
+      InkButton({
+        label: confirm,
+        variant: InkButtonVariant.PRIMARY,
+        onTap: onConfirm
+      })
     }
     .width('100%')
   }

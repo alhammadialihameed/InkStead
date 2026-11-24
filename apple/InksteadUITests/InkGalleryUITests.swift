@@ -33,7 +33,7 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Button: each variant is a button of at least 44 × 44 pt; the icon button reads its title.
     func testEveryButtonIsAButtonOfAtLeast44Points() {
-        for id in ["primary", "secondary", "quiet", "danger", "icon", "disabled"] {
+        for id in ["primary", "secondary", "quiet", "quietDanger", "danger", "icon", "disabled"] {
             let button = app.buttons["gallery.button.\(id)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), id)
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, id)

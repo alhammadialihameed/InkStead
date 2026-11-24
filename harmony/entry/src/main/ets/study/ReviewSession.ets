@@ -23,6 +23,7 @@ import { KIcons } from '../knowledge/KnowledgeIcons';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
 import { InkMotion, InkSmall } from '../design/Motion';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -191,13 +192,12 @@ export struct ReviewSession {
         })
         .id('studySourceButton')
       }
-      Button($r('app.string.timer_focus'), { type: ButtonType.Normal })
-        .height(Size.hitTarget)
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => FocusMode.toggle())
-        .id('studyFocusBar')
+      InkButton({
+        label: $r('app.string.timer_focus'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'studyFocusBar',
+        onTap: () => FocusMode.toggle()
+      })
       this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
         'studyUndo', () => this.model.undo())
       this.iconButton(IconPaths.rename, $r('app.string.study_edit_card'), this.model.card !== undefined, 'studyEdit',
@@ -446,11 +446,11 @@ export struct ReviewSession {
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
           .hitTestBehavior(HitTestMode.Transparent)
-        Button($r('app.string.study_clear'), { type: ButtonType.Normal })
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.scratch.clear())
+        InkButton({
+          label: $r('app.string.study_clear'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.scratch.clear()
+        })
       }
       .width('100%')
       .padding({ left: Spacing.s4, right: Spacing.s1 })
@@ -465,16 +465,12 @@ export struct ReviewSession {
   @Builder
   ratingRow() {
     if (!this.model.flipped && !this.model.request.practice) {
-      Button($r('app.string.study_show_answer'), { type: ButtonType.Normal })
-        .height(58)
-        .padding(edges(44, 44, 0, 0))
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .borderRadius(Radius.l)
-        .onClick(() => this.flip())
-        .id('studyFlip')
+      InkButton({
+        label: $r('app.string.study_show_answer'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'studyFlip',
+        onTap: () => this.flip()
+      })
     } else {
       Row({ space: 10 }) {
         ForEach(this.model.ratings(), (r: number) => {
@@ -586,28 +582,24 @@ export struct ReviewSession {
           .opacity(this.model.request.practice ? 0.5 : 1)
           .onClick(() => this.model.studyMoreNew())
           .id('studyMoreNew')
-          Button($r('app.string.study_done'), { type: ButtonType.Normal })
+          InkButton({
+            label: $r('app.string.study_done'),
+            variant: InkButtonVariant.PRIMARY,
+            fill: true,
+            controlId: 'studyDone',
+            onTap: () => this.onClose()
+          })
             .layoutWeight(1)
-            .height(50)
-            .fontColor(this.c().onAccent)
-            .fontWeight(FontWeights.headline)
-            .backgroundColor(this.c().accent)
-            .borderRadius(14)
-            .onClick(() => this.onClose())
-            .id('studyDone')
         }
         .width('100%')
         if (this.model.tally.missedCards.length > 0) {
-          Button(plural(getContext(this), $r('app.plural.study_review_missed'), this.model.tally.missedCards.length),
-            { type: ButtonType.Normal })
-            .height(Size.hitTarget)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
+          InkButton({
+            label: plural(getContext(this), $r('app.plural.study_review_missed'), this.model.tally.missedCards.length),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'studyMissed',
+            onTap: () => this.onMissed(this.model.tally.missedCards)
+          })
             .alignSelf(ItemAlign.Center)
-            .onClick(() => this.onMissed(this.model.tally.missedCards))
-            .id('studyMissed')
         }
       }
       .width('100%')

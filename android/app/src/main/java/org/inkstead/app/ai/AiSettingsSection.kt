@@ -47,6 +47,8 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -223,7 +225,7 @@ fun AiSettingsSection(service: AiService?) {
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
         ) {
             Text(stringResource(R.string.ai_log), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { showsLog = true }, modifier = Modifier.testTag("aiOpenLog")) { Text(stringResource(R.string.ai_open_log)) }
+            InkButton(stringResource(R.string.ai_open_log), { showsLog = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiOpenLog"))
         }
         Footer(stringResource(R.string.ai_log_footer))
     }
@@ -292,28 +294,23 @@ private fun ConnectionGroup(
                 modifier = Modifier.fillMaxWidth().testTag("aiKey"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.ai_save_key), {
                         keys.setKey(keyId, key.trim())
                         hasKey = key.isNotBlank()
                         key = ""
-                    },
-                    enabled = keyId.isNotEmpty() && key.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                ) { Text(stringResource(R.string.ai_save_key)) }
+                    }, enabled = keyId.isNotEmpty() && key.isNotBlank())
                 if (hasKey) {
-                    OutlinedButton(onClick = {
+                    InkButton(stringResource(R.string.ai_remove_key), {
                         keys.setKey(keyId, null)
                         hasKey = false
-                    }) { Text(stringResource(R.string.ai_remove_key)) }
+                    }, style = InkButtonStyle.Secondary)
                 }
             }
             Text(stringResource(R.string.ai_key_footer_device), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
         HorizontalDivider(color = ink.outline)
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            OutlinedButton(
-                onClick = {
+            InkButton(stringResource(R.string.ai_test_connection), {
                     testing = true
                     result = null
                     scope.launch {
@@ -326,10 +323,7 @@ private fun ConnectionGroup(
                         )
                         testing = false
                     }
-                },
-                enabled = !testing && config.baseUrl.isNotBlank(),
-                modifier = Modifier.testTag("aiTest"),
-            ) { Text(stringResource(R.string.ai_test_connection)) }
+                }, style = InkButtonStyle.Secondary, enabled = !testing && config.baseUrl.isNotBlank(), modifier = Modifier.testTag("aiTest"))
             result?.let { (ok, text) -> AiBanner(if (ok) BannerTone.Info else BannerTone.Danger, text) }
             Text(stringResource(R.string.ai_test_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
@@ -359,11 +353,9 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ai_close)) } },
+        confirmButton = { InkButton(stringResource(R.string.ai_close), onDismiss, style = InkButtonStyle.Quiet) },
         dismissButton = {
-            TextButton(onClick = { confirmClear = true }, enabled = !entries.isNullOrEmpty()) {
-                Text(stringResource(R.string.ai_clear_log), color = ink.danger)
-            }
+            InkButton(stringResource(R.string.ai_clear_log), { confirmClear = true }, style = InkButtonStyle.QuietDanger, enabled = !entries.isNullOrEmpty())
         },
     )
     if (confirmClear) {
@@ -371,15 +363,15 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(R.string.ai_clear_log_q)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.ai_clear_log), {
                     confirmClear = false
                     scope.launch {
                         withContext(Dispatchers.IO) { runCatching { service.clearLog() } }
                         entries = emptyList()
                     }
-                }) { Text(stringResource(R.string.ai_clear_log), color = ink.danger) }
+                }, style = InkButtonStyle.QuietDanger)
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.ai_cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.ai_cancel), { confirmClear = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }

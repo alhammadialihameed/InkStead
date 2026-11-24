@@ -44,6 +44,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.ink.DeletedPage
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The row at the end of the page overview that opens Deleted pages (PAG-08, `e2-overview`): full
@@ -105,9 +107,7 @@ internal fun DeletedPagesSheet(
                     color = ink.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("deletedPagesDone")) {
-                    Text(stringResource(R.string.done))
-                }
+                InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("deletedPagesDone"))
             }
             Text(
                 stringResource(R.string.deleted_pages_note),

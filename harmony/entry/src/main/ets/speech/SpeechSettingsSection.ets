@@ -14,7 +14,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
 import { cleanSpeechError, effectiveModel, isMissingModelList, LANGUAGES, modelListNotOnline } from './SpeechModel';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 // Settings for voice notes and transcription (AUD-07 to AUD-09): record by, when to transcribe,
 // language, translate, vocabulary, transcript times, the model list with download, progress,
@@ -320,22 +320,25 @@ export struct SpeechSettingsSection {
         }
       })
       if (this.downloading === m.id) {
-        Button($r('app.string.speech_stop'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().onSurface)
-          .onClick(() => this.lib?.stopSpeechModelDownload(m.id))
+        InkButton({
+          label: $r('app.string.speech_stop'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.lib?.stopSpeechModelDownload(m.id)
+        })
       } else if (m.installed) {
-        Button($r('app.string.speech_delete'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().danger)
-          .onClick(() => this.remove(m))
+        InkButton({
+          label: $r('app.string.speech_delete'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.remove(m)
+        })
       } else {
-        Button($r('app.string.speech_download'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .enabled(m.fits && this.downloading.length === 0)
-          .onClick(() => this.download(m))
-          .id('speechDownload')
+        InkButton({
+          label: $r('app.string.speech_download'),
+          variant: InkButtonVariant.QUIET,
+          available: m.fits && this.downloading.length === 0,
+          controlId: 'speechDownload',
+          onTap: () => this.download(m)
+        })
       }
     }
     .width('100%')
@@ -362,22 +365,25 @@ export struct SpeechSettingsSection {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (this.downloading === m.id) {
-        Button($r('app.string.speech_stop'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().onSurface)
-          .onClick(() => this.lib?.stopSpeechModelDownload(m.id))
+        InkButton({
+          label: $r('app.string.speech_stop'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.lib?.stopSpeechModelDownload(m.id)
+        })
       } else if (m.installed) {
-        Button($r('app.string.speech_delete'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().danger)
-          .onClick(() => this.removeSpeaker(m))
+        InkButton({
+          label: $r('app.string.speech_delete'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.removeSpeaker(m)
+        })
       } else {
-        Button($r('app.string.speech_download'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .enabled(m.available && this.downloading.length === 0)
-          .onClick(() => this.downloadSpeaker(m))
-          .id('speakerDownload')
+        InkButton({
+          label: $r('app.string.speech_download'),
+          variant: InkButtonVariant.QUIET,
+          available: m.available && this.downloading.length === 0,
+          controlId: 'speakerDownload',
+          onTap: () => this.downloadSpeaker(m)
+        })
       }
     }
     .width('100%')
@@ -404,22 +410,25 @@ export struct SpeechSettingsSection {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (this.downloading === m.id) {
-        Button($r('app.string.speech_stop'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().onSurface)
-          .onClick(() => this.lib?.stopSpeechModelDownload(m.id))
+        InkButton({
+          label: $r('app.string.speech_stop'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.lib?.stopSpeechModelDownload(m.id)
+        })
       } else if (m.installed) {
-        Button($r('app.string.speech_delete'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().danger)
-          .onClick(() => this.removeMath(m))
+        InkButton({
+          label: $r('app.string.speech_delete'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.removeMath(m)
+        })
       } else {
-        Button($r('app.string.speech_download'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .enabled(m.available && this.downloading.length === 0)
-          .onClick(() => this.downloadMath(m))
-          .id('mathDownload')
+        InkButton({
+          label: $r('app.string.speech_download'),
+          variant: InkButtonVariant.QUIET,
+          available: m.available && this.downloading.length === 0,
+          controlId: 'mathDownload',
+          onTap: () => this.downloadMath(m)
+        })
       }
     }
     .width('100%')

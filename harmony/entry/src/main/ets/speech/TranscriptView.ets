@@ -14,7 +14,7 @@ import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkTextField } from 'inkdesign';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
@@ -289,23 +289,20 @@ export struct TranscriptView {
       }
       Row({ space: Spacing.s2 }) {
         Blank().layoutWeight(1)
-        Button($r('app.string.cancel'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .height(Size.hitTarget - 4)
-          .id('speakerCancel')
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'speakerCancel',
+          onTap: () => {
             this.naming = null;
-          })
-        Button(plural(getContext(this), $r('app.plural.transcript_rename_all'), this.partsOf(sp.key)))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget - 4)
-          .id('speakerRename')
-          .onClick(() => this.rename(sp))
+          }
+        })
+        InkButton({
+          label: plural(getContext(this), $r('app.plural.transcript_rename_all'), this.partsOf(sp.key)),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'speakerRename',
+          onTap: () => this.rename(sp)
+        })
       }
       .width('100%')
     }
@@ -321,14 +318,13 @@ export struct TranscriptView {
 
   @Builder
   suggestion(label: Resource) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(this.c().surfaceSunken)
-      .height(32)
-      .onClick(() => {
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      onTap: () => {
         this.nameValue = strArgs(getContext(this), label, []);
-      })
+      }
+    })
   }
 
   @Builder
@@ -369,14 +365,12 @@ export struct TranscriptView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
-        Button($r('app.string.transcript_start'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .id('transcriptStart')
-          .onClick(() => this.transcribe())
+        InkButton({
+          label: $r('app.string.transcript_start'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'transcriptStart',
+          onTap: () => this.transcribe()
+        })
       }
       .width('100%')
     } else {
@@ -528,18 +522,15 @@ export struct WaitingForModel {
         Text($r('app.string.voice_waiting_body'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurface)
-        Button($r('app.string.speech_open_settings'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .borderRadius(11)
-          .height(Size.hitTarget - 4)
-          .margin({ top: 6 })
-          .id('transcriptOpenSettings')
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.speech_open_settings'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'transcriptOpenSettings',
+          onTap: () => {
             AppStorage.setOrCreate('inkstead.openSettings', Date.now());
-          })
+          }
+        })
+          .margin({ top: 6 })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)

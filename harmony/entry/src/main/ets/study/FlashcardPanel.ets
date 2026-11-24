@@ -24,7 +24,7 @@ import { DECK_FOLDER } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 let previewCount = 0;
 
@@ -260,14 +260,12 @@ export struct FlashcardPanel {
 
       Row({ space: Spacing.s3 }) {
         // Cancel keeps its own width, so Save has room for longer labels; quick mode ends with Done.
-        Button(this.draft.quick ? $r('app.string.study_done') : $r('app.string.study_cancel'), { type: ButtonType.Normal })
-          .height(48)
-          .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline, radius: Radius.m })
-          .onClick(() => this.onClose(this.cards.end()))
-          .id('cardCancel')
+        InkButton({
+          label: this.draft.quick ? $r('app.string.study_done') : $r('app.string.study_cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'cardCancel',
+          onTap: () => this.onClose(this.cards.end())
+        })
         if (!this.draft.quick) {
           Button() {
             Row({ space: 6 }) {
@@ -333,19 +331,16 @@ export struct FlashcardPanel {
   segments(choices: Choice[], selected: string, pick: (id: string) => void) {
     Row({ space: 2 }) {
       ForEach(choices, (ch: Choice) => {
-        Button(ch.label, { type: ButtonType.Normal })
+        InkButton({
+          label: ch.label,
+          variant: InkButtonVariant.QUIET,
+          fill: true,
+          controlId: `cardChoice:${ch.id}`,
+          onTap: () => pick(ch.id)
+        })
           .layoutWeight(1)
-          .height(34)
-          .padding(edges(4, 4, 0, 0))
-          .fontSize(TypeSize.footnote)
-          .fontWeight(FontWeights.headline)
-          .fontColor(selected === ch.id ? this.c().accent : this.c().onSurface)
-          .backgroundColor(selected === ch.id ? this.c().surfaceRaised : Color.Transparent)
           .shadow(selected === ch.id ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
-          .borderRadius(10)
           .accessibilitySelected(selected === ch.id)
-          .onClick(() => pick(ch.id))
-          .id(`cardChoice:${ch.id}`)
       }, (ch: Choice) => `${ch.id}:${selected === ch.id}`)
     }
     .width('100%')

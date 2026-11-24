@@ -47,6 +47,8 @@ import org.inkstead.app.knowledge.KnowledgeLinkActivity
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.Reminder
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -567,7 +569,7 @@ fun ReminderPermissionHost() {
             title = { Text(stringResource(R.string.kb_exact_title)) },
             text = { Text(stringResource(R.string.kb_exact_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.kb_exact_allow), {
                     exactDialog = false
                     done(context)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -577,13 +579,13 @@ fun ReminderPermissionHost() {
                             )
                         }
                     }
-                }) { Text(stringResource(R.string.kb_exact_allow)) }
+                }, style = InkButtonStyle.Quiet)
             },
             dismissButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.kb_not_now), {
                     exactDialog = false
                     done(context)
-                }) { Text(stringResource(R.string.kb_not_now)) }
+                }, style = InkButtonStyle.Quiet)
             },
         )
     }

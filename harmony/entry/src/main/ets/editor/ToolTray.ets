@@ -36,7 +36,7 @@ import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSlider, InkSwitch, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSlider, InkSwitch, InkTextField } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -864,15 +864,13 @@ export struct EraserPanel {
           })
         }
         .width(280)
-        Button($r('app.string.eraser_erase_all', this.matchCount))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().danger)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .height(Size.hitTarget)
-          .enabled(this.matchCount > 0)
-          .id('eraseAll')
-          .onClick(() => this.onEraseAll())
+        InkButton({
+          label: $r('app.string.eraser_erase_all', this.matchCount),
+          variant: InkButtonVariant.SECONDARY,
+          available: this.matchCount > 0,
+          controlId: 'eraseAll',
+          onTap: () => this.onEraseAll()
+        })
       }
     }
     .alignItems(HorizontalAlign.Start)

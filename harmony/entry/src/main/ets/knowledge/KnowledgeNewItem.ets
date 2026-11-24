@@ -12,7 +12,7 @@ import { newBaseYaml } from './BasesLogic';
 import { Knowledge } from './KnowledgeCore';
 import { TemplatePicker } from './TemplatePicker';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 /**
  * The library's M6 "+" entries: New checklist (LRN-01), New note from template (MD-11) and New
@@ -120,17 +120,17 @@ export struct KnowledgeNewItem {
     .width('100%')
     Row({ space: Spacing.s2 }) {
       Blank()
-      Button($r('app.string.cancel'))
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
-        .onClick(() => this.onCancel())
-      Button($r('app.string.kn_create'))
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .height(Size.hitTarget)
-        .enabled(this.baseName.trim().length > 0)
-        .onClick(() => this.newBase())
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onCancel()
+      })
+      InkButton({
+        label: $r('app.string.kn_create'),
+        variant: InkButtonVariant.PRIMARY,
+        available: this.baseName.trim().length > 0,
+        onTap: () => this.newBase()
+      })
     }
     .width('100%')
   }

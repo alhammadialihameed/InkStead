@@ -11,6 +11,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { defaultGraphOptions, emptyGraph, GraphView, nodeRadius } from './GraphLogic';
 import { lockedNotebookText } from '../encryption/AppLockView';
 import { inkContextMenu, inkMenu } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Width of a node's label, with the circle at its top centre. */
 const LABEL_WIDTH: number = 140;
@@ -189,13 +190,11 @@ export struct NoteGraphView {
         .fontColor(this.c().onSurfaceMuted)
       Row() {
         ForEach([1, 2, 3], (d: number) => {
-          Button(`${d}`, { type: ButtonType.Normal, stateEffect: true })
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.options.depth === d ? this.c().onAccentContainer : this.c().onSurface)
-            .backgroundColor(this.options.depth === d ? this.c().accentContainer : this.c().surfaceRaised)
-            .borderRadius(Radius.s)
+          InkButton({
+            label: `${d}`,
+            variant: InkButtonVariant.SECONDARY
+          })
             .width(40)
-            .height(32)
             // A 48 vp touch target around the smaller visual (design/accessibility.md).
             .responseRegion({ x: -4, y: -8, width: 48, height: 48 })
             .margin({ right: 2 })

@@ -69,6 +69,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Sticker
 import org.inkstead.app.ink.StickerPack
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 
 /**
@@ -114,7 +116,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                     FontMenu(canvas, target.objectId)
                 }
             }
-                TextButton(onClick = onClose, modifier = Modifier.testTag("textDone")) { Text(stringResource(R.string.done), color = ink.accent) }
+                InkButton(stringResource(R.string.done), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("textDone"))
             }
             BasicTextField(
                 value = value,
@@ -149,9 +151,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
 private fun FormatButton(text: String, label: Int, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val description = stringResource(label)
-    TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
-        Text(text, color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
-    }
+    InkButton(text, onClick, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description })
 }
 
 @Composable
@@ -159,7 +159,7 @@ private fun TableActions(canvas: CanvasController, target: TextTarget) {
     var menu by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Box {
-        TextButton(onClick = { menu = true }, modifier = Modifier.testTag("table.actions")) { Text(stringResource(R.string.cv_table)) }
+        InkButton(stringResource(R.string.cv_table), { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("table.actions"))
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val t = canvas.editor.scene.objectOf(target.objectId)?.let { TableLayout.of(it) }
             val (r, c) = t?.indexOf(target.cell) ?: (-1 to -1)
@@ -198,8 +198,8 @@ fun NewTableDialog(rtl: Boolean, onDismiss: () -> Unit, onCreate: (rows: Int, co
                 Stepper(stringResource(R.string.cv_columns), cols, 1..10) { cols = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(rows, cols) }) { Text(stringResource(R.string.cv_insert)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.cv_insert), { onCreate(rows, cols) }, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -207,9 +207,9 @@ fun NewTableDialog(rtl: Boolean, onDismiss: () -> Unit, onCreate: (rows: Int, co
 fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f))
-        TextButton(onClick = { onChange((value - 1).coerceIn(range)) }, enabled = value > range.first) { Text("−") }
+        InkButton("−", { onChange((value - 1).coerceIn(range)) }, style = InkButtonStyle.Quiet, enabled = value > range.first)
         Text(value.toString(), style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { onChange((value + 1).coerceIn(range)) }, enabled = value < range.last) { Text("+") }
+        InkButton("+", { onChange((value + 1).coerceIn(range)) }, style = InkButtonStyle.Quiet, enabled = value < range.last)
     }
 }
 
@@ -252,11 +252,9 @@ fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (Export
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape)) }, enabled = chosen.isNotEmpty() || live.size <= 1) {
-                Text(stringResource(R.string.cv_export))
-            }
+            InkButton(stringResource(R.string.cv_export), { onExport(ExportChoice(all, live.filter { it.id in chosen }.map { it.id }, tape)) }, style = InkButtonStyle.Quiet, enabled = chosen.isNotEmpty() || live.size <= 1)
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -273,7 +271,7 @@ fun StickersSheet(canvas: CanvasController, lang: String, onPick: (StickerPack, 
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cv_stickers), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                TextButton(onClick = onImportPack) { Text(stringResource(R.string.cv_import_pack)) }
+                InkButton(stringResource(R.string.cv_import_pack), onImportPack, style = InkButtonStyle.Quiet)
                 IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -392,16 +390,16 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
                     valueRange = 0f..1f,
                     modifier = Modifier.testTag("cropY"),
                 )
-                TextButton(onClick = { xs = 0f..1f; ys = 0f..1f }) { Text(stringResource(R.string.cv_crop_reset)) }
+                InkButton(stringResource(R.string.cv_crop_reset), { xs = 0f..1f; ys = 0f..1f }, style = InkButtonStyle.Quiet)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            InkButton(stringResource(R.string.cv_apply), {
                 canvas.cropImage(objectId, listOf(xs.start, ys.start, xs.endInclusive - xs.start, ys.endInclusive - ys.start))
                 onDismiss()
-            }) { Text(stringResource(R.string.cv_apply)) }
+            }, style = InkButtonStyle.Quiet)
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -453,8 +451,8 @@ fun LinkPrompt(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(linkTargetOf(text)) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onConfirm(linkTargetOf(text)) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank()) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -483,9 +481,7 @@ private fun FontMenu(canvas: CanvasController, objectId: String) {
     var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f ?: "system" }) }
     val description = stringResource(R.string.cv_font)
     Box {
-        TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont")) {
-            Text(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
-        }
+        InkButton(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), { menu = true }, style = InkButtonStyle.Quiet, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont"))
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             TextBoxFonts.forEach { (id, name) ->
                 androidx.compose.material3.DropdownMenuItem(

@@ -21,6 +21,7 @@ import { countdown, relativeTime, stateLabel } from './SyncText';
 import { BrandMark } from '../components/FirstRunView';
 import { platformLabel } from '../core/SyncModel';
 import { ringFraction } from './SyncChoice';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // The sheets of Sync and devices: the recovery code, "Add a device" with the QR code, and
 // diagnostics.
@@ -86,20 +87,22 @@ export struct RecoveryCodePanel {
       .id('recoveryCode')
 
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.recovery_copy'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.recovery_copy'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'recoveryCopy',
+          onTap: () => copyText(this.code, $r('app.string.recovery_copied'))
+        })
           .layoutWeight(1)
-          .onClick(() => copyText(this.code, $r('app.string.recovery_copied')))
-          .id('recoveryCopy')
-        Button($r('app.string.recovery_saved'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.recovery_saved'),
+          variant: InkButtonVariant.PRIMARY,
+          fill: true,
+          controlId: 'recoverySaved',
+          onTap: () => this.onSaved()
+        })
           .layoutWeight(1)
-          .onClick(() => this.onSaved())
-          .id('recoverySaved')
       }
       .width('100%')
     }
@@ -214,13 +217,14 @@ export struct PairingPanel {
           this.offerBody()
         }
 
-        Button($r('app.string.done'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.done'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'pairDone',
+          onTap: () => this.onDone()
+        })
           .width('100%')
-          .onClick(() => this.onDone())
-          .id('pairDone')
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -418,16 +422,15 @@ export struct PairingPanel {
           .borderRadius(Radius.m)
           .backgroundColor(this.c().surfaceSunken)
         }
-        Button(this.showWords ? $r('app.string.pair_show_qr') : $r('app.string.pair_cant_scan'))
-          .fontColor(this.c().accent)
-          .fontSize(TypeSize.subhead)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .alignSelf(ItemAlign.Center)
-          .onClick(() => {
+        InkButton({
+          label: this.showWords ? $r('app.string.pair_show_qr') : $r('app.string.pair_cant_scan'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'pairToggle',
+          onTap: () => {
             this.showWords = !this.showWords;
-          })
-          .id('pairToggle')
+          }
+        })
+          .alignSelf(ItemAlign.Center)
       }
     }
   }
@@ -503,19 +506,20 @@ export struct PairingPanel {
               .fontColor(this.c().danger)
           }
           Row({ space: Spacing.s3 }) {
-            Button($r('app.string.pair_add', isolate(this.requestName())))
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .height(Size.hitTarget)
+            InkButton({
+              label: $r('app.string.pair_add', isolate(this.requestName())),
+              variant: InkButtonVariant.PRIMARY,
+              fill: true,
+              controlId: 'pairAdd',
+              onTap: () => this.answer(true)
+            })
               .layoutWeight(1)
-              .onClick(() => this.answer(true))
-              .id('pairAdd')
-            Button($r('app.string.pair_dont_add'))
-              .fontColor(this.c().accent)
-              .backgroundColor(this.c().accentContainer)
-              .height(Size.hitTarget)
-              .onClick(() => this.answer(false))
-              .id('pairDontAdd')
+            InkButton({
+              label: $r('app.string.pair_dont_add'),
+              variant: InkButtonVariant.SECONDARY,
+              controlId: 'pairDontAdd',
+              onTap: () => this.answer(false)
+            })
           }
           .width('100%')
         }
@@ -564,12 +568,12 @@ export struct PairingPanel {
 
   @Builder
   newCodeButton() {
-    Button($r('app.string.pair_new_code'))
-      .fontColor(this.c().onAccent)
-      .backgroundColor(this.c().accent)
-      .height(Size.hitTarget)
-      .onClick(() => this.newOffer())
-      .id('pairNewCode')
+    InkButton({
+      label: $r('app.string.pair_new_code'),
+      variant: InkButtonVariant.PRIMARY,
+      controlId: 'pairNewCode',
+      onTap: () => this.newOffer()
+    })
   }
 
   /** A new device answered, or went away: the core says so with a status change. */
@@ -795,14 +799,15 @@ export struct DiagnosticsPanel {
           .enabled(!this.testing && this.view.isOn())
           .onClick(() => this.test())
           .id('diagTest')
-          Button($r('app.string.diag_copy'))
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().accentContainer)
-            .height(Size.hitTarget)
+          InkButton({
+            label: $r('app.string.diag_copy'),
+            variant: InkButtonVariant.SECONDARY,
+            fill: true,
+            controlId: 'diagCopy',
+            onTap: () => copyText(diagnosticsText(this.view, this.devices, this.core, readAppVersion()),
+              $r('app.string.diag_copied'))
+          })
             .layoutWeight(1)
-            .onClick(() => copyText(diagnosticsText(this.view, this.devices, this.core, readAppVersion()),
-              $r('app.string.diag_copied')))
-            .id('diagCopy')
         }
         .width('100%')
       }

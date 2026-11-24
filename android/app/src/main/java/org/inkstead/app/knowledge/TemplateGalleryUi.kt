@@ -74,6 +74,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /** A template in the gallery; [item] is null for Blank. */
@@ -215,12 +217,8 @@ fun NewNoteGallery(
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
-                        OutlinedButton(onClick = onDismiss, modifier = Modifier.testTag("galleryCancel")) { Text(stringResource(R.string.cancel)) }
-                        Button(
-                            onClick = { onUse(current.item, makeDefault) },
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.testTag("galleryUse"),
-                        ) { Text(stringResource(R.string.f3_gallery_use)) }
+                        InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("galleryCancel"))
+                        InkButton(stringResource(R.string.f3_gallery_use), { onUse(current.item, makeDefault) }, modifier = Modifier.testTag("galleryUse"))
                     }
                 }
             }

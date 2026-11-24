@@ -91,6 +91,8 @@ final class InkButtonTests: XCTestCase {
             XCTAssertEqual(InkButtonLook.of(.primary, enabled: true, c).label, ButtonTokens.primaryLabel(c))
             XCTAssertEqual(InkButtonLook.of(.secondary, enabled: true, c).label, ButtonTokens.secondaryLabel(c))
             XCTAssertEqual(InkButtonLook.of(.quiet, enabled: true, c).label, ButtonTokens.quietLabel(c))
+            XCTAssertEqual(InkButtonLook.of(.quietDanger, enabled: true, c).label, ButtonTokens.quietDangerLabel(c))
+            XCTAssertNil(InkButtonLook.of(.quietDanger, enabled: true, c).fill)
             XCTAssertEqual(InkButtonLook.of(.danger, enabled: true, c).label, ButtonTokens.dangerLabel(c))
             XCTAssertEqual(InkButtonLook.of(.icon, enabled: true, c).label, ButtonTokens.icon(c))
             for variant in InkButtonStyle.Variant.allCases {

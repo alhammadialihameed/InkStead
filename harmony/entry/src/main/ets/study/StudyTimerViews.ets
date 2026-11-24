@@ -22,6 +22,7 @@ import {
 } from './StudyTimer';
 import { InkMotion } from '../design/Motion';
 import { inkMenu } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Drags shorter than this keep the timer in its corner. */
 const DRAG_VP = 40;
@@ -136,13 +137,13 @@ export struct StudyTimerOverlay {
         Text($r('app.string.timer_next', phaseTitle(getContext(this), this.timer.next)))
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
-        Button($r('app.string.timer_start'), { type: ButtonType.Capsule })
-          .height(36)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
+        InkButton({
+          label: $r('app.string.timer_start'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'timerStartNext',
+          onTap: () => StudyTimer.start(this.timer.next, this.timer.subject)
+        })
           .margin({ right: Spacing.s1 })
-          .onClick(() => StudyTimer.start(this.timer.next, this.timer.subject))
-          .id('timerStartNext')
       }
     }
     .constraintSize({ minHeight: 52 })

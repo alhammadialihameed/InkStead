@@ -80,6 +80,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** Version history of a note. */
 @Composable
@@ -199,7 +201,7 @@ fun VersionHistoryDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.history_failed)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { InkButton(stringResource(android.R.string.ok), { failure = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -400,12 +402,7 @@ private fun Preview(
                     )
                 }
             }
-            Button(
-                onClick = { confirm = true },
-                enabled = !isNewest || version.reason == VersionReason.BEFORE_CHANGE,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("historyRestore"),
-            ) { Text(stringResource(R.string.history_restore_version)) }
+            InkButton(stringResource(R.string.history_restore_version), { confirm = true }, enabled = !isNewest || version.reason == VersionReason.BEFORE_CHANGE, modifier = Modifier.testTag("historyRestore"))
         }
         HorizontalDivider(color = ink.outline)
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -460,12 +457,12 @@ private fun Preview(
                 Text(stringResource(message))
             },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.history_restore), {
                     confirm = false
                     onRestore()
-                }, modifier = Modifier.testTag("confirm")) { Text(stringResource(R.string.history_restore)) }
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = false }, style = InkButtonStyle.Quiet) },
         )
     }
     naming?.let { current ->
@@ -486,12 +483,12 @@ private fun Preview(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.history_save), {
                     naming = null
                     onName(current)
-                }) { Text(stringResource(R.string.history_save)) }
+                }, style = InkButtonStyle.Quiet)
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { naming = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }

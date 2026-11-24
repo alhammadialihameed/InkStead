@@ -24,7 +24,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch } from 'inkdesign';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -101,23 +101,24 @@ export struct QuizSetup {
   build() {
     Column() {
       Row() {
-        Button($r('app.string.study_cancel'), { type: ButtonType.Normal })
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.onCancel())
+        InkButton({
+          label: $r('app.string.study_cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => this.onCancel()
+        })
         Text($r('app.string.study_quiz'))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
-        Button($r('app.string.study_quiz_start'), { type: ButtonType.Normal })
-          .fontColor(this.c().accent)
-          .fontWeight(FontWeights.headline)
-          .backgroundColor(Color.Transparent)
-          .enabled(this.options.kinds.length > 0)
-          .onClick(() => this.start())
-          .id('quizStart')
+        InkButton({
+          label: $r('app.string.study_quiz_start'),
+          variant: InkButtonVariant.QUIET,
+          available: this.options.kinds.length > 0,
+          controlId: 'quizStart',
+          onTap: () => this.start()
+        })
       }
       .width('100%')
       .padding(edges(Spacing.s2, Spacing.s2, Spacing.s2, Spacing.s2))
@@ -177,14 +178,12 @@ export struct QuizSetup {
           this.label($r('app.string.study_quiz_time_limit'))
           Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
             ForEach(LIMITS, (m: number) => {
-              Button(m === 0 ? $r('app.string.study_quiz_no_limit') : $r('app.string.study_quiz_minutes', m),
-                { type: ButtonType.Capsule })
-                .height(36)
-                .fontSize(TypeSize.subhead)
-                .fontColor(this.options.timeLimit === m * 60 ? this.c().onAccentContainer : this.c().onSurface)
-                .backgroundColor(this.options.timeLimit === m * 60 ? this.c().accentContainer : this.c().surfaceSunken)
-                .onClick(() => this.setLimit(m * 60))
-                .id(`quizLimit:${m}`)
+              InkButton({
+                label: m === 0 ? $r('app.string.study_quiz_no_limit') : $r('app.string.study_quiz_minutes', m),
+                variant: InkButtonVariant.SECONDARY,
+                controlId: `quizLimit:${m}`,
+                onTap: () => this.setLimit(m * 60)
+              })
             }, (m: number) => `${m}:${this.options.timeLimit}`)
           }
 
@@ -228,14 +227,13 @@ export struct QuizSetup {
 
   @Builder
   stepButton(text: string, enabled: boolean, action: () => void) {
-    Button(text, { type: ButtonType.Circle })
+    InkButton({
+      label: text,
+      variant: InkButtonVariant.SECONDARY,
+      available: enabled,
+      onTap: action
+    })
       .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .fontSize(TypeSize.title)
-      .fontColor(enabled ? this.c().onSurface : this.c().outlineStrong)
-      .backgroundColor(this.c().surfaceSunken)
-      .enabled(enabled)
-      .onClick(action)
   }
 
   @Builder
@@ -703,14 +701,14 @@ export struct QuizRun {
 
   @Builder
   wideButton(label: Resource, id: string, action: () => void) {
-    Button(label, { type: ButtonType.Normal })
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      fill: true,
+      controlId: id,
+      onTap: action
+    })
       .width('100%')
-      .height(48)
-      .fontColor(this.c().onAccent)
-      .backgroundColor(this.c().accent)
-      .borderRadius(Radius.m)
-      .onClick(action)
-      .id(id)
   }
 
   /** A question to the user with a no and a yes, as "Almost right: count it?". */
@@ -718,19 +716,18 @@ export struct QuizRun {
   verdictRow(text: Resource, no: Resource, yes: Resource) {
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
       Text(text).fontSize(TypeSize.body).fontColor(this.c().onSurface).flexGrow(1)
-      Button(no, { type: ButtonType.Capsule })
-        .height(40)
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().surface)
-        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-        .onClick(() => this.model.finish(false))
-        .id('quizVerdictNo')
-      Button(yes, { type: ButtonType.Capsule })
-        .height(40)
-        .fontColor(this.c().onAccent)
-        .backgroundColor(this.c().accent)
-        .onClick(() => this.model.finish(true))
-        .id('quizVerdictYes')
+      InkButton({
+        label: no,
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'quizVerdictNo',
+        onTap: () => this.model.finish(false)
+      })
+      InkButton({
+        label: yes,
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'quizVerdictYes',
+        onTap: () => this.model.finish(true)
+      })
     }
     .width('100%')
   }
@@ -780,13 +777,13 @@ export struct QuizRun {
           }
           this.outlineButton(IconPaths.importFile, $r('app.string.study_quiz_export'), 'quizExport', () => this.exportHtml())
           Blank().flexGrow(1)
-          Button($r('app.string.study_done'), { type: ButtonType.Capsule })
-            .height(48)
+          InkButton({
+            label: $r('app.string.study_done'),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'quizDone',
+            onTap: () => this.onClose()
+          })
             .constraintSize({ minWidth: 100 })
-            .fontColor(this.c().onAccent)
-            .backgroundColor(this.c().accent)
-            .onClick(() => this.onClose())
-            .id('quizDone')
         }
         .width('100%')
         .padding({ top: Spacing.s2 })

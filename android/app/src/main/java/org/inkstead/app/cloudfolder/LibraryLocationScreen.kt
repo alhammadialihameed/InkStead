@@ -61,6 +61,8 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** What the folder picker was opened for. */
 private enum class Pick { Open, New, Again }
@@ -224,15 +226,12 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.location_open), {
                         picked = null
                         open(uri, reason)
-                    },
-                    modifier = Modifier.testTag("confirm"),
-                ) { Text(stringResource(R.string.location_open), color = ink.accent) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
-            dismissButton = { TextButton(onClick = { picked = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { picked = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -300,17 +299,9 @@ private fun FolderStatus(location: LibraryLocation, onPickAgain: () -> Unit) {
         Spacer(Modifier.height(Spacing.s3))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state == FolderState.Unreachable) {
-                Button(
-                    onClick = onPickAgain,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("locationPickAgain"),
-                ) { Text(stringResource(R.string.location_choose_again)) }
+                InkButton(stringResource(R.string.location_choose_again), onPickAgain, modifier = Modifier.testTag("locationPickAgain"))
             } else {
-                OutlinedButton(
-                    onClick = { scope.launch { CloudFolderSync.checkNow() } },
-                    enabled = !CloudFolderSync.checking,
-                    modifier = Modifier.testTag("locationCheckNow"),
-                ) { Text(stringResource(R.string.location_check_now), color = ink.accent) }
+                InkButton(stringResource(R.string.location_check_now), { scope.launch { CloudFolderSync.checkNow() } }, style = InkButtonStyle.Secondary, enabled = !CloudFolderSync.checking, modifier = Modifier.testTag("locationCheckNow"))
                 if (CloudFolderSync.checking) {
                     CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp, color = ink.accent)
                 }

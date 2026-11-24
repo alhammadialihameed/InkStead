@@ -26,7 +26,7 @@ import {
   PageMenuState
 } from './PageMenuItems';
 import { pageItemKey } from './PageItemKey';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -905,30 +905,23 @@ export struct PaperSheet {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
-        Button($r('app.string.cancel'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .borderRadius(14)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.onCancel()
+        })
           .constraintSize({ minHeight: 52 })
-          .padding({ left: 22, right: 22 })
-          .onClick(() => this.onCancel())
-        Button(this.defaults ? $r('app.string.paper_save') : this.adding ? $r('app.string.add_page') :
-          $r('app.string.apply'))
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .borderRadius(14)
-          .constraintSize({ minHeight: 52 })
-          .padding({ left: 26, right: 26 })
-          .id('confirmPaper')
-          .onClick(() => {
+        InkButton({
+          label: this.defaults ? $r('app.string.paper_save') : this.adding ? $r('app.string.add_page') :
+          $r('app.string.apply'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'confirmPaper',
+          onTap: () => {
             this.onConfirm(this.selected, this.atEnd);
             this.onConfirmPaper(this.chosen(), this.atEnd, this.useForNew);
-          })
+          }
+        })
+          .constraintSize({ minHeight: 52 })
       }
       .width('100%')
       .padding({ left: Spacing.s6, right: Spacing.s6, top: 14, bottom: 14 })

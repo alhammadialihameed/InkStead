@@ -13,6 +13,7 @@ import { AppLockCenter } from '../encryption/AppLockCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /**
  * One tab's item in a pane or the floating window: the notebook editor, the Markdown editor, the
@@ -116,10 +117,11 @@ export struct TabPane {
         .fontColor(this.c().onSurfaceMuted)
         .textAlign(TextAlign.Center)
       if (unlock) {
-        Button($r('app.string.tabs_unlock'))
-          .fontSize(TypeSize.callout)
-          .id('tabUnlock')
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.tabs_unlock'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'tabUnlock',
+          onTap: () => {
             const item = this.item;
             // M9: a locked notebook asks for the face, finger or PIN (or the password while locked).
             if (item !== undefined && item.locked === true) {
@@ -134,13 +136,14 @@ export struct TabPane {
             EncryptionCenter.ask('unlock', 'encrypt', () => {
               this.locked = false;
             });
-          })
+          }
+        })
       }
-      Button($r('app.string.tabs_close'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.onClose())
+      InkButton({
+        label: $r('app.string.tabs_close'),
+        variant: InkButtonVariant.QUIET,
+        onTap: () => this.onClose()
+      })
     }
     .width('100%')
     .height('100%')

@@ -75,6 +75,8 @@ import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.app.ui.sync.rememberNow
 import java.text.DateFormat
 import java.util.Date
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 private enum class BackupPage { Main, Restore }
@@ -272,12 +274,7 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
         ) {
-            Button(
-                onClick = { scope.launch { model.backUpNow() } },
-                enabled = !model.backingUp,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("backupNow"),
-            ) { Text(stringResource(R.string.backup_now)) }
+            InkButton(stringResource(R.string.backup_now), { scope.launch { model.backUpNow() } }, enabled = !model.backingUp, modifier = Modifier.testTag("backupNow"))
             if (model.backingUp) Busy(stringResource(R.string.backup_backing_up))
         }
     }
@@ -446,7 +443,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
         model.listProblem != null -> Column(Modifier.padding(Spacing.s4)) {
             Text(problemText(model.listProblem!!), style = MaterialTheme.typography.bodyMedium, color = ink.danger, modifier = Modifier.testTag("backupListError"))
             Spacer(Modifier.height(Spacing.s3))
-            OutlinedButton(onClick = { scope.launch { model.loadBackups() } }) { Text(stringResource(R.string.backup_retry)) }
+            InkButton(stringResource(R.string.backup_retry), { scope.launch { model.loadBackups() } }, style = InkButtonStyle.Secondary)
         }
         backups.isNullOrEmpty() -> Text(
             stringResource(R.string.backup_restore_empty),
@@ -503,15 +500,12 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
             title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
             text = { Text(stringResource(R.string.backup_restore_confirm_text)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.backup_restore_confirm), {
                         confirm = null
                         if (entry.encrypted) askPassword = entry else restore(entry, null)
-                    },
-                    modifier = Modifier.testTag("confirm"),
-                ) { Text(stringResource(R.string.backup_restore_confirm), color = ink.accent) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("confirm"))
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = null }, style = InkButtonStyle.Quiet) },
         )
     }
 
@@ -581,14 +575,10 @@ private fun BackupPasswordDialog(model: BackupModel, onDismiss: () -> Unit, onPa
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onPassword(password) },
-                enabled = canRestore,
-                modifier = Modifier.testTag("backupPasswordRestore"),
-            ) { Text(stringResource(R.string.backup_restore_confirm), color = if (canRestore) ink.accent else ink.onSurfaceMuted) }
+            InkButton(stringResource(R.string.backup_restore_confirm), { onPassword(password) }, style = InkButtonStyle.Quiet, enabled = canRestore, modifier = Modifier.testTag("backupPasswordRestore"))
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !model.checkingPassword) { Text(stringResource(R.string.cancel)) }
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, enabled = !model.checkingPassword)
         },
     )
 }
