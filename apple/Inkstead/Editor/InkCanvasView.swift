@@ -4132,6 +4132,7 @@ extension InkPageView {
 
     /// Draws a small pair of cards at the top trailing corner of each box.
     func setCardMarks(_ boxes: [CGRect]) {
+        assert(Thread.isMainThread, "the card icons change the page view, which is UIKit")
         guard !boxes.isEmpty else {
             cardMarksLayer.path = nil
             return

@@ -19,15 +19,25 @@ extension NotebookEditorModel {
             toast = EditorToast(message: CanvasL10n.tr("This video is over 500 MB. Link to it instead."))
             return
         }
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+        // Reading and copying up to 500 MB happens off the main thread; only the frame goes on the
+        // page on it.
+        let ext = url.pathExtension.isEmpty ? "mp4" : url.pathExtension.lowercased()
+        let stored: Result<String, Error>? = await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+            do {
+                return .success(try notebookCanvas.addAsset(data, ext: ext))
+            } catch {
+                return .failure(error)
+            }
+        }.value
+        guard let stored else {
             toast = EditorToast(message: CanvasL10n.tr("This video can't be read"))
             return
         }
         let info = await VideoPlayback.describe(url)
         dispatchPrecondition(condition: .onQueue(.main))
         do {
-            let ext = url.pathExtension.isEmpty ? "mp4" : url.pathExtension.lowercased()
-            let src = try notebookCanvas.addAsset(data, ext: ext)
+            let src = try stored.get()
             let poster = try info.poster.map { try notebookCanvas.addAsset($0, ext: "jpg") }
             let size = PageVideo.frameSize(for: info.size)
             let at = CGPoint(x: defaultInsertPoint.x - size.width / 2 + 60, y: defaultInsertPoint.y)
