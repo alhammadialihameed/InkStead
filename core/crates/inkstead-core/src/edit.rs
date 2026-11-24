@@ -1319,6 +1319,12 @@ impl PageEditor {
 
     /// The SVG preview of the page as it is now: visible layers only.
     pub fn svg(&self) -> String {
+        self.svg_snapshot().render()
+    }
+
+    /// What the SVG preview is drawn from, owned: taken while the editor is held, drawn after it is let
+    /// go, so a pen-up never waits for the preview to be written (#182).
+    pub(crate) fn svg_snapshot(&self) -> SvgSnapshot {
         let views = self.visible_strokes();
         let objects = self.visible_objects();
         let (width, height) = match (self.page.width(), self.page.height()) {
@@ -1338,17 +1344,19 @@ impl PageEditor {
                 )
             }
         };
-        let items = self.draw_order(&views, &objects);
-        let page = svg::page_svg_on_paper(
+        let order = self.draw_order_indices(&views, &objects);
+        SvgSnapshot {
             width,
             height,
-            &self.template,
-            self.rtl,
-            self.paper_color.as_deref(),
-            &items,
-        );
-        let page = crate::math::live::with_overlay(page, &self.live_math.svg);
-        crate::turn::turn_svg(page, self.rotation, width, height)
+            template: self.template.clone(),
+            rtl: self.rtl,
+            paper_color: self.paper_color.clone(),
+            views,
+            objects,
+            order,
+            live_math: self.live_math.svg.clone(),
+            rotation: self.rotation,
+        }
     }
 
     /// Strokes and objects in one draw order: layers by order, then
@@ -1358,12 +1366,30 @@ impl PageEditor {
         views: &'a [StrokeView],
         objects: &'a [CanvasObject],
     ) -> Vec<svg::Drawable<'a>> {
+        self.draw_order_indices(views, objects)
+            .into_iter()
+            .map(|(stroke, i)| {
+                if stroke {
+                    svg::Drawable::Stroke(&views[i])
+                } else {
+                    svg::Drawable::Object(&objects[i])
+                }
+            })
+            .collect()
+    }
+
+    /// [`PageEditor::draw_order`] as indices: a stroke (`true`) or an object, by position.
+    pub(crate) fn draw_order_indices(
+        &self,
+        views: &[StrokeView],
+        objects: &[CanvasObject],
+    ) -> Vec<(bool, usize)> {
         #[allow(clippy::type_complexity)]
         // Rank within a layer: fills (PEN-32), then highlights, then the
         // rest by `z`.
-        let mut keyed: Vec<((String, String, u8, &'a str, &'a str), svg::Drawable<'a>)> =
+        let mut keyed: Vec<((String, String, u8, &str, &str), (bool, usize))> =
             Vec::with_capacity(views.len() + objects.len());
-        for v in views {
+        for (i, v) in views.iter().enumerate() {
             let hl = if matches!(v.style.tool, Tool::Highlighter) {
                 1
             } else {
@@ -1377,10 +1403,10 @@ impl PageEditor {
                     v.z.as_str(),
                     v.id.as_str(),
                 ),
-                svg::Drawable::Stroke(v),
+                (true, i),
             ));
         }
-        for o in objects {
+        for (i, o) in objects.iter().enumerate() {
             let layer = self.object_layer(o);
             keyed.push((
                 (
@@ -1390,7 +1416,7 @@ impl PageEditor {
                     o.z.as_str(),
                     o.id.as_str(),
                 ),
-                svg::Drawable::Object(o),
+                (false, i),
             ));
         }
         keyed.sort_by(|a, b| a.0.cmp(&b.0));
@@ -1400,17 +1426,33 @@ impl PageEditor {
     /// Writes the page to the log, then the `.inkj` file and the SVG
     /// preview next to it, each only when its content changed.
     pub fn save(&self) -> Result<()> {
+        self.begin_save().write()
+    }
+
+    /// The part of [`PageEditor::save`] that needs the editor: the new edits, the page and its preview
+    /// are taken. [`PendingSave::write`] then writes them without it, so a pen-up on another thread does
+    /// not wait for the files (#182: on a full page the whole save held the editor about 15 to 19 ms,
+    /// the copies take about 1 ms).
+    pub fn begin_save(&self) -> PendingSave {
         // Only a save with new edits counts for version history: apps also
         // save pages that were only looked at.
         let edited = self.page.has_unsaved_changes();
-        let json = self.page.save_inkj()?;
-        if edited && let Some(history) = &self.versions {
-            let doc = self.doc_id();
-            if self.keeps_versions(history) {
-                let _ = history.saved(&doc, &json);
+        let (path, inkj, flush, log) = self.page.begin_save();
+        let history = match &self.versions {
+            Some(history) if edited && self.keeps_versions(history) => {
+                Some((history.clone(), self.doc_id()))
             }
+            _ => None,
+        };
+        PendingSave {
+            svg_path: svg_path(&path),
+            path,
+            inkj,
+            flush,
+            log,
+            history,
+            svg: self.svg_snapshot(),
         }
-        self.write_svg()
     }
 
     /// Writes only the SVG preview, when its content changed.
@@ -1570,6 +1612,74 @@ pub(crate) fn cut(
         .filter(|p| p.len() >= 2)
         .collect();
     Some(pieces)
+}
+
+/// The SVG preview's input, owned (see [`PageEditor::svg_snapshot`]).
+pub(crate) struct SvgSnapshot {
+    width: f64,
+    height: f64,
+    template: String,
+    rtl: bool,
+    paper_color: Option<String>,
+    views: Vec<StrokeView>,
+    objects: Vec<CanvasObject>,
+    /// The draw order: a stroke (`true`) or an object, by index.
+    order: Vec<(bool, usize)>,
+    live_math: String,
+    rotation: u32,
+}
+
+impl SvgSnapshot {
+    pub(crate) fn render(&self) -> String {
+        let items: Vec<svg::Drawable> = self
+            .order
+            .iter()
+            .map(|&(stroke, i)| {
+                if stroke {
+                    svg::Drawable::Stroke(&self.views[i])
+                } else {
+                    svg::Drawable::Object(&self.objects[i])
+                }
+            })
+            .collect();
+        let page = svg::page_svg_on_paper(
+            self.width,
+            self.height,
+            &self.template,
+            self.rtl,
+            self.paper_color.as_deref(),
+            &items,
+        );
+        let page = crate::math::live::with_overlay(page, &self.live_math);
+        crate::turn::turn_svg(page, self.rotation, self.width, self.height)
+    }
+}
+
+/// A save taken by [`PageEditor::begin_save`], written without the editor.
+pub struct PendingSave {
+    path: std::path::PathBuf,
+    inkj: crate::ink::inkj::InkjFile,
+    flush: crate::crdt::PendingFlush,
+    log: std::sync::Arc<crate::crdt::log::CrdtLog>,
+    history: Option<(std::sync::Arc<crate::history::History>, String)>,
+    svg_path: std::path::PathBuf,
+    svg: SvgSnapshot,
+}
+
+impl PendingSave {
+    /// Writes the new changes to the log, then the `.inkj` file and the SVG preview, each only when its
+    /// content changed, and the version.
+    pub fn write(self) -> Result<()> {
+        self.flush.write(&self.log)?;
+        let json = self.inkj.to_json();
+        write_if_changed(&self.path, json.as_bytes())?;
+        self.log.wrote_file(&self.path, json.as_bytes());
+        if let Some((history, doc)) = &self.history {
+            let _ = history.saved(doc, &json);
+        }
+        write_if_changed(&self.svg_path, self.svg.render().as_bytes())?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
