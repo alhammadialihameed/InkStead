@@ -1272,25 +1272,17 @@ struct EpubTypographyPanel: View {
                     }
                 }
                 section("Line spacing") {
-                    Picker(selection: $model.layout.spacing) {
-                        Text("Tight").tag(EpubLayout.Spacing.tight)
-                        Text("Normal").tag(EpubLayout.Spacing.normal)
-                        Text("Loose").tag(EpubLayout.Spacing.loose)
-                    } label: {
-                        Text("Line spacing")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Line spacing"), selection: $model.layout.spacing, segments: [
+                        InkSegment(EpubLayout.Spacing.tight, Text("Tight")), InkSegment(EpubLayout.Spacing.normal, Text("Normal")),
+                        InkSegment(EpubLayout.Spacing.loose, Text("Loose")),
+                    ])
                     .accessibilityIdentifier("epub.spacing")
                 }
                 section("Margins") {
-                    Picker(selection: $model.layout.margins) {
-                        Text("Narrow").tag(EpubLayout.Margins.narrow)
-                        Text("Normal").tag(EpubLayout.Margins.normal)
-                        Text("Wide").tag(EpubLayout.Margins.wide)
-                    } label: {
-                        Text("Margins")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Margins"), selection: $model.layout.margins, segments: [
+                        InkSegment(EpubLayout.Margins.narrow, Text("Narrow")), InkSegment(EpubLayout.Margins.normal, Text("Normal")),
+                        InkSegment(EpubLayout.Margins.wide, Text("Wide")),
+                    ])
                     .accessibilityIdentifier("epub.margins")
                 }
                 VStack(spacing: 0) {

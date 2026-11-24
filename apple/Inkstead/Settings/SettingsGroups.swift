@@ -657,13 +657,9 @@ private struct GroupSections: View {
                 SettingLabel("Pages in dark theme", detail: "Ink colors never change in your files", scope: .followsYou)
                 Spacer(minLength: Tokens.Spacing.s3)
                 // design/dark-pages.md: Keep light keeps pages white, Dark turns them dark gray.
-                Picker(selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
-                    Text("Keep light").tag(false)
-                    Text("Dark").tag(true)
-                } label: {
-                    Text("Pages in dark theme")
-                }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text("Pages in dark theme"), selection: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) }), segments: [
+                    InkSegment(false, Text("Keep light")), InkSegment(true, Text("Dark")),
+                ])
                 .fixedSize()
                 .accessibilityIdentifier("settings.darkPages")
             }
@@ -693,19 +689,15 @@ private struct GroupSections: View {
             HStack {
                 SettingLabel(Text(display: "Eye comfort"), scope: .followsYou)
                 Spacer(minLength: Tokens.Spacing.s3)
-                Picker(selection: Binding(get: { mode }, set: { next in
+                InkSegmentedControl(Text(display: "Eye comfort"), selection: Binding(get: { mode }, set: { next in
                     var v = settings.eyeComfort
                     v.on = next != .off
                     if next != .off { v.scheduled = next == .scheduled }
                     settings.setEyeComfort(v)
-                })) {
-                    Text(verbatim: DL.tr("Off")).tag(ComfortMode.off)
-                    Text(verbatim: DL.tr("On")).tag(ComfortMode.on)
-                    Text("Scheduled").tag(ComfortMode.scheduled)
-                } label: {
-                    Text(display: "Eye comfort")
-                }
-                .pickerStyle(.segmented)
+                }), segments: [
+                    InkSegment(ComfortMode.off, Text(verbatim: DL.tr("Off"))), InkSegment(ComfortMode.on, Text(verbatim: DL.tr("On"))),
+                    InkSegment(ComfortMode.scheduled, Text("Scheduled")),
+                ])
                 .fixedSize()
                 .accessibilityIdentifier("settings.eyeComfort")
             }

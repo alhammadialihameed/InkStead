@@ -72,14 +72,11 @@ struct HighlightEditorSheet: View {
                 // Mark A2: the same words as a highlight, an underline or struck through.
                 if current.kind != .note {
                     Section {
-                        Picker(selection: Binding(get: { current.kind }, set: { model.setKind(current, $0) })) {
-                            Text(verbatim: CG.tr("Highlight")).tag(DocMarkKind.highlight)
-                            Text(verbatim: CG.tr("Underline")).tag(DocMarkKind.underline)
-                            Text(verbatim: CG.tr("Strike")).tag(DocMarkKind.strikethrough)
-                        } label: {
-                            Text(verbatim: CG.tr("Mark as"))
-                        }
-                        .pickerStyle(.segmented)
+                        InkSegmentedControl(Text(verbatim: CG.tr("Mark as")), selection: Binding(get: { current.kind }, set: { model.setKind(current, $0) }), segments: [
+                            InkSegment(DocMarkKind.highlight, Text(verbatim: CG.tr("Highlight"))),
+                            InkSegment(DocMarkKind.underline, Text(verbatim: CG.tr("Underline"))),
+                            InkSegment(DocMarkKind.strikethrough, Text(verbatim: CG.tr("Strike"))),
+                        ])
                         .accessibilityIdentifier("pdf.highlight.kind")
                     }
                 }
@@ -490,24 +487,15 @@ struct MarginSheet: View {
         NavigationStack {
             Form {
                 Section("Width") {
-                    Picker(selection: Binding(get: { width }, set: { share = $0 })) {
-                        ForEach(Self.widths, id: \.self) { value in
-                            Text(verbatim: value.formatted(.percent.precision(.fractionLength(0)))).tag(value)
-                        }
-                    } label: {
-                        Text("Width")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Width"), selection: Binding(get: { width }, set: { share = $0 }), segments: Self.widths.map {
+                        InkSegment($0, Text(verbatim: $0.formatted(.percent.precision(.fractionLength(0)))))
+                    })
                     .accessibilityIdentifier("margin.width")
                 }
                 Section {
-                    Picker(selection: $scope) {
-                        Text("This page").tag(Scope.page)
-                        Text("All pages").tag(Scope.all)
-                    } label: {
-                        Text("Apply to")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text("Apply to"), selection: $scope, segments: [
+                        InkSegment(Scope.page, Text("This page")), InkSegment(Scope.all, Text("All pages")),
+                    ])
                 } header: {
                     Text("Apply to")
                 } footer: {
