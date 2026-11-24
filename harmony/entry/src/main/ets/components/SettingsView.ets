@@ -60,7 +60,7 @@ import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 function readAppVersion(): string {
   try {
@@ -964,19 +964,22 @@ export struct SettingsView {
       .width('100%')
       Row({ space: Spacing.s2 }) {
         Text('A').fontSize(13).fontColor(this.c().onSurfaceMuted)
-        Slider({ value: Math.max(0, TEXT_SCALES.indexOf(this.textScale)), min: 0, max: TEXT_SCALES.length - 1, step: 1 })
+        InkSlider({
+          value: Math.max(0, TEXT_SCALES.indexOf(this.textScale)),
+          min: 0,
+          max: TEXT_SCALES.length - 1,
+          step: 1,
+          stops: true,
+          label: $r('app.string.settings_text_size'),
+          controlId: 'settingsTextSizeSlider',
+          onValue: (v: number) => {
+            this.textScale = TEXT_SCALES[Math.round(v)];
+          },
+          onValueEnd: (v: number) => {
+            AppSettings.setTextScale(TEXT_SCALES[Math.round(v)]);
+          }
+        })
           .layoutWeight(1)
-          .selectedColor(this.c().accent)
-          .trackColor(this.c().surfaceSunken)
-          .accessibilityText($r('app.string.settings_text_size'))
-          .onChange((v: number, mode: SliderChangeMode) => {
-            const percent = TEXT_SCALES[Math.round(v)];
-            this.textScale = percent;
-            if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
-              AppSettings.setTextScale(percent);
-            }
-          })
-          .id('settingsTextSizeSlider')
         Text('A').fontSize(22).fontColor(this.c().onSurfaceMuted)
       }
       .width('100%')

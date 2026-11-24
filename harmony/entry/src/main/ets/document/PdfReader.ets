@@ -70,7 +70,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -1350,12 +1350,17 @@ export struct PdfReader {
           .fontColor(this.c().onSurfaceMuted)
       }
       .width('100%')
-      Slider({ value: this.marginFraction * 100, min: 10, max: 100, step: 5 })
-        .width('100%')
-        .onChange((value: number) => {
+      InkSlider({
+        value: this.marginFraction * 100,
+        min: 10,
+        max: 100,
+        step: 5,
+        label: $r('app.string.doc_margin_width'),
+        controlId: 'docMarginSlider',
+        onValue: (value: number) => {
           this.marginFraction = value / 100;
-        })
-        .id('docMarginSlider')
+        }
+      })
       Row() {
         Text($r('app.string.doc_margin_all_pages'))
           .fontSize(TypeSize.body)

@@ -11,7 +11,7 @@ import { recordingAudioPath } from '../speech/SpeechModel';
 import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
 import { inkMenu } from '../design/SheetStyle';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
 // the selected one, the player with back/forward 15 s, the speed step, the timeline, the marks,
@@ -207,12 +207,17 @@ export struct AudioPanel {
       .width('100%')
 
       // Timeline with a marker per bookmark, and the position readout.
-      Slider({ value: this.sliderValue(), min: 0, max: Math.max(1, this.durationMs), step: 100 })
-        .layoutWeight(1)
-        .selectedColor(this.c().accent)
-        .onChange((v: number) => {
+      InkSlider({
+        value: this.sliderValue(),
+        min: 0,
+        max: Math.max(1, this.durationMs),
+        step: 100,
+        label: $r('app.string.audio_position'),
+        onValue: (v: number) => {
           this.onSeek(v);
-        })
+        }
+      })
+        .layoutWeight(1)
       Row() {
         Text(mmss(this.positionMs))
           .fontSize(TypeSize.footnote)

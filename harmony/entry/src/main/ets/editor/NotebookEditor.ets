@@ -146,7 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -3730,17 +3730,16 @@ export struct NotebookEditor {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
-      Slider({
+      InkSlider({
         value: this.replayTime,
         min: 0,
         max: Math.max(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0, 0.01),
-        step: 0.01
+        step: 0.01,
+        label: $r('app.string.replay_timeline'),
+        controlId: 'replayTimeline',
+        onValue: (v: number) => this.seekReplay(v)
       })
         .layoutWeight(1)
-        .selectedColor(this.c().accent)
-        .accessibilityText($r('app.string.replay_timeline'))
-        .onChange((v: number) => this.seekReplay(v))
-        .id('replayTimeline')
       if (this.breakpoint !== Breakpoints.SM) {
         Text(replayClock(this.replayTimeline !== undefined ? this.replayTimeline.total() : 0))
           .fontSize(TypeSize.footnote)

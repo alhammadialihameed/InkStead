@@ -36,7 +36,7 @@ import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -666,17 +666,21 @@ export struct PenBox {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
         .constraintSize({ minWidth: 96 })
-      Slider({ value: angle ? this.nibAngle : this.ratio, min: angle ? 0 : 1, max: angle ? 90 : 12,
-        step: angle ? 5 : 1 })
-        .layoutWeight(1)
-        .selectedColor(this.c().accent)
-        .onChange((v: number) => {
+      InkSlider({
+        value: angle ? this.nibAngle : this.ratio,
+        min: angle ? 0 : 1,
+        max: angle ? 90 : 12,
+        step: angle ? 5 : 1,
+        label: label,
+        onValue: (v: number) => {
           if (angle) {
             this.onNib(v, this.ratio);
           } else {
             this.onNib(this.nibAngle, v);
           }
-        })
+        }
+      })
+        .layoutWeight(1)
       Text(angle ? `${Math.round(this.nibAngle)}°` : `${Math.round(this.ratio)}:1`)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurface)
@@ -745,11 +749,16 @@ export struct PenBox {
       if (this.fillMode) {
         Row({ space: Spacing.s2 }) {
           Text($r('app.string.fill_close_gaps')).fontSize(TypeSize.subhead).fontColor(this.c().onSurface)
-          Slider({ value: this.fillGapMm, min: 0, max: 5, step: 0.5 })
+          InkSlider({
+            value: this.fillGapMm,
+            min: 0,
+            max: 5,
+            step: 0.5,
+            label: $r('app.string.fill_close_gaps'),
+            controlId: 'fillGapSlider',
+            onValue: (v: number) => this.onFillGapMm(v)
+          })
             .layoutWeight(1)
-            .selectedColor(this.c().accent)
-            .onChange((v: number) => this.onFillGapMm(v))
-            .id('fillGapSlider')
           Text($r('app.string.fill_gap_mm', `${Math.round(this.fillGapMm * 10) / 10}`))
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
