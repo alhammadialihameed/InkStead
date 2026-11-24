@@ -111,6 +111,10 @@
     {
       "name": "applock_show_titles_footer",
       "value": "Uit: een vergrendeld notitieboek heet ‘Vergrendeld notitieboek’ in de bibliotheek, Recent, zoeken, tabbladen en de grafiek tot het geopend is. Dit geldt op al je apparaten."
+    },
+    {
+      "name": "applock_reminder_public",
+      "value": "Herinnering"
     }
   ]
 }

@@ -91,6 +91,8 @@ import round2Test from './Round2.test';
 import coreGapsTest from './CoreGaps.test';
 import editorExtrasTest from './EditorExtras.test';
 import pageItemKeyTest from './PageItemKey.test';
+import reminderPrivacyTest from './ReminderPrivacy.test';
+import waitingIntentsTest from './WaitingIntents.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -185,4 +187,6 @@ export default function testsuite() {
   linkWritesTest();
   startupQueueTest();
   systemSearchSettingTest();
+  reminderPrivacyTest();
+  waitingIntentsTest();
 }

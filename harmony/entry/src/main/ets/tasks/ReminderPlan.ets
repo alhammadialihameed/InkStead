@@ -32,9 +32,33 @@ export function upcoming(all: Reminder[], nowMs: number, limit: number): Reminde
     .slice(0, limit);
 }
 
-/** What to change so that the system has exactly `desired` (never the same reminder twice). */
-export function planReminders(desired: Reminder[], scheduled: Scheduled[]): ReminderDiff {
+/**
+ * What a reminder shows and offers while the app lock is on (UI-26, security review): no task text where the lock
+ * screen shows it, only "Reminder", and no Dismiss or Later; tapping it opens the task after the unlock.
+ */
+export class ReminderLook {
+  hidesText: boolean = false;
+  buttons: boolean = true;
+}
+
+export function reminderLook(appLockOn: boolean): ReminderLook {
+  const look = new ReminderLook();
+  look.hidesText = appLockOn;
+  look.buttons = !appLockOn;
+  return look;
+}
+
+/**
+ * What to change so that the system has exactly `desired` (never the same reminder twice). With `republish`
+ * (the app lock was turned on or off since they were published) every reminder is published again in the new look.
+ */
+export function planReminders(desired: Reminder[], scheduled: Scheduled[], republish: boolean = false): ReminderDiff {
   const diff = new ReminderDiff();
+  if (republish) {
+    diff.cancel = scheduled.slice();
+    diff.add = desired.slice();
+    return diff;
+  }
   const wanted = new Set<string>(desired.map((r: Reminder) => r.id));
   const have = new Set<string>();
   for (const s of scheduled) {
@@ -60,6 +84,8 @@ export class ReminderState {
   handled: string[] = [];
   /** When the app last looked, to find reminders that fired while the device was off. */
   lastCheckMs: number = 0;
+  /** The scheduled reminders were published without their text (the app lock was on). */
+  hidden: boolean = false;
 }
 
 export function encodeState(s: ReminderState): string {
@@ -87,6 +113,7 @@ export function decodeState(json: string): ReminderState {
     }
     s.handled = Array.isArray(o.handled) ? o.handled.filter((h: string) => typeof h === 'string').slice(-500) : [];
     s.lastCheckMs = typeof o.lastCheckMs === 'number' ? o.lastCheckMs : 0;
+    s.hidden = o.hidden === true;
   } catch (e) {
     return new ReminderState();
   }

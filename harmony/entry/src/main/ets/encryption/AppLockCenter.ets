@@ -65,6 +65,8 @@ export class AppLockCenter {
   private static generation: number = 0;
   /** The system's prompt while it is up. */
   private static prompt: userAuth.UserAuthInstance | undefined = undefined;
+  /** Called when the lock is turned on or off (EntryAbility: the reminders are published again in their new look). */
+  static onTurned: (() => void) | undefined = undefined;
 
   /** At start: read the setting; with the lock on, the app starts locked. */
   static start(context: common.UIAbilityContext): void {
@@ -125,6 +127,7 @@ export class AppLockCenter {
   }
 
   static save(next: AppLock): void {
+    const wasOn = AppLockCenter.setting.on;
     AppLockCenter.setting = AppLockCenter.rules.parse(AppLockCenter.rules.json(next));
     try {
       AppLockCenter.prefs?.putSync(APP_LOCK_KEY, AppLockCenter.rules.json(AppLockCenter.setting));
@@ -134,6 +137,9 @@ export class AppLockCenter {
     }
     AppLockCenter.updatePrivacy();
     bump(APP_LOCK_SETTING_KEY);
+    if (AppLockCenter.setting.on !== wasOn) {
+      AppLockCenter.onTurned?.();
+    }
   }
 
   /** Turns the lock on after one check, so nobody locks themselves out. */

@@ -45,6 +45,7 @@ import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
 import { backWhileLocked, LockedBack, lockedIntent } from '../encryption/AppLockModel';
+import { WaitingIntents } from '../encryption/WaitingIntents';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
@@ -122,7 +123,6 @@ struct Index {
   /** M9: the quick note shown alone over the lock screen ("Quick capture while locked"), or ''. */
   @State lockedCapture: string = '';
   /** M9: an intent that came while locked and waits for the unlock. */
-  private waitingIntent: string = '';
   /** M9: the lock the quick note was made under; a later lock takes it away. */
   private captureLock: number = -1;
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
@@ -220,6 +220,9 @@ struct Index {
     }
     if (this.intent.length > 0) {
       this.onIntent();
+    } else if (!AppLockCenter.isLocked() && WaitingIntents.has(getContext(this))) {
+      // Requests that waited for the unlock before the app ended (the lock is off now): their turn.
+      this.intent = WaitingIntents.take(getContext(this));
     } else if (!SafeMode.active && AppSettings.startup() === 'newNote') {
       this.createAndOpenNote(this.untitledNote());
     } else {
@@ -261,7 +264,8 @@ struct Index {
     AppLockCenter.lockIfDue();
     switch (lockedIntent(AppLockCenter.isLocked(), AppLockCenter.capturesWhileLocked(), decodeIntent(raw).kind)) {
       case 'wait':
-        this.waitingIntent = raw;
+        // Kept on disk, in turn: a second request or the system ending the app loses none (#546).
+        WaitingIntents.add(getContext(this), raw);
         return;
       case 'capture': {
         const captured: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, asTypedCapture(raw));
@@ -277,6 +281,7 @@ struct Index {
         break;
     }
     const out: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, raw);
+    this.handOnWaiting();
     this.showSettings = false;
     this.showSync = false;
     this.showBackup = false;
@@ -616,12 +621,22 @@ struct Index {
       }
     } else {
       this.lockedCapture = '';
-      if (this.waitingIntent.length > 0) {
-        // A capture (or link) that came while locked opens now.
-        this.intent = this.waitingIntent;
-        this.waitingIntent = '';
-      }
+      // A capture, link or reminder that came while locked opens now; the next one when it is handled.
+      this.handOnWaiting();
     }
+  }
+
+  /** Hands the next request that waited for the unlock to onIntent, once the one before it has run. */
+  private handOnWaiting(): void {
+    setTimeout(() => {
+      if (this.intent.length > 0 || AppLockCenter.isLocked()) {
+        return;
+      }
+      const next = WaitingIntents.take(getContext(this));
+      if (next.length > 0) {
+        this.intent = next;
+      }
+    }, 0);
   }
 
   /** The quick note of a capture while locked: its editor alone, no tabs and no library. */
