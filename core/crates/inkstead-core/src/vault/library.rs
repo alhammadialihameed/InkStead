@@ -160,17 +160,7 @@ impl Library {
             })
             .unwrap_or_default();
         folders.sort();
-        let ids = self.log().vault().notebooks();
-        let mut notebooks: Vec<String> = tree
-            .paths
-            .iter()
-            .filter(|(item, _)| {
-                tree.entry(item)
-                    .and_then(|e| e.notebook.as_ref())
-                    .is_some_and(|nb| ids.contains(nb))
-            })
-            .map(|(_, p)| p.clone())
-            .collect();
+        let mut notebooks = self.encrypted_notebook_paths();
         notebooks.sort();
         let locked = self.locked_notebook_paths(false);
         Ok(EncryptionStatus {
@@ -443,10 +433,9 @@ impl Library {
         self.log().vault().is_unlocked()
     }
 
-    /// True for an encrypted note and for an encrypted folder.
     /// Whether `path` is sealed: an encrypted note, inside an encrypted
-    /// folder, or in a locked notebook (SYN-23, UI-26), or a path that
-    /// can't be read as one. Its content never leaves the device and is
+    /// folder or an encrypted notebook, or in a locked notebook (SYN-23,
+    /// UI-26), or a path that can't be read as one. Its content never leaves the device and is
     /// never kept outside the encryption (the AI index, an external engine,
     /// a system assistant).
     pub fn is_sealed(&self, path: &str) -> bool {
@@ -454,9 +443,13 @@ impl Library {
             return true;
         };
         let locked = self.locked_notebook_paths(false);
+        let books = self.encrypted_notebook_paths();
         let mut at = rel.as_str();
         loop {
-            if self.is_encrypted(at).unwrap_or(true) || locked.iter().any(|l| l == at) {
+            if self.is_encrypted(at).unwrap_or(true)
+                || locked.iter().any(|l| l == at)
+                || books.iter().any(|b| b == at)
+            {
                 return true;
             }
             let parent = paths::parent(at);
@@ -485,6 +478,24 @@ impl Library {
             .encryption_setting()?
             .map(|s| s.folders)
             .unwrap_or_default())
+    }
+
+    /// The item paths of the encrypted notebooks.
+    pub(crate) fn encrypted_notebook_paths(&self) -> Vec<String> {
+        let ids = self.log().vault().notebooks();
+        if ids.is_empty() {
+            return Vec::new();
+        }
+        let tree = self.tree();
+        tree.paths
+            .iter()
+            .filter(|(item, _)| {
+                tree.entry(item)
+                    .and_then(|e| e.notebook.as_ref())
+                    .is_some_and(|nb| ids.contains(nb))
+            })
+            .map(|(_, p)| p.clone())
+            .collect()
     }
 
     /// The item paths of the encrypted folders.

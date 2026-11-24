@@ -626,6 +626,22 @@ fn an_encrypted_notebook_keeps_only_age_files() {
 }
 
 #[test]
+fn an_encrypted_notebook_is_sealed_for_the_assistant_and_the_ai() {
+    let (d, _, _) = with_notebook();
+    assert!(!d.lib.is_sealed("Private/Lab.ink"));
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    // Unlocked and not locked as a notebook: still kept away from the AI
+    // index, external engines and the system assistant.
+    assert!(d.lib.is_sealed("Private/Lab.ink"));
+    assert!(d.lib.is_sealed("Private/Lab.ink/page.inkj"));
+    assert!(d.lib.hidden_from_assistant("Private/Lab.ink"));
+    assert!(!d.lib.is_sealed("Private"));
+    d.lib.decrypt_item("Private/Lab.ink").unwrap();
+    assert!(!d.lib.is_sealed("Private/Lab.ink"));
+}
+
+#[test]
 fn a_locked_notebook_does_not_open_and_its_copies_go() {
     let (d, id, src) = with_notebook();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
