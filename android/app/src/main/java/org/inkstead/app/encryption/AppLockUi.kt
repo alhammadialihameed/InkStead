@@ -78,6 +78,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import kotlin.coroutines.resume
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 /**
@@ -324,9 +325,7 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.applock_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("appLockBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("appLockBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,

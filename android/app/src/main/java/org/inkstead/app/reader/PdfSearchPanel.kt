@@ -66,6 +66,7 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.library.Snippets
+import org.inkstead.inkdesign.InkIconButton
 
 /** Where search looks (Nav A3). */
 enum class SearchScope { Book, Chapter, Notes }
@@ -138,9 +139,7 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
                         }),
                         modifier = Modifier.weight(1f).focusRequester(focus).testTag("docSearchField"),
                     )
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("docSearchClose")) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("docSearchClose"), tint = ink.onSurface)
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -235,12 +234,8 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
                         color = ink.onSurface,
                         modifier = Modifier.weight(1f).padding(start = Spacing.s2).testTag("docSearchPosition"),
                     )
-                    IconButton(onClick = { show(if (active <= 0) rows.size - 1 else active - 1) }, modifier = Modifier.testTag("docSearchPrevious")) {
-                        Icon(painterResource(R.drawable.ic_chevron_up), contentDescription = stringResource(R.string.reader_previous_result), tint = ink.onSurface)
-                    }
-                    IconButton(onClick = { show(if (active >= rows.size - 1) 0 else active + 1) }, modifier = Modifier.testTag("docSearchNext")) {
-                        Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = stringResource(R.string.reader_next_result), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.reader_previous_result), { show(if (active <= 0) rows.size - 1 else active - 1) }, modifier = Modifier.testTag("docSearchPrevious"), tint = ink.onSurface)
+                    InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.reader_next_result), { show(if (active >= rows.size - 1) 0 else active + 1) }, modifier = Modifier.testTag("docSearchNext"), tint = ink.onSurface)
                 }
             }
         }

@@ -2,49 +2,45 @@
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
     "android/app/src/main/java/org/inkstead/app/ai/AiSettingsSection.kt": {
-      "raw-control": 6
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ai/AiUi.kt": {
       "raw-control": 5
     },
     "android/app/src/main/java/org/inkstead/app/audio/AudioUi.kt": {
       "fixed-color": 1,
-      "raw-control": 13,
+      "raw-control": 5,
       "token-opacity": 8
     },
     "android/app/src/main/java/org/inkstead/app/audio/EditorAudio.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/backup/BackupScreen.kt": {
-      "raw-control": 3
+      "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/backup/WebDavSignIn.kt": {
-      "raw-control": 7
+      "raw-control": 4
     },
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasBars.kt": {
-      "raw-control": 3
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasDialogs.kt": {
       "fixed-color": 1,
-      "raw-control": 6,
+      "raw-control": 5,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasSidebar.kt": {
-      "raw-control": 7
+      "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasViews.kt": {
-      "raw-control": 1,
       "token-opacity": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/cloudfolder/LibraryLocationScreen.kt": {
-      "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/collab/PresenceUi.kt": {
       "fixed-color": 4,
       "token-opacity": 4
     },
     "android/app/src/main/java/org/inkstead/app/collab/SharingScreens.kt": {
-      "raw-control": 8
+      "raw-control": 5
     },
     "android/app/src/main/java/org/inkstead/app/crash/CrashUi.kt": {
       "raw-control": 2
@@ -54,7 +50,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
-      "raw-control": 6
+      "raw-control": 5
     },
     "android/app/src/main/java/org/inkstead/app/editor/CanvasEditor.kt": {
       "fixed-color": 1
@@ -63,8 +59,7 @@
       "fixed-color": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/EditorPanels.kt": {
-      "fixed-color": 3,
-      "raw-control": 1
+      "fixed-color": 3
     },
     "android/app/src/main/java/org/inkstead/app/editor/InkToolsLayer.kt": {
       "fixed-color": 2,
@@ -72,18 +67,16 @@
     },
     "android/app/src/main/java/org/inkstead/app/editor/NotebookEditor.kt": {
       "fixed-color": 5,
-      "raw-control": 2,
+      "raw-control": 1,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/editor/NotebookFind.kt": {
-      "fixed-color": 2,
-      "raw-control": 2
+      "fixed-color": 2
     },
     "android/app/src/main/java/org/inkstead/app/editor/NotebookSettings.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/PenBox.kt": {
-      "fixed-color": 7,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/StrokeReplay.kt": {
@@ -94,31 +87,21 @@
       "raw-control": 2,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/editor/ToolTray.kt": {
-      "fixed-color": 28,
-      "token-opacity": 6
-    },
-    "android/app/src/main/java/org/inkstead/app/encryption/AppLockUi.kt": {
-      "raw-control": 1
-    },
     "android/app/src/main/java/org/inkstead/app/encryption/EncryptionSettingsScreen.kt": {
-      "raw-control": 2
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/encryption/EncryptionUi.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/graph/GraphPanel.kt": {
-      "raw-control": 6,
+      "raw-control": 2,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/history/VersionHistoryDialog.kt": {
-      "raw-control": 5
-    },
-    "android/app/src/main/java/org/inkstead/app/inkblock/InkBlockScratch.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/knowledge/Bases.kt": {
-      "raw-control": 7,
+      "raw-control": 3,
       "token-opacity": 8
     },
     "android/app/src/main/java/org/inkstead/app/knowledge/KnowledgeUi.kt": {
@@ -144,7 +127,7 @@
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/markdown/NoteInspector.kt": {
-      "raw-control": 3,
+      "raw-control": 2,
       "token-opacity": 3
     },
     "android/app/src/main/java/org/inkstead/app/markdown/ReadingView.kt": {
@@ -155,15 +138,11 @@
     },
     "android/app/src/main/java/org/inkstead/app/markdown/RichBlocks.kt": {
       "fixed-color": 1,
-      "raw-control": 2,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/math/MathSheets.kt": {
-      "raw-control": 6,
+      "raw-control": 5,
       "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/planner/PlannerBuilder.kt": {
-      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/reader/EpubReaderScreen.kt": {
       "fixed-color": 8,
@@ -179,7 +158,7 @@
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfSearchPanel.kt": {
       "fixed-color": 2,
-      "raw-control": 4,
+      "raw-control": 1,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfSheets.kt": {
@@ -197,8 +176,7 @@
       "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/reader/ReaderOwnPages.kt": {
-      "fixed-color": 1,
-      "raw-control": 1
+      "fixed-color": 1
     },
     "android/app/src/main/java/org/inkstead/app/reader/ReaderParts.kt": {
       "raw-control": 1,
@@ -206,7 +184,7 @@
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanCamera.kt": {
       "fixed-color": 21,
-      "raw-control": 2,
+      "raw-control": 1,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanHost.kt": {
@@ -214,22 +192,22 @@
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanReview.kt": {
       "fixed-color": 8,
-      "raw-control": 2,
+      "raw-control": 1,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanSaveSheet.kt": {
-      "raw-control": 6
+      "raw-control": 5
     },
     "android/app/src/main/java/org/inkstead/app/slides/SlidesScreen.kt": {
       "fixed-color": 23,
       "token-opacity": 9
     },
     "android/app/src/main/java/org/inkstead/app/speech/TranscriptSheet.kt": {
-      "raw-control": 6,
+      "raw-control": 3,
       "token-opacity": 5
     },
     "android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt": {
-      "raw-control": 6,
+      "raw-control": 2,
       "token-opacity": 7
     },
     "android/app/src/main/java/org/inkstead/app/study/CardMarks.kt": {
@@ -237,7 +215,7 @@
     },
     "android/app/src/main/java/org/inkstead/app/study/FlashcardPanel.kt": {
       "fixed-color": 2,
-      "raw-control": 2,
+      "raw-control": 1,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/study/NotebookCards.kt": {
@@ -272,14 +250,10 @@
     "android/app/src/main/java/org/inkstead/app/study/StudyTimerViews.kt": {
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/tasks/TaskCorrect.kt": {
-      "raw-control": 1
-    },
     "android/app/src/main/java/org/inkstead/app/tasks/TaskPicker.kt": {
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/tasks/TasksScreen.kt": {
-      "raw-control": 2,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/tasks/TxtScreens.kt": {
@@ -291,7 +265,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/FirstRun.kt": {
-      "raw-control": 2
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/FirstRunHand.kt": {
       "token-opacity": 2
@@ -301,11 +275,11 @@
     },
     "android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt": {
       "fixed-color": 6,
-      "raw-control": 6,
+      "raw-control": 4,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/InksteadApp.kt": {
-      "raw-control": 3
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryComponents.kt": {
       "fixed-color": 1,
@@ -313,20 +287,17 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryReadyCard.kt": {
-      "raw-control": 2,
+      "raw-control": 1,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt": {
-      "raw-control": 5
+      "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/LockScreen.kt": {
       "raw-control": 1
     },
-    "android/app/src/main/java/org/inkstead/app/ui/NotesHome.kt": {
-      "raw-control": 1
-    },
     "android/app/src/main/java/org/inkstead/app/ui/SearchScreen.kt": {
-      "raw-control": 4,
+      "raw-control": 3,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsMore.kt": {
@@ -336,15 +307,15 @@
       "fixed-color": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt": {
-      "raw-control": 3,
+      "raw-control": 1,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsSearch.kt": {
-      "raw-control": 2,
+      "raw-control": 1,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/Sidebar.kt": {
-      "raw-control": 2
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/ChooseSyncStep.kt": {
       "raw-control": 1,
@@ -356,17 +327,14 @@
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncDialogs.kt": {
       "fixed-color": 4,
-      "raw-control": 2
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
       "fixed-color": 4,
-      "raw-control": 7
+      "raw-control": 3
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncTransports.kt": {
       "raw-control": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/workspace/WorkspaceScreen.kt": {
-      "raw-control": 7
     },
     "apple/Inkstead/AI/AISettingsView.swift": {
       "fixed-color": 2,

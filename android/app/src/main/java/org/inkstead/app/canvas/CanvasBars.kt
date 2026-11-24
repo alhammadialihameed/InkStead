@@ -70,6 +70,7 @@ import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.StubCanvasGeometry
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** What the lasso bar's actions need from the screen besides the canvas. */
 class SelectionActions(
@@ -328,9 +329,7 @@ private fun Item(label: Int, onClick: () -> Unit) {
 @Composable
 fun BarIcon(icon: Int, label: Int, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    IconButton(onClick = onClick) {
-        Icon(painterResource(icon), contentDescription = stringResource(label), tint = ink.onSurface)
-    }
+    InkIconButton(painterResource(icon), stringResource(label), onClick, tint = ink.onSurface)
 }
 
 /** Strings for the shape kinds of the panel (PEN-19). */
@@ -393,7 +392,7 @@ fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit
         Column(Modifier.padding(Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cv_shapes), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(52.dp), modifier = Modifier.heightIn(max = 320.dp)) {
                 items(listOf("auto", "connector")) { kind -> ShapeCell(canvas, state, kind, isNew = false, newLabel) }

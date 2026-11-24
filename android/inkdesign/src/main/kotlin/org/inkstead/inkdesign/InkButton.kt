@@ -18,6 +18,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -139,6 +141,40 @@ fun InkIconButton(
             .semantics { contentDescription = label },
     ) {
         Icon(painterResource(icon.res), contentDescription = null)
+    }
+}
+
+/**
+ * The icon variant of Button with one of the app's own icons ([painter]), for icons design/icons doesn't have yet.
+ * [label] is what TalkBack says; null when the caller's [modifier] already gives the description. [tint] keeps an
+ * icon's own color where it carries a state (on, chosen, danger); otherwise the button's icon token.
+ */
+@Composable
+fun InkIconButton(
+    painter: Painter,
+    label: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color? = null,
+    iconModifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    val interactions = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactions,
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = ButtonTokens.icon(ink),
+            disabledContentColor = ButtonTokens.disabledLabel(ink),
+        ),
+        modifier = modifier
+            .inkFocusRing(interactions, ButtonTokens.focus(ink), corner = 24.dp)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+    ) {
+        if (tint != null) Icon(painter, contentDescription = null, tint = if (enabled) tint else ButtonTokens.disabledLabel(ink), modifier = iconModifier)
+        else Icon(painter, contentDescription = null, modifier = iconModifier)
     }
 }
 

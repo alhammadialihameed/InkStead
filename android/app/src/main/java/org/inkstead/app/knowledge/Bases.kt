@@ -128,6 +128,7 @@ import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.TipId
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * Bases (MD-19): a `.base` file or a `base` block as a table, kanban, list or cards. The core
@@ -994,13 +995,7 @@ private fun ChoiceDialog(title: String, current: String, options: List<String>, 
                         Text(isolate(option), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     }
                 }
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.f3_base_other_value)) },
-                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("promptField"),
-                )
+                InkTextField(typed, { typed = it }, stringResource(R.string.f3_base_other_value), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("promptField"))
             }
         },
         confirmButton = {
@@ -1566,13 +1561,7 @@ fun TextPromptDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 if (message != null) Text(message, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(label) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("promptField"),
-                )
+                InkTextField(text, { text = it }, label, modifier = Modifier.fillMaxWidth().testTag("promptField"))
             }
         },
         confirmButton = { InkButton(confirm, { onConfirm(text.trim()) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("promptConfirm")) },
@@ -1595,13 +1584,7 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
         title = { Text(stringResource(R.string.kb_new_base)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.kb_base_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("baseName"),
-                )
+                InkTextField(name, { name = it }, stringResource(R.string.kb_base_name), modifier = Modifier.fillMaxWidth().testTag("baseName"))
                 Text(stringResource(R.string.kb_base_shows), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 listOf(
                     stringResource(R.string.kb_base_scope_all),
@@ -1618,13 +1601,7 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
                     }
                 }
                 if (scope == 2) {
-                    OutlinedTextField(
-                        value = tag,
-                        onValueChange = { tag = it.removePrefix("#") },
-                        label = { Text(stringResource(R.string.kb_tag)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    InkTextField(tag, { tag = it.removePrefix("#") }, stringResource(R.string.kb_tag), modifier = Modifier.fillMaxWidth())
                 }
             }
         },

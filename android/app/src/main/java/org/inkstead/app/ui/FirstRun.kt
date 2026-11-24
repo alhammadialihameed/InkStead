@@ -60,6 +60,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.inkdesign.InkIconButton
 
 /** How the first run ends: the library opens, maybe with a settings page on top. */
 enum class FirstRunEnd { Library, Folder, Pair, Sync }
@@ -112,9 +113,7 @@ fun FirstRun(
             modifier = Modifier.fillMaxWidth().height(Size.toolbarHeight).padding(horizontal = Spacing.s1),
         ) {
             if (step != FirstRunStep.Welcome) {
-                IconButton(onClick = ::back, modifier = Modifier.testTag("onboardingBack")) {
-                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("onboardingBack"), tint = ink.onSurface)
             } else {
                 Spacer(Modifier.width(Spacing.s3))
             }

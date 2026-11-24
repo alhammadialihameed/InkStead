@@ -95,6 +95,8 @@ import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -159,9 +161,7 @@ fun SyncSettingsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = ::back, modifier = Modifier.testTag("syncBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("syncBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -722,15 +722,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                             }
                         }
                         Spacer(Modifier.height(Spacing.s2))
-                        OutlinedTextField(
-                            value = server,
-                            onValueChange = { server = it },
-                            label = { Text(stringResource(R.string.sync_server_label)) },
-                            placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                            modifier = Modifier.fillMaxWidth().testTag("joinServer"),
-                        )
+                        InkTextField(server, { server = it }, stringResource(R.string.sync_server_label), modifier = Modifier.fillMaxWidth().testTag("joinServer"), placeholder = stringResource(R.string.sync_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
                         Spacer(Modifier.height(Spacing.s3))
                         InkButton(stringResource(R.string.join_button), { join(SyncText.joinedWords(words), url) }, enabled = valid.all { it } && url != null, modifier = Modifier.testTag("joinPair"))
                     }
@@ -876,23 +868,9 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
     Spacer(Modifier.height(Spacing.s4))
     Card {
         Column(Modifier.padding(Spacing.s4)) {
-            OutlinedTextField(
-                value = code,
-                onValueChange = { code = it },
-                label = { Text(stringResource(R.string.recover_code_label)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("recoverCode"),
-            )
+            InkTextField(code, { code = it }, stringResource(R.string.recover_code_label), modifier = Modifier.fillMaxWidth().testTag("recoverCode"), lines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = server,
-                onValueChange = { server = it },
-                label = { Text(stringResource(R.string.sync_server_label)) },
-                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("recoverServer"),
-            )
+            InkTextField(server, { server = it }, stringResource(R.string.sync_server_label), modifier = Modifier.fillMaxWidth().testTag("recoverServer"), placeholder = stringResource(R.string.sync_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InkButton(stringResource(R.string.recover_button), {

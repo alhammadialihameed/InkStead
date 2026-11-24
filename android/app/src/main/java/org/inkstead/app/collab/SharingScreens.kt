@@ -90,6 +90,7 @@ import org.inkstead.app.ui.isolate
 import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 /*
@@ -164,9 +165,7 @@ private fun CollabScaffold(title: String, onBack: () -> Unit, snackbar: Snackbar
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("${tag}Back")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("${tag}Back"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,
@@ -712,9 +711,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                             modifier = Modifier.weight(1f),
                         )
                         if (inv.link.isNotEmpty()) {
-                            IconButton(onClick = { shareLink(context, inv.link, null) }) {
-                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.collab_share_link))
-                            }
+                            InkIconButton(painterResource(R.drawable.ic_share), stringResource(R.string.collab_share_link), { shareLink(context, inv.link, null) })
                         }
                         InkButton(stringResource(R.string.collab_revoke), { run { revokeInvite(inv.id) } }, style = InkButtonStyle.QuietDanger, enabled = !busy)
                     }
@@ -776,9 +773,7 @@ private fun MemberRow(member: Member, roles: List<MemberRole>, canRemove: Boolea
         }
         if (roles.isNotEmpty() || canRemove) {
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("memberMenu-${member.name}")) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.collab_change_role))
-                }
+                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.collab_change_role), { menu = true }, modifier = Modifier.testTag("memberMenu-${member.name}"))
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     roles.forEach { r ->
                         DropdownMenuItem(

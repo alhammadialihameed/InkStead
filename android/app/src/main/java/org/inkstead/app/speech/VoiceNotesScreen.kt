@@ -124,6 +124,8 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Voice notes (AUD-07): the conversations of `Voice notes/` as a chat of voice, text and photo
@@ -248,9 +250,7 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
                     color = ink.onSurfaceMuted,
                 )
             }
-            IconButton(onClick = { newConversation = true }, modifier = Modifier.testTag("voiceNewConversation")) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.voice_new_conversation), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.voice_new_conversation), { newConversation = true }, modifier = Modifier.testTag("voiceNewConversation"), tint = ink.onSurface)
         }
         // Conversation chips, Inbox first.
         Row(
@@ -571,9 +571,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
             style = MaterialTheme.typography.labelLarge,
             color = ink.onSurfaceMuted,
         )
-        IconButton(onClick = onMore, modifier = Modifier.size(Size.hitTarget).testTag("voiceMore")) {
-            Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.voice_more), tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
-        }
+        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.voice_more), onMore, modifier = Modifier.size(Size.hitTarget).testTag("voiceMore"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(20.dp))
     }
     val waiting = message.transcript == TranscriptState.WaitingModel
     when (message.transcript) {
@@ -844,9 +842,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(onSend = { sendText() }),
                             trailingIcon = {
-                                IconButton(onClick = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                                    Icon(painterResource(R.drawable.ic_image), contentDescription = stringResource(R.string.voice_add_photo), tint = ink.onSurface)
-                                }
+                                InkIconButton(painterResource(R.drawable.ic_image), stringResource(R.string.voice_add_photo), { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, tint = ink.onSurface)
                             },
                             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = ink.surfaceRaised,
@@ -1108,7 +1104,7 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
         title = { Text(stringResource(R.string.voice_move_to_note)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.voice_new_note_name)) }, modifier = Modifier.fillMaxWidth())
+                InkTextField(title, { title = it }, stringResource(R.string.voice_new_note_name), modifier = Modifier.fillMaxWidth(), lines = 2)
                 InkButton(stringResource(R.string.voice_move_new_note), { move(null) }, style = InkButtonStyle.Quiet, enabled = title.isNotBlank())
                 if (notes.isNotEmpty()) {
                     Text(stringResource(R.string.voice_recent_notes), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)

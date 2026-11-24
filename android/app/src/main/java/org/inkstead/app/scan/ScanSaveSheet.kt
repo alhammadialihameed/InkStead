@@ -71,6 +71,7 @@ import org.inkstead.app.reader.NotePickerDialog
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.isolate
 import java.util.Locale
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 /**
@@ -111,9 +112,7 @@ internal fun ScanSaveSheet(
                             color = ink.onSurfaceMuted,
                         )
                     }
-                    IconButton(onClick = onCancel, enabled = !flow.saving) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onCancel, enabled = !flow.saving, tint = ink.onSurface)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s3),

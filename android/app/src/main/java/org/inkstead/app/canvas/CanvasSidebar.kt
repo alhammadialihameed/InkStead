@@ -63,6 +63,7 @@ import org.inkstead.app.ink.LayerInfo
 import java.util.concurrent.TimeUnit
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** The tabs of the editor's sidebar once the canvas is there (PEN-20, PAG-11). */
 /** A pill in the Style A look: accent container when on, raised surface otherwise. */
@@ -198,13 +199,7 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
     ) {
         Column(Modifier.padding(horizontal = Spacing.s2, vertical = Spacing.s1)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { canvas.setLayerVisible(layer.id, !layer.visible) }) {
-                    Icon(
-                        painterResource(if (layer.visible) R.drawable.ic_eye else R.drawable.ic_cv_eye_off),
-                        contentDescription = stringResource(if (layer.visible) R.string.cv_hide_layer else R.string.cv_show_layer),
-                        tint = if (layer.visible) ink.onSurface else ink.onSurfaceMuted,
-                    )
-                }
+                InkIconButton(painterResource(if (layer.visible) R.drawable.ic_eye else R.drawable.ic_cv_eye_off), stringResource(if (layer.visible) R.string.cv_hide_layer else R.string.cv_show_layer), { canvas.setLayerVisible(layer.id, !layer.visible) }, tint = if (layer.visible) ink.onSurface else ink.onSurfaceMuted)
                 Column(Modifier.weight(1f)) {
                     Text(
                         layer.name,
@@ -217,15 +212,9 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
                         Text(stringResource(R.string.cv_hidden_on_page), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                 }
-                IconButton(onClick = { canvas.setLayerLocked(layer.id, !layer.locked) }) {
-                    Icon(
-                        painterResource(if (layer.locked) R.drawable.ic_lock else R.drawable.ic_cv_unlock),
-                        contentDescription = stringResource(if (layer.locked) R.string.cv_unlock_layer else R.string.cv_lock_layer),
-                        tint = if (layer.locked) ink.onSurface else ink.onSurfaceMuted,
-                    )
-                }
+                InkIconButton(painterResource(if (layer.locked) R.drawable.ic_lock else R.drawable.ic_cv_unlock), stringResource(if (layer.locked) R.string.cv_unlock_layer else R.string.cv_lock_layer), { canvas.setLayerLocked(layer.id, !layer.locked) }, tint = if (layer.locked) ink.onSurface else ink.onSurfaceMuted)
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more)) }
+                    InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true })
                     InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.cv_rename)) }, onClick = { menu = false; onRename() })
                         DropdownMenuItem(
@@ -305,14 +294,9 @@ fun OutlinePanel(
                             .padding(start = (row.depth * 16).dp),
                     ) {
                         if (row.hasChildren) {
-                            IconButton(onClick = {
+                            InkIconButton(painterResource(if (row.expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right), stringResource(if (row.expanded) R.string.collapse else R.string.expand), {
                                 if (row.expanded) { collapsed = collapsed + row.item.id; opened = opened - row.item.id } else { opened = opened + row.item.id; collapsed = collapsed - row.item.id }
-                            }) {
-                                Icon(
-                                    painterResource(if (row.expanded) R.drawable.ic_chevron_down else R.drawable.ic_chevron_right),
-                                    contentDescription = stringResource(if (row.expanded) R.string.collapse else R.string.expand),
-                                )
-                            }
+                            })
                         } else {
                             Spacer(Modifier.width(48.dp))
                         }
@@ -329,7 +313,7 @@ fun OutlinePanel(
                             }
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more)) }
+                            InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true })
                             InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.cv_rename)) }, onClick = { menu = false; renaming = row.item })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.cv_indent)) }, onClick = { menu = false; canvas.indentOutline(row.item.id) })

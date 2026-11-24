@@ -28,6 +28,7 @@ owner decides otherwise.
 | Live math | [live-math.md](live-math.md) | AUD-21 | #172, #248 |
 | Held finger | [held-finger.md](held-finger.md) | PEN-31, PEN-04 | #247 |
 | The note's menu ("!" / ⋯ menu) | [note-menu.md](note-menu.md) | UI-02, PAG-12, PAG-20, AUD-21 | #174 |
+| Pen box width steps (three per pen) | [width-steps.md](width-steps.md) | PEN-08 | owner's choice 2026-11-24 |
 | Rotating pages (M12) | [rotate-pages.md](rotate-pages.md) | PAG-28, PAG-08, PEN-14 | #287 |
 | Sticky notes (M12) | [sticky-notes.md](sticky-notes.md) | PAG-26, PAG-15, PEN-13 | none |
 | Videos on the page (M12) | [videos.md](videos.md) | PAG-27, AUD-01, UI-14, UI-23 | none |

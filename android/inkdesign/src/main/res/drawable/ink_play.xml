@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- design/icons/play.svg -->
+<!-- design/icons/play.svg (filled, owner decision 2026-11-24) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,6 +8,7 @@
     android:viewportHeight="24">
     <path
         android:pathData="M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.4-7.2a.8.8 0 0 0 0-1.4L8.7 4.1a.8.8 0 0 0-1.2.7z"
+        android:fillColor="#FF000000"
         android:strokeColor="#FF000000"
         android:strokeWidth="1.75"
         android:strokeLineCap="round"

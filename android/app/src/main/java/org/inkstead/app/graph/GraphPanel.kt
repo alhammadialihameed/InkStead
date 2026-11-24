@@ -76,6 +76,7 @@ import org.inkstead.app.editor.InkRepository
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * The local graph of a note (MD-22): the note in the middle, what it links to and what links to it
@@ -204,13 +205,7 @@ private fun GraphControls(
         Box(Modifier.weight(1f))
         Box {
             val filtering = options.tags.isNotEmpty() || options.folders.isNotEmpty() || !options.showMissing
-            IconButton(onClick = { filterMenu = true }, modifier = Modifier.size(40.dp).testTag("graphFilter")) {
-                Icon(
-                    painterResource(R.drawable.ic_sliders),
-                    contentDescription = stringResource(R.string.graph_filter),
-                    tint = if (filtering) ink.accent else ink.onSurface,
-                )
-            }
+            InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.size(40.dp).testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
@@ -242,13 +237,9 @@ private fun GraphControls(
                 }
             }
         }
-        IconButton(onClick = onFit, modifier = Modifier.size(40.dp).testTag("graphFit")) {
-            Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.graph_fit), tint = ink.onSurface)
-        }
+        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.size(40.dp).testTag("graphFit"), tint = ink.onSurface)
         if (onExpand != null) {
-            IconButton(onClick = onExpand, modifier = Modifier.size(40.dp).testTag("graphExpand")) {
-                Icon(painterResource(R.drawable.ic_expand), contentDescription = stringResource(R.string.graph_full_screen), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_expand), stringResource(R.string.graph_full_screen), onExpand, modifier = Modifier.size(40.dp).testTag("graphExpand"), tint = ink.onSurface)
         }
     }
 }
@@ -468,9 +459,7 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("graphClose")) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("graphClose"), tint = ink.onSurface)
                 }
                 GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f))
             }
