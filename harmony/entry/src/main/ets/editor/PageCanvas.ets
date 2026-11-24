@@ -76,6 +76,7 @@ import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
 import { StickyNote, stickyShownRect } from '../canvas/StickyNote';
+import { Glide, GlideTracker, glidesAfter } from '../canvas/Glide';
 import { PagePlayback, PageVideo, VideoPlayer, VideoScreenFrame, videoScreenFrame } from '../canvas/PageVideo';
 import { CatalogFonts } from '../canvas/CatalogFonts';
 import { IconPaths } from '../design/IconPaths';
@@ -177,6 +178,8 @@ const TAP_MAX_MS = 250;
 const TAP_MAX_MOVE_VP = 10;
 /** A finger held still this long is a long press (the audio menu, AUD-02). */
 const LONG_PRESS_MS = 500;
+/** A glide moves the page once a frame (about 60 Hz; each frame moves by the time that really passed). */
+const GLIDE_FRAME_MS = 16;
 /** The second tap of a double tap lands within this time of the first one lifting. */
 const DOUBLE_TAP_MS = 300;
 /** Space around the page at the fitted zoom. */
@@ -378,6 +381,13 @@ export struct PageCanvas {
   /** The open page's slot; -1 without a flow. */
   private flowSlot: number = -1;
   private horizontal: boolean = false;
+  /** The glide after a finger scroll (#192 on Android): the fingers' speed, the glide and its frame timer. */
+  private glideTracker: GlideTracker = new GlideTracker();
+  private glide: Glide | undefined = undefined;
+  private glideTimer: number = -1;
+  private glideLastMs: number = 0;
+  /** The zoom when the first finger landed: a pinch doesn't glide. */
+  private touchStartScale: number = 1;
   /** Opening the page the view came to rest on: keep the view where it is. */
   private keepFlowView: boolean = false;
   private keptOrigin: ScreenPoint = { x: 0, y: 0 };
@@ -533,6 +543,10 @@ export struct PageCanvas {
   }
 
   aboutToDisappear(): void {
+    if (this.glideTimer >= 0) {
+      clearTimeout(this.glideTimer);
+      this.glideTimer = -1;
+    }
     if (this.twoTapTimer >= 0) {
       clearTimeout(this.twoTapTimer);
     }
@@ -2705,6 +2719,8 @@ export struct PageCanvas {
     let p = this.toPage(touch.x, touch.y);
     switch (touch.type) {
       case TouchType.Down: {
+        // A touch stops the glide where it is.
+        this.stopGlide();
         this.onPointerDown();
         this.pasteAt = [];
         this.menuAt = [];
@@ -3419,6 +3435,7 @@ export struct PageCanvas {
       this.tapStartMs = now;
       this.tapMaxFingers = 0;
       this.tapMoved = false;
+      this.touchStartScale = this.viewScale;
     }
     // Only fingers the touch model counts as scrolling take part; palms and the held finger don't.
     for (const t of event.touches) {
@@ -3446,6 +3463,9 @@ export struct PageCanvas {
     this.gestureOy = this.oy;
     const pts = Array.from(this.fingers.values());
     this.gestureMid = this.midpoint(pts);
+    // A finger joined or left: the speed counts from here.
+    this.glideTracker.reset();
+    this.glideTracker.add(this.gestureMid.x, this.gestureMid.y, Date.now());
     this.gestureDist = pts.length >= 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
     const pose = this.settings.ruler;
     if (this.rulerGesture && pose !== undefined) {
@@ -3502,6 +3522,7 @@ export struct PageCanvas {
     this.oy = v.oy;
     this.viewScale = v.scale;
     this.clampView();
+    this.glideTracker.add(mid.x, mid.y, now);
     this.redrawDuringGesture();
   }
 
@@ -3783,13 +3804,17 @@ export struct PageCanvas {
       this.beginGesture();
       return;
     }
-    this.endGesture();
     if (this.rulerGesture) {
+      this.endGesture();
       this.rulerGesture = false;
       return;
     }
-    if (this.tapMoved) {
-      this.settleFlow();
+    // A scroll glides on and ends there; otherwise the page rests where the fingers left it.
+    if (!(this.tapMoved && this.startGlide(now))) {
+      this.endGesture();
+      if (this.tapMoved) {
+        this.settleFlow();
+      }
     }
     const downMs = now - this.tapStartMs;
     // Settings › Gestures and keyboard › Tap timeout (flow 8): 250 ms unless changed.
@@ -3798,6 +3823,63 @@ export struct PageCanvas {
     if (quick || (objectTap && this.tapMaxFingers === 1)) {
       this.fingersTapped(this.tapMaxFingers, touch.x, touch.y, this.tapStartMs, now);
     }
+  }
+
+  /**
+   * The fingers of a scroll lifted at `now`: the page glides on at their speed and slows down (as on the iPad and
+   * Android). Not after a pinch, while the pen writes or a palm rests, or in the side-by-side flow, which turns pages.
+   */
+  private startGlide(now: number): boolean {
+    if (this.horizontal || this.drawId >= 0 || this.touches.scrollBlocked(now) ||
+      !glidesAfter(true, this.touchStartScale, this.viewScale)) {
+      return false;
+    }
+    const g = Glide.start(this.glideTracker.velocity(now));
+    if (g === undefined) {
+      return false;
+    }
+    this.glide = g;
+    this.glideLastMs = Date.now();
+    this.glideTimer = setTimeout(() => this.glideFrame(), GLIDE_FRAME_MS);
+    return true;
+  }
+
+  private glideFrame(): void {
+    this.glideTimer = -1;
+    const g = this.glide;
+    if (g === undefined) {
+      return;
+    }
+    const now = Date.now();
+    const d = g.step(now - this.glideLastMs);
+    this.glideLastMs = now;
+    const ox = this.ox;
+    const oy = this.oy;
+    this.ox += d[0];
+    this.oy += d[1];
+    this.clampView();
+    this.redrawDuringGesture();
+    const moved = Math.abs(this.ox - ox) > 0.01 || Math.abs(this.oy - oy) > 0.01;
+    if (moved && g.moving) {
+      this.glideTimer = setTimeout(() => this.glideFrame(), GLIDE_FRAME_MS);
+    } else {
+      // Slowed to a stop, or reached an end of the notebook.
+      this.stopGlide();
+    }
+  }
+
+  /** The glide ends: the page is drawn sharp and, in a flow, the page in the middle becomes the open page. */
+  private stopGlide(): void {
+    if (this.glideTimer >= 0) {
+      clearTimeout(this.glideTimer);
+      this.glideTimer = -1;
+    }
+    if (this.glide === undefined) {
+      return;
+    }
+    this.glide = undefined;
+    this.endGesture();
+    this.settleFlow();
   }
 
   /** One finger resting: ask the core when it could have become a long press (#203). */

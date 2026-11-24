@@ -1,26 +1,16 @@
 {
  "iPad": {
-  "InksteadTests": [
-   "MoreShapesTests",
-   "PencilGrainTests"
-  ],
+  "InksteadTests": [],
   "InksteadUITests": [
    "AppOnlyScreensUITests",
    "FormulaUITests",
-   "LiveMathUITests",
-   "NoteMenuUITests",
-   "PerfUITests",
-   "RulerUITests"
+   "LiveMathUITests"
   ]
  },
  "iPhone": {
-  "InksteadTests": [
-   "MoreShapesTests",
-   "PencilGrainTests"
-  ],
+  "InksteadTests": [],
   "InksteadUITests": [
-   "PhoneGateUITests",
-   "PhoneToolsUITests"
+   "PhoneGateUITests"
   ]
  },
  "Tablet": [
