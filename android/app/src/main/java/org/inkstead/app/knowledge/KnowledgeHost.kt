@@ -160,7 +160,7 @@ fun KnowledgeAppEffects(
                 repository.changed()
                 openPath(it.path, null)
             }
-            is KnowledgeRoutes.Link.NewNote -> runCatching { repository.know { assistantNewNote(l.text) } }.onSuccess {
+            is KnowledgeRoutes.Link.NewNote -> runCatching { repository.know { assistantNewNote(l.text, lock.locked, lock.capturesWhileLocked) } }.onSuccess {
                 repository.changed()
                 openPath(it.path, null)
             }
@@ -175,7 +175,7 @@ fun KnowledgeAppEffects(
                 org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
                 go(Place.VoiceNotes)
             }
-            is KnowledgeRoutes.Link.AddTask -> runCatching { repository.know { assistantAddTask(l.text, l.due) } }.onSuccess {
+            is KnowledgeRoutes.Link.AddTask -> runCatching { repository.know { assistantAddTask(l.text, l.due, lock.locked, lock.capturesWhileLocked) } }.onSuccess {
                 repository.changed()
                 go(Place.Tasks)
             }

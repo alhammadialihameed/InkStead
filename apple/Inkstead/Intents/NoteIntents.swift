@@ -28,13 +28,17 @@ struct NoteEntity: AppEntity {
 }
 
 struct NoteQuery: EntityStringQuery {
+    @MainActor
     func entities(for identifiers: [String]) async throws -> [NoteEntity] {
         let library = try AssistantLibrary.require()
-        return identifiers.compactMap { try? NoteEntity(library.assistantOpenNote($0)) }
+        let locked = AssistantLock.now.appLocked
+        return identifiers.compactMap { try? NoteEntity(library.assistantOpenNote($0, appLocked: locked)) }
     }
 
+    @MainActor
     func entities(matching string: String) async throws -> [NoteEntity] {
-        try AssistantLibrary.require().assistantFindNotes(string, limit: 20).map(NoteEntity.init)
+        try AssistantLibrary.require().assistantFindNotes(string, limit: 20, appLocked: AssistantLock.now.appLocked)
+            .map(NoteEntity.init)
     }
 
     func suggestedEntities() async throws -> [NoteEntity] { [] }
@@ -46,8 +50,9 @@ struct NewNoteIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Text", table: "Knowledge"))
     var text: String?
 
+    @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let path = try AssistantLibrary.require().assistantNewNote(text: text ?? "")
+        let path = try AssistantLibrary.require().assistantNewNote(text: text ?? "", lock: AssistantLock.now)
         return .result(value: path)
     }
 }
@@ -76,8 +81,12 @@ struct FindNotesIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Search for", table: "Knowledge"))
     var query: String
 
+    @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[NoteEntity]> {
-        .result(value: try AssistantLibrary.require().assistantFindNotes(query, limit: 20).map(NoteEntity.init))
+        .result(
+            value: try AssistantLibrary.require()
+                .assistantFindNotes(query, limit: 20, appLocked: AssistantLock.now.appLocked)
+                .map(NoteEntity.init))
     }
 }
 
@@ -115,8 +124,9 @@ struct AddTaskIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Due", table: "Knowledge"))
     var due: Date?
 
+    @MainActor
     func perform() async throws -> some IntentResult {
-        try AssistantLibrary.require().assistantAddTask(text, due: AssistantLibrary.day(due))
+        try AssistantLibrary.require().assistantAddTask(text, due: AssistantLibrary.day(due), lock: AssistantLock.now)
         return .result()
     }
 }

@@ -33,11 +33,13 @@ enum VisualSearchTerms {
     }
 
     /// Notes for the queries, best first and without repeats.
-    static func notes(for queries: [String], in library: AssistantBackend, limit: Int = 20) throws -> [AssistantNoteInfo] {
+    static func notes(
+        for queries: [String], in library: AssistantBackend, appLocked: Bool, limit: Int = 20
+    ) throws -> [AssistantNoteInfo] {
         var seen = Set<String>()
         var out: [AssistantNoteInfo] = []
         for q in queries {
-            for note in try library.assistantFindNotes(q, limit: 10) where seen.insert(note.path).inserted {
+            for note in try library.assistantFindNotes(q, limit: 10, appLocked: appLocked) where seen.insert(note.path).inserted {
                 out.append(note)
                 if out.count == limit { return out }
             }
@@ -51,6 +53,7 @@ enum VisualSearchTerms {
 struct NoteVisualSearch: IntentValueQuery {
     func values(for input: SemanticContentDescriptor) async throws -> [NoteEntity] {
         let library = try AssistantLibrary.require()
+        let locked = await AssistantLock.now.appLocked
         var text: [String] = []
         if let picture = input.pixelBuffer {
             text = picture.withUnsafeBuffer { buffer in
@@ -61,7 +64,7 @@ struct NoteVisualSearch: IntentValueQuery {
             }
         }
         let queries = VisualSearchTerms.queries(labels: input.labels, text: text)
-        return try VisualSearchTerms.notes(for: queries, in: library).map(NoteEntity.init)
+        return try VisualSearchTerms.notes(for: queries, in: library, appLocked: locked).map(NoteEntity.init)
     }
 }
 #endif

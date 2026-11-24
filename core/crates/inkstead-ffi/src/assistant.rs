@@ -35,25 +35,42 @@ impl InkLibrary {
         Ok(self.inner.set_assistant_shows_notes(on)?)
     }
 
+    /// Fails with `Locked` while the app is locked.
     pub fn assistant_find_notes(
         &self,
         query: String,
         limit: u32,
+        app_locked: bool,
     ) -> Result<Vec<AssistantNote>, InksteadError> {
         Ok(self
             .inner
-            .assistant_find_notes(&query, limit)?
+            .assistant_find_notes(&query, limit, app_locked)?
             .into_iter()
             .map(Into::into)
             .collect())
     }
 
-    pub fn assistant_open_note(&self, path: String) -> Result<AssistantNote, InksteadError> {
-        Ok(self.inner.assistant_open_note(&path)?.into())
+    /// While the app is locked the note comes without its first line.
+    pub fn assistant_open_note(
+        &self,
+        path: String,
+        app_locked: bool,
+    ) -> Result<AssistantNote, InksteadError> {
+        Ok(self.inner.assistant_open_note(&path, app_locked)?.into())
     }
 
-    pub fn assistant_new_note(&self, text: String) -> Result<LibraryItem, InksteadError> {
-        Ok(self.inner.assistant_new_note(&text)?.into())
+    /// Fails with `Locked` while the app is locked and quick capture while
+    /// locked is off.
+    pub fn assistant_new_note(
+        &self,
+        text: String,
+        app_locked: bool,
+        captures_while_locked: bool,
+    ) -> Result<LibraryItem, InksteadError> {
+        Ok(self
+            .inner
+            .assistant_new_note(&text, app_locked, captures_while_locked)?
+            .into())
     }
 
     /// Fails with `Locked` while the app is locked and quick capture while
@@ -70,12 +87,21 @@ impl InkLibrary {
             .assistant_add_to_note(&path, &text, app_locked, captures_while_locked)?)
     }
 
-    /// `due` is `YYYY-MM-DD`. Returns the task file's path.
+    /// `due` is `YYYY-MM-DD`. Returns the task file's path. Fails with
+    /// `Locked` while the app is locked and quick capture while locked is
+    /// off.
     pub fn assistant_add_task(
         &self,
         text: String,
         due: Option<String>,
+        app_locked: bool,
+        captures_while_locked: bool,
     ) -> Result<String, InksteadError> {
-        Ok(self.inner.assistant_add_task(&text, due.as_deref())?)
+        Ok(self.inner.assistant_add_task(
+            &text,
+            due.as_deref(),
+            app_locked,
+            captures_while_locked,
+        )?)
     }
 }

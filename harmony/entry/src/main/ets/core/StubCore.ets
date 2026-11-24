@@ -5490,20 +5490,26 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   setAssistantShowsNotes(on: boolean): void {
   }
 
-  assistantFindNotes(query: string, limit: number): AssistantNote[] {
+  assistantFindNotes(query: string, limit: number, appLocked: boolean): AssistantNote[] {
+    if (appLocked) {
+      throw new Error('locked');
+    }
     return this.search(query, limit).map((h: SearchHit) => {
       const n: AssistantNote = { path: h.path, title: h.title, firstLine: h.snippet };
       return n;
     });
   }
 
-  assistantOpenNote(path: string): AssistantNote {
+  assistantOpenNote(path: string, appLocked: boolean): AssistantNote {
     const item = this.item(path);
     const n: AssistantNote = { path: item.path, title: item.name, firstLine: '' };
     return n;
   }
 
-  assistantNewNote(text: string): LibraryItem {
+  assistantNewNote(text: string, appLocked: boolean, capturesWhileLocked: boolean): LibraryItem {
+    if (appLocked && !capturesWhileLocked) {
+      throw new Error('locked');
+    }
     return this.quickCapture('note', 'assistant');
   }
 
@@ -5513,8 +5519,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     }
   }
 
-  assistantAddTask(text: string, due: string | null): string {
-    return this.quickCapture('note', 'assistant').path;
+  assistantAddTask(text: string, due: string | null, appLocked: boolean, capturesWhileLocked: boolean): string {
+    return this.assistantNewNote(text, appLocked, capturesWhileLocked).path;
   }
 
   aiAssistant(): AiAssistant {

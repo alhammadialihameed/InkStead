@@ -38,10 +38,15 @@ impl InkLibrary {
     }
 
     #[napi]
-    pub fn assistant_find_notes(&self, query: String, limit: u32) -> Result<Vec<AssistantNote>> {
+    pub fn assistant_find_notes(
+        &self,
+        query: String,
+        limit: u32,
+        app_locked: bool,
+    ) -> Result<Vec<AssistantNote>> {
         Ok(self
             .inner
-            .assistant_find_notes(&query, limit)
+            .assistant_find_notes(&query, limit, app_locked)
             .map_err(to_js_error)?
             .into_iter()
             .map(note)
@@ -49,17 +54,22 @@ impl InkLibrary {
     }
 
     #[napi]
-    pub fn assistant_open_note(&self, path: String) -> Result<AssistantNote> {
+    pub fn assistant_open_note(&self, path: String, app_locked: bool) -> Result<AssistantNote> {
         self.inner
-            .assistant_open_note(&path)
+            .assistant_open_note(&path, app_locked)
             .map(note)
             .map_err(to_js_error)
     }
 
     #[napi]
-    pub fn assistant_new_note(&self, text: String) -> Result<LibraryItem> {
+    pub fn assistant_new_note(
+        &self,
+        text: String,
+        app_locked: bool,
+        captures_while_locked: bool,
+    ) -> Result<LibraryItem> {
         self.inner
-            .assistant_new_note(&text)
+            .assistant_new_note(&text, app_locked, captures_while_locked)
             .map(Into::into)
             .map_err(to_js_error)
     }
@@ -78,9 +88,15 @@ impl InkLibrary {
     }
 
     #[napi]
-    pub fn assistant_add_task(&self, text: String, due: Option<String>) -> Result<String> {
+    pub fn assistant_add_task(
+        &self,
+        text: String,
+        due: Option<String>,
+        app_locked: bool,
+        captures_while_locked: bool,
+    ) -> Result<String> {
         self.inner
-            .assistant_add_task(&text, due.as_deref())
+            .assistant_add_task(&text, due.as_deref(), app_locked, captures_while_locked)
             .map_err(to_js_error)
     }
 }

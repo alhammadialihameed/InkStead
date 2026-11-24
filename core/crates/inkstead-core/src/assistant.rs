@@ -11,7 +11,9 @@
 //!   synced): off means Find notes and Open a note find nothing.
 //! - Encrypted notes and locked notebooks are never offered, found or
 //!   named, whatever the other settings are.
-//! - Add to a note while the app is locked only when quick capture while
+//! - While the app is locked, Find notes shows nothing and Open a note
+//!   names the note without its text (the app asks to unlock); New note,
+//!   Add to a note and Add a task write only when quick capture while
 //!   locked is on (UI-26).
 //!
 //! Privacy: the system sees titles and the first line of the notes it
@@ -96,8 +98,8 @@ impl Library {
         self.is_sealed(path)
     }
 
-    fn assistant_note(&self, path: &str, title: &str) -> AssistantNote {
-        let text = if path.ends_with(".md") {
+    fn assistant_note(&self, path: &str, title: &str, with_text: bool) -> AssistantNote {
+        let text = if with_text && path.ends_with(".md") {
             std::fs::read_to_string(paths::fs_path(self.root(), path)).unwrap_or_default()
         } else {
             String::new()
@@ -110,7 +112,16 @@ impl Library {
     }
 
     /// Find notes (ORG-08 search): titles and first lines, best first.
-    pub fn assistant_find_notes(&self, query: &str, limit: u32) -> Result<Vec<AssistantNote>> {
+    /// Nothing while the app is locked.
+    pub fn assistant_find_notes(
+        &self,
+        query: &str,
+        limit: u32,
+        app_locked: bool,
+    ) -> Result<Vec<AssistantNote>> {
+        if app_locked {
+            return Err(Error::Locked);
+        }
         if !self.assistant_shows_notes() || query.trim().is_empty() {
             return Ok(Vec::new());
         }
@@ -120,22 +131,32 @@ impl Library {
             .filter(|h| matches!(h.kind, ItemKind::Note | ItemKind::Notebook))
             .filter(|h| !self.hidden_from_assistant(&h.path))
             .take(limit as usize)
-            .map(|h| self.assistant_note(&h.path, &h.title))
+            .map(|h| self.assistant_note(&h.path, &h.title, true))
             .collect())
     }
 
     /// Open a note: checks it may be named, and gives it as the system
-    /// shows it. The app asks to unlock first when app lock is on.
-    pub fn assistant_open_note(&self, path: &str) -> Result<AssistantNote> {
+    /// shows it. The app asks to unlock first when app lock is on; while
+    /// it is locked the note is named without its first line.
+    pub fn assistant_open_note(&self, path: &str, app_locked: bool) -> Result<AssistantNote> {
         if !self.assistant_shows_notes() || self.hidden_from_assistant(path) {
             return Err(Error::NotFound(path.to_owned()));
         }
         let item = self.item(path)?;
-        Ok(self.assistant_note(&item.path, &item.name))
+        Ok(self.assistant_note(&item.path, &item.name, !app_locked))
     }
 
     /// New note: a quick capture in the inbox, with `text` when given.
-    pub fn assistant_new_note(&self, text: &str) -> Result<LibraryItem> {
+    /// While the app is locked only when quick capture while locked is on.
+    pub fn assistant_new_note(
+        &self,
+        text: &str,
+        app_locked: bool,
+        captures_while_locked: bool,
+    ) -> Result<LibraryItem> {
+        if app_locked && !captures_while_locked {
+            return Err(Error::Locked);
+        }
         let item = self.quick_capture("note", "assistant")?;
         if !text.trim().is_empty() {
             let body = text.trim().to_owned();
@@ -191,8 +212,18 @@ impl Library {
     }
 
     /// Add a task: a task line in `Tasks.md` in the inbox folder, made
-    /// when missing. `due` is `YYYY-MM-DD`. Returns the file's path.
-    pub fn assistant_add_task(&self, text: &str, due: Option<&str>) -> Result<String> {
+    /// when missing. `due` is `YYYY-MM-DD`. Returns the file's path. While
+    /// the app is locked only when quick capture while locked is on.
+    pub fn assistant_add_task(
+        &self,
+        text: &str,
+        due: Option<&str>,
+        app_locked: bool,
+        captures_while_locked: bool,
+    ) -> Result<String> {
+        if app_locked && !captures_while_locked {
+            return Err(Error::Locked);
+        }
         if text.trim().is_empty() {
             return Err(Error::InvalidArgument("the task has no text".into()));
         }
@@ -271,7 +302,7 @@ mod tests {
             "# Cells\n\nMitochondria make energy for the cell.\n",
         );
         lib.reindex().unwrap();
-        let found = lib.assistant_find_notes("mitochondria", 5).unwrap();
+        let found = lib.assistant_find_notes("mitochondria", 5, false).unwrap();
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].title, "Cells");
         assert_eq!(
@@ -280,11 +311,11 @@ mod tests {
         );
         lib.set_assistant_shows_notes(false).unwrap();
         assert!(
-            lib.assistant_find_notes("mitochondria", 5)
+            lib.assistant_find_notes("mitochondria", 5, false)
                 .unwrap()
                 .is_empty()
         );
-        assert!(lib.assistant_open_note("Cells.md").is_err());
+        assert!(lib.assistant_open_note("Cells.md", false).is_err());
     }
 
     #[test]
@@ -316,23 +347,69 @@ mod tests {
     #[test]
     fn new_notes_and_tasks_go_to_the_inbox() {
         let (_d, lib) = library();
-        let item = lib.assistant_new_note("Remember the microscope").unwrap();
+        let item = lib
+            .assistant_new_note("Remember the microscope", false, false)
+            .unwrap();
         assert!(item.path.starts_with("Inbox/"));
         let text = std::fs::read_to_string(lib.root().join(&item.path)).unwrap();
         assert!(text.trim_end().ends_with("Remember the microscope"));
         let tasks = lib
-            .assistant_add_task("Call Ana", Some("2026-12-01"))
+            .assistant_add_task("Call Ana", Some("2026-12-01"), false, false)
             .unwrap();
-        lib.assistant_add_task("Buy slides", None).unwrap();
+        lib.assistant_add_task("Buy slides", None, false, false)
+            .unwrap();
         assert_eq!(tasks, "Inbox/Tasks.md");
         let text = std::fs::read_to_string(lib.root().join(&tasks)).unwrap();
         assert!(
             text.ends_with("- [ ] Call Ana 📅 2026-12-01\n- [ ] Buy slides\n"),
             "{text}"
         );
-        assert!(lib.assistant_add_task("x", Some("tomorrow")).is_err());
+        assert!(
+            lib.assistant_add_task("x", Some("tomorrow"), false, false)
+                .is_err()
+        );
         // The task list sees them.
         let all = lib.tasks(&Default::default()).unwrap();
         assert!(all.iter().any(|t| t.text.contains("Call Ana")), "{all:?}");
+    }
+
+    #[test]
+    fn while_the_app_is_locked_nothing_is_read_and_writes_follow_quick_capture() {
+        let (_d, lib) = library();
+        let path = note(&lib, "Diary", "# Diary\n\nMet Sam at the clinic.\n");
+        lib.reindex().unwrap();
+
+        // Find notes finds nothing to show: no titles, no first lines.
+        assert!(matches!(
+            lib.assistant_find_notes("clinic", 5, true),
+            Err(Error::Locked)
+        ));
+        assert_eq!(
+            lib.assistant_find_notes("clinic", 5, false).unwrap().len(),
+            1
+        );
+        // Open a note names it (the app asks to unlock), without its text.
+        let open = lib.assistant_open_note(&path, true).unwrap();
+        assert_eq!(open.title, "Diary");
+        assert_eq!(open.first_line, "");
+        assert_eq!(
+            lib.assistant_open_note(&path, false).unwrap().first_line,
+            "Met Sam at the clinic."
+        );
+
+        // New note and Add a task, like Add to a note: only with quick
+        // capture while locked on.
+        assert!(matches!(
+            lib.assistant_new_note("x", true, false),
+            Err(Error::Locked)
+        ));
+        assert!(matches!(
+            lib.assistant_add_task("x", None, true, false),
+            Err(Error::Locked)
+        ));
+        assert!(lib.item("Inbox").is_err(), "nothing was written");
+        lib.assistant_new_note("Buy film", true, true).unwrap();
+        lib.assistant_add_task("Call Ana", None, true, true)
+            .unwrap();
     }
 }
