@@ -9,8 +9,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -40,7 +38,9 @@ class InkSearchAndChipsTest {
         // With text: "oxidation, edit box. Clear, button."
         compose.onNode(hasContentDescription("Clear") and hasAnyAncestor(hasTestTag("search-field-text"))).assertExists()
         compose.onNode(hasContentDescription("Clear") and hasAnyAncestor(hasTestTag("search-field"))).assertDoesNotExist()
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("search-field-disabled"))).assertIsNotEnabled()
+        // A disabled field takes no text: its edit box says it is disabled.
+        compose.onNode(hasText("Search templates") and hasAnyAncestor(hasTestTag("search-field-disabled")), useUnmergedTree = true).assertExists()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("search-field-disabled"))).assertDoesNotExist()
     }
 
     @Test
@@ -48,8 +48,8 @@ class InkSearchAndChipsTest {
         compose.showGallery("tag-chip")
         // "Selected, homework, filter": Material's FilterChip is a checkbox for TalkBack.
         val on = compose.onNodeWithTag("chip-filter-on")
-        on.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).assertIsOn()
-        on.performClick().assertIsOff()
+        on.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).assertIsSelected()
+        on.performClick().assertIsNotSelected()
         compose.onNodeWithTag("chip-filter-disabled").assertIsNotEnabled()
     }
 

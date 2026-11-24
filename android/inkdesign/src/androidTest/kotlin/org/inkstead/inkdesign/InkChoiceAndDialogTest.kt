@@ -57,6 +57,10 @@ class InkChoiceAndDialogTest {
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithTag("dialog-answer").assertTextEquals("Answer: delete")
         compose.onNodeWithTag("dialog-open-destructive").performClick()
+        compose.onNode(isDialog()).assertExists()
+        // Back goes to the dialog's window once it has focus.
+        compose.waitUntil(5_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(500)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
         compose.onNode(isDialog()).assertDoesNotExist()

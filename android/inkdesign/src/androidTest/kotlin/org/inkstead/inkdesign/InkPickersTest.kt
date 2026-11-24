@@ -44,9 +44,9 @@ class InkPickersTest {
         tomorrow.assert(radio).assertIsSelected().assertHeightIsAtLeast(48.dp)
         compose.onNode(hasText("Today") and hasAnyAncestor(hasTestTag("date-picks"))).performClick().assertIsSelected()
         tomorrow.assertIsNotSelected()
-        compose.onNodeWithTag("date-row-remind").assertIsEnabled().performClick()
+        compose.onNode(hasText("Remind me") and hasText("9:00")).assertIsEnabled().performClick()
         compose.onNodeWithTag("date-opened").assertTextEquals("Opened 1 times")
-        compose.onNodeWithTag("date-row-repeat").assertIsNotEnabled()
+        compose.onNode(hasText("Repeat") and hasText("Never")).assertIsNotEnabled()
     }
 
     @Test
@@ -60,7 +60,7 @@ class InkPickersTest {
     fun theMicrophoneBecomesSendWhenThereIsText() {
         compose.showGallery("composer")
         compose.onNode(hasContentDescription("Hold to talk")).assertExists()
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("composer-chat"))).performTextInput("What is oxidation?")
+        compose.onNode(hasSetTextAction() and hasTestTag("composer-chat")).performTextInput("What is oxidation?")
         compose.onNode(hasContentDescription("Hold to talk")).assertDoesNotExist()
         compose.onNode(hasContentDescription("Send")).assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag("composer-sent").assertTextEquals("Sent 1")
