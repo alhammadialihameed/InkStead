@@ -128,6 +128,8 @@ public struct InkTextField: View {
         .tint(TextFieldTokens.caret(colors))
         .focused($focused)
         .fixedSize(horizontal: false, vertical: true)
+        // The label above is hidden from VoiceOver, so the field carries it: "Server address, text field, …".
+        .accessibilityLabel(label)
         .accessibilityHint(error ?? hint ?? Text(verbatim: ""))
     }
 

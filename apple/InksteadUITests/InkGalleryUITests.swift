@@ -150,7 +150,8 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Text field: typing shows Clear, Clear empties it; the error field reads its error as the hint.
     func testTheTextFieldClearsAndReadsItsError() {
-        let field = app.textFields["Server address"].firstMatch
+        let field = app.textFields["gallery.textField"].firstMatch
+        XCTAssertEqual(field.label, "Server address", "the field reads its label")
         scrollTo(field)
         field.tap()
         field.typeText("x")
