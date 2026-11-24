@@ -84,6 +84,7 @@ import org.inkstead.app.encryption.EncryptionSheet
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The sheet the looks actions show. */
 sealed interface LooksSheet {
@@ -616,13 +617,7 @@ private fun CoverSheet(actions: LooksActions, item: LibraryItem) {
                 }
             }
         }
-        OutlinedButton(
-            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            modifier = Modifier.padding(top = Spacing.s4).testTag("coverPicture"),
-        ) {
-            Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.looks_choose_picture), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
-        }
+        InkButton(stringResource(R.string.looks_choose_picture), { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_image), modifier = Modifier.padding(top = Spacing.s4).testTag("coverPicture"))
         DoneButton(actions::dismiss)
     }
 }

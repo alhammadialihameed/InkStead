@@ -132,15 +132,9 @@ internal fun InsertedPageView(
             .testTag("insertedPage"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { session.insertedShown = null }, modifier = Modifier.testTag("insertedBack")) {
-                Icon(painterResource(R.drawable.ic_back), contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.reader_back_to_page, after + 1), modifier = Modifier.padding(start = Spacing.s1))
-            }
+            InkButton(stringResource(R.string.reader_back_to_page, after + 1), { session.insertedShown = null }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_back), modifier = Modifier.testTag("insertedBack"))
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { confirm = true }, modifier = Modifier.testTag("insertedDelete")) {
-                Icon(painterResource(R.drawable.ic_trash), contentDescription = null, tint = ink.danger, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.reader_delete_page), color = ink.danger, modifier = Modifier.padding(start = Spacing.s1))
-            }
+            InkButton(stringResource(R.string.reader_delete_page), { confirm = true }, style = InkButtonStyle.Danger, icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("insertedDelete"))
         }
         val name = stringResource(R.string.reader_inserted_page, label)
         val repository = session.repository
@@ -329,10 +323,7 @@ internal fun OwnOutlineSection(
                 color = ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            TextButton(onClick = { naming = null to suggestedTitle() }, modifier = Modifier.testTag("ownOutlineAdd")) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(addLabel, modifier = Modifier.padding(start = 4.dp))
-            }
+            InkButton(addLabel, { naming = null to suggestedTitle() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.testTag("ownOutlineAdd"))
         }
         entries.forEach { e ->
             Box {

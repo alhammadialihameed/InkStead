@@ -206,13 +206,7 @@ private fun FolderCard(model: BackupModel) {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.backup_folder_body), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
-            OutlinedButton(onClick = { picker.launch(null) }, modifier = Modifier.testTag("backupChooseFolder")) {
-                Icon(painterResource(R.drawable.ic_folder), contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(
-                    stringResource(if (model.settings.isFolder) R.string.backup_folder_change else R.string.backup_folder_choose),
-                    modifier = Modifier.padding(start = Spacing.s2),
-                )
-            }
+            InkButton(stringResource(if (model.settings.isFolder) R.string.backup_folder_change else R.string.backup_folder_choose), { picker.launch(null) }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("backupChooseFolder"))
         }
     }
 }

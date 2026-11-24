@@ -539,15 +539,7 @@ private fun UnlockSheet(actions: EncryptionActions) {
                 onUnlock = { actions.launch { if (unlock(password)) password = "" } },
             ) {
                 if (vault != null && BiometricText.offer(model.biometric)) {
-                    OutlinedButton(
-                        onClick = { actions.launch { unlockWithBiometrics(vault) } },
-                        enabled = !model.busy,
-                        modifier = Modifier.padding(top = Spacing.s3).testTag("lockBiometric"),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_fingerprint), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(Spacing.s2))
-                        Text(stringResource(R.string.enc_biometric_use))
-                    }
+                    InkButton(stringResource(R.string.enc_biometric_use), { actions.launch { unlockWithBiometrics(vault) } }, style = InkButtonStyle.Secondary, enabled = !model.busy, icon = painterResource(R.drawable.ic_fingerprint), modifier = Modifier.padding(top = Spacing.s3).testTag("lockBiometric"))
                 }
                 if (model.biometricInvalidated) {
                     Text(
