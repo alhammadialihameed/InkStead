@@ -1,0 +1,91 @@
+{
+  "id": "text-box",
+  "name": "Text box",
+  "group": 5,
+  "order": 22,
+  "purpose": "Typed text placed on a handwritten page. While you type it shows a frame, a cursor and side handles that change its width; the text itself is part of the page, in the color and font picked for it. This page also holds the checkbox object on the page and the Make a checkbox offer next to a drawn square. For the bar above a text box, use the Edit bar; for its font menu, the Font picker; for its style panel, the Tool options panel.",
+  "surfaces": ["page"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Text": "The typed words, in the text color picked in Text box style (Black by default), in Literata or the font chosen.",
+    "Frame": "The 1.5 pt edge around the box while you type in it; 1 pt under a pointer.",
+    "Side handles": "The round handles on both sides; drag one to make the box wider or narrower. Filled while dragged.",
+    "Cursor": "The blinking caret where you type.",
+    "Checkbox object": "A square drawn at the start of a line, turned into a checkbox: tap it or draw a check in it. Drawn in the ink it was drawn with; its line shows in Tasks.",
+    "Check": "The check mark in a ticked checkbox, in the same ink.",
+    "Make a checkbox": "The pill next to a drawn square that turns it into a checkbox. It goes away after a few seconds if ignored.",
+    "Focus ring": "2 pt ring with a 2 pt gap when the box or a checkbox is focused by keyboard. In lasso, since it sits on the page."
+  },
+  "tokens": {
+    "text-box-text": "ink-black",
+    "text-box-frame": "lasso",
+    "text-box-handle": "page",
+    "text-box-cursor": "lasso",
+    "text-box-checkbox": "ink-black",
+    "text-box-offer": "lasso",
+    "text-box-offer-label": "page",
+    "text-box-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: text on the page", "kind": "rest"},
+    {"key": "hover", "label": "Hover: pointer over the box", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed: a side handle dragged", "kind": "pressed"},
+    {"key": "selected", "label": "Editing: frame, handles and cursor", "kind": "selected"},
+    {"key": "checked", "label": "Checkbox ticked", "kind": "selected"},
+    {"key": "focused", "label": "Focused by keyboard", "kind": "focused"},
+    {"key": "disabled", "label": "On a locked page: read only", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Checkbox object", "token": "text-box-checkbox", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Make a checkbox", "token": "text-box-offer", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Make a checkbox", "token": "text-box-offer-label", "against": "text-box-offer", "kind": "text"},
+    {"state": "hover", "part": "Frame", "token": "text-box-frame", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Side handles", "token": "text-box-frame", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Frame", "token": "text-box-frame", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Frame", "token": "text-box-frame", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Side handles", "token": "text-box-handle", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Side handles", "token": "text-box-frame", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Cursor", "token": "text-box-cursor", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "checked", "part": "Checkbox object", "token": "text-box-checkbox", "against": "surfaces", "kind": "part"},
+    {"state": "checked", "part": "Check", "token": "text-box-checkbox", "against": "surfaces", "kind": "part"},
+    {"state": "checked", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "text-box-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Text", "token": "text-box-text", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Checkbox object", "token": "text-box-checkbox", "against": "surfaces", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Editing frame", "use": "A new box lands where the finger was held (or where Text box was tapped) with the cursor in it; it grows as you type and wraps at its width. Done or a tap outside ends editing; the frame goes and the words stay on the page."},
+    {"name": "Font menu", "use": "Aa in the box's bar, or Font… in its menu, opens the Font picker's font menu beside the box: the built-in fonts, the fonts downloaded into this library, More fonts…. The box shows each font as you move through the list and keeps its frame."},
+    {"name": "Checkbox on the page", "use": "A checkbox object at the start of a handwritten line. A tap ticks it; so does a check mark drawn in it with the pen. Holding it opens its menu: Check, Make a task…, Delete. Its line shows in Tasks."},
+    {"name": "Make a checkbox", "use": "A square drawn at the start of a line is offered as a checkbox by a pill next to it. Make a checkbox turns the square into a checkbox object; a toast says the line shows in Tasks, with Show."},
+    {"name": "On a locked page", "use": "The box and checkboxes are read only: no frame, no cursor, taps do nothing. The text keeps its ink color; page content is never dimmed."}
+  ],
+  "rtl": "Arabic text in a box runs right to left and the box grows to the left; the cursor starts at the right. A checkbox sits at the start of the line, which is the right. The Make a checkbox pill grows from the square towards the line. A box keeps the direction of its own text, so an English box on an Arabic page stays left to right.",
+  "large_text": "The box's text keeps the size picked for it, since it is part of the page and zooms with the page, not with Dynamic Type. The Make a checkbox pill grows with the system text size. The checkbox keeps the size of the square that was drawn.",
+  "motion": "The frame and handles fade in when editing starts and out when it ends (duration-short); the cursor blinks as the system's. A dragged handle follows the finger and the text reflows live. A ticked checkbox draws its check at once (spring-snappy). The Make a checkbox pill grows from 0.94 at the square (200 ms) and fades after a few seconds if ignored. Reduced motion: the frame, the check and the pill appear at once; the cursor still blinks unless the system turns blinking off. E-ink: all at once, and the cursor does not blink.",
+  "reader": [
+    {"platform": "apple", "says": "“Acceleration is nearly constant, text box, is editing. Insertion point at end.” Then the standard text rotor. A checkbox: “plot T² against L, checkbox, not checked, button.” The offer: “Make a checkbox, button.” On a locked page: “text box, read only”."},
+    {"platform": "android", "says": "“Editing, Acceleration is nearly constant, edit box.” A checkbox: “Not checked, plot T² against L, checkbox.” The offer: “Make a checkbox, button.”"},
+    {"platform": "harmony", "says": "“Acceleration is nearly constant, text input, editing.” A checkbox: “plot T² against L, checkbox, unchecked.” The offer: “Make a checkbox, button.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "UITextView on the canvas layer (native text editing, selection, keyboard and Scribble) inside our own frame and side handles; the checkbox object and the Make a checkbox pill are drawn by us on the canvas.", "colors": "tintColor lasso for the caret and selection handles; textColor from the box's stored color; our frame, handles and pill from the element tokens.", "behaviour": "Native editing, the text rotor and Scribble stay. Our handles add the adjustable width; the checkbox is an accessibility element with the button trait and checked value. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-style", "control": "BasicTextField on the canvas with our decorationBox (frame and handles); the checkbox object and the pill drawn by us.", "colors": "cursorBrush SolidColor(lasso), TextSelectionColors from lasso; the text in its stored color; frame, handles and pill from the element tokens.", "behaviour": "Native editing and IME. The checkbox has Modifier.toggleable(role = Role.Checkbox); the pill Role.Button; 48 dp targets."},
+    {"platform": "harmony", "step": "own-style", "control": "TextArea on the canvas with our frame and handles around it; the checkbox object and the pill drawn by us.", "colors": "caretColor and selectedBackgroundColor from lasso; fontColor from the stored color; frame, handles and pill from the element tokens.", "behaviour": "Native editing and input method. The checkbox carries the checkbox accessibility role; the pill a button role."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Text box, Text box (iPhone), Text box style, Long press on a text box, Long press on a checkbox, Page 43: checkbox checked; M12 flow 2: Text box: font (UI-27); flow 9: Handwritten checkbox: make it a checkbox, made (and iPhone).",
+    "Spec 02 PAG-15 (text boxes); spec 06 LRN-01 step 10 (a drawn square offered as a checkbox).",
+    "Finished element pages (the catalog): Text box.",
+    "Element list for 1.0 (#234): editing frame, font menu; Checkbox row: on-page checkbox object and Make a checkbox offer.",
+    "Apple HIG Text views; Material 3 Text fields; HarmonyOS Design Text input."
+  ]
+}

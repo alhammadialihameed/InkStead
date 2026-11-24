@@ -1,0 +1,90 @@
+{
+  "id": "switch",
+  "name": "Switch",
+  "group": 1,
+  "order": 1,
+  "purpose": "Turns one setting on or off at once, at the trailing end of a row that names it. For a choice that only applies after Save or Done, use a Checkbox mark or a choice list instead.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "on",
+  "motion_state": "off",
+  "font_size": 17,
+  "parts": {
+    "Track": "The capsule the knob slides in. Filled with accent when on.",
+    "Track edge": "The edge of the off track, so off reads at 3:1 on every surface.",
+    "Knob": "The round thumb. Its side and the filled track are the selection mark (on).",
+    "Label": "The row's title and hint; a tap anywhere on the row flips the switch.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "switch-track-off": "surface-sunken",
+    "switch-edge-off": "outline-strong",
+    "switch-knob-off": "outline-strong",
+    "switch-track-on": "accent",
+    "switch-knob-on": "on-accent",
+    "switch-label": "on-surface",
+    "switch-hint": "on-surface-muted",
+    "switch-track-disabled": "surface-sunken",
+    "switch-edge-disabled": "on-surface-disabled",
+    "switch-knob-disabled-off": "on-surface-disabled",
+    "switch-track-disabled-on": "on-surface-disabled",
+    "switch-knob-disabled-on": "surface-raised",
+    "switch-label-disabled": "on-surface-disabled",
+    "switch-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "off", "label": "Rest, off", "kind": "rest"},
+    {"key": "on", "label": "On", "kind": "selected"},
+    {"key": "hover-off", "label": "Hover, off", "kind": "hover"},
+    {"key": "pressed-on", "label": "Pressed, on", "kind": "pressed"},
+    {"key": "focused-off", "label": "Focused, off", "kind": "focused"},
+    {"key": "disabled-off", "label": "Disabled, off", "kind": "disabled"},
+    {"key": "disabled-on", "label": "Disabled, on", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "off", "part": "Track", "token": "switch-track-off", "against": "surfaces", "kind": "decoration"},
+    {"state": "off", "part": "Track edge", "token": "switch-edge-off", "against": "surfaces", "kind": "part"},
+    {"state": "off", "part": "Knob", "token": "switch-knob-off", "against": "switch-track-off", "kind": "part"},
+    {"state": "off", "part": "Label", "token": "switch-label", "against": "surfaces", "kind": "text"},
+    {"state": "off", "part": "Label", "token": "switch-hint", "against": "surfaces", "kind": "text"},
+    {"state": "on", "part": "Track", "token": "switch-track-on", "against": "surfaces", "kind": "part"},
+    {"state": "on", "part": "Knob", "token": "switch-knob-on", "against": "switch-track-on", "kind": "part"},
+    {"state": "on", "part": "Label", "token": "switch-label", "against": "surfaces", "kind": "text"},
+    {"state": "hover-off", "part": "Track edge", "token": "switch-edge-off", "against": "surfaces", "kind": "part"},
+    {"state": "hover-off", "part": "Label", "token": "switch-label", "against": "surfaces", "kind": "text"},
+    {"state": "pressed-on", "part": "Track", "token": "switch-track-on", "against": "surfaces", "kind": "part"},
+    {"state": "pressed-on", "part": "Knob", "token": "switch-knob-on", "against": "switch-track-on", "kind": "part"},
+    {"state": "pressed-on", "part": "Label", "token": "switch-label", "against": "surfaces", "kind": "text"},
+    {"state": "focused-off", "part": "Focus ring", "token": "switch-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused-off", "part": "Track edge", "token": "switch-edge-off", "against": "surfaces", "kind": "part"},
+    {"state": "disabled-off", "part": "Track edge", "token": "switch-edge-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled-off", "part": "Knob", "token": "switch-knob-disabled-off", "against": "switch-track-disabled", "kind": "disabled"},
+    {"state": "disabled-off", "part": "Label", "token": "switch-label-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled-on", "part": "Track", "token": "switch-track-disabled-on", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled-on", "part": "Knob", "token": "switch-knob-disabled-on", "against": "switch-track-disabled-on", "kind": "disabled"},
+    {"state": "disabled-on", "part": "Label", "token": "switch-label-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "In a settings row", "use": "Title and optional hint, switch at the trailing end; the whole row is the tap target."},
+    {"name": "Row with a value under it", "use": "When on reveals more settings (for example Reminders), they slide in under the row."}
+  ],
+  "rtl": "The switch sits at the trailing edge, which is the left in Arabic. On moves the knob to the trailing side of the track, so in Arabic on is the left.",
+  "large_text": "The row grows and the label wraps; the switch keeps its size and stays centered on the first line of the label.",
+  "motion": "The knob slides with spring-snappy (response 0.3 s, damping 0.85) and the track fill crossfades with it; pressing widens the knob. Haptic: the platform's selection tick on iOS and HarmonyOS, the toggle click on Android. With reduced motion the knob jumps and the switch crossfades in duration-short (120 ms). In e-ink mode it changes at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Show streak, On the Study screen, switch button, off. Double-tap to toggle setting.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Off, Show streak, On the Study screen, switch. Double-tap to toggle.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Show streak, On the Study screen, switch, off.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "SwiftUI Toggle with InkSwitchStyle (a ToggleStyle) in the iOS switch shape", "colors": "All parts from the element tokens; the system off track (systemFill, 1.27:1 light, 1.56:1 dark) can't be colored, so the style draws the track, edge and knob.", "behaviour": "Rebuilt and checked on an iPad: tap and knob drag, the toggle trait and value for VoiceOver, the selection haptic, the spring, On/Off Labels when the system setting asks for them, Reduce Motion, Increase Contrast. Liquid Glass knob on iOS 26 stays the system's look in shape only."},
+    {"platform": "android", "step": "native", "control": "Material 3 Switch", "colors": "SwitchDefaults.colors: checkedTrack accent, checkedThumb on-accent, uncheckedTrack surface-sunken, uncheckedBorder and uncheckedThumb outline-strong, disabled colors on-surface-disabled (no alpha).", "behaviour": "Native: ripple state layer, toggle role for TalkBack, 48 dp target, check icon on the thumb when on."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Toggle({ type: ToggleType.Switch })", "colors": "selectedColor accent, switchPointColor on-accent when on; switchStyle unselectedColor surface-sunken (API 12). The edge and the disabled look are not reachable: if the device check shows the off state under 3:1, move to step 3 (contentModifier).", "behaviour": "Native: press effect, ScreenReader switch role and haptic."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Settings rows (flow 8), Sync (flow 7), task reminders (flow 9).",
+    "Finished element pages (the catalog): Switch.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Toggles; Material 3 Switch; HarmonyOS Design Switch."
+  ]
+}

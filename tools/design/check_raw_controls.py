@@ -33,8 +33,16 @@ import check_text_room  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTIONS = Path("design/library-exceptions.json")
 
-# The code libraries: everything inside may draw controls and use colors.
-LIBRARIES = ("apple/InkDesign/", "android/inkdesign/", "harmony/inkdesign/")
+# The code libraries: everything inside may draw controls and use colors. The generated token files
+# are where the colors are defined (tools/tokens/generate.py), not screens.
+LIBRARIES = (
+    "apple/InkDesign/",
+    "android/inkdesign/",
+    "harmony/inkdesign/",
+    "apple/Inkstead/Design/Tokens.swift",
+    "android/app/src/main/java/org/inkstead/app/design/Tokens.kt",
+    "harmony/entry/src/main/ets/design/Tokens.ets",
+)
 
 # Where each platform's screens live, and which files count.
 SOURCES = {

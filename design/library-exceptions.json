@@ -63,9 +63,6 @@
       "raw-control": 2,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/design/Tokens.kt": {
-      "fixed-color": 184
-    },
     "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
       "raw-control": 10
     },
@@ -544,9 +541,6 @@
     },
     "apple/Inkstead/Design/InkSwitch.swift": {
       "raw-control": 2
-    },
-    "apple/Inkstead/Design/Tokens.swift": {
-      "fixed-color": 184
     },
     "apple/Inkstead/Documents/DocumentImport.swift": {
       "raw-control": 5

@@ -1,0 +1,95 @@
+{
+  "id": "font-picker",
+  "name": "Font picker",
+  "group": 1,
+  "order": 17,
+  "purpose": "Chooses the font of a text box or a Markdown note (M12, UI-27). The font menu lists the built-in fonts, then fonts downloaded into this library, then More fonts…; More fonts… opens a catalog of open fonts previewed in the person's own words; Settings lists the fonts kept in this library. Each name is shown in its own font.",
+  "surfaces": ["surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Font name": "The font's name, set in that font.",
+    "Check": "The check next to the font in use: the selection mark.",
+    "More fonts…": "The last row of the menu; opens the catalog.",
+    "Divider": "The hairline above More fonts…, between catalog rows and around the menu. Decoration.",
+    "Highlight": "The row under the pointer or the finger. Decoration.",
+    "Preview": "A line from the person's own note, in the font (the catalog).",
+    "Details": "Licence and size in the catalog; size and how many notes use it in Settings; group headings; Offline.",
+    "Get": "Downloads a font from the catalog, once.",
+    "Download progress": "The ring that fills while a font downloads; its track is decoration.",
+    "Downloaded": "The check of a font already in this library.",
+    "Remove": "Removes a font that no note uses (Settings).",
+    "Focus ring": "2 pt ring inside the focused row."
+  },
+  "tokens": {
+    "font-picker-name": "on-surface",
+    "font-picker-preview": "on-surface",
+    "font-picker-meta": "on-surface-muted",
+    "font-picker-check": "accent",
+    "font-picker-more": "accent",
+    "font-picker-get": "accent",
+    "font-picker-progress": "accent",
+    "font-picker-track": "surface-sunken",
+    "font-picker-remove": "danger",
+    "font-picker-divider": "outline",
+    "font-picker-hover": "surface-sunken",
+    "font-picker-disabled": "on-surface-disabled",
+    "font-picker-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, System in use", "kind": "rest"},
+    {"key": "hover", "label": "Hover, More fonts…", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed, Serif", "kind": "pressed"},
+    {"key": "selected", "label": "A downloaded font chosen", "kind": "selected"},
+    {"key": "focused", "label": "Focused, Serif", "kind": "focused"},
+    {"key": "disabled", "label": "More fonts… offline", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Font name", "token": "font-picker-name", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Check", "token": "font-picker-check", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "More fonts…", "token": "font-picker-more", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "font-picker-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Preview", "token": "font-picker-preview", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Details", "token": "font-picker-meta", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Get", "token": "font-picker-get", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Download progress", "token": "font-picker-progress", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Download progress", "token": "font-picker-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Downloaded", "token": "font-picker-check", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Remove", "token": "font-picker-remove", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "font-picker-hover", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "More fonts…", "token": "font-picker-more", "against": "font-picker-hover", "kind": "text"},
+    {"state": "pressed", "part": "Font name", "token": "font-picker-name", "against": "font-picker-hover", "kind": "text"},
+    {"state": "selected", "part": "Check", "token": "font-picker-check", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Font name", "token": "font-picker-name", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "font-picker-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Font name", "token": "font-picker-name", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "More fonts…", "token": "font-picker-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Details", "token": "font-picker-meta", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Font menu", "use": "From a text box's font button (flow 2) and a Markdown note's Text and display (flow 3): built-in fonts on top, fonts downloaded into this library next, More fonts… at the end, as GoodNotes does. The font is a property of the note or text box and travels with it."},
+    {"name": "More fonts: the catalog", "use": "A sheet of open fonts (SIL Open Font License, Apache 2.0) with search and groups, each previewed in a line from the person's own note. Get downloads it once; a font used in a note is kept in the library so other devices and exports show it too. Nothing is asked of a font service."},
+    {"name": "Fonts in this library", "use": "Settings, Appearance: every downloaded font with its size and how many notes use it. Fonts no note uses can be removed; used ones stay so the notes look the same everywhere."}
+  ],
+  "rtl": "The menu mirrors: names start on the right, the check is on the right on iOS and Android and on the left on HarmonyOS. Arabic fonts show their names in Arabic letters; the preview uses the note's own Arabic text and runs right to left. Latin font names stay in Latin letters.",
+  "large_text": "Rows grow and names wrap; each name stays in its own font at the larger size. In the catalog the preview wraps to two lines and the licence goes under it; Get keeps a 44 pt target.",
+  "motion": "The menu grows from the font button (0.94 to 1, duration-short, 200 ms); the catalog sheet rises (duration-medium, 300 ms); the download ring fills, then turns into the check with a crossfade. With reduced motion the menu and sheet crossfade in 120 ms and the ring is replaced by a percentage. In e-ink mode they change at once and the ring shows only the percentage.",
+  "reader": [
+    {"platform": "apple", "says": "“Atkinson Hyperlegible, selected, button.” “More fonts…, button.” Offline: “More fonts…, Offline, dimmed.” Catalog: “Lexend, downloading, 62 percent.”"},
+    {"platform": "android", "says": "“Atkinson Hyperlegible, checked, menu item.” “More fonts…, menu item.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Atkinson Hyperlegible, selected.” “More fonts…, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "A SwiftUI List in a popover (a sheet on iPhone) with our row style; each name is a Text in its own Font; the catalog and the Settings list are Lists with our rows", "colors": "Rows, check and More fonts… from the element tokens. A system Menu is not used because its rows can't take our colors or show Paper and E-ink.", "behaviour": "List selection with the isSelected trait, keyboard and pointer, swipe to Remove in Settings. UIFontPickerViewController is not used: it shows only fonts installed on the device."},
+    {"platform": "android", "step": "native", "control": "Material 3 DropdownMenu with DropdownMenuItem rows; the catalog in a ModalBottomSheet with ListItem rows; Settings with ListItem rows", "colors": "DropdownMenu containerColor surface-raised; MenuItemColors textColor on-surface, leadingIconColor accent, disabledTextColor on-surface-disabled; ListItemDefaults.colors from the tokens; CircularProgressIndicator color accent, trackColor surface-sunken.", "behaviour": "Native ripple, menu item semantics, 48 dp rows; downloads through WorkManager."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Menu with MenuItem (bindMenu on the font button); the catalog in a bindSheet with List and ListItem; Settings with List", "colors": "Menu backgroundColor surface-raised; MenuItem contentFontColor and selectIcon from the tokens; Progress type Ring with color accent and backgroundColor surface-sunken.", "behaviour": "Native press effect and menu semantics; selectIcon shows the tick at the end of the row."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Text box: font (M12, flow 2), Markdown: font and More fonts (M12, flow 3), Settings: fonts in this library (M12, flow 8).",
+    "Spec 09 UI-27 (spec PR #259); Q-UI-15.",
+    "Element list: design/inventory/elements-1-0.md on branch wayfinder/elements-1-0 (#234).",
+    "Apple HIG Menus and Lists; Material 3 Menus, Lists and Progress indicators; HarmonyOS Design Menu and List."
+  ]
+}

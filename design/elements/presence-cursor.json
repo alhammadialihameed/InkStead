@@ -1,0 +1,102 @@
+{
+  "id": "presence-cursor",
+  "name": "Presence cursor",
+  "group": 5,
+  "order": 30,
+  "purpose": "Shows who else is in a shared notebook: their pens as named cursors on this page, and the who's here bar under the title with where each person is and Follow, which keeps your view on theirs. The bar opens from the avatars in the title bar. Sharing itself lives in the share menu.",
+  "surfaces": ["page", "surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Pointer": "The person's pen position, an arrow in their color (a stored color, the same in every theme) with a page-colored edge.",
+    "Name tag": "Their name under the pointer, page-colored words on a lasso tag, so it reads on the page in every theme.",
+    "Person dot": "A dot in the person's color on the tag, tying the name to the pointer. Decoration: the name says who it is.",
+    "Bar": "The who's here bar under the title: its fill and hairline. Decoration against the screen; its words carry themselves.",
+    "Avatar": "Initials in a circle with a ring in the person's color; offline, the ring turns to an outline (not faded).",
+    "Who and where": "Names in the main text color and where they are in the muted color; offline, the offline icon and word first.",
+    "Follow": "A text button at the trailing end: Follow Sam. Following fills it with accent-container and gives it an accent edge and a check: the selection mark.",
+    "Focus ring": "2 pt ring with a 2 pt gap round Follow when focused by keyboard."
+  },
+  "tokens": {
+    "presence-cursor-pointer-1": "ink-blue",
+    "presence-cursor-pointer-2": "ink-purple",
+    "presence-cursor-pointer-edge": "page",
+    "presence-cursor-tag": "lasso",
+    "presence-cursor-name": "page",
+    "presence-cursor-bar": "surface-raised",
+    "presence-cursor-bar-edge": "outline",
+    "presence-cursor-avatar": "surface-sunken",
+    "presence-cursor-initial": "on-surface",
+    "presence-cursor-avatar-edge-offline": "outline-strong",
+    "presence-cursor-who": "on-surface",
+    "presence-cursor-where": "on-surface-muted",
+    "presence-cursor-offline": "on-surface-muted",
+    "presence-cursor-follow": "accent",
+    "presence-cursor-following-fill": "accent-container",
+    "presence-cursor-following-edge": "accent",
+    "presence-cursor-following-label": "on-accent-container",
+    "presence-cursor-disabled": "on-surface-disabled",
+    "presence-cursor-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: two people on this page", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Follow", "kind": "hover"},
+    {"key": "pressed", "label": "Follow pressed", "kind": "pressed"},
+    {"key": "following", "label": "Following", "kind": "selected"},
+    {"key": "focused", "label": "Follow focused", "kind": "focused"},
+    {"key": "offline", "label": "Disabled: offline", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Pointer", "token": "presence-cursor-pointer-1", "against": "page", "kind": "part"},
+    {"state": "rest", "part": "Pointer", "token": "presence-cursor-pointer-2", "against": "page", "kind": "part"},
+    {"state": "rest", "part": "Name tag", "token": "presence-cursor-tag", "against": "page", "kind": "part"},
+    {"state": "rest", "part": "Name tag", "token": "presence-cursor-name", "against": "presence-cursor-tag", "kind": "text"},
+    {"state": "rest", "part": "Person dot", "token": "presence-cursor-pointer-1", "against": "presence-cursor-tag", "kind": "decoration"},
+    {"state": "rest", "part": "Bar", "token": "presence-cursor-bar", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Bar", "token": "presence-cursor-bar-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Avatar", "token": "presence-cursor-initial", "against": "presence-cursor-avatar", "kind": "text"},
+    {"state": "rest", "part": "Avatar", "token": "presence-cursor-pointer-1", "against": "presence-cursor-bar", "kind": "decoration"},
+    {"state": "rest", "part": "Who and where", "token": "presence-cursor-who", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "rest", "part": "Who and where", "token": "presence-cursor-where", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "rest", "part": "Follow", "token": "presence-cursor-follow", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "hover", "part": "Follow", "token": "presence-cursor-follow", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "pressed", "part": "Follow", "token": "presence-cursor-follow", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "following", "part": "Follow", "token": "presence-cursor-following-edge", "against": "presence-cursor-bar", "kind": "part"},
+    {"state": "following", "part": "Follow", "token": "presence-cursor-following-fill", "against": "presence-cursor-bar", "kind": "decoration"},
+    {"state": "following", "part": "Follow", "token": "presence-cursor-following-label", "against": "presence-cursor-following-fill", "kind": "text"},
+    {"state": "following", "part": "Name tag", "token": "presence-cursor-name", "against": "presence-cursor-tag", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "presence-cursor-focus", "against": "presence-cursor-bar", "kind": "focus"},
+    {"state": "focused", "part": "Follow", "token": "presence-cursor-follow", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "offline", "part": "Follow", "token": "presence-cursor-disabled", "against": "presence-cursor-bar", "kind": "disabled"},
+    {"state": "offline", "part": "Avatar", "token": "presence-cursor-avatar-edge-offline", "against": "presence-cursor-bar", "kind": "part"},
+    {"state": "offline", "part": "Who and where", "token": "presence-cursor-offline", "against": "presence-cursor-bar", "kind": "text"},
+    {"state": "offline", "part": "Who and where", "token": "presence-cursor-where", "against": "presence-cursor-bar", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Named cursor", "use": "Each person's pen on this page: a pointer in their color and their name on a lasso tag. It fades after 5 seconds still and comes back when they write."},
+    {"name": "Who's here bar", "use": "Under the title, opened from the avatars: who is in the notebook and on which page. In a narrow window the avatars fold into one plus a count."},
+    {"name": "Follow", "use": "Follow Sam keeps your view on Sam's page and scroll; tapping Following stops it."},
+    {"name": "Offline", "use": "The connection dropped: Offline with its icon, who was here and when, avatars as outlines; cursors leave and writing goes on. Back online it says Live again."}
+  ],
+  "rtl": "The bar mirrors: avatars at the right, Follow at the left. Pointers and their name tags stay where the pen is and are not mirrored (a pen position is not a direction). Names are written as the people set them.",
+  "large_text": "The bar grows and its words wrap to two lines; Follow keeps one line and moves under the words past 200 %. Name tags on the page grow with the text up to 1.5 times so they don't cover the writing.",
+  "motion": "Pointers glide to each new position over 100 ms and fade out after 5 seconds still. The bar lands from the title bar (Bar, duration-medium); offline it crossfades (duration-medium). Follow scrolls your view to theirs on spring-smooth. Reduced motion: pointers jump, the bar crossfades. E-ink: pointers jump and the bar appears at once.",
+  "reader": [
+    {"platform": "apple", "says": "Announced once: “Sam joined this page.” The bar: “Noor and Sam, on this page. Follow Sam, button.” Following: “Following Sam, selected, button.” Offline: “Offline, Sam was here 2 minutes ago.”"},
+    {"platform": "android", "says": "A polite live region: “Sam joined this page.” “Follow Sam, button”; following: “Following Sam, selected.” Offline adds “disabled” to Follow."},
+    {"platform": "harmony", "says": "“Sam joined this page.” “Follow Sam, button”; following: “Following Sam, selected.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Pointers and tags drawn by us on the canvas layer. The bar is our own view under the navigation bar (solid fallback of Liquid Glass); Follow is a Toggle with our capsule ButtonStyle look", "colors": "Pointers in each person's stored color; tag, bar, avatars and Follow from the element tokens.", "behaviour": "Pointers are not accessibility elements; arrivals are announced with UIAccessibility.post(.announcement). Follow has the toggle trait and the selected value."},
+    {"platform": "android", "step": "none", "control": "Pointers drawn by us on the canvas; the bar a Surface under the TopAppBar, Follow a Material 3 FilledTonalIconToggleButton-style toggle (Modifier.toggleable)", "colors": "As on iPad and iPhone; Follow's checked container accent-container with an accent border.", "behaviour": "Arrivals as a polite liveRegion; 48 dp target for Follow; ripple state layers."},
+    {"platform": "harmony", "step": "none", "control": "Pointers drawn by us on the ArkUI Canvas; the bar a Row under the title bar, Follow a Toggle({ type: ToggleType.Button }) with our colors", "colors": "As on iPad and iPhone; selectedColor accent-container plus our accent border.", "behaviour": "Arrivals announced through accessibility events; press effect from the platform."}
+  ],
+  "icons": ["check", "offline"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Shared notebook: who's here, Shared notebook: offline, and their iPhone boards (flow 2).",
+    "Finished element pages (the catalog): Presence cursor.",
+    "Presence bar (inventory 2.21); Collaboration/PresenceViews.swift. Mobbin: Slack (state in one plain line), GoodNotes iOS people with access.",
+    "Apple HIG Collaboration and sharing; Material 3 Toggle buttons; HarmonyOS Design Toggle."
+  ]
+}

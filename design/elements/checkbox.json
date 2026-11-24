@@ -1,0 +1,91 @@
+{
+  "id": "checkbox",
+  "name": "Checkbox",
+  "group": 1,
+  "order": 3,
+  "purpose": "Marks a task done, in the Tasks list and in a note, or picks several choices that apply together. A done task stays in place, struck through, until the list is refreshed. For one setting that applies at once, use a Switch; on iPad and iPhone a choice in a settings list is a checkmark in the row.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "on",
+  "motion_state": "off",
+  "font_size": 17,
+  "parts": {
+    "Box edge": "The edge of the empty box, at 3:1 on every surface.",
+    "Box fill": "The filled box when checked. With the check it is the selection mark.",
+    "Check": "The check mark on the filled box.",
+    "Row checkmark": "On iPad and iPhone, the checkmark at the trailing end of a chosen settings row, in place of a box.",
+    "Label": "The task or the choice. A done task is struck through in the muted color.",
+    "Metadata": "The due date and the note it comes from, under the label.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "checkbox-edge": "outline-strong",
+    "checkbox-box-on": "accent",
+    "checkbox-check": "on-accent",
+    "checkbox-mark": "accent",
+    "checkbox-label": "on-surface",
+    "checkbox-label-done": "on-surface-muted",
+    "checkbox-meta": "on-surface-muted",
+    "checkbox-edge-disabled": "on-surface-disabled",
+    "checkbox-box-disabled-on": "on-surface-disabled",
+    "checkbox-check-disabled": "surface-raised",
+    "checkbox-label-disabled": "on-surface-disabled",
+    "checkbox-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "off", "label": "Rest, not done", "kind": "rest"},
+    {"key": "on", "label": "Done", "kind": "selected"},
+    {"key": "hover-off", "label": "Hover, not done", "kind": "hover"},
+    {"key": "pressed-on", "label": "Pressed, done", "kind": "pressed"},
+    {"key": "focused-off", "label": "Focused, not done", "kind": "focused"},
+    {"key": "disabled-off", "label": "Disabled, not done", "kind": "disabled"},
+    {"key": "disabled-on", "label": "Disabled, done", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "off", "part": "Box edge", "token": "checkbox-edge", "against": "surfaces", "kind": "part"},
+    {"state": "off", "part": "Label", "token": "checkbox-label", "against": "surfaces", "kind": "text"},
+    {"state": "off", "part": "Metadata", "token": "checkbox-meta", "against": "surfaces", "kind": "text"},
+    {"state": "on", "part": "Box fill", "token": "checkbox-box-on", "against": "surfaces", "kind": "part"},
+    {"state": "on", "part": "Check", "token": "checkbox-check", "against": "checkbox-box-on", "kind": "part"},
+    {"state": "on", "part": "Row checkmark", "token": "checkbox-mark", "against": "surfaces", "kind": "part"},
+    {"state": "on", "part": "Label", "token": "checkbox-label-done", "against": "surfaces", "kind": "text"},
+    {"state": "on", "part": "Label", "token": "checkbox-label", "against": "surfaces", "kind": "text"},
+    {"state": "hover-off", "part": "Box edge", "token": "checkbox-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover-off", "part": "Label", "token": "checkbox-label", "against": "surfaces", "kind": "text"},
+    {"state": "pressed-on", "part": "Box fill", "token": "checkbox-box-on", "against": "surfaces", "kind": "part"},
+    {"state": "pressed-on", "part": "Check", "token": "checkbox-check", "against": "checkbox-box-on", "kind": "part"},
+    {"state": "pressed-on", "part": "Label", "token": "checkbox-label-done", "against": "surfaces", "kind": "text"},
+    {"state": "focused-off", "part": "Focus ring", "token": "checkbox-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused-off", "part": "Box edge", "token": "checkbox-edge", "against": "surfaces", "kind": "part"},
+    {"state": "disabled-off", "part": "Box edge", "token": "checkbox-edge-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled-off", "part": "Label", "token": "checkbox-label-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled-on", "part": "Box fill", "token": "checkbox-box-disabled-on", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled-on", "part": "Check", "token": "checkbox-check-disabled", "against": "checkbox-box-disabled-on", "kind": "disabled"},
+    {"state": "disabled-on", "part": "Label", "token": "checkbox-label-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Task in a list or a note", "use": "The Tasks list, Markdown tasks and checklists. The box, the text (opens the task) and the date (opens the date picker) are separate targets. Task boxes inside a note are note content and are drawn the same on every platform."},
+    {"name": "Settings choice", "use": "Several choices that apply together. On iPad and iPhone a checkmark at the trailing end of each chosen row (no box); on Android and HarmonyOS the platform's checkbox at the leading end."},
+    {"name": "On/off setting on iPad and iPhone", "use": "A single on/off setting uses the Switch element, not a checkbox (#236)."}
+  ],
+  "rtl": "The box sits at the leading edge, which is the right in Arabic, and the label follows it. The check mark is not mirrored. The iPad and iPhone row checkmark sits at the trailing edge, the left in Arabic.",
+  "large_text": "The label and the metadata grow and wrap; the box keeps its size and stays on the first line of the label. The row grows; the box's touch target stays at least 44 pt.",
+  "motion": "Checking fills the box in duration-short (120 ms) and the check pops in from 0.6 with spring-snappy; the label is struck through at once. A done task stays in place until the list is refreshed, then its row crossfades out and the list closes the gap (300 ms). Haptic: the selection tick on iOS and HarmonyOS, none on Android. Reduced motion: the box and the check crossfade in duration-short. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Hand in the lab report, Friday, Chemistry, checkbox, not checked. Double-tap to toggle.” Settings row: “Show page numbers, selected, button.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Not checked, Hand in the lab report, Friday, Chemistry, checkbox. Double-tap to toggle.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Hand in the lab report, checkbox, not selected.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "Tasks: SwiftUI Toggle with InkCheckboxStyle (a ToggleStyle; iOS has no checkbox, CheckboxToggleStyle is macOS only). Settings choices: a List row with a checkmark (native).", "colors": "The style draws the box edge, fill and check from the element tokens. The row checkmark is an SF Symbol in checkbox-mark.", "behaviour": "The style adds the toggle trait and the checked value for VoiceOver, the selection haptic, the 0.94 press scale, keyboard Space, Reduce Motion and Increase Contrast. To be checked on an iPad (#236)."},
+    {"platform": "android", "step": "native", "control": "Material 3 Checkbox", "colors": "CheckboxDefaults.colors: checkedBoxColor and checkedBorderColor accent, checkedCheckmarkColor on-accent, uncheckedBorderColor outline-strong, uncheckedBoxColor transparent, disabled box and border on-surface-disabled, disabled checkmark surface-raised (no alpha).", "behaviour": "Native: ripple state layer, Role.Checkbox, 48 dp target, the check draws in."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Checkbox with shape(CheckBoxShape.ROUNDED_SQUARE)", "colors": "selectedColor accent, unselectedColor outline-strong, mark({ strokeColor: on-accent }). The disabled look is not documented: if the device check shows it under 3:1, move to step 3 (contentModifier).", "behaviour": "Native: press effect, ScreenReader checkbox role and haptic."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Tasks (flow 9), Markdown tasks (flow 3), checkbox objects and \"Make a checkbox\" (flows 2 and 9), Settings (flow 8).",
+    "Finished element pages (the catalog): Checkbox.",
+    "Element list for 1.0 (#234): on iOS a checkmark in the row or a switch (#236); task boxes in notes are note content.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Toggles and Lists; Material 3 Checkbox; HarmonyOS Design Checkbox."
+  ]
+}

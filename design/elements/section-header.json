@@ -1,0 +1,92 @@
+{
+  "id": "section-header",
+  "name": "Section header",
+  "group": 2,
+  "order": 16,
+  "purpose": "Names a group of rows in a list: Overdue, Today and Tomorrow in Tasks, the groups of Settings, the days of Recent. A foldable group has a chevron and its count, and may carry one quiet action (Move to today). For the title of a whole screen, use the Toolbar.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Title": "The group's name.",
+    "Overdue title": "The Overdue group's name in the danger color, always with the word.",
+    "Small title": "A Settings group's name, smaller and muted, above its rounded group.",
+    "Count": "How many rows the group holds; it stays when the group is folded.",
+    "Chevron": "Folds and unfolds the group. On iPad and iPhone it leads, down when open and toward the trailing side when folded; on Android and HarmonyOS it trails, up when open and down when folded.",
+    "Header action": "One quiet action for the whole group, in accent (Move to today).",
+    "Rows": "The group's rows under it, on the rounded raised group in Settings. Shown here only to place the header; their own elements are the List row and Settings rows.",
+    "Divider": "The hairline between rows. Decoration.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the header when focused by keyboard."
+  },
+  "tokens": {
+    "section-header-title": "on-surface",
+    "section-header-overdue": "danger",
+    "section-header-small": "on-surface-muted",
+    "section-header-count": "on-surface-muted",
+    "section-header-chevron": "on-surface-muted",
+    "section-header-action": "accent",
+    "section-header-row": "on-surface",
+    "section-header-row-meta": "on-surface-muted",
+    "section-header-divider": "outline",
+    "section-header-group": "surface-raised",
+    "section-header-disabled": "on-surface-disabled",
+    "section-header-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Overdue open", "kind": "rest"},
+    {"key": "folded", "label": "Overdue folded", "kind": "rest"},
+    {"key": "hover", "label": "Hover on the header", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on the header", "kind": "pressed"},
+    {"key": "focused", "label": "Header focused", "kind": "focused"},
+    {"key": "disabled", "label": "Read-only library: Move to today off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Title", "token": "section-header-title", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Overdue title", "token": "section-header-overdue", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Small title", "token": "section-header-small", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Count", "token": "section-header-count", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Chevron", "token": "section-header-chevron", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Header action", "token": "section-header-action", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Rows", "token": "section-header-row", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Rows", "token": "section-header-row-meta", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "section-header-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Rows", "token": "section-header-group", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Rows", "token": "section-header-row", "against": "section-header-group", "kind": "text"},
+    {"state": "folded", "part": "Chevron", "token": "section-header-chevron", "against": "surfaces", "kind": "text"},
+    {"state": "folded", "part": "Count", "token": "section-header-count", "against": "surfaces", "kind": "text"},
+    {"state": "folded", "part": "Overdue title", "token": "section-header-overdue", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Overdue title", "token": "section-header-overdue", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Chevron", "token": "section-header-chevron", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Overdue title", "token": "section-header-overdue", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Chevron", "token": "section-header-chevron", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "section-header-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Overdue title", "token": "section-header-overdue", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Header action", "token": "section-header-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Overdue title", "token": "section-header-overdue", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Group header", "use": "A plain header over a group: Today, Tomorrow, This week in Tasks; Today, Yesterday and the dates in Recent. Title and count."},
+    {"name": "Foldable group with count", "use": "The chevron folds the group; the count stays so a folded group still says how much it holds. Overdue in danger, with Move to today."},
+    {"name": "Settings group", "use": "The small muted title over a rounded group of Settings rows (Sync, Pen and paper, Privacy)."}
+  ],
+  "rtl": "The header mirrors: the chevron and title start at the right in Arabic, the action sits at the left end; a folded chevron points left (the trailing side). The count reads in Arabic digits.",
+  "large_text": "The title grows and wraps; the count stays after the last word and the action moves under the title when it no longer fits. The chevron keeps its 44 pt target.",
+  "motion": "Folding collapses the rows (duration-short, spring-gentle) while the chevron turns 90°; unfolding reverses it. In a long list the header sticks to the top while its rows scroll under it. Reduced motion: the rows appear and go at once, the chevron turns without animation. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Overdue, 2 tasks, heading, expanded. Button.” Folded says “collapsed”. Then “Move to today, button.” The rotor's Headings jump between groups."},
+    {"platform": "android", "says": "“Overdue, 2 tasks, heading. Expanded. Double-tap to collapse.” Then “Move to today, button.”"},
+    {"platform": "harmony", "says": "“Overdue, 2 tasks, heading, expanded.” Then “Move to today, button.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "native", "control": "SwiftUI List Section with a header view; Section(isExpanded:) to fold (iOS 17), the count and the action in the header", "colors": "Header Text foregroundStyle on-surface (danger for Overdue), the count and the chevron on-surface-muted, the action Button tint accent; .headerProminence(.increased) for the task groups; Settings headers keep the system's small style in on-surface-muted.", "behaviour": "Native: the header trait, sticky headers in plain lists, the fold animation, VoiceOver expanded and collapsed."},
+    {"platform": "android", "step": "native", "control": "LazyColumn stickyHeader with a Material 3 ListItem as the header row (headline, trailing count and TextButton) and Modifier.clickable to fold", "colors": "ListItemDefaults.colors(containerColor surface, headlineColor on-surface or danger, trailingIconColor on-surface-muted); TextButton contentColor accent, disabledContentColor on-surface-disabled.", "behaviour": "Native: ripple, semantics heading() with stateDescription expanded or collapsed, 48 dp row."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI List with ListItemGroup({ header }) and sticky(StickyStyle.Header); our header builder with a Text, a count, a chevron Image and a Button", "colors": "The header builder's fontColor from the tokens; Button fontColor accent, disabled on-surface-disabled.", "behaviour": "Native: sticky header, press effect. Folding and the expanded state for the screen reader are added by us."}
+  ],
+  "icons": ["chevron-down"],
+  "sources": [
+    "Canvas \"Inkstead screens\": flow 9 Tasks (Overdue with Move to today, Today, Tomorrow, This week, each with a count and a chevron); flow 8 Settings groups; flow 1 Recent by day; Tags (the arrow folds a parent).",
+    "Element list for 1.0 (#234): group header, foldable group with count.",
+    "Apple HIG Lists and tables (section headers, disclosure); Material 3 Lists (subheaders); HarmonyOS Design Lists (grouped lists)."
+  ]
+}

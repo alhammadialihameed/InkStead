@@ -1,0 +1,103 @@
+{
+  "id": "author-colors",
+  "name": "Author colors",
+  "group": 9,
+  "order": 7,
+  "purpose": "Proposal, waiting for the owner's approval of #310. Show authors (M8): each person's text gets a light wash and an underline in their color, their strokes are drawn again in their color, and a legend bar names who is who; tapping colored text says who wrote it. Text of nobody known stays plain. Off by default, a choice on this device. The six person colors are not tokens yet: here person 1 stands in with success and person 2 with warning.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "on",
+  "motion_state": "on",
+  "font_size": 17,
+  "parts": {
+    "Wash": "The solid wash behind a person's text. Decoration (stand-ins: success-container, warning-container).",
+    "Underline": "The 2 pt underline in the person's color under their text; 4 pt and a ring when tapped. It carries who wrote it, with the legend and the popover; never color alone.",
+    "Text": "The note's text, unchanged in color.",
+    "Legend bar": "The bar under the title bar: Authors, a chip per person, Plain: nobody known, and Hide.",
+    "Person chip": "Avatar, first name and a sample of the person's line.",
+    "Avatar": "Initials on the person's wash with a 2 pt ring in their color.",
+    "Hide": "Turns Show authors off on this device, with Undo in a toast.",
+    "Who wrote this": "The popover (iPad), sheet (iPhone) or tooltip (Android) that names the person and their role.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "author-colors-text": "on-surface",
+    "author-colors-p1-line": "success",
+    "author-colors-p1-wash": "success-container",
+    "author-colors-p2-line": "warning",
+    "author-colors-p2-wash": "warning-container",
+    "author-colors-legend": "surface-raised",
+    "author-colors-legend-edge": "outline",
+    "author-colors-chip": "surface-sunken",
+    "author-colors-label": "on-surface-muted",
+    "author-colors-avatar-label": "on-surface",
+    "author-colors-hide": "accent",
+    "author-colors-pop": "surface-raised",
+    "author-colors-pop-edge": "outline-strong",
+    "author-colors-disabled": "on-surface-disabled",
+    "author-colors-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "on", "label": "Show authors on, two people", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Sam's text", "kind": "hover"},
+    {"key": "tapped", "label": "Noor's text tapped: who wrote this", "kind": "selected"},
+    {"key": "focused", "label": "Sam's chip focused", "kind": "focused"},
+    {"key": "disabled", "label": "Authors not known yet", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "on", "part": "Wash", "token": "author-colors-p1-wash", "against": "surfaces", "kind": "decoration"},
+    {"state": "on", "part": "Wash", "token": "author-colors-p2-wash", "against": "surfaces", "kind": "decoration"},
+    {"state": "on", "part": "Underline", "token": "author-colors-p1-line", "against": "author-colors-p1-wash", "kind": "part"},
+    {"state": "on", "part": "Underline", "token": "author-colors-p2-line", "against": "author-colors-p2-wash", "kind": "part"},
+    {"state": "on", "part": "Text", "token": "author-colors-text", "against": "author-colors-p1-wash", "kind": "text"},
+    {"state": "on", "part": "Text", "token": "author-colors-text", "against": "author-colors-p2-wash", "kind": "text"},
+    {"state": "on", "part": "Text", "token": "author-colors-text", "against": "surfaces", "kind": "text"},
+    {"state": "on", "part": "Legend bar", "token": "author-colors-legend", "against": "surfaces", "kind": "decoration"},
+    {"state": "on", "part": "Legend bar", "token": "author-colors-legend-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "on", "part": "Legend bar", "token": "author-colors-label", "against": "author-colors-legend", "kind": "text"},
+    {"state": "on", "part": "Person chip", "token": "author-colors-chip", "against": "author-colors-legend", "kind": "decoration"},
+    {"state": "on", "part": "Person chip", "token": "author-colors-text", "against": "author-colors-chip", "kind": "text"},
+    {"state": "on", "part": "Person chip", "token": "author-colors-p1-line", "against": "author-colors-chip", "kind": "part"},
+    {"state": "on", "part": "Person chip", "token": "author-colors-p2-line", "against": "author-colors-chip", "kind": "part"},
+    {"state": "on", "part": "Avatar", "token": "author-colors-avatar-label", "against": "author-colors-p1-wash", "kind": "text"},
+    {"state": "on", "part": "Avatar", "token": "author-colors-avatar-label", "against": "author-colors-p2-wash", "kind": "text"},
+    {"state": "on", "part": "Hide", "token": "author-colors-hide", "against": "author-colors-legend", "kind": "text"},
+    {"state": "hover", "part": "Underline", "token": "author-colors-p1-line", "against": "author-colors-p1-wash", "kind": "part"},
+    {"state": "hover", "part": "Text", "token": "author-colors-text", "against": "author-colors-p1-wash", "kind": "text"},
+    {"state": "tapped", "part": "Underline", "token": "author-colors-p2-line", "against": "author-colors-p2-wash", "kind": "part"},
+    {"state": "tapped", "part": "Underline", "token": "author-colors-p2-line", "against": "surfaces", "kind": "part"},
+    {"state": "tapped", "part": "Who wrote this", "token": "author-colors-pop", "against": "surfaces", "kind": "decoration"},
+    {"state": "tapped", "part": "Who wrote this", "token": "author-colors-pop-edge", "against": "surfaces", "kind": "part"},
+    {"state": "tapped", "part": "Who wrote this", "token": "author-colors-text", "against": "author-colors-pop", "kind": "text"},
+    {"state": "tapped", "part": "Who wrote this", "token": "author-colors-label", "against": "author-colors-pop", "kind": "text"},
+    {"state": "tapped", "part": "Who wrote this", "token": "author-colors-p2-line", "against": "author-colors-pop", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "author-colors-focus", "against": "author-colors-legend", "kind": "focus"},
+    {"state": "focused", "part": "Person chip", "token": "author-colors-text", "against": "author-colors-chip", "kind": "text"},
+    {"state": "disabled", "part": "Person chip", "token": "author-colors-disabled", "against": "author-colors-chip", "kind": "disabled"},
+    {"state": "disabled", "part": "Legend bar", "token": "author-colors-label", "against": "author-colors-legend", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Text and legend", "use": "Show authors on: each run of text gets its person's wash and underline; the legend bar names the people (iPhone: first names only). Person 7 and up reuse the colors with a dashed underline (proposal). In e-ink each person gets a line style instead (solid, dashed, dotted, double, wavy, thick) and their first name in the margin."},
+    {"name": "Who wrote this", "use": "Tapping colored text: the person's avatar, name, role and a sample of their line; the run gets a 4 pt underline and a ring, so the choice isn't shown by color alone. Tapping elsewhere closes it; the caret never moves. On HarmonyOS the side panel \"Who wrote what\" lists the note's paragraphs by person (proposal)."},
+    {"name": "Strokes (not drawn yet)", "use": "Handwritten strokes are drawn again in the person's color on the page. Not drawn on this page: no existing token pair reaches 3:1 on a white page for two hues in the dark theme; it waits for the person tokens."}
+  ],
+  "rtl": "The legend bar mirrors (Authors on the right, Hide on the left); underlines follow the text. In e-ink the names sit in the right margin.",
+  "large_text": "The text and the legend grow; the legend's chips scroll sideways and Plain: nobody known moves into the overflow. The underline offset grows with the text so it never touches descenders.",
+  "motion": "Turning Show authors on fades the washes and underlines in (duration-medium); Who wrote this pops from 0.94 at the tap (Popover). Hover thickens the underline. With reduced motion they crossfade; in e-ink mode they appear at once.",
+  "reader": [
+    {"platform": "apple", "says": "Each run reads with its author after the text: “The period grows with the length of the string. Written by Sam.” (an accessibility custom attribute, read once per run). Legend: “Authors: Sam, Noor. Hide, button.”"},
+    {"platform": "android", "says": "The run's author is in its contentDescription suffix; the legend chips read “Sam, author” and Hide as a button."},
+    {"platform": "harmony", "says": "Runs read their author; the side panel lists “Noor, 3 paragraphs”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Text attributes in our editor (TextKit 2: backgroundColor and underline per run) and our legend bar in SwiftUI; the popover is a native popover.", "colors": "Stand-ins until approval: person 1 success and success-container, person 2 warning and warning-container; legend surface-raised with an outline edge, chips surface-sunken, Hide accent.", "behaviour": "Off by default (set_show_authors). Hide is the same switch as in the note menu, with Undo in a toast. Proposal, waiting for the owner (#310)."},
+    {"platform": "android", "step": "none", "control": "SpanStyle background and underline per run in our editor; the legend as a Row of FilterChips; the person as a RichTooltip.", "colors": "As on iPad and iPhone, from the same element tokens.", "behaviour": "Proposal, waiting for the owner (#310)."},
+    {"platform": "harmony", "step": "none", "control": "Span styles in our RichEditor; the legend as a Row of capsules; the side panel \"Who wrote what\" with the paragraphs by person.", "colors": "As on iPad and iPhone, from the same element tokens.", "behaviour": "Proposal, waiting for the owner (#310): paragraphs as the unit of the line list is a decision for the owner."}
+  ],
+  "icons": [],
+  "sources": [
+    "Proposal board \"Show authors and Show in My library\" (design/proposals/m8-authors-and-mounts.html on branch design/m8-authors-and-mounts, PR #310), waiting for the owner.",
+    "docs/collaboration.md 6.6 Author colors; docs/spec/08-sync.md SYN-24 (named in the proposal).",
+    "Mobbin: Fable Highlighted by, GitHub commits authored by, Fabric Owner and Viewer chips (from the proposal).",
+    "Element list for 1.0 (#234): design first, owner approves before group 9 is built."
+  ]
+}

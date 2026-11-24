@@ -1,0 +1,90 @@
+{
+  "id": "slider",
+  "name": "Slider",
+  "group": 1,
+  "order": 6,
+  "purpose": "Picks a value in a range by dragging, when the exact number matters less than where it sits: target retention, eye comfort strength, graph variables, color opacity. The label and the value sit above it, and a hint says what the value costs in words. For a small whole number (cards a day), use a Stepper; for pen width, the Width slider.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Filled track": "The track from the start to the thumb, in accent.",
+    "Track": "The rest of the track, at 3:1 so the whole range reads on every surface.",
+    "Thumb": "The round knob on iPad, iPhone and HarmonyOS (decoration), or the bar on Android.",
+    "Thumb edge": "The 1.5 pt edge of the round thumb; on Android the bar itself in accent.",
+    "Stop": "The dot at the end of the Android track. Decoration.",
+    "Label": "What the slider sets.",
+    "Value": "The current value, after the label.",
+    "Hint": "What the value means in words, under the slider.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the thumb when focused by keyboard."
+  },
+  "tokens": {
+    "slider-track": "outline-strong",
+    "slider-fill": "accent",
+    "slider-thumb": "surface-raised",
+    "slider-thumb-edge": "outline-strong",
+    "slider-label": "on-surface",
+    "slider-value": "on-surface-muted",
+    "slider-hint": "on-surface-muted",
+    "slider-fill-disabled": "on-surface-disabled",
+    "slider-track-disabled": "outline",
+    "slider-thumb-edge-disabled": "on-surface-disabled",
+    "slider-label-disabled": "on-surface-disabled",
+    "slider-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Dragging", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Filled track", "token": "slider-fill", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Track", "token": "slider-track", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Thumb", "token": "slider-thumb", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Thumb edge", "token": "slider-thumb-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Stop", "token": "slider-fill", "against": "slider-track", "kind": "decoration"},
+    {"state": "rest", "part": "Label", "token": "slider-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Value", "token": "slider-value", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Hint", "token": "slider-hint", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Thumb edge", "token": "slider-thumb-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Filled track", "token": "slider-fill", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Label", "token": "slider-label", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Filled track", "token": "slider-fill", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Thumb edge", "token": "slider-thumb-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Value", "token": "slider-value", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "slider-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Thumb edge", "token": "slider-thumb-edge", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Filled track", "token": "slider-fill-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Track", "token": "slider-track-disabled", "against": "surfaces", "kind": "decoration"},
+    {"state": "disabled", "part": "Thumb edge", "token": "slider-thumb-edge-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Label", "token": "slider-label-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Continuous with a value", "use": "Target retention (70 to 97 %, default 90), eye comfort strength, opacity: label and value above, a hint in words below."},
+    {"name": "With stops", "use": "A few allowed values (for example text size): the thumb snaps to each stop and the platform's tick haptic plays."},
+    {"name": "Graph variable", "use": "A variable of a graph (g in the Graph sheet): the name and value sit before the slider; dragging redraws the graph at once."}
+  ],
+  "rtl": "The slider mirrors: the lowest value is at the right in Arabic and the filled track grows toward the left. Numbers use Arabic-Indic digits; the label and the value swap sides.",
+  "large_text": "The label, the value and the hint grow and wrap; the track and the thumb keep their size. When the label and the value no longer fit on one line, the value goes under the label.",
+  "motion": "The thumb follows the finger at once, with no easing; a tap on the track moves it there with spring-snappy (0.3 s). On iPad and iPhone the thumb grows while held; on Android the bar narrows. Haptic: a tick at each stop and at the ends. Reduced motion: a tap on the track moves the thumb at once. E-ink: the value updates when the finger lifts.",
+  "reader": [
+    {"platform": "apple", "says": "“Target retention, 90 %, adjustable. Swipe up or down to adjust the value.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Target retention, 90 percent, slider. Swipe up or down to adjust.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Target retention, slider, 90.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "UISlider in a UIViewRepresentable (SwiftUI Slider colors only the filled track and has no SliderStyle)", "colors": "minimumTrackTintColor accent, maximumTrackTintColor outline-strong, setThumbImage per state: a 28 pt circle in surface-raised with a 1.5 pt outline-strong edge (disabled: on-surface-disabled), made from the tokens.", "behaviour": "Kept: drag, tap, VoiceOver adjustable action, keyboard arrows, pointer. A custom thumb image gives up the iOS 26 glass thumb while dragging; the image grows by 12 % while held."},
+    {"platform": "android", "step": "native", "control": "Material 3 Slider (Expressive track and bar thumb)", "colors": "SliderDefaults.colors: thumbColor and activeTrackColor accent, inactiveTrackColor outline-strong, activeTickColor accent; disabled thumb and active track on-surface-disabled, disabled inactive track outline (no alpha).", "behaviour": "Native: drag, the bar narrows while dragged, TalkBack range info and adjust, keyboard arrows, 48 dp target."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Slider", "colors": "selectedColor accent, trackColor outline-strong, blockColor surface-raised, blockBorderColor outline-strong, blockBorderWidth 1.5. The disabled look is not documented: if the device check shows it under 3:1, move to step 3 (contentModifier).", "behaviour": "Native: drag, press effect, ScreenReader slider role and adjust, haptic at stops."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Deck presets (flow 6, target retention with what it costs in words), Eye comfort (flow 8), Graph sheet (flow 12), Color picker opacity (flow 2), ePub text size (flow 4).",
+    "Element list for 1.0 (#234): slider, prototype only; Width slider covers pen width.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Sliders; Material 3 Sliders (Expressive); HarmonyOS Design Slider."
+  ]
+}

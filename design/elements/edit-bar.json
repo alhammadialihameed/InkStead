@@ -1,0 +1,92 @@
+{
+  "id": "edit-bar",
+  "name": "Edit bar",
+  "group": 2,
+  "order": 8,
+  "purpose": "The labeled actions for what you selected on the page: the lasso bar (Cut, Copy, Color, Convert to text, More), the text selection bar (decision 30), the object bars for an image, a shape, a text box or a table, and the “what was said” bar under the lasso bar. It appears after the pen lifts, never while you write, and sits above the tray so it never covers the selection (decision 23). It is its own element, no longer a style of the menu. For a plain list of actions use a List menu; for the screen's own actions, the Toolbar.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The bar's fill: the raised surface over the page in every theme (decision 1); Liquid Glass on iPad and iPhone with this fallback. Decoration.",
+    "Edge": "The 1 pt edge around the bar. Decoration: over the white page in light and paper it is the edge (4:1) with the shadow that sets the bar apart; in the dark themes the bar's dark fill does (16:1 and more against the page).",
+    "Item": "An action's icon over its label; the whole cell is the target.",
+    "Divider": "The line before More. Decoration.",
+    "Highlight": "The fill of the item under the pointer or finger. Decoration.",
+    "Open fill": "The fill of the item whose popover or menu is open (Color). Decoration: the edge is the mark.",
+    "Open mark": "The 1.5 pt accent edge of the item whose popover is open: the selection mark.",
+    "Open label": "The open item's icon and label.",
+    "When said": "The time the selected ink was written during a recording (“what was said” bar).",
+    "Disabled item": "An action that doesn't apply to this selection (Convert to text when there is no handwriting); it keeps its place.",
+    "Focus ring": "2 pt ring inside the focused item."
+  },
+  "tokens": {
+    "edit-bar-bar": "surface-raised",
+    "edit-bar-edge": "outline-strong",
+    "edit-bar-label": "on-surface",
+    "edit-bar-divider": "outline",
+    "edit-bar-highlight": "surface-sunken",
+    "edit-bar-open": "accent-container",
+    "edit-bar-open-edge": "accent",
+    "edit-bar-open-label": "on-accent-container",
+    "edit-bar-meta": "on-surface-muted",
+    "edit-bar-disabled": "on-surface-disabled",
+    "edit-bar-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, lasso bar", "kind": "rest"},
+    {"key": "selected", "label": "Color open", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Copy", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Copy", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Copy", "kind": "focused"},
+    {"key": "disabled", "label": "Convert to text disabled (no handwriting)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "edit-bar-bar", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Bar", "token": "edit-bar-bar", "against": "page", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "edit-bar-edge", "against": "page", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "edit-bar-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Item", "token": "edit-bar-label", "against": "edit-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "edit-bar-divider", "against": "edit-bar-bar", "kind": "decoration"},
+    {"state": "rest", "part": "When said", "token": "edit-bar-meta", "against": "edit-bar-bar", "kind": "text"},
+    {"state": "selected", "part": "Open fill", "token": "edit-bar-open", "against": "edit-bar-bar", "kind": "decoration"},
+    {"state": "selected", "part": "Open mark", "token": "edit-bar-open-edge", "against": "edit-bar-bar", "kind": "part"},
+    {"state": "selected", "part": "Open label", "token": "edit-bar-open-label", "against": "edit-bar-open", "kind": "text"},
+    {"state": "selected", "part": "Item", "token": "edit-bar-label", "against": "edit-bar-bar", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "edit-bar-highlight", "against": "edit-bar-bar", "kind": "decoration"},
+    {"state": "hover", "part": "Item", "token": "edit-bar-label", "against": "edit-bar-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Item", "token": "edit-bar-label", "against": "edit-bar-highlight", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "edit-bar-focus", "against": "edit-bar-bar", "kind": "focus"},
+    {"state": "focused", "part": "Item", "token": "edit-bar-label", "against": "edit-bar-bar", "kind": "text"},
+    {"state": "disabled", "part": "Disabled item", "token": "edit-bar-disabled", "against": "edit-bar-bar", "kind": "disabled"},
+    {"state": "disabled", "part": "Item", "token": "edit-bar-label", "against": "edit-bar-bar", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Lasso bar", "use": "Cut, Copy, Color (opens the color Popover), Convert to text, More (a two-column List menu); above the tray (decision 23)."},
+    {"name": "Text selection bar", "use": "Selected text in a PDF, an ePub or a Markdown note: Highlight, Underline, Copy, Look up, Add to card; labeled, a tidy grid on iPhone (decision 30)."},
+    {"name": "Object bars", "use": "A selected image (Crop, Replace, Alt text, Lock), shape (fill, line, Straighten), text box (font, size, color) or table (rows, columns, header row); a long press still opens the object's List menu (decision 14)."},
+    {"name": "What was said", "use": "Ink written while recording gets a second bar under the lasso bar: when it was said, Play this part, Show in transcript; “Written at” when there is no passage (flow 5)."}
+  ],
+  "rtl": "The bar mirrors: Cut is at the right in Arabic and More at the left; labels read right to left. Icons do not flip. The “what was said” bar keeps the time at the start (the right).",
+  "large_text": "Labels grow and wrap to two lines; items widen. When the bar no longer fits the width it wraps to a second row (the iPhone grid of decision 30), and the second bar moves under it.",
+  "motion": "Fades in and rises 6 pt in duration-medium (200 ms) after the pen lifts; it never shows while the pen is down. The second bar follows 60 ms later. An item whose popover opens takes its fill in duration-short (120 ms). Reduced motion: fade only. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Selection actions, toolbar. Cut, button. Copy, button. Color, button, collapsed …” The item whose popover is open says “expanded”. Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Selection actions. Cut, button. Copy, button. Color, collapsed …” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Cut, button. Copy, button. Color …” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "InkEditBar: our own bar placed above the tray (UIEditMenuInteraction, the system edit menu, draws its own colors, sits at the selection and can't hold a Color button or icon-over-label items)", "colors": "All parts from the element tokens: bar edit-bar-bar with a 1 pt edit-bar-edge and the shadow (solid; Liquid Glass with this fallback, never the page's overlay colors: decision 1), labels edit-bar-label, open item edit-bar-open with edit-bar-open-edge, disabled edit-bar-disabled.", "behaviour": "Rebuilt: buttons with the toolbar trait for VoiceOver, keyboard focus, the Large Content Viewer, Escape to clear the selection, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-control", "control": "Our own bar in the shape of Material 3 Expressive's floating toolbar (the text selection toolbar of ActionMode is the system's and can't be colored)", "colors": "Surface color edit-bar-bar, border 1 dp edit-bar-edge, shadowElevation 3 dp; item content edit-bar-label, the open item edit-bar-open with an edit-bar-open-edge border, disabled edit-bar-disabled.", "behaviour": "Ours: buttons with Role.Button and their names, ripple, keyboard focus, Back clears the selection. Whether HorizontalFloatingToolbar (experimental in Material 3 1.4) can host labeled items is to be checked; then it is step 3. To be checked on a device with TalkBack (#236)."},
+    {"platform": "harmony", "step": "own-control", "control": "Our own bar in an overlay above the tray (the text selection menu, bindSelectionMenu, can host our builder for text only)", "colors": "Builder backgroundColor edit-bar-bar with border edit-bar-edge and a shadow; items in the tokens; disabled edit-bar-disabled through stateStyles.", "behaviour": "Ours: buttons with accessibilityText, focusBox in edit-bar-focus, back clears the selection. For selected text bindSelectionMenu with our builder may keep the system's placement: to be checked on a device (#236)."}
+  ],
+  "icons": ["text", "image", "lock"],
+  "sources": [
+    "Canvas \"Inkstead screens\": lasso bar above the tray (flow 2, LassoFinal A3; iPhone, decision 23), object bars and long-press menus (flow 2, decision 14), Lassoed ink: what was said and on iPhone (flow 5), Convert to text (flow 5), text selection in PDF and ePub (flow 4, decision 30).",
+    "Owner decisions 1 (the raised surface over the page in dark), 14, 23, 30.",
+    "Finished element pages (the catalog): Edit bar (its open question is answered by decision 1).",
+    "Element list for 1.0 (#234): Edit bar, its own element apart from the menu.",
+    "Apple HIG Edit menus and Toolbars; Material 3 Expressive Toolbars (floating); HarmonyOS Design Text selection menu."
+  ]
+}

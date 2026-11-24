@@ -1,0 +1,85 @@
+{
+  "id": "table",
+  "name": "Table",
+  "group": 5,
+  "order": 23,
+  "purpose": "A table on the page to type into: a header row and rows of cells, drawn as part of the page. The cell you type in has a lasso edge; round buttons on the edges add a column or a row. For a table of notes and their properties, use the Table view; for the bar above the table (Row, Column, Header row, Delete, Done), the Edit bar.",
+  "surfaces": ["page"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Grid lines": "The lines between cells, 1 pt, and 2 pt under the header row. Stored with the page, like ink.",
+    "Header row": "The first row in semibold. Header row in the bar turns it on or off.",
+    "Cell text": "The typed words and numbers, in black ink. Numbers line up at the end of the cell.",
+    "Selected cell": "The 2 pt lasso edge of the cell you type in. The selection mark.",
+    "Cursor": "The blinking caret in the selected cell.",
+    "Add column": "The round button on the trailing edge: adds a column at the end.",
+    "Add row": "The round button on the bottom edge: adds a row at the end.",
+    "Focus ring": "2 pt ring with a 2 pt gap when the table is focused by keyboard. In lasso, since it sits on the page."
+  },
+  "tokens": {
+    "table-line": "ink-gray",
+    "table-text": "ink-black",
+    "table-selected": "lasso",
+    "table-cursor": "lasso",
+    "table-add": "lasso",
+    "table-add-icon": "page",
+    "table-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: a table on the page", "kind": "rest"},
+    {"key": "hover", "label": "Hover: add buttons show", "kind": "hover"},
+    {"key": "pressed", "label": "Add row pressed", "kind": "pressed"},
+    {"key": "selected", "label": "Typing in a cell", "kind": "selected"},
+    {"key": "focused", "label": "Table focused by keyboard", "kind": "focused"},
+    {"key": "disabled", "label": "On a locked page: read only", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Grid lines", "token": "table-line", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Cell text", "token": "table-text", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Header row", "token": "table-text", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Add column", "token": "table-add", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Add column", "token": "table-add-icon", "against": "table-add", "kind": "text"},
+    {"state": "hover", "part": "Cell text", "token": "table-text", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Add row", "token": "table-add", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Add row", "token": "table-add-icon", "against": "table-add", "kind": "text"},
+    {"state": "selected", "part": "Selected cell", "token": "table-selected", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Cursor", "token": "table-cursor", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Cell text", "token": "table-text", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Grid lines", "token": "table-line", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Add row", "token": "table-add", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Add column", "token": "table-add-icon", "against": "table-add", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "table-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Grid lines", "token": "table-line", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Cell text", "token": "table-text", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Grid lines", "token": "table-line", "against": "surfaces", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "A cell selected", "use": "Tap a cell to type in it: the lasso edge and the cursor, the add buttons on the edges and the Edit bar above with Row, Column, Header row, Delete and Done. Tab and Return move to the next cell with a keyboard."},
+    {"name": "A new table", "use": "From the long-press menu or Insert › Table: three columns and a header row land where the finger was, with the cursor in the first empty cell."},
+    {"name": "Header row off", "use": "Header row in the bar turns the semibold first row and its 2 pt line off; the first row becomes an ordinary row."},
+    {"name": "Long press", "use": "Holding the table (not while typing) opens its menu at the spot: Add row, Add column, Copy, Duplicate, Delete last in red."}
+  ],
+  "rtl": "In Arabic the first column is at the right and new columns are added at the left; the Add column button sits on the left edge. Words start at the right of a cell; numbers keep Western digits and line up at the cell's end as typed, unless the person types Arabic digits.",
+  "large_text": "The table is part of the page and zooms with it, not with the system text size; cells keep their size. The add buttons keep 44 pt (48 dp, 48 vp) touch targets at every zoom.",
+  "motion": "The add buttons grow in from 0 when the table is selected or hovered (spring-snappy). A new row or column opens in place, the cells after it moving aside (duration-medium); the cursor moves into its first cell. Reduced motion: the buttons appear and the new row or column is there at once. E-ink: all at once, the cursor does not blink.",
+  "reader": [
+    {"platform": "apple", "says": "“Table, 3 columns, 4 rows.” A cell: “Period (s), row 3, 1.61, selected, text field, is editing.” The buttons: “Add column, button”, “Add row, button.” On a locked page: “Table, read only.”"},
+    {"platform": "android", "says": "“Table, 4 rows, 3 columns.” A cell: “1.61, Period (s), row 3, column 3, selected, editing.” The buttons: “Add column, button.”"},
+    {"platform": "harmony", "says": "“Table, 4 rows, 3 columns.” A cell: “Period (s), row 3, 1.61, selected.” The buttons: “Add column, button.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own table on the canvas layer: cells drawn by us, the selected cell a UITextView for typing; exposed as an accessibility table (UIAccessibilityContainerDataTable) so VoiceOver reads row and column headers.", "colors": "All parts from the element tokens; lines and text are stored with the page in ink-gray and ink-black.", "behaviour": "Built by us: the table navigation for VoiceOver, Tab and Return between cells, 44 pt targets on the add buttons. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own table drawn on the canvas; the selected cell a BasicTextField; semantics with collectionInfo and collectionItemInfo for each cell.", "colors": "All parts from the element tokens.", "behaviour": "Built by us: grid semantics for TalkBack, 48 dp targets on the add buttons. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own table drawn on the canvas; the selected cell a TextInput; grid accessibility roles on rows and cells.", "colors": "All parts from the element tokens.", "behaviour": "Built by us. To be checked on a device (#236)."}
+  ],
+  "icons": ["plus"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Table on the page (the board e2-table: Row, Column, Header row, Done; Length, 10 swings, Period), Long press on a table, Long press on an empty spot (Table).",
+    "Issue #173 (tables); spec 02 objects on the page (M4).",
+    "Finished element pages (the catalog): Table.",
+    "Element list for 1.0 (#234): table with add row and column.",
+    "Apple HIG Accessibility (data tables); Material 3 Data tables; HarmonyOS Design Grid."
+  ]
+}

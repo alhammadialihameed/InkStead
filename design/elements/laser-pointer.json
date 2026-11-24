@@ -1,0 +1,63 @@
+{
+  "id": "laser-pointer",
+  "name": "Laser pointer",
+  "group": 5,
+  "order": 16,
+  "purpose": "For presenting or explaining: a glowing dot follows the pen and leaves a thin trail that fades after the set time (1, 1.5 or 3 s). Nothing is written, stored or synced, and undo has no effect on it (#170). Dot mode shows only the dot. Its options sit in a panel above the tray (Tool options panel); the tool is chosen like any other in the Tool tray.",
+  "not_interactive": true,
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Dot": "The round dot under the pen tip, 14 pt, in the laser's color (red by default) with a soft glow.",
+    "Halo": "The 2 pt page-colored ring around the dot: it keeps the dot clear on a tinted page and on dark ink. Decoration: the dot carries the contrast against it.",
+    "Trail": "The thin line the pen leaves, a line and not a filled shape; it fades from its tail. Decoration: it carries no meaning beyond where the pen went.",
+    "Hover": "Where the pen hovers without touching, the dot follows (T5)."
+  },
+  "tokens": {
+    "laser-pointer-dot": "ink-red",
+    "laser-pointer-halo": "page",
+    "laser-pointer-trail": "ink-red"
+  },
+  "states": [
+    {"key": "rest", "label": "Trail: pointing", "kind": "rest"},
+    {"key": "dot", "label": "Dot mode", "kind": "rest"},
+    {"key": "fading", "label": "Trail fading", "kind": "rest"},
+    {"key": "hover", "label": "Pen hovering: the dot follows", "kind": "hover"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Dot", "token": "laser-pointer-dot", "against": "laser-pointer-halo", "kind": "part"},
+    {"state": "rest", "part": "Halo", "token": "laser-pointer-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Trail", "token": "laser-pointer-trail", "against": "surfaces", "kind": "decoration"},
+    {"state": "dot", "part": "Dot", "token": "laser-pointer-dot", "against": "laser-pointer-halo", "kind": "part"},
+    {"state": "fading", "part": "Dot", "token": "laser-pointer-dot", "against": "laser-pointer-halo", "kind": "part"},
+    {"state": "fading", "part": "Trail", "token": "laser-pointer-trail", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Hover", "token": "laser-pointer-dot", "against": "laser-pointer-halo", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Trail", "use": "The default: a thin line follows the pen and fades after the fade time (1, 1.5 or 3 s). A loop drawn around something stays open inside (T2)."},
+    {"name": "Dot", "use": "Only the glowing dot under the pen (T3)."},
+    {"name": "Presenting", "use": "In Present (Markdown slides) the laser leaves a short trail that fades (duration-long); with the page shared or on an external display others see it live (T6)."}
+  ],
+  "rtl": "Nothing to mirror: the dot and trail follow the pen. Only the options panel mirrors (Tool options panel).",
+  "large_text": "No text. The dot keeps its size at every text size.",
+  "motion": "The dot follows the pen with the same latency as wet ink (T4). The trail fades out from its tail with ease-in over the fade time. Reduce Motion (Apple), Remove animations (Android) and HarmonyOS's animation setting keep the trail, which is content the person draws, but drop the glow and end the fade without animation. E-ink: no glow and no fade; the trail clears at once after the fade time.",
+  "reader": [
+    {"platform": "apple", "says": "Not announced while pointing; the tool reads “Laser pointer, selected” in the tray. In Present, “Laser pointer on.”"},
+    {"platform": "android", "says": "The same: “Laser pointer, selected” in the tray."},
+    {"platform": "harmony", "says": "The same: “Laser pointer, selected” in the tray."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn by our canvas in a front layer that is never committed; hover through UIHoverGestureRecognizer (Apple Pencil hover)", "colors": "The dot and trail in the laser's stored color with the page-colored ring; nothing from the system.", "behaviour": "Built by us: hover preview (never an action, HIG Apple Pencil and Scribble), Reduce Motion, sharing with an external display. To be checked on an iPad with an Apple Pencil (#170, #236)."},
+    {"platform": "android", "step": "none", "control": "Drawn in our front-buffered layer like wet ink; hover through ACTION_HOVER_MOVE", "colors": "The same element tokens.", "behaviour": "Built by us: low-latency drawing, Remove animations. To be checked on a tablet with a stylus (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Drawn on our ArkUI Canvas front layer (LaserPanel holds the options)", "colors": "The same element tokens.", "behaviour": "Built by us; external display through the system's projection. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Laser pointer (Trail, Dot, options in a panel above the tray); flow 3: Present, Present: ink that fades.",
+    "Finished element pages (the catalog): Laser pointer (ink-red keeps 3:1 on every page color; danger is too light on a white page in dark mode).",
+    "docs/spec/tools/laser.md T1 to T7 (#170); spec 01 PEN-23.",
+    "Apple HIG Apple Pencil and Scribble; developer.android.com Stylus input; HarmonyOS Design."
+  ]
+}

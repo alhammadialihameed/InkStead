@@ -1,0 +1,75 @@
+{
+  "id": "badge",
+  "name": "Badge",
+  "group": 3,
+  "order": 8,
+  "purpose": "A small label that adds one fact to a tile, row, tab or answer: a count, Pinned, Sample, New, “Leaves this device” or Encrypted. Always words or a number, never a colored dot alone. It can't be tapped; the thing it sits on can. The lock on a locked notebook or page is the Lock badge, a separate element.",
+  "not_interactive": true,
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "touch_target": "None of its own: it can't be tapped. The row, tile or tab it sits on is the target.",
+  "parts": {
+    "Count": "A number in a filled capsule: unread items, open tabs, matches.",
+    "Count fill": "The capsule behind the number, in accent so it reads at 3:1 next to the row's text.",
+    "Label": "One or two words in a capsule: Pinned, Sample, Encrypted (quiet), New (accent).",
+    "Label fill": "The capsule behind a label. Decoration: the words carry it.",
+    "Warning": "“Leaves this device”, with the warning icon: an answer or a feature that sends text to your own engine.",
+    "Warning fill": "The capsule behind the warning. Decoration.",
+    "Icon": "Pin, lock with shield or warning, in the label's own color. Always with words."
+  },
+  "tokens": {
+    "badge-count-fill": "accent",
+    "badge-count-text": "on-accent",
+    "badge-neutral-fill": "surface-sunken",
+    "badge-neutral-text": "on-surface-muted",
+    "badge-new-fill": "accent-container",
+    "badge-new-text": "on-accent-container",
+    "badge-warning-fill": "warning-container",
+    "badge-warning-text": "warning"
+  },
+  "states": [
+    {"key": "rest", "label": "All six badges", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Count fill", "token": "badge-count-fill", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Count", "token": "badge-count-text", "against": "badge-count-fill", "kind": "text"},
+    {"state": "rest", "part": "Label fill", "token": "badge-neutral-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Label", "token": "badge-neutral-text", "against": "badge-neutral-fill", "kind": "text"},
+    {"state": "rest", "part": "Icon", "token": "badge-neutral-text", "against": "badge-neutral-fill", "kind": "text"},
+    {"state": "rest", "part": "Label fill", "token": "badge-new-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Label", "token": "badge-new-text", "against": "badge-new-fill", "kind": "text"},
+    {"state": "rest", "part": "Warning fill", "token": "badge-warning-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Warning", "token": "badge-warning-text", "against": "badge-warning-fill", "kind": "text"},
+    {"state": "rest", "part": "Icon", "token": "badge-warning-text", "against": "badge-warning-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Count", "use": "A number in an accent capsule at the trailing end of a sidebar row or a tab: Inbox 3, All tabs 12. Over 99 shows 99+."},
+    {"name": "Pinned", "use": "Pin and “Pinned” under a library tile; it goes when the item is unpinned (flow 1)."},
+    {"name": "Sample", "use": "“Sample” on the Welcome notebook and on sample decks, so nobody takes them for their own notes."},
+    {"name": "New", "use": "“New” in accent on a setting, a tool or a template added in this version; it goes after the first visit."},
+    {"name": "Leaves this device", "use": "Warning icon and words on an answer from your own key or server, and on each feature in Privacy › What leaves this device (flows 5, 8)."},
+    {"name": "Encrypted", "use": "Lock with shield and “Encrypted” on a notebook or a library that is encrypted (flow 8). The lock of a locked item is the Lock badge."}
+  ],
+  "rtl": "The badge sits at the trailing end, which is the left in Arabic; the icon stays before the words (at the right). Numbers use the Arabic-Indic digits when the app's language is Arabic. Icons are not mirrored.",
+  "large_text": "The badge grows with the text and never wraps; in a narrow tile it drops under the title instead of cutting the title short. The count capsule stays round and widens for two digits.",
+  "motion": "A badge appears and goes with a crossfade and a small scale from 0.8 over duration-short (200 ms); a count that changes rolls to the new number. Haptic: none. Reduced motion: crossfade only, the number swaps. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "Part of the label of what it sits on: “Inbox, 3 items, button.” “Physics, Pinned, edited today.” “Answer. Warning: leaves this device.”"},
+    {"platform": "android", "says": "Part of the content description of its row or tile: “Inbox, 3 new items.” “Physics, Pinned.” “Warning: leaves this device.”"},
+    {"platform": "harmony", "says": "Part of the accessibilityText of its row or tile: “Inbox, 3 items.” “Physics, Pinned.” “Warning: leaves this device.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "InkBadge: Text (and an Image) in a Capsule. SwiftUI's .badge(_:) on list rows and tab items can't be colored (gray in lists, red on tabs) and shows numbers only", "colors": "Count accent with on-accent; Pinned, Sample and Encrypted surface-sunken with on-surface-muted; New accent-container with on-accent-container; Leaves this device warning-container with warning.", "behaviour": "Not focusable on its own: .accessibilityElement(children: .combine) on the row puts the badge's words into the row's label. Dynamic Type, Increase Contrast. To be checked with VoiceOver on a device (#236)."},
+    {"platform": "android", "step": "native", "control": "Material 3 Badge for the count (in BadgedBox on a tab or row); the word badges are a Surface with Text in the same colors", "colors": "Badge containerColor accent, contentColor on-accent; Surface color and contentColor as on iPad and iPhone for the word badges.", "behaviour": "Not focusable; the count goes into the parent's contentDescription (semantics mergeDescendants)."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Badge for the count; the word badges are a Row with Image and Text and borderRadius", "colors": "Badge style({ badgeColor: accent, color: on-accent }); the word badges backgroundColor and fontColor as on iPad and iPhone.", "behaviour": "Not focusable; the parent's accessibilityText carries the words (to be checked on a device)."}
+  ],
+  "icons": ["alert", "lock-shield"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Library with Pinned (flow 1), Unpinned with Undo (flow 1), An answer from your engine (flow 5), Privacy: what leaves this device (flow 8), Document tabs count (flow 13).",
+    "Element list for 1.0 (#234): count, Pinned, Sample, New, “Leaves this device”, encrypted; Lock badge is apart.",
+    "AIViews.swift (Leaves this device).",
+    "Apple HIG Badges (numbers only, system color); Material 3 Badges; HarmonyOS Design Badge."
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "dialog",
+  "name": "Dialog",
+  "group": 1,
+  "order": 16,
+  "purpose": "Asks first before something that can't be undone at once: delete, clear, sign out, revert to defaults. A question as the title, one sentence that says what happens and what stays, Cancel, and the action named with a verb (Delete, not OK). It is the platform's own alert shape in our colors. For choices or a form, use a Sheet; for a short message that needs no answer, a Toast.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Container": "The alert's card over the dimmed screen. Decoration: the scrim behind it sets it apart.",
+    "Edge": "A hairline around the card. Decoration; in the high-contrast and e-ink themes it is strong enough to set the card apart from the dimmed screen.",
+    "Title": "The question.",
+    "Message": "What happens and what stays, in one or two sentences.",
+    "Button fill": "The capsule behind each action on iPad and iPhone (iOS 26). Decoration.",
+    "Cancel": "Closes the dialog and changes nothing.",
+    "Action": "The action, named with a verb; in danger when it deletes or clears.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused action."
+  },
+  "tokens": {
+    "dialog-container": "surface-raised",
+    "dialog-edge": "outline",
+    "dialog-title": "on-surface",
+    "dialog-message": "on-surface-muted",
+    "dialog-button-fill": "surface-sunken",
+    "dialog-action": "accent",
+    "dialog-danger": "danger",
+    "dialog-action-disabled": "on-surface-disabled",
+    "dialog-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Delete", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Delete", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Delete", "kind": "focused"},
+    {"key": "disabled", "label": "Action disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Container", "token": "dialog-container", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "dialog-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Title", "token": "dialog-title", "against": "dialog-container", "kind": "text"},
+    {"state": "rest", "part": "Message", "token": "dialog-message", "against": "dialog-container", "kind": "text"},
+    {"state": "rest", "part": "Button fill", "token": "dialog-button-fill", "against": "dialog-container", "kind": "decoration"},
+    {"state": "rest", "part": "Cancel", "token": "dialog-action", "against": "dialog-container", "kind": "text"},
+    {"state": "rest", "part": "Cancel", "token": "dialog-action", "against": "dialog-button-fill", "kind": "text"},
+    {"state": "rest", "part": "Action", "token": "dialog-danger", "against": "dialog-container", "kind": "text"},
+    {"state": "rest", "part": "Action", "token": "dialog-danger", "against": "dialog-button-fill", "kind": "text"},
+    {"state": "hover", "part": "Action", "token": "dialog-danger", "against": "dialog-container", "kind": "text"},
+    {"state": "hover", "part": "Action", "token": "dialog-danger", "against": "dialog-button-fill", "kind": "text"},
+    {"state": "pressed", "part": "Action", "token": "dialog-danger", "against": "dialog-container", "kind": "text"},
+    {"state": "pressed", "part": "Action", "token": "dialog-danger", "against": "dialog-button-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "dialog-focus", "against": "dialog-container", "kind": "focus"},
+    {"state": "focused", "part": "Action", "token": "dialog-danger", "against": "dialog-button-fill", "kind": "text"},
+    {"state": "disabled", "part": "Action", "token": "dialog-action-disabled", "against": "dialog-container", "kind": "disabled"},
+    {"state": "disabled", "part": "Action", "token": "dialog-action-disabled", "against": "dialog-button-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Cancel", "token": "dialog-action", "against": "dialog-container", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Destructive", "use": "Delete, Delete forever, Clear the AI log, Sign out: the action in danger, Cancel first (leading); the action is never the default for Return."},
+    {"name": "Two ways", "use": "When there are two safe answers (Delete recording and timestamps, Delete recording, keep timestamps), the actions stack, each named in full, Cancel last."},
+    {"name": "With a field", "use": "Rename and New folder: one Text field in the dialog; the action is disabled until the name is valid."}
+  ],
+  "rtl": "The dialog mirrors: the title and the message start at the right in Arabic, Cancel sits at the right and the action at the left on iPad, iPhone and HarmonyOS; on Android the buttons sit at the left edge with the action outermost.",
+  "large_text": "The title and the message grow and wrap; when the actions no longer fit side by side they stack, the action on top on Android and Cancel last on iPad and iPhone. The dialog's text scrolls if it is taller than the screen; the actions stay in view.",
+  "motion": "The scrim fades in and the dialog fades in and scales from 0.94 to 1 over 200 ms; closing reverses it in duration-short. Haptic: the platform's own; none of ours. Reduced motion: the dialog and the scrim crossfade, no scale. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Alert. Delete this recording? It goes to the trash for 30 days.” Then “Cancel, button”, “Delete, button”. Escape or the two-finger scrub is Cancel."},
+    {"platform": "android", "says": "“Delete this recording? It goes to the trash for 30 days. Alert dialog.” Then “Cancel, button”, “Delete, button”. Back is Cancel."},
+    {"platform": "harmony", "says": "“Delete this recording?, dialog. It goes to the trash for 30 days.” Then “Cancel, button”, “Delete, button”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "InkAlert: our own view in the iOS 26 alert shape, presented over a dimmed screen (SwiftUI .alert and UIAlertController have no public colors: the destructive red is systemRed, 3.55:1 even on white, and the material does not follow our themes)", "colors": "Container surface-raised (solid; Liquid Glass with this fallback) with a hairline edge in outline, title on-surface, message on-surface-muted, button capsules surface-sunken, Cancel accent, the action danger, disabled on-surface-disabled.", "behaviour": "Rebuilt: modal trait and focus on the title, VoiceOver escape and Escape key as Cancel, Return never on a destructive action, Dynamic Type, the 0.94 pop and Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236). This differs from the element list's “the platform's own alert”: the owner decides."},
+    {"platform": "android", "step": "native", "control": "Material 3 AlertDialog with TextButton actions", "colors": "containerColor surface-raised, a 1 dp border in outline through the shape modifier, titleContentColor on-surface, textContentColor on-surface-muted; dismissButton TextButton contentColor accent, confirmButton TextButton contentColor danger, disabledContentColor on-surface-disabled; scrim from the theme.", "behaviour": "Native: scrim, back and outside tap dismiss (outside tap off for destructive dialogs), TalkBack pane title, focus trapped in the dialog."},
+    {"platform": "harmony", "step": "own-style", "control": "CustomDialogController with our builder in the HDS dialog shape (AlertDialog's title and message colors follow the system theme, not ours)", "colors": "Builder backgroundColor surface-raised with border({ width: 1, color: outline }), title on-surface, message on-surface-muted, Cancel fontColor accent, the action fontColor danger, disabled on-surface-disabled; the controller's mask uses the theme scrim.", "behaviour": "Kept from the controller: the centred modal, the mask, back to dismiss, the open and close animation. Whether ScreenReader announces it as a dialog with our builder is to be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Delete this recording? (flow 5), Clear the AI log? (flow 5), Deck presets revert (flow 6), Rename and Name already used (flow 1), system permission dialogs on Android and HarmonyOS (flows 5, 9, 10).",
+    "Element list for 1.0 (#234): new, was a Sheet variant; the platform's own alert in our colors (#236).",
+    "Apple HIG Alerts; Material 3 Dialogs; HarmonyOS Design Dialog (centred, 32 vp corners, at most 400 vp, two buttons side by side)."
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "finger-chip",
+  "name": "Finger chip",
+  "group": 5,
+  "order": 17,
+  "purpose": "While the pen writes and one finger is held still on the page, a small pill just above the finger names what the pen does now (Fill, Straight line, Add to selection, the other eraser), like Shift (M10, PEN-31). A soft ring marks the finger. It sits on the paper like the lasso (decision 8, chip A1) and goes when the finger lifts; a tap on it opens Settings › Held finger.",
+  "not_interactive": true,
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Pill": "The capsule in the lasso color, with a page-colored ring around it so it reads on a tinted page.",
+    "Icon": "The tool's second behavior as a line icon, in the page color.",
+    "Name": "The behavior's name, in the page color.",
+    "Halo": "The page-colored ring around the pill and the finger ring. Decoration: the pill and ring carry the contrast against it.",
+    "Held finger": "A 2 pt lasso ring around where the finger rests, with page-colored rings inside and out."
+  },
+  "tokens": {
+    "finger-chip-pill": "lasso",
+    "finger-chip-label": "page",
+    "finger-chip-halo": "page",
+    "finger-chip-ring": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Highlighter held: Fill", "kind": "rest"},
+    {"key": "line", "label": "Pen held: Straight line", "kind": "rest"},
+    {"key": "add", "label": "Lasso held: Add to selection", "kind": "rest"},
+    {"key": "eraser", "label": "Eraser near the edge: moved inward", "kind": "rest"},
+    {"key": "pressed", "label": "Chip tapped: opens Settings › Held finger", "kind": "pressed"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Name", "token": "finger-chip-label", "against": "finger-chip-pill", "kind": "text"},
+    {"state": "rest", "part": "Icon", "token": "finger-chip-label", "against": "finger-chip-pill", "kind": "text"},
+    {"state": "rest", "part": "Pill", "token": "finger-chip-pill", "against": "finger-chip-halo", "kind": "part"},
+    {"state": "rest", "part": "Halo", "token": "finger-chip-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Held finger", "token": "finger-chip-ring", "against": "finger-chip-halo", "kind": "part"},
+    {"state": "line", "part": "Name", "token": "finger-chip-label", "against": "finger-chip-pill", "kind": "text"},
+    {"state": "line", "part": "Pill", "token": "finger-chip-pill", "against": "finger-chip-halo", "kind": "part"},
+    {"state": "add", "part": "Name", "token": "finger-chip-label", "against": "finger-chip-pill", "kind": "text"},
+    {"state": "add", "part": "Pill", "token": "finger-chip-pill", "against": "finger-chip-halo", "kind": "part"},
+    {"state": "eraser", "part": "Name", "token": "finger-chip-label", "against": "finger-chip-pill", "kind": "text"},
+    {"state": "eraser", "part": "Held finger", "token": "finger-chip-ring", "against": "finger-chip-halo", "kind": "part"},
+    {"state": "pressed", "part": "Name", "token": "finger-chip-label", "against": "finger-chip-pill", "kind": "text"},
+    {"state": "pressed", "part": "Pill", "token": "finger-chip-pill", "against": "finger-chip-halo", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "One behavior per tool", "use": "Highlighter: Fill (fill within lines). Pen, pencil, calligraphy: Straight line, snapping to 15°. Eraser: the other eraser mode. Lasso: Add to selection. Shapes: Keep proportions (T3)."},
+    {"name": "Near the edge", "use": "Near a screen edge the chip moves inward so it stays whole (T2); on a phone the finger usually rests near the bottom edge."},
+    {"name": "Tap", "use": "Tapping the chip opens Settings › Held finger, where each tool's behavior can be changed or set to Nothing (T7)."}
+  ],
+  "rtl": "The pill reads right to left with its icon at the right; it stays centered above the finger. Icons with a direction (Straight line) are drawings and do not mirror.",
+  "large_text": "The pill grows with the text size and keeps one line; if it would be wider than the space above the finger it moves inward, never over the pen tip.",
+  "motion": "The chip fades in rising 4 pt after 0.15 s of holding and fades out when the finger lifts (duration-short). Reduced motion: it fades without rising. E-ink: it appears and goes at once.",
+  "reader": [
+    {"platform": "apple", "says": "Announced once when the finger goes down: “Fill while held.” The chip is not a VoiceOver stop; the setting is in Settings › Held finger."},
+    {"platform": "android", "says": "Announced once as a polite live region: “Fill while held.”"},
+    {"platform": "harmony", "says": "Announced once: “Fill while held.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn above the touch on our canvas overlay; announced with UIAccessibility.post(.announcement)", "colors": "Every color from the element tokens.", "behaviour": "Built by us: the 0.15 s hold, the 10 pt slop that lets go (T5), the tap to Settings, Reduce Motion. To be checked on an iPad with an Apple Pencil and a finger (#236)."},
+    {"platform": "android", "step": "none", "control": "Drawn above the touch in our canvas composable's overlay; a live region announces it", "colors": "The same element tokens.", "behaviour": "Built by us: pointer input with the pen and one finger, Remove animations. To be checked on a tablet with a stylus (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Drawn above the touch on our ArkUI Canvas overlay", "colors": "The same element tokens.", "behaviour": "Built by us. To be checked on a device (#236)."}
+  ],
+  "icons": ["lasso", "eraser"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 12: Held finger: the chip; Held finger: pen draws a straight line; the chip on iPhone; Decision 8 (Finger chip look, A: lasso color with page text).",
+    "Finished element pages (the catalog): Finger chip.",
+    "docs/spec/tools/held-finger.md T1 to T8; spec 01 PEN-31, PEN-32 (fill).",
+    "Apple HIG Apple Pencil and Scribble, Gestures; Material 3 Chips; HarmonyOS Design Touchscreen gestures."
+  ]
+}

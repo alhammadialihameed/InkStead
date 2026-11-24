@@ -1,0 +1,83 @@
+{
+  "id": "review-buttons",
+  "name": "Review buttons",
+  "group": 7,
+  "order": 2,
+  "purpose": "The four ratings under a turned Flashcard: Again, Hard, Good and Easy, each with when the card comes back. Good is the main action (Return); 1 to 4 rate from a keyboard. The words carry the meaning, never the color. Any rating brings the next card. Before the card is turned, Show answer (a Button) stands in their place.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Button": "Again, Hard and Easy: a raised fill (decoration) with its edge.",
+    "Edge": "The 1 pt edge of Again, Hard and Easy, at 3:1 so each reads as a button.",
+    "Label": "The rating's word.",
+    "Interval": "When the card comes back with that rating (“1 min”, “1 day”), and the key hint 1 to 4 when a keyboard is attached.",
+    "Main button": "Good: the accent fill, the default (Return).",
+    "Main label": "Good's word and interval on the accent fill.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused button."
+  },
+  "tokens": {
+    "review-buttons-fill": "surface-raised",
+    "review-buttons-edge": "outline-strong",
+    "review-buttons-label": "on-surface",
+    "review-buttons-interval": "on-surface-muted",
+    "review-buttons-main-fill": "accent",
+    "review-buttons-main-label": "on-accent",
+    "review-buttons-disabled-fill": "surface-sunken",
+    "review-buttons-disabled-edge": "on-surface-disabled",
+    "review-buttons-disabled-label": "on-surface-disabled",
+    "review-buttons-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Good is the default", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Hard", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Good", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Good", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled while the next card slides in", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Button", "token": "review-buttons-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "review-buttons-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Label", "token": "review-buttons-label", "against": "review-buttons-fill", "kind": "text"},
+    {"state": "rest", "part": "Interval", "token": "review-buttons-interval", "against": "review-buttons-fill", "kind": "text"},
+    {"state": "rest", "part": "Main button", "token": "review-buttons-main-fill", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Main label", "token": "review-buttons-main-label", "against": "review-buttons-main-fill", "kind": "text"},
+    {"state": "hover", "part": "Edge", "token": "review-buttons-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Label", "token": "review-buttons-label", "against": "review-buttons-fill", "kind": "text"},
+    {"state": "hover", "part": "Interval", "token": "review-buttons-interval", "against": "review-buttons-fill", "kind": "text"},
+    {"state": "pressed", "part": "Main button", "token": "review-buttons-main-fill", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Main label", "token": "review-buttons-main-label", "against": "review-buttons-main-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "review-buttons-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Main label", "token": "review-buttons-main-label", "against": "review-buttons-main-fill", "kind": "text"},
+    {"state": "disabled", "part": "Button", "token": "review-buttons-disabled-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "disabled", "part": "Edge", "token": "review-buttons-disabled-edge", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Label", "token": "review-buttons-disabled-label", "against": "review-buttons-disabled-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Main label", "token": "review-buttons-disabled-label", "against": "review-buttons-disabled-fill", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "With intervals", "use": "The default: each button says when the card comes back (Study.xcstrings: “Show next interval on buttons”)."},
+    {"name": "With a keyboard", "use": "When a hardware keyboard is attached on iPad, Android tablets and HarmonyOS tablets, each button shows its key, 1 to 4; Return is Good."},
+    {"name": "Intervals hidden", "use": "With “Show next interval on buttons” off, only the words. Practice rounds (ratings not saved) keep the intervals, since the bar under the title already says nothing is saved."}
+  ],
+  "rtl": "The row mirrors: Again is on the right and Easy on the left (spec LRN-05: right to left the buttons run from Again on the right). The key hints keep their numbers 1 to 4 in the same order as the words.",
+  "large_text": "The words and intervals grow; at the largest sizes the four buttons wrap into two rows of two (Again and Hard on top), never truncating. The height grows with the text from 56 pt.",
+  "motion": "Pressing scales the button to 0.97 in duration-short (120 ms) on iPad and iPhone; on Android the pressed button squeezes its corners (Material 3 Expressive shape morph) with the ripple; on HarmonyOS the press effect. Then the next card slides in from the trailing side (300 ms) and the buttons give way to Show answer. Haptic: the platform's light impact on a rating. Reduced motion: no scale or squeeze, the next card crossfades. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Good, again in 1 day, button.” Then “Again, again in 1 minute, button”, and so on. Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Good, again in 1 day, button. Double-tap to activate.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Good, again in 1 day, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "Four SwiftUI Buttons with InkButtonStyle in an HStack (the Button element's style with a second line for the interval); keyboardShortcut 1 to 4 and .defaultAction on Good", "colors": "Fill, edge, label and interval from the element tokens; Good on accent. Pressed and disabled are drawn by the style, since the system looks can't be colored.", "behaviour": "Kept from Button: the button trait, keyboard activation, the pointer hover on iPad; the style adds the 0.97 press. The interval is part of the accessibility label."},
+    {"platform": "android", "step": "native", "control": "Material 3 Expressive ButtonGroup with three OutlinedButtons and one Button (Good), each with two Text lines", "colors": "ButtonDefaults colors: Good containerColor accent, contentColor on-accent; the others containerColor surface-raised, border outline-strong, contentColor on-surface (interval on-surface-muted); disabledContainerColor surface-sunken, disabledContentColor on-surface-disabled.", "behaviour": "Native ripple and the group's press squeeze, button role, 48 dp target; onKeyEvent maps 1 to 4 and Enter."},
+    {"platform": "harmony", "step": "native", "control": "Four ArkUI Button({ type: ButtonType.Capsule }) with a Column of two Text inside", "colors": "backgroundColor and fontColor from the element tokens; the three outlined ones with border outline-strong; disabled through stateStyles({ disabled }) with surface-sunken and on-surface-disabled.", "behaviour": "Native press effect and button role; onKeyEvent for 1 to 4 and Enter."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 6: Review: the answer and rating; Review: cloze, filled in; practice.",
+    "Finished element pages (the catalog): Review buttons.",
+    "Spec 06 LRN-05 (ratings with their next interval, Good the default, right to left from Again on the right); Study.xcstrings (Again, Hard, Good, Easy, “Show next interval on buttons”).",
+    "Apple HIG Buttons; Material 3 Expressive Button groups; HarmonyOS Design Button."
+  ]
+}

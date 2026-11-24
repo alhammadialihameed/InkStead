@@ -1,0 +1,96 @@
+{
+  "id": "presenter-bar",
+  "name": "Presenter bar",
+  "group": 6,
+  "order": 9,
+  "purpose": "The bar over a slide while a note is presented: previous and next, the slide number, the pen (ink that fades after 3 s) and the laser, Export as PDF and End. It lands from below and hides after 3 s; a tap on the slide brings it back. The notes handle under it opens this slide's notes. With an external display the iPad shows presenter view, where the same bar adds the time since Start and the clock. For the editor's own actions use the Toolbar.",
+  "surfaces": ["surface"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The bar's fill over the slide. Decoration; Liquid Glass on iPad and iPhone with this fallback.",
+    "Edge": "The 1 pt edge around the bar, at 3:1 so the bar reads over a slide of the same color.",
+    "Button": "Previous, next, pen, laser and Export as PDF: icons with names for the screen reader.",
+    "End": "The worded action that ends the show and shows the note again.",
+    "Slide number": "Where you are: 4 of 12.",
+    "Chosen tool fill": "The fill of the pen or the laser while it is chosen. Decoration: the edge is the mark.",
+    "Chosen tool mark": "The 1.5 pt accent edge of the chosen pen or laser: the selection mark.",
+    "Chosen tool icon": "The chosen tool's icon.",
+    "Highlight": "The fill of the button under the pointer or finger. Decoration.",
+    "Notes handle": "The grabber under the bar; swipe up for this slide's notes.",
+    "Time": "Presenter view: the time since Start, and the clock beside it in a quieter color.",
+    "Disabled button": "Next on the last slide, Previous on the first; it keeps its place.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused button."
+  },
+  "tokens": {
+    "presenter-bar-bar": "surface-raised",
+    "presenter-bar-edge": "outline-strong",
+    "presenter-bar-icon": "on-surface",
+    "presenter-bar-end": "accent",
+    "presenter-bar-number": "on-surface-muted",
+    "presenter-bar-tool": "accent-container",
+    "presenter-bar-tool-edge": "accent",
+    "presenter-bar-tool-icon": "on-accent-container",
+    "presenter-bar-highlight": "surface-sunken",
+    "presenter-bar-handle": "outline-strong",
+    "presenter-bar-time": "on-surface",
+    "presenter-bar-clock": "on-surface-muted",
+    "presenter-bar-disabled": "on-surface-disabled",
+    "presenter-bar-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, slide 4 of 12", "kind": "rest"},
+    {"key": "selected", "label": "Pen chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Next", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Next", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Next", "kind": "focused"},
+    {"key": "disabled", "label": "Last slide: Next off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "presenter-bar-bar", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "presenter-bar-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Button", "token": "presenter-bar-icon", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "End", "token": "presenter-bar-end", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Slide number", "token": "presenter-bar-number", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Notes handle", "token": "presenter-bar-handle", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Time", "token": "presenter-bar-time", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Time", "token": "presenter-bar-clock", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "selected", "part": "Chosen tool fill", "token": "presenter-bar-tool", "against": "presenter-bar-bar", "kind": "decoration"},
+    {"state": "selected", "part": "Chosen tool mark", "token": "presenter-bar-tool-edge", "against": "presenter-bar-bar", "kind": "part"},
+    {"state": "selected", "part": "Chosen tool icon", "token": "presenter-bar-tool-icon", "against": "presenter-bar-tool", "kind": "text"},
+    {"state": "selected", "part": "Button", "token": "presenter-bar-icon", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "presenter-bar-highlight", "against": "presenter-bar-bar", "kind": "decoration"},
+    {"state": "hover", "part": "Button", "token": "presenter-bar-icon", "against": "presenter-bar-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Button", "token": "presenter-bar-icon", "against": "presenter-bar-highlight", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "presenter-bar-focus", "against": "presenter-bar-bar", "kind": "focus"},
+    {"state": "focused", "part": "Button", "token": "presenter-bar-icon", "against": "presenter-bar-bar", "kind": "text"},
+    {"state": "disabled", "part": "Disabled button", "token": "presenter-bar-disabled", "against": "presenter-bar-bar", "kind": "disabled"},
+    {"state": "disabled", "part": "Button", "token": "presenter-bar-icon", "against": "presenter-bar-bar", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Slide bar with pen", "use": "Present on iPad: the bar lands from below and hides after 3 s. With the pen chosen, writing on a slide fades 3 s after the pen lifts and is never saved; the laser leaves a short trail."},
+    {"name": "Presenter view", "use": "With an external display or AirPlay the audience sees only the slide; the iPad shows the current slide large, the next one small, this slide's notes, and the bar with the time since Start and the clock."},
+    {"name": "On iPhone", "use": "Previous, next, laser or pen, Export as PDF and End; the slide number moves to the slide's corner and stays in the bar's spoken label, so the bar fits from 375 pt with 16 pt margins."}
+  ],
+  "rtl": "The bar mirrors: End is at the left in Arabic and Previous at the right; the previous and next chevrons flip, so next still points the way the slides go. The pen, the laser and Export don't flip. Numbers use Arabic digits (٤ من ١٢).",
+  "large_text": "The slide number and End grow; the buttons keep their size. When the bar no longer fits, the slide number moves to the slide's corner as on iPhone, and End shortens to an icon with its name for the screen reader.",
+  "motion": "The bar lands from below in duration-medium (200 ms) and fades out after 3 s without a touch; a tap on the slide brings it back. Choosing the pen or laser fills the button in duration-short (120 ms). Next slides the slide in from the trailing edge. Reduced motion: the bar and the slides crossfade. E-ink: at once, and the bar stays until End.",
+  "reader": [
+    {"platform": "apple", "says": "“Presenter controls, slide 4 of 12. Previous slide, button. Next slide, button. Pen, button, selected …” Disabled adds “dimmed”. The bar doesn't hide while VoiceOver is on."},
+    {"platform": "android", "says": "“Presenter controls, slide 4 of 12. Previous slide, button … Pen, selected …” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Slide 4 of 12. Previous slide, button … Pen, selected …” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "A capsule in a GlassEffectContainer (iOS 26; a solid fill on iOS 18) holding SwiftUI Buttons with InkButtonStyle and the pen and laser as Toggles with our tool ToggleStyle (a toolbar's toggle items can't show our selection edge)", "colors": "Bar presenter-bar-bar with a 1 pt presenter-bar-edge, icons presenter-bar-icon, End presenter-bar-end, the slide number presenter-bar-number, chosen tool presenter-bar-tool with presenter-bar-tool-edge and presenter-bar-tool-icon, disabled presenter-bar-disabled.", "behaviour": "Kept from Button and Toggle: tap, keyboard (arrows move slides, Escape ends), the selected trait, pointer hover. Ours: the 3 s hide (paused while VoiceOver or Switch Control is on), the notes handle drag. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-style", "control": "Material 3 Expressive HorizontalFloatingToolbar (experimental in 1.4) with IconButton, FilledIconToggleButton for the pen and laser, and a TextButton for End; the chosen tool's border by Modifier.border", "colors": "FloatingToolbarDefaults colors: toolbarContainerColor presenter-bar-bar; IconButtonDefaults contentColor presenter-bar-icon, disabledContentColor presenter-bar-disabled; iconToggleButtonColors checkedContainerColor presenter-bar-tool, checkedContentColor presenter-bar-tool-icon, with a 1.5 dp presenter-bar-tool-edge border.", "behaviour": "Native: ripple, Role.Button and toggle states for TalkBack, 48 dp targets, keyboard focus; the hide after 3 s is ours and pauses while TalkBack is on."},
+    {"platform": "harmony", "step": "own-style", "control": "A Row in an overlay with backgroundColor, border and borderRadius holding ArkUI Buttons (ButtonType.Circle) and Toggles of type Button for the pen and laser (HDS has no floating toolbar)", "colors": "Row backgroundColor presenter-bar-bar with border presenter-bar-edge; Button fontColor and icon fillColor presenter-bar-icon; Toggle selectedColor presenter-bar-tool with border presenter-bar-tool-edge; stateStyles disabled presenter-bar-disabled.", "behaviour": "Native press effect and ScreenReader roles; focusBox in presenter-bar-focus. The 3 s hide is ours. To be checked on a device (#236)."}
+  ],
+  "icons": ["pen"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Present, Present: ink that fades, Present: notes for this slide, Presenter view (flow 3), Present on iPhone, next slide and last slide (flow 3).",
+    "Spec 03 MD-20 and 06 LRN-12 (slides split at ---, notes swiped up, ink fades after 3 s).",
+    "Element list for 1.0 (#234): slide bar with pen, presenter view.",
+    "Apple HIG Toolbars and Playing video (controls that hide); Material 3 Expressive Toolbars (floating); HarmonyOS Design Toolbar."
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "id": "template-tile",
+  "name": "Template tile",
+  "group": 4,
+  "order": 10,
+  "purpose": "One template to choose: a paper template in the Add page and New notebook sheets (a small page with its lines and its name), or a Markdown template card in the New note gallery (its name and one line on what it asks). The chosen one gets a ring and a check. The paper options beside the tiles and the template's fields are their own elements.",
+  "surfaces": ["surface-raised"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Preview": "The small page, in the page color.",
+    "Lines": "The template's lines, dots or grid on the preview. They show the paper, they carry nothing else.",
+    "Preview edge": "The 1 pt edge of the preview and of the card, so a white page reads on a white sheet at 3:1.",
+    "Name": "The template's name under the preview.",
+    "Card": "The Markdown template card's fill.",
+    "Card title": "The Markdown template's name and its icon.",
+    "Card line": "One line on what the template asks or holds.",
+    "Selected fill": "The fill of a chosen card. Not the mark on its own.",
+    "Selected text": "Title and line on a chosen card.",
+    "Ring": "The 3 pt ring around the chosen preview, or the 2 pt edge of the chosen card: the selection mark.",
+    "Check badge": "The round badge with the check on the chosen one, so the choice shows without color.",
+    "Check": "The check in the badge.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "template-tile-page": "page",
+    "template-tile-line": "template-line",
+    "template-tile-edge": "outline-strong",
+    "template-tile-name": "on-surface",
+    "template-tile-card": "surface-sunken",
+    "template-tile-card-title": "on-surface",
+    "template-tile-card-line": "on-surface-muted",
+    "template-tile-selected-fill": "accent-container",
+    "template-tile-selected-text": "on-accent-container",
+    "template-tile-ring": "accent",
+    "template-tile-check-fill": "accent",
+    "template-tile-check": "on-accent",
+    "template-tile-disabled": "on-surface-disabled",
+    "template-tile-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover, Lined", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed, Lined", "kind": "pressed"},
+    {"key": "selected", "label": "Lined chosen", "kind": "selected"},
+    {"key": "focused", "label": "Focused, Lined", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled: a template that can't be read", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Preview", "token": "template-tile-page", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Lines", "token": "template-tile-line", "against": "template-tile-page", "kind": "decoration"},
+    {"state": "rest", "part": "Preview edge", "token": "template-tile-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Name", "token": "template-tile-name", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Card", "token": "template-tile-card", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Card title", "token": "template-tile-card-title", "against": "template-tile-card", "kind": "text"},
+    {"state": "rest", "part": "Card line", "token": "template-tile-card-line", "against": "template-tile-card", "kind": "text"},
+    {"state": "hover", "part": "Preview edge", "token": "template-tile-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Name", "token": "template-tile-name", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Preview edge", "token": "template-tile-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Name", "token": "template-tile-name", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Ring", "token": "template-tile-ring", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Check badge", "token": "template-tile-check-fill", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Check", "token": "template-tile-check", "against": "template-tile-check-fill", "kind": "text"},
+    {"state": "selected", "part": "Name", "token": "template-tile-name", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Selected fill", "token": "template-tile-selected-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Selected text", "token": "template-tile-selected-text", "against": "template-tile-selected-fill", "kind": "text"},
+    {"state": "selected", "part": "Check badge", "token": "template-tile-check-fill", "against": "template-tile-selected-fill", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "template-tile-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Name", "token": "template-tile-name", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Preview edge", "token": "template-tile-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Card title", "token": "template-tile-disabled", "against": "template-tile-card", "kind": "disabled"},
+    {"state": "disabled", "part": "Card line", "token": "template-tile-disabled", "against": "template-tile-card", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Paper template", "use": "Blank, Lined, Grid, Dotted, Cornell and the planner pages in the Add page and New notebook sheets, by group in tabs. The preview shows the real lines in the page color."},
+    {"name": "Markdown template card", "use": "The New note gallery and Insert template: a card with the template's name and one line, beside the preview of the chosen file with its fields marked. On iPhone Insert template shows them as rows with a check."},
+    {"name": "Can't be read", "use": "A template file that can't be read stays in the list, dimmed, with the reason as its line."}
+  ],
+  "rtl": "Tiles and cards run from the right; the check badge sits on the top left corner of the preview or card. Template names are translated; the paper's lines and grids do not mirror.",
+  "large_text": "Names wrap to two lines under the preview; the preview keeps its size so the paper stays readable, and fewer tiles fit a row. Cards grow with their text and stack in one column at the largest sizes.",
+  "motion": "Choosing fades the ring and check in (duration-short 120 ms, the check scales from 0 with spring-snappy); the preview of the chosen file crossfades. Pressing scales the tile or card to 0.97 on iPad and iPhone; Android shows the ripple, HarmonyOS the press effect. With reduced motion the ring and check appear at once. In e-ink mode nothing animates.",
+  "reader": [
+    {"platform": "apple", "says": "“Lined, template, selected, 2 of 10.” Card: “Lecture notes, date, course and three questions, button, selected.” Disabled: “Weekly review, dimmed, can't read this template.”"},
+    {"platform": "android", "says": "“Lined, radio button, selected, 2 of 10.” Disabled: “Weekly review, radio button, disabled.”"},
+    {"platform": "harmony", "says": "“Lined, selected.” Disabled: “Weekly review, unavailable.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own tiles: a Button per template with the isSelected trait in a LazyVGrid (PaperSheet, the New note gallery); iOS has no radio button, so the choice is the ring and the check badge.", "colors": "All parts from the element tokens.", "behaviour": "Button and selected traits, keyboard arrows move the choice, pointer hover on iPad, press scale from our style."},
+    {"platform": "android", "step": "none", "control": "Our own tiles with Modifier.selectable(role = Role.RadioButton) in a selectableGroup inside a LazyVerticalGrid; the card is an OutlinedCard", "colors": "Our drawn preview, ring and badge from the element tokens; CardDefaults.outlinedCardColors for the card.", "behaviour": "Ripple, radio semantics with position in set, 48 dp targets."},
+    {"platform": "harmony", "step": "none", "control": "Our own tiles (Column with onClick and the radio accessibility role) in a Grid; the card a Column with border", "colors": "backgroundColor, border and fontColor from the element tokens; disabled through stateStyles({ disabled }).", "behaviour": "Native press effect and focus frame; ScreenReader reads selected and position."}
+  ],
+  "icons": ["check", "note"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Add page, Change paper, New notebook (flow 2, TemplatesFinal A1); New note gallery, Templates: no match, Insert template, iPhone (flow 3, Templates A1).",
+    "Finished element pages (the catalog): Template tile.",
+    "App: PaperSheet.swift; the Markdown templates folder (03 MD-11).",
+    "Apple HIG Collections; Material 3 Cards, Radio button; HarmonyOS Design Grid, Radio."
+  ]
+}

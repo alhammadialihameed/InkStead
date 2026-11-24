@@ -1,0 +1,93 @@
+{
+  "id": "filter-menu-chip",
+  "name": "Filter menu chip",
+  "group": 1,
+  "order": 11,
+  "purpose": "A filter that opens a menu of values (Folder, Tag, Date, Kind, Deck). It shows the filter's name and a chevron; once a value is set it names what it shows and gets its own clear (×) button. For a filter that only turns on and off, use the Tag and filter chip.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "set",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Fill": "The chip behind the name. Decoration.",
+    "Edge": "The 1 pt edge, at 3:1 on every surface.",
+    "Name": "The filter's name (Folder) before a value is set, or what it shows (Folder: Biology) after.",
+    "Chevron": "The down chevron that says the chip opens a menu. It turns over while the menu is open.",
+    "Set fill": "The accent container fill once a value is set. Decoration: it never shows the set state alone.",
+    "Set edge": "The 1.5 pt accent edge once a value is set: the selection mark. On Android the leading check is a second one.",
+    "Clear": "The × that clears this filter only. Its own button, with its own label.",
+    "Count": "“N of M” after the row of chips, while any filter is on.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "filter-menu-chip-fill": "surface-raised",
+    "filter-menu-chip-edge": "outline-strong",
+    "filter-menu-chip-label": "on-surface",
+    "filter-menu-chip-chevron": "on-surface-muted",
+    "filter-menu-chip-count": "on-surface-muted",
+    "filter-menu-chip-set-fill": "accent-container",
+    "filter-menu-chip-set-edge": "accent",
+    "filter-menu-chip-set-label": "on-accent-container",
+    "filter-menu-chip-clear": "on-accent-container",
+    "filter-menu-chip-disabled": "on-surface-disabled",
+    "filter-menu-chip-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, no value", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed", "kind": "pressed"},
+    {"key": "open", "label": "Menu open", "kind": "pressed"},
+    {"key": "set", "label": "Value set", "kind": "selected"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Fill", "token": "filter-menu-chip-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "filter-menu-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Name", "token": "filter-menu-chip-label", "against": "filter-menu-chip-fill", "kind": "text"},
+    {"state": "rest", "part": "Chevron", "token": "filter-menu-chip-chevron", "against": "filter-menu-chip-fill", "kind": "text"},
+    {"state": "hover", "part": "Edge", "token": "filter-menu-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Name", "token": "filter-menu-chip-label", "against": "filter-menu-chip-fill", "kind": "text"},
+    {"state": "pressed", "part": "Edge", "token": "filter-menu-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Name", "token": "filter-menu-chip-label", "against": "filter-menu-chip-fill", "kind": "text"},
+    {"state": "open", "part": "Edge", "token": "filter-menu-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "open", "part": "Chevron", "token": "filter-menu-chip-chevron", "against": "filter-menu-chip-fill", "kind": "text"},
+    {"state": "set", "part": "Set fill", "token": "filter-menu-chip-set-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "set", "part": "Set edge", "token": "filter-menu-chip-set-edge", "against": "surfaces", "kind": "part"},
+    {"state": "set", "part": "Name", "token": "filter-menu-chip-set-label", "against": "filter-menu-chip-set-fill", "kind": "text"},
+    {"state": "set", "part": "Chevron", "token": "filter-menu-chip-set-label", "against": "filter-menu-chip-set-fill", "kind": "text"},
+    {"state": "set", "part": "Clear", "token": "filter-menu-chip-clear", "against": "filter-menu-chip-set-fill", "kind": "text"},
+    {"state": "set", "part": "Count", "token": "filter-menu-chip-count", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "filter-menu-chip-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Edge", "token": "filter-menu-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "focused", "part": "Name", "token": "filter-menu-chip-label", "against": "filter-menu-chip-fill", "kind": "text"},
+    {"state": "disabled", "part": "Edge", "token": "filter-menu-chip-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Name", "token": "filter-menu-chip-disabled", "against": "filter-menu-chip-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Chevron", "token": "filter-menu-chip-disabled", "against": "filter-menu-chip-fill", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "No value set", "use": "The filter's name and a chevron. A tap opens its menu (the List menu element) with tick boxes and a count per value."},
+    {"name": "Value set, with clear", "use": "The chip names what it shows (Folder: Biology, +chem) and has its own clear button; ticking more values in the menu widens the filter (Folder: 2)."},
+    {"name": "Row of filters", "use": "Search (Kind, Folder, Tag, Date, Source, Color), Tasks, Table view, the quiz deck and the timer's “counts toward”: a scrolling row, with “N of M” at the end while a filter is on and Save view only then."}
+  ],
+  "rtl": "The row starts on the right in Arabic. The chevron stays after the name (on the left) and does not mirror; the clear button is the last thing in the chip. The menu grows from the chip's leading edge.",
+  "large_text": "The chip grows with the text; a long value (a long folder name) truncates in the middle at 24 characters and is read in full. The row scrolls sideways instead of wrapping in a toolbar, and wraps in a sheet. The touch target stays 44 pt.",
+  "motion": "Opening grows the menu from 0.94 at its chip (duration-short, 200 ms ease-out) and turns the chevron over; setting a value fills the chip in duration-short, and the results crossfade (200 ms). With reduced motion the menu and the chip crossfade in 120 ms. In e-ink mode they change at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Folder, Biology, pop-up button.” With a value, the clear button: “Clear filter, button.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Folder: Biology, selected, filter, drop-down list. Double-tap to open.” Then “Clear filter, button.”"},
+    {"platform": "harmony", "says": "“Folder, Biology, button, menu.” Then “Clear filter, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "SwiftUI Menu with InkFilterChipStyle (a MenuStyle) drawing the label; the clear button sits beside it in the same capsule", "colors": "The chip from the element tokens. The menu's rows and background are the system's (Menu can't color them); the tick is the tint.", "behaviour": "Native menu: grows from the chip, keyboard and pointer, VoiceOver pop-up button. On iOS 26 the menu is system glass."},
+    {"platform": "android", "step": "native", "control": "Material 3 FilterChip with a trailing ArrowDropDown icon and a DropdownMenu anchored to it", "colors": "FilterChipDefaults.filterChipColors and filterChipBorder as in the Tag and filter chip; trailingIconColor on-surface-muted, selectedTrailingIconColor on-accent-container. DropdownMenu containerColor surface-raised, MenuItemColors from the tokens.", "behaviour": "Native ripple, drop-down semantics, 48 dp target; the leading check shows when a value is set."},
+    {"platform": "harmony", "step": "own-style", "control": "ArkUI Button({ type: ButtonType.Capsule }) with bindMenu; Select is not used because it has no edge color", "colors": "backgroundColor, fontColor and border from the element tokens through stateStyles; the menu with menuItemContentModifier rows in our colors.", "behaviour": "Native press effect and menu; check on a device that the screen reader says the menu is there."}
+  ],
+  "icons": ["chevron-down", "check", "close"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Search filters Kind, Folder, Tag, Date, Source, Color (flow 5); Tasks: Folder filter menu and filtered by +chem (flow 9); Base filters (flow 3); quiz deck and timer (flow 6).",
+    "Finished element pages (the catalog): Filter menu chip.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Pull-down buttons and Menus; Material 3 Filter chips with menus; HarmonyOS Design Menu."
+  ]
+}
