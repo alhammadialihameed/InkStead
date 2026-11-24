@@ -362,7 +362,7 @@ fun NotebookEditorScreen(
     androidx.compose.runtime.DisposableEffect(controller) {
         onDispose {
             val turning = context.findActivity()?.isChangingConfigurations == true
-            if (!turning) org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokeCount)
+            if (!turning) org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, controller.scene.size)
         }
     }
     // Flow 2: "Write on the page. Tap the active pen again for its settings." as a tip: at most one
@@ -463,7 +463,7 @@ fun NotebookEditorScreen(
     }
     // Back to the library: the first notebook, left with ink, says where it went (flow 11).
     val exit = rememberCanvasExit {
-        org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+        org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, controller.scene.size)
         onBack()
     }
     LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
