@@ -148,8 +148,25 @@ fn bisector(prev: P, c: P, next: P) -> Option<(P, f64)> {
     Some(((bis.0 / l, bis.1 / l), theta / 2.0))
 }
 
-/// Every handle of a shape, in a fixed order.
+/// Marks the `shape` JSON of a stroke whose transform is more than a move: its handles would be in
+/// the wrong place, so it has none.
+pub const TRANSFORMED: &str = "transformed";
+
+/// Whether a transform only moves (no turn, mirror or scale).
+pub fn is_translation(t: &[f64; 6]) -> bool {
+    const EPS: f64 = 1e-6;
+    (t[0] - 1.0).abs() < EPS && t[1].abs() < EPS && t[2].abs() < EPS && (t[3] - 1.0).abs() < EPS
+}
+
+fn transformed(m: &Map<String, Value>) -> bool {
+    m.get(TRANSFORMED).and_then(Value::as_bool) == Some(true)
+}
+
+/// Every handle of a shape, in a fixed order; none for a turned, mirrored or scaled one.
 pub fn handles(m: &Map<String, Value>) -> Vec<Handle> {
+    if transformed(m) {
+        return Vec::new();
+    }
     let kind = kind_of(m);
     let mut out = Vec::new();
     match kind {
@@ -260,6 +277,9 @@ fn deg_of(c: P, p: P) -> f64 {
 /// corner: every corner takes the same radius. `None` for a handle the
 /// shape doesn't have.
 pub fn drag(m: &Map<String, Value>, id: &str, x: f64, y: f64, all: bool) -> Option<HandleDrag> {
+    if transformed(m) {
+        return None;
+    }
     let kind = kind_of(m);
     let mut out = m.clone();
     let p = (x, y);
