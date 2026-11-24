@@ -380,11 +380,22 @@ export struct InkOutlineRow {
   /** A level 1 heading with headings under it: true open, false closed; undefined for none. */
   @Prop open: boolean | undefined = undefined;
   @Prop current: boolean = false;
+  /** A heading on a deleted page: muted and drawn through, and it opens nothing. */
+  @Prop struck: boolean = false;
+  @Prop hasMenu: boolean = false;
+  @Prop moreLabel: ResourceStr = '';
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  @State menuShown: boolean = false;
+  /** The heading's menu (Rename, Indent, Outdent, Move up, Move down, Delete). */
+  @BuilderParam menu: () => void = this.noMenu;
   onTap: () => void = () => {};
   onToggle: () => void = () => {};
+
+  @Builder
+  noMenu() {
+  }
 
   build() {
     Row({ space: Spacing.s2 }) {
@@ -393,7 +404,7 @@ export struct InkOutlineRow {
           .width(1)
           .height(InkTheme.hitTarget(this.mode()) - Spacing.s2)
           .backgroundColor(this.look().indent)
-          .margin({ start: LengthMetrics.vp(Spacing.s4) })
+          .margin({ start: LengthMetrics.vp(Spacing.s4 + (this.level - 2) * Spacing.s4) })
       }
       if (this.open !== undefined) {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
@@ -408,14 +419,36 @@ export struct InkOutlineRow {
         .onClick(() => this.onToggle())
       }
       Text(this.words)
-        .fontSize(TypeSize.body)
+        .fontSize(this.level === 1 ? TypeSize.body : TypeSize.subhead)
         .fontWeight(this.level === 1 ? FontWeights.headline : FontWeights.body)
-        .fontColor(this.current ? this.look().currentText : this.look().heading)
+        .fontColor(this.struck ? this.look().disabled : (this.current ? this.look().currentText : this.look().heading))
+        .decoration({ type: this.struck ? TextDecorationType.LineThrough : TextDecorationType.None })
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
       if (this.page.length > 0) {
         Text(this.page)
           .fontSize(TypeSize.footnote)
           .fontColor(this.current ? this.look().currentText : this.look().page)
+      }
+      if (this.hasMenu) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: InkGlyphs.more, color: this.look().disclosure, iconSize: 20 })
+        }
+        .width(36)
+        .height(36)
+        .responseRegion({ x: -6, y: -6, width: 48, height: 48 })
+        .backgroundColor('#00000000')
+        .accessibilityText(inkString(this.getUIContext().getHostContext(), this.moreLabel))
+        .id(`${this.controlId}More`)
+        .bindMenu(this.menuShown, this.menu, InkOverlay.menu({
+          onDisappear: () => {
+            this.menuShown = false;
+          }
+        }))
+        .onClick(() => {
+          this.menuShown = true;
+        })
       }
     }
     .width('100%')
@@ -426,11 +459,17 @@ export struct InkOutlineRow {
     .border(this.current ? { width: 1.5, color: this.look().currentEdge } : { width: 0 })
     .focusable(true)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
-    .accessibilityGroup(true)
-    .accessibilityText(inkString(this.getUIContext().getHostContext(), this.spoken))
+    // With a menu the row isn't one item, so the screen reader reaches ⋯ too.
+    .accessibilityGroup(!this.hasMenu)
+    .accessibilityText(inkString(this.getUIContext().getHostContext(),
+      typeof this.spoken === 'string' && this.spoken.length === 0 ? this.words : this.spoken))
     .attributeModifier(new InkSelectedRow(this.current))
     .id(this.controlId)
-    .onClick(() => this.onTap())
+    .onClick(() => {
+      if (!this.struck) {
+        this.onTap();
+      }
+    })
   }
 
   private mode(): number {
