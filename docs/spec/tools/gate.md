@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `b744e242`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `e3ff4776`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -19,7 +19,9 @@ file): it reads the test tables of the specs, finds each named test in the code,
 - **🟡 n not run**: the tests exist and compile, but there is no evidence of a run on that platform.
 - **◽ core**: the behaviour is the core's; the apps call the core and draw what it returns, so the core test
   covers it. **🖥 sim** adds a simulator check of how the app shows it.
-- **📱 device**: needs a real Pencil, pen, palm or frame timing on hardware (listed under "Before release").
+- **📱 device**: needs a real Pencil, pen, palm or frame timing on hardware: the steps of
+  [device-checks.md](../../perf/device-checks.md). Its results show here as **✅ date · device check** (or ❌), and
+  as **📱✅ date** after a cell whose tests already ran.
 - **⏳ later**: waits for another phase (new controls after the design system #308–#341, Phase 3 screenshot
   comparison, Phase 4 collaboration).
 - **❌ gap**: no test where there should be one.
@@ -384,7 +386,7 @@ Core, Android JVM and HarmonyOS columns as they were. Commit `docs/spec/tools/ga
 gh pr list --state merged --limit 400 --json number,title,body,mergedAt > prs.json
 python3 tools/gate/evidence.py evidence.json
 python3 tools/gate/inventory.py . evidence.json prs.json <cargo-test-log> android/app/build/test-results/testDebugUnitTest harmony/entry/.test/default/intermediates/test/coverage_data/test_result.txt inventory.json
-python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" --previous <the committed gate.md> --runs tools/gate/runs.json --flaky tools/gate/flaky.txt
+python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" --previous <the committed gate.md> --runs tools/gate/runs.json --flaky tools/gate/flaky.txt --devices docs/perf/device-checks.md
 ```
 
 `evidence.py` reads the xcresult bundles and Android test results kept under `~/Documents/Inkstead/*` on this Mac
