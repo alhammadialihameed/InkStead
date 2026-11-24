@@ -58,6 +58,10 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("font-picker", "Font picker", 1) { FontPickerGallery() },
     GalleryEntry("toolbar", "Toolbar", 2) { ToolbarGallery() },
     GalleryEntry("tab-bar", "Tab bar", 2) { TabBarGallery() },
+    GalleryEntry("sheet", "Sheet", 2) { SheetGallery() },
+    GalleryEntry("list-menu", "List menu", 2) { ListMenuGallery() },
+    GalleryEntry("card", "Card", 2) { CardGallery() },
+    GalleryEntry("section-header", "Section header", 2) { SectionHeaderGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -410,4 +414,90 @@ private fun TabBarGallery() {
             Text(names[section], color = LocalInkColors.current.onSurface, modifier = Modifier.padding(16.dp).testTag("tab-bar-content"))
         }
     }
+}
+
+@Composable
+private fun SheetGallery() {
+    var open by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("none") }
+    InkButton("New folder", { open = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("sheet-open"))
+    Text("Result: $result", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("sheet-result"))
+    if (open) {
+        InkSheet(
+            title = "New folder",
+            cancelLabel = "Cancel",
+            onCancel = { open = false; result = "cancel" },
+            doneLabel = "Done",
+            onDone = { open = false; result = "done $name" },
+            doneEnabled = name.isNotBlank(),
+            changed = name.isNotEmpty(),
+        ) {
+            InkTextField(name, { name = it }, "Name", modifier = Modifier.testTag("sheet-name"))
+        }
+    }
+}
+
+@Composable
+private fun ListMenuGallery() {
+    var open by remember { mutableStateOf(false) }
+    var sort by remember { mutableStateOf("Date edited") }
+    var picked by remember { mutableStateOf("none") }
+    androidx.compose.foundation.layout.Box {
+        InkIconButton(InkIcon.More, "More", { open = true }, modifier = Modifier.testTag("list-menu-open"))
+        InkListMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            items = listOf(
+                InkMenuItem.Title("Sort by"),
+                InkMenuItem.Tick("Name", sort == "Name") { sort = "Name"; open = false },
+                InkMenuItem.Tick("Date edited", sort == "Date edited") { sort = "Date edited"; open = false },
+                InkMenuItem.Separator,
+                InkMenuItem.Action("Rename", { picked = "rename"; open = false }, icon = androidx.compose.ui.res.painterResource(InkIcon.Pencil.res)),
+                InkMenuItem.Action("Share", {}, enabled = false),
+                InkMenuItem.Separator,
+                InkMenuItem.Action("Move to trash", { picked = "trash"; open = false }, danger = true),
+            ),
+        )
+    }
+    Text("Sort: $sort, picked: $picked", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("list-menu-result"))
+}
+
+@Composable
+private fun CardGallery() {
+    var synced by remember { mutableStateOf(0) }
+    InkCard(
+        title = "Synced",
+        text = "4 devices, last change 2 minutes ago",
+        icon = androidx.compose.ui.res.painterResource(InkIcon.Synced.res),
+        action = { InkButton("Sync now", { synced++ }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("card-sync")) },
+        modifier = Modifier.testTag("card-status"),
+    )
+    InkCard(title = "Notebook info", modifier = Modifier.testTag("card-info")) {
+        InkInfoRow("Pages", "42")
+        InkInfoRow("Size", "18 MB")
+    }
+    InkActionCard("Import PDF", { synced++ }, text = "From Files or another app", icon = androidx.compose.ui.res.painterResource(InkIcon.Pdf.res), modifier = Modifier.testTag("card-action"))
+    Text("Pressed $synced", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("card-pressed"))
+}
+
+@Composable
+private fun SectionHeaderGallery() {
+    var open by remember { mutableStateOf(true) }
+    var moved by remember { mutableStateOf(false) }
+    InkSectionHeader(
+        title = "Overdue",
+        count = "2 tasks",
+        expanded = open,
+        onToggle = { open = !open },
+        expandedLabel = "Expanded",
+        collapsedLabel = "Collapsed",
+        overdue = true,
+        actionLabel = "Move to today",
+        onAction = { moved = true },
+        modifier = Modifier.testTag("section-overdue"),
+    )
+    if (open) Text(if (moved) "Moved" else "Hand in the lab report", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(horizontal = 16.dp).testTag("section-rows"))
+    InkSectionHeader("Today", count = "3 tasks", modifier = Modifier.testTag("section-today"))
+    InkSectionHeader("Sync", small = true, modifier = Modifier.testTag("section-settings"))
 }
