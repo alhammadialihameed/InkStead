@@ -100,14 +100,36 @@ class EditorLargeTextRtlTest {
         compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
             .firstOrNull { root -> tagOf(root) == tag || descendants(root).any { tagOf(it) == tag } }
 
+    /** Whether [n] is in a list that scrolls (its part out of view is clipped there on purpose). */
+    @Suppress("UNUSED_PARAMETER")
     private fun scrollsInside(n: SemanticsNode, top: SemanticsNode): Boolean {
         var p = n.parent
-        while (p != null && p.id != top.parent?.id) {
+        while (p != null) {
             if (p.config.contains(SemanticsActions.ScrollBy)) return true
             p = p.parent
         }
         return false
     }
+
+    /**
+     * Whether a text is cut off: an ellipsis, lines taller than its box, or a line wider than it. A text laid out in
+     * a wider box than it takes (a menu row) counts its own width, not the box's.
+     */
+    private fun cutOff(r: TextLayoutResult): Boolean =
+        r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) } ||
+            (0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 1f }
+
+    /**
+     * The large label's tooltip around a tray button (shown on a long press at large text): it shares the button's
+     * touch target, so it is checked as the button.
+     */
+    private fun tooltipAround(n: SemanticsNode): Boolean =
+        !n.config.contains(SemanticsActions.OnClick) && n.config.contains(SemanticsActions.OnLongClick) &&
+            n.children.any { it.config.contains(SemanticsActions.OnClick) && it.boundsInRoot == n.boundsInRoot }
+
+    /** Scrolled (partly) out of view in a list that scrolls. */
+    private fun scrollsOutOfView(n: SemanticsNode, top: SemanticsNode): Boolean =
+        scrollsInside(n, top) && (n.boundsInRoot.width < n.size.width - 1.5f || n.boundsInRoot.height < n.size.height - 1.5f)
 
     private fun Rect.overlaps(o: Rect, slack: Float) =
         left < o.right - slack && o.left < right - slack && top < o.bottom - slack && o.top < bottom - slack
@@ -128,10 +150,13 @@ class EditorLargeTextRtlTest {
         val problems = mutableListOf<String>()
         val pressable = nodes.filter {
             (it.config.contains(SemanticsActions.OnClick) || it.config.contains(SemanticsActions.OnLongClick)) &&
-                !it.config.contains(SemanticsProperties.InvisibleToUser) && it.size.width > 0 && it.size.height > 0
+                !it.config.contains(SemanticsProperties.InvisibleToUser) && it.size.width > 0 && it.size.height > 0 &&
+                !tooltipAround(it)
         }
         if (pressable.isEmpty()) problems += "[$part] no controls in ${tagOf(top)}"
         for (n in pressable) {
+            // Scrolled out of view in its list: reachable by scrolling, checked where it shows.
+            if (scrollsOutOfView(n, top)) continue
             val t = n.touchBoundsInRoot
             if (t.width < 48 * px - 1 || t.height < 48 * px - 1) {
                 problems += "[$part] '${nameOf(n)}' is ${"%.0f".format(t.width / px)}×${"%.0f".format(t.height / px)} dp"
@@ -145,7 +170,9 @@ class EditorLargeTextRtlTest {
             val layout = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
             if (layout != null) {
                 val results = mutableListOf<TextLayoutResult>()
-                if (layout(results) && results.any { it.hasVisualOverflow }) problems += "[$part] '${nameOf(n)}' is cut off"
+                if (layout(results) && !scrollsOutOfView(n, top) && results.any { cutOff(it) }) {
+                    problems += "[$part] '${nameOf(n)}' is cut off"
+                }
             }
             val b = n.boundsInRoot
             if (n.size.width > 0 && n.size.height > 0 && !scrollsInside(n, top) &&

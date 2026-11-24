@@ -21,6 +21,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -173,7 +174,10 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
     // Hold a pen, then drag it along the row: it lands in the slot it is dropped over.
     var dragging by remember { mutableStateOf<String?>(null) }
     var dragX by remember { mutableStateOf(0f) }
-    val stepPx = with(density) { (68.dp + 8.dp).toPx() }
+    // A pen's name has room at every text size: the pens grow with the font (M3 accessibility), all alike, so a
+    // dragged pen still moves one width per slot.
+    val presetWidth = 68.dp * density.fontScale.coerceIn(1f, 2f)
+    val stepPx = with(density) { (presetWidth + 8.dp).toPx() }
     val earlier = stringResource(R.string.move_earlier)
     val later = stringResource(R.string.move_later)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,7 +196,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(68.dp)
+                            .width(presetWidth)
                             .zIndex(if (lifted) 1f else 0f)
                             .graphicsLayer {
                                 translationX = if (lifted) dragX else 0f
@@ -229,7 +233,10 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                             .padding(vertical = 6.dp),
                     ) {
                         StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
-                        Text(preset.name, style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1)
+                        Text(
+                            preset.name, style = MaterialTheme.typography.labelMedium, color = ink.onSurface, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -266,41 +273,48 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
             Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
         }
     }
-    // Five widths, then Opacity beside them (flow 2, Pen settings A2); the board has no width slider.
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PenDefaults.widthOptions(pen).forEach { w ->
-            val on = abs(w - style.width) < 0.05f
-            val label = stringResource(R.string.width_option, mmLabel(w))
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(width = 56.dp, height = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (on) ink.onSurface else ink.surface)
-                    .clickable(onClick = { actions.onWidth(w) })
-                    .semantics { contentDescription = label; role = Role.Button; selected = on },
-            ) {
-                val dark = isSystemInDarkTheme()
-                val c = if (on) ink.surfaceRaised else Color(InkColor.toArgb(style.color))
-                    .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
-                // The prototype's wave, in a 40 by 30 box.
-                Canvas(Modifier.size(width = 36.dp, height = 26.dp)) {
-                    val px = (w * 1.6f).coerceIn(1.5f, 16f) * density / 2
-                    val k = size.width / 40f
-                    val wave = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(5f * k, 22f * k)
-                        cubicTo(9f * k, 8f * k, 15f * k, 6f * k, 17f * k, 16f * k)
-                        cubicTo(19f * k, 26f * k, 23f * k, 28f * k, 27f * k, 18f * k)
-                        cubicTo(31f * k, 8f * k, 33f * k, 8f * k, 35f * k, 12f * k)
+    // Five widths, then Opacity beside them (flow 2, Pen settings A2); the board has no width slider. Where there
+    // is no room beside them (a phone at large text), Opacity goes under them instead of losing its words.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.align(Alignment.CenterVertically),
+        ) {
+            PenDefaults.widthOptions(pen).forEach { w ->
+                val on = abs(w - style.width) < 0.05f
+                val label = stringResource(R.string.width_option, mmLabel(w))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) ink.onSurface else ink.surface)
+                        .clickable(onClick = { actions.onWidth(w) })
+                        .semantics { contentDescription = label; role = Role.Button; selected = on },
+                ) {
+                    val dark = isSystemInDarkTheme()
+                    val c = if (on) ink.surfaceRaised else Color(InkColor.toArgb(style.color))
+                        .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
+                    // The prototype's wave, in a 40 by 30 box.
+                    Canvas(Modifier.size(width = 36.dp, height = 26.dp)) {
+                        val px = (w * 1.6f).coerceIn(1.5f, 16f) * density / 2
+                        val k = size.width / 40f
+                        val wave = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(5f * k, 22f * k)
+                            cubicTo(9f * k, 8f * k, 15f * k, 6f * k, 17f * k, 16f * k)
+                            cubicTo(19f * k, 26f * k, 23f * k, 28f * k, 27f * k, 18f * k)
+                            cubicTo(31f * k, 8f * k, 33f * k, 8f * k, 35f * k, 12f * k)
+                        }
+                        drawPath(wave, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = px, cap = StrokeCap.Round))
                     }
-                    drawPath(wave, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = px, cap = StrokeCap.Round))
                 }
             }
         }
         val opacity = actions.opacity
         val onOpacity = actions.onOpacity
         if (opacity != null && onOpacity != null) {
-            Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Column(Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically).padding(start = Spacing.s3)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.pen_opacity), style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
                     Text(stringResource(R.string.nb_percent, Math.round(opacity * 100)), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
@@ -373,9 +387,17 @@ private fun WatercolorWetness(wetness: Float, onWetness: (Float) -> Unit) {
     val steps = org.inkstead.app.ink.Watercolor.WETNESS_STEPS
     val on = org.inkstead.app.ink.Watercolor.wetnessStep(wetness, steps)
     val names = listOf(R.string.cv_watercolor_dry, R.string.cv_watercolor_medium, R.string.cv_watercolor_wet)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("watercolorWetness")) {
-        Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.padding(end = Spacing.s2))
-        steps.forEachIndexed { i, w -> Chip(stringResource(names[i]), i == on) { onWetness(w) } }
+    // The chips go to the next line where they don't fit beside the name (a phone at large text).
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.testTag("watercolorWetness"),
+    ) {
+        Text(
+            stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge, color = ink.onSurface,
+            modifier = Modifier.align(Alignment.CenterVertically).padding(end = Spacing.s2),
+        )
+        steps.forEachIndexed { i, w -> Box(Modifier.align(Alignment.CenterVertically)) { Chip(stringResource(names[i]), i == on) { onWetness(w) } } }
     }
 }
 
