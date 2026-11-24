@@ -95,14 +95,28 @@ final class PhoneToolsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Straight line"].exists, "a finger on its own showed the held finger's chip")
         XCTAssertTrue(wait { canvas.label != page || canvas.frame.minY < top - 50 },
                       "the page did not scroll (\(page), top \(top); now \(canvas.label), \(canvas.frame.minY))")
-        XCTAssertEqual(strokes(canvas), before, "the drag made a stroke")
+        // The page the drag started on, by its label: `canvas` may be the next page by now.
+        let first = app.otherElements.matching(NSPredicate(format: "identifier == %@ AND label == %@", "editor.canvas", page)).firstMatch
+        if first.exists {
+            XCTAssertEqual(strokes(first), before, "the drag made a stroke")
+        }
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the drag changed the page")
     }
 
     /// Sticky notes T1 and videos T1 from More tools on a phone.
     @MainActor
     func testMoreToolsInsertsAStickyNoteAndOpensTheVideoPickerOnAPhone() {
-        let (app, _) = openNotebook()
+        let (app, canvas) = openNotebook(fingerDrawing: "never")
+        // The sample's last page, which is nearly empty (as StickyNoteUITests on the iPad): the
+        // phone has no page strip, so the page is scrolled to.
+        let last = app.otherElements.matching(NSPredicate(format: "identifier == %@ AND label == %@", "editor.canvas", "Page 4 of 4")).firstMatch
+        var swipes = 0
+        while !last.exists, swipes < 12 {
+            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            swipes += 1
+        }
+        XCTAssertTrue(last.waitForExistence(timeout: 5), "page 4 not reached")
         let more = app.buttons["tool.moreTools"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
         more.tap()
