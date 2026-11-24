@@ -156,6 +156,7 @@ struct InkSliderTrack: UIViewRepresentable {
 
 /// Sends the slider's changes on. Every value it hands on is the slider's own value at that moment, snapped to the
 /// stops: `onValueEnd` gets the value the thumb was let go at, also when the last change and the lift arrive together.
+@MainActor
 final class InkSliderCoordinator: NSObject {
     struct State {
         var range: ClosedRange<Double>

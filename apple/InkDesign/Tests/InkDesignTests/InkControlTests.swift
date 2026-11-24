@@ -157,7 +157,8 @@ final class InkSliderTests: XCTestCase {
                 XCTAssertTrue(Self.close(middle, try Self.srgb(look.thumb)), "thumb, \(theme.rawValue): \(middle)")
                 XCTAssertTrue(Self.close(edge, try Self.srgb(look.thumbEdge)), "edge, \(theme.rawValue), enabled \(enabled): \(edge)")
                 let held = InkSliderCoordinator.thumb(look, size: InkSliderMetrics.thumb * InkSliderMetrics.heldGrowth)
-                XCTAssertEqual(held.size.width, InkSliderMetrics.thumb * 1.12, accuracy: 0.01)
+                // Rounded to whole device pixels.
+                XCTAssertEqual(held.size.width, InkSliderMetrics.thumb * 1.12, accuracy: 1 / held.scale)
             }
         }
     }

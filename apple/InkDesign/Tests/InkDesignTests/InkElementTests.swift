@@ -65,7 +65,9 @@ final class InkButtonTests: XCTestCase {
             for variant in InkButtonStyle.Variant.allCases {
                 for enabled in [true, false] {
                     let look = InkButtonLook.of(variant, enabled: enabled, theme.colors)
-                    let body = InkButtonBody(label: Text("Save"), variant: variant, enabledOverride: enabled, focusedOverride: false)
+                    // The icon variant gets an icon, as in the app.
+                    let label = variant == .icon ? AnyView(Label("More", systemImage: "ellipsis")) : AnyView(Text("Save"))
+                    let body = InkButtonBody(label: label, variant: variant, enabledOverride: enabled, focusedOverride: false)
                     let image = try Pixels(body, theme: theme)
                     let state = "\(theme.rawValue), \(variant.rawValue)\(enabled ? "" : ", disabled")"
                     // Inside the capsule, before the label.
