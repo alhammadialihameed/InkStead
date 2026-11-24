@@ -144,7 +144,9 @@ class NoteMenuTest {
         pageMenu("pageMenuLock")
         assertTrue("Unlock page didn't unlock it", !pages()[0].locked)
         pageMenu("pageMenuRead")
+        // Read mode hides the Pages panel, also where it covers the page on a phone (the page showed blank there).
         waitFor("readModePill")
+        assertTrue("the page isn't shown in read mode", exists("inkSurface"))
     }
 
     /** T3: Add page, Bookmark and Read mode in More each do what they say. */
@@ -190,7 +192,8 @@ class NoteMenuTest {
         assertTrue("the page menu is not a sheet", exists("pageMenuSheet"))
         pressBack()
         compose.waitUntil(5_000) { !exists("pageMenuSheet") }
-        // The editor is still open.
-        assertTrue(exists("inkSurface"))
+        // Back closed only the sheet: the editor and its Pages panel (over the page on a phone) stay.
+        assertTrue("the editor closed with the sheet", exists("notebookEditor"))
+        assertTrue("the Pages panel closed with the sheet", exists("pageThumb-0"))
     }
 }
