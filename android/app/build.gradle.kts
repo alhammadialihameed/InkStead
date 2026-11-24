@@ -788,6 +788,14 @@ afterEvaluate {
             ?: rootProject.file("../core/target")
         systemProperty("jna.library.path", File(target, "debug").absolutePath)
         systemProperty("inkstead.hostCore", File(target, "debug").absolutePath)
+        // Without a core built for this computer there is nothing to play the touches on: skip with a plain
+        // line instead of failing the run that testDebugUnitTest finalizes. It runs whenever the core is there.
+        val core = File(File(target, "debug"), System.mapLibraryName("inkstead_ffi"))
+        onlyIf("the core for this computer is built") {
+            core.exists().also { built ->
+                if (!built) it.logger.lifecycle("Touch replay on the core skipped: ${core.absolutePath} is missing. Build the core for this computer (build-core.sh) to run it.")
+            }
+        }
     }
     unit.configure {
         filter.excludeTestsMatching("org.inkstead.app.editor.TouchReplayOnCoreTest")
