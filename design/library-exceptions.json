@@ -77,7 +77,6 @@
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/PenBox.kt": {
-      "fixed-color": 7,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/StrokeReplay.kt": {
@@ -87,10 +86,6 @@
     "android/app/src/main/java/org/inkstead/app/editor/TemplatePicker.kt": {
       "raw-control": 2,
       "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/ToolTray.kt": {
-      "fixed-color": 28,
-      "token-opacity": 6
     },
     "android/app/src/main/java/org/inkstead/app/encryption/EncryptionSettingsScreen.kt": {
       "raw-control": 1

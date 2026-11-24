@@ -264,9 +264,10 @@ private fun Tile(icon: Int, label: Int, tag: String, selected: Boolean = false, 
 @Composable
 private fun PenTile(tool: EditorTool, selected: Boolean, onClick: () -> Unit) {
     val ink = LocalInkColors.current
+    val look = trayLook(ink)
     TileFrame(tool.label, "moreTool-${tool.name}", selected, onClick) {
         Canvas(Modifier.size(width = 12.dp, height = 32.dp)) {
-            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, ink.accent) }
+            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, ink.accent, look) }
         }
     }
 }

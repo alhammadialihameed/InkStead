@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
@@ -271,44 +272,17 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
             Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
         }
     }
-    // Five widths, then Opacity beside them (flow 2, Pen settings A2); the board has no width slider. Where there
-    // is no room beside them (a phone at large text), Opacity goes under them instead of losing its words.
+    // Three widths (width-picker.json), then Opacity beside them (flow 2, Pen settings A2); the board has no width
+    // slider. Where there is no room beside them (a phone at large text), Opacity goes under them.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.align(Alignment.CenterVertically),
-        ) {
-            PenDefaults.widthOptions(pen).forEach { w ->
-                val on = abs(w - style.width) < 0.05f
-                val label = stringResource(R.string.width_option, mmLabel(w))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(width = 56.dp, height = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (on) ink.onSurface else ink.surface)
-                        .clickable(onClick = { actions.onWidth(w) })
-                        .semantics { contentDescription = label; role = Role.Button; selected = on },
-                ) {
-                    val dark = isSystemInDarkTheme()
-                    val c = if (on) ink.surfaceRaised else Color(InkColor.toArgb(style.color))
-                        .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
-                    // The prototype's wave, in a 40 by 30 box.
-                    Canvas(Modifier.size(width = 36.dp, height = 26.dp)) {
-                        val px = (w * 1.6f).coerceIn(1.5f, 16f) * density / 2
-                        val k = size.width / 40f
-                        val wave = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(5f * k, 22f * k)
-                            cubicTo(9f * k, 8f * k, 15f * k, 6f * k, 17f * k, 16f * k)
-                            cubicTo(19f * k, 26f * k, 23f * k, 28f * k, 27f * k, 18f * k)
-                            cubicTo(31f * k, 8f * k, 33f * k, 8f * k, 35f * k, 12f * k)
-                        }
-                        drawPath(wave, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = px, cap = StrokeCap.Round))
-                    }
-                }
-            }
-        }
+        val widths = PenDefaults.widthOptions(pen)
+        org.inkstead.inkdesign.InkWidthPicker(
+            names = widths.map { stringResource(R.string.width_option, mmLabel(it)) },
+            dots = listOf(6.dp, 10.dp, 16.dp),
+            selected = widths.indexOfFirst { abs(it - style.width) < 0.05f },
+            onSelect = { actions.onWidth(widths[it]) },
+            modifier = Modifier.align(Alignment.CenterVertically).testTag("widthPicker"),
+        )
         val opacity = actions.opacity
         val onOpacity = actions.onOpacity
         if (opacity != null && onOpacity != null) {
@@ -525,7 +499,8 @@ private fun ColorWheelButton(selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private val WHEEL = listOf(Color(0xFFD62828), Color(0xFFF07F1A), Color(0xFFFFE14D), Color(0xFF2A9D4B), Color(0xFF1F5FBF), Color(0xFF7B3FB8), Color(0xFFD62828))
+/** The color wheel button: the ink palette around a circle (decoration; its ring carries it). */
+private val WHEEL = InkTokens.Ink.run { listOf(inkRed, inkOrange, hlYellow, inkGreen, inkBlue, inkPurple, inkRed) }
 
 /** A pen color from hue, saturation and brightness, with a preview of the stroke. */
 @Composable
