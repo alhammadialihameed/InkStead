@@ -276,6 +276,7 @@ struct PhoneToolBar: View {
     @State private var penCentre: CGPoint = .zero
     @State private var barWidth: CGFloat = 0
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// A press on the pen: still a tap, or (after 0.3 s) a hold that opened the fan.
     @State private var pressing = false
     @State private var openedByHold = false
@@ -344,13 +345,20 @@ struct PhoneToolBar: View {
         .sheet(isPresented: $model.showsPenBox) {
             PenBoxView(model: model)
                 .inkThemed()
-                .presentationDetents([.medium, .large])
+                .presentationDetents(sheetDetents)
         }
         .sheet(isPresented: $model.showsMoreTools) {
             MoreToolsView(model: model) { model.showsMoreTools = false }
                 .inkThemed()
-                .presentationDetents([.medium, .large])
+                .presentationDetents(sheetDetents)
         }
+    }
+
+    /// At the accessibility sizes the sheets open full height: the large text needs the room, and
+    /// iOS 26 draws a sheet at the medium detent at about 96 %, which takes 44 pt targets under
+    /// 44 (as #284).
+    private var sheetDetents: Set<PresentationDetent> {
+        typeSize.isAccessibilitySize ? [.large] : [.medium, .large]
     }
 
     private var separator: some View {
@@ -422,7 +430,9 @@ struct PhoneToolBar: View {
         let count = fan.count
         guard count > 0 else { return [] }
         let r = Self.radius
-        let centreX = min(max(penCentre.x, r * 0.94 + Self.item / 2), max(barWidth - r * 0.94 - Self.item / 2, penCentre.x))
+        // The arc stays inside the bar on both sides: in Arabic the pen is at the right.
+        let low = r * 0.94 + Self.item / 2, high = barWidth - low
+        let centreX = high >= low ? min(max(penCentre.x, low), high) : barWidth / 2
         return (0..<count).map { i in
             // From 160° on the leading side to 20° on the trailing side.
             let angle = (160.0 - 140.0 * Double(i) / Double(max(count - 1, 1))) * .pi / 180
@@ -905,12 +915,16 @@ private struct EraserOptions: View {
             } label: {
                 Image(systemName: model.eraserFilter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     .font(.title3)
+                    // The tray doesn't grow; held, the symbol shows large (HIG Large content viewer).
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(model.eraserFilter.isActive ? colors.accent : colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!model.hasCanvas)
             .accessibilityLabel(CanvasL10n.tr("What the eraser takes"))
+            .largeToolbarLabel(CanvasL10n.tr("What the eraser takes"))
             .accessibilityIdentifier("eraser.filter")
             ForEach([2.0, 5.0, 12.0], id: \.self) { size in
                 Button {

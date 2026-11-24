@@ -55,14 +55,16 @@ final class LargeTextRTLUITests: XCTestCase {
         var slider: Bool
     }
 
-    /// The tappable controls among `query`. A segment of a system segmented control (inside one
-    /// of `segmented`) counts like a slider: its height is the system's.
-    private func targets(_ query: XCUIElementQuery, segmented: [CGRect] = []) -> [Target] {
+    /// The tappable controls among `query`. A segment of a system segmented control, or a button
+    /// of a system navigation bar (frames in `system`), counts like a slider: the system sets its
+    /// height and its hit area.
+    private func targets(_ query: XCUIElementQuery, system: [CGRect] = []) -> [Target] {
         query.allElementsBoundByIndex.compactMap { control in
             guard control.exists, control.isHittable else { return nil }
             let frame = control.frame
             guard frame.width > 0, frame.height > 0 else { return nil }
-            let segment = segmented.contains { $0.insetBy(dx: -0.5, dy: -0.5).contains(frame) }
+            let segment = system.contains { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1
+                && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1 }
             return Target(id: control.identifier.isEmpty ? control.label : control.identifier, frame: frame,
                           slider: control.elementType == .slider || segment)
         }
@@ -115,8 +117,16 @@ final class LargeTextRTLUITests: XCTestCase {
         let tray = tray(app)
         XCTAssertTrue(tray.waitForExistence(timeout: 10), "\(name): no tool tray")
         let shown = tray.frame.intersection(window(app))
-        let segmented = tray.segmentedControls.allElementsBoundByIndex.map(\.frame)
-        assertLaidOut(targets(tray.buttons, segmented: segmented), in: shown, "\(name) tray", scrolls: isPad ? .horizontally : .no)
+        // The segments of the eraser's and the lasso's pickers, by the pickers' ids: XCUITest
+        // doesn't always type a SwiftUI picker as a segmented control.
+        let pickers = tray.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["eraser.mode", "lasso.mode"]))
+            .allElementsBoundByIndex.map(\.frame)
+        let segments = tray.segmentedControls.buttons.allElementsBoundByIndex.map(\.frame)
+            + tray.buttons.allElementsBoundByIndex.map(\.frame).filter { frame in
+                pickers.contains { $0.insetBy(dx: -0.5, dy: -0.5).contains(frame) && $0 != frame }
+            }
+        assertLaidOut(targets(tray.buttons, system: segments), in: shown, "\(name) tray", scrolls: isPad ? .horizontally : .no)
         let options = element(app, "toolOptions")
         if options.exists {
             assertLaidOut(targets(options.buttons), in: options.frame.intersection(window(app)), "\(name) tool options")
@@ -307,7 +317,8 @@ final class LargeTextRTLUITests: XCTestCase {
         let menu = element(app, "editor.moreMenu")
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "the More menu did not open")
         Thread.sleep(forTimeInterval: 0.8)
-        let rows = targets(menu.buttons) + targets(menu.switches)
+        let bar = menu.navigationBars.buttons.allElementsBoundByIndex.map(\.frame)
+        let rows = targets(menu.buttons, system: bar) + targets(menu.switches)
         assertLaidOut(rows, in: menu.frame.intersection(window(app)), "More menu", scrolls: .vertically)
     }
 
