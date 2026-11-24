@@ -807,6 +807,8 @@ fn prepare_target(target: &Path, shared: &Shared) -> Result<()> {
 
 /// Opens the joined library and waits until the manifest is in.
 fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<Arc<Library>> {
+    // The id came from the other device (or the recovery bundle) and becomes a path.
+    let data_dir = crate::ids::library_data_dir(Path::new(app_data_dir), &cfg.shared.library_id)?;
     let target = PathBuf::from(target_dir);
     std::fs::create_dir_all(&target).map_err(|source| Error::Io {
         path: target.clone(),
@@ -814,7 +816,6 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
     })?;
     prepare_target(&target, &cfg.shared)?;
     let app_data = PathBuf::from(app_data_dir);
-    let data_dir = app_data.join("libraries").join(&cfg.shared.library_id);
     cfg.save(&data_dir)?;
     let lib = Library::open_shared(
         &target,
@@ -899,9 +900,8 @@ impl JoinPending {
             }
         })?;
         let (shared, joined) = finished;
-        let data_dir = PathBuf::from(&state.app_data_dir)
-            .join("libraries")
-            .join(&shared.library_id);
+        let data_dir =
+            crate::ids::library_data_dir(Path::new(&state.app_data_dir), &shared.library_id)?;
         match joined {
             Joined::Server => {}
             Joined::Lan(address) => {
@@ -1220,4 +1220,43 @@ pub fn recover_library(
         created_ms: now_ms(),
     };
     finish_join(target_dir, app_data_dir, cfg)
+}
+
+#[cfg(test)]
+mod join_tests {
+    use super::*;
+
+    /// A library id from the other device (pairing, LAN, cloud join, recovery bundle) became a
+    /// path before it was checked: `sync.json`, with the library's keys, was written wherever
+    /// `../` pointed.
+    #[test]
+    fn a_library_id_from_the_other_device_must_be_a_plain_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let app_data = dir.path().join("app");
+        let target = dir.path().join("target");
+        let cfg = SyncConfig {
+            shared: Shared {
+                server_url: "https://sync.example".into(),
+                identity_seed: vec![1; 32],
+                space_id: vec![2; 16],
+                library_id: "../../escape".into(),
+                library_name: "Joined".into(),
+                keys: Default::default(),
+                recovery_secret: vec![3; 28],
+            },
+            device_seed: vec![4; 32],
+            box_seed: vec![5; 32],
+            device_name: "Test".into(),
+            platform: "test".into(),
+            registered: false,
+            invite: None,
+            created_ms: 0,
+        };
+        let joined = finish_join(target.to_str().unwrap(), app_data.to_str().unwrap(), cfg);
+        assert!(joined.is_err());
+        assert!(
+            !dir.path().join("escape").exists(),
+            "nothing is written outside libraries/"
+        );
+    }
 }
