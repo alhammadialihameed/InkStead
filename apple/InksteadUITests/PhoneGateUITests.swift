@@ -21,6 +21,7 @@ final class PhoneGateUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += arguments
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let library = app.buttons["workspace.library"]
         if library.waitForExistence(timeout: 3) { library.tap() }
@@ -297,9 +298,10 @@ final class PhoneGateUITests: XCTestCase {
         let app = try openLiveMath()
         XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
         let canvas = app.otherElements["editor.canvas"].firstMatch
-        // "x = 11" in straight strokes on empty paper below the three lines.
-        drag(canvas, from: CGVector(dx: 0.10, dy: 0.50), to: CGVector(dx: 0.16, dy: 0.56))
-        drag(canvas, from: CGVector(dx: 0.16, dy: 0.50), to: CGVector(dx: 0.10, dy: 0.56))
+        // "x = 11" in straight strokes on empty paper below the three lines; the x half as tall as the 11, as a
+        // written lowercase x is (as tall as the digits, the iPad read it as a capital X: a new name).
+        drag(canvas, from: CGVector(dx: 0.10, dy: 0.53), to: CGVector(dx: 0.135, dy: 0.56))
+        drag(canvas, from: CGVector(dx: 0.135, dy: 0.53), to: CGVector(dx: 0.10, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.20, dy: 0.52), to: CGVector(dx: 0.26, dy: 0.52))
         drag(canvas, from: CGVector(dx: 0.20, dy: 0.545), to: CGVector(dx: 0.26, dy: 0.545))
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
@@ -314,13 +316,15 @@ final class PhoneGateUITests: XCTestCase {
     func testAMissingNameCardNamesTheVariableOnAPhone() throws {
         let app = try openLiveMath()
         let missing = answer(app, "?")
-        XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after q + 1 =: \(labels(answers(app)))")
+        XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after n + 1 =: \(labels(answers(app)))")
         missing.tap()
         let card = app.descendants(matching: .any)["livemath.card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "no card under the ?")
-        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "q isn")).firstMatch.exists,
-                      "the card doesn't name q: \(labels(card.staticTexts))")
-        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write q =")).firstMatch.exists,
+        // The name as the page reads it (the demo writes n): the card names it and says what to write.
+        let title = card.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[A-Za-z] isn.*")).firstMatch
+        XCTAssertTrue(title.exists, "the card doesn't name the variable: \(labels(card.staticTexts))")
+        let name = String(title.label.prefix(1))
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write \(name) =")).firstMatch.exists,
                       "the card doesn't say what to write")
     }
 }

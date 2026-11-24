@@ -24,6 +24,7 @@ final class TextBoxUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += arguments
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if UIDevice.current.userInterfaceIdiom == .phone {
             // Tabs from an earlier run come back over the library.

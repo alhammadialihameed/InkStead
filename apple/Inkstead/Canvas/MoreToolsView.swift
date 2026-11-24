@@ -13,6 +13,14 @@ struct MoreToolsView: View {
     private let columns = [GridItem(.adaptive(minimum: 76), spacing: Tokens.Spacing.s2)]
 
     var body: some View {
+        panel
+            // UI tests scroll the panel to a tile below the fold: its grids are lazy. A container,
+            // so the tiles keep their own identifiers.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("moreTools.panel")
+    }
+
+    private var panel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                 section(CanvasL10n.tr("Pens")) {

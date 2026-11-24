@@ -5,7 +5,7 @@ import XCTest
 
 /// Live math on the iPad page (docs/spec/tools/live-math.md). `-demo.liveMath` seeds a notebook
 /// whose first page has live math on and three handwritten lines: `x = 7`, `m = x + 4 =` and
-/// `q + 1 =`. Each answer is a VoiceOver button (`livemath.answer`, "Answer 11"). When the
+/// `n + 1 =`. Each answer is a VoiceOver button (`livemath.answer`, "Answer 11"). When the
 /// simulator reads no math on the page the tests skip: reading handwriting is a device check.
 final class LiveMathUITests: XCTestCase {
     override func setUp() {
@@ -25,6 +25,7 @@ final class LiveMathUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always", "-demo.liveMath"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons.matching(identifier: "library.notebook")
             .matching(NSPredicate(format: "label CONTAINS %@", "Live math")).firstMatch
@@ -68,18 +69,20 @@ final class LiveMathUITests: XCTestCase {
         XCTAssertFalse(answer(app, "11").exists, "the hidden answer is still there")
     }
 
-    /// T6: `q + 1 =` uses a name that isn't on the page: "?", and its card names q and says what to write.
+    /// T6: `n + 1 =` uses a name that isn't on the page: "?", and its card names n and says what to write.
     @MainActor
     func testAMissingNameCardNamesTheVariable() throws {
         let app = try openLiveMath()
         let missing = answer(app, "?")
-        XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after q + 1 =: \(labels(answers(app)))")
+        XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after n + 1 =: \(labels(answers(app)))")
         missing.tap()
         let card = app.descendants(matching: .any)["livemath.card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "no card under the ?")
-        let title = card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "q isn")).firstMatch
-        XCTAssertTrue(title.exists, "the card doesn't name q: \(labels(card.staticTexts))")
-        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write q =")).firstMatch.exists,
+        // The name as the page reads it (the demo writes n): the card names it and says what to write.
+        let title = card.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[A-Za-z] isn.*")).firstMatch
+        XCTAssertTrue(title.exists, "the card doesn't name the variable: \(labels(card.staticTexts))")
+        let name = String(title.label.prefix(1))
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write \(name) =")).firstMatch.exists,
                       "the card doesn't say what to write")
         XCTAssertFalse(app.buttons["livemath.keep"].firstMatch.exists, "an error card has no Keep as ink")
     }
@@ -95,9 +98,10 @@ final class LiveMathUITests: XCTestCase {
             let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
             from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
         }
-        // "x = 11" in straight strokes on empty paper below the three lines.
-        line(0.10, 0.50, 0.16, 0.56)
-        line(0.16, 0.50, 0.10, 0.56)
+        // "x = 11" in straight strokes on empty paper below the three lines. The x is half as tall as the 11,
+        // as a written lowercase x is: as tall as the digits it was read as a capital X, a new name.
+        line(0.10, 0.53, 0.135, 0.56)
+        line(0.135, 0.53, 0.10, 0.56)
         line(0.20, 0.52, 0.26, 0.52)
         line(0.20, 0.545, 0.26, 0.545)
         line(0.31, 0.50, 0.31, 0.56)

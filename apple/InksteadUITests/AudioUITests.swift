@@ -35,6 +35,7 @@ final class AudioUITests: XCTestCase {
         }
         // UI-15: past the first run, in a new library with only the sample.
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         if !isPad {
@@ -104,6 +105,7 @@ final class AudioUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch
