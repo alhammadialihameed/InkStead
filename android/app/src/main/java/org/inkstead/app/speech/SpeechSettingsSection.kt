@@ -45,6 +45,7 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
@@ -365,18 +366,13 @@ private fun Note(text: String) {
 @Composable
 private fun Toggle(label: Int, value: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag("speechSetting-$label"),
-    ) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
-    }
+    InkSwitchRow(
+        title = stringResource(label),
+        checked = value,
+        onCheckedChange = onChange,
+        enabled = enabled,
+        modifier = Modifier.testTag("speechSetting-$label"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 

@@ -2,16 +2,13 @@
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
     "android/app/src/main/java/org/inkstead/app/ai/AiSettingsSection.kt": {
-      "raw-control": 15
+      "raw-control": 14
     },
     "android/app/src/main/java/org/inkstead/app/ai/AiUi.kt": {
       "raw-control": 21
     },
     "android/app/src/main/java/org/inkstead/app/ai/LocalModelsGroup.kt": {
       "raw-control": 4
-    },
-    "android/app/src/main/java/org/inkstead/app/audio/AudioSettingsSection.kt": {
-      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/audio/AudioUi.kt": {
       "fixed-color": 1,
@@ -34,9 +31,6 @@
       "fixed-color": 1,
       "raw-control": 24,
       "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/canvas/CanvasSettingsSection.kt": {
-      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasSidebar.kt": {
       "raw-control": 13
@@ -64,7 +58,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
-      "raw-control": 10
+      "raw-control": 9
     },
     "android/app/src/main/java/org/inkstead/app/display/EinkMode.kt": {
       "raw-control": 2
@@ -266,7 +260,7 @@
       "token-opacity": 9
     },
     "android/app/src/main/java/org/inkstead/app/speech/SpeechSettingsSection.kt": {
-      "raw-control": 10
+      "raw-control": 9
     },
     "android/app/src/main/java/org/inkstead/app/speech/TranscriptSheet.kt": {
       "raw-control": 17,
@@ -390,8 +384,7 @@
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsPanels.kt": {
       "fixed-color": 1,
-      "raw-control": 8,
-      "token-opacity": 1
+      "raw-control": 7
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsScreen.kt": {
       "raw-control": 3,
