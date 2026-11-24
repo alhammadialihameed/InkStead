@@ -160,6 +160,21 @@ pub fn new_library_id() -> String {
 /// `<app-data>/libraries/`, and it comes from outside (a `library.json` in
 /// a shared or cloud folder, a join answer), so it must be a plain name:
 /// letters, digits, `-` and `_`, at most 64 of them.
+/// The folder of library `id`'s own data in the app data folder (`libraries/<id>`). An id from
+/// outside (a pairing peer, a recovery bundle, a shared `library.json`) that is not a plain
+/// name is refused before it becomes a path.
+pub(crate) fn library_data_dir(
+    app_data: &std::path::Path,
+    id: &str,
+) -> crate::error::Result<std::path::PathBuf> {
+    if !is_library_id(id) {
+        return Err(crate::error::Error::InvalidArgument(
+            "a library id must be a plain name".into(),
+        ));
+    }
+    Ok(app_data.join("libraries").join(id))
+}
+
 pub fn is_library_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
@@ -171,6 +186,18 @@ pub fn is_library_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_library_data_dir_is_inside_libraries() {
+        let app = std::path::Path::new("/app");
+        assert_eq!(
+            library_data_dir(app, "01JB9W6Q3K7Z8X9Y0A1B2C3D4E").unwrap(),
+            app.join("libraries/01JB9W6Q3K7Z8X9Y0A1B2C3D4E")
+        );
+        for bad in ["", "..", "../x", "a/b", "a\\b", "/abs", "x\0y"] {
+            assert!(library_data_dir(app, bad).is_err(), "{bad:?}");
+        }
+    }
 
     #[test]
     fn library_ids_are_plain_names() {
