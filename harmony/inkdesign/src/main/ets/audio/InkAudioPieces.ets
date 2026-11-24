@@ -17,10 +17,10 @@ import {
   InkTranscriptLook
 } from './InkAudioLooks';
 
-const PLAY: string = 'M 8 5 L 19 12 L 8 19 Z';
-const PAUSE: string = 'M 8 5 L 8 19 M 16 5 L 16 19';
-const STOP: string = 'M 7 7 L 17 7 L 17 17 L 7 17 Z';
-const SEND: string = 'M 12 19 L 12 5 M 6 11 L 12 5 L 18 11';
+const PLAY: string = InkGlyphs.play;
+const PAUSE: string = InkGlyphs.pause;
+const STOP: string = InkGlyphs.stop;
+const SEND: string = InkGlyphs.send;
 
 /** A waveform's bars: heights 0 to 1 and the share played (0 to 1). Pure, for the tests. */
 export class InkWave {
@@ -316,7 +316,7 @@ export struct InkAudioPlayer {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       Row({ space: Spacing.s2 }) {
-        this.iconButton('M 12 5 A 7 7 0 1 0 19 12 M 12 5 L 9 2 M 12 5 L 9 8', this.backLabel, 'Back', () => this.onBack())
+        this.iconButton(InkGlyphs.skipBack15, this.backLabel, 'Back', () => this.onBack())
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({ path: this.playing ? PAUSE : PLAY, color: this.available ? this.look().playIcon : this.look().disabled })
         }
@@ -328,7 +328,7 @@ export struct InkAudioPlayer {
         .accessibilityText(inkString(this.getUIContext().getHostContext(), this.playing ? this.pauseLabel : this.playLabel))
         .id(`${this.controlId}Play`)
         .onClick(() => this.onPlay())
-        this.iconButton('M 12 5 A 7 7 0 1 1 5 12 M 12 5 L 15 2 M 12 5 L 15 8', this.forwardLabel, 'Forward',
+        this.iconButton(InkGlyphs.skipForward15, this.forwardLabel, 'Forward',
           () => this.onForward())
         Column() {
           InkWaveform({

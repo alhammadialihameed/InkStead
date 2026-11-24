@@ -189,10 +189,18 @@ export struct PlayerCapsule {
     .id('playerCapsule')
   }
 
+  /** The design's 15 s icons for the 15 s skip; plain arrows for other skip times. */
+  private skipIcon(back: boolean): string {
+    if (this.skipMs === 15000) {
+      return back ? IconPaths.skipBack15 : IconPaths.skipForward15;
+    }
+    return back ? IconPaths.restore : IconPaths.skipForward;
+  }
+
   @Builder
   skipButton(back: boolean) {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: back ? IconPaths.restore : IconPaths.skipForward, color: this.c().onSurface, iconSize: 22 })
+      InkIcon({ path: this.skipIcon(back), color: this.c().onSurface, iconSize: 22 })
     }
     .width(36)
     .height(36)

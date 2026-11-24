@@ -189,10 +189,10 @@ export struct AudioPanel {
 
       // Transport: back, play/pause, forward (the skip step, 15 s unless changed), speed.
       Row({ space: Spacing.s2 }) {
-        this.skipButton(IconPaths.restore, $r('app.string.aud_back_s', this.skipMs / 1000), -this.skipMs, 'back15')
+        this.skipButton(this.skipMs === 15000 ? IconPaths.skipBack15 : IconPaths.restore, $r('app.string.aud_back_s', this.skipMs / 1000), -this.skipMs, 'back15')
         this.roundButton(this.playing ? IconPaths.pause : IconPaths.play,
           this.playing ? $r('app.string.audio_pause') : $r('app.string.audio_play'), 'toggle', () => this.onTogglePlay())
-        this.skipButton(IconPaths.skipForward, $r('app.string.aud_forward_s', this.skipMs / 1000), this.skipMs, 'fwd15')
+        this.skipButton(this.skipMs === 15000 ? IconPaths.skipForward15 : IconPaths.skipForward, $r('app.string.aud_forward_s', this.skipMs / 1000), this.skipMs, 'fwd15')
         InkButton({
           label: speedLabel(this.speed),
           variant: InkButtonVariant.SECONDARY,
