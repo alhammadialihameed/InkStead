@@ -275,6 +275,7 @@ struct PhoneToolBar: View {
     @State private var hovered: String?
     @State private var penCentre: CGPoint = .zero
     @State private var barWidth: CGFloat = 0
+    @Environment(\.layoutDirection) private var layoutDirection
     /// A press on the pen: still a tap, or (after 0.3 s) a hold that opened the fan.
     @State private var pressing = false
     @State private var openedByHold = false
@@ -415,7 +416,8 @@ struct PhoneToolBar: View {
     }
 
     /// Where the fan's items sit, in the tray's space: an arc above the pen, moved in so it stays
-    /// on screen.
+    /// on screen, from the leading side to the trailing (in Arabic from the right). The pen's centre
+    /// and a drag are in the same space, so a hold and slide picks what it is over.
     private func positions() -> [CGPoint] {
         let count = fan.count
         guard count > 0 else { return [] }
@@ -424,7 +426,8 @@ struct PhoneToolBar: View {
         return (0..<count).map { i in
             // From 160° on the leading side to 20° on the trailing side.
             let angle = (160.0 - 140.0 * Double(i) / Double(max(count - 1, 1))) * .pi / 180
-            return CGPoint(x: centreX + r * CGFloat(cos(angle)), y: penCentre.y - Self.item / 2 - r * CGFloat(sin(angle)))
+            let leading: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
+            return CGPoint(x: centreX + leading * r * CGFloat(cos(angle)), y: penCentre.y - Self.item / 2 - r * CGFloat(sin(angle)))
         }
     }
 
@@ -440,7 +443,8 @@ struct PhoneToolBar: View {
         return ZStack(alignment: .topLeading) {
             ForEach(Array(zip(fan, spots).enumerated()), id: \.element.0.id) { index, pair in
                 fanItem(pair.0)
-                    .position(pair.1)
+                    // `position` is mirrored right to left; the point is not, so it is mirrored back.
+                    .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - pair.1.x, y: pair.1.y) : pair.1)
                     .transition(.scale(scale: 0.4).combined(with: .opacity)
                         .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
             }

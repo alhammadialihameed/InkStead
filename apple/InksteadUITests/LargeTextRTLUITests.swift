@@ -48,39 +48,56 @@ final class LargeTextRTLUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    /// The tappable controls among `query`, by id (or label) and frame.
-    private func targets(_ query: XCUIElementQuery) -> [(String, CGRect)] {
+    /// A tappable control: its id (or label), frame and whether it is a slider.
+    struct Target {
+        var id: String
+        var frame: CGRect
+        var slider: Bool
+    }
+
+    /// The tappable controls among `query`.
+    private func targets(_ query: XCUIElementQuery) -> [Target] {
         query.allElementsBoundByIndex.compactMap { control in
             guard control.exists, control.isHittable else { return nil }
             let frame = control.frame
             guard frame.width > 0, frame.height > 0 else { return nil }
-            return (control.identifier.isEmpty ? control.label : control.identifier, frame)
+            return Target(id: control.identifier.isEmpty ? control.label : control.identifier, frame: frame,
+                          slider: control.elementType == .slider)
         }
     }
 
     enum Scrolls { case no, horizontally, vertically }
 
     /// Each control inside `bounds` and at least 44 pt each way; no two overlapping. Where the
-    /// container scrolls, a control may be cut off along that direction, never across it.
-    private func assertLaidOut(_ items: [(String, CGRect)], in bounds: CGRect, _ name: String, scrolls: Scrolls = .no,
-                               file: StaticString = #filePath, line: UInt = #line) {
+    /// container scrolls, a control may be cut off along that direction, never across it. A
+    /// slider is checked for its width only: the system's thumb has a hit area of its own. Round
+    /// controls (`round`) overlap only when their circles do.
+    private func assertLaidOut(_ items: [Target], in bounds: CGRect, _ name: String, scrolls: Scrolls = .no,
+                               round: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(items.isEmpty, "\(name): no controls found", file: file, line: line)
         let edge = bounds.insetBy(dx: -0.5, dy: -0.5)
-        for (id, frame) in items {
+        for item in items {
+            let frame = item.frame
             let across = scrolls != .horizontally ? (frame.minX >= edge.minX && frame.maxX <= edge.maxX) : true
             let along = scrolls != .vertically ? (frame.minY >= edge.minY && frame.maxY <= edge.maxY) : true
-            XCTAssertTrue(across && along, "\(name): \(id) is cut off: \(frame) in \(bounds)", file: file, line: line)
-            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 44 - 0.5,
-                                        "\(name): \(id) is \(frame.size) pt", file: file, line: line)
+            XCTAssertTrue(across && along, "\(name): \(item.id) is cut off: \(frame) in \(bounds)", file: file, line: line)
+            let size = item.slider ? frame.width : min(frame.width, frame.height)
+            XCTAssertGreaterThanOrEqual(size, 44 - 0.5, "\(name): \(item.id) is \(frame.size) pt", file: file, line: line)
         }
         for i in items.indices {
             for j in items.indices where j > i {
-                let (a, b) = (items[i].1, items[j].1)
+                let (a, b) = (items[i].frame, items[j].frame)
                 // The same control twice (a button and its label), or one inside the other.
                 if a.contains(b) || b.contains(a) { continue }
-                let both = a.intersection(b)
-                XCTAssertFalse(both.width > 1 && both.height > 1,
-                               "\(name): \(items[i].0) and \(items[j].0) overlap: \(a) and \(b)", file: file, line: line)
+                let overlap: Bool
+                if round {
+                    let distance = hypot(a.midX - b.midX, a.midY - b.midY)
+                    overlap = distance < (min(a.width, a.height) + min(b.width, b.height)) / 2 - 1
+                } else {
+                    let both = a.intersection(b)
+                    overlap = both.width > 1 && both.height > 1
+                }
+                XCTAssertFalse(overlap, "\(name): \(items[i].id) and \(items[j].id) overlap: \(a) and \(b)", file: file, line: line)
             }
         }
     }
@@ -139,7 +156,7 @@ final class LargeTextRTLUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.6)
             let fan = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.' AND NOT identifier IN %@",
                                                        ["tool.fan", "tool.penBox", "tool.width", "tool.moreTools"]))
-            assertLaidOut(targets(fan), in: window(app), "\(name) fan")
+            assertLaidOut(targets(fan), in: window(app), "\(name) fan", round: true)
             if last.exists {
                 if language == "ar" {
                     XCTAssertGreaterThan(first.frame.midX, last.frame.midX, "the fan is not mirrored: the first tool is not at the right")
@@ -194,11 +211,13 @@ final class LargeTextRTLUITests: XCTestCase {
         let pens = element(app, "tool.penBox")
         XCTAssertTrue(pens.waitForExistence(timeout: 5), "no pen settings button")
         pens.tap()
-        let wheel = element(app, "penBox.wheel")
-        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "the pen settings did not open")
-        Thread.sleep(forTimeInterval: 0.8)
+        // Any of its controls: at the largest sizes the colors are a lazy grid, and the wheel at
+        // its end is made only once scrolled to.
         let controls = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'penBox.'"))
-        assertLaidOut(targets(controls), in: window(app), "pen settings")
+        XCTAssertTrue(controls.firstMatch.waitForExistence(timeout: 5), "the pen settings did not open")
+        Thread.sleep(forTimeInterval: 0.8)
+        // A popover on an iPad, a sheet that scrolls on an iPhone.
+        assertLaidOut(targets(controls), in: window(app), "pen settings", scrolls: isPad ? .no : .vertically)
     }
 
     @MainActor
@@ -213,7 +232,8 @@ final class LargeTextRTLUITests: XCTestCase {
             XCTAssertTrue(first.waitForExistence(timeout: 5), "\(name): the shapes panel did not open")
             Thread.sleep(forTimeInterval: 0.8)
             let shapes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shape.'"))
-            assertLaidOut(targets(shapes), in: window(app), "\(name) shapes")
+            // The panel scrolls.
+            assertLaidOut(targets(shapes), in: window(app), "\(name) shapes", scrolls: .vertically)
             app.terminate()
         }
     }
@@ -238,6 +258,7 @@ final class LargeTextRTLUITests: XCTestCase {
         XCTAssertTrue(element(app, "pageMenu.sheet").waitForExistence(timeout: 5), "the page menu did not open")
         Thread.sleep(forTimeInterval: 0.8)
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pageMenu.'"))
-        assertLaidOut(targets(rows), in: window(app), "page menu")
+        // The sheet's list scrolls.
+        assertLaidOut(targets(rows), in: window(app), "page menu", scrolls: .vertically)
     }
 }

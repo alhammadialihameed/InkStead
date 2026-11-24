@@ -86,6 +86,8 @@ struct PenBoxView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .frame(width: 36, height: 36)
+                        // Tapped in 44 pt (HIG: Buttons), drawn as before.
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -102,6 +104,8 @@ struct PenBoxView: View {
                     .foregroundStyle(colors.onSurface)
                     .frame(width: 36, height: 36)
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
@@ -356,6 +360,9 @@ struct PenBoxView: View {
                 Text("Color wheel")
             }
             .labelsHidden()
+            // The system's well is 36 pt and is tapped only there: drawn at 44 so it is tapped in
+            // 44 (HIG: Buttons).
+            .scaleEffect(Tokens.Size.hitTarget / 36)
             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             .accessibilityIdentifier("penBox.wheel")
         }
