@@ -385,6 +385,61 @@ pub fn stroke_outline(style: StrokeStyle, points: Vec<InkPoint>) -> Vec<f64> {
         .collect()
 }
 
+/// What one touch event adds to the wet ink (#190, #182): `piece` is final
+/// and kept until the pen lifts (empty when there is none), `live` replaces
+/// the previous live polygon, `restart` drops the pieces kept so far.
+/// Polygons are `x0, y0, x1, y1, ...` in pt.
+#[napi(object)]
+pub struct WetInk {
+    pub restart: bool,
+    pub piece: Vec<f64>,
+    pub live: Vec<f64>,
+}
+
+/// The stroke the pen is drawing, as wet ink: each event costs the same
+/// however long the stroke is. The pieces and the live polygon overlap a
+/// little, so fill them in one opaque color and apply the stroke's opacity
+/// to them as a group.
+#[napi]
+pub struct WetStroke {
+    /// `None` for an invalid style: it draws nothing.
+    inner: Option<core::ink::wet::WetOutline>,
+}
+
+#[napi]
+impl WetStroke {
+    #[napi(constructor)]
+    pub fn new(style: StrokeStyle) -> Self {
+        WetStroke {
+            inner: style
+                .to_core()
+                .ok()
+                .map(|style| core::ink::wet::WetOutline::new(&style)),
+        }
+    }
+
+    /// Adds the points the pen gave since the last call; `predicted` points
+    /// are drawn this once and not kept.
+    #[napi]
+    pub fn add(&mut self, points: Vec<InkPoint>, predicted: Vec<InkPoint>) -> WetInk {
+        let Some(wet) = self.inner.as_mut() else {
+            return WetInk {
+                restart: false,
+                piece: Vec::new(),
+                live: Vec::new(),
+            };
+        };
+        let update = wet.add(&core_points(&points), &core_points(&predicted));
+        let flat =
+            |polygon: Vec<(f64, f64)>| polygon.into_iter().flat_map(|(x, y)| [x, y]).collect();
+        WetInk {
+            restart: update.restart,
+            piece: flat(update.piece),
+            live: flat(update.live),
+        }
+    }
+}
+
 #[napi]
 pub fn builtin_templates() -> Vec<String> {
     core::builtin_templates()

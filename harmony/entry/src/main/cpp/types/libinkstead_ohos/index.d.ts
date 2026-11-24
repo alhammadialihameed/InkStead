@@ -785,6 +785,23 @@ export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;
 /** Outline of an unfinished stroke, the same geometry addStroke will produce. */
 export const strokeOutline: (style: StrokeStyle, points: InkPoint[]) => number[];
+
+/** What one touch event adds to the wet ink (#190, #182); polygons are x0, y0, x1, y1, ... in pt. */
+export interface WetInk {
+  /** Drop the pieces kept so far. Rare. */
+  restart: boolean;
+  /** A new final piece, or empty: keep it until the pen lifts. */
+  piece: number[];
+  /** Replaces the previous live polygon. */
+  live: number[];
+}
+
+/** The stroke the pen is drawing, as wet ink: each event costs the same however long the stroke is. */
+export class WetStroke {
+  constructor(style: StrokeStyle);
+  /** The points since the last call; predicted points are drawn this once. */
+  add(points: InkPoint[], predicted: InkPoint[]): WetInk;
+}
 /** "blank", "lined", "dotted", "grid", and more when the core has them. */
 export const builtinTemplates: () => string[];
 /** M9: folder colors as palette names. */
