@@ -16,6 +16,7 @@ import {
   APP_LOCK_STATE_KEY,
   AppLockRules,
   defaultAppLock,
+  lockedNow,
   NotebookAccess
 } from './AppLockModel';
 import { EncryptionCenter } from './EncryptionCenter';
@@ -104,6 +105,19 @@ export class AppLockCenter {
 
   static isLocked(): boolean {
     return AppLockCenter.locked;
+  }
+
+  /**
+   * Whether Inkstead counts as locked now, also from the background (Celia): the lock that shows on
+   * return counts already. Before start() has read the setting (EntryAbility.onCreate runs it, in
+   * the background too) nothing is known, so it counts as locked.
+   */
+  static isLockedNow(): boolean {
+    if (AppLockCenter.context === undefined) {
+      return true;
+    }
+    return lockedNow(AppLockCenter.rules, AppLockCenter.setting, true, AppLockCenter.locked,
+      AppLockCenter.leftAtMs, Date.now());
   }
 
   static capturesWhileLocked(): boolean {

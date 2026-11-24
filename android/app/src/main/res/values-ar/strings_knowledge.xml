@@ -421,4 +421,12 @@
         <item quantity="many">سنوات</item>
         <item quantity="other">سنوات</item>
     </plurals>
+    <!-- Security review of ORG-20: a link that writes or records asks first. -->
+    <string name="kb_link_ask_new">إنشاء ملاحظة بالنص «%1$s»؟</string>
+    <string name="kb_link_ask_add">إضافة «%1$s» إلى %2$s؟</string>
+    <string name="kb_link_ask_task">إضافة المهمة «%1$s»؟</string>
+    <string name="kb_link_ask_record">بدء تسجيل؟</string>
+    <string name="kb_link_make">إنشاء ملاحظة</string>
+    <string name="kb_link_add">إضافة</string>
+    <string name="kb_link_record">تسجيل</string>
 </resources>
