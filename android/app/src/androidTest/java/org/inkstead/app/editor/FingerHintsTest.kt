@@ -27,8 +27,7 @@ import org.junit.runner.RunWith
  * The owner's feedback on fingers (iPhone and iPad, the same core): "every time I want to scroll, it says straight
  * line", and "with the ruler on, drawing should give a straight line". A scroll never shows the held finger's chip,
  * with or without a pen seen; a finger that draws along the ruler draws straight. Each test starts from a new
- * device's settings. On a phone the whole page fits, so a scroll may not move it: the checks are that nothing is
- * drawn and no chip shows.
+ * device's settings, zoomed well in so the page is taller than the view and a scroll really moves it.
  */
 @RunWith(AndroidJUnit4::class)
 class FingerHintsTest {
@@ -65,6 +64,22 @@ class FingerHintsTest {
         }
     }
 
+    /** Zooms well in (Ctrl and the wheel, as TouchRulesTest), so the page can scroll both ways even on a phone. */
+    private fun zoomIn() {
+        val (zx, zy) = touches.at(0.5f, 0.5f)
+        val now = android.os.SystemClock.uptimeMillis()
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = zx; this.y = zy; setAxisValue(MotionEvent.AXIS_VSCROLL, 10f) })
+        val wheel = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, props, coords, android.view.KeyEvent.META_CTRL_ON, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0)
+        compose.runOnUiThread { touches.surface().dispatchGenericMotionEvent(wheel) }
+        wheel.recycle()
+        compose.waitForIdle()
+    }
+
+    /** From where to where a drag goes, toward the side the page has room on: up the page at its top, down at its bottom. */
+    private fun towardRoom(x: Float): Pair<Pair<Float, Float>, Pair<Float, Float>> =
+        if (touches.transform().offsetY > 0f) touches.at(x, 0.75f) to touches.at(x, 0.35f) else touches.at(x, 0.35f) to touches.at(x, 0.75f)
+
     private fun strokes(): Int {
         var n = 0
         compose.runOnUiThread { n = controller.scene.strokes().size }
@@ -74,8 +89,13 @@ class FingerHintsTest {
     @Test
     fun oneFingerScrollsWithoutAHintAfterAPen() {
         open(penSeen = true)
+        zoomIn()
         val before = strokes()
-        touches.drag(touches.at(0.5f, 0.75f), touches.at(0.5f, 0.35f))
+        val start = touches.transform()
+        val (from, to) = towardRoom(0.5f)
+        touches.drag(from, to)
+        val now = touches.transform()
+        assertTrue("the page didn't scroll: $start → $now", kotlin.math.abs(now.offsetY - start.offsetY) > 50f)
         assertEquals("a scroll showed the held finger's chip", emptyList<String>(), chips)
         assertEquals("a scroll drew", before, strokes())
     }
@@ -84,8 +104,13 @@ class FingerHintsTest {
     fun twoFingersScrollWithoutAHintWhenFingersDraw() {
         // A phone with no pen yet: Automatic lets one finger write, so two scroll.
         open(penSeen = false)
+        zoomIn()
         val before = strokes()
-        touches.drag(touches.at(0.35f, 0.75f), touches.at(0.35f, 0.35f), points = 2)
+        val start = touches.transform()
+        val (from, to) = towardRoom(0.35f)
+        touches.drag(from, to, points = 2)
+        val now = touches.transform()
+        assertTrue("two fingers didn't move the page: $start → $now", kotlin.math.abs(now.offsetY - start.offsetY) > 50f || now.scale != start.scale)
         assertEquals("two fingers showed the held finger's chip", emptyList<String>(), chips)
         assertEquals("two fingers drew", before, strokes())
     }
@@ -94,10 +119,14 @@ class FingerHintsTest {
     fun aSecondFingerLandingLateStillScrollsWithoutAHint() {
         // The second finger of a two-finger scroll lands a moment after the first, which has begun to write.
         open(penSeen = false)
+        zoomIn()
         val before = strokes()
-        val a = touches.at(0.35f, 0.75f)
-        val b = touches.at(0.6f, 0.75f)
-        touches.twoFingers(a, b, dy = -400f, secondAfterMs = 60)
+        val start = touches.transform()
+        val up = start.offsetY > 0f
+        val y = if (up) 0.75f else 0.35f
+        touches.twoFingers(touches.at(0.35f, y), touches.at(0.6f, y), dy = if (up) -400f else 400f, secondAfterMs = 60)
+        val now = touches.transform()
+        assertTrue("two fingers didn't move the page: $start → $now", kotlin.math.abs(now.offsetY - start.offsetY) > 50f || now.scale != start.scale)
         assertEquals("the second finger showed the held finger's chip", emptyList<String>(), chips)
         assertEquals("the first finger's start was kept as a stroke", before, strokes())
     }
