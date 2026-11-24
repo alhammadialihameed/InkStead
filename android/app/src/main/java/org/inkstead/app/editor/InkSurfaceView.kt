@@ -581,7 +581,10 @@ class InkSurfaceView(
                     object : SurfaceControlCompat.TransactionCommittedListener {
                         // The next dry frame may start now (#180, #181): waiting for the next
                         // animation frame as well allowed one dry frame every second vsync.
-                        override fun onTransactionCommitted() = dryApplied.run()
+                        override fun onTransactionCommitted() {
+                            org.inkstead.app.perf.PerfFrames.end("first page")
+                            dryApplied.run()
+                        }
                     },
                 )
             }.isSuccess
