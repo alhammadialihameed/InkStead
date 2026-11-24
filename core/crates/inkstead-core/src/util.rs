@@ -54,7 +54,7 @@ pub(crate) fn rfc3339_utc(ms: i64) -> String {
     )
 }
 
-/// Writes a file atomically: a temporary file `.<name>.inkstead-tmp` in the
+/// Writes a file atomically: a temporary file `.<name>.<n>.inkstead-tmp` in the
 /// same folder, `fsync`, then a rename over the target. Inside an encrypted
 /// notebook the file is written as `<path>.age` (see `vault::files`).
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
@@ -69,6 +69,16 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 /// A file that already holds `bytes` is left alone, so a cloud provider
 /// sees no change when two devices write the same content (M8).
 pub(crate) fn write_atomic_raw(path: &Path, bytes: &[u8]) -> Result<()> {
+    write_atomic_with(path, bytes, false)
+}
+
+/// [`write_atomic_raw`] for a file only this user may read (keys): the
+/// file is never readable by others, not even before it is renamed.
+pub(crate) fn write_atomic_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    write_atomic_with(path, bytes, true)
+}
+
+fn write_atomic_with(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
     if fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
         && fs::read(path).is_ok_and(|existing| existing == bytes)
     {
@@ -79,14 +89,32 @@ pub(crate) fn write_atomic_raw(path: &Path, bytes: &[u8]) -> Result<()> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let tmp = dir.join(format!(".{name}.inkstead-tmp"));
-    {
-        let mut file = fs::File::create(&tmp).at(&tmp)?;
+    // A name of its own for each write: two writers of one file at once
+    // (two threads, two processes) never share, and so never mix or lose,
+    // a temporary file.
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = dir.join(format!(".{name}.{}-{n}.inkstead-tmp", std::process::id()));
+    let written = (|| {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        if private {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        #[cfg(not(unix))]
+        let _ = private;
+        let mut file = options.open(&tmp).at(&tmp)?;
         file.write_all(bytes).at(&tmp)?;
         file.sync_all().at(&tmp)?;
+        drop(file);
+        fs::rename(&tmp, path).at(path)
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
     }
-    fs::rename(&tmp, path).at(path)?;
-    Ok(())
+    written
 }
 
 /// Writes the file only when its content differs from `bytes`.
@@ -334,6 +362,35 @@ pub(crate) fn sorted_object(map: Map<String, Value>) -> Map<String, Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn writers_of_one_file_at_once_never_mix() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = Arc::new(dir.path().join("derived.json"));
+        let handles: Vec<_> = (0..8u8)
+            .map(|t| {
+                let path = Arc::clone(&path);
+                std::thread::spawn(move || {
+                    let mut failed = 0;
+                    for round in 0..150u32 {
+                        let bytes = vec![b'a' + t; 4096 + (round as usize % 7)];
+                        failed += usize::from(write_atomic_raw(&path, &bytes).is_err());
+                    }
+                    failed
+                })
+            })
+            .collect();
+        let failed: usize = handles.into_iter().map(|h| h.join().unwrap()).sum();
+        assert_eq!(failed, 0, "writes failed");
+        let bytes = fs::read(&*path).unwrap();
+        assert!(bytes.iter().all(|b| *b == bytes[0]), "mixed content");
+        let left: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".inkstead-tmp"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+    }
 
     #[test]
     fn formats_rfc3339() {
