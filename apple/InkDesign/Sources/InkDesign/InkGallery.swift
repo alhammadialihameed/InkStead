@@ -28,6 +28,17 @@ public struct InkGallery: View {
     @State private var tags = ["chemistry", "biology"]
     @State private var folder: String?
     @State private var place = "device"
+    @State private var due: String? = "tomorrow"
+    @State private var asksDelete = false
+    @State private var deleted = 0
+    @State private var font = "System"
+    @State private var moreOpened = 0
+    @State private var day: DateComponents?
+    @State private var opened = "none"
+    @State private var question = ""
+    @State private var sent = 0
+    @State private var line = ""
+    @State private var added = 0
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -51,6 +62,11 @@ public struct InkGallery: View {
                 section("Tag chip") { chips }
                 section("Filter menu chip") { filterChips }
                 section("Choice card") { choiceCards }
+                section("Date quick picks") { quickPicks }
+                section("Dialog") { dialogs }
+                section("Font picker") { fonts }
+                section("Calendar") { calendars }
+                section("Composer") { composers }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -316,6 +332,91 @@ public struct InkGallery: View {
                 state("focused") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false, focused: true).frame(width: 180) }
                 state("disabled") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false, enabledOverride: false).frame(width: 180) }
             }
+        }
+    }
+
+    private var quickPicks: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkDateQuickPicks(selection: $due, picks: [
+                InkSegment("today", Text("Today")), InkSegment("tomorrow", Text("Tomorrow")), InkSegment("week", Text("Next week")),
+                InkSegment("pick", Text("Pick a date…")), InkSegment("none", Text("No date")),
+            ])
+            .accessibilityIdentifier("gallery.picks")
+            InkQuickPickRow(systemImage: "bell", label: Text("Remind me"), value: Text(verbatim: "9:00")) {}
+            InkQuickPickRow(systemImage: "repeat", label: Text("Repeat"), value: Text("Never"), disabledReason: Text("Notifications are off for Inkstead")) {}
+        }
+    }
+
+    private var dialogs: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Button("Delete recording") { asksDelete = true }
+                .buttonStyle(.inkQuietDanger)
+                .accessibilityIdentifier("gallery.dialog.open")
+            Text("Deleted \(deleted)").font(.caption).accessibilityIdentifier("gallery.dialog.count")
+            InkAlertCard(
+                title: Text("Delete this recording?"), message: Text("It goes to the trash for 30 days."),
+                actions: [InkAlertAction(Text("Cancel"), role: .cancel), InkAlertAction(Text("Delete"), role: .destructive)],
+                field: nil, dismiss: {}
+            )
+            .frame(height: 220)
+            .accessibilityHidden(true)
+        }
+        .inkAlert(Text("Delete this recording?"), isPresented: $asksDelete, message: Text("It goes to the trash for 30 days."), actions: [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text("Delete"), role: .destructive) { deleted += 1 },
+        ])
+    }
+
+    private var fonts: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkFontMenu(
+                selection: $font,
+                builtIn: [InkFontChoice("System"), InkFontChoice("Georgia", fontName: "Georgia"), InkFontChoice("Menlo", fontName: "Menlo")],
+                downloaded: [InkFontChoice("Avenir Next", fontName: "AvenirNext-Regular")],
+                moreLabel: Text("More fonts…"),
+                onMore: { moreOpened += 1 }
+            )
+            .accessibilityIdentifier("gallery.fonts")
+            Text("More opened \(moreOpened)").font(.caption).accessibilityIdentifier("gallery.fonts.more")
+            InkFontCatalogRow(InkFontChoice("Georgia", fontName: "Georgia"), preview: Text("The simple pendulum swings back and forth."),
+                              details: Text(verbatim: "SIL OFL · 210 kB"), getLabel: Text("Get"), onGet: {})
+            InkFontCatalogRow(InkFontChoice("Menlo", fontName: "Menlo"), preview: Text("The simple pendulum swings back and forth."),
+                              details: Text(verbatim: "Apache 2.0 · 180 kB"), getLabel: Text("Get"), progress: 0.62)
+        }
+    }
+
+    private var calendars: some View {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = calendar.date(from: DateComponents(year: 2026, month: 11, day: 18)) ?? Date()
+        let week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 - 2, to: today) }
+        let marked: Set<DateComponents> = [DateComponents(year: 2026, month: 11, day: 20), DateComponents(year: 2026, month: 11, day: 16)]
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkMonthCalendar(selection: $day, marked: marked)
+                .frame(maxWidth: 420)
+                .accessibilityIdentifier("gallery.calendar.month")
+            InkWeekStrip(days: week, today: today, marked: marked) { opened = $0.formatted(.dateTime.day()) }
+                .accessibilityIdentifier("gallery.calendar.week")
+            Text("Opened \(opened)").font(.caption).accessibilityIdentifier("gallery.calendar.opened")
+            InkStudyYear(year: 2026, studied: Set((1...200).map { DateComponents(year: 2026, month: ($0 % 12) + 1, day: ($0 % 28) + 1) }),
+                         summary: Text("Study days, 2026: 200 days with reviews"))
+            stateRow {
+                state("day") { InkCalendarDay(weekday: nil, number: Text(verbatim: "19")) }
+                state("today") { InkCalendarDay(weekday: nil, number: Text(verbatim: "18"), isToday: true) }
+                state("chosen") { InkCalendarDay(weekday: nil, number: Text(verbatim: "20"), isFilled: true, hasDot: true) }
+                state("dot") { InkCalendarDay(weekday: nil, number: Text(verbatim: "16"), hasDot: true) }
+            }
+        }
+    }
+
+    private var composers: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkComposer(Text("Ask about your notes"), text: $question, sendLabel: Text("Send"), dictateLabel: Text("Dictate"),
+                        onSend: { sent += 1; question = "" }, onDictate: {})
+                .accessibilityIdentifier("gallery.composer")
+            Text("Sent \(sent)").font(.caption).accessibilityIdentifier("gallery.composer.sent")
+            InkQuickAddBar(Text("New task"), text: $line, addLabel: Text("Add")) { added += 1; line = "" }
+                .accessibilityIdentifier("gallery.quickAdd")
+            Text("Added \(added)").font(.caption).accessibilityIdentifier("gallery.quickAdd.added")
         }
     }
 

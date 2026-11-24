@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.inkstead.app.MainActivity
 import org.inkstead.app.R
+import org.inkstead.inkdesign.InkSystemColors
 
 /**
  * Keeps the recording going in the background (AUD-04): a foreground service of type
@@ -87,6 +88,7 @@ class RecordingService : Service() {
         val elapsed = live?.elapsedAt(AudioRecorder.now()) ?: 0
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
+            .setColor(InkSystemColors.liveUpdate(InkSystemColors.isDark(this)).accentArgb)
             .setContentTitle(live?.title ?: getString(R.string.audio_recording))
             .setContentIntent(open)
             .setOngoing(true)

@@ -36,8 +36,9 @@ final class InkGalleryUITests: XCTestCase {
         for id in ["primary", "secondary", "quiet", "quietDanger", "danger", "icon", "disabled"] {
             let button = app.buttons["gallery.button.\(id)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), id)
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44, id)
-            XCTAssertGreaterThanOrEqual(button.frame.width, 44, id)
+            // Frames come back as 43.99999999999997 on iOS 26 (floating point); a real 43.5 still fails.
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001, id)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.001, id)
         }
         XCTAssertEqual(app.buttons["gallery.button.icon"].label, "More")
         XCTAssertFalse(app.buttons["gallery.button.disabled"].isEnabled)
@@ -153,10 +154,8 @@ final class InkGalleryUITests: XCTestCase {
         let field = app.textFields["gallery.textField"].firstMatch
         XCTAssertEqual(field.label, "Server address", "the field reads its label")
         scrollTo(field)
-        field.tap()
-        // A tap on the iPad simulator now and then doesn't take focus at once.
-        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
-        field.typeText("x")
+        focus(field)
+        app.typeText("x")
         XCTAssertEqual(field.value as? String, "sync.inkstead.orgx")
         let clear = app.buttons["Clear text"]
         XCTAssertTrue(clear.waitForExistence(timeout: 2))
@@ -222,6 +221,78 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(device.isSelected)
         let sync = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inkstead Sync'")).firstMatch
         XCTAssertFalse(sync.isEnabled)
+    }
+
+    /// Date quick picks: one chosen, read as selected with its place; a row that can't be used is dimmed.
+    func testQuickPicksChooseOne() {
+        let today = app.buttons["Today"].firstMatch
+        scrollTo(today)
+        XCTAssertTrue(app.buttons["Tomorrow"].firstMatch.isSelected)
+        today.tap()
+        XCTAssertTrue(today.isSelected)
+        XCTAssertFalse(app.buttons["Tomorrow"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch.isEnabled)
+    }
+
+    /// Dialog: asks over the whole screen; Cancel changes nothing, Delete does it.
+    func testTheDialogCancelsAndDeletes() {
+        let open = app.buttons["gallery.dialog.open"]
+        scrollTo(open)
+        open.tap()
+        XCTAssertTrue(app.staticTexts["Delete this recording?"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.dialog.count"].label, "Deleted 0")
+        open.tap()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(delete.frame.height, 44)
+        delete.tap()
+        XCTAssertEqual(app.staticTexts["gallery.dialog.count"].label, "Deleted 1")
+    }
+
+    /// Font picker: a tap chooses a font (read as selected); More fonts… opens the catalog.
+    func testTheFontMenuChoosesAndOpensMore() {
+        let georgia = app.buttons["Georgia"].firstMatch
+        scrollTo(georgia)
+        XCTAssertTrue(app.buttons["System"].firstMatch.isSelected)
+        georgia.tap()
+        XCTAssertTrue(georgia.isSelected)
+        app.buttons["More fonts…"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.fonts.more"].label, "More opened 1")
+    }
+
+    /// Calendar: the week strip opens a day; the year reads as one summary.
+    func testTheWeekStripOpensADay() {
+        let week = app.descendants(matching: .any)["gallery.calendar.week"].firstMatch
+        scrollTo(week)
+        let friday = app.buttons.matching(NSPredicate(format: "label CONTAINS '20'")).firstMatch
+        XCTAssertTrue(friday.exists)
+        XCTAssertGreaterThanOrEqual(friday.frame.height, 44)
+        friday.tap()
+        XCTAssertEqual(app.staticTexts["gallery.calendar.opened"].label, "Opened 20")
+        XCTAssertTrue(app.descendants(matching: .any)["Study days, 2026: 200 days with reviews"].exists)
+    }
+
+    /// Composer: the microphone becomes Send once there is text; Send sends.
+    func testTheComposerTurnsTheMicrophoneIntoSend() {
+        let field = app.textFields["Ask about your notes"].firstMatch
+        scrollTo(field)
+        XCTAssertTrue(app.buttons["Dictate"].exists)
+        XCTAssertFalse(app.buttons["Send"].exists)
+        focus(field)
+        app.typeText("What is a pendulum?")
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 2))
+        send.tap()
+        XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
+    }
+
+    /// Taps a field in its middle (its XCUITest frame spans the label and hint too; the middle is the box) and gives
+    /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
+    /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.
+    private func focus(_ field: XCUIElement) {
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 1)
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {

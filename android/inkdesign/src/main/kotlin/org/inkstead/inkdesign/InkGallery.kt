@@ -142,6 +142,9 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("pairing", "QR pairing", 9) { PairingGallery() },
     GalleryEntry("recovery", "Recovery code", 9) { RecoveryGallery() },
     GalleryEntry("sharing", "Sharing rows", 9) { SharingGallery() },
+    GalleryEntry("quick-note-tile", "Control Center control (Quick Settings tile)", 10) { TileGallery() },
+    GalleryEntry("live-update", "Live Activity (ongoing notification)", 10) { LiveUpdateGallery() },
+    GalleryEntry("widget", "Widget", 10) { WidgetGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -1295,15 +1298,15 @@ private fun TranscriptGallery() {
             modifier = Modifier.testTag("passage-$i"),
         )
     }
-    InkTranscriptCard("Making the transcript", "On this device · 60 percent", 0.6f, cancel = InkAssistAction("Cancel") {})
+    InkTranscribingCard("Making the transcript", "On this device · 60 percent", 0.6f, cancel = InkAssistAction("Cancel") {})
     GalleryLog("transcript-log", "Log $log")
 }
 
 @Composable
 private fun MessagesGallery() {
     var log by remember { mutableStateOf("none") }
-    InkMessageMine("What does the period depend on?", "You: What does the period depend on?")
-    InkMessageAnswer(
+    InkMessageBubble("What does the period depend on?", "You: What does the period depend on?", mine = true)
+    InkMessageBubble(
         "Only on the length and on g.",
         "Answer: Only on the length, source 1, and on g, source 2. Answered on this device.",
         sources = listOf(InkSource("1", "Source 1, Lab 4, page 2") { log = "source 1" }, InkSource("2", "Source 2, Lab 4, page 3") { log = "source 2" }),
@@ -1312,7 +1315,7 @@ private fun MessagesGallery() {
         newest = true,
         modifier = Modifier.testTag("answer"),
     )
-    InkMessageAnswer("It depends on the length.", "Answer: It depends on the length. Leaves this device.", badge = "Leaves this device", meta = "Your engine")
+    InkMessageBubble("It depends on the length.", "Answer: It depends on the length. Leaves this device.", badge = "Leaves this device", meta = "Your engine")
     InkVoiceNote("0:12", "Bring the stopwatch tomorrow.", "Voice note, 12 seconds, 10:42, English. Transcript: Bring the stopwatch tomorrow.", "Play voice note", { log = "play" }, played = 0.3f, meta = "10:42 · English · On this device")
     GalleryLog("messages-log", "Log $log")
 }
@@ -1382,7 +1385,7 @@ private fun NoteViewsGallery() {
     ) {
         when (tab) {
             0 -> InkKeyPoint("The period depends only on the length.", source = InkSource("1", "Source 1, Lab 4, page 2") { log = "source" })
-            1 -> InkActionItem("Bring the stopwatch", done, { done = it }, makeTask = InkAssistAction("Make task") { log = "task" })
+            1 -> InkViewActionItem("Bring the stopwatch", done, { done = it }, makeTask = InkAssistAction("Make task") { log = "task" })
             2 -> InkCornellRow("Period", "Depends on the length, not the mass.")
             else -> InkMindNode("Pendulum", chosen = true)
         }
@@ -1515,4 +1518,40 @@ private fun SharingGallery() {
     InkSharingRow("NA", "Noor Ali", "Joined 2 Nov", roles = listOf("Can edit", "Can view"), role = role, onRole = { role = it }, modifier = Modifier.testTag("sharing-noor"))
     InkJoinRequest("Mira Kaya is asking to join", "482913", "Let them in only when their screen shows the same code.", InkLabelAction("Let in") { log = "let in" }, InkLabelAction("Decline") { log = "decline" })
     GalleryLog("sharing-log", "Log $log, role $role")
+}
+
+@Composable
+private fun TileGallery() {
+    var taps by remember { mutableStateOf(0) }
+    InkQuickNoteTilePreview("Quick note", "Inkstead", { taps++ }, modifier = Modifier.testTag("tile"))
+    InkQuickNoteTilePreview("Quick note", "Inkstead", {}, active = true)
+    GalleryLog("tile-log", "Taps $taps")
+}
+
+@Composable
+private fun LiveUpdateGallery() {
+    var log by remember { mutableStateOf("none") }
+    InkLiveUpdatePreview(
+        "Inkstead · now", "Focus · Biology", "18:42", "Block 2 of 4",
+        "Inkstead, Focus, Biology, 18:42 left, Block 2 of 4, progress 2 of 4",
+        blocks = 4, done = 2,
+        actions = listOf(InkLiveAction("Pause") { log = "pause" }, InkLiveAction("Leave focus") { log = "leave" }),
+        modifier = Modifier.testTag("live-timer"),
+    )
+    InkLiveUpdatePreview("Inkstead · now", "Lab 4 lecture", "12:48", "Page 3", "Inkstead, Recording, Lab 4 lecture, 12:48, page 3", recording = "Recording", actions = listOf(InkLiveAction("Stop") { log = "stop" }))
+    GalleryLog("live-log", "Log $log")
+}
+
+@Composable
+private fun WidgetGallery() {
+    var log by remember { mutableStateOf("none") }
+    InkWidgetPreview(
+        "Quick note",
+        meta = "Goes to the Inbox",
+        buttons = listOf(InkWidgetButton("Write", InkIcon.Pen, main = true) { log = "write" }, InkWidgetButton("Type", InkIcon.Text) { log = "type" }, InkWidgetButton("Photo", InkIcon.Image) { log = "photo" }),
+        modifier = Modifier.testTag("widget-quick"),
+    )
+    InkWidgetPreview("Today", tasks = listOf(InkWidgetTask("Hand in the lab report", "Yesterday, overdue", overdue = true), InkWidgetTask("Group meeting", "14:00, calendar")))
+    InkWidgetPreview("Flashcards due", empty = "Nothing due today.")
+    GalleryLog("widget-log", "Log $log")
 }
