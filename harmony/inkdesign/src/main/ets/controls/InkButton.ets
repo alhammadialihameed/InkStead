@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { ButtonTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -29,34 +30,34 @@ export class InkButtonLook {
     const look = new InkButtonLook();
     look.fill = InkButtonLook.TRANSPARENT;
     if (!enabled) {
-      look.label = c.onSurfaceDisabled;
+      look.label = ButtonTokens.disabledLabel(c);
       if (variant === InkButtonVariant.PRIMARY || variant === InkButtonVariant.DANGER) {
-        look.fill = c.surfaceSunken;
+        look.fill = ButtonTokens.disabledFill(c);
       } else if (variant === InkButtonVariant.SECONDARY) {
-        look.fill = c.surfaceSunken;
-        look.edge = c.onSurfaceDisabled;
+        look.fill = ButtonTokens.disabledFill(c);
+        look.edge = ButtonTokens.disabledEdge(c);
       }
       return look;
     }
     switch (variant) {
       case InkButtonVariant.PRIMARY:
-        look.fill = c.accent;
-        look.label = c.onAccent;
+        look.fill = ButtonTokens.primaryFill(c);
+        look.label = ButtonTokens.primaryLabel(c);
         break;
       case InkButtonVariant.SECONDARY:
-        look.fill = c.surfaceRaised;
-        look.edge = c.outlineStrong;
-        look.label = c.onSurface;
+        look.fill = ButtonTokens.secondaryFill(c);
+        look.edge = ButtonTokens.secondaryEdge(c);
+        look.label = ButtonTokens.secondaryLabel(c);
         break;
       case InkButtonVariant.QUIET:
-        look.label = c.accent;
+        look.label = ButtonTokens.quietLabel(c);
         break;
       case InkButtonVariant.DANGER:
-        look.fill = c.danger;
-        look.label = c.onDanger;
+        look.fill = ButtonTokens.dangerFill(c);
+        look.label = ButtonTokens.dangerLabel(c);
         break;
       default:
-        look.label = c.onSurface;
+        look.label = ButtonTokens.icon(c);
         break;
     }
     return look;

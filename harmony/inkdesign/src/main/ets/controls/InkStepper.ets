@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { StepperTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString, inkLocale } from '../InkText';
 
@@ -19,21 +20,21 @@ export class InkStepperLook {
 
   static of(c: ThemeColors, enabled: boolean): InkStepperLook {
     const look = new InkStepperLook();
-    look.fill = c.surfaceSunken;
-    look.divider = c.outline;
-    look.symbolDisabled = c.onSurfaceDisabled;
+    look.fill = StepperTokens.fill(c);
+    look.divider = StepperTokens.divider(c);
+    look.symbolDisabled = StepperTokens.symbolDisabled(c);
     if (enabled) {
-      look.edge = c.outlineStrong;
-      look.symbol = c.onSurface;
-      look.value = c.onSurface;
-      look.label = c.onSurface;
-      look.hint = c.onSurfaceMuted;
+      look.edge = StepperTokens.edge(c);
+      look.symbol = StepperTokens.symbol(c);
+      look.value = StepperTokens.value(c);
+      look.label = StepperTokens.label(c);
+      look.hint = StepperTokens.hint(c);
     } else {
-      look.edge = c.onSurfaceDisabled;
-      look.symbol = c.onSurfaceDisabled;
-      look.value = c.onSurfaceDisabled;
-      look.label = c.onSurfaceDisabled;
-      look.hint = c.onSurfaceDisabled;
+      look.edge = StepperTokens.edgeDisabled(c);
+      look.symbol = StepperTokens.symbolDisabled(c);
+      look.value = StepperTokens.symbolDisabled(c);
+      look.label = StepperTokens.labelDisabled(c);
+      look.hint = StepperTokens.labelDisabled(c);
     }
     return look;
   }

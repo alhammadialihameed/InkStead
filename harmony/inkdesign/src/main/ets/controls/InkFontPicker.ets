@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { FontPickerTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -20,17 +21,18 @@ export class InkFontPickerLook {
 
   static of(c: ThemeColors): InkFontPickerLook {
     const look = new InkFontPickerLook();
-    look.name = c.onSurface;
-    look.preview = c.onSurface;
-    look.meta = c.onSurfaceMuted;
-    look.check = c.accent;
-    look.more = c.accent;
-    look.get = c.accent;
-    look.progress = c.accent;
-    look.track = c.surfaceSunken;
-    look.remove = c.danger;
-    look.divider = c.outline;
-    look.disabled = c.onSurfaceDisabled;
+    const T = FontPickerTokens;
+    look.name = T.nameColor(c);
+    look.preview = T.preview(c);
+    look.meta = T.meta(c);
+    look.check = T.check(c);
+    look.more = T.more(c);
+    look.get = T.get(c);
+    look.progress = T.progress(c);
+    look.track = T.track(c);
+    look.remove = T.remove(c);
+    look.divider = T.divider(c);
+    look.disabled = T.disabled(c);
     return look;
   }
 }

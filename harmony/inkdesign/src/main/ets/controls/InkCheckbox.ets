@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { CheckboxTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -17,17 +18,17 @@ export class InkCheckboxLook {
   static of(c: ThemeColors, isOn: boolean, enabled: boolean, done: boolean): InkCheckboxLook {
     const look = new InkCheckboxLook();
     if (enabled) {
-      look.edge = c.outlineStrong;
-      look.box = c.accent;
-      look.check = c.onAccent;
-      look.label = done && isOn ? c.onSurfaceMuted : c.onSurface;
-      look.meta = c.onSurfaceMuted;
+      look.edge = CheckboxTokens.edge(c);
+      look.box = CheckboxTokens.boxOn(c);
+      look.check = CheckboxTokens.check(c);
+      look.label = done && isOn ? CheckboxTokens.labelDone(c) : CheckboxTokens.label(c);
+      look.meta = CheckboxTokens.meta(c);
     } else {
-      look.edge = c.onSurfaceDisabled;
-      look.box = c.onSurfaceDisabled;
-      look.check = c.surfaceRaised;
-      look.label = c.onSurfaceDisabled;
-      look.meta = c.onSurfaceDisabled;
+      look.edge = CheckboxTokens.edgeDisabled(c);
+      look.box = CheckboxTokens.boxDisabledOn(c);
+      look.check = CheckboxTokens.checkDisabled(c);
+      look.label = CheckboxTokens.labelDisabled(c);
+      look.meta = CheckboxTokens.labelDisabled(c);
     }
     return look;
   }

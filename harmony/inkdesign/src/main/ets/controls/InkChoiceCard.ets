@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { ChoiceCardTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 import { InkRadioCard } from '../InkA11y';
@@ -24,17 +25,18 @@ export class InkChoiceCardLook {
   static of(c: ThemeColors, selected: boolean, available: boolean): InkChoiceCardLook {
     const look = new InkChoiceCardLook();
     const chosen = selected && available;
-    look.fill = chosen ? c.accentContainer : c.surfaceRaised;
-    look.edge = !available ? c.onSurfaceDisabled : chosen ? c.accent : c.outlineStrong;
+    const T = ChoiceCardTokens;
+    look.fill = chosen ? T.selectedFill(c) : T.fill(c);
+    look.edge = !available ? T.disabled(c) : chosen ? T.selectedEdge(c) : T.edge(c);
     look.edgeWidth = chosen ? 2 : 1;
-    look.mark = !available ? c.onSurfaceDisabled : chosen ? c.accent : c.outlineStrong;
-    look.markCheck = c.onAccent;
-    look.title = chosen ? c.onAccentContainer : c.onSurface;
-    look.text = c.onSurfaceMuted;
-    look.badgeFill = c.accent;
-    look.badgeLabel = c.onAccent;
-    look.pillFill = c.surfaceSunken;
-    look.pillLabel = c.onSurfaceMuted;
+    look.mark = !available ? T.disabled(c) : chosen ? T.selectedMark(c) : T.mark(c);
+    look.markCheck = T.markCheck(c);
+    look.title = chosen ? T.selectedTitle(c) : T.title(c);
+    look.text = T.text(c);
+    look.badgeFill = T.badgeFill(c);
+    look.badgeLabel = T.badgeLabel(c);
+    look.pillFill = T.pillFill(c);
+    look.pillLabel = T.pillLabel(c);
     return look;
   }
 }

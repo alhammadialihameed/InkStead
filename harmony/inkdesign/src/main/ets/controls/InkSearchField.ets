@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Radius, ThemeColors, TypeSize } from '../Tokens';
+import { SearchFieldTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -17,21 +18,22 @@ export class InkSearchFieldLook {
 
   static of(c: ThemeColors, enabled: boolean): InkSearchFieldLook {
     const look = new InkSearchFieldLook();
-    look.fill = c.surfaceSunken;
-    look.caret = c.accent;
-    look.clear = c.onSurfaceMuted;
+    look.fill = SearchFieldTokens.fill(c);
+    look.caret = SearchFieldTokens.caret(c);
+    look.clear = SearchFieldTokens.clear(c);
     if (enabled) {
-      look.edge = c.outlineStrong;
-      look.icon = c.onSurfaceMuted;
-      look.placeholder = c.onSurfaceMuted;
-      look.value = c.onSurface;
-      look.action = c.accent;
+      look.edge = SearchFieldTokens.edge(c);
+      look.icon = SearchFieldTokens.icon(c);
+      look.placeholder = SearchFieldTokens.placeholder(c);
+      look.value = SearchFieldTokens.value(c);
+      look.action = SearchFieldTokens.action(c);
     } else {
-      look.edge = c.onSurfaceDisabled;
-      look.icon = c.onSurfaceDisabled;
-      look.placeholder = c.onSurfaceDisabled;
-      look.value = c.onSurfaceDisabled;
-      look.action = c.onSurfaceDisabled;
+      const off = SearchFieldTokens.disabled(c);
+      look.edge = off;
+      look.icon = off;
+      look.placeholder = off;
+      look.value = off;
+      look.action = off;
     }
     return look;
   }

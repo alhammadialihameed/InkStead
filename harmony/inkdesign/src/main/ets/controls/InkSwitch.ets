@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { SwitchTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { inkString } from '../InkText';
 
@@ -20,17 +21,17 @@ export class InkSwitchLook {
   static of(c: ThemeColors, isOn: boolean, enabled: boolean): InkSwitchLook {
     const look = new InkSwitchLook();
     if (enabled) {
-      look.track = isOn ? c.accent : c.surfaceSunken;
-      look.edge = c.outlineStrong;
-      look.knob = isOn ? c.onAccent : c.outlineStrong;
-      look.label = c.onSurface;
-      look.hint = c.onSurfaceMuted;
+      look.track = isOn ? SwitchTokens.trackOn(c) : SwitchTokens.trackOff(c);
+      look.edge = SwitchTokens.edgeOff(c);
+      look.knob = isOn ? SwitchTokens.knobOn(c) : SwitchTokens.knobOff(c);
+      look.label = SwitchTokens.label(c);
+      look.hint = SwitchTokens.hint(c);
     } else {
-      look.track = isOn ? c.onSurfaceDisabled : c.surfaceSunken;
-      look.edge = c.onSurfaceDisabled;
-      look.knob = isOn ? c.surfaceRaised : c.onSurfaceDisabled;
-      look.label = c.onSurfaceDisabled;
-      look.hint = c.onSurfaceDisabled;
+      look.track = isOn ? SwitchTokens.trackDisabledOn(c) : SwitchTokens.trackDisabled(c);
+      look.edge = SwitchTokens.edgeDisabled(c);
+      look.knob = isOn ? SwitchTokens.knobDisabledOn(c) : SwitchTokens.knobDisabledOff(c);
+      look.label = SwitchTokens.labelDisabled(c);
+      look.hint = SwitchTokens.labelDisabled(c);
     }
     return look;
   }

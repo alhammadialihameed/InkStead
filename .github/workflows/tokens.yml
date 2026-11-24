@@ -33,3 +33,6 @@ jobs:
 
       - name: Check the element pages
         run: python tools/elements/build.py --check
+
+      - name: Check the element tokens for HarmonyOS
+        run: python tools/elements/arkts.py --check

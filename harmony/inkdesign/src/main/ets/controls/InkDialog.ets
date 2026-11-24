@@ -2,6 +2,7 @@
 
 import { ComponentContent } from '@kit.ArkUI';
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { DialogTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
 import { InkTextField } from './InkTextField';
 
@@ -19,13 +20,13 @@ export class InkDialogLook {
 
   static of(c: ThemeColors): InkDialogLook {
     const look = new InkDialogLook();
-    look.container = c.surfaceRaised;
-    look.edge = c.outline;
-    look.title = c.onSurface;
-    look.message = c.onSurfaceMuted;
-    look.action = c.accent;
-    look.danger = c.danger;
-    look.disabled = c.onSurfaceDisabled;
+    look.container = DialogTokens.container(c);
+    look.edge = DialogTokens.edge(c);
+    look.title = DialogTokens.title(c);
+    look.message = DialogTokens.message(c);
+    look.action = DialogTokens.action(c);
+    look.danger = DialogTokens.danger(c);
+    look.disabled = DialogTokens.actionDisabled(c);
     look.scrim = c.scrim;
     return look;
   }
