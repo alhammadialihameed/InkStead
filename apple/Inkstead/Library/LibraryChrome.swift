@@ -299,7 +299,8 @@ struct LibraryCover: Equatable {
 
     /// The cover's content appeared; `stillShown` is whether the open items are still meant to show.
     mutating func coverAppeared(stillShown: Bool) {
-        isCovered = true
+        // Opened and closed quickly, the cover's content can appear after the items closed.
+        isCovered = stillShown
     }
 
     mutating func shownChanged(_ shown: Bool) {

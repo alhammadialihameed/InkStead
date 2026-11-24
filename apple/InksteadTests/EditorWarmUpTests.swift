@@ -14,6 +14,7 @@ final class EditorWarmUpTests: XCTestCase {
             MainActor.assumeIsolated { !EditorWarmUp.isBusy }
         }, object: nil)
         await fulfillment(of: [done], timeout: 60)
+        EditorWarmUp.forgetForTests()
     }
 
     func testTheEditorIsBuiltOutOfSightAndTakenDownAgain() throws {
