@@ -436,7 +436,9 @@ mod tests {
         }
         // Started near the edge but heading away from it, as a letter does:
         // left as drawn.
-        let away: Vec<P> = (0..=30).map(|i| (150.0 + f64::from(i) * 0.5, 98.0 - f64::from(i) * 2.0)).collect();
+        let away: Vec<P> = (0..=30)
+            .map(|i| (150.0 + f64::from(i) * 0.5, 98.0 - f64::from(i) * 2.0))
+            .collect();
         assert!(rule(&away, &pose).is_none());
     }
 
