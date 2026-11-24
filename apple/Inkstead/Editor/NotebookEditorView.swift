@@ -583,6 +583,8 @@ struct InkCanvas: UIViewRepresentable {
 
     func makeUIView(context: Context) -> InkCanvasView {
         let view = InkCanvasView(frame: .zero)
+        // The editor built out of sight after launch tells VoiceOver nothing.
+        if context.environment.isEditorWarmUp { view.pageView.postLayoutChanged = {} }
         model.attach(view, appearance: appearance)
         return view
     }

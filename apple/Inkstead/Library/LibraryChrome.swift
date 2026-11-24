@@ -23,7 +23,7 @@ private struct LibraryChrome: ViewModifier {
     /// Open notebook (design/motion.md): the tiles the open items grow out of.
     @Namespace private var openNamespace
     /// The open items cover the library: VoiceOver and Full Keyboard Access must not reach it (#261).
-    @State private var libraryCovered = false
+    @State private var cover = LibraryCover()
 
     private var showsWorkspace: Binding<Bool> {
         Binding(
@@ -119,9 +119,9 @@ private struct LibraryChrome: ViewModifier {
         content
             // Hidden in UIKit, not taken out of the tree: Back and the zoom back to the tile need the
             // library's views, and SwiftUI's accessibilityHidden leaves the UIKit elements under it.
-            .background(HidesWindowFromAccessibility(hidden: libraryCovered))
+            .background(HidesWindowFromAccessibility(hidden: cover.isCovered))
             .onChange(of: showsWorkspace.wrappedValue) { _, shown in
-                if !shown { libraryCovered = false }
+                cover.shownChanged(shown)
             }
             .environment(\.inkOpenNamespace, openNamespace)
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
@@ -164,7 +164,7 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
                     .inkOpenDestination(openTilePath, in: openNamespace, fromTile: !store.presentedAtLaunch)
-                    .onAppear { libraryCovered = true }
+                    .onAppear { cover.coverAppeared(stillShown: showsWorkspace.wrappedValue) }
             }
             .onChange(of: store.presented) { _, item in
                 guard let item, item.id != workspace.active?.item.id else { return }
@@ -289,5 +289,21 @@ private struct HidesWindowFromAccessibility: UIViewRepresentable {
             root.view.accessibilityElementsHidden = hidden
             root.presentedViewController?.view.accessibilityViewIsModal = hidden
         }
+    }
+}
+
+/// Whether the library is out of VoiceOver's reach under the open items (#554): from when their cover
+/// appears until they close.
+struct LibraryCover: Equatable {
+    private(set) var isCovered = false
+
+    /// The cover's content appeared; `stillShown` is whether the open items are still meant to show.
+    mutating func coverAppeared(stillShown: Bool) {
+        // Opened and closed quickly, the cover's content can appear after the items closed.
+        isCovered = stillShown
+    }
+
+    mutating func shownChanged(_ shown: Bool) {
+        if !shown { isCovered = false }
     }
 }

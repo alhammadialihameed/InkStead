@@ -25,12 +25,22 @@ enum EditorWarmUp {
     /// How often the editor was built (for the tests: it stands for only two frames).
     private(set) static var builds = 0
     private static var waiting = false
+    /// Built once in this process (the runtime's lookups stay cached).
+    private static var didBuild = false
+    /// The stub notebook of the editor built last, whose settings are removed with it.
+    private static var stubNotebookID: String?
+
+    /// Lets each test start as if nothing was built yet.
+    static func forgetForTests() { didBuild = false }
     /// Waiting for a quiet moment, or built and not yet taken down (for the tests).
     static var isBusy: Bool { waiting || host != nil }
 
     /// Builds the editor once no finger or pen has touched the screen for `quiet`, checking once a second;
     /// gives up after `attempts` checks, or as soon as `skip` says the editor is no longer needed.
     static func runWhenIdle(quiet: Duration = .seconds(2), attempts: Int = 30, skip: @escaping () -> Bool) {
+        // Once per process; and not for VoiceOver or Switch Control, whose users would meet the extra
+        // work at a moment they did not choose.
+        guard !didBuild, !waiting, !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
         TouchWatch.install()
         waiting = true
         attempt(quiet: quiet, left: attempts, skip: skip)
@@ -61,6 +71,7 @@ enum EditorWarmUp {
         let library = StubLibraryBackend()
         guard let notebook = try? library.createNotebook(title: "Warm-up"),
               let model = try? NotebookEditorModel(library: library, notebookID: notebook.id) else { return }
+        stubNotebookID = notebook.id
         let controller = UIHostingController(
             rootView: NotebookEditorView(model: model, backTitle: Text(verbatim: ""), onClose: {})
                 .inkThemed()
@@ -76,11 +87,19 @@ enum EditorWarmUp {
         view.accessibilityElementsHidden = true
         host = controller
         builds += 1
+        didBuild = true
         window.insertSubview(view, at: 0)
         view.layoutIfNeeded()
         FrameClock.shared.inFrameAfterNext {
             view.removeFromSuperview()
             host = nil
+            // The editor remembers each notebook's page and layer under its id: nothing of the stub's stays.
+            if let id = stubNotebookID {
+                for key in UserDefaults.standard.dictionaryRepresentation().keys where key.contains(id) {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+                stubNotebookID = nil
+            }
         }
     }
 }
