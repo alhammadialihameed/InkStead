@@ -76,6 +76,14 @@ if [ "$NAME" != "$AVD" ]; then
 fi
 echo "$DEVICE list on $AVD ($SERIAL): $COUNT classes"
 
+# Whether the APK carries the native core. Not `unzip -l | grep -q`: grep stops at the first match, unzip
+# gets SIGPIPE, and under pipefail the pipe fails although the library is there.
+apk_has_core() {
+  local listing
+  listing=$(unzip -l "$1" 2>/dev/null) || return 1
+  [[ $listing == *libinkstead_ffi.so* ]]
+}
+
 wait_for_load() {  # $1: the most the 1-minute load may be
   while awk "BEGIN{exit !($(sysctl -n vm.loadavg | awk '{print $2}') >= $1)}"; do
     echo "  waiting: load $(sysctl -n vm.loadavg | awk '{print $2}') (needs < $1)"
@@ -96,8 +104,7 @@ if [ $BUILD = 1 ] || [ ! -f "$APK" ] || [ ! -f "$TEST_APK" ]; then
     > "$OUT/build.log" 2>&1 || { echo "build failed: $OUT/build.log" >&2; tail -20 "$OUT/build.log" >&2; exit 4; }
   echo "  built in $(( $(date +%s) - B0 )) s"
 fi
-unzip -l "$APK" 2>/dev/null | grep -q 'libinkstead_ffi.so' \
-  || echo "warning: the APK has no libinkstead_ffi.so; the app runs on the stub core" >&2
+apk_has_core "$APK" || echo "warning: the APK has no libinkstead_ffi.so; the app runs on the stub core" >&2
 adb -s "$SERIAL" install -r -t "$APK" > "$OUT/install.log" 2>&1 \
   && adb -s "$SERIAL" install -r -t "$TEST_APK" >> "$OUT/install.log" 2>&1 \
   || { echo "install failed: $OUT/install.log" >&2; exit 4; }
