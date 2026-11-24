@@ -380,7 +380,7 @@ final class InkGalleryUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement) {
         let gallery = app.scrollViews.firstMatch
         var tries = 0
-        while !element.isHittable && tries < 20 {
+        while !element.isHittable && tries < 40 {
             gallery.swipeUp()
             tries += 1
         }

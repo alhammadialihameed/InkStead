@@ -560,7 +560,8 @@ public struct InkGallery: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             InkFindBar(Text("Find in notebook"), query: $findQuery, count: Text("\(match) of 6"), canStep: true,
                        previousLabel: Text("Previous match"), nextLabel: Text("Next match"), doneLabel: Text("Done"),
-                       onPrevious: { match = max(1, match - 1) }, onNext: { match = min(6, match + 1) }, onDone: {})
+                       onPrevious: { match = max(1, match - 1) }, onNext: { match = min(6, match + 1) }, onDone: {},
+                       focusOnAppear: false)
                 .accessibilityIdentifier("gallery.find")
             InkPagePill(page: 47, of: 48, zoom: Text(verbatim: "150 %"), label: Text("Page 47 of 48")) { goTo += 1 }
                 .accessibilityIdentifier("gallery.pill")
@@ -568,7 +569,7 @@ public struct InkGallery: View {
             InkQuickSwitcher(Text("Go to"), query: $switcherQuery, results: [
                 InkSwitcherResult(id: "1", name: "Physics lab", place: "Physics", systemImage: "book.closed", shortcut: "⌘1"),
                 InkSwitcherResult(id: "2", name: "Physics notes", place: "Physics", systemImage: "doc.text", shortcut: "⌘2"),
-            ], noMatch: Text("No notebook or note by that name")) { switched = $0.name }
+            ], noMatch: Text("No notebook or note by that name"), focusOnAppear: false) { switched = $0.name }
             Text("Switched to \(switched)").font(.caption).accessibilityIdentifier("gallery.switcher.opened")
         }
     }

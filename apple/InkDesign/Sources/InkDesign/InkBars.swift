@@ -281,11 +281,13 @@ public struct InkFindBar: View {
     private let onPrevious: () -> Void
     private let onNext: () -> Void
     private let onDone: () -> Void
+    private let focusOnAppear: Bool
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
     @FocusState private var focused: Bool
 
+    /// - Parameter focusOnAppear: takes the keyboard focus when it appears, as Find does (off in the gallery).
     public init(
         _ prompt: Text,
         query: Binding<String>,
@@ -297,8 +299,10 @@ public struct InkFindBar: View {
         doneLabel: Text,
         onPrevious: @escaping () -> Void,
         onNext: @escaping () -> Void,
-        onDone: @escaping () -> Void
+        onDone: @escaping () -> Void,
+        focusOnAppear: Bool = true
     ) {
+        self.focusOnAppear = focusOnAppear
         _query = query
         self.prompt = prompt
         self.count = count
@@ -347,7 +351,7 @@ public struct InkFindBar: View {
         .padding(.vertical, Tokens.Spacing.s1)
         .background(FindBarTokens.fill(colors))
         .overlay(alignment: .bottom) { Rectangle().fill(FindBarTokens.edge(colors)).frame(height: 1).accessibilityHidden(true) }
-        .onAppear { focused = true }
+        .onAppear { if focusOnAppear { focused = true } }
     }
 
     private func step(_ systemImage: String, _ label: Text, _ action: @escaping () -> Void, _ target: CGFloat) -> some View {
@@ -439,12 +443,15 @@ public struct InkQuickSwitcher: View {
     private let results: [InkSwitcherResult]
     private let noMatch: Text
     private let onOpen: (InkSwitcherResult) -> Void
+    private let focusOnAppear: Bool
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
     @FocusState private var focused: Bool
 
-    public init(_ prompt: Text, query: Binding<String>, results: [InkSwitcherResult], noMatch: Text, onOpen: @escaping (InkSwitcherResult) -> Void) {
+    /// - Parameter focusOnAppear: takes the keyboard focus when it appears, as ⌘O does (off in the gallery).
+    public init(_ prompt: Text, query: Binding<String>, results: [InkSwitcherResult], noMatch: Text, focusOnAppear: Bool = true, onOpen: @escaping (InkSwitcherResult) -> Void) {
+        self.focusOnAppear = focusOnAppear
         _query = query
         self.prompt = prompt
         self.results = results
@@ -480,7 +487,7 @@ public struct InkQuickSwitcher: View {
         .frame(maxWidth: 560)
         .background(shape.fill(QuickSwitcherTokens.panel(colors)))
         .overlay(shape.strokeBorder(QuickSwitcherTokens.edge(colors), lineWidth: 1))
-        .onAppear { focused = true }
+        .onAppear { if focusOnAppear { focused = true } }
         .accessibilityElement(children: .contain)
     }
 
