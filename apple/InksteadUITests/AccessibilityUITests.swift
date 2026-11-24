@@ -137,6 +137,7 @@ final class AccessibilityUITests: XCTestCase {
         // UI-15: past the first run, in a new library with only the sample:
         // no notes or open tabs an earlier test left behind.
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if UIDevice.current.userInterfaceIdiom != .pad {
             app.tabBars.buttons["Notes"].tap()

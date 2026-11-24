@@ -17,6 +17,7 @@ final class ImportOneNoteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-onenote.stub"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
@@ -53,6 +54,7 @@ final class ImportOneNoteUITests: XCTestCase {
     func testOneNoteFileStaysPossible() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         app.buttons["library.import"].firstMatch.tap()

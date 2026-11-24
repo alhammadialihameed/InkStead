@@ -29,6 +29,7 @@ final class StudyCardsUITests: XCTestCase {
         app.launchArguments += ["-pen.fingerDrawing", "always"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch

@@ -18,6 +18,7 @@ final class SyncWordsUITests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the join board is checked on iPad")
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let settings = app.buttons["settings.open"].firstMatch
