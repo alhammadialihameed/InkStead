@@ -310,13 +310,18 @@ struct FolderScreen: View {
     }
 
     /// Flow 1: "All notes, 16 shown" over the items, with the order beside it.
+    /// At the accessibility text sizes the order goes under the heading (HIG: Typography, larger
+    /// text sizes); beside it the heading was squeezed into a narrow column on an iPhone.
     private var sectionHeading: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3))
+        return layout {
             Text("\(title), \(items.count) shown")
                 .font(.headline)
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            if !stacked { Spacer() }
             Menu {
                 Picker(selection: $options.sort.key) {
                     ForEach(SortKey.allCases) { key in
@@ -388,31 +393,7 @@ struct FolderScreen: View {
 
             layoutControl
 
-            // Flow 1: Import opens the import sheet; a long press has the
-            // .zip archive and the export.
-            Menu {
-                Button { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
-                    .accessibilityIdentifier("import.files")
-                if store.backend is ExchangeBackend {
-                    Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
-                        .accessibilityIdentifier("import.zip")
-                    Divider()
-                    Button { exchange.export(path, as: .zip, store: store) } label: {
-                        if path.isEmpty {
-                            Label("Export library as .zip", systemImage: "square.and.arrow.up")
-                        } else {
-                            Label("Export folder as .zip", systemImage: "square.and.arrow.up")
-                        }
-                    }
-                    .accessibilityIdentifier("export.folder")
-                }
-            } label: {
-                ToolbarWordButton(title: "Import", systemImage: "square.and.arrow.down", iconOnly: typeSize.isAccessibilitySize)
-            } primaryAction: {
-                store.openImport(into: path)
-            }
-            .disabled(store.backend == nil)
-            .accessibilityIdentifier("library.import")
+            if sizeClass != .compact { importMenu }
 
             Menu {
                 Button { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
@@ -440,6 +421,41 @@ struct FolderScreen: View {
             .disabled(store.backend == nil)
             .accessibilityIdentifier("library.new")
         }
+        // On an iPhone the bar has no room for all of them, and the system put New in its More
+        // menu: New stays in sight and Import goes there instead (HIG: Toolbars, the most
+        // important action stays visible). New's menu has Import too.
+        if sizeClass == .compact {
+            ToolbarItem(placement: .secondaryAction) { importMenu }
+        }
+    }
+
+    /// Import, with the .zip archive and the export on a long press.
+    private var importMenu: some View {
+        // Flow 1: Import opens the import sheet; a long press has the
+        // .zip archive and the export.
+        Menu {
+            Button { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
+                .accessibilityIdentifier("import.files")
+            if store.backend is ExchangeBackend {
+                Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
+                    .accessibilityIdentifier("import.zip")
+                Divider()
+                Button { exchange.export(path, as: .zip, store: store) } label: {
+                    if path.isEmpty {
+                        Label("Export library as .zip", systemImage: "square.and.arrow.up")
+                    } else {
+                        Label("Export folder as .zip", systemImage: "square.and.arrow.up")
+                    }
+                }
+                .accessibilityIdentifier("export.folder")
+            }
+        } label: {
+            ToolbarWordButton(title: "Import", systemImage: "square.and.arrow.down", iconOnly: typeSize.isAccessibilitySize)
+        } primaryAction: {
+            store.openImport(into: path)
+        }
+        .disabled(store.backend == nil)
+        .accessibilityIdentifier("library.import")
     }
 
     /// Grid or list: a two-part control where there is room (flow 1,
