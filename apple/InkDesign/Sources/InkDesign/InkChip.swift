@@ -3,22 +3,33 @@
 import SwiftUI
 
 // The Tag chip (design/elements/tag-chip.json, group 1 Controls). Apple step: own style. iOS has no chip control, so
-// InkChipStyle (a ToggleStyle) draws the fill, edge, check and label from the element tokens in all six themes; a tag
+// InkChip draws the fill, edge, check and label from the element tokens in all six themes; a tag
 // that only opens is a Button with the same look (InkTagButtonStyle). Clear (×) is a separate button with its own label.
 // VoiceOver: "homework, button, selected"; "Remove chemistry, button". HIG: Buttons, Toggles.
 
-/// A filter that turns on and off at once: `Toggle("Homework", isOn: $on).toggleStyle(.inkChip)`.
-public struct InkChipStyle: ToggleStyle {
-    public init() {}
+/// A filter that turns on and off at once: `InkChip(Text("Homework"), isOn: $on)`. A Button with the selected trait,
+/// not a Toggle: a Toggle reads to VoiceOver as a switch with a value, the page asks for "homework, button, selected".
+public struct InkChip: View {
+    private let title: Text
+    @Binding private var isOn: Bool
 
-    public func makeBody(configuration: Configuration) -> some View {
-        InkChipToggle(configuration: configuration)
+    public init(_ title: Text, isOn: Binding<Bool>) {
+        self.title = title
+        _isOn = isOn
     }
-}
 
-public extension ToggleStyle where Self == InkChipStyle {
-    /// The design system's Tag chip as a filter.
-    static var inkChip: InkChipStyle { InkChipStyle() }
+    public var body: some View {
+        Button {
+            isOn.toggle()
+        } label: {
+            title
+        }
+        .buttonStyle(InkChipToggleButton(selected: isOn))
+        .focusEffectDisabled()
+        .sensoryFeedback(.selection, trigger: isOn)
+        // An unselected filter says nothing about selection.
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
 }
 
 /// A tag that opens what it names: `Button("chemistry") { … }.buttonStyle(.inkTag)`.
@@ -182,31 +193,6 @@ struct InkChipBody<Label: View>: View {
         .contentShape(.hoverEffect, shape)
         .hoverEffect(.highlight)
         #endif
-    }
-}
-
-private struct InkChipToggle: View {
-    let configuration: ToggleStyleConfiguration
-
-    var body: some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            configuration.label
-        }
-        .buttonStyle(InkChipToggleButton(selected: configuration.isOn))
-        .focusEffectDisabled()
-        .sensoryFeedback(.selection, trigger: configuration.isOn)
-        // "homework, button, selected"; an unselected filter says nothing about selection. Without this the
-        // Toggle around it reads as a switch with a value.
-        .accessibilityRepresentation {
-            Button {
-                configuration.isOn.toggle()
-            } label: {
-                configuration.label
-            }
-            .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
-        }
     }
 }
 

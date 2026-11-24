@@ -258,8 +258,8 @@ public struct InkGallery: View {
     private var chips: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             HStack(spacing: Tokens.Spacing.s2) {
-                Toggle("Homework", isOn: $homework).toggleStyle(.inkChip).accessibilityIdentifier("gallery.chip.homework")
-                Toggle("Exams", isOn: $exams).toggleStyle(.inkChip).accessibilityIdentifier("gallery.chip.exams")
+                InkChip(Text("Homework"), isOn: $homework).accessibilityIdentifier("gallery.chip.homework")
+                InkChip(Text("Exams"), isOn: $exams).accessibilityIdentifier("gallery.chip.exams")
                 Button("chemistry") {}.buttonStyle(.inkTag).accessibilityIdentifier("gallery.chip.tag")
                 InkNewLabel(Text("New"))
             }
@@ -269,7 +269,7 @@ public struct InkGallery: View {
                 }
             }
             .accessibilityIdentifier("gallery.chip.removable")
-            Toggle("Dimmed", isOn: .constant(true)).toggleStyle(.inkChip).disabled(true)
+            InkChip(Text("Dimmed"), isOn: .constant(true)).disabled(true)
                 .accessibilityIdentifier("gallery.chip.disabled")
             stateRow {
                 state("rest") { InkChipBody(label: Text("homework"), selected: false) }
