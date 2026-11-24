@@ -94,6 +94,21 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("version-history", "Version history", 4) { VersionHistoryGallery() },
     GalleryEntry("quick-capture", "Quick capture", 4) { QuickCaptureGallery() },
     GalleryEntry("template-tile", "Template tile", 4) { TemplateTileGallery() },
+    GalleryEntry("swatch", "Swatch", 5) { SwatchGallery() },
+    GalleryEntry("width-picker", "Width picker", 5) { WidthPickerGallery() },
+    GalleryEntry("width-slider", "Width slider", 5) { WidthSliderGallery() },
+    GalleryEntry("tool-tray", "Tool tray and Tool button", 5) { ToolTrayGallery() },
+    GalleryEntry("pen-box", "Pen box", 5) { PenBoxGallery() },
+    GalleryEntry("color-picker", "Color picker", 5) { ColorPickerGallery() },
+    GalleryEntry("tool-options-panel", "Tool options panel", 5) { ToolOptionsGallery() },
+    GalleryEntry("shape-picker", "Shape picker", 5) { ShapePickerGallery() },
+    GalleryEntry("layers-panel", "Layers panel", 5) { LayersGallery() },
+    GalleryEntry("add-page-options", "Add page options", 5) { AddPageGallery() },
+    GalleryEntry("sticker-picker", "Sticker picker", 5) { StickerGallery() },
+    GalleryEntry("lock-badge", "Lock badge", 5) { InkLockBadge("Locked", modifier = Modifier.testTag("lock-badge")) },
+    GalleryEntry("page-strip", "Page strip and thumbnail", 5) { PageStripGallery() },
+    GalleryEntry("outline", "Outline", 5) { OutlineGallery() },
+    GalleryEntry("zoom-window", "Zoom window", 5) { InkZoomWindow("Zoom window", modifier = Modifier.testTag("zoom-window")) {} },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -885,4 +900,115 @@ private fun QuickCaptureGallery() {
 private fun TemplateTileGallery() {
     var chosen by remember { mutableStateOf(1) }
     InkTemplateTiles(listOf("Blank", "Lined", "Dotted"), chosen, { chosen = it }, modifier = Modifier.testTag("templates"))
+}
+
+@Composable
+private fun SwatchGallery() {
+    val ink = LocalInkColors.current
+    var pen by remember { mutableStateOf(1) }
+    var hl by remember { mutableStateOf(0) }
+    InkSwatches(inkPenSwatches(ink, listOf("Black", "Blue", "Red", "Green", "White")), pen, { pen = it }, modifier = Modifier.testTag("swatches-pen"))
+    InkSwatches(inkHighlighterSwatches(ink, listOf("Yellow", "Green", "Pink", "Blue")), hl, { hl = it }, highlighter = true, modifier = Modifier.testTag("swatches-hl"))
+}
+
+@Composable
+private fun WidthPickerGallery() {
+    var w by remember { mutableStateOf(1) }
+    InkWidthPicker(listOf("0.3 millimeters", "0.5 millimeters", "1 millimeter"), listOf(4.dp, 7.dp, 12.dp), w, { w = it }, modifier = Modifier.testTag("widths"))
+}
+
+@Composable
+private fun WidthSliderGallery() {
+    var mm by remember { mutableStateOf(0.7f) }
+    InkWidthSlider("Width", mm, { mm = it }, "%.1f mm".format(mm), "%.1f millimeters".format(mm), LocalInkColors.current.onSurface, modifier = Modifier.testTag("width-slider"))
+}
+
+@Composable
+private fun ToolTrayGallery() {
+    var tool by remember { mutableStateOf(0) }
+    InkToolTray("Tools", modifier = Modifier.testTag("tray")) {
+        InkToolButton(androidx.compose.ui.res.painterResource(InkIcon.Pen.res), "Pen, blue", tool == 0, { tool = 0 }, color = org.inkstead.app.design.InkTokens.Ink.inkBlue)
+        InkToolButton(androidx.compose.ui.res.painterResource(InkIcon.Eraser.res), "Eraser", tool == 1, { tool = 1 })
+        InkToolButton(androidx.compose.ui.res.painterResource(InkIcon.Lasso.res), "Lasso", tool == 2, { tool = 2 })
+    }
+}
+
+@Composable
+private fun PenBoxGallery() {
+    var pen by remember { mutableStateOf(0) }
+    InkPenBox("Ink", listOf(InkPen("Blue", "fountain pen", "0.7 millimeters", org.inkstead.app.design.InkTokens.Ink.inkBlue), InkPen("Black", "ballpoint pen", "0.5 millimeters", org.inkstead.app.design.InkTokens.Ink.inkBlack)), pen, { pen = it }, actions = listOf(InkTabAction("Edit pen") {}), modifier = Modifier.testTag("pen-box"))
+}
+
+@Composable
+private fun ColorPickerGallery() {
+    val ink = LocalInkColors.current
+    var color by remember { mutableStateOf(1) }
+    var opacity by remember { mutableStateOf(1f) }
+    var dropper by remember { mutableStateOf(0) }
+    InkColorPicker(inkPenSwatches(ink, listOf("Black", "Blue", "Red", "Green", "White")), color, { color = it }, opacity, { opacity = it }, "Opacity", "${(opacity * 100).roundToInt()} percent", "Eyedropper", { dropper++ }, modifier = Modifier.testTag("color-picker"))
+    Text("Eyedropper $dropper", color = ink.onSurfaceMuted, modifier = Modifier.testTag("color-dropper"))
+}
+
+@Composable
+private fun ToolOptionsGallery() {
+    var whole by remember { mutableStateOf(0) }
+    InkToolOptions("Eraser options", modifier = Modifier.testTag("tool-options")) {
+        InkSettingsChoices(listOf("Whole stroke", "Part of a stroke"), whole, { whole = it })
+        InkButton("Clear page", {}, style = InkButtonStyle.QuietDanger)
+    }
+}
+
+@Composable
+private fun ShapePickerGallery() {
+    var shape by remember { mutableStateOf(0) }
+    val icon = androidx.compose.ui.res.painterResource(InkIcon.Shapes.res)
+    InkShapePicker(listOf("Shapes" to listOf(InkShapeOption("Rectangle", icon), InkShapeOption("Circle", icon)), "Lines and curves" to listOf(InkShapeOption("Line", icon), InkShapeOption("Arrow", icon))), shape, { shape = it }, modifier = Modifier.testTag("shapes"))
+}
+
+@Composable
+private fun LayersGallery() {
+    var current by remember { mutableStateOf(0) }
+    var shown by remember { mutableStateOf(listOf(true, true)) }
+    listOf("Ink", "Background").forEachIndexed { i, name ->
+        InkLayerRow(name, "layer ${i + 1} of 2", current == i, { current = i }, shown[i], { v -> shown = shown.toMutableList().also { it[i] = v } }, "Show $name", actions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { true }), modifier = Modifier.testTag("layer-$i"))
+    }
+}
+
+@Composable
+private fun AddPageGallery() {
+    var color by remember { mutableStateOf(0) }
+    var size by remember { mutableStateOf(0) }
+    var useForNew by remember { mutableStateOf(true) }
+    var added by remember { mutableStateOf(0) }
+    val ink = LocalInkColors.current
+    InkAddPageOptions("Paper color", listOf(InkSwatchColor("White", AddPageOptionsTokens.paperWhite(ink)), InkSwatchColor("Dark", AddPageOptionsTokens.paperDark(ink))), color, { color = it }, listOf("A4", "Letter", "A5"), size, { size = it }, "Use for new pages", useForNew, { useForNew = it }, "Add page", { added++ }, modifier = Modifier.testTag("add-page"))
+    Text("Added $added", color = ink.onSurfaceMuted, modifier = Modifier.testTag("add-page-count"))
+}
+
+@Composable
+private fun StickerGallery() {
+    var group by remember { mutableStateOf(0) }
+    var placed by remember { mutableStateOf("none") }
+    InkStickerPicker(listOf("Study", "Mine"), group, { group = it }, listOf(InkSticker("Star") { Text("★") }, InkSticker("Check") { Text("✓") }), { placed = listOf("Star", "Check")[it] }, modifier = Modifier.testTag("stickers"))
+    Text("Placed $placed", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("sticker-placed"))
+}
+
+@Composable
+private fun PageStripGallery() {
+    var page by remember { mutableStateOf(1) }
+    androidx.compose.foundation.layout.Box(Modifier.height(240.dp).testTag("page-strip")) {
+        InkPageStrip(3, "Add page", {}, vertical = false) { i ->
+            InkPageThumbnail("${i + 1}", "Page ${i + 1}" + if (i == page) ", current page" else "", { page = i }, current = i == page, bookmarked = i == 2)
+        }
+    }
+}
+
+@Composable
+private fun OutlineGallery() {
+    var current by remember { mutableStateOf(1) }
+    var open by remember { mutableStateOf(setOf(0)) }
+    InkOutline(
+        listOf(InkOutlineItem("Lab 3: springs", "page 41", 0, hasChildren = true), InkOutlineItem("Measurements", "page 42", 1), InkOutlineItem("Answers to exercises", null, 0)),
+        current, open, { current = it }, { i -> open = if (i in open) open - i else open + i }, "expanded", "collapsed", modifier = Modifier.testTag("outline"),
+    )
 }
