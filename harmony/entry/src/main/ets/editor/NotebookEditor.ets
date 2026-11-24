@@ -2473,7 +2473,8 @@ export struct NotebookEditor {
     InkToolbarButton({
       icon: icon,
       label: label,
-      on: this.barActive(id) ? true : undefined,
+      // Toggles say on or off; plain actions say neither.
+      on: this.barToggle(id) ? this.barActive(id) : undefined,
       available: this.barEnabled(id),
       // Back, Undo and Redo point the other way in right to left, as on Android (HDS bidirectional icons).
       directional: id === 'editorBack' || id === 'undo' || id === 'redo',
@@ -4552,6 +4553,11 @@ export struct NotebookEditor {
   private currentPageId(): string {
     const page = this.pages[this.pageIndex];
     return page === undefined ? '' : page.id;
+  }
+
+  private barToggle(id: string): boolean {
+    return ['togglePages', 'readMode', 'fingerDrawing', 'audioRecord', 'audioPanel', 'transcriptButton', 'bookmark']
+      .indexOf(id) >= 0;
   }
 
   private barActive(id: string): boolean {

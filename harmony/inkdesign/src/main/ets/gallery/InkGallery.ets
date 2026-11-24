@@ -263,7 +263,7 @@ struct InkGallerySamples {
   @State findAt: number = 1;
   @State fingerOn: boolean = false;
   @State tabAt: number = 1;
-  @State place: string = 'physics';
+  @State sidebarPlace: string = 'physics';
   @State openTab: number = 0;
   @State splitDragging: boolean = false;
   @State stepAt: number = 1;
@@ -802,13 +802,13 @@ struct InkGallerySamples {
       } else if (this.entry === 'sidebar') {
         Column({ space: 2 }) {
           InkSidebarRow({ icon: GALLERY_SEARCH, label: 'Search', field: true, theme: this.theme })
-          InkSidebarRow({ icon: GALLERY_PEN, label: 'All notes', count: '128', selected: this.place === 'all',
+          InkSidebarRow({ icon: GALLERY_PEN, label: 'All notes', count: '128', selected: this.sidebarPlace === 'all',
             theme: this.theme, onTap: () => {
-              this.place = 'all';
+              this.sidebarPlace = 'all';
             } })
-          InkSidebarRow({ icon: GALLERY_PEN, label: 'Physics', count: '24', selected: this.place === 'physics',
+          InkSidebarRow({ icon: GALLERY_PEN, label: 'Physics', count: '24', selected: this.sidebarPlace === 'physics',
             indent: 1, theme: this.theme, controlId: `gallery-sidebar-${this.theme}`, onTap: () => {
-              this.place = 'physics';
+              this.sidebarPlace = 'physics';
             } })
           InkSidebarRow({ label: '#homework', count: '3', small: true, indent: 2, theme: this.theme })
           InkSidebarRow({ icon: GALLERY_PEN, label: 'Shared with me', available: false, theme: this.theme })

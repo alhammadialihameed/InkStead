@@ -5,6 +5,7 @@ import { FontWeights, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
+import { InkSelectedColumn } from '../InkA11y';
 
 /** The colors of the Tab bar (design/elements/tab-bar.json). Pure, for the tests. */
 export class InkTabBarLook {
@@ -56,6 +57,7 @@ export struct InkTabBarItem {
     .justifyContent(FlexAlign.Center)
     .accessibilityGroup(true)
     .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
+    .attributeModifier(new InkSelectedColumn(this.selected))
   }
 
   private color(): string {

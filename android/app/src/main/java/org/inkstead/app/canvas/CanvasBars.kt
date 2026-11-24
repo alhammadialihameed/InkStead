@@ -556,10 +556,7 @@ fun tapePatternLabel(pattern: String): Int = when (pattern) {
 fun ReadModePill(onExit: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     CvCard(modifier = modifier.testTag("readModePill"), radius = 999.dp) {
-        TextButton(onClick = onExit) {
-            Icon(painterResource(R.drawable.ic_cv_read), contentDescription = null, tint = ink.onSurface)
-            Text(stringResource(R.string.cv_exit_read_mode), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
-        }
+        InkButton(stringResource(R.string.cv_exit_read_mode), onExit, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_cv_read))
     }
 }
 

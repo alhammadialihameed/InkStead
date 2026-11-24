@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import {
   DocumentTabsTokens,
   EditBarTokens,
@@ -12,6 +13,7 @@ import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
+import { InkSelectedRow } from '../InkA11y';
 
 /** Edit bar (group 2, element 8): the labeled actions for a selection. Pure, for the tests. */
 export class InkEditBarLook {
@@ -228,12 +230,13 @@ export struct InkDocumentTab {
     }
     .height(InkTheme.hitTarget(this.mode()) - Spacing.s2)
     .constraintSize({ maxWidth: this.maxWidth })
-    .padding({ left: Spacing.s2, right: Spacing.s1 })
+    .padding({ start: LengthMetrics.vp(Spacing.s2), end: LengthMetrics.vp(Spacing.s1) })
     .borderRadius(Radius.m)
     .backgroundColor(this.open ? this.look().open : '#00000000')
     .border(this.open ? { width: 1, color: this.look().openEdge } : { width: 0 })
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityText(this.label)
+    .attributeModifier(new InkSelectedRow(this.open))
     .id(this.controlId)
     .onClick(() => this.onOpen())
   }

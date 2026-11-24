@@ -159,15 +159,9 @@ private fun DeletedPageTile(
             style = MaterialTheme.typography.bodySmall,
             color = if (deleted.daysLeft <= 3) ink.danger else ink.onSurfaceMuted,
         )
-        OutlinedButton(
-            onClick = { onRestore(deleted.id) },
-            modifier = Modifier
+        InkButton(stringResource(R.string.restore), { onRestore(deleted.id) }, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_undo), modifier = Modifier
                 .heightIn(min = Size.hitTarget)
                 .semantics { contentDescription = restore }
-                .testTag("restorePage-${deleted.number}"),
-        ) {
-            Icon(painterResource(R.drawable.ic_undo), contentDescription = null)
-            Text(stringResource(R.string.restore), modifier = Modifier.padding(start = Spacing.s1))
-        }
+                .testTag("restorePage-${deleted.number}"))
     }
 }

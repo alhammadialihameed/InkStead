@@ -293,11 +293,13 @@ export struct Sidebar {
 
   @Builder
   folderRow(row: FolderRow) {
+    Column() {
     InkSidebarRow({
       label: row.item.name,
       count: `${row.item.childCount}`,
       selected: this.isFolderSelected(row.item.path),
       indent: row.depth,
+      grouped: false,
       onTap: () => this.onSelectFolder(row.item.path)
     }) {
       Row({ space: Spacing.s2 }) {
@@ -323,6 +325,7 @@ export struct Sidebar {
         // M9: the folder's symbol and color when it has them.
         ItemGlyph({ item: row.item, glyphSize: 20, fallback: this.folderColor(row.item.path) })
       }
+    }
     }
     .transition(InkMotion.fade(Motion.disclosure))
   }

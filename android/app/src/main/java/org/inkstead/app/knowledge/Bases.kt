@@ -792,16 +792,7 @@ private fun BaseToolbar(
             }
         }
         if (writable && showNew) {
-            Button(
-                onClick = onNew,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.padding(start = Spacing.s1).heightIn(min = 40.dp).testTag("baseNewNote"),
-            ) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.kb_base_new_note), maxLines = 1)
-            }
+            InkButton(stringResource(R.string.kb_base_new_note), onNew, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.padding(start = Spacing.s1).heightIn(min = 40.dp).testTag("baseNewNote"))
         }
     }
 }

@@ -85,6 +85,15 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("stat-tile", "Stat tile", 3) { StatTileGallery() },
     GalleryEntry("numbered-steps", "Numbered steps", 3) { NumberedStepsGallery() },
     GalleryEntry("consent-sheet", "Consent sheet", 3) { ConsentSheetGallery() },
+    GalleryEntry("list-row", "List row", 4) { ListRowGallery() },
+    GalleryEntry("settings-rows", "Settings rows", 4) { SettingsRowsGallery() },
+    GalleryEntry("notebook-tile", "Notebook tile", 4) { NotebookTileGallery() },
+    GalleryEntry("cover-picker", "Cover picker", 4) { CoverPickerGallery() },
+    GalleryEntry("search-result", "Search result", 4) { SearchResultGallery() },
+    GalleryEntry("trash-row", "Trash row", 4) { TrashRowGallery() },
+    GalleryEntry("version-history", "Version history", 4) { VersionHistoryGallery() },
+    GalleryEntry("quick-capture", "Quick capture", 4) { QuickCaptureGallery() },
+    GalleryEntry("template-tile", "Template tile", 4) { TemplateTileGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -804,4 +813,76 @@ private fun ConsentSheetGallery() {
             onTick = { tick = it },
         )
     }
+}
+
+@Composable
+private fun ListRowGallery() {
+    var chosen by remember { mutableStateOf(0) }
+    InkListRow("Organic chemistry", meta = "Yesterday, 24 pages", icon = androidx.compose.ui.res.painterResource(InkIcon.Notebook.res), selected = chosen == 0, onClick = { chosen = 0 }, modifier = Modifier.testTag("row-chem"))
+    InkListRow("Physics lab", meta = "Today, 3 pages", icon = androidx.compose.ui.res.painterResource(InkIcon.Notebook.res), selected = chosen == 1, onClick = { chosen = 1 }, modifier = Modifier.testTag("row-physics"))
+}
+
+@Composable
+private fun SettingsRowsGallery() {
+    var lock by remember { mutableStateOf(0) }
+    var opened by remember { mutableStateOf(0) }
+    InkSettingsGroup("Privacy", where = "This device only") {
+        InkSettingsValueRow("Lock after", listOf("Immediately", "1 minute", "5 minutes")[lock], { opened++ }, modifier = Modifier.testTag("settings-lock"))
+        InkSettingsChoices(listOf("Immediately", "1 minute", "5 minutes"), lock, { lock = it }, modifier = Modifier.testTag("settings-choices"))
+    }
+    Text("Opened $opened", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("settings-opened"))
+}
+
+@Composable
+private fun NotebookTileGallery() {
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(0) }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        InkNotebookTile("Organic chemistry", "Synced, 24 pages", "Organic chemistry, notebook, synced, 24 pages", { opened++ }, onLongPress = { selecting = true }, selecting = selecting, selected = picked, onSelectedChange = { picked = it }, modifier = Modifier.weight(1f).testTag("tile"))
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+    }
+    Text("Opened $opened, selecting $selecting", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("tile-state"))
+}
+
+@Composable
+private fun CoverPickerGallery() {
+    var cover by remember { mutableStateOf(1) }
+    val ink = LocalInkColors.current
+    val names = listOf("Teal", "Red", "Amber", "Green", "Purple")
+    InkSwatchPicker(inkCoverColors(ink).mapIndexed { i, c -> InkPick(names[i], c) }, cover, { cover = it }, modifier = Modifier.testTag("covers"))
+}
+
+@Composable
+private fun SearchResultGallery() {
+    var opened by remember { mutableStateOf("none") }
+    InkSearchResult("Physics lab", "Notebook, 2 hits", listOf(InkHit("Page 48, handwriting", "so the period is 2.1 s") { opened = "48" }, InkHit("Page 50, typed", "period of a pendulum") { opened = "50" }), icon = androidx.compose.ui.res.painterResource(InkIcon.Notebook.res), modifier = Modifier.testTag("search-result"))
+    Text("Opened $opened", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("search-opened"))
+}
+
+@Composable
+private fun TrashRowGallery() {
+    var result by remember { mutableStateOf("none") }
+    InkTrashRow("Lab draft", "From Physics, deleted 12 November on iPhone", "24 days left", "Restore", { result = "restore" }, "Delete permanently", { result = "delete" }, modifier = Modifier.testTag("trash"))
+    Text("Result $result", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("trash-result"))
+}
+
+@Composable
+private fun VersionHistoryGallery() {
+    var chosen by remember { mutableStateOf(0) }
+    InkVersionTimeline(listOf(InkVersion("09:15", "Autosave, iPhone", name = "Before the exam"), InkVersion("08:40", "3 pages changed, iPad")), chosen, { chosen = it }, modifier = Modifier.testTag("versions"))
+}
+
+@Composable
+private fun QuickCaptureGallery() {
+    var made by remember { mutableStateOf("none") }
+    val icon = androidx.compose.ui.res.painterResource(InkIcon.Notebook.res)
+    InkQuickCapture(listOf(InkCaptureKind("Notebook", "Pages to write on", icon, { made = "notebook" }), InkCaptureKind("Note", "Typed text", androidx.compose.ui.res.painterResource(InkIcon.Note.res), { made = "note" })), modifier = Modifier.testTag("capture"))
+    Text("Made $made", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("capture-made"))
+}
+
+@Composable
+private fun TemplateTileGallery() {
+    var chosen by remember { mutableStateOf(1) }
+    InkTemplateTiles(listOf("Blank", "Lined", "Dotted"), chosen, { chosen = it }, modifier = Modifier.testTag("templates"))
 }

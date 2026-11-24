@@ -575,15 +575,7 @@ private fun ReviewTopBar(
         )
         // Source and Focus sit in the bar with their names, as in the prototype.
         if (onSource != null) {
-            TextButton(
-                onClick = onSource,
-                colors = ButtonDefaults.textButtonColors(containerColor = if (sourceOpen) ink.accentContainer else Color.Transparent),
-                modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen },
-            ) {
-                Icon(painterResource(R.drawable.ic_link), contentDescription = null, tint = if (sourceOpen) ink.onAccentContainer else ink.onSurface, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.study_source), style = MaterialTheme.typography.labelLarge, color = if (sourceOpen) ink.onAccentContainer else ink.onSurface)
-            }
+            InkButton(stringResource(R.string.study_source), onSource, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_link), modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen })
         }
         InkButton(stringResource(R.string.timer_focus), { FocusMode.request(true) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("studyFocus"))
         KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
@@ -990,15 +982,7 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
                 WeekDots(model.week, Modifier.background(ink.surfaceSunken, RoundedCornerShape(Radius.l)).padding(vertical = Spacing.s3))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedButton(
-                    onClick = onMore,
-                    enabled = !model.request.practice,
-                    modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyMoreNew"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.study_more_new), maxLines = 2)
-                }
+                InkButton(stringResource(R.string.study_more_new), onMore, style = InkButtonStyle.Secondary, enabled = !model.request.practice, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyMoreNew"))
                 InkButton(stringResource(R.string.study_done), onDone, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("studyDone"))
             }
             if (missed.isNotEmpty()) {
