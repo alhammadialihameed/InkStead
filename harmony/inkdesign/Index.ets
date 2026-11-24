@@ -211,5 +211,62 @@ export {
 } from './src/main/ets/tools/InkPagePieces';
 export { InkCanvasDraw, InkCanvasNode, InkCanvasReaderLayer, InkRect } from './src/main/ets/tools/InkCanvasHelpers';
 
+// Group 6: Reading and writing.
+export {
+  InkBacklinksLook,
+  InkEditorBlocksLook,
+  InkEpubReaderSettingsLook,
+  InkExcerptLook,
+  InkExtraMarginLook,
+  InkFormatBarLook,
+  InkHighlightColorsLook,
+  InkKanbanBoardLook,
+  InkLinkSuggestionsLook,
+  InkLocalGraphLook,
+  InkLookUpCardLook,
+  InkNoteInfoLook,
+  InkPdfFormFieldLook,
+  InkPdfSelectionMenuLook,
+  InkPresenterBarLook,
+  InkTableViewLook
+} from './src/main/ets/reading/InkReadingLooks';
+export {
+  InkBacklinkCard,
+  InkCallout,
+  InkCalloutKind,
+  InkCalloutLook,
+  InkCodeBlock,
+  InkEmbedBox,
+  InkFormatBar,
+  InkFormatSeparator,
+  InkFormatTool,
+  InkHighlightColorRow,
+  InkMatch,
+  InkNoteInfoRow,
+  InkQuote,
+  InkSuggestionRow,
+  InkTaskLine
+} from './src/main/ets/reading/InkEditorPieces';
+export {
+  InkExcerpt,
+  InkFormFieldFrame,
+  InkGraphCard,
+  InkGraphDraw,
+  InkGraphKind,
+  InkKanbanCard,
+  InkKanbanHeader,
+  InkLookUpAction,
+  InkLookUpCard,
+  InkMarginDraw,
+  InkMarginHandle,
+  InkPageColorOption,
+  InkPresenterBar,
+  InkPresenterButton,
+  InkSelectionAction,
+  InkSelectionMenu,
+  InkTableHeader,
+  InkTableRow
+} from './src/main/ets/reading/InkReaderPieces';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

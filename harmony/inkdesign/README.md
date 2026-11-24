@@ -92,3 +92,27 @@ checked in the local tests against its page).
 | Outline | `InkOutlineRow` | own-style | "…, collapsed" and selected |
 | Zoom window | `InkZoomWindow` | none (the screen's Canvas as the area) | Move back unavailable at the page start |
 | Lasso selection, Ruler, Guide line, Laser pointer, Finger chip, Text box, Table, Link chip, Whiteboard minimap, Connector, Tape strip, Presence cursor, Sticky note, Video on the page, Live math answer, Formula and graph | `InkCanvasDraw` (drawing helpers the canvas renderer calls), `InkCanvasReaderLayer` with `InkCanvasNode` (an invisible box per thing, since Canvas has no virtual nodes) | none (on the canvas) | The reader boxes reached in order and activated by a double tap, touches still reaching the canvas |
+
+## Group 6, Reading and writing
+
+Every element's colors are in `reading/InkReadingLooks.ets` (one `…Look` per element, from its element tokens,
+each checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Editor blocks | `InkCallout`, `InkQuote`, `InkTaskLine`, `InkCodeBlock`, `InkEmbedBox` (builder spans in the screen's RichEditor) | none | "checkbox, checked"; Copy code |
+| Format bar | `InkFormatBar`, `InkFormatTool`, `InkFormatSeparator` | our Row above the keyboard | "Bold, selected" |
+| Link suggestions | `InkSuggestionRow`, `InkMatch` | rows in the screen's popup at the caret | The keyboard stays with the editor |
+| Backlinks | `InkBacklinkCard` | own-control | Read as one button |
+| Note info | `InkNoteInfoRow` | own-style | Tags and checkbox read out |
+| Local graph | `InkGraphDraw` on the screen's Canvas, `InkGraphCard`, `InkCanvasReaderLayer` for the nodes | none | Nodes reached in order |
+| Table view | `InkTableHeader`, `InkTableRow` | none (rows in the screen's List) | Rows read with their header names |
+| Kanban board | `InkKanbanHeader`, `InkKanbanCard` | none | Move to actions |
+| Presenter bar | `InkPresenterBar`, `InkPresenterButton` | own-style | "Slide 4 of 12"; pen selected |
+| PDF selection menu | `InkSelectionMenu`, `InkSelectionAction` | own-control | Placement of bindSelectionMenu |
+| Highlight colors | `InkHighlightColorRow` | native rows | "Yellow, selected" |
+| Extra margin | `InkMarginHandle`, `InkMarginDraw` | none | Adjustable by keyboard and screen reader |
+| Excerpt | `InkExcerpt` | none | The source read as a link |
+| PDF form field | `InkFormFieldFrame` | own-control | Whether PDF Kit fills forms itself |
+| ePub reader settings | `InkPageColorOption` with group 1's Slider and Segmented control | own-style | "Sepia, page color, selected" |
+| Look up card | `InkLookUpCard`, `InkLookUpAction` | own-style | An Arabic translation runs right to left |
