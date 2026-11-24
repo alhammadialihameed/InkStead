@@ -184,6 +184,31 @@ export {
   InkWhiteboardMinimapLook,
   InkZoomWindowLook
 } from './src/main/ets/tools/InkToolLooks';
+export {
+  InkOptionsDangerRow,
+  InkOptionsRow,
+  InkPaletteGeometry,
+  InkPaletteItem,
+  InkPalettePoint,
+  InkPanelChoice,
+  InkPanelIconButton,
+  InkPanelLabel,
+  InkPanelLook,
+  InkPanelTile,
+  InkQuickPalette,
+  InkToolPanel,
+  InkToolPanelKind,
+  inkPanelShadow
+} from './src/main/ets/tools/InkToolPanels';
+export {
+  InkAddPageTile,
+  InkLayerRow,
+  InkLockBadge,
+  InkOutlineRow,
+  InkPageThumb,
+  InkPaperSwatch,
+  InkZoomWindow
+} from './src/main/ets/tools/InkPagePieces';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

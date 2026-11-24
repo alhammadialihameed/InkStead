@@ -121,3 +121,18 @@ export class InkRadioStack implements AttributeModifier<StackAttribute> {
     }
   }
 }
+
+/** Tells the screen reader that a Button's row is checked (a tool option that is on), where the system can. */
+export class InkCheckedButton implements AttributeModifier<ButtonAttribute> {
+  checked: boolean = false;
+
+  constructor(checked: boolean) {
+    this.checked = checked;
+  }
+
+  applyNormalAttribute(instance: ButtonAttribute): void {
+    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+      instance.accessibilityChecked(this.checked);
+    }
+  }
+}

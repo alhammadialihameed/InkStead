@@ -14,4 +14,16 @@ export class InkGlyphs {
   static readonly sync: string = 'M 4 12 A 8 8 0 0 1 18 7 L 20 5 L 20 10 L 15 10 M 20 12 A 8 8 0 0 1 6 17 L 4 19 L 4 14 L 9 14';
   static readonly cloudOff: string = 'M 3 3 L 21 21 M 7 18 L 17 18 A 4 4 0 0 0 18 10 A 6 6 0 0 0 8 8';
   static readonly lightbulb: string = 'M 9 18 L 15 18 M 10 21 L 14 21 M 12 3 A 6 6 0 0 1 15 14 L 15 16 L 9 16 L 9 14 A 6 6 0 0 1 12 3';
+  static readonly lock: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 8 C 8.5 6.067 10.067 4.5 12 4.5 C 13.933 4.5 15.5 6.067 15.5 8 L 15.5 10.5';
+  static readonly unlock: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 8 C 8.5 6.067 10.067 4.5 12 4.5 C 13.4 4.5 14.6 5.3 15.2 6.5';
+  static readonly eye: string = 'M 2.5 12 C 2.5 12 6 5.5 12 5.5 C 18 5.5 21.5 12 21.5 12 C 21.5 12 18 18.5 12 18.5 C 6 18.5 2.5 12 2.5 12 Z M 12 9.25 A 2.75 2.75 0 1 1 12 14.75 A 2.75 2.75 0 1 1 12 9.25';
+  static readonly eyeOff: string = 'M 2.5 12 C 2.5 12 6 5.5 12 5.5 C 18 5.5 21.5 12 21.5 12 C 21.5 12 18 18.5 12 18.5 C 6 18.5 2.5 12 2.5 12 Z M 4 4 L 20 20';
+  static readonly plus: string = 'M 12 5 L 12 19 M 5 12 L 19 12';
+  static readonly chevron: string = 'M 9.5 5.5 L 16 12 L 9.5 18.5';
+  static readonly grip: string = 'M 9 6 L 9 6.5 M 15 6 L 15 6.5 M 9 12 L 9 12.5 M 15 12 L 15 12.5 M 9 18 L 9 18.5 M 15 18 L 15 18.5';
+  static readonly more: string = 'M 6 12 L 6 12.5 M 12 12 L 12 12.5 M 18 12 L 18 12.5';
+  static readonly trash: string = 'M 4 7 L 20 7 M 9 7 L 9 4.5 L 15 4.5 L 15 7 M 6.5 7 L 7.5 20 L 16.5 20 L 17.5 7';
+  static readonly back: string = 'M 15 5 L 8 12 L 15 19';
+  static readonly newLine: string = 'M 19 5 L 19 13 L 6 13 M 10 9 L 6 13 L 10 17';
+  static readonly eyedropper: string = 'M 14 4 L 20 10 M 17 7 L 7 17 L 4.5 19.5 M 7 17 L 5 17 L 5 19';
 }
