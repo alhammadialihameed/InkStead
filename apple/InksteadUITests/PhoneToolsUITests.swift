@@ -86,11 +86,15 @@ final class PhoneToolsUITests: XCTestCase {
         let (app, canvas) = openNotebook(fingerDrawing: "never")
         let before = strokes(canvas)
         let top = canvas.frame.minY
+        // The canvas element is the page in view: after a scroll past the first page it is the next
+        // page, whose top is lower than the first page's was.
+        let page = canvas.label
         let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
         let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         start.press(forDuration: 0.3, thenDragTo: end, withVelocity: 600, thenHoldForDuration: 0.1)
         XCTAssertFalse(app.staticTexts["Straight line"].exists, "a finger on its own showed the held finger's chip")
-        XCTAssertTrue(wait { canvas.frame.minY < top - 50 }, "the page did not scroll (top \(top), now \(canvas.frame.minY))")
+        XCTAssertTrue(wait { canvas.label != page || canvas.frame.minY < top - 50 },
+                      "the page did not scroll (\(page), top \(top); now \(canvas.label), \(canvas.frame.minY))")
         XCTAssertEqual(strokes(canvas), before, "the drag made a stroke")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the drag changed the page")
     }
@@ -104,6 +108,8 @@ final class PhoneToolsUITests: XCTestCase {
         more.tap()
         let sticky = app.buttons["insert.sticky"].firstMatch
         XCTAssertTrue(sticky.waitForExistence(timeout: 5), "no Sticky note in More tools")
+        // The sheet is still coming up when the button exists; a tap then lands on nothing.
+        XCTAssertTrue(wait { sticky.isHittable }, "Sticky note in More tools cannot be tapped")
         sticky.tap()
         let note = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Sticky note:")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5), "no sticky note on the page")
