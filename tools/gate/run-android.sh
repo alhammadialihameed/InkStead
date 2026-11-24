@@ -2,9 +2,11 @@
 # Runs the Phase 2 gate's "Runs still needed" list for one Android emulator, then remakes
 # docs/spec/tools/gate.md (docs/spec/tools/gate.md, "Runs still needed").
 #
-# Usage: tools/gate/run-android.sh tablet|phone [--plan] [--fresh] [--no-build] [--no-regen]
+# Usage: tools/gate/run-android.sh tablet|phone [--plan] [--fresh] [--retry-failed] [--no-build] [--no-regen]
 #   --plan      print what would run, check nothing, run nothing
 #   --fresh     forget the results of an earlier, unfinished run of this list
+#   --retry-failed  run again the classes that ended with a failure (say the emulator died
+#               halfway); the green ones stay done
 #   --no-regen  leave docs/spec/tools/gate.md alone (run tools/gate/regen.sh later)
 #   --no-build  install the APKs built last instead of building them again
 #
@@ -19,11 +21,12 @@ set -uo pipefail
 
 KIND=${1:-}
 shift || true
-PLAN=0 FRESH=0 BUILD=1 REGEN=1
+PLAN=0 FRESH=0 RETRY=0 BUILD=1 REGEN=1
 for a in "$@"; do
   case $a in
     --plan) PLAN=1 ;;
     --fresh) FRESH=1 ;;
+    --retry-failed) RETRY=1 ;;
     --no-build) BUILD=0 ;;
     --no-regen) REGEN=0 ;;
     *) echo "unknown option $a" >&2; exit 2 ;;
@@ -32,7 +35,7 @@ done
 case $KIND in
   tablet) DEVICE=Tablet AVD=Inkstead_Tablet ;;
   phone) DEVICE=Phone AVD=Inkstead_Phone ;;
-  *) echo "usage: tools/gate/run-android.sh tablet|phone [--plan] [--fresh] [--no-build] [--no-regen]" >&2; exit 2 ;;
+  *) echo "usage: tools/gate/run-android.sh tablet|phone [--plan] [--fresh] [--retry-failed] [--no-build] [--no-regen]" >&2; exit 2 ;;
 esac
 
 REPO=$(git rev-parse --show-toplevel)
@@ -110,9 +113,15 @@ for cls in $LIST; do
   short=${cls##*.}
   if [ -f "$OUT/$short.done" ]; then
     read -r rc secs < "$OUT/$short.done"
-    echo "  $short: done earlier (rc $rc, ${secs} s)"
-    SECS=$((SECS + secs)); DONE=$((DONE + 1)); [ "$rc" != 0 ] && FAILED=$((FAILED + 1))
-    continue
+    if [ $RETRY = 1 ] && [ "$rc" != 0 ]; then
+      # Ran before and failed: its old results go, and it runs again.
+      echo "  $short: failed earlier (rc $rc), running it again"
+      rm -f "$OUT/$short.done" "$OUT/$short.raw" "$OUT"/"$short".retry.* "$OUT/TEST-$short-$DEVICE.xml"
+    else
+      echo "  $short: done earlier (rc $rc, ${secs} s)"
+      SECS=$((SECS + secs)); DONE=$((DONE + 1)); [ "$rc" != 0 ] && FAILED=$((FAILED + 1))
+      continue
+    fi
   fi
   wait_for_load 30
   C0=$(date +%s)
