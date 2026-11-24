@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.toColorScheme
+import kotlin.math.roundToInt
 
 /** One element in the gallery: its id (`design/elements/<id>.json`), name, group, and its states and variants. */
 class GalleryEntry(
@@ -61,7 +62,11 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
 fun InkTheme(theme: InkTokens.Theme, content: @Composable () -> Unit) {
     val dark = theme == InkTokens.Theme.DARK || theme == InkTokens.Theme.HC_DARK
     MaterialTheme(colorScheme = theme.colors.toColorScheme(dark)) {
-        CompositionLocalProvider(LocalInkColors provides theme.colors, content = content)
+        CompositionLocalProvider(
+            LocalInkColors provides theme.colors,
+            org.inkstead.app.design.LocalEink provides (theme == InkTokens.Theme.EINK),
+            content = content,
+        )
     }
 }
 
@@ -174,16 +179,19 @@ private fun TabsGallery() {
 @Composable
 private fun SliderGallery() {
     var retention by remember { mutableStateOf(0.90f) }
+    var ended by remember { mutableStateOf<Float?>(null) }
     var size by remember { mutableStateOf(2f) }
     InkSlider(
         label = "Target retention",
         value = retention,
-        onValueChange = { retention = it },
-        valueText = "${(retention * 100).toInt()} percent",
+        onValue = { retention = it },
+        onValueEnd = { ended = it },
+        valueText = "${(retention * 100).roundToInt()} percent",
         valueRange = 0.70f..0.97f,
         hint = "Reviews come more often as it goes up",
         modifier = Modifier.testTag("slider-continuous"),
     )
+    Text("Saved ${ended?.let { (it * 100).roundToInt() } ?: "-"}", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("slider-saved"))
     InkSlider("Text size", size, { size = it }, valueText = "${size.toInt()}", valueRange = 0f..4f, steps = 3, modifier = Modifier.testTag("slider-stops"))
     InkSlider("Eye comfort", 0.5f, {}, valueText = "50 percent", enabled = false, modifier = Modifier.testTag("slider-disabled"))
 }
