@@ -80,6 +80,48 @@ final class PencilGrainTests: XCTestCase {
 
     /// The wet pencil gets its grain block by block as it reaches new paper, never twice for the
     /// same block; other pens get none.
+    /// A kept pencil stroke too big for one grain image (here 520 pt square, about 1.08 M cells) is
+    /// drawn in pieces along the blocks, each the core's grain for its cells; before, it was a plain
+    /// fill while the wet stroke had shown its grain.
+    func testABigKeptPencilStrokeKeepsItsGrainInPieces() throws {
+        let box = CGRect(x: 40, y: 60, width: 520, height: 520)
+        XCTAssertNil(PencilGrain.mask(strokeId: "s-big", box: box), "one image does not hold it")
+        let pieces = try XCTUnwrap(PencilGrain.pieces(of: box))
+        XCTAssertGreaterThan(pieces.count, 1)
+        XCTAssertEqual(pieces.reduce(CGRect.null) { $0.union($1) }, box)
+        let seed = PencilGrain.seed("s-big")
+        for (x, y) in [(41.25, 61.25), (300.75, 299.25), (559.25, 579.75)] {
+            let piece = try XCTUnwrap(pieces.first { $0.contains(CGPoint(x: x, y: y)) })
+            let grain = try XCTUnwrap(PencilGrain.mask(strokeId: "s-big", box: piece))
+            // The mask's rows run bottom to top; one pixel per 0.5 pt cell.
+            let cg = grain.image
+            let ctx = try XCTUnwrap(CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+            let data = try XCTUnwrap(ctx.data).assumingMemoryBound(to: UInt8.self)
+            let i = Int((x - Double(grain.rect.minX)) / PencilGrain.cellPt)
+            let jTop = Int((y - Double(grain.rect.minY)) / PencilGrain.cellPt)
+            // The bitmap context's first row is the image's top row, which is the mask's last (bottom-to-top) row.
+            let value = Float(data[(cg.height - 1 - jTop) * cg.width + i]) / 255
+            XCTAssertEqual(value, PencilGrain.at(seed, x: x, y: y), accuracy: 0.01, "cell at (\(x), \(y))")
+        }
+    }
+
+    /// The wet and the kept pencil keep their grain up to the same size (16 blocks a side, 1,024 pt, as
+    /// on Android) and are plain past it, so a stroke never changes look when the pen lifts.
+    func testTheWetAndKeptPencilShareOneGrainLimit() {
+        let layer = WetInkLayer()
+        layer.begin(color: UIColor.darkGray.cgColor, transforms: [.identity], grainSeed: PencilGrain.seed("s-wide"))
+        let band: (Float, Float, Float) -> [Float] = { x0, x1, y in [x0, y, x1, y, x1, y + 3, x0, y + 3] }
+        layer.add(piece: band(10, 1000, 10))
+        XCTAssertTrue(layer.grained)
+        XCTAssertNotNil(PencilGrain.pieces(of: CGRect(x: 10, y: 10, width: 990, height: 3)))
+        layer.add(piece: band(1000, 1040, 10))
+        XCTAssertFalse(layer.grained, "past 16 blocks the wet stroke is plain")
+        XCTAssertEqual(layer.grainBlockCount, 16)
+        XCTAssertNil(PencilGrain.pieces(of: CGRect(x: 10, y: 10, width: 1030, height: 3)), "and so is the kept one")
+    }
+
     func testTheWetPencilGetsItsGrainAsItReachesNewPaper() {
         let layer = WetInkLayer()
         layer.begin(color: UIColor.darkGray.cgColor, transforms: [.identity], grainSeed: PencilGrain.seed("s-wet"))
