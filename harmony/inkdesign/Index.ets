@@ -313,6 +313,25 @@ export {
   InkRecordingBarLook,
   InkTranscriptLook
 } from './src/main/ets/audio/InkAudioLooks';
+export {
+  InkAskCard,
+  InkAudioPlayer,
+  InkMessageBubble,
+  InkPrimaryAction,
+  InkRecognitionCard,
+  InkRecordingButton,
+  InkRecordingCapsule,
+  InkRecordingCard,
+  InkSourceNumber,
+  InkTextActionButton,
+  InkTranscribingCard,
+  InkTranscriptPassage,
+  InkViewActionItem,
+  InkViewStaleNotice,
+  InkViewTab,
+  InkWave,
+  InkWaveform
+} from './src/main/ets/audio/InkAudioPieces';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

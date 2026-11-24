@@ -139,6 +139,7 @@ import {
   InkRecognitionResultLook,
   InkAskCardLook,
   InkNoteViewsPanelLook,
+  InkWave,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -1958,6 +1959,18 @@ export default function inkDesignTest() {
         expect(noteViewsPanel.focus).assertEqual(c.focusRing); // note-views-panel-focus
       });
     });
+    it('waveformBarsAndPlayedPart', 0, () => {
+      // 240 vp hold 48 bars of 3 vp with 2 vp gaps; quiet bars still show (at least 0.12).
+      const bars: number[] = InkWave.bars([0, 0.5, 1], 240);
+      expect(bars.length).assertEqual(48);
+      expect(bars[0]).assertEqual(0.12);
+      expect(bars[47]).assertEqual(1);
+      expect(InkWave.bars([], 10).length).assertEqual(2);
+      expect(InkWave.played(48, 0.5)).assertEqual(24);
+      expect(InkWave.played(48, 2)).assertEqual(48);
+      expect(InkWave.played(48, -1)).assertEqual(0);
+    });
+
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -1992,9 +2005,12 @@ export default function inkDesignTest() {
         'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph',
         'editor-blocks', 'format-bar', 'link-suggestions', 'backlinks', 'note-info', 'local-graph', 'table-view', 'kanban-board',
         'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card',
-        'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row'].forEach((id: string) => {
+        'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row',
+        'recording-bar', 'audio-player', 'transcript', 'assistant-messages', 'recognition-result', 'ask-card', 'note-views-panel'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 8, Recording and assistant: all 7 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 8).length).assertEqual(7);
       // Group 7, Study and tasks: all 10 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 7).length).assertEqual(10);
       // Group 6, Reading and writing: all 16 elements.

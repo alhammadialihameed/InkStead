@@ -134,3 +134,18 @@ checked in the local tests against its page).
 | Card mark | `InkCardMark` | none (in the canvas overlay) | "Flashcard, Physics, due tomorrow" |
 | Writing pad | `InkWritingPad` around the screen's ink canvas | none | "Scratch area, not saved" |
 | Task row | `InkTaskRow` | own-style | "…, checkbox, not checked" |
+
+## Group 8, Recording and assistant
+
+Every element's colors are in `audio/InkAudioLooks.ets` (one `…Look` per element, from its element tokens, each
+checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Recording bar | `InkRecordingCapsule`, `InkRecordingCard`, `InkRecordingButton` | none (the card in the capsule's popup or sheet) | "Recording, 12 minutes 48 seconds"; the dot still with reduced motion |
+| Audio player | `InkAudioPlayer`, `InkWaveform`, `InkWave` | none (over AVPlayer) | Position read and adjusted |
+| Transcript | `InkTranscriptPassage`, `InkTranscribingCard` | none (in the screen's List) | "…, playing" on the passage playing |
+| Assistant messages | `InkMessageBubble`, `InkSourceNumber` | none | Sources read as links |
+| Recognition result | `InkRecognitionCard` | none | The picked alternative read as selected |
+| Ask card | `InkAskCard` | none (popup or sheet) | "Ask about this, dialog"; Send off while empty |
+| Note views panel | `InkViewTab`, `InkViewActionItem`, `InkViewStaleNotice` | none (in the side bar or a sheet) | "Key points, tab, selected" |

@@ -128,6 +128,21 @@ import {
 } from '../reading/InkReaderPieces';
 import { InkLocalGraphLook } from '../reading/InkReadingLooks';
 import {
+  InkAskCard,
+  InkAudioPlayer,
+  InkMessageBubble,
+  InkRecognitionCard,
+  InkRecordingButton,
+  InkRecordingCapsule,
+  InkRecordingCard,
+  InkSourceNumber,
+  InkTranscribingCard,
+  InkTranscriptPassage,
+  InkViewActionItem,
+  InkViewStaleNotice,
+  InkViewTab
+} from '../audio/InkAudioPieces';
+import {
   InkCardMark,
   InkCardTypeTile,
   InkDeckTile,
@@ -312,7 +327,14 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('quiz', 'Quiz', 7),
     new InkGalleryEntry('card-mark', 'Card mark', 7),
     new InkGalleryEntry('writing-pad', 'Writing pad', 7),
-    new InkGalleryEntry('task-row', 'Task row', 7)
+    new InkGalleryEntry('task-row', 'Task row', 7),
+    new InkGalleryEntry('recording-bar', 'Recording bar', 8),
+    new InkGalleryEntry('audio-player', 'Audio player', 8),
+    new InkGalleryEntry('transcript', 'Transcript', 8),
+    new InkGalleryEntry('assistant-messages', 'Assistant messages', 8),
+    new InkGalleryEntry('recognition-result', 'Recognition result', 8),
+    new InkGalleryEntry('ask-card', 'Ask card', 8),
+    new InkGalleryEntry('note-views-panel', 'Note views panel', 8)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -430,6 +452,7 @@ const GALLERY_LOOKUP: InkLookUpAction[] = [
   new InkLookUpAction('book', 'M 10 4 A 6 6 0 1 1 10 16 A 6 6 0 1 1 10 4 M 15 15 L 20 20', 'Search this book, 6 results'),
   new InkLookUpAction('web', 'M 12 3 A 9 9 0 1 1 12 21 A 9 9 0 1 1 12 3', 'Search the web', false)
 ];
+const GALLERY_LEVELS: number[] = [0.3, 0.6, 0.9, 0.5, 0.7, 0.4, 0.8, 0.6, 0.3, 0.5, 0.9, 0.7, 0.4, 0.6, 0.2];
 const GALLERY_PALETTE: InkPaletteItem[] = [
   new InkPaletteItem('blue', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Blue fountain pen', '#1F5FBF', true),
   new InkPaletteItem('red', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Red ballpoint', '#D62828'),
@@ -500,6 +523,9 @@ struct InkGallerySamples {
   @State bold: boolean = true;
   @State highlightAt: number = 0;
   @State pageColorAt: number = 1;
+  @State altAt: number = 0;
+  @State viewAt: number = 1;
+  @State itemDone: boolean = false;
   @State cardTurned: boolean = false;
   @State presetAt: number = 0;
   @State markOpen: boolean = false;
@@ -1749,6 +1775,78 @@ struct InkGallerySamples {
               this.taskRowDone = !this.taskRowDone;
             } })
           InkTaskRow({ title: 'Read chapter 4', date: 'Overdue · yesterday', overdue: true, divider: false,
+            theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'recording-bar') {
+        Column({ space: Spacing.s3 }) {
+          Row({ space: Spacing.s2 }) {
+            InkRecordingCapsule({ time: '12:48', spoken: 'Recording, 12 minutes 48 seconds', theme: this.theme,
+              controlId: `gallery-rec-${this.theme}` })
+            InkRecordingCapsule({ time: '12:48', paused: true, pausedLabel: 'Paused', theme: this.theme })
+          }
+          InkRecordingCard({ time: '12:48', timelineLabel: 'Timeline so far', recorded: 0.7, marks: [0.2, 0.55],
+            live: 'The period does not depend', tentative: 'on the mass', theme: this.theme }) {
+            InkRecordingButton({ icon: GALLERY_PEN, label: 'Mark moment', theme: this.theme })
+            InkRecordingButton({ icon: GALLERY_PEN, label: 'Pause', theme: this.theme })
+            InkRecordingButton({ label: 'Stop', stop: true, theme: this.theme })
+          }
+        }
+        .width(340)
+      } else if (this.entry === 'audio-player') {
+        InkAudioPlayer({ title: 'Lecture 4', levels: GALLERY_LEVELS, share: 0.4, marks: [0.25, 0.7], time: '14:02 / 48:10',
+          speed: '1.5×', positionText: 'Position, 14 minutes 2 seconds', playLabel: 'Play', pauseLabel: 'Pause',
+          backLabel: 'Back 15 seconds', forwardLabel: 'Forward 15 seconds', speedLabel: 'Speed', theme: this.theme,
+          controlId: `gallery-player-${this.theme}` })
+          .width(360)
+      } else if (this.entry === 'transcript') {
+        Column({ space: Spacing.s2 }) {
+          InkTranscriptPassage({ speaker: 'Sam', time: '04:10', text: 'The period does not depend on the mass.',
+            current: true, wordStart: 4, wordEnd: 10, mark: 1, theme: this.theme, controlId: `gallery-passage-${this.theme}` })
+          InkTranscriptPassage({ speaker: 'Teacher', time: '04:22', text: 'Only on the length and g.', theme: this.theme })
+          InkTranscribingCard({ text: 'Still transcribing, 40 % ready', detail: 'You can read along as it grows.',
+            percent: 40, actionLabel: 'Stop transcribing', theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'assistant-messages') {
+        Column({ space: Spacing.s3 }) {
+          InkMessageBubble({ text: 'What does the period depend on?', mine: true, theme: this.theme })
+          InkMessageBubble({ text: 'On the length and on g.', meta: '10:42 · English · on this device', theme: this.theme,
+            controlId: `gallery-answer-${this.theme}` }) {
+            Row() {
+              InkSourceNumber({ numberText: '1', label: 'Source 1, page 41', theme: this.theme })
+            }
+          }
+          InkMessageBubble({ text: 'Translated with the cloud model.', badge: 'Leaves this device', theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'recognition-result') {
+        InkRecognitionCard({ title: 'Recognized text', text: 'The period is 2 s', unsureStart: 4, unsureEnd: 10,
+          hint: 'Not sure about 1 word. Pick the right one.', alternatives: ['period', 'perid'], picked: this.altAt,
+          insertLabel: 'Insert into note', copyLabel: 'Copy', theme: this.theme, controlId: `gallery-recognition-${this.theme}`,
+          onPick: (i: number) => {
+            this.altAt = i;
+          } })
+          .width(340)
+      } else if (this.entry === 'ask-card') {
+        InkAskCard({ title: 'Ask about this', suggestions: ['Explain simply', 'Make a flashcard'],
+          placeholder: 'Ask about the selection', sendLabel: 'Send', reads: 'Reads the recognized text · on this device',
+          primaryLabel: 'Put on page', theme: this.theme, controlId: `gallery-ask-${this.theme}` })
+          .width(340)
+      } else if (this.entry === 'note-views-panel') {
+        Column({ space: Spacing.s3 }) {
+          Row({ space: Spacing.s1 }) {
+            ForEach(['Notes', 'Key points', 'Cornell'], (tab: string, i: number) => {
+              InkViewTab({ label: tab, selected: this.viewAt === i, theme: this.theme,
+                controlId: i === 1 ? `gallery-view-${this.theme}` : '', onOpen: () => {
+                  this.viewAt = i;
+                } })
+            }, (tab: string) => tab)
+          }
+          InkViewActionItem({ text: 'Hand in the lab report', done: this.itemDone, theme: this.theme, onToggle: () => {
+            this.itemDone = !this.itemDone;
+          } })
+          InkViewStaleNotice({ text: 'The notes changed since this view was made.', actionLabel: 'Update',
             theme: this.theme })
         }
         .width(340)
