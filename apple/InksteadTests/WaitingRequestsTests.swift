@@ -41,4 +41,64 @@ final class WaitingRequestsTests: XCTestCase {
         // What was taken is gone on disk too.
         XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").items, [.record])
     }
+
+    /// Review of #546: a request waits 10 minutes at most, "Start a recording" 2, so an old
+    /// Siri request never turns the microphone on days later.
+    func testOldRequestsAreDroppedAndARecordingOnlyWhileFresh() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        queue.add(.record, now: start)
+        queue.add(.openNote("Physics/Pendulum.md"), now: start)
+        // Three minutes later: the recording is too old, the note still opens.
+        XCTAssertEqual(queue.take(now: start.addingTimeInterval(3 * 60)), .openNote("Physics/Pendulum.md"))
+        XCTAssertNil(queue.take(now: start.addingTimeInterval(3 * 60)))
+        // Days later nothing is handed on, and nothing stays on disk.
+        queue.add(.daily, now: start)
+        XCTAssertNil(queue.take(now: start.addingTimeInterval(3 * 24 * 3600)))
+        XCTAssertEqual(WaitingRequests(defaults: defaults, key: "waiting").items, [])
+        // A fresh recording still starts.
+        queue.add(.record, now: start)
+        XCTAssertEqual(queue.take(now: start.addingTimeInterval(60)), .record)
+    }
+
+    /// Review of #546: the queue emptied in one pass (each handler hands on the next at once), so
+    /// each request's screen replaced the one before it. One request per turn of the main queue.
+    func testRequestsAreHandedOnOneTurnAtATime() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        queue.lockedNow = { false }
+        var delivered: [WaitingRequest] = []
+        queue.deliver = { request in
+            delivered.append(request)
+            // As the app's handlers do once a request is handled.
+            queue.handOn()
+        }
+        queue.add(.daily)
+        queue.add(.openNote("Physics/Pendulum.md"))
+        queue.handOn()
+        XCTAssertEqual(delivered, [], "handed on in the same pass")
+        let first = expectation(description: "first turn")
+        DispatchQueue.main.async { first.fulfill() }
+        wait(for: [first], timeout: 2)
+        XCTAssertEqual(delivered, [.daily], "more than one request in one turn")
+        let second = expectation(description: "second turn")
+        DispatchQueue.main.async { second.fulfill() }
+        wait(for: [second], timeout: 2)
+        XCTAssertEqual(delivered, [.daily, .openNote("Physics/Pendulum.md")])
+    }
+
+    /// While the lock is on nothing is handed on, and the request keeps waiting.
+    func testNothingIsHandedOnWhileLocked() {
+        let queue = WaitingRequests(defaults: defaults, key: "waiting")
+        queue.lockedNow = { true }
+        var delivered: [WaitingRequest] = []
+        queue.deliver = { delivered.append($0) }
+        queue.add(.daily)
+        queue.handOn()
+        let turn = expectation(description: "turn")
+        DispatchQueue.main.async { turn.fulfill() }
+        wait(for: [turn], timeout: 2)
+        XCTAssertEqual(delivered, [])
+        XCTAssertEqual(queue.items, [.daily])
+    }
 }
+

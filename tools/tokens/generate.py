@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOKENS_DIR = Path("design/tokens")
 
-SWIFT_OUT = Path("apple/Inkstead/Design/Tokens.swift")
+SWIFT_OUT = Path("apple/InkDesign/Sources/InkDesign/Tokens.swift")
 KOTLIN_OUT = Path("android/app/src/main/java/org/inkstead/app/design/Tokens.kt")
 # HarmonyOS: the tokens live in the design system's library (#240), so its elements can use them; the app's
 # screens keep importing them from design/Tokens, which forwards to the library.
@@ -345,7 +345,16 @@ def dec(x: float) -> str:
 # ---------------------------------------------------------------- Swift
 
 
+# Declarations that become public: the tokens live in the InkDesign package, and the app reads them.
+SWIFT_DECLARATION = re.compile(r"^(\s*)(enum |struct |let |static let |static var |var |func |init\()", re.MULTILINE)
+
+
 def swift(model: Model) -> str:
+    """The Swift tokens for the InkDesign package, every declaration public."""
+    return SWIFT_DECLARATION.sub(r"\1public \2", swift_internal(model))
+
+
+def swift_internal(model: Model) -> str:
     color_names = [n for n, _ in model.themes[THEMES[0]]]
     out: list[str] = [
         f"// {GENERATED_LINE}",

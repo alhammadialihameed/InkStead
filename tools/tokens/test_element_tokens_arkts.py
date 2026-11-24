@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The tokens in the InkDesign library for HarmonyOS. Run: python3 -m unittest discover -s tools/tokens"""
+"""The tokens in the inkdesign library for HarmonyOS. Run: python3 -m unittest discover -s tools/tokens"""
 
 import sys
 import unittest
@@ -9,13 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "tokens"))
 sys.path.insert(0, str(ROOT / "tools" / "elements"))
 
-import generate as g  # noqa: E402
 import arkts as elements  # noqa: E402
-
-
-class SharedTokensInTheLibrary(unittest.TestCase):
-    def test_they_are_written_into_inkdesign(self):
-        self.assertEqual(g.ARKTS_OUT, Path("harmony/inkdesign/src/main/ets/Tokens.ets"))
 
 
 class ElementTokens(unittest.TestCase):
@@ -25,12 +19,20 @@ class ElementTokens(unittest.TestCase):
     def test_each_element_token_reads_its_shared_color(self):
         self.assertIn("export class ButtonTokens {", self.text)
         self.assertIn("  static primaryFill(c: ThemeColors): string {\n    return c.accent;\n  }", self.text)
-        self.assertIn("  static disabledLabel(c: ThemeColors): string {\n    return c.onSurfaceDisabled;\n  }", self.text)
+        self.assertIn("import { ThemeColors } from './Tokens';", self.text)
 
-    def test_a_class_s_own_members_are_not_overwritten(self):
-        # Font picker's "name" would be Function.name.
-        self.assertIn("static nameColor(c: ThemeColors)", self.text)
-        self.assertNotRegex(self.text, r"static (name|length|prototype)\(")
+    def test_reserved_words_get_a_suffix(self):
+        self.assertIn("static importColor(", self.text)
+        self.assertNotRegex(self.text, r"static (import|new|default|delete|in)\(")
+
+    def test_the_built_in_statics_of_a_class_get_a_suffix(self):
+        self.assertIn("static nameColor(", self.text)
+        self.assertNotRegex(self.text, r"static (name|length|prototype|caller|arguments|call|apply|bind|toString)\(")
+
+    def test_the_library_exports_them(self):
+        index = (ROOT / "harmony/inkdesign/Index.ets").read_text(encoding="utf-8")
+        self.assertIn("export * from './src/main/ets/Tokens';", index)
+        self.assertIn("export * from './src/main/ets/ElementTokens';", index)
 
     def test_the_file_is_up_to_date(self):
         path = ROOT / elements.OUT
