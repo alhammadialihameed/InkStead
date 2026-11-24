@@ -54,7 +54,7 @@ class HighlighterFillTest {
         val core = CoreBridge.core
         assumeTrue("needs the native core", core.isNative)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         // Draw with finger: Automatic, so a held finger is the second behavior (another test may have left it on).
         org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
         base = File(context.cacheDir, "highlighter-fill-${System.nanoTime()}")

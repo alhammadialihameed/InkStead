@@ -31,7 +31,7 @@ class EditorRecompositionTest {
     @Test
     fun strokesAndTheirAutosavesRecomposeNeitherTheScreenNorTheTitleBar() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         val core = StubCore()
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Recompose").id)

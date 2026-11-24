@@ -46,7 +46,7 @@ class TouchRulesTest {
     fun setUp() {
         // As on a device where a pen was already used: one finger scrolls, the pen writes.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         org.inkstead.app.ui.AppSettings.prefs(context).edit().remove(org.inkstead.app.ui.AppSettings.KEY_FINGER).commit()
         val core = StubCore()
         val lib = core.openLibrary("test", null)
