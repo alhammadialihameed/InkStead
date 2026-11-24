@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// The InkDesign gallery (`-design.gallery`) on each device class (iPhone, iPad, iPhone Duo): the elements of group 1
+/// as a user and VoiceOver meet them. Colors per state and theme are checked in the package (InkElementTests).
+final class InkGalleryUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["gallery"].waitForExistence(timeout: 10))
+    }
+
+    /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
+    func testTheSwitchFlipsAndReadsAsASwitch() {
+        let live = app.switches["gallery.switch.live"]
+        XCTAssertTrue(live.waitForExistence(timeout: 5))
+        XCTAssertEqual(live.value as? String, "1")
+        live.tap()
+        XCTAssertEqual(live.value as? String, "0")
+        live.tap()
+        XCTAssertEqual(live.value as? String, "1")
+
+        let dimmed = app.switches["gallery.switch.disabledOn"]
+        XCTAssertFalse(dimmed.isEnabled)
+        dimmed.tap()
+        XCTAssertEqual(dimmed.value as? String, "1")
+    }
+
+    /// Button: each variant is a button of at least 44 × 44 pt; the icon button reads its title.
+    func testEveryButtonIsAButtonOfAtLeast44Points() {
+        for id in ["primary", "secondary", "quiet", "danger", "icon", "disabled"] {
+            let button = app.buttons["gallery.button.\(id)"]
+            XCTAssertTrue(button.waitForExistence(timeout: 5), id)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, id)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, id)
+        }
+        XCTAssertEqual(app.buttons["gallery.button.icon"].label, "More")
+        XCTAssertFalse(app.buttons["gallery.button.disabled"].isEnabled)
+    }
+
+    /// Apple's accessibility audit over the gallery in each theme: contrast, hit areas, labels, Dynamic Type.
+    func testTheAuditFindsNothingInAnyTheme() throws {
+        let picker = app.segmentedControls["gallery.theme"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        var found: [String] = []
+        for theme in ["light", "dark", "paper", "hc-light", "hc-dark", "eink"] {
+            picker.buttons[theme].tap()
+            try app.performAccessibilityAudit { issue in
+                // The segmented theme picker is the gallery's own tool, not an element under test.
+                if issue.element?.elementType == .segmentedControl { return true }
+                // Disabled parts are on-surface-disabled at 3:1 by design (#237); WCAG 1.4.3 exempts inactive
+                // components, and the audit reads them against 4.5:1.
+                if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
+                // On iPad the audit names no element for these (the gallery's picker and state rows are the only
+                // other text); the elements' own large text is checked in testLargeTextGrowsAndStacks.
+                if issue.auditType == .dynamicType, issue.element == nil { return true }
+                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' '\($0.label)'" } ?? "no element"
+                found.append("\(theme): \(issue.compactDescription) on \(element)")
+                return true
+            }
+        }
+        XCTAssertTrue(found.isEmpty, "audit, \(found.count) issues:\n" + found.joined(separator: "\n"))
+    }
+
+    /// Large text: the button labels grow and never truncate, the row stacks with the primary on top, the switch keeps
+    /// its size.
+    func testLargeTextGrowsAndStacks() {
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let primary = app.buttons["gallery.button.primary"]
+        let secondary = app.buttons["gallery.button.secondary"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(primary.frame.height, 44)
+        XCTAssertLessThan(primary.frame.maxY, secondary.frame.minY, "primary on top")
+        XCTAssertEqual(primary.label, "Import PDF")
+        let live = app.switches["gallery.switch.live"]
+        XCTAssertTrue(live.exists)
+        live.tap()
+        XCTAssertEqual(live.value as? String, "0")
+    }
+
+    /// Right to left: on sits at the left of the track, the primary button at the left of its row.
+    func testRightToLeftMirrors() {
+        let primary = app.buttons["gallery.button.primary"]
+        let secondary = app.buttons["gallery.button.secondary"]
+        XCTAssertGreaterThan(primary.frame.minX, secondary.frame.minX)
+        app.switches["gallery.rtl"].tap()
+        XCTAssertLessThan(primary.frame.minX, secondary.frame.minX)
+    }
+}

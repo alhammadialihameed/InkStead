@@ -379,7 +379,7 @@ struct TaskDatePicker: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tasks.picker.clear")
             Button { onDone(draft.fields) } label: { Text(k: "Done") }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .accessibilityIdentifier("tasks.picker.done")
         }
     }

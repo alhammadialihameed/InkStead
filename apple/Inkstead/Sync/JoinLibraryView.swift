@@ -252,7 +252,7 @@ struct JoinLibraryView: View {
                 Text("Pair")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.inkProminent)
+            .buttonStyle(.inkPrimary)
             .controlSize(.large)
             .disabled(!canJoinTyped)
             .accessibilityIdentifier("sync.pair")
@@ -587,7 +587,7 @@ struct LibrarySwitchDone: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
             Button("Done") { dismiss() }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .controlSize(.large)
         }
         .frame(maxWidth: .infinity)

@@ -264,7 +264,7 @@ struct StudyTimerOverlay: ViewModifier {
                     Text(SL.tr("\(StudyTimer.phaseTitle(s.next)) next"))
                         .font(.subheadline)
                     Button { timer.start(s.next, subject: s.subject) } label: { Text(s: "Start") }
-                        .buttonStyle(.inkProminent)
+                        .buttonStyle(.inkPrimary)
                         .controlSize(.small)
                 }
             }

@@ -468,7 +468,7 @@ struct RestyleSheet: View {
                         model.restyleSelection(amount: amount)
                         dismiss()
                     }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                 }
                 Spacer()
             }

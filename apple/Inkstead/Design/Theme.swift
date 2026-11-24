@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-// Hand-written glue around the generated Tokens.swift. Views read the current
+// Hand-written glue around the tokens in InkDesign. Views read the current
 // theme's colors with `@Environment(\.inkColors) private var colors`.
 
 extension Tokens.Theme {
@@ -27,17 +27,6 @@ extension Tokens.Theme {
     }
 }
 
-private struct InkColorsKey: EnvironmentKey {
-    static let defaultValue: Tokens.Color = Tokens.light
-}
-
-extension EnvironmentValues {
-    var inkColors: Tokens.Color {
-        get { self[InkColorsKey.self] }
-        set { self[InkColorsKey.self] = newValue }
-    }
-}
-
 /// Puts the token colors for the current light or dark appearance into the
 /// environment, tints controls with the accent, and applies the theme and
 /// language chosen in Settings (UI-07, UI-08). In e-ink mode (M9) the theme is
@@ -58,10 +47,13 @@ private struct InkThemed: ViewModifier {
         ).colors
         return content
             .environment(\.inkColors, colors)
+            // The elements in InkDesign read these instead of the app's settings.
+            .environment(\.inkEInk, eink)
+            .environment(\.inkReduceMotion, settings.reduceMotion)
             .environment(\.locale, settings.localeOverride ?? locale)
             .environment(\.layoutDirection, settings.layoutDirectionOverride ?? layoutDirection)
             .tint(colors.accent)
-            // The design system's Switch colors on every toggle (InkSwitch.swift).
+            // The design system's Switch on every toggle (InkDesign).
             .toggleStyle(.inkSwitch)
             // `.secondary` and `.tertiary` text (list footers and headers)
             // is the token's muted color: the system's gray is about 3.3:1
@@ -100,47 +92,6 @@ struct InkMutedStyle: ShapeStyle {
 
 extension ShapeStyle where Self == InkMutedStyle {
     static var inkMuted: InkMutedStyle { InkMutedStyle() }
-}
-
-/// The design system's Button, as its element page describes it. Primary is an
-/// `accent` fill with an `on-accent` label; secondary is a `surface-raised` fill
-/// with an `outline-strong` edge and an `on-surface` label (`danger` for a
-/// destructive role). Pressed scales to 0.97 in duration-short with the colors
-/// unchanged, and doesn't scale with reduced motion; disabled is the whole
-/// button at 50 %. Keyboard focus is the system ring in the tint, which is the
-/// `focus-ring` token. Drawn here because `.borderedProminent` puts a white
-/// label on the dark theme's light accent and grays itself out when disabled.
-struct InkButtonStyle: ButtonStyle {
-    enum Kind { case primary, secondary }
-
-    var kind: Kind
-
-    @Environment(\.inkColors) private var colors
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-        let primary = kind == .primary
-        let label = primary ? colors.onAccent : configuration.role == .destructive ? colors.danger : colors.onSurface
-        configuration.label
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(label)
-            .padding(.horizontal, Tokens.Spacing.s4)
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .background(shape.fill(primary ? colors.accent : colors.surfaceRaised))
-            .overlay { if !primary { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
-            .contentShape(shape)
-            .scaleEffect(configuration.isPressed && !InkMotion.isReduced ? 0.97 : 1)
-            .animation(InkMotion.movement(Tokens.Motion.crossfade), value: configuration.isPressed)
-            .opacity(isEnabled ? 1 : 0.5)
-    }
-}
-
-extension ButtonStyle where Self == InkButtonStyle {
-    /// The one main action on a screen or sheet.
-    static var inkProminent: InkButtonStyle { InkButtonStyle(kind: .primary) }
-    /// Every other action.
-    static var inkSecondary: InkButtonStyle { InkButtonStyle(kind: .secondary) }
 }
 
 /// The buttons of a screen's title bar in the prototypes (flows 1 and 9): 44

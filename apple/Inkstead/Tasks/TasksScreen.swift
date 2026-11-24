@@ -468,7 +468,7 @@ private struct NewTaskPopover: View {
                 Button(action: onCancel) { Text(k: "Cancel") }
                     .buttonStyle(.inkBar)
                 Button(action: add) { Text(k: "Add task") }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("tasks.new.add")
             }
@@ -1184,7 +1184,7 @@ private struct TaskPanel: View {
                     Label { Text(verbatim: openLabel) } icon: { Image(systemName: "arrow.up.forward.square") }
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .accessibilityIdentifier("tasks.panel.open")
                 Button(action: onDate) { KLabel("Date", systemImage: "calendar") }
                     .buttonStyle(.inkBar)

@@ -163,7 +163,7 @@ struct TaskCorrectView: View {
                 Button { onDone(false) } label: { Text(k: "Cancel") }
                     .buttonStyle(.inkBar)
                 Button(action: save) { Text(verbatim: CG.tr("Save")) }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .disabled(saving || (words ?? []).isEmpty)
                     .accessibilityIdentifier("tasks.correct.save")
             }

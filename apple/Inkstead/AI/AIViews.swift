@@ -360,7 +360,7 @@ struct AIConsentSheet: View {
                 .disabled(!localAvailable)
                 .accessibilityIdentifier("ai.consent.local")
             Button(action: onSend) { Text(ai: "Send") }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .disabled(included.values.allSatisfy { !$0 } && !included.isEmpty)
                 .accessibilityIdentifier("ai.consent.send")
         }
@@ -531,7 +531,7 @@ struct AISummarySheet: View {
                     } label: {
                         Text(ai: "Insert")
                     }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .accessibilityIdentifier("ai.summary.insert")
                 }
             } else if model.stage == .idle || model.stage == .done {
@@ -541,7 +541,7 @@ struct AISummarySheet: View {
                 } label: {
                     Text(ai: "Summarize")
                 }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .disabled(model.engineConfig.engine == .off)
                 .accessibilityIdentifier("ai.summarize")
             }
@@ -740,7 +740,7 @@ struct AIAskSheet: View {
                 } label: {
                     Text(ai: "Ask")
                 }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .controlSize(.large)
                 .disabled(model.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.engineConfig.engine == .off)
                 .accessibilityIdentifier("ai.ask.send")

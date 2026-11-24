@@ -142,7 +142,7 @@ struct PDFReaderScreen: View {
                 Button(action: onClose) { backTitle }
                     .buttonStyle(.inkSecondary)
                 Button("Open") { unlock(document) }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .disabled(password.isEmpty)
             }
         }

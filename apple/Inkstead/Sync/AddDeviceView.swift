@@ -193,7 +193,7 @@ struct AddDeviceView: View {
                             } label: {
                                 Label("Show a new code", systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(.inkProminent)
+                            .buttonStyle(.inkPrimary)
                         }
                     }
                     .frame(width: 220, height: 220)
@@ -406,7 +406,7 @@ struct AddDeviceView: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
                 Button("Done") { dismiss() }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .controlSize(.large)
             } else {
                 Text("It did not get your notes or keys. This code no longer works; show a new one to add a device.")
@@ -420,7 +420,7 @@ struct AddDeviceView: View {
                 } label: {
                     Label("Show a new code", systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .controlSize(.large)
                 .accessibilityIdentifier("sync.newCode")
             }
@@ -443,7 +443,7 @@ struct AddDeviceView: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
             Button("Done") { dismiss() }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .controlSize(.large)
         }
         .frame(maxWidth: 480)

@@ -27,10 +27,24 @@ struct InksteadApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                // AUD-22: Writing Tools in every SwiftUI text field follow the AI switch (voice
-                // notes, transcripts, cards...); UIKit text views follow it themselves.
-                .aiWritingTools()
+            #if DEBUG
+            // `-design.gallery`: every element of InkDesign in every state, for the snapshot and UI
+            // tests per device class (Phase 3).
+            if ProcessInfo.processInfo.arguments.contains("-design.gallery") {
+                InkGallery()
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
         }
+    }
+
+    private var root: some View {
+        RootView()
+            // AUD-22: Writing Tools in every SwiftUI text field follow the AI switch (voice
+            // notes, transcripts, cards...); UIKit text views follow it themselves.
+            .aiWritingTools()
     }
 }
