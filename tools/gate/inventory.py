@@ -86,11 +86,13 @@ for kind, d in [('jvm', 'android/app/src/test'), ('instrumented', 'android/app/s
         s = read(p)
         # Only @Test functions: helpers and fakes in a test file are not tests.
         methods = set(re.findall(r'@Test\b[^\n]*\n(?:\s*@[^\n]*\n)*\s*(?:internal\s+|public\s+)?fun\s+`?([^`(\s]+(?: [^`(]+)?)`?\s*\(', s))
+        pkg = re.search(r'^package\s+([\w.]+)', s, re.M)
         for m in re.finditer(r'\bclass\s+(\w+)', s):
             if m.group(1) in android:
                 continue
             backing = 'app' if kind == 'instrumented' else ('stub' if re.search(r'\bStub[A-Z]\w*', s) else 'logic')
-            android[m.group(1)] = dict(kind=kind, backing=backing, file=os.path.relpath(p, repo), methods=methods)
+            android[m.group(1)] = dict(kind=kind, backing=backing, file=os.path.relpath(p, repo), methods=methods,
+                                       fqn=(pkg.group(1) + '.' if pkg else '') + m.group(1))
 
 harmony = {}  # file stem -> set of it() names
 for d in ['harmony/entry/src/test', 'harmony/entry/src/ohosTest']:
@@ -121,8 +123,30 @@ for r in json.load(open(ev_path)):
 prs = sorted(json.load(open(prs_path)), key=lambda p: p['mergedAt'])
 
 
+SKIP_SECTION = re.compile(r'for the|still|not in|to do|needed|open|follow|not done|checks? (?:left|to)', re.I)
+SKIP_LINE = re.compile(r'compiled only|only compiled|not run|never ran|to run|still to|should run|must run|'
+                       r'run on (?:the|a) |device checks?|not yet|needs? (?:a|an) (?:simulator|emulator|device)', re.I)
+
+
+RAN = re.compile(r'pass|green|\bran\b|✅|succeed|checked|tested|\bok\b', re.I)
+
+
+def ran_in(body, token):
+    """Whether a PR description says `token` ran: it is named outside a section of things still to do
+    ("For the build session", "Still open") and not on a line that says it was only compiled."""
+    section = ''
+    for line in body.splitlines():
+        if line.lstrip().startswith('#'):
+            section = line
+            continue
+        if token in line and not SKIP_SECTION.search(section) and not SKIP_LINE.search(line) \
+                and (RAN.search(line) or RAN.search(section)):
+            return True
+    return False
+
+
 def pr_mentions(token):
-    hits = [p for p in prs if token in (p.get('body') or '')]
+    hits = [p for p in prs if ran_in(p.get('body') or '', token)]
     return [(p['number'], p['mergedAt'][:10]) for p in hits]
 
 
@@ -275,13 +299,14 @@ for tool, spec in TOOLS:
                              for d, v in apple_runs.items()},
                        per_test={f'{c}.{m}': {d: (v['result'], v['date']) for d, v in evidence.get(('apple', c, m), {}).items()}
                                  for c, m in ap_f},
-                       prs=sorted({p for c, m in ap_f for p in pr_mentions(m)}, key=lambda x: x[1])[-3:],
+                       prs=sorted({p for c, m in ap_f for p in pr_mentions(m)}, key=lambda x: (x[1], x[0]))[-3:],
                        cell=r.get('Apple', '')),
             android=dict(found=[(c, m, android[c]['kind'], android[c]['backing']) for c, m in an_f], missing=an_m,
+                         fqn={c: android[c]['fqn'] for c, m in an_f},
                          jvm={f'{c}.{m}': android_ran.get((c, m), 'not run') for c, m in an_f if android[c]['kind'] == 'jvm'},
                          instrumented={f'{c}.{m}': {d: (v['result'], v['date']) for d, v in evidence.get(('android', c, m), {}).items()}
                                        for c, m in an_f if android[c]['kind'] == 'instrumented'},
-                         prs=sorted({p for c, m in an_f for p in pr_mentions(m)}, key=lambda x: x[1])[-3:],
+                         prs=sorted({p for c, m in an_f for p in pr_mentions(m)}, key=lambda x: (x[1], x[0]))[-3:],
                          cell=r.get('Android', '')),
             harmony=dict(found=hm_f, missing=hm_m, ran={f'{s}:{t}': harmony_ran.get(t, 'not run') for s, t in hm_f},
                          cell=r.get('HarmonyOS', '')),

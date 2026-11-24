@@ -64,8 +64,9 @@ for p in bundles:
             for d in devs:
                 note('apple', device_kind(d), cls, method, result, ts, wt, core)
 
-xmls = [p for p in glob.glob(os.path.join(ROOT, '*/android/app/build/outputs/androidTest-results/**/TEST-*.xml'),
-                             recursive=True) if now - os.path.getmtime(p) < DAYS * 86400]
+xmls = [p for pattern in ('*/android/app/build/outputs/androidTest-results/**/TEST-*.xml',
+                          '*/android/build/gate-runs/**/TEST-*.xml')  # tools/gate/run-android.sh
+        for p in glob.glob(os.path.join(ROOT, pattern), recursive=True) if now - os.path.getmtime(p) < DAYS * 86400]
 print(f'{len(xmls)} android connected xmls', file=sys.stderr)
 for p in xmls:
     wt = os.path.relpath(p, ROOT).split('/')[0]
