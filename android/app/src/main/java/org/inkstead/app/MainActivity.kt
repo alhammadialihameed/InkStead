@@ -65,6 +65,8 @@ class MainActivity : AppCompatActivity() {
             org.inkstead.app.editor.PageTouches.recordTo = java.io.File(filesDir, "Touch recordings").path
         }
         enableEdgeToEdge()
+        // #258: loading models and indexing for system search wait until this window is on screen.
+        org.inkstead.app.perf.StartupGate.openAfterFirstFrame(window.decorView)
         // M9: e-ink mode and "Remove animations" stop animations through the recomposer's motion scale.
         setContent(parent = einkAwareRecomposer()) {
             val settings = remember { AppSettings.forApp(this) }

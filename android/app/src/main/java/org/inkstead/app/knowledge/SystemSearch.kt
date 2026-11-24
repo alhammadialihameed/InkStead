@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.perf.StartupGate
 
 // Titles in system search (ORG-08, Q-ORG-10): note and notebook titles go into the device's
 // AppSearch index, shown by system search (Android 12 and later), so a note can be found from the
@@ -76,10 +77,14 @@ object SystemSearchKeeper {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || started) return
         started = true
         val app = context.applicationContext
+        // Until the first full pass there is no session, and a change refreshes nothing.
         repository.addChangeListener { schedule(repository, 2) }
-        worker.execute {
-            runCatching { open(app, repository) }
-            refresh(repository)
+        // #258: reading every title of the library waits until the library is on screen.
+        StartupGate.later("launch: system search titles") {
+            worker.execute {
+                runCatching { open(app, repository) }
+                refresh(repository)
+            }
         }
     }
 

@@ -109,6 +109,24 @@ hdc shell aa start -a EntryAbility -b org.inkstead.app --pb demo.perf true
 
 then record with SmartPerf or `hitrace` while scrolling, writing and going back.
 
+## Cold start phases (#258)
+
+A launch trace shows these phases on every platform: signposts under Points of Interest on iPad and iPhone
+(Instruments, App Launch template), trace sections on Android (Perfetto, `am start -W` for the total) and hiTrace
+sections on HarmonyOS (SmartPerf).
+
+| Phase | iPad and iPhone | Android | HarmonyOS |
+|---|---|---|---|
+| App set-up before the first screen | `launch: app init` | (Application.onCreate) | `launch: page setup` |
+| The core opens the library | `launch: load library`, `launch: open library` | `launch: open library` | inside `launch: page setup` |
+| The first frame | `launch: first frame` (event) | `launch: first frame` | `launch: first frame` |
+| Work that waited for the screen | `launch: deferred work` | `launch: deferred work` | `launch: deferred work` |
+
+The deferred work starts 3 s after the first frame (`StartupGate`): loading the local AI models and the system model
+and updating the AI index (`launch: ai models`), the titles for Spotlight or system search (`launch: spotlight titles`,
+`launch: system search titles`) and, on iPad, emptying old trash (`launch: purge trash`). None of it should show
+before `launch: first frame`.
+
 ## Flags
 
 | Flag | Apple launch argument | Android extra | HarmonyOS parameter |

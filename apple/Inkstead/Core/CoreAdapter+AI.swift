@@ -530,9 +530,14 @@ extension CoreLibraryBackend: AILibraryBackend {
         if let service = CoreAIRegistry.services[key] { return service }
         let service = CoreAIService(library.aiAssistant())
         service.setExternalAllowed(!AIManaged.externalDisabled)
-        service.attachSystemModel()
         CoreAIRegistry.services[key] = service
-        AIWork.prepareLocal(service)
+        // #258: the system model and the local models load once the library is on screen.
+        Task { @MainActor in
+            StartupGate.shared.later("launch: ai models") {
+                Task.detached(priority: .utility) { service.attachSystemModel() }
+                AIWork.prepareLocal(service)
+            }
+        }
         return service
     }
 }

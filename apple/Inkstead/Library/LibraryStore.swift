@@ -250,6 +250,8 @@ final class LibraryStore {
 
     func load() {
         guard !isLoaded, !isSwitchingLibrary else { return }
+        let loading = Perf.signposter.beginInterval("launch: load library")
+        defer { Perf.signposter.endInterval("launch: load library", loading) }
         do {
             var sample: String?
             if backend == nil {
@@ -270,9 +272,11 @@ final class LibraryStore {
                    !ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                     sample = SampleNotebook.install(in: LibraryPlace.deviceURL, language: AppSettings.shared.languageCode)
                 }
-                backend = try CoreBridge.openLibrary(
-                    path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
-                )
+                backend = try Perf.measure("launch: open library") {
+                    try CoreBridge.openLibrary(
+                        path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
+                    )
+                }
             }
             guard let backend else { return }
             // ORG-20: the actions for Siri and Shortcuts use this library.
@@ -281,7 +285,11 @@ final class LibraryStore {
             ViewsKeeper.shared.attach(backend)
             // ORG-08: note titles in Spotlight follow this library.
             SpotlightKeeper.shared.attach(backend)
-            try? backend.purgeTrash(retentionDays: 30)
+            // #258: emptying old trash can wait until the library is on screen.
+            let trash = UncheckedSendable(backend)
+            StartupGate.shared.later("launch: purge trash") {
+                Task.detached(priority: .utility) { try? trash.value.purgeTrash(retentionDays: 30) }
+            }
             #if DEBUG
             // The UI test of the background handwriting queue (flow 5).
             if ProcessInfo.processInfo.arguments.contains("-demo.handwriting") {

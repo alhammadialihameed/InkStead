@@ -123,32 +123,55 @@ final class SpotlightKeeper {
     private var indexed: [String: SystemSearchEntry] = [:]
     private var subscription: LibraryEventSubscription?
     private var pending: Task<Void, Never>?
+    /// The first full pass has started (after launch).
+    private(set) var ready = false
+
+    /// Where the first full pass waits for the library to be on screen.
+    private let gate: StartupGate
+
+    private let defaults: UserDefaults
+
+    init(gate: StartupGate = .shared, defaults: UserDefaults = .standard) {
+        self.gate = gate
+        self.defaults = defaults
+    }
 
     func attach(_ backend: LibraryBackend) {
         guard let search = backend as? SystemSearchBackend else { return }
+        attach(search, events: (backend as? SyncBackend)?.events)
+    }
+
+    func attach(_ search: SystemSearchBackend, events: LibraryEventHub?) {
         library = search
         let id = search.systemSearchLibraryID
-        let previous = UserDefaults.standard.string(forKey: Self.lastLibraryKey)
-        UserDefaults.standard.set(id, forKey: Self.lastLibraryKey)
+        let previous = defaults.string(forKey: Self.lastLibraryKey)
+        defaults.set(id, forKey: Self.lastLibraryKey)
         libraryID = id
         indexed = [:]
-        subscription = (backend as? SyncBackend)?.events.subscribe { event in
+        subscription = events?.subscribe { [weak self] event in
             guard event.kind == .tree || event.kind == .settings else { return }
-            Task { @MainActor in SpotlightKeeper.shared.changed() }
+            Task { @MainActor in self?.changed() }
         }
-        // What an earlier session (or another library) left behind goes first.
+        // What an earlier session (or another library) left behind goes first. All of it waits
+        // until the library is on screen (#258): listing every title reads the whole library.
         var stale = [id]
         if let previous, previous != id { stale.append(previous) }
+        ready = false
         pending?.cancel()
-        pending = Task {
-            try? await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: stale)
-            await refresh()
+        gate.later("launch: spotlight titles") { [weak self] in
+            guard let self, self.libraryID == id else { return }
+            self.pending = Task {
+                try? await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: stale)
+                self.ready = true
+                await self.refresh()
+            }
         }
     }
 
     /// Something in the library changed; Spotlight follows two seconds after the last change.
+    /// Before the first full pass has started there is nothing to bring up to date.
     func changed() {
-        guard library != nil else { return }
+        guard library != nil, ready else { return }
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .seconds(2))

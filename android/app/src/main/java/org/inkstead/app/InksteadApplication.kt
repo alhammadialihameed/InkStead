@@ -21,13 +21,17 @@ class InksteadApplication : Application() {
         // Loading the core (a large native library) and opening the library take seconds on slow
         // devices; they start now, beside the first activity, which shows its loading screen
         // until they are done (C8).
+        // #258: what can wait starts after the first frame (MainActivity), or a while after the
+        // process starts when no window shows.
+        org.inkstead.app.perf.StartupGate.openLaterWithoutWindow()
         if (InkRepository.sharedOrNull() == null) {
             Thread({
                 // M9: last run's crashes go to the core first, which also decides safe mode.
                 runCatching { org.inkstead.app.crash.CrashCenter.start(this) }
                 runCatching {
-                    val repository = InkRepository.shared(this)
-                    repository.library
+                    val repository = org.inkstead.app.perf.StartupGate.section("launch: open library") {
+                        InkRepository.shared(this).also { it.library }
+                    }
                     org.inkstead.app.crash.CrashCenter.log("library.opened")
                     if (org.inkstead.app.crash.SafeMode.active) {
                         // Safe mode: sync stays paused for this run.
