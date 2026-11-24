@@ -18,5 +18,5 @@ python3 tools/gate/inventory.py . "$WORK/evidence.json" "$WORK/prs.json" /dev/nu
   "$WORK/inventory.json" >/dev/null
 python3 tools/gate/render.py "$WORK/inventory.json" docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" \
   --previous "$WORK/gate-before.md" --keep 'Core,Android JVM,HarmonyOS' \
-  --runs tools/gate/runs.json --flaky tools/gate/flaky.txt
+  --runs tools/gate/runs.json --flaky tools/gate/flaky.txt --devices docs/perf/device-checks.md
 git --no-pager diff --stat -- docs/spec/tools/gate.md tools/gate/runs.json || true
