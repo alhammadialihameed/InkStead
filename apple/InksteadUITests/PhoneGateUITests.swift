@@ -311,17 +311,18 @@ final class PhoneGateUITests: XCTestCase {
         let app = try openLiveMath()
         XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
         let canvas = app.otherElements["editor.canvas"].firstMatch
-        // "x = 11" in straight strokes on empty paper below the three lines; the x half as tall as the 11, as a
-        // written lowercase x is (as tall as the digits, the iPad read it as a capital X: a new name).
-        drag(canvas, from: CGVector(dx: 0.10, dy: 0.53), to: CGVector(dx: 0.135, dy: 0.56))
-        drag(canvas, from: CGVector(dx: 0.135, dy: 0.53), to: CGVector(dx: 0.10, dy: 0.56))
+        // "A = 11" in straight strokes on empty paper below the three lines: an A in three strokes, which
+        // the reader takes for nothing else (an x drawn here was read as X or ×, a new name).
+        drag(canvas, from: CGVector(dx: 0.10, dy: 0.56), to: CGVector(dx: 0.13, dy: 0.50))
+        drag(canvas, from: CGVector(dx: 0.13, dy: 0.50), to: CGVector(dx: 0.16, dy: 0.56))
+        drag(canvas, from: CGVector(dx: 0.115, dy: 0.535), to: CGVector(dx: 0.145, dy: 0.535))
         drag(canvas, from: CGVector(dx: 0.20, dy: 0.52), to: CGVector(dx: 0.26, dy: 0.52))
         drag(canvas, from: CGVector(dx: 0.20, dy: 0.545), to: CGVector(dx: 0.26, dy: 0.545))
         drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
         drag(canvas, from: CGVector(dx: 0.35, dy: 0.50), to: CGVector(dx: 0.35, dy: 0.56))
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "x changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast; answers: \(labels(answers(app)))")
-        XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = x + 4 = is not 15: \(labels(answers(app)))")
+        XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")
     }
 
     /// Live math T6: a ? for a name that has no value opens a card that names the variable and says what to write.
