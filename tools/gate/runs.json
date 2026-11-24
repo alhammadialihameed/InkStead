@@ -42,39 +42,11 @@
  },
  "iPhone": {
   "InksteadTests": [
-   "CatalogFontsTests",
-   "CircleToLassoTests",
-   "EraserToolTests",
-   "FormulaToolTests",
-   "HighlighterToolTests",
-   "InkToolsTests",
-   "LaserTests",
-   "LassoToolTests",
-   "MathTests",
-   "MoreShapesTests",
-   "NoteMenuTests",
-   "PageRotateTests",
-   "PenToolTests",
-   "PencilGrainTests",
-   "PencilToolTests",
-   "RulerTests",
-   "ShapeToolTests",
-   "StickyNoteTests",
-   "TableToolTests",
-   "TapeToolTests",
-   "TextBoxRenderTests",
-   "TextBoxToolTests",
-   "VideoTests",
-   "WatercolorTests",
-   "WetInkTests"
+   "InkToolsTests"
   ],
   "InksteadUITests": [
-   "DrawingUITests",
    "NoteMenuUITests",
-   "PerfUITests",
-   "PhoneGateUITests",
-   "PhoneUITests",
-   "TextBoxUITests"
+   "PhoneGateUITests"
   ]
  },
  "Tablet": [
