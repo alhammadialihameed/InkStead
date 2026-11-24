@@ -1033,8 +1033,7 @@
       "fixed-color": 14
     },
     "harmony/entry/src/main/ets/markdown/MarkdownEditor.ets": {
-      "fixed-color": 4,
-      "raw-control": 12
+      "fixed-color": 1
     },
     "harmony/entry/src/main/ets/markdown/NoteInfo.ets": {
       "fixed-color": 1,

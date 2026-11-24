@@ -100,16 +100,24 @@ import { PeerAvatars } from '../collab/PeerAvatars';
 import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf, originFrom, originWithoutScroll,
   paintMarks, PEER_CARETS_API, PeerCaret, PeerMark } from './PeerCarets';
 import { Announcer } from '../common/Accessibility';
-import { cardMarkInfo, cardMarkLine, hasWarning, noteCardMarks } from '../study/CardMarks';
+import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkFormatBar,
+  InkFormatSeparator,
+  InkFormatTool,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -570,15 +578,13 @@ export struct MarkdownEditor {
   @Builder
   titleBar() {
     Row({ space: Spacing.s1 }) {
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.back'))
-      .onClick(() => this.close())
-      .id('noteBack')
+      InkToolbarButton({
+        icon: IconPaths.back,
+        label: $r('app.string.back'),
+        directional: true,
+        controlId: 'noteBack',
+        onTap: () => this.close()
+      })
 
       Column() {
         Text(this.contextLine.length > 0 ? isolate(this.contextLine) : $r('app.string.all_notes'))
@@ -622,72 +628,69 @@ export struct MarkdownEditor {
         })
         .id('noteViewMenu')
       } else {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: this.modeIcon(), color: this.c().onSurface })
+        Column() {
+          InkToolbarButton({
+            icon: this.modeIcon(),
+            label: $r('app.string.note_view'),
+            controlId: 'noteViewMenu',
+            hasMenu: true,
+            menu: (): void => this.viewMenu()
+          })
         }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.note_view'))
-        .bindMenu(this.viewMenu(), inkMenu())
         .keyboardShortcut('e', [ModifierKey.CTRL], () => {
           this.setMode(this.mode === 'source' ? 'live' : 'source');
         })
-        .id('noteViewMenu')
       }
 
       if (this.mode !== 'reading') {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.kn_insert'))
-        .bindMenu(this.insertMenu(), inkMenu())
-        .id('fmt-insert')
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.kn_insert'),
+          controlId: 'fmt-insert',
+          hasMenu: true,
+          menu: (): void => this.insertMenu()
+        })
       }
 
       if (this.cardMarks.length > 0) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: KIcons.cards, color: hasWarning(this.cardMarks) ? this.c().warning : this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_note_cards'))
-        .bindMenu(this.cardsMenu(), inkMenu())
-        .id('noteCards')
+        // A card that needs a look shows its warning on its card mark in the note (InkCardMarkLook)
+        // and in this menu; the bar's icon stays plain, as on Android (danger is for Delete).
+        InkToolbarButton({
+          icon: KIcons.cards,
+          label: $r('app.string.study_note_cards'),
+          controlId: 'noteCards',
+          hasMenu: true,
+          menu: (): void => this.cardsMenu()
+        })
       }
 
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.info, color: this.infoOpen ? this.c().onAccentContainer : this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(this.infoOpen ? this.c().accentContainer : Color.Transparent)
-      .accessibilityText($r('app.string.note_info'))
-      .onClick(() => this.toggleInfo())
-      .id('noteInfoButton')
+      // Note info opens beside the note: a toggle that says on or off.
+      InkToolbarButton({
+        icon: IconPaths.info,
+        label: $r('app.string.note_info'),
+        on: this.infoOpen,
+        controlId: 'noteInfoButton',
+        onTap: () => this.toggleInfo()
+      })
 
       if (this.usesSidePanel()) {
         this.barDivider()
       }
 
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
+      Column() {
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.more'),
+          controlId: 'noteMore',
+          hasMenu: true,
+          menu: (): void => this.moreMenu()
+        })
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .bindMenu(this.moreMenu(), inkMenu())
       .keyboardShortcut('t', [ModifierKey.CTRL], () => {
         if (this.mode !== 'reading') {
           this.templateSheet = true;
         }
       })
-      .id('noteMore')
     }
     .width('100%')
     .height(Size.toolbarHeight)
@@ -721,16 +724,13 @@ export struct MarkdownEditor {
 
   @Builder
   barButton(icon: string, label: Resource, id: string, enabled: boolean, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: enabled ? this.c().onSurface : this.c().outlineStrong })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .enabled(enabled)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .onClick(action)
-    .id(id)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      available: enabled,
+      controlId: id,
+      onTap: action
+    })
   }
 
   /** One view on the title bar's track: the open one raised, in the accent. */
@@ -742,7 +742,7 @@ export struct MarkdownEditor {
       controlId: `view-${mode}`,
       onTap: () => this.setMode(mode)
     })
-      .shadow(this.mode === mode ? { radius: 3, color: '#1F000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .shadow(inkPanelShadow(this.mode !== mode, 3))
       .accessibilitySelected(this.mode === mode)
   }
 
@@ -957,7 +957,7 @@ export struct MarkdownEditor {
   @Builder
   formatBar() {
     Row() {
-      Scroll() {
+      InkFormatBar({ floating: true, controlId: 'formatBar' }) {
         Row({ space: 2 }) {
           this.textButton('heading', this.headingLevel > 0 ? `H${this.headingLevel}` : 'H',
             $r('app.string.format_heading'), this.headingLevel > 0)
@@ -975,16 +975,9 @@ export struct MarkdownEditor {
             this.imageDragGrip()
           }
         }
-        .padding(edges(Spacing.s2, Spacing.s2, 6, 6))
+        .padding(edges(Spacing.s1, Spacing.s1, 6, 6))
       }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
       .constraintSize({ maxWidth: '100%' })
-      .borderRadius(18)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline, radius: 18 })
-      .shadow({ radius: 18, color: '#1A102022', offsetY: 10 })
-      .id('formatBar')
     }
     .width('100%')
     .justifyContent(FlexAlign.Center)
@@ -1024,21 +1017,16 @@ export struct MarkdownEditor {
   /** A text button of the bar: 40 high with 11 corners, on the accent container while it applies. */
   @Builder
   textButton(id: string, label: string, hint: Resource, on: boolean) {
-    Button(label, { type: ButtonType.Normal, stateEffect: true })
-      .fontSize(id === 'italic' ? TypeSize.headline : TypeSize.callout)
-      .fontWeight(id === 'bold' ? FontWeights.title + 200 : FontWeights.headline)
-      .fontStyle(id === 'italic' ? FontStyle.Italic : FontStyle.Normal)
-      .fontFamily(this.barFont(id))
-      .fontColor(on ? this.c().onAccentContainer : this.c().onSurface)
-      .backgroundColor(on ? this.c().accentContainer : Color.Transparent)
-      .borderRadius(11)
-      .height(Size.hitTarget)
-      .padding(edges(6, 6, 0, 0))
-      .constraintSize({ minWidth: Size.hitTarget })
-      .accessibilityText(hint)
-      .accessibilitySelected(on)
-      .onClick(() => this.format(id))
-      .id(`fmt-${id}`)
+    InkFormatTool({
+      letter: label,
+      label: hint,
+      on: on,
+      letterFont: this.barFont(id),
+      letterWeight: id === 'bold' ? FontWeights.title + 200 : FontWeights.headline,
+      letterItalic: id === 'italic',
+      controlId: `fmt-${id}`,
+      onTap: () => this.format(id)
+    })
   }
 
   /** The reading face for the heading and italic, the code face for the link, else the app's. */
@@ -1051,27 +1039,19 @@ export struct MarkdownEditor {
 
   @Builder
   barDivider() {
-    Divider()
-      .vertical(true)
-      .height(24)
-      .strokeWidth(1)
-      .color(this.c().outline)
-      .margin(edges(4, 4, 0, 0))
+    InkFormatSeparator()
   }
 
   /** Callout, code block, math and table, the handwriting block, then what depends on the caret. */
   @Builder
   knowledgeButtons() {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({ path: KIcons.info, color: this.c().onSurface, iconSize: 20 })
-    }
-    .backgroundColor(Color.Transparent)
-    .borderRadius(11)
-    .height(Size.hitTarget)
-    .width(Size.hitTarget)
-    .accessibilityText($r('app.string.kn_insert_callout'))
-    .bindMenu(this.calloutMenu(), inkMenu())
-    .id('fmt-callout')
+    InkFormatTool({
+      icon: KIcons.info,
+      label: $r('app.string.kn_insert_callout'),
+      controlId: 'fmt-callout',
+      hasMenu: true,
+      menu: (): void => this.calloutMenu()
+    })
     this.iconButton(KIcons.code, $r('app.string.kn_insert_code'), 'fmt-codeblock', () => this.insertBlock('codeblock'), false)
     this.iconButton(KIcons.math, $r('app.string.format_math'), 'fmt-math', () => this.insertBlock('math'), false)
     this.iconButton(KIcons.table, $r('app.string.canvas_insert_table'), 'fmt-table', () => this.insertBlock('table'), false)
@@ -1102,16 +1082,13 @@ export struct MarkdownEditor {
     if (this.caretInCode) {
       this.iconButton(KIcons.copy, $r('app.string.kn_copy_code'), 'fmt-copycode', () => this.copyCode(), false)
     }
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 20 })
-    }
-    .backgroundColor(Color.Transparent)
-    .borderRadius(11)
-    .height(Size.hitTarget)
-    .width(Size.hitTarget)
-    .accessibilityText($r('app.string.format_more'))
-    .bindMenu(this.moreFormatsMenu(), inkMenu())
-    .id('fmt-more')
+    InkFormatTool({
+      icon: IconPaths.more,
+      label: $r('app.string.format_more'),
+      controlId: 'fmt-more',
+      hasMenu: true,
+      menu: (): void => this.moreFormatsMenu()
+    })
   }
 
   @Builder
@@ -1126,17 +1103,14 @@ export struct MarkdownEditor {
 
   @Builder
   iconButton(icon: string, label: Resource, id: string, action: () => void, on: boolean) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({ path: icon, color: on ? this.c().onAccentContainer : this.c().onSurface, iconSize: 20 })
-    }
-    .backgroundColor(on ? this.c().accentContainer : Color.Transparent)
-    .accessibilitySelected(on)
-    .borderRadius(11)
-    .height(Size.hitTarget)
-    .width(Size.hitTarget)
-    .accessibilityText(label)
-    .onClick(action)
-    .id(id)
+    // A style the caret is in (a task line) is on; the inserts are actions.
+    InkFormatTool({
+      icon: icon,
+      label: label,
+      on: on ? true : undefined,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
@@ -1290,7 +1264,7 @@ export struct MarkdownEditor {
     .borderRadius(16)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: 16 })
-    .shadow({ radius: 22, color: '#29102022', offsetY: 12 })
+    .shadow(inkPanelShadow(false, 22))
     .margin(edges(Spacing.s3, Spacing.s3, Spacing.s2, 0))
     .id('linkPicker')
   }
@@ -1382,17 +1356,14 @@ export struct MarkdownEditor {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.graph_close'))
-          .onClick(() => {
-            this.graphCover = false;
+          InkToolbarButton({
+            icon: IconPaths.close,
+            label: $r('app.string.graph_close'),
+            controlId: 'graphClose',
+            onTap: () => {
+              this.graphCover = false;
+            }
           })
-          .id('graphClose')
         }
         .width('100%')
         .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
