@@ -687,8 +687,8 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                 }
             }
             InkButton(stringResource(R.string.collab_create_invite), {
-                    val s = service ?: return@Button
-                    if (busy) return@Button
+                    val s = service ?: return@InkButton
+                    if (busy) return@InkButton
                     busy = true
                     message = null
                     scope.launch {

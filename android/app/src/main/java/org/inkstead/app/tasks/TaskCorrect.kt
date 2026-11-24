@@ -192,11 +192,11 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
         },
         confirmButton = {
             InkButton(stringResource(R.string.kb_correct_save), {
-                    val list = words ?: return@TextButton
+                    val list = words ?: return@InkButton
                     val changes = TaskWords.changes(list, typed.toList())
                     if (changes.isEmpty()) {
                         onDone(false)
-                        return@TextButton
+                        return@InkButton
                     }
                     saving = true
                     scope.launch {

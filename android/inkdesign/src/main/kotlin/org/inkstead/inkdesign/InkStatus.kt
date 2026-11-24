@@ -83,7 +83,6 @@ fun InkTip(
             ) { Text(text) }
         },
         state = state,
-        isPersistent = true,
         modifier = modifier,
     ) { anchor() }
 }

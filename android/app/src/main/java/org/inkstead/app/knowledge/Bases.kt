@@ -1644,7 +1644,7 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
                         2 -> "tag:${tag.trim()}"
                         else -> ""
                     }
-                    onCreate(LibraryPaths.cleanName(name) ?: return@TextButton, s)
+                    onCreate(LibraryPaths.cleanName(name) ?: return@InkButton, s)
                 }, style = InkButtonStyle.Quiet, enabled = LibraryPaths.cleanName(name) != null && (scope != 2 || tag.isNotBlank()), modifier = Modifier.testTag("baseCreate"))
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },

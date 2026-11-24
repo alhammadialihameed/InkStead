@@ -288,7 +288,7 @@ private fun SyncOff(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InkButton(stringResource(R.string.sync_turn_on), {
                         tried = true
-                        val target = url ?: return@Button
+                        val target = url ?: return@InkButton
                         working = true
                         scope.launch {
                             val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
@@ -900,7 +900,7 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InkButton(stringResource(R.string.recover_button), {
-                        val target = url ?: return@Button
+                        val target = url ?: return@InkButton
                         working = true
                         scope.launch {
                             runCatching { repository.recover(normalized, target, repository.defaultDeviceName) }

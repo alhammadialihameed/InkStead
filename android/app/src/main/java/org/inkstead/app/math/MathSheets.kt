@@ -366,7 +366,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.align(Alignment.End)) {
             InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet)
             InkButton(stringResource(if (request is MathRequest.Formula) R.string.math_save_formula else R.string.math_insert_as_formula), {
-                    val l = latex ?: return@Button
+                    val l = latex ?: return@InkButton
                     when (request) {
                         is MathRequest.Formula -> screen.canvas.updateObject(request.id, "latex" to l)
                         is MathRequest.Strokes -> screen.canvas.addObjectJson(math.mathObjectJson(l, request.x, request.bottom + 8f, request.ids))
