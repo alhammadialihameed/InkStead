@@ -36,7 +36,15 @@ import { InkToolbar, InkToolbarButton } from '../containers/InkToolbar';
 import { InkTabBarItem, InkTabBarLook } from '../containers/InkTabBar';
 import { InkSidebarLook, InkSidebarRow } from '../containers/InkSidebar';
 import { InkSidePanelHeader, InkSidePanelLook } from '../containers/InkSidePanel';
-import { InkDocumentTab, InkDocumentTabsLook, InkPagePill, InkSplitDivider } from '../containers/InkWorkspace';
+import {
+  InkDocumentTab,
+  InkDocumentTabsLook,
+  InkEditBarLook,
+  InkFloatingWindowLook,
+  InkPagePill,
+  InkQuickSwitcherLook,
+  InkSplitDivider
+} from '../containers/InkWorkspace';
 import { InkBanner, InkBannerKind, InkContextBar, InkTip, InkToastView } from '../feedback/InkNotices';
 import {
   InkBadge,
@@ -128,6 +136,7 @@ import {
   InkTableRow
 } from '../reading/InkReaderPieces';
 import { InkLocalGraphLook } from '../reading/InkReadingLooks';
+import { InkLiveViewPreview, InkWidgetPreview } from '../system/InkSystemPieces';
 import {
   InkAppLock,
   InkAuthor,
@@ -274,7 +283,10 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('tab-bar', 'Tab bar (phones)', 2),
     new InkGalleryEntry('sidebar', 'Sidebar (tablets, a foldable opened)', 2),
     new InkGalleryEntry('side-panel', 'Side panel', 2),
+    new InkGalleryEntry('edit-bar', 'Edit bar', 2),
     new InkGalleryEntry('document-tabs', 'Document tabs (tablets)', 2),
+    new InkGalleryEntry('floating-window', 'Floating window (tablets)', 2),
+    new InkGalleryEntry('quick-switcher', 'Quick switcher', 2),
     new InkGalleryEntry('split-view', 'Split view (tablets, a foldable opened)', 2),
     new InkGalleryEntry('page-position-pill', 'Page position pill', 2),
     new InkGalleryEntry('banner', 'Banner', 3),
@@ -374,7 +386,10 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('sharing-row', 'Sharing row', 9),
     new InkGalleryEntry('author-colors', 'Author colors (proposal)', 9),
     new InkGalleryEntry('app-lock', 'App lock', 9),
-    new InkGalleryEntry('onboarding-step', 'Onboarding step', 9)
+    new InkGalleryEntry('onboarding-step', 'Onboarding step', 9),
+    new InkGalleryEntry('widget', 'Widget (service widget)', 10),
+    new InkGalleryEntry('live-activity', 'Live view', 10),
+    new InkGalleryEntry('control-center-control', 'Control Center control (not on HarmonyOS)', 10)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -1150,6 +1165,60 @@ struct InkGallerySamples {
         .padding(Spacing.s3)
         .backgroundColor(InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).pane)
         .border({ width: { left: 1 }, color: { left: InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).edge } })
+      } else if (this.entry === 'edit-bar') {
+        Row({ space: Spacing.s1 }) {
+          ForEach(['Copy', 'Cut', 'Color', 'More'], (label: string, i: number) => {
+            Text(label)
+              .fontSize(TypeSize.footnote)
+              .fontColor(i === 3 ? InkEditBarLook.of(this.sampleColors()).openLabel : InkEditBarLook.of(this.sampleColors()).label)
+              .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+              .borderRadius(Radius.m)
+              .backgroundColor(i === 3 ? InkEditBarLook.of(this.sampleColors()).open : '#00000000')
+              .border(i === 3 ? { width: 1.5, color: InkEditBarLook.of(this.sampleColors()).openEdge } : { width: 0 })
+          }, (label: string) => label)
+        }
+        .padding(4)
+        .borderRadius(Radius.l)
+        .backgroundColor(InkEditBarLook.of(this.sampleColors()).bar)
+        .border({ width: 1, color: InkEditBarLook.of(this.sampleColors()).edge })
+      } else if (this.entry === 'floating-window') {
+        Column() {
+          Row() {
+            Column().width(36).height(4).borderRadius(Radius.full).backgroundColor(InkFloatingWindowLook.of(this.sampleColors()).grab)
+          }
+          .width('100%')
+          .height(24)
+          .justifyContent(FlexAlign.Center)
+          Text('Lecture 4.pdf').fontSize(TypeSize.footnote).fontColor(InkFloatingWindowLook.of(this.sampleColors()).title)
+          Blank()
+        }
+        .width(240)
+        .height(160)
+        .borderRadius(Radius.l)
+        .backgroundColor(InkFloatingWindowLook.of(this.sampleColors()).fill)
+        .border({ width: 1, color: InkFloatingWindowLook.of(this.sampleColors()).edge })
+      } else if (this.entry === 'quick-switcher') {
+        Column({ space: Spacing.s2 }) {
+          InkSearchField({ placeholder: 'Go to a note', theme: this.theme })
+          ForEach(['Pendulum', 'Lab 3: springs'], (name: string, i: number) => {
+            Row() {
+              Text(name).fontSize(TypeSize.body)
+                .fontColor(i === 0 ? InkQuickSwitcherLook.of(this.sampleColors()).topText : InkQuickSwitcherLook.of(this.sampleColors()).name)
+                .layoutWeight(1)
+              Text('Physics').fontSize(TypeSize.caption).fontColor(InkQuickSwitcherLook.of(this.sampleColors()).place)
+            }
+            .width('100%')
+            .padding(Spacing.s3)
+            .borderRadius(Radius.m)
+            .backgroundColor(i === 0 ? InkQuickSwitcherLook.of(this.sampleColors()).top : '#00000000')
+            .border(i === 0 ? { width: 1.5, color: InkQuickSwitcherLook.of(this.sampleColors()).topEdge } : { width: 0 })
+          }, (name: string) => name)
+        }
+        .width(320)
+        .padding(Spacing.s3)
+        .borderRadius(Radius.l)
+        .backgroundColor(InkQuickSwitcherLook.of(this.sampleColors()).panel)
+        .border({ width: 1, color: InkQuickSwitcherLook.of(this.sampleColors()).edge })
       } else if (this.entry === 'document-tabs') {
         Row({ space: Spacing.s1 }) {
           ForEach(['Physics lab', 'Lecture 4.pdf', 'Reading list'], (name: string, i: number) => {
@@ -1997,12 +2066,34 @@ struct InkGallerySamples {
         }
         .width(340)
         .height(420)
+      } else if (this.entry === 'widget') {
+        Column({ space: Spacing.s3 }) {
+          InkWidgetPreview({ theme: this.theme })
+          InkWidgetPreview({ title: 'Today', tasks: ['14:00 Group meeting', 'Hand in the lab report', 'Read chapter 4'],
+            overdue: 1, theme: this.theme })
+        }
+      } else if (this.entry === 'live-activity') {
+        Column({ space: Spacing.s3 }) {
+          InkLiveViewPreview({ title: 'Focus · Biology', line: 'Block 2 of 4', time: '18:42', share: 0.4,
+            actions: ['Pause', 'Leave focus'], theme: this.theme })
+          InkLiveViewPreview({ title: 'Lecture 4', line: 'Page 12', time: '12:48', share: 0, recording: true,
+            actions: ['Stop'], theme: this.theme })
+        }
+      } else if (this.entry === 'control-center-control') {
+        Text('HarmonyOS Control Panel has no place for apps. Quick note stays on the lock screen\'s note entry and the service widget.')
+          .fontSize(TypeSize.footnote)
+          .fontColor(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT)).onSurfaceMuted)
+          .width(320)
       } else if (['lasso-selection', 'ruler', 'guide-line', 'laser-pointer', 'finger-chip', 'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor', 'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph'].indexOf(this.entry) >= 0) {
         GalleryCanvas({ which: this.entry, theme: this.theme })
       }
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
+  }
+
+  private sampleColors(): ThemeColors {
+    return InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT));
   }
 
   private galleryAuthors(): InkAuthor[] {
