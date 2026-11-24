@@ -14,6 +14,7 @@ import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSearchField, InkTextField } from 'inkdesign';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
@@ -105,14 +106,13 @@ export struct TranscriptView {
       } else if (this.transcript === null || this.transcript.cues.length === 0) {
         this.empty()
       } else {
-        TextInput({ text: this.query, placeholder: $r('app.string.transcript_search') })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget - 8)
-          .fontSize(TypeSize.subhead)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .onChange((v: string) => this.search(v))
-          .id('transcriptSearch')
+        InkSearchField({
+          value: this.query,
+          placeholder: $r('app.string.transcript_search'),
+          controlId: 'transcriptSearch',
+          editMenu: aiTextMenu(),
+          onQuery: (v: string) => this.search(v)
+        })
         if (this.panel && this.speakers().length > 0) {
           this.speakerRow()
         }
@@ -271,19 +271,17 @@ export struct TranscriptView {
         [sp.name, plural(getContext(this), $r('app.plural.transcript_parts'), this.partsOf(sp.key))]))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.nameValue, placeholder: $r('app.string.transcript_speaker_name') })
-        .editMenuOptions(aiTextMenu())
-        .height(Size.hitTarget)
-        .fontSize(TypeSize.subhead)
-        .backgroundColor(this.c().surface)
-        .border({ width: 1.5, color: this.c().accent })
-        .borderRadius(11)
-        .accessibilityText($r('app.string.transcript_speaker_name'))
-        .id('speakerNameField')
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.nameValue,
+        placeholder: $r('app.string.transcript_speaker_name'),
+        spoken: $r('app.string.transcript_speaker_name'),
+        controlId: 'speakerNameField',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.nameValue = v;
-        })
-        .onSubmit(() => this.rename(sp))
+        },
+        onDone: () => this.rename(sp)
+      })
       Row({ space: 6 }) {
         this.suggestion($r('app.string.transcript_suggest_teacher'))
         this.suggestion($r('app.string.transcript_suggest_me'))

@@ -15,6 +15,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
 import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -114,17 +115,14 @@ export struct ChooseSyncView {
         Text($r('app.string.sync_device_name_label'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-        TextInput({ text: this.deviceName })
-          .editMenuOptions(aiTextMenu())
-          .height(Size.hitTarget + 4)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .onChange((v: string) => {
+        InkTextField({
+          value: this.deviceName,
+          controlId: 'syncDeviceName',
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => {
             this.deviceName = v;
-          })
-          .id('syncDeviceName')
+          }
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -271,19 +269,16 @@ export struct ChooseSyncView {
       Text($r('app.string.sync_server_label'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.server, placeholder: $r('app.string.sync_server_placeholder') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.URL)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.server,
+        placeholder: $r('app.string.sync_server_placeholder'),
+        inputType: InputType.URL,
+        controlId: 'syncServer',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.server = v;
-        })
-        .id('syncServer')
+        }
+      })
       Text($r('app.string.sync_server_hint'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)

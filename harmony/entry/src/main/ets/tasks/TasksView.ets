@@ -43,7 +43,7 @@ import {
 } from './TaskFlow9';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox } from 'inkdesign';
+import { InkCheckbox, InkTextField } from 'inkdesign';
 
 /** Main's source menu order: notebooks, notes, todo.txt. */
 const SOURCES: string[] = ['notebook', 'markdown', 'todotxt'];
@@ -339,16 +339,18 @@ export struct TasksView {
         .fontSize(TypeSize.headline)
         .fontWeight(FontWeights.title)
         .fontColor(this.c().onSurface)
-      TextInput({ text: this.newTask, placeholder: $r('app.string.t9_what') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .height(Size.hitTarget)
-        .accessibilityText($r('app.string.t9_new_task'))
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newTask,
+        placeholder: $r('app.string.t9_what'),
+        spoken: $r('app.string.t9_new_task'),
+        controlId: 'newTaskText',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newTask = v;
-        })
-        .onSubmit(() => this.addTask())
-        .id('newTaskText')
+        },
+        onDone: () => this.addTask()
+      })
+        .width('100%')
       Row({ space: Spacing.s2 }) {
         this.dueChip($r('app.string.t9_today'), 'today')
         this.dueChip($r('app.string.t9_tomorrow'), 'tomorrow')
@@ -402,15 +404,17 @@ export struct TasksView {
   @Builder
   saveContent() {
     Column({ space: Spacing.s3 }) {
-      TextInput({ text: this.saveName, placeholder: $r('app.string.t9_view_name') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .height(Size.hitTarget)
-        .accessibilityText($r('app.string.t9_view_name'))
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.saveName,
+        placeholder: $r('app.string.t9_view_name'),
+        spoken: $r('app.string.t9_view_name'),
+        controlId: 'viewName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.saveName = v;
-        })
-        .id('viewName')
+        }
+      })
+        .width('100%')
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.chipNames(), (n: string) => {
           Text(isolate(n))
@@ -992,18 +996,21 @@ export struct TasksView {
           .id('taskCorrectNone')
       } else {
         ForEach(this.correctWords, (w: TaskWord, i: number) => {
-          TextInput({ text: this.correctTyped[i] ?? w.text, placeholder: this.correctWords.length === 1 ?
-            $r('app.string.cg_correct_read_as') : $r('app.string.cg_correct_word', i + 1) })
-            .editMenuOptions(aiTextMenu())
-            .width('100%')
-            .accessibilityText(this.correctWords.length === 1 ? $r('app.string.cg_correct_read_as') :
-              $r('app.string.cg_correct_word', i + 1))
-            .onChange((v: string) => {
+          InkTextField({
+            value: this.correctTyped[i] ?? w.text,
+            placeholder: this.correctWords.length === 1 ?
+            $r('app.string.cg_correct_read_as') : $r('app.string.cg_correct_word', i + 1),
+            spoken: this.correctWords.length === 1 ? $r('app.string.cg_correct_read_as') :
+              $r('app.string.cg_correct_word', i + 1),
+            controlId: `taskCorrectField${i}`,
+            editMenu: aiTextMenu(),
+            onValue: (v: string) => {
               const next = this.correctTyped.slice();
               next[i] = v;
               this.correctTyped = next;
-            })
-            .id(`taskCorrectField${i}`)
+            }
+          })
+            .width('100%')
         }, (w: TaskWord, i: number) => `${i}/${w.strokes.join(',')}`)
         Text($r('app.string.cg_correct_empty'))
           .fontSize(TypeSize.caption)

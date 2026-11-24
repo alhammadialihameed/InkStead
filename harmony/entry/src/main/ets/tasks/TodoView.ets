@@ -31,7 +31,7 @@ import {
 } from './TodoTxt';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox } from 'inkdesign';
+import { InkCheckbox, InkTextField } from 'inkdesign';
 
 class GroupChoice {
   id: string;
@@ -311,14 +311,16 @@ export struct TodoView {
         .width('100%')
       }
       Row({ space: Spacing.s2 }) {
-        TextInput({ text: this.input, placeholder: $r('app.string.kn_todo_hint'), controller: this.inputController })
-          .editMenuOptions(aiTextMenu())
+        InkTextField({
+          value: this.input,
+          placeholder: $r('app.string.kn_todo_hint'),
+          ltr: true,
+          controlId: 'todoInput',
+          editMenu: aiTextMenu(),
+          onValue: (v: string) => this.onInput(v),
+          onDone: () => this.add()
+        })
           .layoutWeight(1)
-          .height(Size.hitTarget)
-          .direction(Direction.Ltr)
-          .onChange((v: string) => this.onInput(v))
-          .onSubmit(() => this.add())
-          .id('todoInput')
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 20 })
         }

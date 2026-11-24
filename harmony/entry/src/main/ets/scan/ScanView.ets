@@ -21,7 +21,7 @@ import {
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C';
@@ -761,13 +761,16 @@ export struct ScanView {
           } else if (this.dest === 'note') {
             this.noteChoice()
           } else {
-            TextInput({ text: this.name, placeholder: $r('app.string.sc_name') })
-              .editMenuOptions(aiTextMenu())
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.name,
+              placeholder: $r('app.string.sc_name'),
+              spoken: $r('app.string.sc_name'),
+              controlId: 'scanName',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.name = v;
-              })
-              .accessibilityText($r('app.string.sc_name'))
-              .id('scanName')
+              }
+            })
             Text(this.dest === 'pdf' ? scanPathLine(this.saveFolder(), this.name) : this.text($r('app.string.sc_new_notebook_hint'), ''))
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurfaceMuted)
@@ -962,13 +965,16 @@ export struct ScanView {
       Text($r('app.string.sc_note_end')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
       Text($r('app.string.sc_file_name')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
         .margin({ top: Spacing.s2 })
-      TextInput({ text: this.name, placeholder: $r('app.string.sc_file_name') })
-        .editMenuOptions(aiTextMenu())
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.name,
+        placeholder: $r('app.string.sc_file_name'),
+        spoken: $r('app.string.sc_file_name'),
+        controlId: 'scanFileName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.name = v;
-        })
-        .accessibilityText($r('app.string.sc_file_name'))
-        .id('scanFileName')
+        }
+      })
       if (this.notePath.length > 0) {
         Text(this.text($r('app.string.sc_saved_in'), isolate(this.folderLabel(folderOfPath(this.notePath)))))
           .fontSize(TypeSize.footnote)
@@ -1031,14 +1037,16 @@ export struct ScanView {
           })
         }
         .width('100%')
-        TextInput({ text: this.noteQuery, placeholder: $r('app.string.sc_find_note') })
-          .editMenuOptions(aiTextMenu())
-          .onChange((v: string) => {
+        InkSearchField({
+          value: this.noteQuery,
+          placeholder: $r('app.string.sc_find_note'),
+          controlId: 'scanNoteQuery',
+          editMenu: aiTextMenu(),
+          onQuery: (v: string) => {
             this.noteQuery = v;
             this.refreshNotes();
-          })
-          .accessibilityText($r('app.string.sc_find_note'))
-          .id('scanNoteQuery')
+          }
+        })
         if (this.notes.length === 0) {
           Text($r('app.string.sc_no_notes'))
             .fontSize(TypeSize.subhead)
