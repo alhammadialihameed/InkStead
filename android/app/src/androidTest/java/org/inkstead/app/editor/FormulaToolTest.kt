@@ -52,7 +52,7 @@ class FormulaToolTest {
 
     @Before
     fun setUp() {
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         // The rectangle lasso: a straight drag selects.
         val store = CanvasPrefsStore(context)
         store.save(store.load().copy(lassoRect = true))

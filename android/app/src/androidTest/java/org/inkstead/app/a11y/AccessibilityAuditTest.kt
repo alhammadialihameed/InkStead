@@ -215,7 +215,7 @@ class AccessibilityAuditTest {
     @Test
     fun recognizeThisPageIsAPageActionAndInTheMenu() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        org.inkstead.app.editor.TouchTestSettings.reset(context)
         val core = StubCore()
         val lib = core.openLibrary("recognize", null)
         val nb = RecognizingNotebook(lib.openNotebook(lib.createNotebook("Groceries").id))

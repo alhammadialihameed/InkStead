@@ -60,7 +60,7 @@ class NoteMenuTest {
     }
 
     private fun openStub() {
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         val core = StubCore()
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Menus").id)
@@ -170,7 +170,7 @@ class NoteMenuTest {
     @Test
     fun holdingAPageShowsLockPageAndLiveMath() {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
-        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        TouchTestSettings.reset(context)
         val root = File(context.filesDir, "notemenu-test-${System.nanoTime()}").apply { mkdirs() }
         dir = root
         val handler = Handler(Looper.getMainLooper())
