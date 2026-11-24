@@ -12,6 +12,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { arkColor, currentOutlineIndex, fromCorePage, hasChildren, highlightPage, visibleOutline } from './DocModel';
 import { PdfSession } from './PdfSession';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // The reader's sidebar (DOC-04 step 1, flow 4 Nav A1 to A4): Contents (the outline as a
 // collapsible tree, the section being read marked "Here"), Pages (thumbnails with All, Annotated
@@ -299,6 +300,7 @@ export struct DocSidebar {
   namingContent() {
     Column({ space: Spacing.s3 }) {
       TextInput({ text: this.namingDraft, placeholder: $r('app.string.reader_outline_title') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .onChange((v: string) => {
           this.namingDraft = v;

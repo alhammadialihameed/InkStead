@@ -28,6 +28,7 @@ import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { TxtSourceView } from '../knowledge/TxtSourceView';
 import { datesWithItems, needsSortMerge, sortedItems, timeRange, weekDays } from './CalendarTxt';
 import { inkMenu } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 class ItemRow {
   item: CalendarItem;
@@ -314,6 +315,7 @@ export struct CalendarView {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().accent)
       TextInput({ text: this.input, placeholder: $r('app.string.kn_calendar_hint') })
+        .editMenuOptions(aiTextMenu())
         .layoutWeight(1)
         .height(Size.hitTarget)
         .onChange((v: string) => {

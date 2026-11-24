@@ -38,6 +38,19 @@ export function aiShows(state: AiState, feature: AiSwitch): boolean {
   return value === undefined ? true : value.on;
 }
 
+/**
+ * Whether the system's own AI writing in text fields (the AI writer in the text menu, HarmonyOS's counterpart of
+ * Writing Tools) may show: the same rule as Writing Tools on the iPad and iPhone: AI on and the synced Writing Tools switch
+ * on (#470 on the iPad: it showed with AI off).
+ */
+export function aiWriterShows(state: AiState): boolean {
+  if (!state.enabled) {
+    return false;
+  }
+  const value = state.features.find((v: AiSwitchValue) => v.feature === 'writingTools');
+  return value === undefined ? true : value.on;
+}
+
 /** The switch a feature needs; transcription is recognition and has none. */
 export function switchOf(feature: AiFeature): AiSwitch | undefined {
   switch (feature) {

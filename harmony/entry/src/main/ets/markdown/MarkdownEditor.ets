@@ -108,6 +108,7 @@ import { parseDate, statusColors } from '../knowledge/Flow3Logic';
 import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -858,6 +859,7 @@ export struct MarkdownEditor {
   @Builder
   textEditor() {
     RichEditor({ controller: this.rich })
+      .editMenuOptions(aiTextMenu())
       .width('100%')
       .constraintSize({ maxWidth: READABLE_WIDTH })
       .layoutWeight(1)

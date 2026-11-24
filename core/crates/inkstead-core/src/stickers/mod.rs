@@ -43,6 +43,11 @@ pub const HIDDEN_SETTING: &str = "stickers.hidden";
 const PACK_FILE: &str = "stickers.json";
 /// The largest pack zip accepted on import.
 const MAX_ZIP: u64 = 64 * 1024 * 1024;
+/// The most one sticker of an imported pack may unpack to; a zip can
+/// inflate far beyond its own size.
+const MAX_STICKER: u64 = 16 * 1024 * 1024;
+/// The most an imported pack's `stickers.json` may unpack to.
+const MAX_PACK_JSON: u64 = 4 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct StickerPack {
@@ -511,6 +516,7 @@ impl StickerStore {
         let mut text = String::new();
         zip.by_name(PACK_FILE)
             .map_err(bad)?
+            .take(MAX_PACK_JSON)
             .read_to_string(&mut text)
             .at(zip_path)?;
         let mut p: PackFile = serde_json::from_str(&text).map_err(|source| Error::Json {
@@ -531,11 +537,18 @@ impl StickerStore {
             if !valid_file(&s.file) {
                 continue;
             }
-            let Ok(mut f) = zip.by_name(&s.file) else {
+            let Ok(f) = zip.by_name(&s.file) else {
                 continue;
             };
+            if f.size() > MAX_STICKER {
+                continue;
+            }
+            // The size in the zip is its own word: read no more than allowed.
             let mut bytes = Vec::new();
-            if f.read_to_end(&mut bytes).is_err() || bytes.is_empty() {
+            if f.take(MAX_STICKER + 1).read_to_end(&mut bytes).is_err()
+                || bytes.is_empty()
+                || bytes.len() as u64 > MAX_STICKER
+            {
                 continue;
             }
             crate::util::write_atomic(&dir.join(&s.file), &bytes)?;
@@ -723,6 +736,43 @@ mod tests {
         assert!(lib.sticker_packs()[1].hidden);
         lib.set_pack_hidden(TWEMOJI_PACK, false).unwrap();
         assert!(!lib.sticker_packs()[1].hidden);
+    }
+
+    #[test]
+    fn a_pack_that_inflates_to_far_more_than_its_size_is_cut_short() {
+        use std::io::Write as _;
+        let (dir, lib) = library();
+        let zip_path = dir.path().join("bomb.zip");
+        {
+            let mut zip = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated);
+            zip.start_file(PACK_FILE, opts).unwrap();
+            zip.write_all(
+                br#"{"id":"sp-bomb","name":"Bomb","stickers":[
+                    {"id":"big","name":"Big","file":"big.png"},
+                    {"id":"ok","name":"Fine","file":"ok.png"}]}"#,
+            )
+            .unwrap();
+            // 48 MB of zeros, a few dozen KB packed.
+            zip.start_file("big.png", opts).unwrap();
+            let zeros = vec![0u8; 1 << 20];
+            for _ in 0..48 {
+                zip.write_all(&zeros).unwrap();
+            }
+            zip.start_file("ok.png", opts).unwrap();
+            zip.write_all(b"\x89PNG\r\n\x1a\n0000").unwrap();
+            zip.finish().unwrap();
+        }
+        assert!(fs::metadata(&zip_path).unwrap().len() < 1 << 20);
+        let pack = lib.import_pack(&zip_path).unwrap();
+        let ids: Vec<String> = lib
+            .stickers(&pack.id, "", "en")
+            .unwrap()
+            .into_iter()
+            .map(|s| s.id)
+            .collect();
+        assert_eq!(ids, ["ok"], "the oversized sticker is left out");
     }
 
     #[test]

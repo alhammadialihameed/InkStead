@@ -23,6 +23,7 @@ import { defaultQuizOptions, Study } from './StudyCore';
 import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -570,6 +571,7 @@ export struct QuizRun {
         .fontColor(this.c().onSurfaceMuted)
     } else {
       TextInput({ text: this.model.typed, placeholder: $r('app.string.study_quiz_your_answer') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .height(56)
         .fontSize(TypeSize.title)

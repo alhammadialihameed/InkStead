@@ -59,6 +59,7 @@ import { StartupChoice, TapAction } from '../common/SettingsChoices';
 import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 function readAppVersion(): string {
   try {
@@ -463,6 +464,7 @@ export struct SettingsView {
   @Builder
   listPage() {
     Search({ value: this.query, placeholder: $r('app.string.settings_search') })
+      .editMenuOptions(aiTextMenu())
       .width('100%')
       .height(40)
       .margin({ top: Spacing.s3 })

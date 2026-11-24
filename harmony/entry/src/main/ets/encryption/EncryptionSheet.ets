@@ -19,6 +19,7 @@ import {
   StrengthLabel,
   strengthLabel
 } from './EncryptionModel';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** The label under the strength bar. */
 export function strengthText(label: StrengthLabel): Resource {
@@ -217,6 +218,7 @@ export struct EncryptionSheet {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: this.recoveryCode, placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX' })
+        .editMenuOptions(aiTextMenu())
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)
         .fontFamily('monospace')
@@ -360,6 +362,7 @@ export struct EncryptionSheet {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: value })
+        .editMenuOptions(aiTextMenu())
         .type(InputType.Password)
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)

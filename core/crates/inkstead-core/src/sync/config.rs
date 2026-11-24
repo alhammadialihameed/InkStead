@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::crypto::{BoxKey, SignKey, library_subkey, subkey};
 use crate::error::{Error, IoContext, Result};
-use crate::util::{b64_decode, b64_encode, write_atomic};
+use crate::util::{b64_decode, b64_encode};
 
 pub(crate) const SYNC_FILE: &str = "sync.json";
 
@@ -148,7 +148,8 @@ impl SyncConfig {
             path: path.clone(),
             source,
         })?;
-        write_atomic(&path, &json)?;
+        // The library keys: readable by this user only, from the start.
+        crate::util::write_atomic_private(&path, &json)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

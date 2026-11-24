@@ -9,6 +9,7 @@ import inkDesignTest from './InkDesign.test';
 import pageRotateTest from './PageRotate.test';
 import stickyNoteTest from './StickyNote.test';
 import pageVideoTest from './PageVideo.test';
+import listMirrorTest from './ListMirror.test';
 import catalogFontsTest from './CatalogFonts.test';
 import wetInkTest from './WetInk.test';
 import inkToolsTest from './InkTools.test';
@@ -167,6 +168,7 @@ export default function testsuite() {
   pageRotateTest();
   stickyNoteTest();
   pageVideoTest();
+  listMirrorTest();
   catalogFontsTest();
   wetInkTest();
   appLockNowTest();

@@ -44,3 +44,20 @@ final class LinkWritesNothingTests: XCTestCase {
         actions.request = nil
     }
 }
+
+/// Security review of M9: inkstead://daily wrote today's note while the app lock was on, and a
+/// capture from the background (before the lock screen showed) ran by the unlocked rules.
+@MainActor
+final class KnowledgeLockGateTests: XCTestCase {
+    func testTheDailyNoteWaitsForTheUnlock() {
+        XCTAssertEqual(KnowledgeLockGate.step(for: .daily, lockedNow: true, capturesWhileLocked: true), .waitForUnlock)
+        XCTAssertEqual(KnowledgeLockGate.step(for: .daily, lockedNow: false, capturesWhileLocked: true), .run)
+    }
+
+    func testACaptureFollowsTheLockedRules() {
+        let capture = KnowledgeActions.Request.capture(kind: "task", via: "shortcut")
+        XCTAssertEqual(KnowledgeLockGate.step(for: capture, lockedNow: true, capturesWhileLocked: true), .captureLocked)
+        XCTAssertEqual(KnowledgeLockGate.step(for: capture, lockedNow: true, capturesWhileLocked: false), .waitForUnlock)
+        XCTAssertEqual(KnowledgeLockGate.step(for: capture, lockedNow: false, capturesWhileLocked: false), .run)
+    }
+}

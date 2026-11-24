@@ -22,6 +22,7 @@ import { aiOf, AiKeys } from './AiDevice';
 import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFolders, parseTags, stem } from './AiModel';
 import { LocalModelsGroup } from './LocalModelsGroup';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { aiTextMenu } from './AiTextMenu';
 
 class Opt {
   id: string;
@@ -244,6 +245,7 @@ export struct AiSettingsSection {
               .fontColor(this.c().onSurface)
               .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3 })
             TextInput({ text: this.tags, placeholder: $r('app.string.ai_tags_hint') })
+              .editMenuOptions(aiTextMenu())
               .margin({ left: Spacing.s4, right: Spacing.s4 })
               .onChange((v: string) => {
                 this.tags = v;
@@ -251,6 +253,7 @@ export struct AiSettingsSection {
               })
               .id('aiExcludeTags')
             TextInput({ text: this.folders, placeholder: $r('app.string.ai_folders') })
+              .editMenuOptions(aiTextMenu())
               .margin({ left: Spacing.s4, right: Spacing.s4 })
               .onChange((v: string) => {
                 this.folders = v;
@@ -319,9 +322,11 @@ export struct AiSettingsSection {
     this.groupTitle($r('app.string.ai_connection'))
     Column({ space: Spacing.s3 }) {
       TextInput({ text: this.config.name, placeholder: $r('app.string.ai_connection_name') })
+        .editMenuOptions(aiTextMenu())
         .onChange((v: string) => this.saveConfig(v, this.config.baseUrl, this.config.model, this.config.adapter))
         .id('aiName')
       TextInput({ text: this.config.baseUrl, placeholder: $r('app.string.ai_base_url') })
+        .editMenuOptions(aiTextMenu())
         .type(InputType.URL)
         .onChange((v: string) => this.saveConfig(this.config.name, v.trim(), this.config.model, this.config.adapter))
         .id('aiBaseUrl')
@@ -331,6 +336,7 @@ export struct AiSettingsSection {
           .fontColor(this.c().onSurfaceMuted)
       }
       TextInput({ text: this.config.model, placeholder: $r('app.string.ai_model_name') })
+        .editMenuOptions(aiTextMenu())
         .onChange((v: string) => this.saveConfig(this.config.name, this.config.baseUrl, v.trim(), this.config.adapter))
         .id('aiModel')
       if (this.adapters.length > 1) {
@@ -338,6 +344,7 @@ export struct AiSettingsSection {
           (id: string) => this.saveConfig(this.config.name, this.config.baseUrl, this.config.model, id))
       }
       TextInput({ text: this.apiKey, placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key') })
+        .editMenuOptions(aiTextMenu())
         .type(InputType.Password)
         .onChange((v: string) => {
           this.apiKey = v;

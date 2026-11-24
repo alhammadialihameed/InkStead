@@ -23,6 +23,7 @@ import { ScratchModel, ScratchPad } from './ScratchPad';
 import { DECK_FOLDER } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 let previewCount = 0;
 
@@ -164,6 +165,7 @@ export struct FlashcardPanel {
               this.sidePreview(this.answerUri, $r('app.string.study_lasso_answer'))
             } else if (this.draft.answerMode === ANSWER_TYPE) {
               TextArea({ text: this.draft.answerText })
+                .editMenuOptions(aiTextMenu())
                 .width('100%')
                 .constraintSize({ minHeight: 96 })
                 .fontSize(TypeSize.body)

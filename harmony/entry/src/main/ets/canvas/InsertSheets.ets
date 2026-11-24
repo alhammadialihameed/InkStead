@@ -9,6 +9,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CanvasLibrary, LayerInfo, Sticker, StickerPack } from './CanvasApi';
 import { typedLinkTarget, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './Inserts';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // Sheets of the Insert menu and the notebook's more menu: the table size picker (PAG-16),
 // stickers (PAG-18), links with "Linked from" (PAG-12) and the PDF export (PEN-20). Built from
@@ -132,6 +133,7 @@ export struct StickerSheet {
     Column({ space: Spacing.s2 }) {
       SheetHeader({ title: $r('app.string.insert_sticker'), onClose: () => this.onClose() })
       Search({ value: this.query, placeholder: $r('app.string.sticker_search') })
+        .editMenuOptions(aiTextMenu())
         .margin({ left: Spacing.s4, right: Spacing.s4 })
         .onChange((v: string) => {
           this.query = v;
@@ -252,6 +254,7 @@ export struct LinkSheet {
       if (this.canLink) {
         Row({ space: Spacing.s2 }) {
           TextInput({ text: this.target, placeholder: $r('app.string.link_placeholder') })
+            .editMenuOptions(aiTextMenu())
             .layoutWeight(1)
             .onChange((v: string) => {
               this.target = v;

@@ -11,6 +11,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { newBaseYaml } from './BasesLogic';
 import { Knowledge } from './KnowledgeCore';
 import { TemplatePicker } from './TemplatePicker';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /**
  * The library's M6 "+" entries: New checklist (LRN-01), New note from template (MD-11) and New
@@ -82,6 +83,7 @@ export struct KnowledgeNewItem {
       .fontColor(this.c().onSurface)
       .width('100%')
     TextInput({ text: this.baseName, placeholder: $r('app.string.kn_base_name') })
+      .editMenuOptions(aiTextMenu())
       .height(Size.hitTarget + 4)
       .backgroundColor(this.c().surfaceSunken)
       .borderRadius(Radius.m)

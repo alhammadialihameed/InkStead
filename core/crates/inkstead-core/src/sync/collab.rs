@@ -2063,11 +2063,7 @@ impl Library {
             ));
         }
         let item = self.item(&rel)?;
-        if self.is_encrypted(&rel)? || contains_encrypted(&self.root().join(&rel)) {
-            return Err(Error::InvalidArgument(
-                "Encrypted notes can't be shared yet.".into(),
-            ));
-        }
+        self.check_shareable(&rel)?;
         if item.kind == crate::tree::ItemKind::Notebook {
             let book = self.notebook_at(&rel)?;
             book.lock().unwrap_or_else(|e| e.into_inner()).save()?;
@@ -2361,15 +2357,6 @@ fn person_arg(id: &str) -> Result<Vec<u8>> {
     b64_decode(id)
         .filter(|b| b.len() == 32)
         .ok_or_else(|| Error::InvalidArgument(format!("{id:?} is not a person id")))
-}
-
-fn contains_encrypted(path: &Path) -> bool {
-    if path.is_file() {
-        return crate::vault::is_encrypted_path(&path.to_string_lossy());
-    }
-    std::fs::read_dir(path)
-        .map(|dir| dir.flatten().any(|e| contains_encrypted(&e.path())))
-        .unwrap_or(false)
 }
 
 fn copy_item(from: &Path, to: &Path) -> Result<()> {
@@ -2824,9 +2811,8 @@ fn finish_lan_join(state: LanJoinState, answer: &Value) -> Result<Arc<Library>> 
         ));
     }
     members.set_own_roster(&me, &state.roster);
-    let data_dir = Path::new(&state.app_data_dir)
-        .join("libraries")
-        .join(&cfg.shared.library_id);
+    let data_dir =
+        crate::ids::library_data_dir(Path::new(&state.app_data_dir), &cfg.shared.library_id)?;
     let store = super::store::Store::open(&data_dir)?;
     // The inviting device is tried first, before discovery finds it.
     store.set(
@@ -2920,7 +2906,7 @@ pub(crate) fn next_presence(engine: &Engine) -> Option<Vec<u8>> {
     }
     let private = local
         .item()
-        .is_some_and(|item| lib.is_encrypted(item).unwrap_or(false));
+        .is_some_and(|item| lib.presence_is_private(item));
     let plain = presence::encode(&local.next(&person, private));
     // The same message goes to the LAN peers; nobody listening is fine.
     let _ = engine.collab.lan_out.send(plain.clone());

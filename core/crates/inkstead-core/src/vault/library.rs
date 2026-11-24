@@ -450,6 +450,31 @@ impl Library {
     /// UI-26), or a path that can't be read as one. Its content never leaves the device and is
     /// never kept outside the encryption (the AI index, an external engine,
     /// a system assistant).
+    /// Whether where the person is in `path` stays with this device: collaboration presence
+    /// (the open item's cursor, pointer and live strokes, collaboration spec §7) is never sent
+    /// from anything sealed. An encrypted notebook, or one inside an encrypted folder, counts:
+    /// `is_encrypted` alone saw only encrypted notes and the encrypted folder itself.
+    pub fn presence_is_private(&self, path: &str) -> bool {
+        self.is_sealed(path)
+    }
+
+    /// Refuses to share `rel` when it is sealed or holds anything sealed: an encrypted note,
+    /// notebook or folder, or a locked notebook. Their files would be copied into a library
+    /// that has no key for them (or no lock).
+    pub(crate) fn check_shareable(&self, rel: &str) -> Result<()> {
+        let inside = |p: &String| p.as_str() == rel || p.starts_with(&format!("{rel}/"));
+        if self.is_sealed(rel)
+            || self.encrypted_notebook_paths().iter().any(inside)
+            || self.locked_notebook_paths(false).iter().any(inside)
+            || holds_sealed_files(&self.root().join(rel))
+        {
+            return Err(Error::InvalidArgument(
+                "Encrypted notes can't be shared yet.".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub fn is_sealed(&self, path: &str) -> bool {
         let Ok(rel) = paths::normalize(path) else {
             return true;
@@ -1059,4 +1084,15 @@ fn page_ids_on_disk(dir: &Path) -> Vec<String> {
         })
         .filter(|n| n.starts_with("p-"))
         .collect()
+}
+
+/// Whether `path` is or holds an encrypted file (`.age`): a note, a notebook's pages and
+/// assets, a recording.
+fn holds_sealed_files(path: &std::path::Path) -> bool {
+    if path.is_file() {
+        return path.extension().is_some_and(|e| e == "age");
+    }
+    std::fs::read_dir(path)
+        .map(|dir| dir.flatten().any(|e| holds_sealed_files(&e.path())))
+        .unwrap_or(false)
 }

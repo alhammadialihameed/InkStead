@@ -43,6 +43,10 @@
     {
       "name": "m12_video_too_big",
       "value": "This video is over 500 MB. Link to it instead."
+    },
+    {
+      "name": "m12_video_cannot_play",
+      "value": "Inkstead cannot play this video."
     }
   ]
 }

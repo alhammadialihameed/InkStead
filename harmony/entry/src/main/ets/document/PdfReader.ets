@@ -69,6 +69,7 @@ import {
   parseExcerptCollection
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -903,6 +904,7 @@ export struct PdfReader {
           })
         }
         TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
+          .editMenuOptions(aiTextMenu())
           .width(280)
           .height(88)
           .fontSize(TypeSize.subhead)
@@ -1087,6 +1089,7 @@ export struct PdfReader {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextArea({ text: this.cardFront, placeholder: $r('app.string.reader_card_question') })
+        .editMenuOptions(aiTextMenu())
         .height(72)
         .onChange((value: string) => {
           this.cardFront = value;
@@ -1096,6 +1099,7 @@ export struct PdfReader {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextArea({ text: this.cardBack, placeholder: $r('app.string.reader_card_answer') })
+        .editMenuOptions(aiTextMenu())
         .height(96)
         .onChange((value: string) => {
           this.cardBack = value;
@@ -1205,6 +1209,7 @@ export struct PdfReader {
     Column({ space: Spacing.s2 }) {
       Row({ space: Spacing.s2 }) {
         TextInput({ text: this.query, placeholder: $r('app.string.doc_search_placeholder') })
+          .editMenuOptions(aiTextMenu())
           .layoutWeight(1)
           .defaultFocus(true)
           .onChange((value: string) => {

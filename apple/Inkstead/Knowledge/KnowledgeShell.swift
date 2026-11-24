@@ -513,7 +513,9 @@ private struct KnowledgeChrome: ViewModifier {
     /// the app lock is on it waits for the unlock.
     private func performAssistant(_ request: AssistantRequest) {
         let lock = AppLockController.shared
-        if lock.isLocked {
+        // `isLockedNow`: Siri or Shortcuts may open the app before it is active again, while
+        // `isLocked` only turns on when it is.
+        if lock.isLockedNow {
             lock.afterUnlock = { AssistantRequests.post(request) }
             return
         }
@@ -538,6 +540,14 @@ private struct KnowledgeChrome: ViewModifier {
         do {
             switch request {
             case .daily:
+                // inkstead://daily writes today's note: it waits for the unlock, as on Android and
+                // HarmonyOS.
+                let lock = AppLockController.shared
+                if KnowledgeLockGate.step(for: request, lockedNow: lock.isLockedNow,
+                                          capturesWhileLocked: lock.capturesWhileLocked) == .waitForUnlock {
+                    lock.afterUnlock = { KnowledgeActions.shared.request = request }
+                    return
+                }
                 let entry = try knowledge.dailyNote(date: "")
                 store.changed()
                 store.open(entry, from: KL.tr("Today"))
@@ -545,16 +555,23 @@ private struct KnowledgeChrome: ViewModifier {
                 // M9: while the app lock is on, the capture shows its note
                 // alone over the lock screen, or waits for the unlock.
                 let lock = AppLockController.shared
-                if lock.isLocked && !lock.capturesWhileLocked {
+                let step = KnowledgeLockGate.step(for: request, lockedNow: lock.isLockedNow,
+                                                  capturesWhileLocked: lock.capturesWhileLocked)
+                if step == .waitForUnlock {
                     lock.afterUnlock = { KnowledgeActions.shared.request = request }
                     return
                 }
-                let entry = try knowledge.quickCapture(kind: lock.isLocked ? "note" : kind, via: via)
+                let entry = try knowledge.quickCapture(kind: step == .captureLocked ? "note" : kind, via: via)
                 store.changed()
-                if lock.isLocked {
+                if step != .captureLocked {
+                    store.open(entry, from: KL.tr("Quick note"))
+                } else if lock.isLocked {
                     lock.capture = entry
                 } else {
-                    store.open(entry, from: KL.tr("Quick note"))
+                    // Locked but not yet shown (the app is coming back): the lock screen comes up
+                    // as it does, and the note opens once unlocked.
+                    let store = store
+                    lock.afterUnlock = { store.open(entry, from: KL.tr("Quick note")) }
                 }
             case .newFromTemplate(let parent):
                 templatePreselected = nil

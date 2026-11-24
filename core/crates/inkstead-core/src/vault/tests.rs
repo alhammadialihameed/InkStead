@@ -724,6 +724,35 @@ fn an_encrypted_notebook_is_sealed_for_the_assistant_and_the_ai() {
     assert!(!d.lib.is_sealed("Private/Lab.ink"));
 }
 
+/// Live presence (cursor, pointer, live strokes) and sharing: an encrypted notebook, and a
+/// notebook inside an encrypted folder, are private. `is_encrypted` saw only encrypted notes
+/// and the encrypted folder itself, so the handwriting of these notebooks went to every
+/// member as it was written, and Share copied their encrypted files into a library without
+/// the key.
+#[test]
+fn an_encrypted_notebook_sends_no_presence_and_is_not_shared() {
+    let (d, _, _) = with_notebook();
+    d.lib.create_folder("", "Open").unwrap();
+    assert!(!d.lib.presence_is_private("Private/Lab.ink"));
+    assert!(d.lib.check_shareable("Private/Lab.ink").is_ok());
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    assert!(d.lib.presence_is_private("Private/Lab.ink"));
+    assert!(d.lib.check_shareable("Private/Lab.ink").is_err());
+    // The plain folder that holds it can't be shared either: its pages would go along.
+    assert!(!d.lib.presence_is_private("Private"));
+    assert!(d.lib.check_shareable("Private").is_err());
+    assert!(d.lib.check_shareable("Open").is_ok());
+    d.lib.decrypt_item("Private/Lab.ink").unwrap();
+    assert!(!d.lib.presence_is_private("Private/Lab.ink"));
+
+    // A notebook inside an encrypted folder.
+    d.lib.encrypt_item("Private").unwrap();
+    assert!(d.lib.presence_is_private("Private/Lab.ink"));
+    assert!(d.lib.check_shareable("Private/Lab.ink").is_err());
+    assert!(d.lib.check_shareable("Private").is_err());
+}
+
 #[test]
 fn a_locked_notebook_does_not_open_and_its_copies_go() {
     let (d, id, src) = with_notebook();
