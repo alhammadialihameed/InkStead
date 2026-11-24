@@ -172,6 +172,20 @@ final class TapeToolTests: XCTestCase {
 
     // MARK: Accessibility
 
+    /// VoiceOver reads a strip's element after the page handed it over: the page keeps it (a new
+    /// one on each read, kept by nothing, reads as empty).
+    func testThePageKeepsEachStripsElement() throws {
+        tape(rows: 2)
+        weak var first: UIAccessibilityElement?
+        autoreleasepool {
+            let elements = canvas.pageView.tapeElements().compactMap { $0 as? UIAccessibilityElement }
+            XCTAssertEqual(elements.count, 2)
+            first = elements.first
+        }
+        XCTAssertNotNil(first, "nothing keeps the strip's element")
+        XCTAssertTrue(canvas.pageView.tapeElements().first as AnyObject === first, "a new element on each read")
+    }
+
     func testVoiceOverReadsATapeAsCoveredAndRevealsIt() throws {
         tape(rows: 1)
         let element = try XCTUnwrap(canvas.pageView.tapeElements().first as? UIAccessibilityElement)
