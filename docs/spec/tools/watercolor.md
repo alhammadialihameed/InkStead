@@ -63,9 +63,7 @@ No watercolor item: the brush is new in M12.
 | T8 export | `pdf::notebook` `a_watercolor_stroke_has_its_rim_pools_and_paper_in_the_pdf` | | | |
 | T9 preset | `ink::watercolor` `wetness`/`texture_on` read the stroke's brush; the FFI `PenStyle` carries both | `WatercolorTests.testWetnessAndTextureAreThePensAndGoToTheCore` | `WatercolorTest.strokesCarryWetnessAndTextureAndTheStubPaintsThem` | the apps keep wetness and texture per device: their pen box presets hold tool, color and width only (a follow-up) | |
 
-HarmonyOS: local tests in `harmony/entry/src/test/Watercolor.test.ets` (the tile's reference values, wetness, e-ink and
-dark pages, pools, the texture, the renderer's blur and size, the brush's place and width); the < 2 % image diff
-needs a device.
+HarmonyOS (local ArkTS tests; HarmonyOS is not part of the Phase 2 gate): T1 `Watercolor.test` `watercolorIsABrushOfFourteenMillimetres`; T2 `theTextureScalesEachPixelsAlphaByThePaperUnderIt`; T4 `wetterPaintIsPalerRunsFurtherAndHasADarkerRim`; T5 `thePaperTileHasTheCoresReferenceValuesAndRepeats`, `theSameStrokeHasTheSamePoolsInsideIt`, `theRenderersBlurAndSizeFollowTheReference`; T7 `eInkIsAFlatTintAndADarkPageLightensThePaint`; T9 `aStrokeCarriesItsWetnessAndTextureToThePaint`. Pressure and tilt (T3), latency (T6) and the < 2 % image diff (T5) need a device; export (T8) is the core's.
 
 ## Questions for the owner
 
