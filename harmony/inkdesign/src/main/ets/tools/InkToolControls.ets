@@ -213,17 +213,18 @@ export class InkWidthScale {
   static readonly MIN_MM: number = 0.2;
   static readonly MAX_MM: number = 20;
 
-  /** The slider position (0 to 100) of a width. */
-  static position(mm: number): number {
-    const clamped = Math.min(InkWidthScale.MAX_MM, Math.max(InkWidthScale.MIN_MM, mm));
-    return 100 * Math.log(clamped / InkWidthScale.MIN_MM) / Math.log(InkWidthScale.MAX_MM / InkWidthScale.MIN_MM);
+  /** The slider position (0 to 100) of a width, on a ruler from `min` to `max` mm. */
+  static position(mm: number, min: number = InkWidthScale.MIN_MM, max: number = InkWidthScale.MAX_MM): number {
+    const clamped = Math.min(max, Math.max(min, mm));
+    return 100 * Math.log(clamped / min) / Math.log(max / min);
   }
 
-  /** The width at a slider position, rounded to 0.1 mm (to 0.5 mm from 5 mm up). */
-  static mm(position: number): number {
+  /** The width at a slider position, rounded to 0.1 mm (to 0.5 mm from 5 mm up), within `min` to `max`. */
+  static mm(position: number, min: number = InkWidthScale.MIN_MM, max: number = InkWidthScale.MAX_MM): number {
     const p = Math.min(100, Math.max(0, position));
-    const raw = InkWidthScale.MIN_MM * Math.pow(InkWidthScale.MAX_MM / InkWidthScale.MIN_MM, p / 100);
-    return raw >= 5 ? Math.round(raw * 2) / 2 : Math.round(raw * 10) / 10;
+    const raw = min * Math.pow(max / min, p / 100);
+    const rounded = raw >= 5 ? Math.round(raw * 2) / 2 : Math.round(raw * 10) / 10;
+    return Math.min(max, Math.max(min, rounded));
   }
 
   /** "0.7" in the app's language. */
@@ -276,6 +277,9 @@ export struct InkWidthSlider {
   @Prop ink: string = '#1F5FBF';
   @Prop available: boolean = true;
   @Prop showPreview: boolean = true;
+  /** The pen's range: 0.1 to 20 mm for pens, 1 to 30 for the highlighter, 3 to 30 for tape (width-steps.md). */
+  @Prop minMm: number = InkWidthScale.MIN_MM;
+  @Prop maxMm: number = InkWidthScale.MAX_MM;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
@@ -314,7 +318,8 @@ export struct InkWidthSlider {
       }
       .width('100%')
       .accessibilityLevel('no')
-      Slider({ value: InkWidthScale.position(this.mm), min: 0, max: 100, step: 5, style: SliderStyle.OutSet })
+      Slider({ value: InkWidthScale.position(this.mm, this.minMm, this.maxMm), min: 0, max: 100, step: 5,
+        style: SliderStyle.OutSet })
         .trackColor(this.look().track)
         // The ruler shows no fill.
         .selectedColor(this.look().track)
@@ -330,7 +335,7 @@ export struct InkWidthSlider {
         .accessibilityText(this.spoken())
         .id(this.controlId)
         .onChange((value: number, mode: SliderChangeMode) => {
-          InkSliderReport.deliver(InkWidthScale.mm(value), mode, InkTheme.isEink(this.mode()),
+          InkSliderReport.deliver(InkWidthScale.mm(value, this.minMm, this.maxMm), mode, InkTheme.isEink(this.mode()),
             (v: number) => this.onValue(v), (v: number) => this.onValueEnd(v));
         })
     }

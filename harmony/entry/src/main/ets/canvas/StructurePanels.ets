@@ -18,9 +18,8 @@ import {
   liveLayers,
   withLayer
 } from './LayerModel';
-import { indent, outdent, OutlineRow, outlineRows, rowIndent, shift } from './OutlineModel';
-import { inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkLayerRow, InkToolbarButton } from 'inkdesign';
+import { indent, outdent, OutlineRow, outlineRows, shift } from './OutlineModel';
+import { InkButton, InkButtonVariant, InkLayerRow, InkOutlineRow, InkToolbarButton } from 'inkdesign';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -395,48 +394,22 @@ export struct OutlinePanel {
     .id('foundHeading')
   }
 
+  /** Outline (group 5): the heading, its disclosure, a deleted page's heading drawn through, and its menu. */
   @Builder
   outlineRow(row: OutlineRow) {
-    Row({ space: Spacing.s1 }) {
-      if (row.hasChildren) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: row.collapsed ? IconPaths.chevronRight : IconPaths.chevronDown, directional: row.collapsed,
-            color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(32)
-        .height(32)
-        // A 48 vp touch target around the smaller visual (design/accessibility.md).
-        .responseRegion({ x: -8, y: -8, width: 48, height: 48 })
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.toggle(row.item.id))
-      } else {
-        Blank().width(32)
-      }
-      Text(row.item.title)
-        .fontSize(row.level === 0 ? TypeSize.body : TypeSize.subhead)
-        .fontWeight(row.level === 0 ? FontWeights.headline : FontWeights.callout)
-        .fontColor(row.item.pageDeleted ? this.c().onSurfaceMuted : this.c().onSurface)
-        .decoration({ type: row.item.pageDeleted ? TextDecorationType.LineThrough : TextDecorationType.None })
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-        .onClick(() => {
-          if (!row.item.pageDeleted) {
-            this.onOpen(row.item);
-          }
-        })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurfaceMuted, iconSize: 20 })
-      }
-      .width(36)
-      .height(36)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .bindMenu(this.rowMenu(row.item), inkMenu())
+    InkOutlineRow({
+      words: row.item.title,
+      level: row.level + 1,
+      open: row.hasChildren ? !row.collapsed : undefined,
+      struck: row.item.pageDeleted,
+      hasMenu: true,
+      moreLabel: $r('app.string.more'),
+      controlId: `outline-${row.item.id}`,
+      onTap: () => this.onOpen(row.item),
+      onToggle: () => this.toggle(row.item.id)
+    }) {
+      this.rowMenu(row.item)
     }
-    .width('100%')
-    .height(Size.hitTarget)
-    .padding({ start: LengthMetrics.vp(Spacing.s2 + rowIndent(row.level, 16)), end: LengthMetrics.vp(Spacing.s1) })
   }
 
   @Builder

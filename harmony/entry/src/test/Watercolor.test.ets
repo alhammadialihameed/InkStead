@@ -27,8 +27,6 @@ import {
   DEFAULT_PEN_WIDTHS,
   penIndex,
   PEN_TOOLS,
-  WATERCOLOR_FACTOR,
-  widthFactor,
   widthStep
 } from '../main/ets/editor/PenState';
 import { StubLibrary } from '../main/ets/core/StubCore';
@@ -205,9 +203,8 @@ export default function watercolorTest() {
         ALL_PENS.indexOf('watercolor') >= 0).assertTrue();
       const w = DEFAULT_PEN_WIDTHS[penIndex('watercolor')];
       expect(Math.round(w / MM_PT)).assertEqual(14);
-      expect(widthFactor('watercolor')).assertEqual(WATERCOLOR_FACTOR);
-      expect(widthStep('watercolor', w)).assertEqual(3);
-      expect(widthStep('ballpoint', 2.2)).assertEqual(1);
+      // The middle of its three steps (8, 14, 20 mm), fixed at 14 mm.
+      expect(widthStep('watercolor', w)).assertEqual(1);
       expect(wetnessStep(0.5, [0, 0.5, 1])).assertEqual(1);
       expect(wetnessStep(0.9, [0, 0.5, 1])).assertEqual(2);
     });

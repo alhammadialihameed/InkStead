@@ -14,7 +14,6 @@ import {
   ART_PENS,
   CLASSIC_PENS,
   ERASER_RADII,
-  HIGHLIGHTER_FACTOR,
   isArtPen,
   isPenTool,
   PANEL_COLORS,
@@ -23,9 +22,11 @@ import {
   toolLabel,
   TRAY_COLORS,
   TRAY_TOOLS,
-  WIDTH_LABELS_MM,
-  WIDTHS_PT,
-  widthFactor,
+  mmToPt,
+  PT_PER_MM,
+  widthOptions,
+  widthOptionsMm,
+  widthRangeMm,
   widthStep
 } from './PenState';
 import { watercolorWetnessSteps } from '../canvas/CanvasBridge';
@@ -33,7 +34,7 @@ import { wetnessStep } from '../canvas/Watercolor';
 import { colorLabel } from '../common/Accessibility';
 import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
-import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
+import { drawsTrayObjects, hasTrayObject } from './TrayObject';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
@@ -45,8 +46,10 @@ import {
   InkTextField,
   InkToolButton,
   InkTrayColorWheel,
+  InkTrayPen,
   InkTrayPenSlot,
-  InkWidthPicker
+  InkWidthPicker,
+  InkWidthSlider
 } from 'inkdesign';
 
 /** E-ink mode draws the tray without a shadow. */
@@ -203,7 +206,7 @@ export struct ToolTray {
           controlId: `tool-${id}`,
           onTap: () => this.onRuler()
         }) {
-          TrayObject({ tool: 'ruler', color: this.c().accent })
+          InkTrayPen({ tool: 'ruler', ink: this.c().accent })
         }
       }
       .gesture(this.largeLabelPress(id))
@@ -274,7 +277,8 @@ export struct ToolTray {
           controlId: `tool-${tool}`,
           onTap: () => this.onPick(tool)
         }) {
-          TrayObject({ tool: tool, color: this.objectColor(tool) })
+          // Drawn flat as on the Tool tray page (the owner's choice, 2026-11-24).
+          InkTrayPen({ tool: tool, ink: this.objectColor(tool) })
         }
       }
       .gesture(this.largeLabelPress(tool))
@@ -516,13 +520,14 @@ export struct PenBox {
       }
 
       Row({ space: Spacing.s2 }) {
-        // Width picker (group 5): the pen's steps as dots; the label after it says the width.
+        // Width picker (group 5): the pen's three widths (thin, default, thick) as dots; the label
+        // after it says the width in hand, which may be none of the three (from the slider).
         InkWidthPicker({
-          widths: WIDTHS_PT.map((w: number) => w * widthFactor(this.tool) * 25.4 / 72),
+          widths: widthOptionsMm(this.tool),
           selected: widthStep(this.tool, this.penWidth),
           showValue: false,
           controlId: 'penWidth',
-          onSelect: (i: number) => this.onWidth(WIDTHS_PT[i] * widthFactor(this.tool))
+          onSelect: (i: number) => this.onWidth(widthOptions(this.tool)[i])
         })
         Text(this.widthLabel())
           .fontSize(TypeSize.footnote)
@@ -530,6 +535,16 @@ export struct PenBox {
           .margin({ start: LengthMetrics.vp(Spacing.s2) })
       }
       .width('100%')
+      // Any other width: the Width slider (width-steps.md).
+      InkWidthSlider({
+        mm: this.penWidth / PT_PER_MM,
+        ink: rgbPart(this.color),
+        showPreview: false,
+        minMm: widthRangeMm(this.tool)[0],
+        maxMm: widthRangeMm(this.tool)[1],
+        controlId: 'penWidthSlider',
+        onValueEnd: (mm: number) => this.onWidth(mmToPt(mm))
+      })
 
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(PANEL_COLORS, (color: string) => {
@@ -725,13 +740,10 @@ export struct PenBox {
     return st === 'dotted' ? $r('app.string.line_dotted') : $r('app.string.line_solid');
   }
 
+  /** The width in hand in mm: one decimal below 2 mm, whole mm from there (a broad brush, PEN-34). */
   private widthLabel(): string {
-    const label = `${WIDTH_LABELS_MM[widthStep(this.tool, this.penWidth)]} mm`;
-    if (this.tool === 'watercolor') {
-      // A broad brush: its width in whole mm (14 mm by default, PEN-34).
-      return `${Math.round(WIDTHS_PT[widthStep(this.tool, this.penWidth)] * widthFactor(this.tool) / (72 / 25.4))} mm`;
-    }
-    return this.tool === 'highlighter' ? `${label} x ${HIGHLIGHTER_FACTOR}` : label;
+    const mm = this.penWidth / PT_PER_MM;
+    return mm >= 2 ? `${Math.round(mm)} mm` : `${Math.round(mm * 10) / 10} mm`;
   }
 
   private c(): ThemeColors {
