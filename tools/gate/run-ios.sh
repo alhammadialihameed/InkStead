@@ -2,9 +2,11 @@
 # Runs the Phase 2 gate's "Runs still needed" list for one Apple device on the one booted simulator, then
 # remakes docs/spec/tools/gate.md (docs/spec/tools/gate.md, "Runs still needed").
 #
-# Usage: tools/gate/run-ios.sh ipad|iphone [--plan] [--fresh] [--no-build] [--no-regen]
+# Usage: tools/gate/run-ios.sh ipad|iphone [--plan] [--fresh] [--retry-failed] [--no-build] [--no-regen]
 #   --plan      print what would run, check nothing, run nothing
 #   --fresh     forget the results of an earlier, unfinished run of this list
+#   --retry-failed  run again the classes that ended with a failure (say the simulator died
+#               halfway); the green ones stay done
 #   --no-regen  leave docs/spec/tools/gate.md alone (run tools/gate/regen.sh later)
 #   --no-build  reuse the last build-for-testing (apple/build/DerivedDataGate)
 #
@@ -18,11 +20,12 @@ set -uo pipefail
 
 KIND=${1:-}
 shift || true
-PLAN=0 FRESH=0 BUILD=1 REGEN=1
+PLAN=0 FRESH=0 RETRY=0 BUILD=1 REGEN=1
 for a in "$@"; do
   case $a in
     --plan) PLAN=1 ;;
     --fresh) FRESH=1 ;;
+    --retry-failed) RETRY=1 ;;
     --no-build) BUILD=0 ;;
     --no-regen) REGEN=0 ;;
     *) echo "unknown option $a" >&2; exit 2 ;;
@@ -31,7 +34,7 @@ done
 case $KIND in
   ipad) DEVICE=iPad ;;
   iphone) DEVICE=iPhone ;;
-  *) echo "usage: tools/gate/run-ios.sh ipad|iphone [--plan] [--fresh] [--no-build] [--no-regen]" >&2; exit 2 ;;
+  *) echo "usage: tools/gate/run-ios.sh ipad|iphone [--plan] [--fresh] [--retry-failed] [--no-build] [--no-regen]" >&2; exit 2 ;;
 esac
 
 REPO=$(git rev-parse --show-toplevel)
@@ -136,10 +139,16 @@ for item in $LIST; do
   name=${item//\//.}
   if [ -f "$OUT/$name.done" ]; then
     read -r rc secs < "$OUT/$name.done"
-    echo "  $item: done earlier (rc $rc, ${secs} s)"
-    eval "SECS_$target=\$(( SECS_$target + secs ))"
-    DONE=$((DONE + 1)); [ "$rc" != 0 ] && FAILED=$((FAILED + 1))
-    continue
+    if [ $RETRY = 1 ] && [ "$rc" != 0 ]; then
+      # Ran before and failed: its old results go, and it runs again.
+      echo "  $item: failed earlier (rc $rc), running it again"
+      rm -rf "$OUT/$name.done" "$OUT/$name.log" "$OUT/$name.xcresult" "$RETRIES/$name".retry.*
+    else
+      echo "  $item: done earlier (rc $rc, ${secs} s)"
+      eval "SECS_$target=\$(( SECS_$target + secs ))"
+      DONE=$((DONE + 1)); [ "$rc" != 0 ] && FAILED=$((FAILED + 1))
+      continue
+    fi
   fi
   wait_for_load 30
   C0=$(date +%s)
