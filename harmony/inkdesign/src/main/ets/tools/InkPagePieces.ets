@@ -17,6 +17,7 @@ import {
   InkZoomWindowLook
 } from './InkToolLooks';
 import { InkPanelIconButton, InkToolPanelKind } from './InkToolPanels';
+import { InkOverlay } from '../containers/InkOverlay';
 
 /**
  * Layers panel (group 5, element 12), one layer: the drag handle, the name, its eye and lock, and
@@ -36,30 +37,52 @@ export struct InkLayerRow {
   @Prop lockLabel: ResourceStr = '';
   @Prop moreLabel: ResourceStr = '';
   @Prop lifted: boolean = false;
+  /** A line under the name ("Hidden on this page", "50 %"). */
+  @Prop meta: ResourceStr = '';
+  /** Shown in the notebook but hidden on this page: the eye stays open, muted. */
+  @Prop dimEye: boolean = false;
+  @Prop hasMenu: boolean = false;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  @State menuShown: boolean = false;
+  /** The layer menu (Rename, Duplicate, Merge down, Hide on this page, Delete layer last). */
+  @BuilderParam menu: () => void = this.noMenu;
   onChoose: () => void = () => {};
   onShow: (shown: boolean) => void = () => {};
   onLock: (locked: boolean) => void = () => {};
   onMore: () => void = () => {};
 
+  @Builder
+  noMenu() {
+  }
+
   build() {
     Row({ space: Spacing.s1 }) {
       InkIcon({ path: InkGlyphs.grip, color: this.iconColor(), iconSize: 20 })
         .accessibilityLevel('no')
-      Text(this.name)
-        .fontSize(TypeSize.body)
-        .fontColor(this.current ? this.look().selectedText : (this.shown ? this.look().text : this.look().muted))
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-        .accessibilityText(inkString(this.getUIContext().getHostContext(), this.words()))
-        .onClick(() => this.onChoose())
+      Column() {
+        Text(this.name)
+          .fontSize(TypeSize.body)
+          .fontWeight(this.current ? FontWeights.headline : FontWeights.body)
+          .fontColor(this.current ? this.look().selectedText : (this.shown ? this.look().text : this.look().muted))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (typeof this.meta !== 'string' || this.meta.length > 0) {
+          Text(this.meta)
+            .fontSize(TypeSize.caption)
+            .fontColor(this.current ? this.look().selectedText : this.look().muted)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .accessibilityGroup(true)
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.words()))
+      .onClick(() => this.onChoose())
       this.toggle(this.shown ? InkGlyphs.eye : InkGlyphs.eyeOff, this.showLabel, this.shown, 'Show',
-        () => this.onShow(!this.shown))
+        () => this.onShow(!this.shown), this.dimEye || !this.shown)
       this.toggle(this.locked ? InkGlyphs.lock : InkGlyphs.unlock, this.lockLabel, this.locked, 'Lock',
-        () => this.onLock(!this.locked))
+        () => this.onLock(!this.locked), !this.locked)
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: InkGlyphs.more, color: this.iconColor(), iconSize: 20 })
       }
@@ -68,7 +91,17 @@ export struct InkLayerRow {
       .backgroundColor('#00000000')
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.moreLabel))
       .id(`${this.controlId}More`)
-      .onClick(() => this.onMore())
+      .bindMenu(this.menuShown, this.menu, InkOverlay.menu({
+        onDisappear: () => {
+          this.menuShown = false;
+        }
+      }))
+      .onClick(() => {
+        if (this.hasMenu) {
+          this.menuShown = true;
+        }
+        this.onMore();
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
@@ -82,9 +115,9 @@ export struct InkLayerRow {
   }
 
   @Builder
-  toggle(icon: string, label: ResourceStr, on: boolean, id: string, tap: () => void) {
+  toggle(icon: string, label: ResourceStr, on: boolean, id: string, tap: () => void, muted: boolean) {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.iconColor(), iconSize: 20 })
+      InkIcon({ path: icon, color: muted && !this.current ? this.look().muted : this.iconColor(), iconSize: 20 })
     }
     .width(InkTheme.hitTarget(this.mode()))
     .height(InkTheme.hitTarget(this.mode()))

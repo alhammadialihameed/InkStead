@@ -7,7 +7,6 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CanvasNotebook, LayerInfo, OutlineItem } from './CanvasApi';
 import { HandwritingHeading } from 'libinkstead_ohos.so';
-import { CanvasIcons } from './CanvasIcons';
 import { CanvasSession } from './CanvasSession';
 import {
   canAddLayer,
@@ -21,7 +20,7 @@ import {
 } from './LayerModel';
 import { indent, outdent, OutlineRow, outlineRows, rowIndent, shift } from './OutlineModel';
 import { inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkLayerRow, InkToolbarButton } from 'inkdesign';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -104,20 +103,17 @@ export struct LayersPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .enabled(canAddLayer(this.live))
-        .accessibilityText($r('app.string.layer_add'))
-        .id('layerAdd')
-        .onClick(() => this.act('add layer', (b: CanvasNotebook) => {
-          const top = this.live.length > 0 ? this.live[0].id : null;
-          const l = b.addLayer(this.newName(), top);
-          this.session.setActiveLayer(l.id);
-        }))
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.layer_add'),
+          available: canAddLayer(this.live),
+          controlId: 'layerAdd',
+          onTap: () => this.act('add layer', (b: CanvasNotebook) => {
+            const top = this.live.length > 0 ? this.live[0].id : null;
+            const l = b.addLayer(this.newName(), top);
+            this.session.setActiveLayer(l.id);
+          })
+        })
       }
       .width('100%')
       .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
@@ -149,66 +145,34 @@ export struct LayersPanel {
     .height('100%')
   }
 
+  /** Layers panel (group 5): eye, name, lock and the layer menu; the current layer is marked. */
   @Builder
   layerRow(l: LayerInfo) {
-    Row({ space: Spacing.s1 }) {
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: eyeState(l) === 'closed' ? CanvasIcons.eyeOff : CanvasIcons.eye,
-          color: eyeState(l) === 'open' ? this.c().onSurface : this.c().onSurfaceMuted })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .opacity(eyeState(l) === 'half' ? 0.5 : 1)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText(l.visible ? $r('app.string.layer_hide') : $r('app.string.layer_show'))
-      .onClick(() => this.act('show layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name, !l.visible,
-        l.locked, l.opacity))))
-
-      Column() {
-        Text(l.name)
-          .fontSize(TypeSize.body)
-          .fontWeight(l.id === this.active ? FontWeights.headline : FontWeights.callout)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (l.hiddenOnPage || l.opacity < 1) {
-          Text(l.hiddenOnPage ? $r('app.string.layer_hidden_here') :
-            $r('app.string.layer_opacity', `${Math.round(l.opacity * 100)} %`))
-            .fontSize(TypeSize.caption)
-            .fontColor(this.c().onSurfaceMuted)
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      .onClick(() => {
+    InkLayerRow({
+      name: l.name,
+      meta: l.hiddenOnPage ? $r('app.string.layer_hidden_here') :
+        (l.opacity < 1 ? $r('app.string.layer_opacity', `${Math.round(l.opacity * 100)} %`) : ''),
+      current: l.id === this.active,
+      shown: l.visible,
+      dimEye: eyeState(l) === 'half',
+      locked: l.locked,
+      showLabel: $r('app.string.layer_show'),
+      lockLabel: $r('app.string.layer_lock'),
+      moreLabel: $r('app.string.more'),
+      hasMenu: true,
+      controlId: `layer-${l.id}`,
+      onChoose: () => {
         this.session.setActiveLayer(l.id);
         this.active = l.id;
         this.onChanged();
-      })
-
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: CanvasIcons.lock, color: l.locked ? this.c().onSurface : this.c().outlineStrong })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText(l.locked ? $r('app.string.layer_unlock') : $r('app.string.layer_lock'))
-      .onClick(() => this.act('lock layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name, l.visible,
-        !l.locked, l.opacity))))
-
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .bindMenu(this.layerMenu(l), inkMenu())
+      },
+      onShow: (shown: boolean) => this.act('show layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name,
+        shown, l.locked, l.opacity))),
+      onLock: (locked: boolean) => this.act('lock layer', (b: CanvasNotebook) => b.updateLayer(withLayer(l, l.name,
+        l.visible, locked, l.opacity)))
+    }) {
+      this.layerMenu(l)
     }
-    .width('100%')
-    .padding({ left: Spacing.s2, right: Spacing.s2 })
-    .borderRadius(Radius.m)
-    .backgroundColor(l.id === this.active ? this.c().accentContainer : Color.Transparent)
   }
 
   @Builder
@@ -341,15 +305,12 @@ export struct OutlinePanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.outline_add'))
-        .id('outlineAdd')
-        .onClick(() => this.onAdd())
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.outline_add'),
+          controlId: 'outlineAdd',
+          onTap: () => this.onAdd()
+        })
       }
       .width('100%')
       .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
