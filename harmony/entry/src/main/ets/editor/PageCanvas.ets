@@ -71,7 +71,7 @@ import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
 import { CanvasPrefs } from '../canvas/CanvasPrefs';
-import { defaultTouchRules, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
+import { asksLongPressAgain, defaultTouchRules, LONG_PRESS_POLL_MS, newPageTouchModel, palmRadiusFor } from '../canvas/PageTouch';
 import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
@@ -3756,12 +3756,18 @@ export struct PageCanvas {
   /** One finger resting: ask the core when it could have become a long press (#203). */
   private armLongPressCheck(sx: number, sy: number): void {
     this.cancelLongPressCheck();
-    this.longPressTimer = setTimeout(() => {
+    const downMs = Date.now();
+    const ask = (): void => {
       this.longPressTimer = -1;
-      if (this.touches.longPress(Date.now())) {
+      const now = Date.now();
+      if (this.touches.longPress(now)) {
         this.longPressed(sx, sy);
+      } else if (asksLongPressAgain(now - downMs)) {
+        // The model may not agree yet: the finger still settling (#247) or the pen just lifted.
+        this.longPressTimer = setTimeout(ask, LONG_PRESS_POLL_MS);
       }
-    }, LONG_PRESS_MS + 20);
+    };
+    this.longPressTimer = setTimeout(ask, LONG_PRESS_MS + 20);
   }
 
   private cancelLongPressCheck(): void {
