@@ -154,6 +154,62 @@ export {
   InkTrayPenSlot,
   PenTileWidth
 } from './src/main/ets/tools/InkToolTray';
+export {
+  InkAddPageOptionsLook,
+  InkColorPickerLook,
+  InkConnectorLook,
+  InkFingerChipLook,
+  InkFormulaGraphLook,
+  InkGuideLineLook,
+  InkLaserPointerLook,
+  InkLassoSelectionLook,
+  InkLayersPanelLook,
+  InkLinkChipLook,
+  InkLiveMathAnswerLook,
+  InkLockBadgeLook,
+  InkOutlineLook,
+  InkPageStripLook,
+  InkPageThumbnailLook,
+  InkPresenceCursorLook,
+  InkQuickPaletteLook,
+  InkRulerLook,
+  InkShapePickerLook,
+  InkStickerPickerLook,
+  InkStickyNoteLook,
+  InkTableLook,
+  InkTapeStripLook,
+  InkTextBoxLook,
+  InkToolOptionsPanelLook,
+  InkVideoOnPageLook,
+  InkWhiteboardMinimapLook,
+  InkZoomWindowLook
+} from './src/main/ets/tools/InkToolLooks';
+export {
+  InkOptionsDangerRow,
+  InkOptionsRow,
+  InkPaletteGeometry,
+  InkPaletteItem,
+  InkPalettePoint,
+  InkPanelChoice,
+  InkPanelIconButton,
+  InkPanelLabel,
+  InkPanelLook,
+  InkPanelTile,
+  InkQuickPalette,
+  InkToolPanel,
+  InkToolPanelKind,
+  inkPanelShadow
+} from './src/main/ets/tools/InkToolPanels';
+export {
+  InkAddPageTile,
+  InkLayerRow,
+  InkLockBadge,
+  InkOutlineRow,
+  InkPageThumb,
+  InkPaperSwatch,
+  InkZoomWindow
+} from './src/main/ets/tools/InkPagePieces';
+export { InkCanvasDraw, InkCanvasNode, InkCanvasReaderLayer, InkRect } from './src/main/ets/tools/InkCanvasHelpers';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

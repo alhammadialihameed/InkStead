@@ -187,6 +187,18 @@
     {
       "name": "ink_tray_open",
       "value": "فتح لوحة الأقلام"
+    },
+    {
+      "name": "ink_quick_palette",
+      "value": "اللوحة السريعة"
+    },
+    {
+      "name": "ink_locked",
+      "value": "مقفل"
+    },
+    {
+      "name": "ink_zoom_area",
+      "value": "نافذة التكبير، مساحة الكتابة"
     }
   ]
 }
