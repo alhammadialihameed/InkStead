@@ -126,6 +126,22 @@ final class MoreShapesTests: XCTestCase {
         XCTAssertFalse(model.canvasDrawsPointShape)
     }
 
+    /// T10 across pages: turning the page finishes the shape in hand on its own page, at its last
+    /// point; it never lands on the next page nor goes away.
+    func testAnotherPageFinishesTheShapeOnItsOwnPage() throws {
+        model.selectTool(.shape)
+        model.shapeKind = .polyline
+        for p in [CGPoint(x: 100, y: 100), CGPoint(x: 220, y: 120), CGPoint(x: 300, y: 200)] {
+            _ = model.canvasPointShapeTap(at: p, doubleTap: false)
+        }
+        model.addPage(template: "blank")
+        XCTAssertTrue(model.canvasPointShapePoints.isEmpty)
+        XCTAssertTrue(try strokes().isEmpty, "the new page has nothing")
+        model.go(to: 0)
+        let shape = try XCTUnwrap(try strokes().first?.shape)
+        XCTAssertTrue(shape.contains("polyline"), shape)
+    }
+
     func testVeryManyPointsAreThinnedAndSaidOnce() throws {
         var points: [Float] = []
         for k in 0..<700 {
@@ -171,6 +187,20 @@ final class MoreShapesTests: XCTestCase {
         XCTAssertEqual(frame.pageOutline(InkShapeFit(kind: "polyline", params: "{}", outline: [1, 2])), [51, 2])
         // Scaled to twice the size: no handles.
         XCTAssertNil(ShapeHandleFrame.offset(strokeBox: CGRect(x: 100, y: 100, width: 202, height: 122), width: 2, centerline: centerline))
+    }
+
+    /// T12: a shape's own handle next to the selection box's corner never hides it, nor the other
+    /// way: the nearest wins (Android and HarmonyOS take the same rule).
+    func testTheNearestHandleWinsOverTheBoxCorner() {
+        XCTAssertFalse(ShapeHandleFrame.shapeHandleWins(shape: nil, box: 3))
+        XCTAssertTrue(ShapeHandleFrame.shapeHandleWins(shape: 2, box: nil))
+        XCTAssertTrue(ShapeHandleFrame.shapeHandleWins(shape: 2, box: 3))
+        XCTAssertFalse(ShapeHandleFrame.shapeHandleWins(shape: 4, box: 3))
+        // A rectangle's first corner-radius handle about 15 pt in from the box's corner.
+        let frame = ShapeHandleFrame(handles: [InkShapeHandle(id: "c0", x: 110, y: 111), InkShapeHandle(id: "c1", x: 290, y: 111)], offset: CGVector(dx: 5, dy: 0))
+        XCTAssertEqual(frame.nearestDistance(to: CGPoint(x: 115, y: 111), reach: 22) ?? -1, 0, accuracy: 0.01)
+        XCTAssertEqual(frame.nearestDistance(to: CGPoint(x: 115, y: 121), reach: 22) ?? -1, 10, accuracy: 0.01)
+        XCTAssertNil(frame.nearestDistance(to: CGPoint(x: 200, y: 111), reach: 22))
     }
 
     func testADraggedHandleReshapesInOneUndoStep() throws {

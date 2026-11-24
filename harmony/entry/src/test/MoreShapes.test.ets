@@ -20,13 +20,14 @@ import {
   shapeNewKinds,
   shapePanelGroups
 } from '../main/ets/canvas/CanvasBridge';
-import { CanvasInput, CanvasToast, InkHost, shapeOffset } from '../main/ets/canvas/CanvasInput';
+import { CanvasInput, CanvasToast, InkHost, shapeHandleWins, shapeOffset } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { isOpenShape, NEW_SHAPE_KINDS, SHAPE_KINDS, shapeIconPath, shapeOutline } from '../main/ets/canvas/ShapeCatalog';
 import { canonicalKindLocal, MAX_SHAPE_POINTS, stubPointShape } from '../main/ets/canvas/StubMoreShapes';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { parseJson, jArr, jStr } from '../main/ets/canvas/CanvasObjects';
 import { StubLibrary } from '../main/ets/core/StubCore';
+import { EditorController } from '../main/ets/editor/EditorController';
 
 // More shapes (PEN-33) on HarmonyOS: the panel's groups, shapes made point by point and a shape's
 // own handles, through the canvas input against the in-memory stub (the local tests have no core).
@@ -254,6 +255,15 @@ export default function moreShapesTest() {
       input.syncPointShape('ballpoint');
       expect(host.strokes.length).assertEqual(1);
       expect(toasts.filter((k: CanvasToast) => k === 'pointsThinned').length).assertEqual(1);
+      // Once: a second thinned shape says nothing.
+      input.tool = 'shape';
+      for (let i = 0; i < 620; i++) {
+        tap(input, 20 + (i % 20) * 30, 40 + Math.floor(i / 20) * 30, t);
+        t += 1000;
+      }
+      input.syncPointShape('ballpoint');
+      expect(host.strokes.length).assertEqual(2);
+      expect(toasts.filter((k: CanvasToast) => k === 'pointsThinned').length).assertEqual(1);
     });
 
     it('aSelectedShapeShowsItsHandlesAndADragReshapesInOneStep', 0, () => {
@@ -284,6 +294,56 @@ export default function moreShapesTest() {
       host.strokes = host.page.strokes();
       const back = jArr(parseJson((host.strokes[0] as StrokeViewM4).shape ?? ''), 'points')[1] as number[];
       expect(back[1]).assertClose(110, 0.5);
+    });
+
+    // T12: a shape's handle next to the selection box's corner never hides it, nor the other way: the
+    // nearest wins, on every platform.
+    it('theNearestHandleWinsOverTheBoxCorner', 0, () => {
+      expect(shapeHandleWins(undefined, 3)).assertFalse();
+      expect(shapeHandleWins(2, undefined)).assertTrue();
+      expect(shapeHandleWins(2, 3)).assertTrue();
+      expect(shapeHandleWins(4, 3)).assertFalse();
+      const host = new ShapeHost();
+      const input = shapeInput(host, 'polyline');
+      tap(input, 100, 100, 1000);
+      tap(input, 220, 110, 2000);
+      tap(input, 300, 200, 3000);
+      input.syncPointShape('lasso');
+      input.tool = 'lasso';
+      const sel = emptySelection();
+      sel.strokes = [host.strokes[0].id];
+      input.setSelection(sel);
+      // Zoomed out: the box's reach and the shape's overlap at the first point.
+      input.handleReach = 24;
+      const box = input.box!;
+      expect(Math.hypot(box.x - 100, box.y - 100) > 0.5).assertTrue();
+      input.down(pt(100, 100, 0), 5000);
+      expect(input.mode).assertEqual('shapeHandle');
+      input.up(5040);
+      input.setSelection(sel);
+      input.down(pt(box.x, box.y, 0), 6000);
+      expect(input.mode).assertEqual('drag');
+      input.up(6040);
+    });
+
+    // T10 across pages: another page finishes the shape in hand on its own page; it never goes away.
+    it('anotherPageFinishesTheShapeOnItsOwnPage', 0, () => {
+      const library = new StubLibrary();
+      const controller = new EditorController(library, '/data/storage/el2/base/cache');
+      expect(controller.open(library.createNotebook('Shapes').id)).assertTrue();
+      const settings = new ToolSettings();
+      settings.shapeKind = 'polyline';
+      const input = new CanvasInput(controller, settings);
+      input.tool = 'shape';
+      const polylines = () => controller.strokes.filter((s: StrokeView) => shapeType(s) === 'polyline').length;
+      tap(input, 100, 100, 1000);
+      tap(input, 220, 110, 2000);
+      tap(input, 300, 200, 3000);
+      controller.addPage(1, 'blank');
+      expect(controller.pageIndex).assertEqual(1);
+      expect(polylines()).assertEqual(0);
+      controller.openPageAt(0);
+      expect(polylines()).assertEqual(1);
     });
 
     it('handlesFollowAMovedShapeAndHideOnAScaledOne', 0, () => {

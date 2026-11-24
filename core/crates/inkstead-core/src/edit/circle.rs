@@ -53,10 +53,12 @@ pub fn is_loop(points: &[P]) -> bool {
     let Some(b) = points_bbox(&pts) else {
         return false;
     };
+    // "8 mm across" both ways: a narrow loop, or a small one whose diagonal is 8 mm, is no circle.
+    let across = (b[2] - b[0]).min(b[3] - b[1]);
     let diag = (b[2] - b[0]).hypot(b[3] - b[1]);
     let (first, last) = (pts[0], pts[pts.len() - 1]);
     let gap = (last.0 - first.0).hypot(last.1 - first.1);
-    if diag < MIN_SIZE || gap > CLOSE_PT || gap > diag * 0.5 {
+    if across < MIN_SIZE || gap > CLOSE_PT || gap > diag * 0.5 {
         return false;
     }
     // Turning measured over segments of at least 2 pt, so jitter at the
@@ -103,6 +105,27 @@ impl PageEditor {
 
 #[cfg(test)]
 mod tests {
+    /// A loop around `(cx, cy)` of `w` × `h` pt, closed.
+    fn ellipse(cx: f64, cy: f64, w: f64, h: f64) -> Vec<P> {
+        (0..=80)
+            .map(|k| {
+                let a = std::f64::consts::TAU * f64::from(k) / 80.0;
+                (cx + w / 2.0 * a.cos(), cy + h / 2.0 * a.sin())
+            })
+            .collect()
+    }
+
+    /// PEN-35 T12: "at least 8 mm across" means across both ways, not along the diagonal.
+    #[test]
+    fn a_loop_is_eight_millimetres_across_both_ways() {
+        let mm = 72.0 / 25.4;
+        assert!(is_loop(&ellipse(100.0, 100.0, 9.0 * mm, 9.0 * mm)));
+        // 6 mm round: its box's diagonal is 8.5 mm, yet it is no circle.
+        assert!(!is_loop(&ellipse(100.0, 100.0, 6.0 * mm, 6.0 * mm)));
+        // A long, flat loop under a word.
+        assert!(!is_loop(&ellipse(100.0, 100.0, 40.0 * mm, 5.0 * mm)));
+    }
+
     use super::*;
     use crate::edit::tests::{editor, pen};
     use crate::ink::InkPoint;

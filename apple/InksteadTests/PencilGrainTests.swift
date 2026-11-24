@@ -141,6 +141,25 @@ final class PencilGrainTests: XCTestCase {
         XCTAssertEqual(layer.grainBlockCount, 0)
     }
 
+    /// The zoom window shows the wet pencil's grain too: the layer hands over each block it made, with
+    /// its page rect, and a new stroke starts with none.
+    func testTheZoomWindowGetsTheWetPencilsGrain() {
+        let layer = WetInkLayer()
+        layer.begin(color: UIColor.darkGray.cgColor, transforms: [.identity], grainSeed: PencilGrain.seed("s-zoom"))
+        let first = layer.generation
+        let band: (Float, Float, Float) -> [Float] = { x0, x1, y in [x0, y, x1, y, x1, y + 3, x0, y + 3] }
+        layer.add(piece: band(10, 150, 10))
+        XCTAssertEqual(layer.grainTiles.count, 3)
+        XCTAssertEqual(layer.grainTiles.map(\.rect).reduce(CGRect.null) { $0.union($1) }, layer.grainRect)
+        // In the window, a block sits where its page rect is, magnified.
+        let t = CGAffineTransform(scaleX: 3, y: 3).translatedBy(x: -40, y: -5)
+        XCTAssertEqual(ZoomWindowView.tileFrame(CGRect(x: 64, y: 0, width: 64, height: 64), transform: t), CGRect(x: 72, y: -15, width: 192, height: 192))
+        layer.begin(color: UIColor.black.cgColor, transforms: [.identity])
+        XCTAssertNotEqual(layer.generation, first)
+        layer.add(piece: band(10, 150, 10))
+        XCTAssertTrue(layer.grainTiles.isEmpty, "a plain pen has no grain")
+    }
+
     /// The stroke keeps the id the canvas made at pen-down, so its grain does not change when the
     /// pen lifts.
     func testTheCommittedStrokeKeepsThePenDownId() throws {

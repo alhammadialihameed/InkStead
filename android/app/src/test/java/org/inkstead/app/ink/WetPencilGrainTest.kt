@@ -146,5 +146,54 @@ class WetPencilGrainTest {
         assertEquals(GrainAtlas.Change.TOO_BIG, atlas.cover(0f, 0f, 400f, 10f))
         assertEquals(GrainAtlas.Change.TOO_BIG, atlas.cover(Float.NaN, 0f, 10f, 10f))
     }
+    /**
+     * A diagonal stroke makes only the blocks its samples reach, frame by frame. Before, each frame
+     * covered the whole outline's box, so a diagonal filled in a square of blocks, a new row and
+     * column at a time, on the render thread.
+     */
+    @Test
+    fun aDiagonalStrokeMakesOnlyTheBlocksItsSamplesReach() {
+        val grain = WetPencilGrain(PencilGrain.seed("s-diagonal"))
+        val points = ArrayList<InkPoint>()
+        for (i in 0..300) {
+            points += InkPoint(10f + i * 2f, 10f + i * 2f, 0.5f, Float.NaN, Float.NaN, i * 8)
+            // A predicted tail of two samples, real again next frame.
+            val tail = listOf(points.last().copy(x = points.last().x + 2f), points.last().copy(x = points.last().x + 4f))
+            grain.coverSamples(points + tail, points.size, 4f)
+        }
+        // From (10, 10) to (610, 610): ten blocks on the diagonal and their neighbours where a sample
+        // sits near a corner, not the 100 of the box.
+        val made = grain.blockCount
+        assertTrue("made $made blocks", made in 10..30)
+        // A frame that reaches no new paper does no grain work.
+        assertEquals(GrainAtlas.Change.NONE, grain.coverSamples(points, points.size, 4f))
+    }
+
+    /**
+     * A straightened tail replaces the samples from where it starts: its line is covered from there,
+     * not only from the newest sample.
+     */
+    @Test
+    fun aStraightenedTailCoversItsWholeLine() {
+        val grain = WetPencilGrain(PencilGrain.seed("s-straight"))
+        // Written straight down, 10 to 500 pt: blocks (0, 0) to (0, 7).
+        val down = (0..49).map { i -> InkPoint(10f, 10f + i * 10f, 0.5f, Float.NaN, Float.NaN, i) }
+        grain.coverSamples(down, down.size, 4f)
+        assertEquals(8, grain.blockCount)
+        // Straightened from the first sample to the right, 10 to 500 pt: blocks (1, 0) to (7, 0) too.
+        val line = (0..49).map { i -> InkPoint(10f + i * 10f, 10f, 0.5f, Float.NaN, Float.NaN, i) }
+        grain.coverSamples(line, line.size, 4f, from = 0)
+        assertEquals(15, grain.blockCount)
+    }
+
+    /** The box of the new part: each sample widened by the most the pencil draws there. */
+    @Test
+    fun theNewPartsBoxReachesTheWidestPencil() {
+        val flat = InkPoint(100f, 100f, 1f, 0f, 0f, 0)
+        val box = WetPencilGrain.newPartBox(listOf(InkPoint(0f, 0f, 1f, Float.NaN, Float.NaN, 0), flat), 1, 10f)
+        // Flat: 5 × 1.1 × 4 + 1 = 23 pt each side.
+        assertEquals(77f, box[0], 0.01f)
+        assertEquals(123f, box[3], 0.01f)
+    }
 }
 

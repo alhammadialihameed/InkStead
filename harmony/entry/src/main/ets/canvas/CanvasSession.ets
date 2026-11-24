@@ -61,6 +61,9 @@ export class CanvasSession {
   pageKind: string = 'paper';
 
   /** Strokes and objects changed; the controller merges the strokes and redraws. */
+  /** Called just before another page opens, while this one is still attached (shapes T10). */
+  onLeavingPage: () => void = () => {
+  };
   onChange: (change: PageChangeM4) => void = () => {
   };
   /** Layers, outline, read mode or the page lock changed. */

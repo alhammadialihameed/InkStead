@@ -66,7 +66,7 @@ import {
 } from '../canvas/CanvasRenderer';
 import { watercolorTile, watercolorTileCellPt } from '../canvas/CanvasBridge';
 import { WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
-import { CIRCLE_TIPS } from '../canvas/CircleLasso';
+import { circleTipDue } from '../canvas/CircleLasso';
 import { handlesOf } from '../canvas/SelectionMath';
 import { liveLayers } from '../canvas/LayerModel';
 import { ToolSettings } from '../canvas/ToolSettings';
@@ -1228,7 +1228,7 @@ export struct PageCanvas {
    */
   private circleSelected(): void {
     const shown = CanvasPrefs.num('circleTipsShown', 0);
-    if (shown >= CIRCLE_TIPS) {
+    if (!circleTipDue(DeviceSettings.tips.on(), shown)) {
       return;
     }
     CanvasPrefs.set('circleTipsShown', shown + 1);

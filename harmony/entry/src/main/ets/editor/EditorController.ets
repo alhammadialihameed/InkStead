@@ -149,8 +149,12 @@ export class EditorController implements InkHost, QueueEditor {
     if (this.notebook === undefined || this.pages.length === 0) {
       return;
     }
-    this.saveNow();
     const target = Math.max(0, Math.min(this.pages.length - 1, index));
+    if (this.page !== undefined && this.pages[target].id !== this.canvas.pageId) {
+      // A shape made point by point is finished on its own page first (shapes T10).
+      this.canvas.onLeavingPage();
+    }
+    this.saveNow();
     if (this.page !== undefined && target !== this.pageIndex) {
       this.trimEndless(this.currentPageId());
     }

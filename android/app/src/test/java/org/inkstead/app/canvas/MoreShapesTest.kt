@@ -139,6 +139,23 @@ class MoreShapesTest {
         assertFalse(canvas.pointKindPicked)
     }
 
+    /** T10 across pages: another page finishes the shape in hand on its own page; it never goes away. */
+    @Test
+    fun anotherPageFinishesTheShapeOnItsOwnPage() {
+        editor.selectTool(EditorTool.Shapes)
+        canvas.setShapeKind("polyline")
+        val polylines = { shapes().count { Json.obj(it.shape!!)["type"] == "polyline" } }
+        tap(100f, 100f)
+        tap(200f, 160f)
+        tap(300f, 100f)
+        editor.addPage("blank")
+        assertTrue(canvas.state.pointShape.isEmpty())
+        assertEquals(1, editor.state.currentIndex)
+        assertEquals("not on the new page", 0, polylines())
+        editor.goToPage(0)
+        assertEquals(1, polylines())
+    }
+
     @Test
     fun overFiveHundredPointsAreThinnedAndSaidOnce() {
         editor.selectTool(EditorTool.Shapes)
@@ -149,6 +166,11 @@ class MoreShapesTest {
         assertEquals(CanvasNotice.PointsThinned, canvas.state.notice)
         val m = Json.obj(shapes().last().shape!!)
         assertEquals(StubCanvasGeometry.MAX_SHAPE_POINTS, (m["points"] as List<*>).size)
+        // Once: a second thinned shape says nothing.
+        canvas.noticeShown()
+        for (i in 0 until 520) canvas.pointTap(40f + 30f * (i % 20), 600f + 40f * (i / 20), false)
+        canvas.finishPointShape()
+        assertNull(canvas.state.notice)
     }
 
     @Test
@@ -201,6 +223,33 @@ class MoreShapesTest {
         assertEquals(40f to 10f, shapeOffset(outline, InkRect(139f, 109f, 102f, 52f), 2f))
         assertNull(shapeOffset(outline, InkRect(139f, 109f, 204f, 104f), 2f))
         assertFalse(gestures.handleDown(0f, 0f))
+    }
+
+    /**
+     * T12: a shape's own handle next to the selection box's corner never hides it, nor the other way:
+     * the nearest wins (iOS and HarmonyOS take the same rule).
+     */
+    @Test
+    fun theNearestHandleWinsOverTheBoxCorner() {
+        assertFalse(shapeHandleWins(null, 3f))
+        assertTrue(shapeHandleWins(2f, null))
+        assertTrue(shapeHandleWins(2f, 3f))
+        assertFalse(shapeHandleWins(4f, 3f))
+        editor.selectTool(EditorTool.Shapes)
+        canvas.setShapeKind("pie")
+        gestures.down(EditorTool.Shapes, 100f, 100f, 0)
+        gestures.move(300f, 300f, 40)
+        gestures.up(300f, 300f, 80)
+        val pie = shapes().last()
+        assertTrue(editor.select(org.inkstead.app.ink.CanvasSelection(listOf(pie.id), emptyList())))
+        val target = canvas.shapeTarget()!!
+        val angle = target.handles.single { it.id == "angle" }
+        gestures.density = 1f
+        gestures.scale = 1f
+        // On the handle: 0 pt; 10 pt off: 10 pt; out of the 24 pt reach: none.
+        assertEquals(0f, gestures.handleDistance(angle.x + target.dx, angle.y + target.dy)!!, 0.01f)
+        assertEquals(10f, gestures.handleDistance(angle.x + target.dx + 10f, angle.y + target.dy)!!, 0.01f)
+        assertNull(gestures.handleDistance(angle.x + target.dx + 30f, angle.y + target.dy))
     }
 
     @Test

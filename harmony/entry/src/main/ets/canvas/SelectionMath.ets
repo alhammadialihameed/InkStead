@@ -179,6 +179,18 @@ export function hitHandle(box: Rect, rotateGap: number, x: number, y: number, re
   return 'none';
 }
 
+/** How far (pt) the nearest box handle within `reach` is from (x, y); undefined when none is in reach. */
+export function boxHandleDistance(box: Rect, rotateGap: number, x: number, y: number, reach: number): number | undefined {
+  let best: number | undefined = undefined;
+  for (const h of handlesOf(box, rotateGap)) {
+    const d = Math.hypot(h.x - x, h.y - y);
+    if (d <= reach && (best === undefined || d < best)) {
+      best = d;
+    }
+  }
+  return best;
+}
+
 /**
  * The transform for dragging scale handle `id` from (sx, sy) to (px, py). Corner handles keep
  * the proportions, side handles scale one axis (PEN-13 step 3). The opposite edge stays put.
