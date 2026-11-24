@@ -28,8 +28,12 @@ object SvgPreview {
         val pictures: List<Picture> = emptyList(),
     )
 
-    private val elementRegex = Regex("""<(path|line|circle|rect|svg|g|image)\b([^>]*)>""", RegexOption.IGNORE_CASE)
-    private val attrRegex = Regex("""([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
+    // One java.util.regex Matcher per text, not Kotlin's Regex.findAll: on Android, findAll hands
+    // the whole text to ICU again for every match, so a page's preview cost time in its length
+    // times its shapes. The performance notebook's thumbnails took 0.5 to 1 s of CPU after each
+    // open (#183).
+    private val elementPattern = java.util.regex.Pattern.compile("""<(path|line|circle|rect|svg|g|image)\b([^>]*)>""", java.util.regex.Pattern.CASE_INSENSITIVE)
+    private val attrPattern = java.util.regex.Pattern.compile("""([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')""")
 
     fun parse(svg: String): Image? {
         if (svg.isBlank()) return null
@@ -37,9 +41,10 @@ object SvgPreview {
         val shapes = ArrayList<Shape>()
         val pictures = ArrayList<Picture>()
         var groupAttrs: Map<String, String> = emptyMap()
-        for (m in elementRegex.findAll(svg)) {
-            val tag = m.groupValues[1].lowercase()
-            val attrs = attributes(m.groupValues[2])
+        val m = elementPattern.matcher(svg)
+        while (m.find()) {
+            val tag = m.group(1).lowercase()
+            val attrs = attributes(m.group(2))
             when (tag) {
                 "svg" -> view = viewBox(attrs)
                 // Only the paint of the innermost open group is inherited. Good enough for the
@@ -61,8 +66,12 @@ object SvgPreview {
         return Picture(href, a["x"]?.let(::number) ?: 0f, a["y"]?.let(::number) ?: 0f, w, h, after)
     }
 
-    private fun attributes(text: String): Map<String, String> =
-        attrRegex.findAll(text).associate { it.groupValues[1].lowercase() to (it.groups[3]?.value ?: it.groups[4]?.value ?: "") }
+    private fun attributes(text: String): Map<String, String> {
+        val out = HashMap<String, String>()
+        val m = attrPattern.matcher(text)
+        while (m.find()) out[m.group(1).lowercase()] = m.group(3) ?: m.group(4) ?: ""
+        return out
+    }
 
     private fun viewBox(attrs: Map<String, String>): FloatArray? {
         attrs["viewbox"]?.let { box ->
