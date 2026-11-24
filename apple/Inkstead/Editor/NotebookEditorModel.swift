@@ -325,7 +325,9 @@ final class NotebookEditorModel {
     /// Strokes read ahead for the page `open(index:)` is opening; used once.
     @ObservationIgnored var strokesReadAhead: [InkStroke]?
     /// The strokes read while no canvas was attached yet (the editor opening):
-    /// attaching shows these instead of reading them again (#183).
+    /// attaching shows these instead of reading them again (#183). Only the
+    /// attaching canvas takes them, and any edit drops them: they are the page
+    /// as it was then, not as it is.
     @ObservationIgnored private var strokesWithoutCanvas: (pageID: String, strokes: [InkStroke])?
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
@@ -437,7 +439,7 @@ final class NotebookEditorModel {
         guard let info = currentPage, page != nil else { return }
         // Objects first: see canvasContent(for:).
         let content = Perf.measure("page: content") { canvasContent(for: info) }
-        let unchanged = kept.flatMap { $0.pageID == info.id ? $0.strokes : nil }
+        let unchanged = canvas == nil ? nil : kept.flatMap { $0.pageID == info.id ? $0.strokes : nil }
         let strokes = Perf.measure("page: strokes") { ahead ?? unchanged ?? ((try? page?.strokes()) ?? []) }
         strokeCount = strokes.count
         if canvas == nil { strokesWithoutCanvas = (info.id, strokes) }
@@ -933,6 +935,7 @@ final class NotebookEditorModel {
     // MARK: - Saving
 
     func markEdited() {
+        strokesWithoutCanvas = nil
         if !hasEdits { hasEdits = true }
         dirty = true
         fitEndlessPage()
