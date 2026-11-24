@@ -46,8 +46,9 @@ impl PageEditor {
         sel: &Selection,
         link: StepLink,
     ) -> (PageChange, Vec<Stroke>, Vec<ObjectJson>) {
-        let strokes = self.selected_strokes(sel);
         let objects = self.selected_objects(sel);
+        // A table's or sticky note's ink goes to the other page with it.
+        let strokes = self.with_anchored(self.selected_strokes(sel), &objects);
         let change = self.commit_linked(
             strokes.clone(),
             Vec::new(),
@@ -381,6 +382,42 @@ mod tests {
         book.redo_page(&p1).unwrap();
         assert_eq!(lock(&e2).strokes().len(), 1);
         assert!(lock(&e1).strokes().is_empty());
+    }
+
+    #[test]
+    fn a_sticky_note_moved_to_another_page_takes_its_ink() {
+        let (_dir, _lib, book) = book();
+        let p1 = book.pages()[0].id.clone();
+        let p2 = book.insert_page(1, "lined").unwrap().id;
+        let e1 = book.open_editor(&p1).unwrap();
+        let e2 = book.open_editor(&p2).unwrap();
+        let note = lock(&e1)
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let ink = {
+            let mut ed = lock(&e1);
+            let main = crate::ids::LayerId::main();
+            let pts: Vec<InkPoint> = (0..10)
+                .map(|i| InkPoint::new(120.0 + f64::from(i) * 3.0, 150.0, i as u32))
+                .collect();
+            let mut s = ed.new_stroke(&main, ed.top_z(&main).unwrap(), pen(), pts);
+            ed.anchor_new_stroke(&mut s);
+            let id = s.id.clone();
+            ed.commit(Vec::new(), vec![s]);
+            id
+        };
+        assert_eq!(lock(&e1).anchored_strokes(&note.id), vec![ink.clone()]);
+        let sel = Selection {
+            objects: vec![note.id.clone()],
+            ..Selection::default()
+        };
+        book.move_items(&p1, &sel, &p2, &geometry::IDENTITY)
+            .unwrap();
+        assert!(lock(&e1).stroke(&ink).is_none(), "no ink is left behind");
+        assert_eq!(lock(&e2).anchored_strokes(&note.id), vec![ink.clone()]);
+        // One undo step brings both back.
+        book.undo_page(&p2).unwrap();
+        assert_eq!(lock(&e1).anchored_strokes(&note.id), vec![ink]);
     }
 
     #[test]

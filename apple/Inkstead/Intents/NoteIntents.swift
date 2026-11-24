@@ -65,7 +65,7 @@ struct AddToNoteIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let lock = AppLockController.shared
         try AssistantLibrary.require().assistantAddToNote(
-            note.id, text: text, appLocked: lock.isLocked, capturesWhileLocked: lock.capturesWhileLocked)
+            note.id, text: text, appLocked: lock.isLockedNow, capturesWhileLocked: lock.capturesWhileLocked)
         return .result()
     }
 }

@@ -305,8 +305,10 @@ final class InkToolsTests: XCTestCase {
         let out = InkTools.straightenFrom(wavy, from: 20)
         XCTAssertEqual(Array(out[...20]), Array(wavy[...20]))
         XCTAssertEqual(out.count, 22)
-        // Almost level: snapped flat at the height where the finger landed.
-        XCTAssertEqual(out.last?.y ?? 0, wavy[20].y, accuracy: 0.001)
+        // Almost level: snapped flat at the height where the finger landed. With the core linked
+        // the samples go through its stored points, which keep 1/100 pt (PEN-16: x and y in
+        // hundredths), so the height comes back rounded to 0.01 pt: within half of that.
+        XCTAssertEqual(out.last?.y ?? 0, wavy[20].y, accuracy: 0.005)
         XCTAssertEqual(out.last?.tMs, wavy.last?.tMs)
         XCTAssertEqual(InkTools.straightenFrom(wavy, from: 39), wavy)
         XCTAssertEqual(InkTools.straightenFrom(wavy, from: -1), wavy)

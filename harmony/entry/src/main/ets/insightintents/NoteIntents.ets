@@ -54,7 +54,7 @@ export default class NoteIntents extends InsightIntentExecutor {
         case 'NewNote':
           return done({ 'path': lib.assistantNewNote(str(param, 'text')).path });
         case 'AddToNote':
-          lib.assistantAddToNote(str(param, 'path'), str(param, 'text'), AppLockCenter.isLocked(),
+          lib.assistantAddToNote(str(param, 'path'), str(param, 'text'), AppLockCenter.isLockedNow(),
             AppLockCenter.capturesWhileLocked());
           return done({});
         case 'FindNotes': {

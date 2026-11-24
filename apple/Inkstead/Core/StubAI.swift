@@ -430,6 +430,8 @@ extension StubAIService {
     func cardDrafts(_ plan: AIPlanBackend, deckFile: String?) throws -> AICardDrafts { AICardDrafts() }
 
     func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 { 0 }
+    func cardsLeaveEncryption(deckFile: String, cards: [AICardDraft]) -> Bool { false }
+    func keepCardsFromPrivate(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 { 0 }
 
     var cardsSettings: AICardsSettings { AICardsSettings() }
 

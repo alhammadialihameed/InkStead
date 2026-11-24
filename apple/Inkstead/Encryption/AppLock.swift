@@ -164,6 +164,10 @@ final class AppLockController {
     /// Whether a quick capture may show its note now.
     var capturesWhileLocked: Bool { AppLockRules.capturesWhileLocked(value) }
 
+    /// Whether Inkstead counts as locked now, also while it is in the background (Siri,
+    /// Shortcuts): `isLocked` only turns on when the app comes back.
+    var isLockedNow: Bool { AppLockRules.lockedNow(value, isLocked: isLocked, leftAt: leftAt) }
+
     // MARK: The window
 
     /// Covers the scene `view` is in; called when the app's view appears.

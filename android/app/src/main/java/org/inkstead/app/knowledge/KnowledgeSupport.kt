@@ -164,6 +164,11 @@ interface KnowledgeLibrary {
 
     fun systemSearchItems(): List<SystemSearchEntry>
 
+    /** "Titles in system search" for this library (Q-ORG-10; synced, on). */
+    fun systemSearchOn(): Boolean
+
+    fun setSystemSearchOn(on: Boolean)
+
     // Handwriting blocks (MD-18)
 
     fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef>

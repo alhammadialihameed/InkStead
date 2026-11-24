@@ -673,6 +673,14 @@ extension CoreAIService {
         try ai { try assistant.keepCards(deckFile: deckFile, deckName: deckName, cards: cards.map(\.core)) }
     }
 
+    func cardsLeaveEncryption(deckFile: String, cards: [AICardDraft]) -> Bool {
+        assistant.cardsLeaveEncryption(deckFile: deckFile, cards: cards.map(\.core))
+    }
+
+    func keepCardsFromPrivate(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32 {
+        try ai { try assistant.keepCardsFromPrivate(deckFile: deckFile, deckName: deckName, cards: cards.map(\.core)) }
+    }
+
     var cardsSettings: AICardsSettings {
         let s = assistant.cardsSettings()
         return AICardsSettings(perThousandWords: s.perThousandWords, types: s.types)

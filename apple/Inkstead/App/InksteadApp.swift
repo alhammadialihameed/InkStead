@@ -28,6 +28,9 @@ struct InksteadApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // AUD-22: Writing Tools in every SwiftUI text field follow the AI switch (voice
+                // notes, transcripts, cards...); UIKit text views follow it themselves.
+                .aiWritingTools()
         }
     }
 }

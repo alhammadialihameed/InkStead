@@ -539,6 +539,14 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
 
     override fun systemSearchItems(): List<SystemSearchEntry> = emptyList()
 
+    private var titlesInSystemSearch = true
+
+    override fun systemSearchOn(): Boolean = titlesInSystemSearch
+
+    override fun setSystemSearchOn(on: Boolean) {
+        titlesInSystemSearch = on
+    }
+
     override fun assistantNewNote(text: String): LibraryItem = quickCapture("note", "assistant")
 
     override fun assistantAddToNote(path: String, text: String, appLocked: Boolean, capturesWhileLocked: Boolean) {

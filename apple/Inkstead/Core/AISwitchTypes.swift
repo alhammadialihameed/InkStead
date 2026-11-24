@@ -111,5 +111,63 @@ extension UITextView {
     func applyAIWritingTools() {
         writingToolsBehavior = AIWritingTools.allowed ? .default : .none
     }
+
+    /// Applies the switch now and each time it changes, for as long as the view lives. Every text
+    /// view Inkstead makes calls this (text boxes, table cells, Markdown columns), so Writing
+    /// Tools are off everywhere while AI is off.
+    func followAIWritingTools() {
+        applyAIWritingTools()
+        guard objc_getAssociatedObject(self, &AIWritingToolsObserver.key) == nil else { return }
+        let token = NotificationCenter.default.addObserver(forName: .aiStateChanged, object: nil, queue: .main) {
+            [weak self] _ in
+            MainActor.assumeIsolated { self?.applyAIWritingTools() }
+        }
+        objc_setAssociatedObject(self, &AIWritingToolsObserver.key, AIWritingToolsObserver(token), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+}
+
+/// Removes a text view's observer of the switch when the view goes.
+private final class AIWritingToolsObserver {
+    nonisolated(unsafe) static var key: UInt8 = 0
+    let token: NSObjectProtocol
+
+    init(_ token: NSObjectProtocol) {
+        self.token = token
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(token)
+    }
+}
+#endif
+
+#if canImport(SwiftUI)
+import SwiftUI
+
+extension AIWritingTools {
+    /// The SwiftUI behaviour for the switch.
+    static func swiftUIBehavior(allowed: Bool) -> WritingToolsBehavior {
+        allowed ? .automatic : .disabled
+    }
+}
+
+/// Writing Tools in a SwiftUI text field follow the AI switch.
+private struct AIWritingToolsModifier: ViewModifier {
+    @State private var allowed = AIWritingTools.allowed
+
+    func body(content: Content) -> some View {
+        content
+            .writingToolsBehavior(AIWritingTools.swiftUIBehavior(allowed: allowed))
+            .onReceive(NotificationCenter.default.publisher(for: .aiStateChanged)) { _ in
+                allowed = AIWritingTools.allowed
+            }
+    }
+}
+
+extension View {
+    /// Writing Tools only while AI features and their switch are on (AUD-22).
+    func aiWritingTools() -> some View {
+        modifier(AIWritingToolsModifier())
+    }
 }
 #endif

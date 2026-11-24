@@ -252,6 +252,10 @@ impl ChunkIndex {
             }
             None => Connection::open_in_memory().map_err(idx_err)?,
         };
+        // Passages taken out (an item encrypted since it was read) are
+        // overwritten on disk, not left in free pages.
+        conn.execute_batch("PRAGMA secure_delete = ON;")
+            .map_err(idx_err)?;
         let version: Option<i64> = conn
             .query_row("SELECT value FROM meta WHERE key = 'version'", [], |r| {
                 r.get::<_, String>(0)
@@ -369,6 +373,10 @@ impl ChunkIndex {
             .walk(&start)?
             .into_iter()
             .filter(kind_of)
+            // Encrypted notes, encrypted folders and locked notebooks never
+            // go in: their text would sit here outside the encryption. One
+            // indexed before it was encrypted is dropped below, as gone.
+            .filter(|s| !lib.is_sealed(&s.path))
             .map(|s| ItemRef {
                 path: s.path,
                 kind: s.kind,

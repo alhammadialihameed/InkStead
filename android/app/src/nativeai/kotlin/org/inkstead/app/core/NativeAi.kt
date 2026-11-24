@@ -332,6 +332,15 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
         ).toInt()
     }
 
+    override fun cardsLeaveEncryption(deckFile: String, cards: List<CardDraft>): Boolean =
+        assistant.cardsLeaveEncryption(deckFile, cards.map { it.ffi() })
+
+    override fun keepCardsFromPrivate(deckFile: String, deckName: String, cards: List<CardDraft>): Int = ai {
+        assistant.keepCardsFromPrivate(deckFile, deckName, cards.map { it.ffi() }).toInt()
+    }
+
+    private fun CardDraft.ffi() = FfiCardDraft(cloze, question, answer, source, sourceLabel, alreadyInDeck, keep)
+
     override val cardsSettings: CardsSettings
         get() = assistant.cardsSettings().let { CardsSettings(it.perThousandWords.toInt(), it.types) }
 

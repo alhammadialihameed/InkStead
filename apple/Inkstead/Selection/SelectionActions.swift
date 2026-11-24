@@ -29,9 +29,12 @@ enum SelectionActions {
 
     /// The search of the default browser and search engine.
     static func webSearchURL(_ text: String) -> URL? {
-        // `x-web-search://?<query>` takes the query as the whole query string.
-        guard let encoded = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
-        return URL(string: "x-web-search://?" + encoded.replacingOccurrences(of: "&", with: "%26"))
+        // `x-web-search://?<query>` takes the query as the whole query string. A query string reads
+        // `+` as a space and `&`, `=`, `#` as its own: those are encoded too, so "C++" stays "C++".
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "+&=#?")
+        guard let encoded = text.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "x-web-search://?" + encoded)
     }
 
     /// Opens the search; `false` when the system could not.

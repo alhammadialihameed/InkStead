@@ -31,6 +31,109 @@ pub const PICTURES_KEY: &str = "web.pictures";
 pub const MAX_PAGE: usize = 8 << 20;
 /// Largest picture saved.
 pub const MAX_PICTURE: usize = 15 << 20;
+/// The most pictures one page saves, and the most bytes in all: a page
+/// can't fill the disk.
+pub const MAX_PICTURES: u32 = 60;
+pub const MAX_PICTURE_BYTES: usize = 80 << 20;
+/// The most redirects one fetch follows.
+const MAX_REDIRECTS: usize = 5;
+
+/// Whether `ip` is on the public internet: not this device, the local
+/// network, link-local, carrier-grade NAT, a documentation range or a
+/// multicast group.
+pub fn is_public_ip(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            !(v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_documentation()
+                || v4.is_multicast()
+                || o[0] == 0
+                || (o[0] == 100 && (o[1] & 0xc0) == 64)
+                || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+                || (o[0] == 198 && (o[1] & 0xfe) == 18)
+                || o[0] >= 240)
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_public_ip(IpAddr::V4(v4));
+            }
+            let s = v6.segments();
+            !(v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (s[0] & 0xfe00) == 0xfc00
+                || (s[0] & 0xffc0) == 0xfe80
+                || (s[0] == 0x2001 && s[1] == 0x0db8))
+        }
+    }
+}
+
+/// A web address a note may fetch (DOC-16): `http` or `https`, to a name or
+/// a public address, never a local name (`localhost`, `.local`, a name
+/// without a dot) or an address on this device or the local network.
+pub fn check_web_url(url: &str) -> Result<()> {
+    let refuse = |why: &str| {
+        Err(Error::InvalidArgument(format!(
+            "not a public web address: {why}"
+        )))
+    };
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return refuse("unreadable");
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return refuse("only http and https");
+    }
+    let Some(host) = parsed.host_str() else {
+        return refuse("no host");
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return if is_public_ip(ip) {
+            Ok(())
+        } else {
+            refuse("a local address")
+        };
+    }
+    let name = host.trim_end_matches('.').to_lowercase();
+    let local = name == "localhost"
+        || !name.contains('.')
+        || [".localhost", ".local", ".internal", ".home.arpa", ".lan"]
+            .iter()
+            .any(|s| name.ends_with(s));
+    if local {
+        refuse("a local name")
+    } else {
+        Ok(())
+    }
+}
+
+/// Resolves names to public addresses only, so a name that points into
+/// the local network (or turns into one between two lookups) can't be
+/// reached, also after a redirect.
+struct PublicOnly;
+
+impl reqwest::dns::Resolve for PublicOnly {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let found: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
+                .await?
+                .filter(|a| is_public_ip(a.ip()))
+                .collect();
+            if found.is_empty() {
+                return Err(format!("{host} is not on the public internet").into());
+            }
+            let addrs: reqwest::dns::Addrs = Box::new(found.into_iter());
+            Ok(addrs)
+        })
+    }
+}
 /// Pages with less readable text than this have no readable part.
 const MIN_TEXT: usize = 140;
 
@@ -61,11 +164,22 @@ pub struct HttpFetcher;
 
 impl PageFetcher for HttpFetcher {
     fn get(&self, url: &str, max: usize) -> Result<Fetched> {
+        check_web_url(url)?;
         let url = url.to_owned();
         crate::sync::runtime().block_on(async move {
             let client = reqwest::Client::builder()
                 .user_agent("Mozilla/5.0 (compatible; Inkstead)")
                 .timeout(std::time::Duration::from_secs(30))
+                .dns_resolver(std::sync::Arc::new(PublicOnly))
+                .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                    if attempt.previous().len() >= MAX_REDIRECTS {
+                        attempt.error("too many redirects")
+                    } else if check_web_url(attempt.url().as_str()).is_err() {
+                        attempt.error("a redirect to a local address")
+                    } else {
+                        attempt.follow()
+                    }
+                }))
                 .build()
                 .map_err(|e| net(e.to_string()))?;
             let mut resp = client
@@ -753,6 +867,7 @@ impl Library {
         let media_abs = paths::fs_path(self.root(), &media_rel);
         let mut saved = 0u32;
         let mut missing = 0u32;
+        let mut bytes = 0usize;
         let mut done: HashMap<String, String> = HashMap::new();
         let mut picture = |abs: &str| -> Option<String> {
             if !pictures {
@@ -761,8 +876,14 @@ impl Library {
             if let Some(t) = done.get(abs) {
                 return Some(t.clone());
             }
-            match fetcher.get(abs, MAX_PICTURE) {
+            // Only public addresses, and a page can't ask for more than its share.
+            if check_web_url(abs).is_err() || saved >= MAX_PICTURES || bytes >= MAX_PICTURE_BYTES {
+                missing += 1;
+                return None;
+            }
+            match fetcher.get(abs, MAX_PICTURE.min(MAX_PICTURE_BYTES - bytes)) {
                 Ok(f) if !f.bytes.is_empty() => {
+                    bytes += f.bytes.len();
                     let hash = crate::util::hex(&blake3::hash(&f.bytes).as_bytes()[..6]);
                     let name = format!("web-{hash}.{}", picture_ext(abs, &f.content_type));
                     let file = media_abs.join(&name);
@@ -807,6 +928,7 @@ impl Library {
         } else {
             paths::normalize(parent)?
         };
+        check_web_url(url)?;
         let page = fetcher.get(url, MAX_PAGE)?;
         let (article, text, saved, missing) =
             self.web_note_text(url, &page, &parent, pictures, fetcher)?;
@@ -843,6 +965,8 @@ impl Library {
         })?;
         let url = source_of(&text)
             .ok_or_else(|| Error::InvalidArgument("the note has no source address".into()))?;
+        // The address comes from the note, which may have synced from anywhere.
+        check_web_url(&url)?;
         let page = fetcher.get(&url, MAX_PAGE)?;
         let parent = paths::parent(&rel).to_owned();
         let (_, fresh, _, _) = self.web_note_text(&url, &page, &parent, pictures, fetcher)?;

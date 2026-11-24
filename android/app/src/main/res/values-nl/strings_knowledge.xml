@@ -361,4 +361,12 @@
         <item quantity="one">jaar</item>
         <item quantity="other">jaar</item>
     </plurals>
+    <!-- Security review of ORG-20: a link that writes or records asks first. -->
+    <string name="kb_link_ask_new">Een notitie maken met „%1$s”?</string>
+    <string name="kb_link_ask_add">„%1$s” toevoegen aan %2$s?</string>
+    <string name="kb_link_ask_task">De taak „%1$s” toevoegen?</string>
+    <string name="kb_link_ask_record">Een opname starten?</string>
+    <string name="kb_link_make">Notitie maken</string>
+    <string name="kb_link_add">Toevoegen</string>
+    <string name="kb_link_record">Opnemen</string>
 </resources>

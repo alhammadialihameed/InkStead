@@ -139,3 +139,20 @@ export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, k
   }
   return 'wait';
 }
+
+/**
+ * Whether Inkstead counts as locked now, for actions from outside the app such as Celia's "Add to
+ * a note" (ORG-20). In the background the lock screen only comes up on return, so the lock that
+ * will show then counts already; a process started only for an intent (no window yet, `started`
+ * false) counts as just started, locked when the lock is on.
+ */
+export function lockedNow(rules: AppLockRules, lock: AppLock, started: boolean, locked: boolean,
+  leftAtMs: number | null, nowMs: number): boolean {
+  if (!started) {
+    return rules.locksOnReturn(lock, null, nowMs);
+  }
+  if (locked) {
+    return true;
+  }
+  return leftAtMs !== null && rules.locksOnReturn(lock, leftAtMs, nowMs);
+}

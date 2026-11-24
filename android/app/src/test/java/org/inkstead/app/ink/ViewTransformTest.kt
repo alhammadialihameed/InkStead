@@ -37,4 +37,26 @@ class ViewTransformTest {
         val down = ViewTransform(1f, 0f, -5000f).clamp(800f, 600f, 600f, 800f, side = 24f, top = 16f, bottom = 120f)
         assertEquals(600f - 800f - 120f, down.offsetY, 1e-4f)
     }
+
+    /** A video on a page turned a quarter keeps its shape and turns with the page (PAG-28). */
+    @Test
+    fun aViewOnATurnedPageKeepsItsShapeAndTurns() {
+        val turn = PageTurn(90, 595.28f, 841.89f)
+        val t = ViewTransform(2f, 10f, 30f, turn)
+        val video = InkRect(72f, 140f, 320f, 180f)
+        // The turned box has its sides swapped: a player there would squeeze the video.
+        val box = t.toScreenRect(video)
+        assertEquals(360f, box.width, 1e-3f)
+        assertEquals(640f, box.height, 1e-3f)
+        val (frame, rotation) = t.toScreenFrame(video)
+        assertEquals(640f, frame.width, 1e-3f)
+        assertEquals(360f, frame.height, 1e-3f)
+        assertEquals(90, rotation)
+        // Same center as the turned box.
+        assertEquals(box.x + box.width / 2f, frame.x + frame.width / 2f, 1e-3f)
+        assertEquals(box.y + box.height / 2f, frame.y + frame.height / 2f, 1e-3f)
+        // Unturned, it is the plain screen rectangle.
+        val flat = ViewTransform(2f, 10f, 30f)
+        assertEquals(flat.toScreenRect(video) to 0, flat.toScreenFrame(video))
+    }
 }

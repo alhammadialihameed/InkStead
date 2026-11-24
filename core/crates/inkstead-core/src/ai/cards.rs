@@ -370,7 +370,56 @@ impl Assistant {
     /// "Keep" in the draft list: writes the ticked cards into `deck_file`
     /// (made with the deck tag when new), like hand-made cards. Returns how
     /// many were added.
+    ///
+    /// Cards made from an encrypted note, a note in an encrypted folder or
+    /// a locked notebook go only into a deck that is encrypted too: into a
+    /// plain deck their text would leave the encryption. That needs the
+    /// person's own step, `keep_cards_from_private` (refused with
+    /// `Blocked` here).
     pub fn keep_cards(
+        &self,
+        deck_file: &str,
+        deck_name: &str,
+        cards: &[CardDraft],
+    ) -> Result<u32, AiError> {
+        if self.cards_leave_encryption(deck_file, cards) {
+            return Err(AiError::Blocked(
+                "These cards come from an encrypted note. Keep them in an encrypted deck, or choose to keep them in this deck anyway.".into(),
+            ));
+        }
+        self.keep_cards_with(deck_file, deck_name, cards)
+    }
+
+    /// "Keep in this deck anyway": the person chose to write cards made
+    /// from an encrypted note or a locked notebook into a plain deck.
+    pub fn keep_cards_from_private(
+        &self,
+        deck_file: &str,
+        deck_name: &str,
+        cards: &[CardDraft],
+    ) -> Result<u32, AiError> {
+        self.keep_cards_with(deck_file, deck_name, cards)
+    }
+
+    /// True when a kept card comes from an encrypted or locked item and the
+    /// deck is not encrypted.
+    pub fn cards_leave_encryption(&self, deck_file: &str, cards: &[CardDraft]) -> bool {
+        let deck = deck_file.trim();
+        let deck_private = self.lib.hidden_from_assistant(deck)
+            || self.lib.in_encrypted_folder(deck)
+            || crate::vault::is_encrypted_path(deck);
+        if deck_private {
+            return false;
+        }
+        cards.iter().filter(|c| c.keep).any(|c| {
+            let item = c.source.split('#').next().unwrap_or_default().trim();
+            !item.is_empty()
+                && (self.lib.hidden_from_assistant(item)
+                    || self.lib.hidden_from_assistant(&format!("{item}.md")))
+        })
+    }
+
+    fn keep_cards_with(
         &self,
         deck_file: &str,
         deck_name: &str,
