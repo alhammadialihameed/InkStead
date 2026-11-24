@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `2a12971f`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `b744e242`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -84,10 +84,10 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 under the ink | ✅ 2 24 Nov | ✅ 1/2 16 Nov† · logic/stub | 🟡 2 not run · logic/stub | ✅ 1 24 Nov · logic | — (JVM only) | — (JVM only) | — |
+| T1 under the ink | ✅ 2 24 Nov | ✅ 1/2 16 Nov† · logic/stub | 🟡 2 not run · logic/stub | ✅ 1 24 Nov · logic | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T2 one color | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T3 dark page | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · logic | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T4 two ways in | ✅ 1 24 Nov | ✅ 18 Nov† · app/logic | 🟡 1 not run · logic | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
+| T3 dark page | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · logic | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
+| T4 two ways in | ✅ 1 24 Nov | ✅ 18 Nov† · app/logic | 🟡 1 not run · logic | — | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
 | T5 stays inside | ✅ 6 24 Nov | ✅ 16 Nov† · logic | 🟡 2 not run · logic | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
 | T6 fill object | ✅ 3 24 Nov | ✅ 16 Nov† · logic | 🟡 1 not run · logic | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
 | T7 speed | ✅ 1 24 Nov (1 release-only) | 📱 device | 📱 device | — | 📱 device | 📱 device | — |
@@ -96,14 +96,14 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 precise cut | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
+| T1 precise cut | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | ✅ 1 24 Nov · local |
 | T2 whole stroke toggle | — | 🟡 2 not run · app/stub | 🟡 1 not run · stub | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T3 one undo | — | 🟡 2 not run · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T4 what it erases | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
+| T3 one undo | — | 🟡 2 not run · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
+| T4 what it erases | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | ✅ 2 24 Nov · local |
 | T5 paper-scale size | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · logic | — (JVM only) | — (JVM only) | — |
-| T6 filters | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T7 confirm, one undo | — | 🟡 2 not run · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 📝 #380 21 Nov · app | 🟡 1 not run · app | — |
-| T8 scribble | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T6 filters | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
+| T7 confirm, one undo | — | 🟡 2 not run · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 📝 #380 21 Nov · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
+| T8 scribble | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T9 eraser end, button | — | 🟡 1 not run · stub | 🟡 1 not run · stub | — | 🟡 3 not run · app | 🟡 3 not run · app | — |
 | T10 big page | ✅ 2 24 Nov (1 release-only) | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 
@@ -111,17 +111,17 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 loop selects | ✅ 1 24 Nov | ✅ 23 Nov† · app | — iPad only | — | 🟡 1 not run · app | ✅ 23 Nov† · app | — |
-| T2 tap one item | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T3 move, scale, rotate | ✅ 1 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · logic | — (JVM only) | — (JVM only) | — |
-| T4 across pages | ✅ 1 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · logic/stub | — (JVM only) | — (JVM only) | — |
-| T5 actions | — | ✅ 2/5 23 Nov† · app/stub | 🟡 3 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T6 paste | ✅ 1 24 Nov | ✅ 24 Nov · app | — iPad only | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T1 loop selects | ✅ 1 24 Nov | ✅ 23 Nov† · app | — iPad only | — | 🟡 1 not run · app | ✅ 23 Nov† · app | ✅ 2 24 Nov · local |
+| T2 tap one item | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T3 move, scale, rotate | ✅ 1 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · logic | — (JVM only) | — (JVM only) | ✅ 5 24 Nov · local |
+| T4 across pages | ✅ 1 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · logic/stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T5 actions | — | ✅ 2/5 23 Nov† · app/stub | 🟡 3 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T6 paste | ✅ 1 24 Nov | ✅ 24 Nov · app | — iPad only | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T7 smooth move | — | 📱 device | 📱 device | — | 📱 device | 📱 device | — |
-| T8 locked left out | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T8 locked left out | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T9 rectangle | — | ✅ 1/2 23 Nov† · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 🟡 2 not run · app | ✅ 23 Nov† · app | — |
-| T10 held finger | — | ✅ 16 Nov† · logic | 🟡 1 not run · logic | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T11 loop and hold | ✅ 3 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T10 held finger | — | ✅ 16 Nov† · logic | 🟡 1 not run · logic | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T11 loop and hold | ✅ 3 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 5 24 Nov · local |
 | T12 only real loops | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T13 never while filling | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T14 nothing to undo | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
@@ -131,17 +131,17 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 hold to shape | ✅ 2 24 Nov | ✅ 2/3 16 Nov† · logic/stub | 🟡 3 not run · logic/stub | ✅ 3 24 Nov · logic/stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T2 the five | ✅ 2 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T3 never by accident | ✅ 3 24 Nov | ✅ 24 Nov · app | — iPad only | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T4 snapping | ✅ 2 24 Nov | ✅ 16 Nov† · logic | 🟡 1 not run · logic | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T5 shape tool | ✅ 1 24 Nov | 🟡 2 not run · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T6 styling | ✅ 2 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T1 hold to shape | ✅ 2 24 Nov | ✅ 2/3 16 Nov† · logic/stub | 🟡 3 not run · logic/stub | ✅ 3 24 Nov · logic/stub | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 2 24 Nov · local |
+| T2 the five | ✅ 2 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | — | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
+| T3 never by accident | ✅ 3 24 Nov | ✅ 24 Nov · app | — iPad only | — | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
+| T4 snapping | ✅ 2 24 Nov | ✅ 16 Nov† · logic | 🟡 1 not run · logic | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T5 shape tool | ✅ 1 24 Nov | 🟡 2 not run · app/stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 2 24 Nov · local |
+| T6 styling | ✅ 2 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T7 same everywhere | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T8 convert | — | 🟡 1 not run · app | — iPad only | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T9 three groups | ✅ 2 24 Nov | 🟡 3 not run · stub | 🟡 3 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T10 point by point | ✅ 3 24 Nov | 🟡 4 not run · stub | 🟡 4 not run · stub | ✅ 4 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T11 handles | ✅ 7 24 Nov | 🟡 4 not run · stub | 🟡 4 not run · stub | ✅ 3 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T9 three groups | ✅ 2 24 Nov | 🟡 3 not run · stub | 🟡 3 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 3 24 Nov · local |
+| T10 point by point | ✅ 3 24 Nov | 🟡 4 not run · stub | 🟡 4 not run · stub | ✅ 4 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 5 24 Nov · local |
+| T11 handles | ✅ 7 24 Nov | 🟡 4 not run · stub | 🟡 4 not run · stub | ✅ 3 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
 | T12 corners | ✅ 2 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T13 wave on axes | ✅ 2 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T14 recognition | ✅ 5 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -151,12 +151,12 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 straight along the edge | ✅ 1 24 Nov | ✅ 2/3 16 Nov† · app/stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
-| T2 away unaffected | — | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T3 every edge, after rotating | ✅ 1 24 Nov | ✅ 16 Nov† · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T1 straight along the edge | ✅ 1 24 Nov | ✅ 2/3 16 Nov† · app/stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 1 24 Nov · local |
+| T2 away unaffected | — | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T3 every edge, after rotating | ✅ 1 24 Nov | ✅ 16 Nov† · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
 | T4 fingers move, palm doesn't | — | 🟡 2 not run · app/stub | 🟡 1 not run · stub | — | 🟡 2 not run · app | 🟡 2 not run · app | — |
-| T5 angle snap, typed angle | — | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 3 24 Nov · logic/stub | — (JVM only) | — (JVM only) | — |
-| T6 paper scale | ✅ 2 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T5 angle snap, typed angle | — | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 3 24 Nov · logic/stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T6 paper scale | ✅ 2 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
 | T7 reachable | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 3 24 Nov · logic/stub | — (JVM only) | — (JVM only) | — |
 
 ## Laser ([laser.md](laser.md))
@@ -217,7 +217,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 lasso › Math | — | 🟡 1 not run · app | — iPad only | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
 | T2 reading | ✅ 2 24 Nov | ✅ 16 Nov† · stub | 🟡 2 not run · stub | ✅ 3 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T3 clean preview | — | 📝 #370 18 Nov · logic | 🟡 2 not run · logic | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
+| T3 clean preview | — | 📝 #370 18 Nov · logic | 🟡 2 not run · logic | ✅ 1 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | ✅ 2 24 Nov · local |
 | T4 edit and act | ✅ 2 24 Nov | ✅ 2/3 16 Nov† · app/stub | 🟡 2 not run · stub | — | 🟡 1 not run · app | 🟡 1 not run · app | — |
 | T5 unreadable | ✅ 2 24 Nov | ✅ 16 Nov† · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T6 back to ink | ✅ 1 24 Nov | 🟡 3 not run · app/logic | 🟡 2 not run · logic | ✅ 2 24 Nov · stub | 🟡 1 not run · app | 🟡 1 not run · app | — |
@@ -289,15 +289,15 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 pen box and panel | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T2 layers, build up | ✅ 2 24 Nov | 🟡 3 not run · stub | 🟡 3 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T1 pen box and panel | — | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 2 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T2 layers, build up | ✅ 2 24 Nov | 🟡 3 not run · stub | 🟡 3 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T3 pressure and tilt | ✅ 1 24 Nov | 📱 device | 📱 device | — | 📱 device | 📱 device | — |
-| T4 wetness | ✅ 1 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
-| T5 same everywhere | ✅ 3 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · stub | 🟡 2 not run · app | 🟡 2 not run · app | — |
+| T4 wetness | ✅ 1 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
+| T5 same everywhere | ✅ 3 24 Nov | 🟡 2 not run · stub | 🟡 2 not run · stub | ✅ 2 24 Nov · stub | 🟡 2 not run · app | 🟡 2 not run · app | ✅ 3 24 Nov · local |
 | T6 latency | ✅ 1 24 Nov | 📱 device | 📱 device | — | 📱 device | 📱 device | — |
-| T7 e-ink, dark pages | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T7 e-ink, dark pages | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T8 export | ✅ 1 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
-| T9 preset | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | — |
+| T9 preset | ✅ 1 24 Nov | 🟡 1 not run · stub | 🟡 1 not run · stub | ✅ 1 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 
 ## Rotate pages ([rotate-pages.md](rotate-pages.md))
 
