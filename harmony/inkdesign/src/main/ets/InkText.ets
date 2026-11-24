@@ -41,6 +41,22 @@ export function inkLocale(): string {
   }
 }
 
+/**
+ * A number in the app's language ("0,7" in Dutch). Where Intl rejects the language (it can on a
+ * device with an unusual setting, and does in the local tests), the number in plain digits.
+ */
+export function inkNumber(n: number, options?: Intl.NumberFormatOptions): string {
+  try {
+    return new Intl.NumberFormat(inkLocale(), options).format(n);
+  } catch (e) {
+    try {
+      return new Intl.NumberFormat('en', options).format(n);
+    } catch (e2) {
+      return `${n}`;
+    }
+  }
+}
+
 /** Whether the app's language runs right to left. */
 export function inkIsRtl(): boolean {
   return i18n.isRTL(inkLocale());

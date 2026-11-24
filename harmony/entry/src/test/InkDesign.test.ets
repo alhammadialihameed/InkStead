@@ -132,6 +132,14 @@ import {
   InkQuizState,
   InkSessionSegments,
   InkTimerText,
+  InkRecordingBarLook,
+  InkAudioPlayerLook,
+  InkTranscriptLook,
+  InkAssistantMessagesLook,
+  InkRecognitionResultLook,
+  InkAskCardLook,
+  InkNoteViewsPanelLook,
+  InkWave,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -1770,8 +1778,197 @@ export default function inkDesignTest() {
       expect(InkTimerText.of(5)).assertEqual('00:05');
       expect(InkTimerText.of(3725)).assertEqual('01:02:05');
       expect(InkTimerText.of(-3)).assertEqual('00:00');
+      // Numbers stay readable when Intl rejects the app's language (as in these tests).
+      expect(InkWidthScale.number(0.7).length > 0).assertTrue();
+      expect(InkWidthScale.shown(12).indexOf('mm') > 0).assertTrue();
       expect(InkSessionSegments.range(7).length).assertEqual(7);
       expect(InkSessionSegments.range(-1).length).assertEqual(0);
+    });
+
+    it('group8LooksFollowTheirElementPages', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const recordingBar = InkRecordingBarLook.of(c);
+        expect(recordingBar.capsule).assertEqual(c.dangerContainer); // recording-bar-capsule
+        expect(recordingBar.capsuleEdge).assertEqual(c.danger); // recording-bar-capsule-edge
+        expect(recordingBar.dot).assertEqual(c.danger); // recording-bar-dot
+        expect(recordingBar.time).assertEqual(c.onSurface); // recording-bar-time
+        expect(recordingBar.paused).assertEqual(c.warningContainer); // recording-bar-paused
+        expect(recordingBar.pausedEdge).assertEqual(c.warning); // recording-bar-paused-edge
+        expect(recordingBar.pausedIcon).assertEqual(c.warning); // recording-bar-paused-icon
+        expect(recordingBar.card).assertEqual(c.surfaceRaised); // recording-bar-card
+        expect(recordingBar.cardEdge).assertEqual(c.outlineStrong); // recording-bar-card-edge
+        expect(recordingBar.title).assertEqual(c.onSurface); // recording-bar-title
+        expect(recordingBar.label).assertEqual(c.onSurfaceMuted); // recording-bar-label
+        expect(recordingBar.track).assertEqual(c.outlineStrong); // recording-bar-track
+        expect(recordingBar.recorded).assertEqual(c.accent); // recording-bar-recorded
+        expect(recordingBar.mark).assertEqual(c.accent); // recording-bar-mark
+        expect(recordingBar.markNumber).assertEqual(c.onAccent); // recording-bar-mark-number
+        expect(recordingBar.button).assertEqual(c.surfaceSunken); // recording-bar-button
+        expect(recordingBar.buttonLabel).assertEqual(c.onSurface); // recording-bar-button-label
+        expect(recordingBar.stop).assertEqual(c.danger); // recording-bar-stop
+        expect(recordingBar.stopIcon).assertEqual(c.onDanger); // recording-bar-stop-icon
+        expect(recordingBar.live).assertEqual(c.onSurface); // recording-bar-live
+        expect(recordingBar.tentative).assertEqual(c.onSurfaceMuted); // recording-bar-tentative
+        expect(recordingBar.disabled).assertEqual(c.onSurfaceDisabled); // recording-bar-disabled
+        expect(recordingBar.focus).assertEqual(c.focusRing); // recording-bar-focus
+        const audioPlayer = InkAudioPlayerLook.of(c);
+        expect(audioPlayer.bar).assertEqual(c.surfaceRaised); // audio-player-bar
+        expect(audioPlayer.edge).assertEqual(c.outlineStrong); // audio-player-edge
+        expect(audioPlayer.title).assertEqual(c.onSurface); // audio-player-title
+        expect(audioPlayer.icon).assertEqual(c.onSurface); // audio-player-icon
+        expect(audioPlayer.play).assertEqual(c.accent); // audio-player-play
+        expect(audioPlayer.playIcon).assertEqual(c.onAccent); // audio-player-play-icon
+        expect(audioPlayer.played).assertEqual(c.accent); // audio-player-played
+        expect(audioPlayer.wave).assertEqual(c.outlineStrong); // audio-player-wave
+        expect(audioPlayer.head).assertEqual(c.onSurface); // audio-player-head
+        expect(audioPlayer.mark).assertEqual(c.accent); // audio-player-mark
+        expect(audioPlayer.markNumber).assertEqual(c.onAccent); // audio-player-mark-number
+        expect(audioPlayer.time).assertEqual(c.onSurfaceMuted); // audio-player-time
+        expect(audioPlayer.speedEdge).assertEqual(c.outlineStrong); // audio-player-speed-edge
+        expect(audioPlayer.progress).assertEqual(c.accent); // audio-player-progress
+        expect(audioPlayer.progressTrack).assertEqual(c.surfaceSunken); // audio-player-progress-track
+        expect(audioPlayer.line).assertEqual(c.accentContainer); // audio-player-line
+        expect(audioPlayer.lineMark).assertEqual(c.accent); // audio-player-line-mark
+        expect(audioPlayer.lineText).assertEqual(c.onAccentContainer); // audio-player-line-text
+        expect(audioPlayer.otherLine).assertEqual(c.onSurfaceMuted); // audio-player-other-line
+        expect(audioPlayer.highlight).assertEqual(c.surfaceSunken); // audio-player-highlight
+        expect(audioPlayer.disabled).assertEqual(c.onSurfaceDisabled); // audio-player-disabled
+        expect(audioPlayer.focus).assertEqual(c.focusRing); // audio-player-focus
+        const transcript = InkTranscriptLook.of(c);
+        expect(transcript.speaker).assertEqual(c.onSurface); // transcript-speaker
+        expect(transcript.time).assertEqual(c.onSurfaceMuted); // transcript-time
+        expect(transcript.text).assertEqual(c.onSurface); // transcript-text
+        expect(transcript.mark).assertEqual(c.accent); // transcript-mark
+        expect(transcript.markNumber).assertEqual(c.onAccent); // transcript-mark-number
+        expect(transcript.current).assertEqual(c.accentContainer); // transcript-current
+        expect(transcript.currentEdge).assertEqual(c.accent); // transcript-current-edge
+        expect(transcript.currentText).assertEqual(c.onAccentContainer); // transcript-current-text
+        expect(transcript.word).assertEqual(c.accent); // transcript-word
+        expect(transcript.wordText).assertEqual(c.onAccent); // transcript-word-text
+        expect(transcript.match).assertEqual(c.warningContainer); // transcript-match
+        expect(transcript.matchLine).assertEqual(c.warning); // transcript-match-line
+        expect(transcript.matchRing).assertEqual(c.onSurface); // transcript-match-ring
+        expect(transcript.card).assertEqual(c.surfaceSunken); // transcript-card
+        expect(transcript.cardText).assertEqual(c.onSurface); // transcript-card-text
+        expect(transcript.cardDetail).assertEqual(c.onSurfaceMuted); // transcript-card-detail
+        expect(transcript.progress).assertEqual(c.accent); // transcript-progress
+        expect(transcript.cardAction).assertEqual(c.accent); // transcript-card-action
+        expect(transcript.field).assertEqual(c.surfaceRaised); // transcript-field
+        expect(transcript.fieldEdge).assertEqual(c.accent); // transcript-field-edge
+        expect(transcript.save).assertEqual(c.accent); // transcript-save
+        expect(transcript.saveLabel).assertEqual(c.onAccent); // transcript-save-label
+        expect(transcript.cancel).assertEqual(c.accent); // transcript-cancel
+        expect(transcript.highlight).assertEqual(c.surfaceSunken); // transcript-highlight
+        expect(transcript.disabledFill).assertEqual(c.surfaceSunken); // transcript-disabled-fill
+        expect(transcript.disabled).assertEqual(c.onSurfaceDisabled); // transcript-disabled
+        expect(transcript.focus).assertEqual(c.focusRing); // transcript-focus
+        const assistantMessages = InkAssistantMessagesLook.of(c);
+        expect(assistantMessages.mine).assertEqual(c.accentContainer); // assistant-messages-mine
+        expect(assistantMessages.mineText).assertEqual(c.onAccentContainer); // assistant-messages-mine-text
+        expect(assistantMessages.answer).assertEqual(c.surfaceRaised); // assistant-messages-answer
+        expect(assistantMessages.answerEdge).assertEqual(c.outlineStrong); // assistant-messages-answer-edge
+        expect(assistantMessages.text).assertEqual(c.onSurface); // assistant-messages-text
+        expect(assistantMessages.meta).assertEqual(c.onSurfaceMuted); // assistant-messages-meta
+        expect(assistantMessages.source).assertEqual(c.accent); // assistant-messages-source
+        expect(assistantMessages.sourceFill).assertEqual(c.accentContainer); // assistant-messages-source-fill
+        expect(assistantMessages.play).assertEqual(c.accent); // assistant-messages-play
+        expect(assistantMessages.playIcon).assertEqual(c.onAccent); // assistant-messages-play-icon
+        expect(assistantMessages.wave).assertEqual(c.outlineStrong); // assistant-messages-wave
+        expect(assistantMessages.played).assertEqual(c.accent); // assistant-messages-played
+        expect(assistantMessages.photoEdge).assertEqual(c.outline); // assistant-messages-photo-edge
+        expect(assistantMessages.badge).assertEqual(c.warning); // assistant-messages-badge
+        expect(assistantMessages.badgeFill).assertEqual(c.warningContainer); // assistant-messages-badge-fill
+        expect(assistantMessages.action).assertEqual(c.accent); // assistant-messages-action
+        expect(assistantMessages.highlight).assertEqual(c.surfaceSunken); // assistant-messages-highlight
+        expect(assistantMessages.disabled).assertEqual(c.onSurfaceDisabled); // assistant-messages-disabled
+        expect(assistantMessages.focus).assertEqual(c.focusRing); // assistant-messages-focus
+        const recognitionResult = InkRecognitionResultLook.of(c);
+        expect(recognitionResult.card).assertEqual(c.surfaceRaised); // recognition-result-card
+        expect(recognitionResult.edge).assertEqual(c.outlineStrong); // recognition-result-edge
+        expect(recognitionResult.title).assertEqual(c.onSurface); // recognition-result-title
+        expect(recognitionResult.text).assertEqual(c.onSurface); // recognition-result-text
+        expect(recognitionResult.unsure).assertEqual(c.warning); // recognition-result-unsure
+        expect(recognitionResult.hint).assertEqual(c.onSurfaceMuted); // recognition-result-hint
+        expect(recognitionResult.altEdge).assertEqual(c.outlineStrong); // recognition-result-alt-edge
+        expect(recognitionResult.altLabel).assertEqual(c.onSurface); // recognition-result-alt-label
+        expect(recognitionResult.picked).assertEqual(c.accentContainer); // recognition-result-picked
+        expect(recognitionResult.pickedEdge).assertEqual(c.accent); // recognition-result-picked-edge
+        expect(recognitionResult.pickedLabel).assertEqual(c.onAccentContainer); // recognition-result-picked-label
+        expect(recognitionResult.insert).assertEqual(c.accent); // recognition-result-insert
+        expect(recognitionResult.insertLabel).assertEqual(c.onAccent); // recognition-result-insert-label
+        expect(recognitionResult.action).assertEqual(c.accent); // recognition-result-action
+        expect(recognitionResult.highlight).assertEqual(c.surfaceSunken); // recognition-result-highlight
+        expect(recognitionResult.disabledFill).assertEqual(c.surfaceSunken); // recognition-result-disabled-fill
+        expect(recognitionResult.disabled).assertEqual(c.onSurfaceDisabled); // recognition-result-disabled
+        expect(recognitionResult.focus).assertEqual(c.focusRing); // recognition-result-focus
+        const askCard = InkAskCardLook.of(c);
+        expect(askCard.card).assertEqual(c.surfaceRaised); // ask-card-card
+        expect(askCard.edge).assertEqual(c.outlineStrong); // ask-card-edge
+        expect(askCard.title).assertEqual(c.onSurface); // ask-card-title
+        expect(askCard.chipEdge).assertEqual(c.outlineStrong); // ask-card-chip-edge
+        expect(askCard.chipLabel).assertEqual(c.onSurface); // ask-card-chip-label
+        expect(askCard.field).assertEqual(c.surfaceSunken); // ask-card-field
+        expect(askCard.fieldEdge).assertEqual(c.outlineStrong); // ask-card-field-edge
+        expect(askCard.placeholder).assertEqual(c.onSurfaceMuted); // ask-card-placeholder
+        expect(askCard.value).assertEqual(c.onSurface); // ask-card-value
+        expect(askCard.send).assertEqual(c.accent); // ask-card-send
+        expect(askCard.sendIcon).assertEqual(c.onAccent); // ask-card-send-icon
+        expect(askCard.meta).assertEqual(c.onSurfaceMuted); // ask-card-meta
+        expect(askCard.answer).assertEqual(c.onSurface); // ask-card-answer
+        expect(askCard.caret).assertEqual(c.accent); // ask-card-caret
+        expect(askCard.source).assertEqual(c.accent); // ask-card-source
+        expect(askCard.primary).assertEqual(c.accent); // ask-card-primary
+        expect(askCard.primaryLabel).assertEqual(c.onAccent); // ask-card-primary-label
+        expect(askCard.action).assertEqual(c.accent); // ask-card-action
+        expect(askCard.highlight).assertEqual(c.surfaceSunken); // ask-card-highlight
+        expect(askCard.sendDisabled).assertEqual(c.onSurfaceDisabled); // ask-card-send-disabled
+        expect(askCard.sendDisabledIcon).assertEqual(c.surfaceRaised); // ask-card-send-disabled-icon
+        expect(askCard.focus).assertEqual(c.focusRing); // ask-card-focus
+        const noteViewsPanel = InkNoteViewsPanelLook.of(c);
+        expect(noteViewsPanel.pane).assertEqual(c.surfaceRaised); // note-views-panel-pane
+        expect(noteViewsPanel.edge).assertEqual(c.outlineStrong); // note-views-panel-edge
+        expect(noteViewsPanel.title).assertEqual(c.onSurface); // note-views-panel-title
+        expect(noteViewsPanel.tab).assertEqual(c.onSurfaceMuted); // note-views-panel-tab
+        expect(noteViewsPanel.tabSelected).assertEqual(c.accentContainer); // note-views-panel-tab-selected
+        expect(noteViewsPanel.tabMark).assertEqual(c.accent); // note-views-panel-tab-mark
+        expect(noteViewsPanel.tabSelectedLabel).assertEqual(c.onAccentContainer); // note-views-panel-tab-selected-label
+        expect(noteViewsPanel.text).assertEqual(c.onSurface); // note-views-panel-text
+        expect(noteViewsPanel.meta).assertEqual(c.onSurfaceMuted); // note-views-panel-meta
+        expect(noteViewsPanel.source).assertEqual(c.accent); // note-views-panel-source
+        expect(noteViewsPanel.sourceFill).assertEqual(c.accentContainer); // note-views-panel-source-fill
+        expect(noteViewsPanel.checkEdge).assertEqual(c.outlineStrong); // note-views-panel-check-edge
+        expect(noteViewsPanel.check).assertEqual(c.accent); // note-views-panel-check
+        expect(noteViewsPanel.checkIcon).assertEqual(c.onAccent); // note-views-panel-check-icon
+        expect(noteViewsPanel.rule).assertEqual(c.outline); // note-views-panel-rule
+        expect(noteViewsPanel.node).assertEqual(c.surfaceSunken); // note-views-panel-node
+        expect(noteViewsPanel.nodeEdge).assertEqual(c.outlineStrong); // note-views-panel-node-edge
+        expect(noteViewsPanel.link).assertEqual(c.outlineStrong); // note-views-panel-link
+        expect(noteViewsPanel.stale).assertEqual(c.warningContainer); // note-views-panel-stale
+        expect(noteViewsPanel.staleIcon).assertEqual(c.warning); // note-views-panel-stale-icon
+        expect(noteViewsPanel.staleText).assertEqual(c.onSurface); // note-views-panel-stale-text
+        expect(noteViewsPanel.chosen).assertEqual(c.accent); // note-views-panel-chosen
+        expect(noteViewsPanel.field).assertEqual(c.surfaceSunken); // note-views-panel-field
+        expect(noteViewsPanel.fieldEdge).assertEqual(c.outlineStrong); // note-views-panel-field-edge
+        expect(noteViewsPanel.placeholder).assertEqual(c.onSurfaceMuted); // note-views-panel-placeholder
+        expect(noteViewsPanel.primary).assertEqual(c.accent); // note-views-panel-primary
+        expect(noteViewsPanel.primaryLabel).assertEqual(c.onAccent); // note-views-panel-primary-label
+        expect(noteViewsPanel.action).assertEqual(c.accent); // note-views-panel-action
+        expect(noteViewsPanel.highlight).assertEqual(c.surfaceSunken); // note-views-panel-highlight
+        expect(noteViewsPanel.disabled).assertEqual(c.onSurfaceDisabled); // note-views-panel-disabled
+        expect(noteViewsPanel.focus).assertEqual(c.focusRing); // note-views-panel-focus
+      });
+    });
+    it('waveformBarsAndPlayedPart', 0, () => {
+      // 240 vp hold 48 bars of 3 vp with 2 vp gaps; quiet bars still show (at least 0.12).
+      const bars: number[] = InkWave.bars([0, 0.5, 1], 240);
+      expect(bars.length).assertEqual(48);
+      expect(bars[0]).assertEqual(0.12);
+      expect(bars[47]).assertEqual(1);
+      expect(InkWave.bars([], 10).length).assertEqual(2);
+      expect(InkWave.played(48, 0.5)).assertEqual(24);
+      expect(InkWave.played(48, 2)).assertEqual(48);
+      expect(InkWave.played(48, -1)).assertEqual(0);
     });
 
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
@@ -1808,9 +2005,12 @@ export default function inkDesignTest() {
         'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph',
         'editor-blocks', 'format-bar', 'link-suggestions', 'backlinks', 'note-info', 'local-graph', 'table-view', 'kanban-board',
         'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card',
-        'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row'].forEach((id: string) => {
+        'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row',
+        'recording-bar', 'audio-player', 'transcript', 'assistant-messages', 'recognition-result', 'ask-card', 'note-views-panel'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 8, Recording and assistant: all 7 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 8).length).assertEqual(7);
       // Group 7, Study and tasks: all 10 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 7).length).assertEqual(10);
       // Group 6, Reading and writing: all 16 elements.
