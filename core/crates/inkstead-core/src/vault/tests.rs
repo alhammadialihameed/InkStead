@@ -622,6 +622,27 @@ fn search_finds_the_title_but_not_the_text() {
 }
 
 #[test]
+fn an_encrypted_note_in_the_trash_stays_sealed_in_the_log() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    let entry = d.lib.trash_item(&item.path).unwrap();
+    // Locking and unlocking reseals and compacts the log.
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    d.lib.log().compact(&Default::default()).unwrap();
+    assert!(
+        !readable_anywhere(d.root(), SECRET),
+        "the note in the trash came out of its seal"
+    );
+    // Back from the trash, it is whole.
+    let back = d.lib.restore_trash(&entry.id).unwrap();
+    assert!(d.lib.open_note(&back.path).unwrap().text().contains(SECRET));
+    assert!(!readable_anywhere(d.root(), SECRET));
+}
+
+#[test]
 fn another_device_gets_the_note_sealed_and_needs_the_password() {
     let a = with_note();
     let b = Device::new();

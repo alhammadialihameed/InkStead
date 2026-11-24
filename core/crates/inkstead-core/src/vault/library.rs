@@ -132,11 +132,20 @@ impl Library {
     /// Item ids of the encrypted notes in `tree`, for the vault's sealed
     /// set.
     pub(crate) fn sealed_items(tree: &crate::manifest::Tree) -> HashSet<String> {
-        tree.paths
+        let live = tree
+            .paths
             .iter()
             .filter(|(_, p)| is_encrypted_path(p))
-            .map(|(id, _)| id.to_string())
-            .collect()
+            .map(|(id, _)| id.to_string());
+        // An encrypted note in the trash (or in a trashed folder) has no
+        // path, but stays sealed: compacting or resealing the log must not
+        // open its records.
+        let trashed = tree
+            .entries
+            .iter()
+            .filter(|(id, e)| !tree.paths.contains_key(*id) && is_encrypted_path(&e.name))
+            .map(|(id, _)| id.to_string());
+        live.chain(trashed).collect()
     }
 
     pub fn encryption_status(&self) -> Result<EncryptionStatus> {
