@@ -487,6 +487,39 @@ restored at launch, five cold starts 17 seconds apart, then five opens of the no
   the editor while its caches are cold. Phases 3 and 4 rebuild the editor's chrome; until then there is no obvious
   single cause to fix.
 
+## The first notebook opened after a launch, warmed up (#183), iPad simulator, 24 November 2026
+
+The first notebook opened after a launch took about 200 ms more than the next ones.
+- **Cause.** A native profile of that first open, with no test tool reading the screen, shows the main-thread pass of
+  about 230 ms. About half of it is the Swift runtime looking up protocol conformances and generic type metadata of
+  the editor's SwiftUI views for the first time in the process (`swift_conformsToProtocol`,
+  `swift_getTypeByMangledName`, `_checkGenericRequirements`).
+- **The change.** Once the launch's deferred work is done, the editor is built once, out of sight. It uses an empty
+  notebook of an in-memory stub library, with a `LibraryStore` of its own, and is taken down two frames later
+  (`EditorWarmUp`). The `isEditorWarmUp` environment value keeps that editor from showing a tip or doing the work of
+  closing a notebook. It does not run when the launch brought a notebook back.
+
+**How it was measured.**
+- Release build without coverage counters, iPad Air 11 (M2) simulator, 1-minute load 2.5 to 4.3.
+- Cold launches into the library, with `-perf.openCycle`, so the opens come from the app and no tool reads the screen.
+- The same build each time, with and without `-perf.noWarmEditor`, back to back.
+
+| | Without the warm-up (4 launches) | With the warm-up (5 launches) |
+|---|---|---|
+| First open after launch: `open notebook` | 182 to 237 ms | 43 to 85 ms |
+| First open: worst late frame | 178 to 228 ms | 75 to 112 ms |
+| First open: main thread busy | 227 to 289 ms | 65 to 139 ms |
+| Second and third opens: worst late frame | 61 to 89 ms | 69 to 83 ms |
+| The warm-up itself, about 3 s after the first frame | — | 132 to 149 ms on the main thread, while the library is idle |
+
+- **The first open is now as fast as the next ones.** Its worst frame drops from about 200 ms to about 80 ms.
+- **The launch is unchanged.** The warm-up runs after the deferred work, well after the library is usable.
+- **Its one long frame comes while nothing moves.** That frame is about 150 ms, around 3 s after the launch.
+
+**Not from this change.** In these runs, about 0.6 s went from the programmatic open to the editor's first frame:
+0.63 to 0.86 s, the same with and without the warm-up. An hour earlier on the same simulator it was 0.1 to 0.27 s. This
+needs a look on a device: the open's zoom, or the simulator's state.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.

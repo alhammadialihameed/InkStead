@@ -137,6 +137,8 @@ before `launch: first frame`.
 | Make the performance notebook | `-demo.perf` | `--ez demo.perf true` | `--pb demo.perf true` |
 | Frame and ink latency counters | `-perf.frames` | `--ez perf.frames true` | (trace sections are always on) |
 | Record touches | `-touch.record` | `--ez touch.record true` | `--pb touch.record true` |
+| Open the performance notebook three times, 3 s apart, after the launch's deferred work (no test tool reading the screen, #183) | `-perf.openCycle` | — | — |
+| Leave out the editor warm-up after launch (to compare the first open with and without it, #183) | `-perf.noWarmEditor` | — | — |
 | The core's wet-ink path (#182) | (always) | (always) | `--pb coreWetInk true` or `false`; kept until set again |
 
 All of them are read only in debug builds, except that Apple's launch arguments are read in any build started from

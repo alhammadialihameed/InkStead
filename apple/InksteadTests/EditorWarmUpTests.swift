@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+@testable import Inkstead
+
+/// #183: the editor built once out of sight after launch, so the first notebook opens as fast as
+/// the next ones.
+@MainActor
+final class EditorWarmUpTests: XCTestCase {
+    func testTheEditorIsBuiltOutOfSightAndTakenDownAgain() throws {
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+        try XCTSkipIf(window == nil, "the test host has no key window")
+        let subviews = window?.subviews.count ?? 0
+        let tip = Tips.shared.current
+
+        EditorWarmUp.run()
+        XCTAssertTrue(EditorWarmUp.isRunning, "the editor was not built")
+        XCTAssertEqual(window?.subviews.count, subviews + 1)
+        XCTAssertEqual(window?.subviews.first?.alpha, 0, "the warm-up editor must not be seen")
+        XCTAssertEqual(window?.subviews.first?.accessibilityElementsHidden, true)
+
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !EditorWarmUp.isRunning }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the warm-up editor was not taken down")
+        XCTAssertEqual(window?.subviews.count, subviews)
+        // Past the editor's 600 ms before it shows the pen settings tip: the warm-up shows none.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        XCTAssertEqual(Tips.shared.current, tip)
+    }
+}
