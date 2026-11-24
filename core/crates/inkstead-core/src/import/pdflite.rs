@@ -1288,6 +1288,7 @@ impl Doc {
 
     /// The page's content, all streams joined by a line break; `None` past
     /// `MAX_PAGE_CONTENT` in all.
+    #[cfg(test)]
     pub fn page_content(&self, page: &PageInfo) -> Option<Vec<u8>> {
         self.page_content_counted(page).0
     }
