@@ -37,6 +37,8 @@ fun InkSearchField(
     modifier: Modifier = Modifier,
     onSearch: (String) -> Unit = {},
     enabled: Boolean = true,
+    /** On the input itself (a test tag, a focus requester); [modifier] places the field. */
+    fieldModifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(28.dp)
@@ -55,6 +57,7 @@ fun InkSearchField(
             expanded = false,
             onExpandedChange = {},
             enabled = enabled,
+            modifier = fieldModifier,
             placeholder = { Text(placeholder) },
             leadingIcon = { Icon(painterResource(InkIcon.Search.res), contentDescription = null) },
             trailingIcon = if (query.isNotEmpty() && enabled) {

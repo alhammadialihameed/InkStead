@@ -76,6 +76,7 @@ import org.inkstead.app.ui.LockScreen
 import java.util.WeakHashMap
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkSwitch
 
 /** One model per repository for the whole process, shared by the screens and auto-lock. */
@@ -246,21 +247,27 @@ fun SecureField(
     last: Boolean = false,
     password: Boolean = true,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        enabled = enabled,
-        isError = isError,
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = if (password) KeyboardType.Password else KeyboardType.Ascii,
+    if (password) {
+        InkPasswordField(
+            value,
+            onValueChange,
+            label,
+            stringResource(R.string.password_show), stringResource(R.string.password_hide),
+            enabled = enabled,
+            isError = isError,
             imeAction = if (last) ImeAction.Done else ImeAction.Next,
-            autoCorrectEnabled = false,
-        ),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    )
+            fieldModifier = Modifier.testTag(tag),
+        )
+    } else {
+        org.inkstead.inkdesign.InkTextField(
+            value,
+            onValueChange,
+            label,
+            modifier = Modifier.fillMaxWidth().testTag(tag),
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = if (last) ImeAction.Done else ImeAction.Next, autoCorrectEnabled = false),
+        )
+    }
 }
 
 /** The strength bar under a new password, with its label. */
