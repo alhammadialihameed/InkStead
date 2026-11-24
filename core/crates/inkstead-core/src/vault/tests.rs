@@ -622,6 +622,30 @@ fn search_finds_the_title_but_not_the_text() {
 }
 
 #[test]
+fn an_unlocked_device_reseals_its_own_log_when_a_note_is_encrypted_elsewhere() {
+    let a = with_note();
+    let b = Device::new();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    // B writes into the note while it is still plain: B's own log has it.
+    let note = b.lib.open_note("Private/Diary.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.replace(end, 0, "Marigold harbour\n").unwrap();
+    note.save().unwrap();
+    drop(note);
+    sync(&b.lib, &a.lib);
+
+    // A encrypts it; B, unlocked all the while, receives that.
+    a.lib.encrypt_item("Private/Diary.md").unwrap();
+    sync(&a.lib, &b.lib);
+    assert!(b.lib.item("Private/Diary.md.age").is_ok());
+    assert!(!b.lib.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(b.root(), "Marigold harbour"));
+    assert!(!readable_anywhere(b.root(), SECRET));
+}
+
+#[test]
 fn another_device_gets_the_note_sealed_and_needs_the_password() {
     let a = with_note();
     let b = Device::new();
