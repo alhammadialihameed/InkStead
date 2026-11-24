@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `3ea35561`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `2edae161`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -50,7 +50,7 @@ rows and on the phone's own UI tests.
 | [Text box](text.md) | 8 | 3 | 7 | 7 | 3 | 6 |  |
 | [Table](table.md) | 9 | 6 | 4 | 3 | 4 | 3 |  |
 | [Formula](formula.md) | 7 | 5 | 5 | 6 | 5 | 4 | 1 |
-| [Live math](live-math.md) | 9 | 8 | 2 | 4 | 2 | 5 | 3 |
+| [Live math](live-math.md) | 9 | 8 | 3 | 4 | 2 | 5 | 2 |
 | [Held finger](held-finger.md) | 8 | 6 | 5 | 5 | 6 | 3 |  |
 | [Note menu](note-menu.md) | 7 | 1 | 5 | 7 | 1 | 6 | 1 |
 | [Sticky notes](sticky-notes.md) | 8 | 8 | 4 | 4 | 4 | 0 |  |
@@ -217,10 +217,10 @@ rows and on the phone's own UI tests.
 
 | Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |
 |---|---|---|---|---|---|---|---|
-| T1 lasso › Math | — | ❌ failed 24 Nov · app | ✅ 24 Nov · app | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T1 lasso › Math | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T2 reading | ✅ 2 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T3 clean preview | — | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
-| T4 edit and act | ✅ 2 24 Nov | ✅ 24 Nov · app/stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T4 edit and act | ✅ 2 24 Nov | ❌ failed 24 Nov · app/stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 unreadable | ✅ 2 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T6 back to ink | ✅ 1 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T7 Arabic | ✅ 2 24 Nov | ◽ core, 🖥 sim | ◽ core, 🖥 sim | — | ◽ core, 🖥 sim | ◽ core, 🖥 sim | — |
@@ -233,7 +233,7 @@ rows and on the phone's own UI tests.
 | T2 answer appears | ✅ 3 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T3 variables | ✅ 4 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T4 recompute | ✅ 3 24 Nov | ❌ failed 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
-| T5 trace card | — | ❌ failed 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T5 trace card | — | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T6 errors | ✅ 6 24 Nov | ❌ failed 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T7 over other ink | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T8 not every `=` | ✅ 2 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -329,7 +329,7 @@ the specs name.
 **iPad simulator (iPad Air 11-inch)**, `xcodebuild test -scheme Inkstead` with the core linked:
 
 - `InksteadTests`: `MoreShapesTests` (2), `PencilGrainTests` (1)
-- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1), `LiveMathUITests` (3), `NoteMenuUITests` (1), `PerfUITests` (2), `RulerUITests` (2)
+- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1), `LiveMathUITests` (2), `NoteMenuUITests` (1), `PerfUITests` (2), `RulerUITests` (2)
 
 **iPhone simulator**, `xcodebuild test -scheme Inkstead` with the core linked:
 
