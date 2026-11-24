@@ -25,6 +25,8 @@ use inkstead_core::{
 };
 
 const PASSWORD: &str = "correct horse battery staple";
+/// How long a changed file waits before it counts as an outside edit.
+const SETTLE_MS: i64 = 150;
 const TONE: &[u8] = include_bytes!("fixtures/tone.aac");
 const A: &str = "d-01JC0000000000000000000AAA";
 const B: &str = "d-01JC0000000000000000000BBB";
@@ -53,7 +55,7 @@ impl Device {
                 device_id: Some(DeviceId::parse(device).unwrap()),
                 app_data_dir: Some(parent.join("data")),
                 cloud_folder: true,
-                settle_ms: Some(0),
+                settle_ms: Some(SETTLE_MS),
             },
         )
         .unwrap()
@@ -68,47 +70,63 @@ impl Device {
     }
 }
 
-/// The files a provider sees in a library folder: not the device's own
-/// `.inkstead/local`, not temporary files.
-fn provided(root: &Path) -> std::collections::BTreeSet<String> {
+/// The files a provider sees in a library folder, with their content:
+/// not the device's own `.inkstead/local`, not temporary files.
+fn provided(root: &Path) -> BTreeMap<String, Vec<u8>> {
     walk(root)
         .into_iter()
         .map(|p| p.strip_prefix(root).unwrap().to_string_lossy().into_owned())
         .filter(|r| !r.starts_with(".inkstead/local") && !r.ends_with(".inkstead-tmp"))
+        .filter_map(|r| fs::read(root.join(&r)).ok().map(|b| (r, b)))
         .collect()
 }
 
-/// The provider, once each way: what one side removed since the provider
-/// last looked goes on the other side too; then what changed is copied
-/// (A's first, so for a file changed on both, B's copy is the one kept,
-/// as a provider's "last writer wins").
-fn provider(a: &Path, b: &Path, seen: &mut [std::collections::BTreeSet<String>; 2]) {
+/// What the provider last saw in sync on both sides.
+type Seen = BTreeMap<String, Vec<u8>>;
+
+/// The provider, once: a file added, changed or removed on one side since
+/// it last looked goes to the other side. A file changed on both sides
+/// keeps the newer one (a provider's "last writer wins").
+fn provider(a: &Path, b: &Path, seen: &mut Seen) {
     let (now_a, now_b) = (provided(a), provided(b));
-    let gone_a: Vec<String> = seen[0].difference(&now_a).cloned().collect();
-    let gone_b: Vec<String> = seen[1].difference(&now_b).cloned().collect();
-    for rel in &gone_a {
-        let _ = fs::remove_file(b.join(rel));
-    }
-    for rel in &gone_b {
-        let _ = fs::remove_file(a.join(rel));
-    }
-    let copy = |from: &Path, to: &Path, skip: &[String]| {
-        for rel in provided(from) {
-            if skip.contains(&rel) {
-                continue;
-            }
-            let target = to.join(&rel);
-            let bytes = fs::read(from.join(&rel)).unwrap();
-            if fs::read(&target).ok().as_deref() != Some(bytes.as_slice()) {
+    let mut names: std::collections::BTreeSet<&String> = now_a.keys().collect();
+    names.extend(now_b.keys());
+    names.extend(seen.keys());
+    let names: Vec<String> = names.into_iter().cloned().collect();
+    for rel in names {
+        let (va, vb, was) = (now_a.get(&rel), now_b.get(&rel), seen.get(&rel));
+        if va == vb {
+            continue;
+        }
+        let changed_a = va != was;
+        let changed_b = vb != was;
+        let from_a = match (changed_a, changed_b) {
+            (true, false) => true,
+            (false, true) => false,
+            // Both: the newer file wins; a removal loses to an edit.
+            _ => match (va, vb) {
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                _ => {
+                    let m = |root: &Path| fs::metadata(root.join(&rel)).and_then(|m| m.modified()).ok();
+                    m(a) >= m(b)
+                }
+            },
+        };
+        let (src, dst, value) = if from_a { (a, b, va) } else { (b, a, vb) };
+        let _ = src;
+        let target = dst.join(&rel);
+        match value {
+            Some(bytes) => {
                 fs::create_dir_all(target.parent().unwrap()).unwrap();
                 fs::write(&target, bytes).unwrap();
             }
+            None => {
+                let _ = fs::remove_file(&target);
+            }
         }
-    };
-    copy(a, b, &gone_b);
-    copy(b, a, &gone_a);
-    seen[0] = provided(a);
-    seen[1] = provided(b);
+    }
+    *seen = provided(a);
 }
 
 fn walk(dir: &Path) -> Vec<PathBuf> {
@@ -234,8 +252,8 @@ struct Journey {
     strokes: usize,
     recordings: usize,
     step: String,
-    /// What the provider last saw on each side.
-    seen: std::cell::RefCell<[std::collections::BTreeSet<String>; 2]>,
+    /// What the provider last saw in sync.
+    seen: std::cell::RefCell<Seen>,
 }
 
 impl Journey {
@@ -258,7 +276,8 @@ impl Journey {
     /// The provider copies both ways and both libraries read what came,
     /// until nothing changes.
     fn settle(&self) {
-        for _ in 0..4 {
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(SETTLE_MS as u64 + 50));
             provider(&self.a.root(), &self.b.root(), &mut self.seen.borrow_mut());
             for d in [&self.a, &self.b] {
                 if let Err(e) = d.lib.rescan() {
@@ -431,4 +450,157 @@ fn notes_notebooks_and_recordings_through_encryption_sync_and_the_trash() {
     j.check_same();
     let text = b.open_note("Private/Diary.md").unwrap().text();
     assert!(text.contains("Saffron lighthouse"), "{text}");
+}
+
+
+/// A small xorshift generator: a journey repeats from its seed.
+struct Rng(u64);
+
+impl Rng {
+    fn below(&mut self, n: usize) -> usize {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        (x % n as u64) as usize
+    }
+}
+
+/// The note's path now (it gains or loses `.age` with the encryption),
+/// when it is not in the trash.
+fn note_path(lib: &Library) -> Option<String> {
+    ["Private/Diary.md", "Private/Diary.md.age"]
+        .into_iter()
+        .find(|p| lib.item(p).is_ok())
+        .map(str::to_owned)
+}
+
+/// Random journeys from fixed seeds (more with `JOURNEY_SEEDS=n`): edits,
+/// ink and recordings on either side, syncs, locking, encrypting and
+/// decrypting the folder, the trash. Every word written must end up once
+/// on both sides; the invariants hold after every step.
+#[test]
+fn random_journeys_keep_every_invariant() {
+    let seeds: u64 = std::env::var("JOURNEY_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2);
+    let first: u64 = std::env::var("JOURNEY_FIRST").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+    for seed in first..first + seeds {
+        random_journey(seed, 24);
+    }
+}
+
+fn random_journey(seed: u64, steps: usize) {
+    let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let mut j = Journey::new();
+    let (a, b) = (Arc::clone(&j.a.lib), Arc::clone(&j.b.lib));
+    a.create_folder("", "Private").unwrap();
+    let diary = a.create_note("Private", "Diary").unwrap().path;
+    write(&a, &diary, |_| "# Diary\n".into());
+    a.create_notebook_in("Private", "Lab").unwrap();
+    a.set_up_encryption(PASSWORD, false).unwrap();
+    j.settle();
+    let mut words: Vec<String> = Vec::new();
+    let mut encrypted = false;
+    for n in 0..steps {
+        let side = rng.below(2);
+        let (lib, name) = if side == 0 { (&a, "A") } else { (&b, "B") };
+        let unlocked = lib.encryption_unlocked() || !encrypted;
+        let op = rng.below(8);
+        let label = format!("seed {seed} step {n}: {name} op {op}");
+        j.step(&label);
+        match op {
+            // Write a word into the diary.
+            0 | 1 if unlocked => {
+                if let Some(path) = note_path(lib) {
+                    let word = format!("Word{seed}x{n}");
+                    write(lib, &path, |t| format!("{t}{word}\n"));
+                    words.push(word);
+                }
+            }
+            2 if unlocked => j.draw(lib, "Private/Lab.ink", 50.0 + n as f64 * 10.0),
+            3 if unlocked => j.record(lib, "Private/Lab.ink", &format!("Take {n}")),
+            // Lock or unlock.
+            4 if encrypted => {
+                if lib.encryption_unlocked() {
+                    lib.lock_encryption().unwrap();
+                } else {
+                    lib.unlock_encryption(PASSWORD).unwrap();
+                }
+            }
+            // Encrypt or decrypt the folder (both sides unlocked, as a
+            // person would do it).
+            5 => {
+                for l in [&a, &b] {
+                    if !l.encryption_unlocked() {
+                        l.unlock_encryption(PASSWORD).unwrap();
+                    }
+                }
+                j.settle();
+                if encrypted {
+                    lib.decrypt_item("Private").unwrap();
+                } else {
+                    lib.encrypt_item("Private").unwrap();
+                }
+                encrypted = !encrypted;
+                // The other side has it once synced.
+                j.settle();
+            }
+            // The diary to the trash and back on the other side.
+            6 if unlocked => {
+                // An edit not synced yet wins over the delete (ORG-05), so
+                // the trash comes after a sync.
+                for l in [&a, &b] {
+                    if encrypted && !l.encryption_unlocked() {
+                        l.unlock_encryption(PASSWORD).unwrap();
+                    }
+                }
+                j.settle();
+                if let Some(path) = note_path(lib) {
+                    lib.trash_item(&path).unwrap();
+                    j.settle();
+                    let other = if side == 0 { &b } else { &a };
+                    if !other.encryption_unlocked() && encrypted {
+                        other.unlock_encryption(PASSWORD).unwrap();
+                    }
+                    let entry = other
+                        .list_trash()
+                        .unwrap()
+                        .into_iter()
+                        .find(|e| e.name.starts_with("Diary"))
+                        .unwrap_or_else(|| {
+                            panic!(
+                                "[{label}] the diary is not in the other trash: trash {:?}, note there {:?}, encrypted {encrypted}, on this side {:?}",
+                                other.list_trash().unwrap().iter().map(|e| (&e.name, &e.id)).collect::<Vec<_>>(),
+                                note_path(other),
+                                note_path(lib),
+                            )
+                        });
+                    other.restore_trash(&entry.id).unwrap();
+                }
+            }
+            _ => {}
+        }
+        j.secrets = if encrypted { words.clone() } else { Vec::new() };
+        j.check();
+        if rng.below(3) == 0 || n + 1 == steps {
+            j.step(&format!("{label}, then sync"));
+            // Reading both sides needs both unlocked.
+            for l in [&a, &b] {
+                if encrypted && !l.encryption_unlocked() {
+                    l.unlock_encryption(PASSWORD).unwrap();
+                }
+            }
+            j.settle();
+            j.check();
+            j.check_same();
+            let path = note_path(&a).expect("the diary is there");
+            let text = a.open_note(&path).unwrap().text();
+            for w in &words {
+                assert_eq!(text.matches(w.as_str()).count(), 1, "[{}] {w} in {text:?}", j.step);
+            }
+        }
+    }
 }
