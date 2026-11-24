@@ -171,6 +171,14 @@
     {
       "name": "ink_version_current",
       "value": "الحالي"
+    },
+    {
+      "name": "ink_width",
+      "value": "العرض"
+    },
+    {
+      "name": "ink_mm_spoken",
+      "value": "%s مليمتر"
     }
   ]
 }

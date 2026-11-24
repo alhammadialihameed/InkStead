@@ -60,6 +60,7 @@ import {
   InkVersionRow
 } from '../lists/InkRows';
 import { InkNotebookTile, InkQuickCaptureTile, InkSwatch, InkTemplateTile } from '../lists/InkTiles';
+import { InkPenSwatch, InkToolButton, InkWidthPicker, InkWidthSlider } from '../tools/InkToolControls';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -147,7 +148,11 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('trash-row', 'Trash row', 4),
     new InkGalleryEntry('version-history', 'Version history', 4),
     new InkGalleryEntry('quick-capture', 'Quick capture', 4),
-    new InkGalleryEntry('template-tile', 'Template tile', 4)
+    new InkGalleryEntry('template-tile', 'Template tile', 4),
+    new InkGalleryEntry('swatch', 'Swatch', 5),
+    new InkGalleryEntry('width-picker', 'Width picker', 5),
+    new InkGalleryEntry('width-slider', 'Width slider', 5),
+    new InkGalleryEntry('tool-button', 'Tool button', 5)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -246,6 +251,9 @@ export struct InkGallery {
 const GALLERY_PEN: string = 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z';
 const GALLERY_UNDO: string = 'M 9 7 L 4 12 L 9 17 M 4 12 L 15 12 C 18 12 20 14 20 17';
 const GALLERY_SEARCH: string = 'M 10 4 A 6 6 0 1 1 10 16 A 6 6 0 1 1 10 4 M 15 15 L 20 20';
+/** Pen colors from the stored palette (the same in every theme), and their names. */
+const GALLERY_INKS: string[] = ['#1A1A1A', '#1F5FBF', '#D62828', '#FFFFFF'];
+const GALLERY_INK_NAMES: string[] = ['Black', 'Blue', 'Red', 'White'];
 
 /** An element's states from its element page, in one theme. */
 @Component
@@ -285,6 +293,11 @@ struct InkGallerySamples {
   @State fingerOn: boolean = false;
   @State tabAt: number = 1;
   @State sidebarPlace: string = 'physics';
+  @State inkAt: number = 1;
+  @State widthAt: number = 1;
+  @State widthMm: number = 0.7;
+  @State toolAt: number = 0;
+  @State fingerDraw: boolean = false;
   @State openTab: number = 0;
   @State splitDragging: boolean = false;
   @State stepAt: number = 1;
@@ -1058,6 +1071,50 @@ struct InkGallerySamples {
           }, (name: string) => name)
           InkTemplateTile({ name: 'Weekly review', line: 'Goals, wins, next steps', card: true, theme: this.theme })
             .width(120)
+        }
+      } else if (this.entry === 'swatch') {
+        Row() {
+          ForEach(GALLERY_INKS, (ink: string, i: number) => {
+            InkPenSwatch({ color: ink, label: GALLERY_INK_NAMES[i], selected: this.inkAt === i, theme: this.theme,
+              controlId: i === 1 ? `gallery-swatch-${this.theme}` : '', onChoose: () => {
+                this.inkAt = i;
+              } })
+          }, (ink: string) => ink)
+          InkPenSwatch({ color: '#FFE45C', label: 'Yellow', highlighter: true, theme: this.theme })
+          InkPenSwatch({ color: '#1F5FBF', label: 'Blue', available: false, theme: this.theme })
+        }
+      } else if (this.entry === 'width-picker') {
+        InkWidthPicker({ widths: [0.3, 0.5, 1.0], selected: this.widthAt, theme: this.theme,
+          controlId: `gallery-width-${this.theme}`, onSelect: (i: number) => {
+            this.widthAt = i;
+          } })
+        InkWidthPicker({ widths: [0.3, 0.5, 1.0], selected: 1, available: false, theme: this.theme })
+      } else if (this.entry === 'width-slider') {
+        InkWidthSlider({ mm: this.widthMm, ink: '#1F5FBF', theme: this.theme, controlId: `gallery-width-slider-${this.theme}`,
+          onValue: (mm: number) => {
+            this.widthMm = mm;
+          } })
+        InkWidthSlider({ mm: 2, ink: '#D62828', available: false, showPreview: false, theme: this.theme })
+      } else if (this.entry === 'tool-button') {
+        Row({ space: Spacing.s1 }) {
+          InkToolButton({ icon: GALLERY_PEN, label: 'Pen', ink: '#1F5FBF', inkName: 'blue', selected: this.toolAt === 0,
+            theme: this.theme, controlId: `gallery-tool-${this.theme}`, onTap: () => {
+              this.toolAt = 0;
+            } })
+          InkToolButton({ icon: GALLERY_PEN, label: 'Highlighter', ink: '#FFE45C', inkName: 'yellow',
+            selected: this.toolAt === 1, theme: this.theme, onTap: () => {
+              this.toolAt = 1;
+            } })
+          InkToolButton({ icon: GALLERY_SEARCH, label: 'Lasso', selected: this.toolAt === 2, theme: this.theme,
+            onTap: () => {
+              this.toolAt = 2;
+            } })
+          InkToolButton({ icon: GALLERY_PEN, label: 'Draw with finger', on: this.fingerDraw, theme: this.theme,
+            onTap: () => {
+              this.fingerDraw = !this.fingerDraw;
+            } })
+          InkToolButton({ icon: GALLERY_PEN, label: 'Pen', ink: '#1F5FBF', inkName: 'blue', available: false,
+            theme: this.theme })
         }
       }
     }

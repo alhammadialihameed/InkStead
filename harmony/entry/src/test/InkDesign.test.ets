@@ -67,7 +67,12 @@ import {
   InkTabsLook,
   InkTagChipLook,
   InkTextFieldLook,
+  InkPenSwatchLook,
   InkTheme,
+  InkToolButtonLook,
+  InkWidthPickerLook,
+  InkWidthScale,
+  InkWidthSliderLook,
   ThemeColors,
   themeColors,
   ThemeId,
@@ -778,6 +783,58 @@ export default function inkDesignTest() {
       });
     });
 
+    it('group5ToolControlsUseTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const swatch = InkPenSwatchLook.of(c);
+        expect(swatch.ring).assertEqual(c.outlineStrong);           // swatch-ring
+        expect(swatch.selected).assertEqual(c.accent);              // swatch-selected
+        expect(swatch.empty).assertEqual(c.surfaceSunken);          // swatch-empty
+        expect(swatch.disabled).assertEqual(c.onSurfaceDisabled);   // swatch-disabled
+        const picker = InkWidthPickerLook.of(c, true);
+        expect(picker.track).assertEqual(c.surfaceSunken);          // width-picker-track
+        expect(picker.pill).assertEqual(c.accent);                  // width-picker-pill
+        expect(picker.dot).assertEqual(c.onSurface);                // width-picker-dot
+        expect(picker.dotOnPill).assertEqual(c.onAccent);           // width-picker-dot-on-pill
+        expect(picker.value).assertEqual(c.onSurfaceMuted);         // width-picker-value
+        const pickerOff = InkWidthPickerLook.of(c, false);
+        expect(pickerOff.dot).assertEqual(c.onSurfaceDisabled);     // width-picker-disabled
+        expect(pickerOff.dotOnPill).assertEqual(c.surfaceRaised);   // width-picker-dot-on-pill-disabled
+        const slider = InkWidthSliderLook.of(c, true);
+        expect(slider.track).assertEqual(c.surfaceSunken);          // width-slider-track
+        expect(slider.tick).assertEqual(c.outlineStrong);           // width-slider-tick
+        expect(slider.thumb).assertEqual(c.accent);                 // width-slider-thumb
+        expect(slider.halo).assertEqual(c.surfaceRaised);           // width-slider-halo
+        expect(slider.preview).assertEqual(c.page);                 // width-slider-preview
+        expect(InkWidthSliderLook.of(c, false).thumb).assertEqual(c.onSurfaceDisabled); // width-slider-disabled
+        const tool = InkToolButtonLook.of(c);
+        expect(tool.icon).assertEqual(c.onSurface);                 // tool-button-icon
+        expect(tool.inkEdge).assertEqual(c.outlineStrong);          // tool-button-ink-edge
+        expect(tool.selectedFill).assertEqual(c.accentContainer);   // tool-button-selected-fill
+        expect(tool.selectedEdge).assertEqual(c.accent);            // tool-button-selected-edge
+        expect(tool.selectedIcon).assertEqual(c.onAccentContainer); // tool-button-selected-icon
+        expect(tool.disabled).assertEqual(c.onSurfaceDisabled);     // tool-button-disabled
+      });
+    });
+
+    it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
+      expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
+      expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
+      expect(Math.round(InkWidthScale.position(20))).assertEqual(100);
+      expect(Math.round(InkWidthScale.position(100))).assertEqual(100);
+      expect(InkWidthScale.mm(0)).assertEqual(0.2);
+      expect(InkWidthScale.mm(50)).assertEqual(2);
+      expect(InkWidthScale.mm(100)).assertEqual(20);
+      // Round trip within 0.1 mm below 5 mm, 0.5 mm above.
+      [0.3, 0.5, 0.7, 1, 1.4, 3].forEach((mm: number) => {
+        expect(InkWidthScale.mm(InkWidthScale.position(mm))).assertEqual(mm);
+      });
+      expect(InkWidthScale.mm(InkWidthScale.position(7.5))).assertEqual(7.5);
+      expect(InkWidthPickerLook.dotSize(0)).assertEqual(4);
+      expect(InkWidthPickerLook.dotSize(1)).assertEqual(16);
+      expect(InkWidthPickerLook.dotSize(2)).assertEqual(16);
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
@@ -786,7 +843,8 @@ export default function inkDesignTest() {
         'document-tabs', 'split-view', 'page-position-pill', 'banner', 'toast', 'tip', 'sync-status', 'progress',
         'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet',
         'list-row', 'settings-rows', 'notebook-tile', 'cover-picker', 'folder-look-picker', 'search-result', 'trash-row',
-        'version-history', 'quick-capture', 'template-tile'].forEach((id: string) => {
+        'version-history', 'quick-capture', 'template-tile', 'swatch', 'width-picker', 'width-slider',
+        'tool-button'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

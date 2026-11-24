@@ -171,6 +171,14 @@
     {
       "name": "ink_version_current",
       "value": "Current"
+    },
+    {
+      "name": "ink_width",
+      "value": "Width"
+    },
+    {
+      "name": "ink_mm_spoken",
+      "value": "%s millimeters"
     }
   ]
 }
