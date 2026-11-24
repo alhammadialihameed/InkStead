@@ -6,11 +6,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -78,7 +78,8 @@ fun InkSlider(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                // The touch target reaches 48 dp around the 44 dp track and bar.
+                .minimumInteractiveComponentSize()
                 .inkFocusRing(interactions, SliderTokens.focus(ink), corner = 12.dp)
                 .semantics {
                     contentDescription = label

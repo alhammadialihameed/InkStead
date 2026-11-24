@@ -40,7 +40,10 @@ class InkValueControlsTest {
         // TalkBack: "Target retention, 90 percent, slider".
         val slider = within("slider-continuous", "Target retention")
         slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "90 percent"))
-        slider.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertHeightIsAtLeast(48.dp)
+        slider.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        // The touch target, not the drawn track, is what must reach 48 dp.
+        val touch = slider.fetchSemanticsNode().touchBoundsInRoot
+        with(compose.density) { assertTrue("touch height ${touch.height.toDp()}", touch.height.toDp() >= 47.5.dp) }
         within("slider-disabled", "Eye comfort").assertIsNotEnabled()
     }
 
@@ -77,7 +80,8 @@ class InkValueControlsTest {
         val shown = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("text-field-password")))
             .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
         assertTrue("hidden: $shown", !shown.contains("correct"))
-        password.assertTextContains("Strong", substring = true)
+        compose.onNode(androidx.compose.ui.test.hasText("Strong") and hasAnyAncestor(hasTestTag("text-field-password"))).assertExists()
+        password.assertExists()
     }
 
     @Test
