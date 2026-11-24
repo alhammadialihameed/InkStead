@@ -24,6 +24,11 @@ export class InkTabBarLook {
     look.disabled = TabBarTokens.labelDisabled(c);
     return look;
   }
+
+  /** The bar grows with large text so two-line labels aren't cut: 56 vp at 100 %, up to 2x. */
+  static height(fontScale: number): number {
+    return Math.round(56 * Math.min(2, Math.max(1, fontScale)));
+  }
 }
 
 /**

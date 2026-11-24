@@ -633,6 +633,10 @@ export default function inkDesignTest() {
         expect(tabs.label).assertEqual(c.onSurfaceMuted);      // tab-bar-label
         expect(tabs.selected).assertEqual(c.accent);           // tab-bar-selected
         expect(tabs.divider).assertEqual(c.outline);           // tab-bar-divider
+        expect(InkTabBarLook.height(1)).assertEqual(56);       // the bar grows with large text
+        expect(InkTabBarLook.height(0.85)).assertEqual(56);
+        expect(InkTabBarLook.height(1.5)).assertEqual(84);
+        expect(InkTabBarLook.height(3.2)).assertEqual(112);
         const side = InkSidebarLook.of(c);
         expect(side.pane).assertEqual(c.surfaceRaised);        // sidebar-pane
         expect(side.edge).assertEqual(c.outlineStrong);        // sidebar-edge
@@ -708,6 +712,8 @@ export default function inkDesignTest() {
         const empty = InkEmptyStateLook.of(c);
         expect(empty.dots).assertEqual(c.templateLine);      // empty-state-dots
         expect(empty.primaryFill).assertEqual(c.accent);     // empty-state-primary-fill
+        expect(empty.disabledFill).assertEqual(c.surfaceSunken);  // empty-state-disabled-fill
+        expect(empty.disabled).assertEqual(c.onSurfaceDisabled);  // empty-state-disabled-label
         const bar = InkContextBarLook.of(c);
         expect(bar.fill).assertEqual(c.accentContainer);     // context-bar-fill
         expect(bar.edge).assertEqual(c.accent);              // context-bar-edge

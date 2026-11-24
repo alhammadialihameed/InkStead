@@ -146,11 +146,8 @@ export struct StudyView {
         } else if (!this.loaded) {
           Blank().layoutWeight(1)
         } else if (this.overview.decks.length === 0) {
+          // The Empty state carries the title itself.
           Column({ space: Spacing.s3 }) {
-            Text($r('app.string.study_no_cards'))
-              .fontSize(TypeSize.headline)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onSurface)
             EmptyState({
               icon: KIcons.cards,
               message: $r('app.string.study_no_cards'),

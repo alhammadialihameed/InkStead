@@ -14,7 +14,9 @@ import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSidePanelHeader, InkTextField } from 'inkdesign';
+import {
+  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkSearchField, InkSidePanelHeader, InkTextField
+} from 'inkdesign';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
@@ -484,7 +486,7 @@ export struct TranscriptView {
 }
 
 /**
- * "Transcription is waiting for a speech model" on the warning container (flow 5, Voice A4): the
+ * "Transcription is waiting for a speech model", a warning Banner (flow 5, Voice A4): the
  * audio is kept, and Open settings leads to the model list. Shared with the voice notes.
  */
 @Component
@@ -492,35 +494,18 @@ export struct WaitingForModel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
 
   build() {
-    Row({ space: 10 }) {
-      InkIcon({ path: IconPaths.info, color: this.c().onSurface, iconSize: 18 })
-      Column({ space: 4 }) {
-        Text($r('app.string.voice_waiting_title'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.title)
-          .fontColor(this.c().onSurface)
-        Text($r('app.string.voice_waiting_body'))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurface)
-        InkButton({
-          label: $r('app.string.speech_open_settings'),
-          variant: InkButtonVariant.PRIMARY,
-          controlId: 'transcriptOpenSettings',
-          onTap: () => {
-            AppStorage.setOrCreate('inkstead.openSettings', Date.now());
-          }
-        })
-          .margin({ top: 6 })
+    InkBanner({
+      kind: InkBannerKind.WARNING,
+      title: $r('app.string.voice_waiting_title'),
+      message: $r('app.string.voice_waiting_body'),
+      actionLabel: $r('app.string.speech_open_settings'),
+      // It stays until a model is there: no Close.
+      closable: false,
+      controlId: 'waitingModel',
+      onAction: () => {
+        AppStorage.setOrCreate('inkstead.openSettings', Date.now());
       }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Top)
-    .padding(edges(14, 14, 12, 12))
-    .borderRadius(14)
-    .backgroundColor(this.c().warningContainer)
-    .id('waitingModel')
+    })
   }
 
   private c(): ThemeColors {

@@ -9,7 +9,8 @@ import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 import { InkMotion } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkEmptyState, InkTextField } from 'inkdesign';
+import { ReadingFont } from '../design/ReadingFont';
 
 // Small pieces shared by the library screens: the name prompt, the folder picker, the undo bar,
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
@@ -244,78 +245,42 @@ export struct UndoBar {
 }
 
 /**
- * UI-16: an icon, one short sentence (with an optional line under it) and at most two actions (one
- * primary), in a neutral tone. The same parts and sizes as the iPad's InkEmptyState and Android's
- * EmptyState.
+ * UI-16: the Empty state element (group 3): the drawing, one short sentence (with an optional line
+ * under it) and at most two actions (one primary). `icon` is kept for the callers; the element page
+ * draws its own page instead. `big` for the library's own empty places (the reading font).
  */
 @Component
 export struct EmptyState {
-  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.eink') eink: boolean = false;
   @Prop icon: string = IconPaths.note;
   @Prop message: ResourceStr = '';
   @Prop detail: ResourceStr = '';
   @Prop primaryLabel: ResourceStr = '';
   @Prop secondaryLabel: ResourceStr = '';
+  @Prop big: boolean = false;
+  @Prop available: boolean = true;
   onPrimary: () => void = () => {
   };
   onSecondary: () => void = () => {
   };
 
   build() {
-    Column({ space: Spacing.s3 }) {
-      // E-ink mode shows only the text and the buttons (UI-16).
-      if (!this.eink) {
-        InkIcon({ path: this.icon, color: this.c().onSurfaceMuted, iconSize: 48 })
-      }
-      Text(this.message)
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .lineHeight(LineHeight.headline)
-        .fontColor(this.c().onSurface)
-        .textAlign(TextAlign.Center)
-      if (this.hasLabel(this.detail)) {
-        Text(this.detail)
-          .fontSize(TypeSize.subhead)
-          .lineHeight(LineHeight.subhead)
-          .fontColor(this.c().onSurfaceMuted)
-          .textAlign(TextAlign.Center)
-      }
-      if (this.hasLabel(this.primaryLabel) || this.hasLabel(this.secondaryLabel)) {
-        Row({ space: Spacing.s2 }) {
-          if (this.hasLabel(this.primaryLabel)) {
-            InkButton({
-              label: this.primaryLabel,
-              variant: InkButtonVariant.PRIMARY,
-              controlId: 'emptyPrimary',
-              onTap: () => this.onPrimary()
-            })
-          }
-          if (this.hasLabel(this.secondaryLabel)) {
-            InkButton({
-              label: this.secondaryLabel,
-              variant: InkButtonVariant.QUIET,
-              controlId: 'emptySecondary',
-              onTap: () => this.onSecondary()
-            })
-          }
-        }
-        .margin({ top: Spacing.s2 })
-      }
+    Column() {
+      InkEmptyState({
+        title: this.message,
+        line: this.detail,
+        mainLabel: this.primaryLabel,
+        quietLabel: this.secondaryLabel,
+        small: !this.big,
+        titleFont: ReadingFont.family(FontWeights.title, false),
+        available: this.available,
+        controlId: 'empty',
+        onMain: () => this.onPrimary(),
+        onQuiet: () => this.onSecondary()
+      })
     }
     .width('100%')
     .layoutWeight(1)
-    .constraintSize({ maxWidth: 420 })
-    .padding(Spacing.s8)
     .justifyContent(FlexAlign.Center)
-  }
-
-  private hasLabel(label: ResourceStr): boolean {
-    return typeof label !== 'string' || label.length > 0;
-  }
-
-  private c(): ThemeColors {
-    return inkColors(this.colorMode);
   }
 }
 

@@ -422,6 +422,7 @@ export struct LibraryView {
             EmptyState({
               icon: IconPaths.folder,
               message: $r('app.string.empty_folder'),
+              big: true,
               primaryLabel: $r('app.string.new_notebook'),
               secondaryLabel: $r('app.string.import'),
               onPrimary: () => this.newNotebook(),

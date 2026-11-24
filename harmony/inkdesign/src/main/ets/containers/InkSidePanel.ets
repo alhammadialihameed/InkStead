@@ -45,7 +45,7 @@ const CLOSE_PATH: string = 'M 6 6 L 18 18 M 18 6 L 6 18';
 export struct InkSidePanelHeader {
   @Prop title: ResourceStr = '';
   @Prop line: string = '';
-  @Prop closeLabel: ResourceStr = '';
+  @Prop closeLabel: ResourceStr = $r('app.string.ink_close');
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
