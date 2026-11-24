@@ -70,7 +70,7 @@ export struct InkToolTray {
   /** A rail on the leading or trailing edge: the tools stacked. */
   @Prop vertical: boolean = false;
   /** False keeps the panel where the screen puts it (docked bar, rail). */
-  @Prop draggable: boolean = true;
+  @Prop movable: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
@@ -95,7 +95,7 @@ export struct InkToolTray {
         .height(InkTheme.hitTarget(this.mode()) + Spacing.s2)
         .backgroundColor(this.look().fill)
         .border({ width: 1, color: this.look().edge })
-        .shadow(this.shadow())
+        .shadow(this.panelShadow())
         .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
         .accessibilityText(inkString(this.getUIContext().getHostContext(), this.openLabel))
         .id(`${this.controlId}Open`)
@@ -112,7 +112,7 @@ export struct InkToolTray {
         .borderRadius(Radius.xl)
         .backgroundColor(this.look().fill)
         .border({ width: 1, color: this.look().edge })
-        .shadow(this.shadow())
+        .shadow(this.panelShadow())
       }
     }
     .translate({ x: this.dragX, y: this.dragY })
@@ -145,7 +145,7 @@ export struct InkToolTray {
           this.startY = this.dragY;
         })
         .onActionUpdate((event: GestureEvent) => {
-          if (this.draggable) {
+          if (this.movable) {
             this.dragX = this.startX + event.offsetX;
             this.dragY = this.startY + event.offsetY;
           }
@@ -153,7 +153,7 @@ export struct InkToolTray {
     )
   }
 
-  private shadow(): ShadowOptions {
+  private panelShadow(): ShadowOptions {
     if (InkTheme.isEink(this.mode())) {
       return { radius: 0 };
     }

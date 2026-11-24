@@ -1132,7 +1132,7 @@ struct InkGallerySamples {
             theme: this.theme })
         }
       } else if (this.entry === 'tool-tray') {
-        InkToolTray({ collapsed: this.trayCollapsed, collapsedIcon: GALLERY_PEN, draggable: false, theme: this.theme,
+        InkToolTray({ collapsed: this.trayCollapsed, collapsedIcon: GALLERY_PEN, movable: false, theme: this.theme,
           controlId: `gallery-tray-${this.theme}`, onCollapse: (collapsed: boolean) => {
             this.trayCollapsed = collapsed;
           } }) {
