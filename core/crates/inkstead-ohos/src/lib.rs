@@ -84,7 +84,6 @@ pub use recognize::*;
 pub use selection::*;
 pub use speech::*;
 pub use sync::*;
-pub use system_search::*;
 pub use transport::*;
 pub use workspace::*;
 
