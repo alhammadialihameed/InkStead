@@ -7,6 +7,22 @@
     {
       "name": "ink_stepper_fewer",
       "value": "Fewer"
+    },
+    {
+      "name": "ink_text_field_optional",
+      "value": "Optional"
+    },
+    {
+      "name": "ink_chip_remove",
+      "value": "Remove"
+    },
+    {
+      "name": "ink_filter_menu",
+      "value": "Menu"
+    },
+    {
+      "name": "ink_filter_clear",
+      "value": "Clear filter"
     }
   ]
 }

@@ -7,12 +7,16 @@ import {
   InkCheckboxLook,
   InkDesign,
   InkGalleryCatalog,
+  InkFilterMenuChipLook,
+  InkSearchFieldLook,
   InkSegmentedLook,
   InkSliderLook,
   InkStepperLook,
   InkStepperRepeat,
   InkSwitchLook,
   InkTabsLook,
+  InkTagChipLook,
+  InkTextFieldLook,
   InkTheme,
   ThemeColors,
   themeColors,
@@ -197,9 +201,100 @@ export default function inkDesignTest() {
       expect(InkStepperRepeat.intervalAfter(1000)).assertEqual(InkStepperRepeat.FAST_MS);
     });
 
+    it('textFieldTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkTextFieldLook.of(c, true);
+        expect(on.edge).assertEqual(c.outlineStrong);         // text-field-edge
+        expect(on.focusEdge).assertEqual(c.focusRing);        // text-field-focus
+        expect(on.label).assertEqual(c.onSurface);            // text-field-label
+        expect(on.value).assertEqual(c.onSurface);            // text-field-value
+        expect(on.placeholder).assertEqual(c.onSurfaceMuted); // text-field-placeholder
+        expect(on.caret).assertEqual(c.accent);               // text-field-caret
+        expect(on.clear).assertEqual(c.onSurfaceMuted);       // text-field-clear
+        expect(on.hint).assertEqual(c.onSurfaceMuted);        // text-field-hint
+        expect(on.error).assertEqual(c.danger);               // text-field-error
+        const off = InkTextFieldLook.of(c, false);
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);    // text-field-disabled
+        expect(off.value).assertEqual(c.onSurfaceDisabled);
+        // The strength bar: text-field-strength-track, -weak, -fair, -strong.
+        expect(InkTextFieldLook.strengthColor(c, 1, 2)).assertEqual(c.surfaceSunken);
+        expect(InkTextFieldLook.strengthColor(c, 1, 1)).assertEqual(c.danger);
+        expect(InkTextFieldLook.strengthColor(c, 2, 2)).assertEqual(c.warning);
+        expect(InkTextFieldLook.strengthColor(c, 3, 3)).assertEqual(c.success);
+      });
+    });
+
+    it('searchFieldTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const on = InkSearchFieldLook.of(c, true);
+        expect(on.fill).assertEqual(c.surfaceSunken);         // search-field-fill
+        expect(on.edge).assertEqual(c.outlineStrong);         // search-field-edge
+        expect(on.icon).assertEqual(c.onSurfaceMuted);        // search-field-icon
+        expect(on.placeholder).assertEqual(c.onSurfaceMuted); // search-field-placeholder
+        expect(on.value).assertEqual(c.onSurface);            // search-field-value
+        expect(on.caret).assertEqual(c.accent);               // search-field-caret
+        expect(on.clear).assertEqual(c.onSurfaceMuted);       // search-field-clear
+        expect(on.action).assertEqual(c.accent);              // search-field-action
+        const off = InkSearchFieldLook.of(c, false);
+        expect(off.placeholder).assertEqual(c.onSurfaceDisabled); // search-field-disabled
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('tagChipTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkTagChipLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // tag-chip-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // tag-chip-edge
+        expect(rest.label).assertEqual(c.onSurface);          // tag-chip-label
+        expect(rest.clear).assertEqual(c.onSurfaceMuted);     // tag-chip-clear
+        expect(rest.meta).assertEqual(c.onSurfaceMuted);      // tag-chip-meta
+        const on = InkTagChipLook.of(c, true, true);
+        expect(on.fill).assertEqual(c.accentContainer);       // tag-chip-selected-fill
+        expect(on.edge).assertEqual(c.accent);                // tag-chip-selected-edge
+        expect(on.label).assertEqual(c.onAccentContainer);    // tag-chip-selected-label
+        expect(on.check).assertEqual(c.onAccentContainer);    // tag-chip-check
+        const off = InkTagChipLook.of(c, false, false);
+        expect(off.fill).assertEqual(c.surfaceSunken);        // tag-chip-disabled-fill
+        expect(off.edge).assertEqual(c.onSurfaceDisabled);    // tag-chip-disabled-edge
+        expect(off.label).assertEqual(c.onSurfaceDisabled);   // tag-chip-disabled-label
+      });
+    });
+
+    it('filterMenuChipTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkFilterMenuChipLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // filter-menu-chip-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // filter-menu-chip-edge
+        expect(rest.label).assertEqual(c.onSurface);          // filter-menu-chip-label
+        expect(rest.chevron).assertEqual(c.onSurfaceMuted);   // filter-menu-chip-chevron
+        expect(rest.count).assertEqual(c.onSurfaceMuted);     // filter-menu-chip-count
+        const set = InkFilterMenuChipLook.of(c, true, true);
+        expect(set.fill).assertEqual(c.accentContainer);      // filter-menu-chip-set-fill
+        expect(set.edge).assertEqual(c.accent);               // filter-menu-chip-set-edge
+        expect(set.label).assertEqual(c.onAccentContainer);   // filter-menu-chip-set-label
+        expect(set.clear).assertEqual(c.onAccentContainer);   // filter-menu-chip-clear
+        expect(InkFilterMenuChipLook.of(c, true, false).label).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('aLongFilterValueIsCutInTheMiddle', 0, () => {
+      expect(InkFilterMenuChipLook.shortened('Biology')).assertEqual('Biology');
+      const cut = InkFilterMenuChipLook.shortened('Very long folder name from last year');
+      expect(cut.length).assertEqual(24);
+      expect(cut.startsWith('Very long fo')).assertTrue();
+      expect(cut.endsWith('last year')).assertTrue();
+      expect(cut.indexOf('…') > 0).assertTrue();
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
-      ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper'].forEach((id: string) => {
+      ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
+        'text-field', 'search-field', 'tag-chip', 'filter-menu-chip'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       expect(InkGalleryCatalog.THEME_NAMES.length).assertEqual(InkTheme.IDS.length);

@@ -10,6 +10,10 @@ import { InkSegment, InkSegmentedControl } from '../controls/InkSegmentedControl
 import { InkTabs } from '../controls/InkTabs';
 import { InkSlider, InkSliderRow } from '../controls/InkSlider';
 import { InkStepper, InkStepperRow } from '../controls/InkStepper';
+import { InkTextField, InkTextFieldKind } from '../controls/InkTextField';
+import { InkSearchField } from '../controls/InkSearchField';
+import { InkNewChip, InkTagChip } from '../controls/InkTagChip';
+import { InkFilterMenuChip, InkFilterValue } from '../controls/InkFilterMenuChip';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -52,7 +56,11 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('segmented-control', 'Segmented control', 1),
     new InkGalleryEntry('tabs', 'Tabs', 1),
     new InkGalleryEntry('slider', 'Slider', 1),
-    new InkGalleryEntry('stepper', 'Stepper', 1)
+    new InkGalleryEntry('stepper', 'Stepper', 1),
+    new InkGalleryEntry('text-field', 'Text field', 1),
+    new InkGalleryEntry('search-field', 'Search field', 1),
+    new InkGalleryEntry('tag-chip', 'Tag chip', 1),
+    new InkGalleryEntry('filter-menu-chip', 'Filter menu chip', 1)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -161,6 +169,12 @@ struct InkGallerySamples {
   @State retention: number = 90;
   @State textSize: number = 3;
   @State perDay: number = 20;
+  @State server: string = 'sync.inkstead.org';
+  @State query: string = '';
+  @State homework: boolean = true;
+  @State tags: string[] = ['biology', 'exam'];
+  @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
+    new InkFilterValue('Very long folder name from last year', 2)];
 
   build() {
     Column({ space: Spacing.s2 }) {
@@ -340,6 +354,85 @@ struct InkGallerySamples {
           InkStepper({ value: 0, min: 0, max: 10, label: 'At the limit', theme: this.theme })
           InkStepper({ value: 5, label: 'Disabled', available: false, theme: this.theme })
         }
+      } else if (this.entry === 'text-field') {
+        InkTextField({
+          label: 'Server address',
+          value: this.server,
+          placeholder: 'sync.example.org',
+          hint: 'Your own Inkstead Sync server.',
+          theme: this.theme,
+          onValue: (v: string) => {
+            this.server = v;
+          }
+        })
+          .id(`gallery-text-field-${this.theme}`)
+        InkTextField({ label: 'Notebook name', value: '', error: 'A notebook needs a name.', theme: this.theme })
+        InkTextField({ label: 'New password', value: 'correct horse', kind: InkTextFieldKind.NEW_PASSWORD, strength: 2,
+          strengthText: 'Fair', theme: this.theme })
+        InkTextField({ label: 'Cue', value: 'What does the mitochondrion do?', kind: InkTextFieldKind.MULTI_LINE,
+          theme: this.theme })
+        InkTextField({ label: 'Due date', optional: true, placeholder: 'Tomorrow', theme: this.theme })
+        InkTextField({ label: 'Server address', value: 'sync.inkstead.org', available: false, theme: this.theme })
+      } else if (this.entry === 'search-field') {
+        InkSearchField({
+          value: this.query,
+          placeholder: 'Search notes and handwriting',
+          theme: this.theme,
+          onQuery: (q: string) => {
+            this.query = q;
+          }
+        })
+          .id(`gallery-search-${this.theme}`)
+        InkSearchField({ placeholder: 'Search templates', action: 'Search', theme: this.theme })
+        InkSearchField({ placeholder: 'Search settings', available: false, theme: this.theme })
+      } else if (this.entry === 'tag-chip') {
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Spacing.s2),
+          cross: LengthMetrics.vp(Spacing.s2) } }) {
+          InkTagChip({ label: 'homework', selected: this.homework, theme: this.theme,
+            onTap: () => {
+              this.homework = !this.homework;
+            } })
+            .id(`gallery-tag-chip-${this.theme}`)
+          InkTagChip({ label: 'lab', selectable: false, dot: '#2A9D4B', theme: this.theme })
+          ForEach(this.tags, (t: string) => {
+            InkTagChip({ label: t, selectable: false, clearable: true, theme: this.theme,
+              onClear: () => {
+                this.tags = this.tags.filter((x: string) => x !== t);
+              } })
+          }, (t: string) => t)
+          InkTagChip({ label: 'Speaker 1', count: 14, selected: true, theme: this.theme })
+          InkTagChip({ label: 'tomorrow', selectable: false, theme: this.theme })
+          InkTagChip({ label: 'mitochondria', selected: true, theme: this.theme })
+          InkTagChip({ label: 'archived', available: false, theme: this.theme })
+          InkNewChip({ label: 'New', theme: this.theme })
+        }
+      } else if (this.entry === 'filter-menu-chip') {
+        Scroll() {
+          Row({ space: Spacing.s2 }) {
+            InkFilterMenuChip({ name: 'Kind', values: [new InkFilterValue('Notebooks', 30),
+              new InkFilterValue('PDFs', 8)], theme: this.theme })
+            InkFilterMenuChip({
+              name: 'Folder',
+              values: this.folders,
+              theme: this.theme,
+              onToggle: (i: number, on: boolean) => {
+                const next = this.folders.map((v: InkFilterValue) => new InkFilterValue(v.label, v.count, v.checked));
+                next[i].checked = on;
+                this.folders = next;
+              },
+              onClear: () => {
+                this.folders = this.folders.map((v: InkFilterValue) => new InkFilterValue(v.label, v.count, false));
+              }
+            })
+              .id(`gallery-filter-chip-${this.theme}`)
+            InkFilterMenuChip({ name: 'Tag', values: [new InkFilterValue('homework', 3, true),
+              new InkFilterValue('exam', 5, true)], theme: this.theme })
+            InkFilterMenuChip({ name: 'Date', values: [], available: false, theme: this.theme })
+          }
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
       }
     }
     .alignItems(HorizontalAlign.Start)

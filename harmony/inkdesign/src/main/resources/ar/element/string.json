@@ -7,6 +7,22 @@
     {
       "name": "ink_stepper_fewer",
       "value": "أقل"
+    },
+    {
+      "name": "ink_text_field_optional",
+      "value": "اختياري"
+    },
+    {
+      "name": "ink_chip_remove",
+      "value": "إزالة"
+    },
+    {
+      "name": "ink_filter_menu",
+      "value": "قائمة"
+    },
+    {
+      "name": "ink_filter_clear",
+      "value": "مسح عامل التصفية"
     }
   ]
 }

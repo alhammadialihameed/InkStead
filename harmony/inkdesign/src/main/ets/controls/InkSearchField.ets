@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Radius, ThemeColors, TypeSize } from '../Tokens';
+import { InkTheme } from '../InkTheme';
+import { inkString } from '../InkText';
+
+/** The colors of a Search field (design/elements/search-field.json). Pure, for the tests. */
+export class InkSearchFieldLook {
+  fill: string = '';
+  edge: string = '';
+  icon: string = '';
+  placeholder: string = '';
+  value: string = '';
+  caret: string = '';
+  clear: string = '';
+  action: string = '';
+
+  static of(c: ThemeColors, enabled: boolean): InkSearchFieldLook {
+    const look = new InkSearchFieldLook();
+    look.fill = c.surfaceSunken;
+    look.caret = c.accent;
+    look.clear = c.onSurfaceMuted;
+    if (enabled) {
+      look.edge = c.outlineStrong;
+      look.icon = c.onSurfaceMuted;
+      look.placeholder = c.onSurfaceMuted;
+      look.value = c.onSurface;
+      look.action = c.accent;
+    } else {
+      look.edge = c.onSurfaceDisabled;
+      look.icon = c.onSurfaceDisabled;
+      look.placeholder = c.onSurfaceDisabled;
+      look.value = c.onSurfaceDisabled;
+      look.action = c.onSurfaceDisabled;
+    }
+    return look;
+  }
+}
+
+/**
+ * Search field (group 1, element 9). HarmonyOS ladder step: native, ArkUI Search with the
+ * magnifier, the clear button and, when `action` is set, its Search button, in our colors; typing
+ * and the screen reader's search role are the system's. `onQuery` runs as the person types (a
+ * sheet's list filters at once); `onSearch` on the Search button or Enter.
+ */
+@Component
+export struct InkSearchField {
+  @Prop value: string = '';
+  @Prop placeholder: ResourceStr = '';
+  /** The Search button's word; '' for none. */
+  @Prop action: string = '';
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onQuery: (query: string) => void = () => {};
+  onSearch: (query: string) => void = () => {};
+  private controller: SearchController = new SearchController();
+
+  build() {
+    Search({ value: this.value, placeholder: this.placeholder, controller: this.controller })
+      .searchButton(this.action, { fontColor: this.look().action, fontSize: TypeSize.body })
+      .backgroundColor(this.look().fill)
+      .border({ width: 1, color: this.look().edge })
+      .borderRadius(Radius.full)
+      .fontColor(this.look().value)
+      .placeholderColor(this.look().placeholder)
+      .textFont({ size: TypeSize.body })
+      .placeholderFont({ size: TypeSize.body })
+      .searchIcon({ color: this.look().icon })
+      .cancelButton({ style: CancelButtonStyle.INPUT, icon: { color: this.look().clear } })
+      .caretStyle({ color: this.look().caret })
+      .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
+      .enabled(this.available)
+      .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.placeholder))
+      .onChange((q: string) => this.onQuery(q))
+      .onSubmit((q: string) => this.onSearch(q))
+  }
+
+  private mode(): number {
+    return InkTheme.modeFor(this.theme, this.appColorMode);
+  }
+
+  private look(): InkSearchFieldLook {
+    return InkSearchFieldLook.of(InkTheme.colors(this.mode()), this.available);
+  }
+}

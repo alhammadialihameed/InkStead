@@ -10,7 +10,8 @@ import { beforeAll, describe, expect, it } from '@ohos/hypium';
 import { Component, Driver, ON } from '@kit.TestKit';
 import { find, SHOWS_WITHIN, startApp } from './GateSupport';
 
-const ELEMENTS: string[] = ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper'];
+const ELEMENTS: string[] = ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
+  'text-field', 'search-field', 'tag-chip', 'filter-menu-chip'];
 const THEMES: string[] = ['light', 'dark', 'paper', 'hc-light', 'hc-dark', 'eink'];
 
 async function inGallery(driver: Driver, id: string): Promise<Component> {
@@ -87,6 +88,28 @@ export default function designGalleryTest() {
       await driver.delayMs(500);
       const third = await driver.findComponent(ON.within(ON.id('gallery-segmented-light')).text('Bookmarks'));
       expect(third !== null && third !== undefined).assertTrue();
+    });
+
+    it('aTagChipSaysItIsSelected', 0, async () => {
+      const chip = await driver.findComponent(ON.within(ON.id('gallery-tag-chip-light')).type('Button'));
+      await inGallery(driver, 'gallery-tag-chip-light');
+      expect(await chip.isSelected()).assertTrue();
+      await chip.click();
+      await driver.delayMs(300);
+      expect(await chip.isSelected()).assertFalse();
+    });
+
+    it('aFilterChipOpensItsMenu', 0, async () => {
+      await inGallery(driver, 'gallery-filter-chip-light');
+      const chip = await driver.findComponent(ON.within(ON.id('gallery-filter-chip-light')).type('Button'));
+      await chip.click();
+      const biology = await driver.waitForComponent(ON.text('Biology'), SHOWS_WITHIN);
+      expect(biology !== null && biology !== undefined).assertTrue();
+      await biology.click();
+      await driver.delayMs(300);
+      await driver.pressBack();
+      const set = await driver.findComponent(ON.within(ON.id('gallery-filter-chip-light')).text('Folder: Biology'));
+      expect(set !== null && set !== undefined).assertTrue();
     });
 
     it('theWidthFollowsTheDevice', 0, async () => {
