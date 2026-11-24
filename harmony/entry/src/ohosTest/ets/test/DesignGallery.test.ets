@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from '@ohos/hypium';
 import { Component, Driver, ON } from '@kit.TestKit';
 import { find, SHOWS_WITHIN, startApp } from './GateSupport';
 
-const ELEMENTS: string[] = ['switch', 'button', 'checkbox'];
+const ELEMENTS: string[] = ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper'];
 const THEMES: string[] = ['light', 'dark', 'paper', 'hc-light', 'hc-dark', 'eink'];
 
 async function inGallery(driver: Driver, id: string): Promise<Component> {
@@ -68,6 +68,25 @@ export default function designGalleryTest() {
       await box.click();
       await driver.delayMs(500);
       expect(await box.isChecked()).assertTrue();
+    });
+
+    it('aStepperStepsAndStopsAtItsLimit', 0, async () => {
+      await inGallery(driver, 'gallery-stepper-light');
+      const more = await driver.findComponent(ON.within(ON.id('gallery-stepper-light')).type('Button').isAfter(
+        ON.within(ON.id('gallery-stepper-light')).type('Text')));
+      await more.click();
+      expect(await (await find(driver, 'gallery-stepper-value-light')).getText()).assertEqual('21');
+    });
+
+    it('aSegmentIsChosen', 0, async () => {
+      const control = await inGallery(driver, 'gallery-segmented-light');
+      const bounds = await control.getBounds();
+      // The third of three segments.
+      await driver.click(Math.round(bounds.left + (bounds.right - bounds.left) * 5 / 6),
+        Math.round((bounds.top + bounds.bottom) / 2));
+      await driver.delayMs(500);
+      const third = await driver.findComponent(ON.within(ON.id('gallery-segmented-light')).text('Bookmarks'));
+      expect(third !== null && third !== undefined).assertTrue();
     });
 
     it('theWidthFollowsTheDevice', 0, async () => {

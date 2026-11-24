@@ -100,7 +100,7 @@ export struct InkButton {
       .backgroundColor(InkButtonLook.TRANSPARENT)
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
-      .accessibilityText(inkString(getContext(this), this.label))
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onClick(() => this.onTap())
     } else {
       Button({ type: ButtonType.Capsule, stateEffect: true }) {
@@ -127,7 +127,7 @@ export struct InkButton {
       .border(this.hasEdge() ? { width: 1, color: this.look().edge } : { width: 0 })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
-      .accessibilityText(inkString(getContext(this), this.label))
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onClick(() => this.onTap())
     }
   }

@@ -10,6 +10,10 @@ export { InkMediaFrame } from './src/main/ets/InkMediaFrame';
 export { InkSwitch, InkSwitchLook, InkSwitchRow } from './src/main/ets/controls/InkSwitch';
 export { InkButton, InkButtonLook, InkButtonVariant } from './src/main/ets/controls/InkButton';
 export { InkCheckbox, InkCheckboxLook, InkCheckboxRow } from './src/main/ets/controls/InkCheckbox';
+export { InkSegment, InkSegmentedControl, InkSegmentedLook } from './src/main/ets/controls/InkSegmentedControl';
+export { InkTabs, InkTabsLook } from './src/main/ets/controls/InkTabs';
+export { InkSlider, InkSliderLook, InkSliderRow } from './src/main/ets/controls/InkSlider';
+export { InkStepper, InkStepperLook, InkStepperRepeat, InkStepperRow } from './src/main/ets/controls/InkStepper';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

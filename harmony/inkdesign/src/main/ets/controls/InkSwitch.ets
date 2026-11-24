@@ -61,8 +61,8 @@ export struct InkSwitch {
       .switchStyle({ unselectedColor: this.lookWhen(false).track, pointColor: this.lookWhen(this.isOn).knob })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
-      .accessibilityText(inkString(getContext(this), this.label))
-      .accessibilityDescription(inkString(getContext(this), this.hint))
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
+      .accessibilityDescription(inkString(this.getUIContext().getHostContext(), this.hint))
       .onChange((isOn: boolean) => {
         if (isOn !== this.isOn) {
           this.onToggle(isOn);

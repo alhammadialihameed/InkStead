@@ -1,0 +1,12 @@
+{
+  "string": [
+    {
+      "name": "ink_stepper_more",
+      "value": "أكثر"
+    },
+    {
+      "name": "ink_stepper_fewer",
+      "value": "أقل"
+    }
+  ]
+}

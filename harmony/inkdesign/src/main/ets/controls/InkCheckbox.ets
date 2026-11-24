@@ -58,7 +58,7 @@ export struct InkCheckbox {
       .mark({ strokeColor: this.look().check })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
-      .accessibilityText(inkString(getContext(this), this.label))
+      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       // The box's touch target, not its drawing, is at least the target size.
       .responseRegion({ x: -Spacing.s3, y: -Spacing.s3, width: '150%', height: '150%' })
       .onChange((isOn: boolean) => {

@@ -6,6 +6,10 @@ import { InkTheme } from '../InkTheme';
 import { InkButton, InkButtonVariant } from '../controls/InkButton';
 import { InkCheckbox, InkCheckboxRow } from '../controls/InkCheckbox';
 import { InkSwitch, InkSwitchRow } from '../controls/InkSwitch';
+import { InkSegment, InkSegmentedControl } from '../controls/InkSegmentedControl';
+import { InkTabs } from '../controls/InkTabs';
+import { InkSlider, InkSliderRow } from '../controls/InkSlider';
+import { InkStepper, InkStepperRow } from '../controls/InkStepper';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -44,7 +48,11 @@ export class InkGalleryCatalog {
   static readonly ENTRIES: InkGalleryEntry[] = [
     new InkGalleryEntry('switch', 'Switch', 1),
     new InkGalleryEntry('button', 'Button', 1),
-    new InkGalleryEntry('checkbox', 'Checkbox', 1)
+    new InkGalleryEntry('checkbox', 'Checkbox', 1),
+    new InkGalleryEntry('segmented-control', 'Segmented control', 1),
+    new InkGalleryEntry('tabs', 'Tabs', 1),
+    new InkGalleryEntry('slider', 'Slider', 1),
+    new InkGalleryEntry('stepper', 'Stepper', 1)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -148,6 +156,11 @@ struct InkGallerySamples {
   @State checked: boolean = true;
   @State taskDone: boolean = false;
   @State taps: number = 0;
+  @State segment: number = 0;
+  @State tab: number = 0;
+  @State retention: number = 90;
+  @State textSize: number = 3;
+  @State perDay: number = 20;
 
   build() {
     Column({ space: Spacing.s2 }) {
@@ -222,9 +235,126 @@ struct InkGallerySamples {
           }
         })
         InkCheckboxRow({ label: 'Back up the models', isOn: false, available: false, theme: this.theme })
+      } else if (this.entry === 'segmented-control') {
+        InkSegmentedControl({
+          segments: [new InkSegment('Pages'), new InkSegment('Outline'), new InkSegment('Bookmarks')],
+          selected: this.segment,
+          theme: this.theme,
+          onSelect: (i: number) => {
+            this.segment = i;
+          }
+        })
+          .id(`gallery-segmented-${this.theme}`)
+        InkSegmentedControl({
+          segments: [new InkSegment('Short'), new InkSegment('Detailed'), new InkSegment('Key points'),
+            new InkSegment('Action items')],
+          selected: 1,
+          theme: this.theme
+        })
+        InkSegmentedControl({
+          segments: [new InkSegment('Grid', $r('sys.media.ohos_ic_public_albums')),
+            new InkSegment('List', $r('sys.media.ohos_ic_public_text'))],
+          selected: 0,
+          theme: this.theme
+        })
+        InkSegmentedControl({
+          segments: [new InkSegment('Pages'), new InkSegment('Outline')],
+          selected: 0,
+          available: false,
+          theme: this.theme
+        })
+      } else if (this.entry === 'tabs') {
+        InkTabs({
+          labels: ['Decks', 'Statistics'],
+          selected: this.tab,
+          theme: this.theme,
+          onSelect: (i: number) => {
+            this.tab = i;
+          },
+          view: (i: number) => {
+            this.tabView(i)
+          }
+        })
+          .height(160)
+          .id(`gallery-tabs-${this.theme}`)
+        InkTabs({ labels: ['Decks', 'Statistics', 'Review'], selected: 0, available: false, theme: this.theme,
+          view: (i: number) => {
+            this.tabView(i)
+          }
+        })
+          .height(120)
+      } else if (this.entry === 'slider') {
+        InkSliderRow({
+          label: 'Target retention',
+          hint: 'You remember 9 in 10 cards; about 40 reviews a day.',
+          valueText: `${this.retention} %`,
+          value: this.retention,
+          min: 70,
+          max: 97,
+          theme: this.theme,
+          onValue: (v: number) => {
+            this.retention = Math.round(v);
+          }
+        })
+          .id(`gallery-slider-${this.theme}`)
+        InkSliderRow({
+          label: 'Text size',
+          value: this.textSize,
+          min: 1,
+          max: 5,
+          step: 1,
+          stops: true,
+          theme: this.theme,
+          onValue: (v: number) => {
+            this.textSize = v;
+          }
+        })
+        Row({ space: Spacing.s3 }) {
+          Text('g = 2')
+            .fontSize(TypeSize.body)
+            .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurface)
+          InkSlider({ value: 2, min: -5, max: 5, step: 0.1, label: 'g', theme: this.theme })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        InkSliderRow({ label: 'Eye comfort', value: 40, available: false, theme: this.theme })
+      } else if (this.entry === 'stepper') {
+        InkStepperRow({
+          label: 'New cards a day',
+          value: this.perDay,
+          min: 0,
+          max: 100,
+          theme: this.theme,
+          onValue: (v: number) => {
+            this.perDay = v;
+          }
+        })
+          .id(`gallery-stepper-${this.theme}`)
+        Text(`${this.perDay}`)
+          .fontSize(TypeSize.caption)
+          .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurfaceMuted)
+          .id(`gallery-stepper-value-${this.theme}`)
+        InkStepperRow({ label: 'Maximum reviews', hint: 'In steps of 10', value: 200, min: 10, max: 200, step: 10,
+          theme: this.theme })
+        Row({ space: Spacing.s4 }) {
+          InkStepper({ value: 0, min: 0, max: 10, label: 'At the limit', theme: this.theme })
+          InkStepper({ value: 5, label: 'Disabled', available: false, theme: this.theme })
+        }
       }
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
+  }
+
+  @Builder
+  tabView(i: number) {
+    Column() {
+      Text(i === 0 ? 'The decks' : i === 1 ? 'The statistics' : 'The reviews')
+        .fontSize(TypeSize.body)
+        .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurface)
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
   }
 }
