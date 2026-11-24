@@ -197,8 +197,16 @@ private struct InkChipToggle: View {
         .buttonStyle(InkChipToggleButton(selected: configuration.isOn))
         .focusEffectDisabled()
         .sensoryFeedback(.selection, trigger: configuration.isOn)
-        // "homework, button, selected"; an unselected filter says nothing about selection.
-        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+        // "homework, button, selected"; an unselected filter says nothing about selection. Without this the
+        // Toggle around it reads as a switch with a value.
+        .accessibilityRepresentation {
+            Button {
+                configuration.isOn.toggle()
+            } label: {
+                configuration.label
+            }
+            .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+        }
     }
 }
 

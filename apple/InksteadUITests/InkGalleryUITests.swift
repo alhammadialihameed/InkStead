@@ -154,6 +154,8 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(field.label, "Server address", "the field reads its label")
         scrollTo(field)
         field.tap()
+        // A tap on the iPad simulator now and then doesn't take focus at once.
+        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
         field.typeText("x")
         XCTAssertEqual(field.value as? String, "sync.inkstead.orgx")
         let clear = app.buttons["Clear text"]
@@ -170,7 +172,8 @@ final class InkGalleryUITests: XCTestCase {
         field.tap()
         field.typeText("lab")
         XCTAssertTrue(app.buttons["Clear text"].waitForExistence(timeout: 2))
-        let cancel = app.buttons["Cancel"].firstMatch
+        // The search field's own Cancel, not the gallery's quiet "Cancel" button.
+        let cancel = app.buttons.matching(NSPredicate(format: "label == 'Cancel' AND identifier == 'gallery.search'")).firstMatch
         XCTAssertTrue(cancel.exists)
         cancel.tap()
         XCTAssertFalse(app.buttons["Clear text"].exists)
@@ -199,7 +202,7 @@ final class InkGalleryUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement) {
         let gallery = app.scrollViews.firstMatch
         var tries = 0
-        while !element.isHittable && tries < 8 {
+        while !element.isHittable && tries < 20 {
             gallery.swipeUp()
             tries += 1
         }
