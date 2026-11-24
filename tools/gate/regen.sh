@@ -2,7 +2,8 @@
 # Remakes docs/spec/tools/gate.md after a device run (tools/gate/run-ios.sh, run-android.sh). The device
 # run measures only the iPad, iPhone and Android emulator columns; Core, Android JVM and HarmonyOS are kept
 # as the committed gate.md has them. Evidence collects in build/gate-runs/evidence.json and is never
-# dropped, so results survive a cleanup of old bundles.
+# dropped, so results survive a cleanup of old bundles. Runs count from the worktrees in ~/Documents/Inkstead,
+# from this worktree wherever it is, and from the places in GATE_ROOTS (':' between them; see evidence.py).
 # Usage: tools/gate/regen.sh
 set -euo pipefail
 REPO=$(git rev-parse --show-toplevel)
@@ -12,7 +13,7 @@ mkdir -p "$WORK"
 cp docs/spec/tools/gate.md "$WORK/gate-before.md"
 gh pr list --state merged --limit 400 --json number,title,body,mergedAt > "$WORK/prs.json" 2>/dev/null \
   || echo '[]' > "$WORK/prs.json"
-nice -n 10 python3 tools/gate/evidence.py "$WORK/evidence.json"
+nice -n 10 python3 tools/gate/evidence.py "$WORK/evidence.json" --root "$REPO"
 # No cargo, JVM or HarmonyOS results in a device run: those columns come from gate-before.md.
 python3 tools/gate/inventory.py . "$WORK/evidence.json" "$WORK/prs.json" /dev/null "$WORK/no-jvm" /dev/null \
   "$WORK/inventory.json" >/dev/null
