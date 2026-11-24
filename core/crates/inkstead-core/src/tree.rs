@@ -566,9 +566,19 @@ impl Library {
             &safe_file_stem(&title),
             &format!(".{NOTEBOOK_EXTENSION}"),
         )?;
-        let notebook = Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
         let rel = paths::join(&parent, &name);
+        // A notebook in an encrypted folder is encrypted right away, which
+        // needs the key.
+        let encrypt = self.in_encrypted_folder(&rel);
+        if encrypt && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let notebook = Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
         self.register_new(&rel, ItemKind::Notebook, Some(notebook.id().as_str()))?;
+        drop(notebook);
+        if encrypt {
+            self.seal_arrival_locked(&rel)?;
+        }
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
@@ -684,6 +694,11 @@ impl Library {
         if parent == item.parent {
             return Ok(item);
         }
+        // Into an encrypted folder: encrypted on arrival, which needs the key.
+        let seal = self.in_encrypted_folder(&parent);
+        if seal && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
         let name = paths::name(&item.path);
         let (stem, suffix) = match item.kind {
             ItemKind::Folder => (name.to_owned(), String::new()),
@@ -706,6 +721,11 @@ impl Library {
             )
         };
         self.relocate(&item, &target, Some(parent_id))?;
+        let target = if seal {
+            self.seal_arrival_locked(&target)?
+        } else {
+            target
+        };
         self.notify(ChangeKind::Tree, None);
         self.item(&target)
     }
@@ -895,6 +915,11 @@ impl Library {
         }
         let bytes = fs::read(source).at(source)?;
         let as_note = text_like && std::str::from_utf8(&bytes).is_ok();
+        // A note imported into an encrypted folder is encrypted right away.
+        let seal = as_note && self.in_encrypted_folder(&parent);
+        if seal && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
         let suffix = match (as_note, ext) {
             (true, _) => ".md".to_owned(),
             (false, Some(ext)) => format!(".{ext}"),
@@ -911,6 +936,11 @@ impl Library {
             self.register_new(&rel, ItemKind::File, None)?;
             self.log().wrote_file(&abs, &bytes);
         }
+        let rel = if seal {
+            self.seal_arrival_locked(&rel)?
+        } else {
+            rel
+        };
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)

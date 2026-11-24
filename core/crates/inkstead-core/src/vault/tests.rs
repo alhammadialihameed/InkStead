@@ -436,6 +436,60 @@ fn an_encrypted_folder_encrypts_new_notes() {
 }
 
 #[test]
+fn whatever_arrives_in_an_encrypted_folder_is_encrypted() {
+    let d = Device::new();
+    let lib = &d.lib;
+    lib.create_folder("", "Private").unwrap();
+    let outside = lib.create_note("", "Outside").unwrap().path;
+    let n = lib.open_note(&outside).unwrap();
+    n.set_text(&format!("# Outside\n\n{SECRET}\n"));
+    n.save().unwrap();
+    lib.create_folder("", "Loose").unwrap();
+    let inner = lib.create_note("Loose", "Inner").unwrap().path;
+    let n = lib.open_note(&inner).unwrap();
+    n.set_text(&format!("# Inner\n\n{SECRET}\n"));
+    n.save().unwrap();
+    let source = d._data.path().join("Imported.md");
+    std::fs::write(&source, format!("# Imported\n\n{SECRET}\n")).unwrap();
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    lib.encrypt_item("Private").unwrap();
+
+    // Moved in: a note, and a folder with a note.
+    let moved = lib.move_item(&outside, "Private").unwrap();
+    assert_eq!(moved.path, "Private/Outside.md.age");
+    let folder = lib.move_item("Loose", "Private").unwrap();
+    assert_eq!(folder.path, "Private/Loose");
+    // Imported, and a new notebook.
+    let imported = lib
+        .import_file(source.to_str().unwrap(), "Private")
+        .unwrap();
+    assert_eq!(imported.path, "Private/Imported.md.age");
+    std::fs::remove_file(&source).unwrap();
+    let book = lib.create_notebook_in("Private", "Lab").unwrap();
+    assert!(book.encrypted, "{book:?}");
+
+    lib.lock_encryption().unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    for path in [
+        moved.path.as_str(),
+        "Private/Loose/Inner.md.age",
+        &imported.path,
+    ] {
+        assert!(matches!(lib.open_note(path), Err(Error::Locked)), "{path}");
+    }
+    // While locked nothing new can go in.
+    let plain = lib.create_note("", "Plain").unwrap().path;
+    assert!(matches!(
+        lib.move_item(&plain, "Private"),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(
+        lib.create_notebook_in("Private", "Later"),
+        Err(Error::Locked)
+    ));
+}
+
+#[test]
 fn renaming_an_encrypted_note_keeps_it_encrypted() {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();

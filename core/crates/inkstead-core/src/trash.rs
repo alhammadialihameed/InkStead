@@ -382,6 +382,12 @@ impl Library {
             .ok_or_else(|| Error::NotFound(format!("trash entry {id}")))?;
         let _ = fs::remove_file(self.trash_dir().join(format!("{id}.json")));
         let _ = fs::remove_dir_all(self.trash_dir().join(id));
+        // Back into a folder that was encrypted meanwhile: encrypted now.
+        // While locked it can't be, and comes back as it went.
+        let rel = match self.seal_arrival_locked(&rel) {
+            Err(Error::Locked) => rel,
+            r => r?,
+        };
         self.index_refresh(&[rel.as_str()]);
         let old = paths::join(&old_parent, &entry.name);
         let recents: Vec<(String, i64)> = recents

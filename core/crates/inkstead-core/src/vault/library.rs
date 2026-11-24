@@ -967,6 +967,49 @@ impl Library {
     }
 
     /// Notes created in an encrypted folder are encrypted at once.
+    /// An item that arrives in an encrypted folder (moved, imported, made
+    /// or restored there) is encrypted like the folder's own: its Markdown
+    /// notes and its notebooks. Needs the key; called with the tree lock
+    /// held. Returns the item's path afterwards.
+    pub(crate) fn seal_arrival_locked(&self, rel: &str) -> Result<String> {
+        if !self.in_encrypted_folder(rel) {
+            return Ok(rel.to_owned());
+        }
+        if !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
+        let item = self.item(rel)?;
+        let target = match item.kind {
+            ItemKind::Note if rel.ends_with(".md") => self.encrypt_note_locked(rel)?,
+            ItemKind::Notebook if !item.encrypted => {
+                self.switch_notebook(rel, true)?;
+                rel.to_owned()
+            }
+            ItemKind::Folder => {
+                let tree = self.tree();
+                let notes: Vec<String> = tree
+                    .within(rel)
+                    .into_iter()
+                    .filter(|(id, p)| {
+                        p.ends_with(".md")
+                            && tree.entry(id).is_some_and(|e| e.kind == ItemKind::Note)
+                    })
+                    .map(|(_, p)| p.to_owned())
+                    .collect();
+                for note in notes {
+                    self.encrypt_note_locked(&note)?;
+                }
+                for book in self.notebooks_within(rel, false) {
+                    self.switch_notebook(&book, true)?;
+                }
+                rel.to_owned()
+            }
+            _ => return Ok(rel.to_owned()),
+        };
+        self.reseal_log()?;
+        Ok(target)
+    }
+
     pub(crate) fn encrypt_if_in_folder(&self, rel: &str) -> Result<String> {
         if !self.in_encrypted_folder(rel) || is_encrypted_path(rel) || !rel.ends_with(".md") {
             return Ok(rel.to_owned());
