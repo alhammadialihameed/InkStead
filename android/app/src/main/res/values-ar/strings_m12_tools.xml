@@ -13,4 +13,5 @@
     <string name="m12_video_a11y">فيديو، %1$s</string>
     <string name="m12_video_a11y_title">فيديو، %1$s، %2$s</string>
     <string name="m12_video_too_big">هذا الفيديو أكبر من 500 ميغابايت. أضف رابطًا إليه بدلًا من ذلك.</string>
+    <string name="m12_video_cannot_play">لا يستطيع Inkstead تشغيل هذا الفيديو.</string>
 </resources>
