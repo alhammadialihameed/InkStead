@@ -1080,6 +1080,23 @@ mod tests {
         super::super::pdflite::tests_support::build_pdf(&[content], annot)
     }
 
+    #[test]
+    fn damaged_pdfs_never_panic() {
+        // A page with ink in a form XObject and an Ink annotation: the
+        // reader, the filters, the page tree and the interpreter all run.
+        let valid = pdf(
+            "q 0 0 1 RG 3 w 1 J 100 100 m 150 140 200 100 250 140 c S Q /F1 Do",
+            Some("<< /Type /Annot /Subtype /Ink /InkList [[10 10 20 20 30 10]] /C [1 0 0] >>"),
+        );
+        let mut opened = 0;
+        for input in crate::fuzz::inputs(&valid, 4000) {
+            opened += usize::from(Doc::open(input.clone()).is_some());
+            let _ = recover(input, "Fuzz");
+        }
+        // Most damaged copies still open, so the deeper readers run too.
+        assert!(opened > 1500, "{opened}");
+    }
+
     fn page_content(bytes: &[u8], page: usize) -> String {
         let doc = Doc::open(bytes.to_vec()).unwrap();
         let pages = doc.pages(10);
