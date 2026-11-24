@@ -268,5 +268,19 @@ export {
   InkTableRow
 } from './src/main/ets/reading/InkReaderPieces';
 
+// Group 7: Study and tasks.
+export {
+  InkCardMarkLook,
+  InkDeckTileLook,
+  InkFlashcardLook,
+  InkQuizLook,
+  InkReviewButtonsLook,
+  InkStreakLook,
+  InkStudyStatisticsLook,
+  InkStudyTimerLook,
+  InkTaskRowLook,
+  InkWritingPadLook
+} from './src/main/ets/study/InkStudyLooks';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
