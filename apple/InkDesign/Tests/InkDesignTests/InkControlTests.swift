@@ -388,3 +388,33 @@ final class InkPicksDialogFontTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkCalendarComposerTests: XCTestCase {
+    func testDaysDrawTodayRingAndChosenFill() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let side = (theme == .eink ? Tokens.Size.hitTargetEink : Tokens.Size.hitTarget) - 6
+            let chosen = try Pixels(InkCalendarDay(weekday: nil, number: Text(verbatim: ""), isFilled: true), theme: theme)
+            try chosen.assert(x: chosen.width / 2, y: (chosen.height - side) / 2 - 3.5 + side / 2, is: CalendarTokens.chosenFill(c), "chosen, \(theme.rawValue)")
+            let today = try Pixels(InkCalendarDay(weekday: nil, number: Text(verbatim: ""), isToday: true), theme: theme)
+            let ringTop = (today.height - side - 7) / 2
+            try today.assert(x: today.width / 2, y: ringTop + 0.75, is: CalendarTokens.todayRing(c), "today ring, \(theme.rawValue)")
+        }
+    }
+
+    func testTheYearHasEveryDay() {
+        XCTAssertEqual(InkStudyYear.days(of: 2026, Calendar(identifier: .gregorian)).count, 365)
+        XCTAssertEqual(InkStudyYear.days(of: 2028, Calendar(identifier: .gregorian)).count, 366)
+    }
+
+    func testTheComposerFieldHasItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkComposer(Text(verbatim: "Ask"), text: .constant(""), sendLabel: Text(verbatim: "Send"),
+                                               dictateLabel: Text(verbatim: "Dictate"), onSend: {}, onDictate: {}).frame(width: 300), theme: theme)
+            try image.assert(x: 150, y: 0.5, is: ComposerTokens.edge(c), "edge, \(theme.rawValue)")
+            try image.assert(x: 150, y: 3, is: ComposerTokens.field(c), "field, \(theme.rawValue)")
+        }
+    }
+}

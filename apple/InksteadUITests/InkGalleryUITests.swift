@@ -262,6 +262,33 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.fonts.more"].label, "More opened 1")
     }
 
+    /// Calendar: the week strip opens a day; the year reads as one summary.
+    func testTheWeekStripOpensADay() {
+        let week = app.descendants(matching: .any)["gallery.calendar.week"].firstMatch
+        scrollTo(week)
+        let friday = app.buttons.matching(NSPredicate(format: "label CONTAINS '20'")).firstMatch
+        XCTAssertTrue(friday.exists)
+        XCTAssertGreaterThanOrEqual(friday.frame.height, 44)
+        friday.tap()
+        XCTAssertEqual(app.staticTexts["gallery.calendar.opened"].label, "Opened 20")
+        XCTAssertTrue(app.descendants(matching: .any)["Study days, 2026: 200 days with reviews"].exists)
+    }
+
+    /// Composer: the microphone becomes Send once there is text; Send sends.
+    func testTheComposerTurnsTheMicrophoneIntoSend() {
+        let field = app.textFields["Ask about your notes"].firstMatch
+        scrollTo(field)
+        XCTAssertTrue(app.buttons["Dictate"].exists)
+        XCTAssertFalse(app.buttons["Send"].exists)
+        field.tap()
+        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
+        field.typeText("What is a pendulum?")
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 2))
+        send.tap()
+        XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
+    }
+
     private func isOn(_ element: XCUIElement) -> Bool {
         element.isSelected || (element.value as? String) == "1"
     }
