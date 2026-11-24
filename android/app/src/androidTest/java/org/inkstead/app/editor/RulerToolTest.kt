@@ -109,6 +109,66 @@ class RulerToolTest {
         assertTrue(shape!!, shape!!.contains("\"line\""))
     }
 
+    /** The stroke drawn last is a line, and its points lie on the ruler's edge (within [slack] pt). */
+    private fun assertLineOnEdge(pose: RulerPose, before: Int, slack: Float = 1.5f) {
+        assertEquals("no stroke kept", before + 1, strokes())
+        var shape: String? = null
+        var far = 0f
+        compose.runOnUiThread {
+            val s = controller.scene.strokes().last()
+            shape = s.shape
+            // How far the stroke's box reaches across the edge's normal.
+            val b = s.bbox
+            val corners = listOf(b.x to b.y, b.x + b.width to b.y, b.x to b.y + b.height, b.x + b.width to b.y + b.height)
+            val a = Math.toRadians(pose.angleDeg.toDouble())
+            val (nx, ny) = -kotlin.math.sin(a).toFloat() to kotlin.math.cos(a).toFloat()
+            val across = corners.map { (x, y) -> (x - pose.x) * nx + (y - pose.y) * ny }
+            far = across.max() - across.min() - s.style.width
+        }
+        assertNotNull("the stroke along the ruler is not a line", shape)
+        assertTrue("not a line: $shape", shape!!.contains("\"line\""))
+        assertTrue("the line leaves the edge by $far pt", far <= slack)
+    }
+
+    /** Owner's feedback: with the ruler on, a stroke started near it (3 mm off, wandering) is straight along it. */
+    @Test
+    fun aWanderingStrokeStartedNearTheEdgeIsStraightAlongIt() {
+        val pose = showRuler()
+        val before = strokes()
+        val middle = pose.x + RulerMath.RULER_LENGTH / 2
+        val off = org.inkstead.app.ink.PenDefaults.mm(3f)
+        val path = (0..30).map { i -> screen(middle - 150f + i * 10f, pose.y - off - i * 0.4f - kotlin.math.sin(i * 0.9f) * 4f) }
+        touches.trace(path)
+        assertLineOnEdge(pose, before)
+    }
+
+    /** T3: turned to 30°, the stroke follows the turned edge. */
+    @Test
+    fun aTurnedRulerGivesALineAtItsAngle() {
+        var pose: RulerPose? = null
+        compose.runOnUiThread {
+            val v = touches.surface()
+            val t = v.currentTransform
+            val cx = t.toPageX(v.width / 2f)
+            val cy = t.toPageY(v.height * 0.45f)
+            val canvas = v.canvasController!!
+            canvas.setRuler(RulerPose("ruler", cx - 150f, cy - 150f * kotlin.math.tan(Math.toRadians(30.0)).toFloat(), 30f))
+            pose = canvas.state.ruler
+        }
+        compose.waitForIdle()
+        val p = pose!!
+        val before = strokes()
+        val (ux, uy) = kotlin.math.cos(Math.toRadians(30.0)).toFloat() to kotlin.math.sin(Math.toRadians(30.0)).toFloat()
+        // 2 pt on the drawing side (away from the body), along the edge, with a wobble.
+        val path = (0..30).map { i ->
+            val t = 60f + i * 8f
+            val n = -2f - kotlin.math.sin(i * 0.7f) * 1.5f
+            screen(p.x + ux * t - (-uy) * -n, p.y + uy * t + ux * n)
+        }
+        touches.trace(path)
+        assertLineOnEdge(p, before)
+    }
+
     @Test
     fun oneFingerMovesTheRuler() {
         val pose = showRuler()
