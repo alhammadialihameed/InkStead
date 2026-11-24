@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -45,6 +46,39 @@ export function pageMenuLabel(key: string): Resource {
   }
 }
 
+/** A row's key in ForEach: it is built again when its check or its dimming changes. */
+function rowKey(e: PageMenuEntry): string {
+  return `${e.key}:${e.selected}:${e.enabled}`;
+}
+
+/** Lock page and the live math choices read out as checked or not (#536 review); API 12 says selected. */
+class CheckedRow implements AttributeModifier<RowAttribute> {
+  checkable: boolean;
+  checked: boolean;
+
+  constructor(checkable: boolean, checked: boolean) {
+    this.checkable = checkable;
+    this.checked = checked;
+  }
+
+  applyNormalAttribute(instance: RowAttribute): void {
+    if (!this.checkable) {
+      return;
+    }
+    if (deviceInfo.sdkApiVersion >= CHECKED_API) {
+      instance.accessibilityChecked(this.checked);
+    } else {
+      instance.accessibilitySelected(this.checked);
+    }
+  }
+}
+
+/** accessibilityChecked came with API 13. */
+const CHECKED_API: number = 13;
+
+/** A dimmed row, as Material's and HDS's disabled text. */
+const DIMMED: number = 0.38;
+
 /** The test id of a row, the same in the menu and the sheet. */
 function rowId(key: string): string {
   switch (key) {
@@ -74,7 +108,7 @@ export function PageMenuPopup(entries: PageMenuEntry[], pageId: string, index: n
               .selectIcon(true)
               .onClick(() => runPageMenu(e.key, pageId, index, actions))
               .id(rowId(e.key))
-          }, (e: PageMenuEntry) => `${e.key}:${e.selected}`)
+          }, (e: PageMenuEntry) => rowKey(e))
         }
       } else {
         ForEach(section.entries, (e: PageMenuEntry) => {
@@ -87,12 +121,13 @@ export function PageMenuPopup(entries: PageMenuEntry[], pageId: string, index: n
             MenuItem({ content: pageMenuLabel(e.key) })
               .selected(e.selected)
               .selectIcon(e.selected)
+              .enabled(e.enabled)
               .onClick(() => runPageMenu(e.key, pageId, index, actions))
               .id(rowId(e.key))
           }
-        }, (e: PageMenuEntry) => `${e.key}:${e.selected}`)
+        }, (e: PageMenuEntry) => rowKey(e))
       }
-    }, (section: PageMenuSection) => section.entries.map((e: PageMenuEntry) => `${e.key}:${e.selected}`).join(','))
+    }, (section: PageMenuSection) => section.entries.map((e: PageMenuEntry) => rowKey(e)).join(','))
   }
 }
 
@@ -124,16 +159,16 @@ export struct PageMenuSheet {
                 ListItem() {
                   this.row(e)
                 }
-              }, (e: PageMenuEntry) => `${e.key}:${e.selected}`)
+              }, (e: PageMenuEntry) => rowKey(e))
             }
           } else {
             ForEach(section.entries, (e: PageMenuEntry) => {
               ListItem() {
                 this.row(e)
               }
-            }, (e: PageMenuEntry) => `${e.key}:${e.selected}`)
+            }, (e: PageMenuEntry) => rowKey(e))
           }
-        }, (section: PageMenuSection) => section.entries.map((e: PageMenuEntry) => `${e.key}:${e.selected}`).join(','))
+        }, (section: PageMenuSection) => section.entries.map((e: PageMenuEntry) => rowKey(e)).join(','))
       }
       .width('100%')
       .edgeEffect(EdgeEffect.None)
@@ -167,6 +202,10 @@ export struct PageMenuSheet {
     .constraintSize({ minHeight: Size.hitTarget })
     .padding({ left: Spacing.s4, right: Spacing.s4 })
     .accessibilityGroup(true)
+    // A Move the page can't make stays in its place, dimmed (#536 review).
+    .enabled(e.enabled)
+    .opacity(e.enabled ? 1 : DIMMED)
+    .attributeModifier(new CheckedRow(e.checkable, e.selected))
     .onClick(() => {
       this.onDone();
       runPageMenu(e.key, this.pageId, this.index, this.actions);
