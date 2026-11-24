@@ -56,8 +56,8 @@ None for this tool (new in M12). #287 asked for Rotate in the overview; Move to 
 | T2 page keeps its ink, landscape outline | `notebook` `a_page_turns_a_quarter_at_a_time_and_keeps_its_ink`, `turn` unit tests | `PageRotateTests.testATurnedPortraitPageShowsAsLandscape` | `PageRotateTest.aTurnedPortraitPageShowsAsLandscape` | `PageRotate.test` `aTurnedPortraitPageShowsAsLandscape` |
 | T3 touches through the turn | `turn` `to_page_undoes_to_view` | `PageRotateTests.testATouchOnATurnedPageLandsInPageCoordinates` | `PageRotateTest.aTouchOnATurnedPageLandsInPageCoordinates` | `PageRotate.test` `aTouchLandsInPageCoordinates` |
 | T4 undo | `notebook` `a_page_turns_a_quarter_at_a_time_and_keeps_its_ink` (turning back) | `PageRotateTests.testUndoTurnsThePagesBack` | `PageRotateTest.undoTurnsThePagesBack` | `PageRotate.test` `undoTurnsThePagesBack` |
-| T5 reopen, sync, preview, PDF | `notebook` `a_page_turns_…` (reopen, SVG), `a_rotated_page_exports_with_rotate_and_syncs_as_one_change` | | | |
-| T6 whiteboards | `Notebook::rotate_pages` skips them (`summary_of` gives 0) | | | |
+| T5 reopen, sync, preview, PDF | `notebook` `a_page_turns_…` (reopen, SVG), `a_rotated_page_exports_with_rotate_and_syncs_as_one_change` | | | (core) |
+| T6 whiteboards | `Notebook::rotate_pages` skips them (`summary_of` gives 0) | | | (core) |
 
 Known gaps, to check on a device: on a turned page some overlays that sit next to the ink (the live math answer
 card, the long-press menu on HarmonyOS, Find's scroll target on iPad) still place themselves as on an unturned page.

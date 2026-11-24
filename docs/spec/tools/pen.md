@@ -73,7 +73,7 @@ decision P5), `f12-fan-phone` (the iPhone tool fan).
 | T8 tray images | | `PenToolTests.testTheFanShowsEachToolsOwnGlyph`, `PhoneUITests.testTheFanHoldsEachToolWithItsName` | `PenToolTest.aPhoneTrayShowsTheDrawnPens` | |
 | T9 undo, redo | `two_fingers_undo_and_three_redo_but_not_while_the_pen_writes` | `PenToolUITests.testATwoFingerTapUndoesOneStroke` | `TouchRulesTest.thePenDrawsAndATwoFingerTapUndoesIt` | |
 
-HarmonyOS: `PageTouch.test.ets` covers the touch rules; latency, hover and pen buttons need a device.
+HarmonyOS (local ArkTS tests; HarmonyOS is not part of the Phase 2 gate): T3 `CanvasInput.test` `theBallpointAndFountainAreDrawnAsTheOutline`, `InkEditor.test` `drawsAClosedOutline`; T4 `PageTouch.test` `aLargeContactIsAPalmAndThePalmSizeSetsHowLarge`, `scrollingWaitsWhileThePenWritesOrAPalmRests`, `aFingerDragWithoutAPenIsAScroll`; T7 `PageTouch.test` `aDrawingStrokeThatRestsBecomesAShapeAndAScrollNever`, `CanvasInput.test` `snapsToShapeOnHold`; T9 `PageTouch.test` `twoFingersUndoAndThreeRedoButNotWhileThePenWrites`, `InkEditor.test` `undoesAndRedoesStrokes`. Latency (T1, T2 and #434's `WetInk.test`), pen buttons (T5), hover (T6) and the tray (T8) need a device.
 
 ## Questions for the owner
 

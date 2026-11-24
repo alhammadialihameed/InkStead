@@ -49,3 +49,5 @@ Designs: `e2-table`, `e2-hold-table` (tablets); `e2-phone-table`, `e2-phone-hold
 | T7 right to left | | `TableToolTests.testInARightToLeftTableTheFirstColumnIsOnTheRight` | `CanvasHelpersTest.tableCellsRunRightToLeft` | |
 | T8 copy | `objects::edits_markdown_and_tsv` | | | |
 | T9 smooth | | | | frame counter while editing a 20 × 10 table (Release) |
+
+HarmonyOS (local ArkTS tests; not part of the gate): T2 `CanvasInput.test` `aFingerTapOnATableOpensTheCellTapped`, `theTableBarKeepsEditingInTheNewRowOrColumn`; T3 `PageTouch.test` `fingerAndPenTapsOnObjects` (a drag on an object scrolls, no tap); T7 `Canvas.test` `laysOutATableRightToLeft`. The keyboard (T4) is the editor's text field, on a device.

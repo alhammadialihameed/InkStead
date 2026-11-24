@@ -57,10 +57,10 @@ None for this tool (new in M12).
 
 | Behaviour | Core | Apple | Android | HarmonyOS |
 |---|---|---|---|---|
-| T1 signed, open catalog; search, groups | `fonts` `only_a_signed_open_catalog_is_kept`, `the_catalog_searches_by_name_and_group`, `built_in_fonts_are_not_catalog_fonts` | | | |
-| T2 download once, checked, kept | `fonts` `a_picked_font_is_kept_once_in_the_library_and_removed_when_unused` | | | |
+| T1 signed, open catalog; search, groups | `fonts` `only_a_signed_open_catalog_is_kept`, `the_catalog_searches_by_name_and_group`, `built_in_fonts_are_not_catalog_fonts` | | | (core) |
+| T2 download once, checked, kept | `fonts` `a_picked_font_is_kept_once_in_the_library_and_removed_when_unused` | | | (core) |
 | T3 text in a kept font | | `CatalogFontsTests.testAKeptFamilyShowsInTextThatNamesIt` | `CatalogFontsTest.aKeptFamilyIsFoundByItsIdAndMadeOnce`, `boldFallsBackAndUnknownNamesHaveNone` | `CatalogFonts.test` `aKeptFamilyRegistersFromItsRegularFile` |
-| T4 kept, used, remove unused | `fonts` `a_picked_font_is_kept_once_in_the_library_and_removed_when_unused` | | | |
+| T4 kept, used, remove unused | `fonts` `a_picked_font_is_kept_once_in_the_library_and_removed_when_unused` | | | (core) |
 
 Simulator and device checks still open (none booted for this change):
 - iPad and iPhone: run `CatalogFontsTests`; with a kept family in `.inkstead/fonts/`, a text box whose style names it

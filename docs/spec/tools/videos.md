@@ -55,9 +55,9 @@ None for this tool (new in M12).
 | Behaviour | Core | Apple | Android | HarmonyOS |
 |---|---|---|---|---|
 | T1 insert, size, shape | `objects::video` `a_new_frame_takes_the_videos_shape`, `big_files_are_linked_instead`; `edit::objects` `a_video_is_added_with_its_defaults` | `VideoTests.testAFrameTakesTheVideosShapeAndLength` | `PageVideoTest.aFrameTakesTheVideosShapeAndLength` | `PageVideo.test` `aFrameTakesTheVideosShape` |
-| T2 play, pause, never by itself | | `VideoTests.testATapPlaysAndATapPauses` | `PageVideoTest.aTapPlaysAndATapPauses` | (device check) |
+| T2 play, pause, never by itself | | `VideoTests.testATapPlaysAndATapPauses` | `PageVideoTest.aTapPlaysAndATapPauses` | (device check), `CanvasInput.test` `aTapOnAVideoPlaysItAndATapOnPaperDoesNot` |
 | T3 ink tied to the time | `objects::video` `ink_written_while_playing_takes_the_time_its_first_point_was_written`; `edit::objects` `ink_written_while_a_video_plays_is_tied_to_its_time` | (core; the apps report the player's time) | (core) | (core) |
-| T4 preview, export | `edit::objects` `the_preview_shows_the_frame_with_its_length` | | | |
+| T4 preview, export | `edit::objects` `the_preview_shows_the_frame_with_its_length` | | | (core) |
 | T5 screen readers | `objects::video` `lengths_read_like_a_player` | `VideoTests.testVoiceOverReadsTheLength` | `PageVideoTest.talkBackReadsTheLength` | `PageVideo.test` `readerReadsTheLength` |
 
 Simulator and device checks still open (none booted for this change):

@@ -6,6 +6,7 @@ import pageRotateTest from './PageRotate.test';
 import stickyNoteTest from './StickyNote.test';
 import pageVideoTest from './PageVideo.test';
 import catalogFontsTest from './CatalogFonts.test';
+import wetInkTest from './WetInk.test';
 import inkToolsTest from './InkTools.test';
 import canvasTest from './Canvas.test';
 import canvasInputTest from './CanvasInput.test';
@@ -163,4 +164,5 @@ export default function testsuite() {
   stickyNoteTest();
   pageVideoTest();
   catalogFontsTest();
+  wetInkTest();
 }

@@ -21,6 +21,7 @@ import {
   PageFlowLayout,
   PageFlowSlot,
   PageSummary,
+  StrokeStyle,
   StrokeView,
   TouchMeaning,
   TouchModel,
@@ -89,7 +90,8 @@ import {
   tickLabel
 } from '../canvas/ToolsMath';
 import { DeviceSettings } from '../common/DeviceSettings';
-import { strokeOutline } from '../core/CoreBridge';
+import { LiveStroke, strokeOutline, wetStroke } from '../core/CoreBridge';
+import { WetDraw, WetLayer } from '../canvas/WetLayer';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkMotion, InkPen } from '../design/Motion';
@@ -314,6 +316,18 @@ export struct PageCanvas {
   /** Recognize this page is running; turning it off draws the result. */
   @State private recognizing: boolean = false;
   private wetReady: boolean = false;
+  /**
+   * Wet ink in two layers (#182): the final pieces of the stroke in progress, drawn once each, and
+   * its live end, drawn again on each event. Both are filled opaque and shown together at the
+   * stroke's opacity.
+   */
+  private inkPieces: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  private inkLive: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  private inkLayersReady: number = 0;
+  @State private wetInkOpacity: number = 1;
+  /** The wet layers show a stroke now; this frame drew one. */
+  private wetInkShown: boolean = false;
+  private wetInkDrawn: boolean = false;
   private peerLayer: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private peerReady: boolean = false;
   /** This device's stroke in progress is being reported to the others (M8). */
@@ -539,6 +553,26 @@ export struct PageCanvas {
           this.peerReady = true;
           this.redrawPeers();
         })
+
+      // The wet stroke's layers (#182), under the wet canvas that takes the touches.
+      Stack() {
+        Canvas(this.inkPieces)
+          .width('100%')
+          .height('100%')
+          .onReady(() => {
+            this.inkLayersReady++;
+          })
+        Canvas(this.inkLive)
+          .width('100%')
+          .height('100%')
+          .onReady(() => {
+            this.inkLayersReady++;
+          })
+      }
+      .width('100%')
+      .height('100%')
+      .opacity(this.wetInkOpacity)
+      .hitTestBehavior(HitTestMode.None)
 
       Canvas(this.wet)
         .width('100%')
@@ -1867,10 +1901,14 @@ export struct PageCanvas {
     this.setPageTransform(ctx);
     const input = this.input;
     if (input === undefined) {
+      if (this.wetInkShown) {
+        this.clearWetLayers();
+      }
       return;
     }
     const colors = this.c();
     const hair = 1 / this.viewScale;
+    this.wetInkDrawn = false;
     this.drawMirrorAxis(ctx, colors, hair);
     switch (input.mode) {
       case 'ink':
@@ -1897,6 +1935,9 @@ export struct PageCanvas {
         break;
       default:
         break;
+    }
+    if (this.wetInkShown && !this.wetInkDrawn) {
+      this.clearWetLayers();
     }
     this.drawPointShape(ctx, input, colors, hair);
     this.drawLaser(ctx, input);
@@ -1971,7 +2012,17 @@ export struct PageCanvas {
       ctx.stroke();
       return;
     }
-    const all: InkPoint[][] = [pts].concat(input.mirroredPoints());
+    const mirrored = input.mirroredPoints();
+    if (mirrored.length === 0 && input.straightFrom < 0 && this.settings.ruler === undefined &&
+      this.inkLayersReady >= 2) {
+      // Only this event's new points go to the core, and only its new piece and the live end are
+      // drawn: each event costs the same however long the stroke is (#190, #182).
+      const draw = this.wetDraw({ tool: style.tool as PenTool, color: style.color, width: style.width }, pts);
+      this.drawWetLayers(draw, inkDisplayColor(style.color, 1, style.tool, paint, this.c()), this.liveOpacity(style.tool));
+      return;
+    }
+    this.liveStroke = null;
+    const all: InkPoint[][] = [pts].concat(mirrored);
     for (const list of all) {
       const tail = list === pts ? predictTail(list) : undefined;
       const withTail = tail === undefined ? list : list.concat([tail]);
@@ -1979,6 +2030,70 @@ export struct PageCanvas {
       ctx.fillStyle = inkDisplayColor(style.color, this.liveOpacity(style.tool), style.tool, paint, this.c());
       ctx.fill(outlinePath(outline));
     }
+  }
+
+  /** The core's wet stroke of the stroke in progress (#182); null when none is started. */
+  private liveStroke: LiveStroke | null = null;
+  /** The stroke it belongs to, by its first point, and how many of its points it has. */
+  private liveFirst: InkPoint | null = null;
+  private liveSent: number = 0;
+  private wetLayer: WetLayer = new WetLayer();
+
+  /** What this event draws: only the points since the last event go to the core. */
+  private wetDraw(style: StrokeStyle, pts: InkPoint[]): WetDraw {
+    if (this.liveStroke === null || this.liveFirst !== pts[0] || this.liveSent > pts.length) {
+      this.liveStroke = wetStroke(style);
+      this.liveFirst = pts[0];
+      this.liveSent = 0;
+      this.wetLayer.reset();
+    }
+    const tail = predictTail(pts);
+    const update = this.liveStroke.add(pts.slice(this.liveSent), tail === undefined ? [] : [tail]);
+    this.liveSent = pts.length;
+    const turn = this.turn.isTurned() ? this.turn.toView() : undefined;
+    const view = `${this.viewScale}:${this.ox}:${this.oy}:${turn === undefined ? '' : `${turn.a},${turn.b}`}`;
+    return this.wetLayer.apply(update.restart, update.piece, update.live, view);
+  }
+
+  /** Adds this event's piece to the pieces layer and draws the live end alone on its layer. */
+  private drawWetLayers(d: WetDraw, color: string, opacity: number): void {
+    const pieces = this.inkPieces;
+    if (d.clear) {
+      pieces.setTransform(1, 0, 0, 1, 0, 0);
+      pieces.clearRect(0, 0, this.viewW, this.viewH);
+    }
+    if (d.pieces.length > 0) {
+      this.setPageTransform(pieces);
+      pieces.fillStyle = color;
+      for (const p of d.pieces) {
+        pieces.fill(outlinePath(p));
+      }
+    }
+    const live = this.inkLive;
+    live.setTransform(1, 0, 0, 1, 0, 0);
+    live.clearRect(0, 0, this.viewW, this.viewH);
+    if (d.live.length > 0) {
+      this.setPageTransform(live);
+      live.fillStyle = color;
+      live.fill(outlinePath(d.live));
+    }
+    if (this.wetInkOpacity !== opacity) {
+      this.wetInkOpacity = opacity;
+    }
+    this.wetInkShown = true;
+    this.wetInkDrawn = true;
+  }
+
+  /** The stroke ended or is drawn another way: the wet layers go blank. */
+  private clearWetLayers(): void {
+    for (const layer of [this.inkPieces, this.inkLive]) {
+      layer.setTransform(1, 0, 0, 1, 0, 0);
+      layer.clearRect(0, 0, this.viewW, this.viewH);
+    }
+    this.wetInkShown = false;
+    this.liveStroke = null;
+    this.liveFirst = null;
+    this.wetLayer.reset();
   }
 
   private liveOpacity(tool: string): number {
