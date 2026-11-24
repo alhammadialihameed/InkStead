@@ -99,7 +99,7 @@ export struct ZoomWindowPane {
     return new ZoomWindow(new ZoomFrame(this.fx, this.fy, this.fw, this.fh), this.pageW, this.pageH, this.rtl);
   }
 
-  private transform(): ZoomTransform {
+  private areaTransform(): ZoomTransform {
     return this.zoom().transform(Math.max(1, this.areaW), Math.max(1, this.areaH));
   }
 
@@ -108,7 +108,7 @@ export struct ZoomWindowPane {
     if (t === undefined) {
       return;
     }
-    const tr = this.transform();
+    const tr = this.areaTransform();
     // As on the page: a pen's pressure through this tablet's curve and its tilt; a finger lets the
     // core simulate pressure from speed (-1).
     const pen = event.sourceTool === SourceTool.Pen;
@@ -175,7 +175,7 @@ export struct ZoomWindowPane {
     if (!this.ready || this.points.length < 2) {
       return;
     }
-    const tr = this.transform();
+    const tr = this.areaTransform();
     const ctx = this.ctx;
     const a = this.points[this.points.length - 2];
     const b = this.points[this.points.length - 1];
@@ -201,7 +201,7 @@ export struct ZoomWindowPane {
     if (c === undefined) {
       return;
     }
-    const tr = this.transform();
+    const tr = this.areaTransform();
     const env = new RenderEnv(pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK,
       this.tintedPages), this.c());
     env.scale = tr.scale;
