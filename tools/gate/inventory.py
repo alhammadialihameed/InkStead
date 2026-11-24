@@ -102,6 +102,21 @@ def rows(spec):
     return out, s
 
 
+def harmony_line(text):
+    """The "HarmonyOS (local ArkTS tests ...): T3 `Suite.test` `name`, ...; T4 ..." line under a Tests table,
+    as {T-number: cell text}."""
+    out = {}
+    for line in text.splitlines():
+        if not line.startswith('HarmonyOS ('):
+            continue
+        body = line.split('):', 1)[-1]
+        for part in re.split(r';\s*', body):
+            m = re.match(r'\s*(T\d+)\b(.*)', part, re.S)
+            if m:
+                out[m.group(1)] = out.get(m.group(1), '') + ' ' + m.group(2)
+    return out
+
+
 def tokens(cell):
     return re.findall(r'`([^`]+)`', cell or '')
 
@@ -176,7 +191,7 @@ def resolve_harmony(cell):
             found.append((suite, t))
         elif any(t in v for v in harmony.values()):
             found.append((next(k for k, v in harmony.items() if t in v), t))
-        elif re.match(r'^[a-z]\w+$', t):
+        elif re.match(r'^[a-z][A-Za-z0-9]+$', t):  # snake_case names here are the core's tests
             missing.append((suite or '?', t))
     return found, missing
 
@@ -184,7 +199,11 @@ def resolve_harmony(cell):
 inventory = []
 for tool, spec in TOOLS:
     rs, text = rows(spec)
+    hline = harmony_line(text)
     for r in rs:
+        tn = re.match(r'(T\d+)', r.get('Behaviour', ''))
+        if tn and tn.group(1) in hline:
+            r['HarmonyOS'] = (r.get('HarmonyOS', '') + ' ' + hline[tn.group(1)]).strip()
         beh = r.get('Behaviour', '')
         core_f, core_m = resolve_core(r.get('Core', ''))
         def split(cell):  # a HarmonyOS test named in another column
