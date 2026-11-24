@@ -37,11 +37,13 @@ RESERVED = {
     "return", "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "as",
     "implements", "interface", "let", "package", "private", "protected", "public", "static", "yield", "type", "of",
 }
+# The static members every class already has as a constructor function: ArkTS refuses a static of the same name.
+BUILT_IN = {"name", "length", "prototype", "caller", "arguments", "call", "apply", "bind", "toString"}
 
 
 def name_of(token: str) -> str:
     name = g.camel(token)
-    return f"{name}Color" if name in RESERVED else name
+    return f"{name}Color" if name in RESERVED | BUILT_IN else name
 
 
 def pascal(element_id: str) -> str:

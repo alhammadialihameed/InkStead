@@ -1283,7 +1283,7 @@ export class DeckTileTokens {
   static edge(c: ThemeColors): string {
     return c.outline;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static meta(c: ThemeColors): string {
@@ -1317,7 +1317,7 @@ export class DeviceRowTokens {
   static icon(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static meta(c: ThemeColors): string {
@@ -2070,7 +2070,7 @@ export class FolderLookPickerTokens {
 
 /** Font picker (group 1). */
 export class FontPickerTokens {
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static preview(c: ThemeColors): string {
@@ -2239,7 +2239,7 @@ export class HighlightColorsTokens {
   static edge(c: ThemeColors): string {
     return c.outlineStrong;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static check(c: ThemeColors): string {
@@ -2437,7 +2437,7 @@ export class LinkSuggestionsTokens {
   static icon(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static match(c: ThemeColors): string {
@@ -3407,7 +3407,7 @@ export class PenBoxTokens {
   static tileEdge(c: ThemeColors): string {
     return c.outlineStrong;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static kind(c: ThemeColors): string {
@@ -3487,7 +3487,7 @@ export class PresenceCursorTokens {
   static tag(c: ThemeColors): string {
     return c.lasso;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.page;
   }
   static bar(c: ThemeColors): string {
@@ -3754,7 +3754,7 @@ export class QuickSwitcherTokens {
   static icon(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static place(c: ThemeColors): string {
@@ -4515,7 +4515,7 @@ export class SharingRowTokens {
   static avatarLabel(c: ThemeColors): string {
     return c.onAccentContainer;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static meta(c: ThemeColors): string {
@@ -5438,7 +5438,7 @@ export class TemplateTileTokens {
   static edge(c: ThemeColors): string {
     return c.outlineStrong;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static card(c: ThemeColors): string {
@@ -5871,7 +5871,7 @@ export class TrashRowTokens {
   static icon(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static meta(c: ThemeColors): string {
@@ -5935,7 +5935,7 @@ export class VersionHistoryTokens {
   static nameFill(c: ThemeColors): string {
     return c.surfaceSunken;
   }
-  static name(c: ThemeColors): string {
+  static nameColor(c: ThemeColors): string {
     return c.onSurface;
   }
   static nameEdge(c: ThemeColors): string {

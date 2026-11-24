@@ -25,6 +25,10 @@ class ElementTokens(unittest.TestCase):
         self.assertIn("static importColor(", self.text)
         self.assertNotRegex(self.text, r"static (import|new|default|delete|in)\(")
 
+    def test_the_built_in_statics_of_a_class_get_a_suffix(self):
+        self.assertIn("static nameColor(", self.text)
+        self.assertNotRegex(self.text, r"static (name|length|prototype|caller|arguments|call|apply|bind|toString)\(")
+
     def test_the_library_exports_them(self):
         index = (ROOT / "harmony/inkdesign/Index.ets").read_text(encoding="utf-8")
         self.assertIn("export * from './src/main/ets/Tokens';", index)
