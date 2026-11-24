@@ -99,7 +99,10 @@ with SurfaceFlinger: find the layer with `adb shell dumpsys SurfaceFlinger --lis
 clear it with `--latency-clear "MultiBufferedLayer#N"` before a gesture and read the present times with
 `--latency "MultiBufferedLayer#N"` after it. Two traps on the emulator: on a fresh library Draw with finger is
 on, so finger swipes write instead of scrolling (turn it off in the editor bar first), and argent's
-`gesture-pinch` does not zoom; a two-finger `gesture-custom` does.
+`gesture-pinch` does not zoom; a two-finger `gesture-custom` does. Boot the emulator with the host's GPU for frame
+numbers: `emulator -avd Inkstead_Tablet -gpu host`. argent's `boot-device` starts it with `-gpu auto -feature -Vulkan`,
+which on this Mac gave window frames of 1 to 5 s at a load under 10 (24 November 2026). Wait until the emulator is
+idle after installing a build (`adb shell top`) before measuring.
 
 **HarmonyOS** (a device; there is no emulator for phone or tablet outside China):
 

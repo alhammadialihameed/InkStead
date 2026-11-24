@@ -83,16 +83,14 @@ No lasso item in the owner's feedback. The lasso's Math action is part of the fo
 | T7 smooth move | | | | frame counter while moving a 1,000-stroke selection (Release build) |
 | T8 locked left out | | `LassoToolTests.testALoopAroundALockedObjectLeavesItOutAndSaysSo` | `CanvasControllerTest.aLoopAroundALockedObjectLeavesItOutAndSaysSo` | |
 | T9 rectangle | | `LassoToolTests.testTheRectangleSelectsWhatIsInsideIt`, `LassoToolUITests.testTheRectangleSelectsAndShowsTheMenu` | `CanvasControllerTest.theRectangleLassoSelectsWhatIsInsideIt`, `LassoToolTest.theRectangleSelectsWithAStraightDrag`, `aStraightDragWithTheFreeformLassoSelectsNothing` | |
-| T10 held finger | | `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` (the rule) | | see held-finger.md |
+| T10 held finger |  | `InkToolsTests.testTheRuleGivesEachToolItsSecondBehavior` (the rule) | `LassoHeldFingerTest.aHeldFingerAddsToTheSelectionOrTakesFromIt`, `takingAwayWithNothingSelectedSelectsNothing` | see held-finger.md |
 | T11 loop and hold | `edit::circle` `loops_around_ink_select_it_and_empty_loops_never_do` (95 % of loops around ink, 0 % of empty loops), `a_loop_around_part_of_a_word_follows_the_lasso_rule`; `tests/m12_tools.rs` `circle_to_lasso_decides_within_the_frame_after_the_hold_on_a_full_page` | `CircleToLassoTests.testAHeldLoopAroundInkSelectsItAndLeavesNoInk`, `testTheCoreSelectsALoopAroundInk` | `CircleToLassoTest.aHeldLoopAroundAShapeSelectsItAndDrawsNothing` | a held loop with a recorded pen path on the simulators and emulators |
 | T12 only real loops | `only_closed_loops_that_turn_round_count` | `CircleToLassoTests.testAnEmptyLoopOrAnOpenOneGoesOnToHoldToShape` | `CircleToLassoTest.onlyRealLoopsCount`, `anEmptyLoopAnOpenStrokeOrTheSwitchOffGoOnToHoldToShape` | |
 | T13 never while filling | `the_tools_it_works_with` | `CircleToLassoTests.testTapeAndAFillingHighlighterNeverSelect` | `CircleToLassoTest.tapeAndTheFillingHighlighterNeverSelect` | |
 | T14 nothing to undo | (nothing is committed) | `CircleToLassoTests.testUndoAfterACircleToLassoPutsNothingBack` | `CircleToLassoTest.aHeldLoopAroundAShapeSelectsItAndDrawsNothing` | |
 | T15 tip and setting | | `CircleToLassoTests.testTheTipShowsThreeTimesAndTheSettingTurnsItOff`, `testCircleToSelectIsOnByDefaultAndBelongsToTheDevice` | `CircleToLassoTest.theTipShowsThreeTimes` | the tip's look and the Settings switch wait for the design system approval (#308–#341) |
 
-HarmonyOS: circle to lasso has local tests in `harmony/entry/src/test/CircleLasso.test.ets` (only real loops, a held loop
-selects and leaves no ink, an empty loop goes on to hold to shape, the setting, moving what was circled); the screens
-need a device.
+HarmonyOS (local ArkTS tests; HarmonyOS is not part of the Phase 2 gate): T1 `CanvasInput.test` `lassoSelectsAndMoves`, `InkEditor.test` `selectsMovesAndDeletesWithTheLasso`; T2 and T9 `CanvasInput.test` `rectLassoAndTapSelect`; T3 `Canvas.test` `snapsRotationEvery15Degrees`, `rotatesAboutTheCenter`, `keepsProportionsOnCornerHandles`, `hitsHandlesBeforeTheBox`, `selectsRotatesAndUndoesInOneStep`; T4 `CanvasInput.test` `aSelectionDraggedPastThePageEdgeGoesToTheNextPage`; T5 `CanvasInput.test` `lassoBarCommands`; T6 `Canvas.test` `copiesAndPastesAFragment`; T8 `Canvas.test` `skipsLockedObjects`; T10 `InkTools.test` `theLassoAddsToTheSelection`; T11 to T15 `CircleLasso.test` `onlyAClosedLoopThatTurnsRoundIsALoop`, `aHeldLoopAroundInkSelectsItAndLeavesNoInk`, `aLoopAroundNothingGoesOnToHoldToShape`, `withTheSettingOffAHeldLoopIsAShape`, `thePenMovesWhatItCircledAndWritesElsewhere`. A smooth move (T7) needs a device.
 
 ## Questions for the owner
 

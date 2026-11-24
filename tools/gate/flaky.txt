@@ -1,0 +1,3 @@
+# Tests known to be flaky: one Class.method per line. tools/gate/run-ios.sh and run-android.sh retry a
+# failed test once and list each that passed on the retry in build/gate-runs/<device>/flaky-found.txt;
+# copy the ones confirmed into this file, and render.py marks their cells ⚠️ flaky.

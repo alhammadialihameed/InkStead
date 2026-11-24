@@ -362,6 +362,30 @@ What this says:
 3. **What that is worth in frame time needs a device.** One icon read from XML at the first pen-up after launch was a
    first-use cost, not a per-stroke one.
 
+## Opening a notebook and Back (#183), Android tablet emulator, 24 November 2026
+
+Release build of main `84e290d7` with `-Pinkstead.perfHooks=true`, tablet emulator (Inkstead_Tablet, Android 16,
+`-gpu host`), 1-minute load 3 to 6, the performance notebook (50 pages) opened from its tile in All notes and closed
+with the bar's Library button, 4 times after a cold start. `first page` runs from the tap's composition to the first
+dry frame committed to the screen; `open editor` is the controller's setup on the main thread (opening the notebook,
+its pages, papers, presets and the first page's strokes); both are new in this change.
+
+| Measurement | Result |
+|---|---|
+| Open, to the first page on the screen | 152 ms the first time after launch, then 66 to 78 ms (budget 200 ms) |
+| `open editor` | 5 to 12 ms (115 ms once right after a cold start of the emulator) |
+| Back | 40 to 75 ms (budget 100 ms) |
+| Worst window frame within 2 s of an open or a Back | 50 to 182 ms; 1 to 6 late frames of about 35 |
+
+What this says:
+1. **Opening and Back are within their budgets** on the emulator, and the editor's setup on the main thread is small.
+2. **An open on a page read two pages.** A search hit, a reminder, a handoff or an ink link opened the first page
+   (strokes, objects, undo state) and then the requested one. The editor now opens on that page directly; the first
+   page's read cost at most what `open editor` takes, 5 to 12 ms here. A plain open does not change (80 to 248 ms to
+   the first page in the same runs with the change: the emulator's spread).
+3. **The late frames around an open or a Back are not broken down yet.** They need a Perfetto trace, ideally on a
+   device; the emulator's GPU makes them longer than they would be there.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
