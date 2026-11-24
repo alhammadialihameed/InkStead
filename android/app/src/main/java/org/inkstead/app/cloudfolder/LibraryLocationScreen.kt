@@ -64,6 +64,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /** What the folder picker was opened for. */
 private enum class Pick { Open, New, Again }
@@ -213,14 +214,7 @@ fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
                     Text(stringResource(R.string.location_confirm_text))
                     if (reason == Pick.New) {
                         Spacer(Modifier.height(Spacing.s4))
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text(stringResource(R.string.location_name_label)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            modifier = Modifier.fillMaxWidth().testTag("locationName"),
-                        )
+                        InkTextField(name, { name = it }, stringResource(R.string.location_name_label), modifier = Modifier.fillMaxWidth().testTag("locationName"), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
                     }
                 }
             },

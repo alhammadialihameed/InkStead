@@ -114,6 +114,7 @@ import org.inkstead.app.ui.Place
 import java.time.LocalDate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The Tasks overview (LRN-01, flow 9): every open task in the library, from notes, todo.txt and
@@ -1087,14 +1088,7 @@ private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Uni
         title = { Text(stringResource(R.string.kb_new_task)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.kb_what_needs_doing)) },
-                    label = { Text(stringResource(R.string.kb_task)) },
-                    modifier = Modifier.fillMaxWidth().testTag("newTaskText"),
-                )
+                InkTextField(text, { text = it }, stringResource(R.string.kb_task), modifier = Modifier.fillMaxWidth().testTag("newTaskText"), placeholder = stringResource(R.string.kb_what_needs_doing))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     KbChip(stringResource(R.string.kb_today), selected = due == today) { due = today }
                     KbChip(stringResource(R.string.kb_tomorrow), selected = due == today.plusDays(1)) { due = today.plusDays(1) }
@@ -1135,13 +1129,7 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
         title = { Text(stringResource(R.string.kb_save_view)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.kb_view_name)) },
-                    modifier = Modifier.fillMaxWidth().testTag("viewName"),
-                )
+                InkTextField(name, { name = it }, stringResource(R.string.kb_view_name), modifier = Modifier.fillMaxWidth().testTag("viewName"))
                 Text(stringResource(R.string.kb_icon), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     TaskGroups.ICONS.forEachIndexed { i, key ->

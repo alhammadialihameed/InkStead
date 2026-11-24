@@ -125,6 +125,7 @@ import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Voice notes (AUD-07): the conversations of `Voice notes/` as a chat of voice, text and photo
@@ -1103,7 +1104,7 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
         title = { Text(stringResource(R.string.voice_move_to_note)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.voice_new_note_name)) }, modifier = Modifier.fillMaxWidth())
+                InkTextField(title, { title = it }, stringResource(R.string.voice_new_note_name), modifier = Modifier.fillMaxWidth(), lines = 2)
                 InkButton(stringResource(R.string.voice_move_new_note), { move(null) }, style = InkButtonStyle.Quiet, enabled = title.isNotBlank())
                 if (notes.isNotEmpty()) {
                     Text(stringResource(R.string.voice_recent_notes), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
