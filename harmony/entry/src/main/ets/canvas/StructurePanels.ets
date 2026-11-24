@@ -119,7 +119,7 @@ export struct LayersPanel {
         }))
       }
       .width('100%')
-      .padding({ left: Spacing.s4, right: Spacing.s2 })
+      .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
 
       List() {
         ForEach(this.live, (l: LayerInfo) => {
@@ -132,7 +132,7 @@ export struct LayersPanel {
             Text($r('app.string.layers_recently_deleted'))
               .fontSize(TypeSize.footnote)
               .fontColor(this.c().onSurfaceMuted)
-              .padding({ left: Spacing.s4, top: Spacing.s4, bottom: Spacing.s1 })
+              .padding({ start: LengthMetrics.vp(Spacing.s4), top: LengthMetrics.vp(Spacing.s4), bottom: LengthMetrics.vp(Spacing.s1) })
           }
           ForEach(this.deleted, (l: LayerInfo) => {
             ListItem() {
@@ -253,6 +253,7 @@ export struct LayersPanel {
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text($r('app.plural.days_left', daysLeft(l, Date.now()), daysLeft(l, Date.now())))
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
@@ -266,7 +267,7 @@ export struct LayersPanel {
         .onClick(() => this.act('restore layer', (b: CanvasNotebook) => b.restoreLayer(l.id)))
     }
     .width('100%')
-    .padding({ left: Spacing.s4, right: Spacing.s2 })
+    .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
   }
 
   /** Layers are listed top first; the core counts from the bottom. */
@@ -350,7 +351,7 @@ export struct OutlinePanel {
         .onClick(() => this.onAdd())
       }
       .width('100%')
-      .padding({ left: Spacing.s4, right: Spacing.s2 })
+      .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2) })
 
       if (this.rows.length === 0 && this.found.length === 0) {
         Text($r('app.string.outline_empty'))
@@ -372,7 +373,7 @@ export struct OutlinePanel {
                 .fontWeight(FontWeights.headline)
                 .fontColor(this.c().onSurfaceMuted)
                 .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
-                .padding({ left: Spacing.s4, top: Spacing.s4, bottom: Spacing.s2 })
+                .padding({ start: LengthMetrics.vp(Spacing.s4), top: LengthMetrics.vp(Spacing.s4), bottom: LengthMetrics.vp(Spacing.s2) })
             }
           }
           ListItem() {
