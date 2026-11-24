@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  A11yRect, announcesRemote, announcesSaved, announcesTool, colorNameKey, MIN_TOUCH, pageObjectText, readingOrder,
-  REMOTE_INTERVAL_MS, showsLargeToolbarLabel, spokenText, syncNews, touchArea
+  A11yRect, announcesRemote, announcesSaved, announcesTool, colorNameKey, coveredScreenLevel, MIN_TOUCH, pageObjectText,
+  readingOrder, REMOTE_INTERVAL_MS, settingsCovered, showsLargeToolbarLabel, spokenText, syncNews, touchArea
 } from '../main/ets/common/A11yRules';
 import { lastChangeFrom, SyncView } from '../main/ets/core/SyncModel';
 import { DeviceInfo } from 'libinkstead_ohos.so';
@@ -12,6 +12,16 @@ import { Size } from '../main/ets/design/Tokens';
 /** The page description and when the screen reader hears about saving and sync (UI-20). */
 export default function accessibilityTest() {
   describe('Accessibility', () => {
+    it('aCoveredScreenIsOutOfTheScreenReadersReach', 0, () => {
+      // Settings stays built under Sync, Backup, Encryption, App lock and Location for the way back;
+      // while one of them covers it, the screen reader skips it and everything in it.
+      expect(settingsCovered(false, false, false, false, false)).assertFalse();
+      expect(settingsCovered(true, false, false, false, false)).assertTrue();
+      expect(settingsCovered(false, false, false, false, true)).assertTrue();
+      expect(coveredScreenLevel(true)).assertEqual('no-hide-descendants');
+      expect(coveredScreenLevel(false)).assertEqual('auto');
+    });
+
     it('turnsHandwritingLinesIntoSentences', 0, () => {
       expect(spokenText('Shopping list\n  milk \n\n')).assertEqual('Shopping list. milk');
       expect(spokenText(' \n ')).assertEqual('');
