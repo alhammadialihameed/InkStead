@@ -170,15 +170,30 @@ enum CanvasRenderer {
         case .pencil:
             // The pencil's grain (pencil T3): the fill through the core's grain, cell by cell, so
             // the paper's tooth shows as it does in the PDF and on the other platforms.
+            // A big stroke in pieces along the grain's blocks; past PencilGrain.maxSideBlocks a plain
+            // fill, as the wet stroke was.
             ctx.saveGState()
             ctx.addPath(path)
             ctx.clip(using: .winding)
             let box = path.boundingBoxOfPath
-            if let grain = PencilGrain.mask(strokeId: stroke.id, box: box) {
-                ctx.clip(to: grain.rect, mask: grain.image)
-            }
             ctx.setFillColor(cgColor(stroke.style.color, opacity: Double(stroke.opacity)))
-            ctx.fill(box)
+            if let pieces = PencilGrain.pieces(of: box) {
+                for piece in pieces {
+                    ctx.saveGState()
+                    if pieces.count > 1 {
+                        // Hard piece edges: two soft edges side by side would leave a faint seam.
+                        ctx.setShouldAntialias(false)
+                    }
+                    if let grain = PencilGrain.mask(strokeId: stroke.id, box: piece) {
+                        // The mask also keeps the fill inside its piece.
+                        ctx.clip(to: grain.rect, mask: grain.image)
+                    }
+                    ctx.fill(piece)
+                    ctx.restoreGState()
+                }
+            } else {
+                ctx.fill(box)
+            }
             ctx.restoreGState()
         case .watercolor:
             // The core's layers: bleed, body, rim, pools and paper (watercolor T2, T5).

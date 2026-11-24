@@ -80,6 +80,35 @@ object PencilGrainShader {
         cache.put(key, shader)
         return shader
     }
+
+    /** Whether a stroke whose box is [box] (pt) keeps its grain: at most [GrainAtlas.MAX_SIDE] blocks a side, as the wet stroke. */
+    fun grainFits(box: InkRect): Boolean {
+        if (!box.x.isFinite() || !box.y.isFinite() || !box.width.isFinite() || !box.height.isFinite()) return false
+        val pt = PencilGrainBlocks.PT
+        val cols = Math.floor((box.x + box.width) / pt).toInt() - Math.floor(box.x / pt).toInt() + 1
+        val rows = Math.floor((box.y + box.height) / pt).toInt() - Math.floor(box.y / pt).toInt() + 1
+        return cols <= GrainAtlas.MAX_SIDE && rows <= GrainAtlas.MAX_SIDE
+    }
+
+    /**
+     * The pieces a kept stroke's grain is drawn in: its box when one image holds it, else the box cut
+     * along the wet stroke's blocks (the same cells). Null: the stroke is filled plainly, as the wet one was.
+     */
+    fun pieces(box: InkRect): List<InkRect>? {
+        if (box.width <= 0f || box.height <= 0f || !grainFits(box)) return null
+        val cell = PencilGrain.CELL_PT
+        val w = Math.floor((box.x + box.width) / cell).toLong() - Math.floor(box.x / cell).toLong() + 1
+        val h = Math.floor((box.y + box.height) / cell).toLong() - Math.floor(box.y / cell).toLong() + 1
+        if (w * h <= MAX_CELLS) return listOf(box)
+        val pt = PencilGrainBlocks.PT.toFloat()
+        return PencilGrainBlocks.covering(box.x, box.y, box.x + box.width, box.y + box.height).mapNotNull { (bx, by) ->
+            val x0 = maxOf(box.x, bx * pt)
+            val y0 = maxOf(box.y, by * pt)
+            val x1 = minOf(box.x + box.width, (bx + 1) * pt)
+            val y1 = minOf(box.y + box.height, (by + 1) * pt)
+            if (x1 > x0 && y1 > y0) InkRect(x0, y0, x1 - x0, y1 - y0) else null
+        }
+    }
 }
 
 /**

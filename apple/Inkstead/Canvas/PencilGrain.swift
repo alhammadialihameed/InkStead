@@ -118,6 +118,28 @@ extension PencilGrain {
         return out
     }
 
+    /// The most blocks a pencil stroke spans a side (1,024 pt) and keeps its grain, while written and
+    /// once kept, as on Android (`GrainAtlas.MAX_SIDE`). A wider stroke is filled plainly on both paths,
+    /// so it never changes look when the pen lifts.
+    static let maxSideBlocks = 16
+
+    /// Whether a stroke whose box is `rect` (pt) keeps its grain.
+    static func grainFits(_ rect: CGRect) -> Bool {
+        guard !rect.isNull, rect.minX.isFinite, rect.minY.isFinite, rect.maxX.isFinite, rect.maxY.isFinite else { return false }
+        let span = { (lo: CGFloat, hi: CGFloat) in Int((Double(hi) / blockPt).rounded(.down)) - Int((Double(lo) / blockPt).rounded(.down)) + 1 }
+        return span(rect.minX, rect.maxX) <= maxSideBlocks && span(rect.minY, rect.maxY) <= maxSideBlocks
+    }
+
+    /// The pieces a kept stroke's grain is drawn in: its box when one mask holds it, else the box cut
+    /// along the blocks (the same cells as the wet stroke's blocks). Nil: the stroke is filled plainly.
+    static func pieces(of box: CGRect) -> [CGRect]? {
+        guard box.width > 0, box.height > 0, grainFits(box) else { return nil }
+        let w = Int((Double(box.maxX) / cellPt).rounded(.down)) - Int((Double(box.minX) / cellPt).rounded(.down)) + 1
+        let h = Int((Double(box.maxY) / cellPt).rounded(.down)) - Int((Double(box.minY) / cellPt).rounded(.down)) + 1
+        if w * h <= maxCells { return [box] }
+        return blocks(covering: box).map { blockRect(x: $0.x, y: $0.y).intersection(box) }.filter { !$0.isEmpty }
+    }
+
     /// The rect (pt) of block (`x`, `y`).
     static func blockRect(x: Int, y: Int) -> CGRect {
         CGRect(x: Double(x) * blockPt, y: Double(y) * blockPt, width: blockPt, height: blockPt)
