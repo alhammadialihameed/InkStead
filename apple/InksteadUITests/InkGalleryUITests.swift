@@ -224,6 +224,44 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(sync.isEnabled)
     }
 
+    /// Date quick picks: one chosen, read as selected with its place; a row that can't be used is dimmed.
+    func testQuickPicksChooseOne() {
+        let today = app.buttons["Today"].firstMatch
+        scrollTo(today)
+        XCTAssertTrue(app.buttons["Tomorrow"].firstMatch.isSelected)
+        today.tap()
+        XCTAssertTrue(today.isSelected)
+        XCTAssertFalse(app.buttons["Tomorrow"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch.isEnabled)
+    }
+
+    /// Dialog: asks over the whole screen; Cancel changes nothing, Delete does it.
+    func testTheDialogCancelsAndDeletes() {
+        let open = app.buttons["gallery.dialog.open"]
+        scrollTo(open)
+        open.tap()
+        XCTAssertTrue(app.staticTexts["Delete this recording?"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.dialog.count"].label, "Deleted 0")
+        open.tap()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(delete.frame.height, 44)
+        delete.tap()
+        XCTAssertEqual(app.staticTexts["gallery.dialog.count"].label, "Deleted 1")
+    }
+
+    /// Font picker: a tap chooses a font (read as selected); More fonts… opens the catalog.
+    func testTheFontMenuChoosesAndOpensMore() {
+        let georgia = app.buttons["Georgia"].firstMatch
+        scrollTo(georgia)
+        XCTAssertTrue(app.buttons["System"].firstMatch.isSelected)
+        georgia.tap()
+        XCTAssertTrue(georgia.isSelected)
+        app.buttons["More fonts…"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.fonts.more"].label, "More opened 1")
+    }
+
     private func isOn(_ element: XCUIElement) -> Bool {
         element.isSelected || (element.value as? String) == "1"
     }

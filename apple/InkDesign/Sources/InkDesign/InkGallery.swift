@@ -28,6 +28,11 @@ public struct InkGallery: View {
     @State private var tags = ["chemistry", "biology"]
     @State private var folder: String?
     @State private var place = "device"
+    @State private var due: String? = "tomorrow"
+    @State private var asksDelete = false
+    @State private var deleted = 0
+    @State private var font = "System"
+    @State private var moreOpened = 0
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -51,6 +56,9 @@ public struct InkGallery: View {
                 section("Tag chip") { chips }
                 section("Filter menu chip") { filterChips }
                 section("Choice card") { choiceCards }
+                section("Date quick picks") { quickPicks }
+                section("Dialog") { dialogs }
+                section("Font picker") { fonts }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -316,6 +324,56 @@ public struct InkGallery: View {
                 state("focused") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false, focused: true).frame(width: 180) }
                 state("disabled") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false, enabledOverride: false).frame(width: 180) }
             }
+        }
+    }
+
+    private var quickPicks: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkDateQuickPicks(selection: $due, picks: [
+                InkSegment("today", Text("Today")), InkSegment("tomorrow", Text("Tomorrow")), InkSegment("week", Text("Next week")),
+                InkSegment("pick", Text("Pick a date…")), InkSegment("none", Text("No date")),
+            ])
+            .accessibilityIdentifier("gallery.picks")
+            InkQuickPickRow(systemImage: "bell", label: Text("Remind me"), value: Text(verbatim: "9:00")) {}
+            InkQuickPickRow(systemImage: "repeat", label: Text("Repeat"), value: Text("Never"), disabledReason: Text("Notifications are off for Inkstead")) {}
+        }
+    }
+
+    private var dialogs: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Button("Delete recording") { asksDelete = true }
+                .buttonStyle(.inkQuietDanger)
+                .accessibilityIdentifier("gallery.dialog.open")
+            Text("Deleted \(deleted)").font(.caption).accessibilityIdentifier("gallery.dialog.count")
+            InkAlertCard(
+                title: Text("Delete this recording?"), message: Text("It goes to the trash for 30 days."),
+                actions: [InkAlertAction(Text("Cancel"), role: .cancel), InkAlertAction(Text("Delete"), role: .destructive)],
+                field: nil, dismiss: {}
+            )
+            .frame(height: 220)
+            .accessibilityHidden(true)
+        }
+        .inkAlert(Text("Delete this recording?"), isPresented: $asksDelete, message: Text("It goes to the trash for 30 days."), actions: [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text("Delete"), role: .destructive) { deleted += 1 },
+        ])
+    }
+
+    private var fonts: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkFontMenu(
+                selection: $font,
+                builtIn: [InkFontChoice("System"), InkFontChoice("Georgia", fontName: "Georgia"), InkFontChoice("Menlo", fontName: "Menlo")],
+                downloaded: [InkFontChoice("Avenir Next", fontName: "AvenirNext-Regular")],
+                moreLabel: Text("More fonts…"),
+                onMore: { moreOpened += 1 }
+            )
+            .accessibilityIdentifier("gallery.fonts")
+            Text("More opened \(moreOpened)").font(.caption).accessibilityIdentifier("gallery.fonts.more")
+            InkFontCatalogRow(InkFontChoice("Georgia", fontName: "Georgia"), preview: Text("The simple pendulum swings back and forth."),
+                              details: Text(verbatim: "SIL OFL · 210 kB"), getLabel: Text("Get"), onGet: {})
+            InkFontCatalogRow(InkFontChoice("Menlo", fontName: "Menlo"), preview: Text("The simple pendulum swings back and forth."),
+                              details: Text(verbatim: "Apache 2.0 · 180 kB"), getLabel: Text("Get"), progress: 0.62)
         }
     }
 
