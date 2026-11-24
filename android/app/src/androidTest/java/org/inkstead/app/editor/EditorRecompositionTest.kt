@@ -63,4 +63,33 @@ class EditorRecompositionTest {
         assertEquals("the editor body recomposed for 3 strokes and their saves", 0, EditorCompositions.body - body)
         assertEquals("the title bar recomposed for 3 strokes and their saves", 0, EditorCompositions.titleBar - titleBar)
     }
+
+    /**
+     * Scrolling goes from page to page, and each page change ran the whole editor screen again because the screen read
+     * the editor's state as one value (the phone emulator, 24 November 2026). What depends on the page now reads it in
+     * its own scope.
+     */
+    @Test
+    fun aPageChangeDoesNotRecomposeTheScreen() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        val core = StubCore()
+        val lib = core.openLibrary("test", null)
+        val nb = lib.openNotebook(lib.createNotebook("Pages").id)
+        lateinit var controller: EditorController
+        compose.runOnUiThread {
+            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
+            controller.addPage("lined")
+            controller.addPage("lined")
+            controller.goToPage(0)
+        }
+        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.waitForIdle()
+        val screen = EditorCompositions.screen
+        for (i in listOf(1, 2, 1, 0)) {
+            compose.runOnUiThread { controller.goToPage(i) }
+            compose.waitForIdle()
+        }
+        assertEquals("the screen recomposed for 4 page changes", 0, EditorCompositions.screen - screen)
+    }
 }

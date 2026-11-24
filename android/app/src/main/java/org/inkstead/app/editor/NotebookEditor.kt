@@ -148,7 +148,22 @@ fun NotebookEditorScreen(
     androidx.compose.runtime.SideEffect { EditorCompositions.screen++ }
     // An autosave only bumps savedVersions. They live apart from [state], so a save does not
     // recompose the whole editor; read them from [saved], never from state.savedVersions.
-    var state by remember(controller) { mutableStateOf(controller.state) }
+    // The editor's state as one value, for the scopes below that show it (the bars, the page, the panels). This
+    // function itself reads only the parts it needs through derived states, so a page change, a new tool or an
+    // undo doesn't run the whole screen again (scrolling goes from page to page).
+    val stateRef = remember(controller) { mutableStateOf(controller.state) }
+    var state by stateRef
+    val tool by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.tool } }
+    val remoteArrivals by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.remoteArrivals } }
+    val pageId by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.currentPage.id } }
+    val pageModified by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.currentPage.modifiedMs } }
+    val selection by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.selection } }
+    val canRedo by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.canRedo } }
+    val onePage by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.pages.size == 1 } }
+    val rtlNotebook by remember(stateRef) { androidx.compose.runtime.derivedStateOf { stateRef.value.direction == "rtl" } }
+    val paperColor by remember(stateRef) {
+        androidx.compose.runtime.derivedStateOf { stateRef.value.let { it.papers[it.currentPage.id]?.color.orEmpty() } }
+    }
     var saved by remember(controller) { mutableStateOf(controller.state.savedVersions) }
     // TalkBack hears "Saved" after an autosave, at most once a minute (UI-20).
     val view = androidx.compose.ui.platform.LocalView.current
@@ -160,18 +175,18 @@ fun NotebookEditorScreen(
     // ...and the tool that is picked, when it changes (UI-20 item 11).
     val spokenTool = remember(controller) { arrayOfNulls<EditorTool>(1) }
     val announceSettings = LocalAppSettings.current
-    LaunchedEffect(state.tool) {
+    LaunchedEffect(tool) {
         if (announceSettings?.announceToolChanges != false &&
-            org.inkstead.app.a11y.AnnouncementPolicy.announcesTool(spokenTool[0], state.tool)
+            org.inkstead.app.a11y.AnnouncementPolicy.announcesTool(spokenTool[0], tool)
         ) {
-            org.inkstead.app.a11y.Announcer.say(view, view.context.getString(state.tool.label))
+            org.inkstead.app.a11y.Announcer.say(view, view.context.getString(tool.label))
         }
-        spokenTool[0] = state.tool
+        spokenTool[0] = tool
     }
     // ...and "New content from …" when another device's ink lands on the page on screen (UI-20).
     val newsRepository = LocalInkRepository.current
-    LaunchedEffect(state.remoteArrivals) {
-        if (state.remoteArrivals == 0 || announceSettings?.announceRemoteChanges == false) return@LaunchedEffect
+    LaunchedEffect(remoteArrivals) {
+        if (remoteArrivals == 0 || announceSettings?.announceRemoteChanges == false) return@LaunchedEffect
         org.inkstead.app.a11y.Announcer.newContent(view, {
             newsRepository?.let { repo -> org.inkstead.app.library.SyncWays.lastChangeFrom(repo.syncStatus, repo.io { devices() })?.name }
         })
@@ -259,10 +274,10 @@ fun NotebookEditorScreen(
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
     // page are drawn over it.
     val collab = repository?.let { org.inkstead.app.collab.rememberCollabService(it) }
-    org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, state.currentPage.id)
+    org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, pageId)
     val peers = repository?.let { org.inkstead.app.collab.rememberPeers(it, collab) }.orEmpty()
     val peersHere = org.inkstead.app.collab.CollabText.peersOn(peers, controller.notebookPath)
-    val peersOnPage = org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, state.currentPage.id)
+    val peersOnPage = org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, pageId)
     val penPresence = remember(collab) { collab?.let { org.inkstead.app.collab.ServicePenPresence(it) } }
     var pageTransform by remember { mutableStateOf<org.inkstead.app.ink.ViewTransform?>(null) }
     // M8: Follow and "Show authors" (SYN-26).
@@ -270,8 +285,8 @@ fun NotebookEditorScreen(
         ?: remember { org.inkstead.app.collab.CollabViewState(null) }
     val follow = remember(collab) { org.inkstead.app.collab.NotebookFollow(collab) }
     var authorColors by remember { mutableStateOf(emptyMap<String, Int>()) }
-    LaunchedEffect(collab, collabState.showAuthors, state.currentPage.id, repository?.revision) {
-        val page = state.currentPage.id
+    LaunchedEffect(collab, collabState.showAuthors, pageId, repository?.revision) {
+        val page = pageId
         authorColors = if (collab == null || !collabState.showAuthors) {
             emptyMap()
         } else {
@@ -341,21 +356,21 @@ fun NotebookEditorScreen(
             tips?.dismiss()
         }
     }
-    LaunchedEffect(state.tool) {
-        if (state.tool == EditorTool.Lasso) tips?.offer(org.inkstead.app.ui.TipId.LassoDrag)
+    LaunchedEffect(tool) {
+        if (tool == EditorTool.Lasso) tips?.offer(org.inkstead.app.ui.TipId.LassoDrag)
     }
     // A tip goes once its gesture is done: the lasso selected something, or an undo happened.
-    LaunchedEffect(state.selection != null, state.canRedo) {
+    LaunchedEffect(selection != null, canRedo) {
         when (tips?.showing) {
-            org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
-            org.inkstead.app.ui.TipId.TwoFingerUndo -> if (state.canRedo) tips.dismiss()
+            org.inkstead.app.ui.TipId.LassoDrag -> if (selection != null) tips.dismiss()
+            org.inkstead.app.ui.TipId.TwoFingerUndo -> if (canRedo) tips.dismiss()
             org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
         }
     }
     val noStrokes by remember(controller) { androidx.compose.runtime.derivedStateOf { strokeCount == 0 } }
     var firstHintShown by remember(controller) { mutableStateOf(false) }
     val firstHint = appSettings != null && appSettings.firstNotebookHint && appSettings.tips.on &&
-        state.pages.size == 1 && noStrokes && (firstHintShown || controller.scene.size == 0)
+        onePage && noStrokes && (firstHintShown || controller.scene.size == 0)
     LaunchedEffect(firstHint) { if (firstHint) firstHintShown = true }
     LaunchedEffect(noStrokes) { if (firstHintShown && !noStrokes) appSettings?.finishFirstNotebookHint() }
     // Flow 11: the first notebook, left with ink under its first name, says where it went.
@@ -448,7 +463,7 @@ fun NotebookEditorScreen(
             }
         }
     }
-    LaunchedEffect(state.currentPage.id) { strokeReplay = null }
+    LaunchedEffect(pageId) { strokeReplay = null }
     // The canvas hides the ink not reached yet; it redraws only when another stroke appears.
     val replayAccent = ink.accent.toArgb()
     val replayShown = strokeReplay?.let { r -> r.timeline.items.count { it.start <= r.time } }
@@ -466,13 +481,13 @@ fun NotebookEditorScreen(
         org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, controller.scene.size)
         onBack()
     }
-    LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
+    LaunchedEffect(cards, pageId, pageModified) {
         cards?.refreshMarks()
     }
     LaunchedEffect(cards?.pageMarks) { surface?.refresh() }
-    LaunchedEffect(state.selection) {
+    LaunchedEffect(selection) {
         val c = cards ?: return@LaunchedEffect
-        if (state.selection != null) c.lassoMade()
+        if (selection != null) c.lassoMade()
     }
     // Flow 6: "Make cards" on the Study overview opens the notebook with the lasso picking cards.
     val lassoOn = stringResource(R.string.study_lasso_on)
@@ -493,7 +508,7 @@ fun NotebookEditorScreen(
     val backCloses = audio?.menu != null ||
         (audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen)) ||
         cv?.state?.editing != null || cv?.dialog == CanvasDialog.InkBlockScratch || reading || focused ||
-        cv?.shapePanel == true || penBoxOpen || state.selection != null || findOpen || infoOpen || panelOpen
+        cv?.shapePanel == true || penBoxOpen || selection != null || findOpen || infoOpen || panelOpen
     BackHandler(enabled = backCloses) {
         when {
             audio?.menu != null -> audio.menu = null
@@ -602,8 +617,8 @@ fun NotebookEditorScreen(
         lasso = ink.lasso.toArgb(),
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
-        rtl = state.direction == "rtl",
-    ).onPaper(state.papers[state.currentPage.id]?.color.orEmpty())
+        rtl = rtlNotebook,
+    ).onPaper(paperColor)
 
     val pageActions = PageActions(
         onOpen = { i -> guarded { controller.goToPage(i) } },
