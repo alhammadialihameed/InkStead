@@ -56,6 +56,10 @@ export struct InkChoiceCard {
   @Prop badge: ResourceStr = '';
   @Prop notYet: ResourceStr = '';
   @Prop selected: boolean = false;
+  /** false: a choice that can't be taken now; with `notYet` the card says why. */
+  @Prop available: boolean = true;
+  /** The id of the card, for tests. */
+  @Prop controlId: string = '';
   @Prop group: string = 'ink-choice';
   @Prop theme: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
@@ -105,13 +109,13 @@ export struct InkChoiceCard {
 
         // The mark at the trailing end, on the title's first line.
         Radio({ value: inkString(this.getUIContext().getHostContext(), this.title), group: this.group })
-          .checked(this.selected && this.available())
+          .checked(this.selected && this.canChoose())
           .radioStyle({
             checkedBackgroundColor: this.look().mark,
             uncheckedBorderColor: this.look().mark,
             indicatorColor: this.look().markCheck
           })
-          .enabled(this.available())
+          .enabled(this.canChoose())
           .margin({ top: InkChoiceCard.isSet(this.badge) ? LineHeight.caption + Spacing.s1 + 4 : 0 })
           .accessibilityLevel('no')
           .onChange((on: boolean) => {
@@ -129,21 +133,22 @@ export struct InkChoiceCard {
     .border({ width: this.look().edgeWidth, color: this.look().edge })
     .borderRadius(Radius.l)
     .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
-    .focusable(this.available())
+    .focusable(this.canChoose())
     .focusBox(InkTheme.focusBox(this.colors()))
     .accessibilityGroup(true)
+    .id(this.controlId)
     .accessibilityText(this.spoken())
     .attributeModifier(new InkRadioCard(this.selected))
     .animation({ duration: InkTheme.duration(200, this.mode()), curve: Curve.EaseOut })
     .onClick(() => {
-      if (this.available() && !this.selected) {
+      if (this.canChoose() && !this.selected) {
         this.onChoose();
       }
     })
   }
 
-  private available(): boolean {
-    return !InkChoiceCard.isSet(this.notYet);
+  private canChoose(): boolean {
+    return this.available && !InkChoiceCard.isSet(this.notYet);
   }
 
   /** "On this device, Recommended, Your notes stay here." The radio's role and state follow. */
@@ -168,6 +173,6 @@ export struct InkChoiceCard {
   }
 
   private look(): InkChoiceCardLook {
-    return InkChoiceCardLook.of(this.colors(), this.selected, this.available());
+    return InkChoiceCardLook.of(this.colors(), this.selected, this.canChoose());
   }
 }
