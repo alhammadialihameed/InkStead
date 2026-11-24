@@ -135,6 +135,7 @@ import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
 import { InkButton, InkButtonVariant, InkCardMarkLook, InkEditBarLook, InkZoomWindowLook } from 'inkdesign';
+import { ZOOM_HANDLE_VP, ZoomFrame, zoomFrameHit, ZoomWindow } from '../canvas/ZoomWindow';
 
 interface ScreenPoint {
   x: number;
@@ -315,6 +316,9 @@ export struct PageCanvas {
   @Prop stampedIds: string[] = [];
   /** The zoom window's frame on this page (PEN-26) as x, y, width, height in pt; empty when it is off. */
   @Prop @Watch('onRevision') zoomFrame: number[] = [];
+  /** A finger moved or resized the zoom window's frame (x, y, width, height in pt). */
+  onZoomFrame: (frame: number[]) => void = () => {
+  };
 
   @State private selectionCount: number = 0;
   /** Flow 2, Lasso A3: the count's tag over the selection's top edge, in canvas vp. */
@@ -489,6 +493,9 @@ export struct PageCanvas {
   private snapScale: number = 1;
   /** Fingers on the ruler move and turn it instead of the page (PEN-21). */
   private rulerGesture: boolean = false;
+  /** A finger moves ('move') or resizes ('resize') the zoom window's frame (PEN-26). */
+  private zoomGesture: string = '';
+  private zoomStart: number[] = [];
   private rulerStartX: number = 0;
   private rulerStartY: number = 0;
   private rulerStartAngle: number = 0;
@@ -2481,6 +2488,15 @@ export struct PageCanvas {
     ctx.setLineDash([5 * hair, 4 * hair]);
     ctx.strokeStyle = look.box;
     ctx.strokeRect(f[0], f[1], f[2], f[3]);
+    // The corner handle that resizes it.
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(f[0] + f[2], f[1] + f[3], 6 * hair, 0, 2 * Math.PI);
+    ctx.fillStyle = look.halo;
+    ctx.fill();
+    ctx.lineWidth = 1.5 * hair;
+    ctx.strokeStyle = look.box;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2893,6 +2909,7 @@ export struct PageCanvas {
         this.endModifier();
         this.fingers.clear();
         this.rulerGesture = false;
+        this.zoomGesture = '';
         this.endGesture();
         break;
       default:
@@ -3518,9 +3535,13 @@ export struct PageCanvas {
     const input = this.input;
     if (this.fingers.size === 0 && this.drawId < 0 && input !== undefined && input.onRuler(p.x, p.y)) {
       this.rulerGesture = true;
+    } else if (this.fingers.size === 0 && this.drawId < 0) {
+      // PEN-26: one finger on the zoom window's frame moves it; on its corner handle it resizes it.
+      this.zoomGesture = zoomFrameHit(this.zoomFrame, p.x, p.y, ZOOM_HANDLE_VP / Math.max(0.01, this.viewScale));
+      this.zoomStart = this.zoomFrame.slice();
     }
     // One finger moves a lasso selection it lands on.
-    if (!this.rulerGesture && this.fingers.size === 0 && this.drawId < 0 && this.hitsSelection(touch.x, touch.y)) {
+    if (!this.handGesture() && this.fingers.size === 0 && this.drawId < 0 && this.hitsSelection(touch.x, touch.y)) {
       this.startDrawing(event, touch, false);
       return;
     }
@@ -3550,7 +3571,7 @@ export struct PageCanvas {
     }
     this.fingers.set(touch.id, { x: touch.x, y: touch.y });
     this.tapMaxFingers = Math.max(this.tapMaxFingers, this.fingers.size);
-    if (this.fingers.size === 1 && !this.rulerGesture && this.pointerOf.get(touch.id) === 'finger') {
+    if (this.fingers.size === 1 && !this.handGesture() && this.pointerOf.get(touch.id) === 'finger') {
       this.armLongPressCheck(touch.x, touch.y);
     } else {
       this.cancelLongPressCheck();
@@ -3559,7 +3580,7 @@ export struct PageCanvas {
   }
 
   private beginGesture(): void {
-    if (this.fingers.size > 0 && !this.rulerGesture) {
+    if (this.fingers.size > 0 && !this.handGesture()) {
       this.takeGestureSnap();
     }
     this.gestureStart = new Map(this.fingers);
@@ -3610,6 +3631,10 @@ export struct PageCanvas {
     const mid = this.midpoint(pts);
     if (this.rulerGesture) {
       this.moveRulerWith(pts, mid);
+      return;
+    }
+    if (this.zoomGesture.length > 0) {
+      this.moveZoomWith(mid);
       return;
     }
     let k = 1;
@@ -3880,6 +3905,25 @@ export struct PageCanvas {
   }
 
   /** One finger moves the ruler; two turn it, snapping to the common angles. */
+  /** A finger gesture that moves a tool on the page (the ruler, the zoom window's frame), not the view. */
+  private handGesture(): boolean {
+    return this.rulerGesture || this.zoomGesture.length > 0;
+  }
+
+  /** The zoom window's frame follows the finger: moved, or resized from its corner (PEN-26). */
+  private moveZoomWith(mid: ScreenPoint): void {
+    const f = this.zoomStart;
+    if (f.length !== 4) {
+      return;
+    }
+    const dx = (mid.x - this.gestureMid.x) / Math.max(0.01, this.viewScale);
+    const dy = (mid.y - this.gestureMid.y) / Math.max(0.01, this.viewScale);
+    const z = new ZoomWindow(new ZoomFrame(f[0], f[1], f[2], f[3]), this.pageW, this.pageH);
+    const next = this.zoomGesture === 'resize' ? z.resize(f[2] + dx, f[2] / Math.max(1, f[3])) :
+      z.moveTo(f[0] + dx, f[1] + dy);
+    this.onZoomFrame([next.frame.x, next.frame.y, next.frame.width, next.frame.height]);
+  }
+
   private moveRulerWith(pts: ScreenPoint[], mid: ScreenPoint): void {
     const pose = this.settings.ruler;
     if (pose === undefined || pts.length !== this.rulerStartFingers) {
@@ -3909,9 +3953,10 @@ export struct PageCanvas {
       this.beginGesture();
       return;
     }
-    if (this.rulerGesture) {
+    if (this.rulerGesture || this.zoomGesture.length > 0) {
       this.endGesture();
       this.rulerGesture = false;
+      this.zoomGesture = '';
       return;
     }
     // A scroll glides on and ends there; otherwise the page rests where the fingers left it.
@@ -4164,6 +4209,7 @@ export struct PageCanvas {
     this.endGesture();
     this.gestureStart.clear();
     this.rulerGesture = false;
+    this.zoomGesture = '';
   }
 
   private midpoint(pts: ScreenPoint[]): ScreenPoint {

@@ -3,6 +3,23 @@
 /** Widths are in pt on the page; the zoom window keeps its frame there too. */
 const PT_PER_MM: number = 72 / 25.4;
 
+/** The reach of the frame's corner handle on the page view, in vp (a 48 vp target around it). */
+export const ZOOM_HANDLE_VP: number = 24;
+
+/**
+ * What a finger at page (x, y) does to the frame [x, y, width, height]: 'resize' on its corner
+ * handle (within `reach` pt), 'move' inside it, '' elsewhere or when there is no frame.
+ */
+export function zoomFrameHit(frame: number[], x: number, y: number, reach: number): string {
+  if (frame.length !== 4) {
+    return '';
+  }
+  if (Math.hypot(x - (frame[0] + frame[2]), y - (frame[1] + frame[3])) <= reach) {
+    return 'resize';
+  }
+  return x >= frame[0] && x <= frame[0] + frame[2] && y >= frame[1] && y <= frame[1] + frame[3] ? 'move' : '';
+}
+
 /** The zoom window's frame on the page, in page pt. */
 export class ZoomFrame {
   x: number = 0;

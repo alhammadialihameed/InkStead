@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { ZoomFrame, ZoomTransform, ZoomWindow } from '../main/ets/canvas/ZoomWindow';
+import { ZoomFrame, zoomFrameHit, ZoomTransform, ZoomWindow } from '../main/ets/canvas/ZoomWindow';
 
 const MM: number = 72 / 25.4;
 
@@ -61,6 +61,14 @@ export default function zoomWindowTest() {
       expect(first.canGoBack()).assertFalse();
       expect(first.advance().canGoBack()).assertTrue();
       expect(first.advance().back().frame.x).assertEqual(40);
+    });
+
+    it('aFingerOnTheFrameMovesItAndOnItsCornerResizesIt', 0, () => {
+      const frame: number[] = [100, 100, 200, 50];
+      expect(zoomFrameHit(frame, 150, 120, 10)).assertEqual('move');
+      expect(zoomFrameHit(frame, 305, 148, 10)).assertEqual('resize');
+      expect(zoomFrameHit(frame, 50, 50, 10)).assertEqual('');
+      expect(zoomFrameHit([], 150, 120, 10)).assertEqual('');
     });
 
     it('movesAndResizesWithinThePage', 0, () => {
