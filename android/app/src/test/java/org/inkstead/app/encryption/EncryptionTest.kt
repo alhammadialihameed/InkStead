@@ -332,6 +332,24 @@ class EncryptionTest {
     }
 
     @Test
+    fun textInAnEncryptedOrLockedPlaceStaysOnTheDevice() {
+        fun pdf(path: String, encrypted: Boolean = false) = LibraryItem(
+            path = path, name = path.substringAfterLast('/'), kind = ItemKind.File,
+            parent = path.substringBeforeLast('/', ""), modifiedMs = 0, createdMs = 0, size = 0, encrypted = encrypted,
+        )
+        val status = EncryptionStatus.NONE.copy(encryptedFolders = listOf("Private"), lockedNotebooks = listOf("School/Biology.ink"))
+        // A PDF in an encrypted folder, or deeper under one, or in a locked notebook: Look up stays out.
+        assertTrue(EncryptionText.keepsTextOnDevice(status, pdf("Private/Report.pdf")))
+        assertTrue(EncryptionText.keepsTextOnDevice(status, pdf("Private/2026/Report.pdf")))
+        assertTrue(EncryptionText.keepsTextOnDevice(status, pdf("School/Biology.ink/Paper.pdf")))
+        assertTrue(EncryptionText.keepsTextOnDevice(EncryptionStatus.NONE, pdf("Report.pdf", encrypted = true)))
+        // Elsewhere it may go to a dictionary or the web; a folder with a name that only starts the same does not count.
+        assertFalse(EncryptionText.keepsTextOnDevice(status, pdf("Report.pdf")))
+        assertFalse(EncryptionText.keepsTextOnDevice(status, pdf("Private copy/Report.pdf")))
+        assertFalse(EncryptionText.keepsTextOnDevice(status, pdf("School/Report.pdf")))
+    }
+
+    @Test
     fun aMissingAdapterGivesNoSupport() {
         assertNull(EncryptionBridge.load("org.inkstead.app.core.NoSuchEncryption"))
     }
