@@ -18,6 +18,7 @@ import {
 } from './BackupModel';
 import { NextcloudSignIn } from './NextcloudSignIn';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 /** Opens a page in the system browser. */
 export function openInBrowser(context: common.UIAbilityContext, url: string): Promise<void> {
@@ -201,21 +202,16 @@ export struct WebDavSignIn {
   field(label: Resource, placeholder: ResourceStr, value: string, type: InputType, fieldId: string,
     onValue: (v: string) => void) {
     Column({ space: Spacing.s1 }) {
-      Text(label)
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: value, placeholder: placeholder })
-        .editMenuOptions(aiTextMenu())
-        .type(type)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.busy)
-        .onChange((v: string) => onValue(v))
-        .id(fieldId)
+      InkTextField({
+        label: label,
+        value: value,
+        placeholder: placeholder,
+        inputType: type,
+        available: !this.busy,
+        controlId: fieldId,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => onValue(v)
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)

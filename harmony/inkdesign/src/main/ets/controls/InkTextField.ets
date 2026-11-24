@@ -80,6 +80,13 @@ export struct InkTextField {
   @Prop clearable: boolean = true;
   /** Takes the focus when it appears. */
   @Prop focusFirst: boolean = false;
+  /** What the keyboard offers: an address, an e-mail, a number. Password kinds set their own. */
+  @Prop inputType: InputType = InputType.Normal;
+  /** Selects the whole value when the field opens (Rename). */
+  @Prop selectAll: boolean = false;
+  @Prop enterKey: EnterKeyType = EnterKeyType.Done;
+  /** A value written left to right in any language (an address, a key, a code). */
+  @Prop ltr: boolean = false;
   /** The text menu (the app's own, with its AI items); the system's by default. */
   editMenu: EditMenuOptions = INK_PLAIN_MENU;
   @Prop available: boolean = true;
@@ -92,19 +99,21 @@ export struct InkTextField {
 
   build() {
     Column({ space: Spacing.s1 }) {
-      Row({ space: Spacing.s1 }) {
-        Text(this.label)
-          .fontSize(TypeSize.subhead)
-          .lineHeight(LineHeight.subhead)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.look().label)
-          .accessibilityLevel('no')
-        if (this.optional) {
-          Text($r('app.string.ink_text_field_optional'))
+      if (InkTextField.isSet(this.label)) {
+        Row({ space: Spacing.s1 }) {
+          Text(this.label)
             .fontSize(TypeSize.subhead)
             .lineHeight(LineHeight.subhead)
-            .fontColor(this.look().hint)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.look().label)
             .accessibilityLevel('no')
+          if (this.optional) {
+            Text($r('app.string.ink_text_field_optional'))
+              .fontSize(TypeSize.subhead)
+              .lineHeight(LineHeight.subhead)
+              .fontColor(this.look().hint)
+              .accessibilityLevel('no')
+          }
         }
       }
 
@@ -128,7 +137,10 @@ export struct InkTextField {
           .onChange((v: string) => this.onValue(v))
       } else {
         TextInput({ text: this.value, placeholder: this.placeholder })
-          .type(this.isPassword() ? InputType.Password : InputType.Normal)
+          .type(this.isPassword() ? InputType.Password : this.inputType)
+          .selectAll(this.selectAll)
+          .enterKeyType(this.enterKey)
+          .direction(this.isLtr() ? Direction.Ltr : Direction.Auto)
           .showPasswordIcon(this.isPassword())
           .fontSize(TypeSize.body)
           .fontColor(this.look().value)
@@ -195,12 +207,18 @@ export struct InkTextField {
 
   private spokenLabel(): string {
     const ctx = this.getUIContext().getHostContext();
-    const label = inkString(ctx, this.label);
+    const label = inkString(ctx, InkTextField.isSet(this.label) ? this.label : this.placeholder);
     return this.optional ? `${label}, ${inkString(ctx, $r('app.string.ink_text_field_optional'))}` : label;
   }
 
+  /** Addresses, e-mail and passwords stay left to right in Arabic too (the element's RTL rule). */
+  private isLtr(): boolean {
+    return this.ltr || this.isPassword() || this.inputType === InputType.URL || this.inputType === InputType.Email;
+  }
+
   private isPassword(): boolean {
-    return this.kind === InkTextFieldKind.PASSWORD || this.kind === InkTextFieldKind.NEW_PASSWORD;
+    return this.kind === InkTextFieldKind.PASSWORD || this.kind === InkTextFieldKind.NEW_PASSWORD ||
+      this.inputType === InputType.Password;
   }
 
   private hasError(): boolean {

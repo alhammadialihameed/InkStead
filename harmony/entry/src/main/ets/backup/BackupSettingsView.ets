@@ -30,7 +30,7 @@ import {
 } from './BackupModel';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -438,22 +438,19 @@ export struct BackupSettingsView {
       Text($r('app.string.backup_password_text'))
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.backupPassword, placeholder: $r('app.string.enc_password') })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.Password)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.checking)
-        .defaultFocus(true)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.backupPassword,
+        placeholder: $r('app.string.enc_password'),
+        kind: InkTextFieldKind.PASSWORD,
+        available: !this.checking,
+        focusFirst: true,
+        controlId: 'backupBackupPassword',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.backupPassword = v;
-        })
-        .onSubmit(() => this.submitPassword())
-        .id('backupBackupPassword')
+        },
+        onDone: () => this.submitPassword()
+      })
       if (this.passwordError.length > 0) {
         Text(this.passwordError === 'wrongPassword' ? $r('app.string.enc_wrong_password') :
           errorLabel(this.passwordError))
