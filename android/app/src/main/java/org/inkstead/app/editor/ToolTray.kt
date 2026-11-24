@@ -407,7 +407,7 @@ private fun MoreColorsButton(onClick: () -> Unit) {
                 .clip(CircleShape)
                 .background(
                     Brush.sweepGradient(
-                        listOf(Color(0xFFD62828), Color(0xFFF07F1A), Color(0xFFFFE14D), Color(0xFF2A9D4B), Color(0xFF1F5FBF), Color(0xFF7B3FB8), Color(0xFFD62828)),
+                        InkTokens.Ink.run { listOf(inkRed, inkOrange, hlYellow, inkGreen, inkBlue, inkPurple, inkRed) },
                     ),
                 ),
         ) {

@@ -84,8 +84,7 @@
     },
     "android/app/src/main/java/org/inkstead/app/editor/PenBox.kt": {
       "fixed-color": 7,
-      "raw-control": 5,
-      "token-opacity": 4
+      "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/StrokeReplay.kt": {
       "fixed-color": 1,
@@ -96,7 +95,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/ToolTray.kt": {
-      "fixed-color": 35,
+      "fixed-color": 28,
       "token-opacity": 6
     },
     "android/app/src/main/java/org/inkstead/app/encryption/AppLockUi.kt": {

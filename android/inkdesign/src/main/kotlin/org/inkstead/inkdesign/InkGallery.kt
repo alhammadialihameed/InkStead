@@ -109,6 +109,7 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("page-strip", "Page strip and thumbnail", 5) { PageStripGallery() },
     GalleryEntry("outline", "Outline", 5) { OutlineGallery() },
     GalleryEntry("zoom-window", "Zoom window", 5) { InkZoomWindow("Zoom window", modifier = Modifier.testTag("zoom-window")) {} },
+    GalleryEntry("canvas", "Things on the canvas", 5) { CanvasGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -1011,4 +1012,42 @@ private fun OutlineGallery() {
         listOf(InkOutlineItem("Lab 3: springs", "page 41", 0, hasChildren = true), InkOutlineItem("Measurements", "page 42", 1), InkOutlineItem("Answers to exercises", null, 0)),
         current, open, { current = it }, { i -> open = if (i in open) open - i else open + i }, "expanded", "collapsed", modifier = Modifier.testTag("outline"),
     )
+}
+
+@Composable
+private fun CanvasGallery() {
+    val ink = LocalInkColors.current
+    val text = androidx.compose.ui.text.rememberTextMeasurer()
+    var activated by remember { mutableStateOf(0) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(420.dp).background(ink.page).testTag("canvas")) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            with(InkCanvasDraw) {
+                val d = density
+                lasso(ink, text, androidx.compose.ui.geometry.Rect(20 * d, 30 * d, 120 * d, 90 * d), "3 strokes", active = false)
+                guideLine(ink, text, androidx.compose.ui.geometry.Offset(150 * d, 40 * d), androidx.compose.ui.geometry.Offset(300 * d, 40 * d), "Horizontal")
+                ruler(ink, text, androidx.compose.ui.geometry.Offset(20 * d, 130 * d), 200 * d, 10f, 6 * d, "10°")
+                laser(ink, org.inkstead.app.design.InkTokens.Ink.inkRed, listOf(androidx.compose.ui.geometry.Offset(240 * d, 120 * d), androidx.compose.ui.geometry.Offset(280 * d, 140 * d), androidx.compose.ui.geometry.Offset(320 * d, 120 * d)))
+                fingerChip(ink, text, "Finger draws", androidx.compose.ui.geometry.Offset(200 * d, 220 * d))
+                textBox(ink, androidx.compose.ui.geometry.Rect(20 * d, 250 * d, 140 * d, 290 * d), editing = true, cursor = androidx.compose.ui.geometry.Rect(60 * d, 256 * d, 62 * d, 280 * d))
+                table(ink, androidx.compose.ui.geometry.Rect(160 * d, 250 * d, 240 * d, 280 * d), addRowAt = androidx.compose.ui.geometry.Offset(200 * d, 292 * d))
+                linkChip(ink, text, "Lab 3", androidx.compose.ui.geometry.Offset(300 * d, 265 * d), pressed = false)
+                tape(ink, text, androidx.compose.ui.geometry.Rect(20 * d, 310 * d, 140 * d, 334 * d), "1", peeled = false)
+                presenceCursor(ink, text, org.inkstead.app.design.InkTokens.Ink.inkPurple, "Sara", androidx.compose.ui.geometry.Offset(170 * d, 310 * d))
+                stickyHandle(ink, androidx.compose.ui.geometry.Offset(280 * d, 320 * d), chosen = true)
+                videoBar(ink, text, androidx.compose.ui.geometry.Rect(20 * d, 350 * d, 160 * d, 400 * d), "0:42", 0.3f)
+                mathAnswer(ink, text, "42", androidx.compose.ui.geometry.Offset(180 * d, 356 * d), 20 * d, focused = true)
+                graphGrid(ink, androidx.compose.ui.geometry.Rect(240 * d, 350 * d, 320 * d, 410 * d), 20 * d, androidx.compose.ui.geometry.Offset(280 * d, 380 * d))
+                connector(ink, text, listOf(androidx.compose.ui.geometry.Offset(240 * d, 180 * d), androidx.compose.ui.geometry.Offset(320 * d, 200 * d)), 0, "", androidx.compose.ui.geometry.Offset.Zero)
+                minimap(ink, androidx.compose.ui.geometry.Rect(20 * d, 160 * d, 100 * d, 210 * d), listOf(androidx.compose.ui.geometry.Offset(40 * d, 180 * d)), androidx.compose.ui.geometry.Rect(30 * d, 170 * d, 70 * d, 200 * d))
+            }
+        }
+        InkCanvasReaderLayer(
+            listOf(
+                InkCanvasNode(androidx.compose.ui.unit.DpRect(20.dp, 30.dp, 120.dp, 90.dp), "Lasso selection, 3 strokes", selected = true),
+                InkCanvasNode(androidx.compose.ui.unit.DpRect(20.dp, 310.dp, 140.dp, 334.dp), "Tape 1, covered", onActivate = { activated++ }),
+            ),
+            modifier = Modifier.matchParentSize(),
+        )
+    }
+    Text("Activated $activated", color = ink.onSurfaceMuted, modifier = Modifier.testTag("canvas-activated"))
 }
