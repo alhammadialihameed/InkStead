@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
+import { coveredScreenLevel, settingsCovered } from '../common/A11yRules';
 import { componentSnapshot, LengthMetrics, promptAction } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -793,6 +794,10 @@ struct Index {
         }
         .fullScreen(inkColors(this.colorMode).surface)
         .transition(InkScreens.screen(false))
+        // Covered by a screen opened from it, it stays built for the way back but out of the
+        // screen reader's reach (as on the iPad, where the hidden library was still reachable).
+        .accessibilityLevel(coveredScreenLevel(settingsCovered(this.showSync, this.showEncryption, this.showAppLock,
+          this.showLocation, this.showBackup)))
       }
       if (this.showSync) {
         Column() {
