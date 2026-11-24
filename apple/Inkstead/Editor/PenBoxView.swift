@@ -224,13 +224,9 @@ struct PenBoxView: View {
     /// closing (flow 12, fill A1; PEN-32).
     private var fillRow: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            Picker(selection: $model.highlighterFills) {
-                Text(canvas: "Stroke").tag(false)
-                Text(canvas: "Fill within lines").tag(true)
-            } label: {
-                Text(canvas: "Highlighter")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text(canvas: "Highlighter"), selection: $model.highlighterFills, segments: [
+                InkSegment(false, Text(canvas: "Stroke")), InkSegment(true, Text(canvas: "Fill within lines")),
+            ])
             .accessibilityIdentifier("penBox.fillMode")
             if model.highlighterFills {
                 HStack {

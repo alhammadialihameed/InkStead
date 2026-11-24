@@ -392,12 +392,8 @@ struct AISummarySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                     AIEngineBadge(engine: model.engine, config: model.engineConfig)
-                    Picker(selection: $model.format) {
-                        ForEach(AISummaryFormat.allCases) { Text(verbatim: $0.title).tag($0) }
-                    } label: {
-                        Text(ai: "Format")
-                    }
-                    .pickerStyle(.segmented)
+                    InkSegmentedControl(Text(ai: "Format"), selection: $model.format,
+                        segments: AISummaryFormat.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
                     .disabled(model.stage == .running || model.stage == .preparing)
                     .accessibilityIdentifier("ai.summary.format")
                     ForEach(model.notices, id: \.self) { notice in
@@ -595,12 +591,8 @@ struct AIAskSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker(selection: $model.scope) {
-                    ForEach(model.scopes) { Text(verbatim: $0.title).tag($0) }
-                } label: {
-                    Text(ai: "Scope")
-                }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text(ai: "Scope"), selection: $model.scope,
+                    segments: model.scopes.map { InkSegment($0, Text(verbatim: $0.title)) })
                 .padding(.horizontal, Tokens.Spacing.s4)
                 .padding(.vertical, Tokens.Spacing.s2)
                 .accessibilityIdentifier("ai.ask.scope")

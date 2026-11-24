@@ -474,17 +474,10 @@ struct FolderScreen: View {
             }
             .accessibilityIdentifier("library.layout")
         } else {
-            Picker(selection: $options.layout) {
-                Image(systemName: "square.grid.2x2")
-                    .accessibilityLabel(Text("Grid"))
-                    .tag(FolderViewOptions.Layout.grid)
-                Image(systemName: "list.bullet")
-                    .accessibilityLabel(Text("List"))
-                    .tag(FolderViewOptions.Layout.list)
-            } label: {
-                Text("Layout")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text("Layout"), selection: $options.layout, segments: [
+                InkSegment(FolderViewOptions.Layout.grid, Text("Grid"), systemImage: "square.grid.2x2"),
+                InkSegment(FolderViewOptions.Layout.list, Text("List"), systemImage: "list.bullet"),
+            ])
             .fixedSize()
             .accessibilityIdentifier("library.layout")
         }
