@@ -287,12 +287,12 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
     }
 
-    /// Taps a field at the end of its text and waits for the keyboard focus (on the iPad simulator it now and then
-    /// comes a moment later), so a missing focus fails here with a plain message.
+    /// Taps a field in its middle and waits for the keyboard focus, so a missing focus fails here with a plain
+    /// message. The field's frame for XCUITest spans its label and hint too; its middle is the box.
     private func focus(_ field: XCUIElement) {
         let hasFocus = NSPredicate(format: "hasKeyboardFocus == true")
         for _ in 0..<3 {
-            field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let expectation = XCTNSPredicateExpectation(predicate: hasFocus, object: field)
             if XCTWaiter.wait(for: [expectation], timeout: 2) == .completed { return }
         }
