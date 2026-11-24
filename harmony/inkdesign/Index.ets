@@ -131,5 +131,29 @@ export {
   InkTemplateTileLook
 } from './src/main/ets/lists/InkTiles';
 
+// Group 5: Canvas and ink tools.
+export {
+  InkPenSwatch,
+  InkPenSwatchLook,
+  InkToolButton,
+  InkToolButtonLook,
+  InkWidthPicker,
+  InkWidthPickerLook,
+  InkWidthScale,
+  InkWidthSlider,
+  InkWidthSliderLook
+} from './src/main/ets/tools/InkToolControls';
+export {
+  InkPenBoxLabel,
+  InkPenBoxLook,
+  InkPenBoxSetting,
+  InkPenTile,
+  InkToolTray,
+  InkToolTrayLook,
+  InkTrayColorWheel,
+  InkTrayPenSlot,
+  PenTileWidth
+} from './src/main/ets/tools/InkToolTray';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

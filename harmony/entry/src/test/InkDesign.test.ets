@@ -67,7 +67,15 @@ import {
   InkTabsLook,
   InkTagChipLook,
   InkTextFieldLook,
+  InkPenBoxLook,
+  InkPenSwatchLook,
   InkTheme,
+  InkToolTrayLook,
+  InkToolButtonLook,
+  InkWidthPickerLook,
+  InkWidthScale,
+  InkWidthSliderLook,
+  PenTileWidth,
   ThemeColors,
   themeColors,
   ThemeId,
@@ -778,6 +786,93 @@ export default function inkDesignTest() {
       });
     });
 
+    it('group5ToolControlsUseTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const swatch = InkPenSwatchLook.of(c);
+        expect(swatch.ring).assertEqual(c.outlineStrong);           // swatch-ring
+        expect(swatch.selected).assertEqual(c.accent);              // swatch-selected
+        expect(swatch.empty).assertEqual(c.surfaceSunken);          // swatch-empty
+        expect(swatch.disabled).assertEqual(c.onSurfaceDisabled);   // swatch-disabled
+        const picker = InkWidthPickerLook.of(c, true);
+        expect(picker.track).assertEqual(c.surfaceSunken);          // width-picker-track
+        expect(picker.pill).assertEqual(c.accent);                  // width-picker-pill
+        expect(picker.dot).assertEqual(c.onSurface);                // width-picker-dot
+        expect(picker.dotOnPill).assertEqual(c.onAccent);           // width-picker-dot-on-pill
+        expect(picker.value).assertEqual(c.onSurfaceMuted);         // width-picker-value
+        const pickerOff = InkWidthPickerLook.of(c, false);
+        expect(pickerOff.dot).assertEqual(c.onSurfaceDisabled);     // width-picker-disabled
+        expect(pickerOff.dotOnPill).assertEqual(c.surfaceRaised);   // width-picker-dot-on-pill-disabled
+        const slider = InkWidthSliderLook.of(c, true);
+        expect(slider.track).assertEqual(c.surfaceSunken);          // width-slider-track
+        expect(slider.tick).assertEqual(c.outlineStrong);           // width-slider-tick
+        expect(slider.thumb).assertEqual(c.accent);                 // width-slider-thumb
+        expect(slider.halo).assertEqual(c.surfaceRaised);           // width-slider-halo
+        expect(slider.preview).assertEqual(c.page);                 // width-slider-preview
+        expect(InkWidthSliderLook.of(c, false).thumb).assertEqual(c.onSurfaceDisabled); // width-slider-disabled
+        const tool = InkToolButtonLook.of(c);
+        expect(tool.icon).assertEqual(c.onSurface);                 // tool-button-icon
+        expect(tool.inkEdge).assertEqual(c.outlineStrong);          // tool-button-ink-edge
+        expect(tool.selectedFill).assertEqual(c.accentContainer);   // tool-button-selected-fill
+        expect(tool.selectedEdge).assertEqual(c.accent);            // tool-button-selected-edge
+        expect(tool.selectedIcon).assertEqual(c.onAccentContainer); // tool-button-selected-icon
+        expect(tool.disabled).assertEqual(c.onSurfaceDisabled);     // tool-button-disabled
+      });
+    });
+
+    it('group5TrayAndPenBoxUseTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const tray = InkToolTrayLook.of(c);
+        expect(tray.fill).assertEqual(c.surfaceRaised);             // tool-tray-fill
+        expect(tray.edge).assertEqual(c.outlineStrong);             // tool-tray-edge
+        expect(tray.barrel).assertEqual(c.page);                    // tool-tray-barrel
+        expect(tray.penEdge).assertEqual(c.outlineStrong);          // tool-tray-pen-edge
+        expect(tray.lasso).assertEqual(c.accent);                   // tool-tray-lasso
+        expect(tray.number).assertEqual(c.onSurface);               // tool-tray-number
+        expect(tray.chosen).assertEqual(c.accent);                  // tool-tray-chosen
+        expect(tray.muted).assertEqual(c.onSurfaceMuted);           // tool-tray-muted
+        expect(tray.selectedFill).assertEqual(c.accentContainer);   // tool-tray-selected-fill
+        expect(tray.selectedEdge).assertEqual(c.accent);            // tool-tray-selected-edge
+        expect(tray.tile).assertEqual(c.surfaceSunken);             // tool-tray-tile
+        expect(tray.disabled).assertEqual(c.onSurfaceDisabled);     // tool-tray-disabled
+        const box = InkPenBoxLook.of(c);
+        expect(box.label).assertEqual(c.onSurfaceMuted);            // pen-box-label
+        expect(box.tile).assertEqual(c.surfaceRaised);              // pen-box-tile
+        expect(box.tileEdge).assertEqual(c.outlineStrong);          // pen-box-tile-edge
+        expect(box.name).assertEqual(c.onSurface);                  // pen-box-name
+        expect(box.selectedFill).assertEqual(c.accentContainer);    // pen-box-selected-fill
+        expect(box.selectedEdge).assertEqual(c.accent);             // pen-box-selected-edge
+        expect(box.selectedText).assertEqual(c.onAccentContainer);  // pen-box-selected-text
+        expect(box.track).assertEqual(c.outlineStrong);             // pen-box-track
+        expect(box.fill).assertEqual(c.accent);                     // pen-box-fill
+        expect(box.disabled).assertEqual(c.onSurfaceDisabled);      // pen-box-disabled
+      });
+      // The chosen pen stands 16 vp higher; a sample stroke stays between 1 and 12 vp, a highlighter's at least 8.
+      expect(InkToolTrayLook.RAISE).assertEqual(16);
+      expect(PenTileWidth.of(0.1, false)).assertEqual(1);
+      expect(PenTileWidth.of(20, false)).assertEqual(12);
+      expect(PenTileWidth.of(1, true)).assertEqual(8);
+    });
+
+    it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
+      expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
+      expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
+      expect(Math.round(InkWidthScale.position(20))).assertEqual(100);
+      expect(Math.round(InkWidthScale.position(100))).assertEqual(100);
+      expect(InkWidthScale.mm(0)).assertEqual(0.2);
+      expect(InkWidthScale.mm(50)).assertEqual(2);
+      expect(InkWidthScale.mm(100)).assertEqual(20);
+      // Round trip within 0.1 mm below 5 mm, 0.5 mm above.
+      [0.3, 0.5, 0.7, 1, 1.4, 3].forEach((mm: number) => {
+        expect(InkWidthScale.mm(InkWidthScale.position(mm))).assertEqual(mm);
+      });
+      expect(InkWidthScale.mm(InkWidthScale.position(7.5))).assertEqual(7.5);
+      expect(InkWidthPickerLook.dotSize(0)).assertEqual(4);
+      expect(InkWidthPickerLook.dotSize(1)).assertEqual(16);
+      expect(InkWidthPickerLook.dotSize(2)).assertEqual(16);
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
@@ -786,7 +881,8 @@ export default function inkDesignTest() {
         'document-tabs', 'split-view', 'page-position-pill', 'banner', 'toast', 'tip', 'sync-status', 'progress',
         'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet',
         'list-row', 'settings-rows', 'notebook-tile', 'cover-picker', 'folder-look-picker', 'search-result', 'trash-row',
-        'version-history', 'quick-capture', 'template-tile'].forEach((id: string) => {
+        'version-history', 'quick-capture', 'template-tile', 'swatch', 'width-picker', 'width-slider',
+        'tool-button', 'tool-tray', 'pen-box'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

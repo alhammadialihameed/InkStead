@@ -171,6 +171,22 @@
     {
       "name": "ink_version_current",
       "value": "Current"
+    },
+    {
+      "name": "ink_width",
+      "value": "Width"
+    },
+    {
+      "name": "ink_mm_spoken",
+      "value": "%s millimeters"
+    },
+    {
+      "name": "ink_tray_collapse",
+      "value": "Collapse pen panel"
+    },
+    {
+      "name": "ink_tray_open",
+      "value": "Open pen panel"
     }
   ]
 }

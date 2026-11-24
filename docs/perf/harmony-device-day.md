@@ -93,6 +93,12 @@ About 6–8 min of tests per device, plus about 10 s per class to start `aa test
 
 - **The App lock, turned on:** Settings › App lock on, confirm with the device PIN; leave the app, come back:
   it asks for the PIN; turn it off again. UiTest can't answer the device's own unlock, so this half is by hand.
+- **The design system with the screen reader on:** open the gallery (Settings › Crash reports › Design
+  gallery) and go through each element whose ladder step is own-control or none, with the screen reader:
+  Width picker, Stepper, Swatch, Tool button, Calendar, Composer, Choice card and the rest in the "Check on a
+  device" column of [harmony/inkdesign/README.md](../../harmony/inkdesign/README.md). Each should read its
+  name, its state (selected, on or off, unavailable) and its role where the system has one, and the arrow keys
+  should reach it.
 - **H1–H4 in [device-checks.md](device-checks.md):** writing beside the page, the lasso and the eraser from the
   grey, the video, and the wet ink (H4 needs a session with a trace).
 

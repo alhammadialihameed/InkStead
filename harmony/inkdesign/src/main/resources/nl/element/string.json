@@ -171,6 +171,22 @@
     {
       "name": "ink_version_current",
       "value": "Huidig"
+    },
+    {
+      "name": "ink_width",
+      "value": "Breedte"
+    },
+    {
+      "name": "ink_mm_spoken",
+      "value": "%s millimeter"
+    },
+    {
+      "name": "ink_tray_collapse",
+      "value": "Pennenpaneel inklappen"
+    },
+    {
+      "name": "ink_tray_open",
+      "value": "Pennenpaneel openen"
     }
   ]
 }
