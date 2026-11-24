@@ -28,6 +28,7 @@ import {
 } from './CollabModel';
 import { PeerAvatar } from './PeerAvatars';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
+import { InkSwitch } from 'inkdesign';
 
 /** The label of a role, as the share sheet and the join page say it. */
 export function roleLabel(role: MemberRole): Resource {
@@ -374,12 +375,15 @@ export struct ShareSheet {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.confirm })
-            .selectedColor(this.c().accent)
-            .onChange((on: boolean) => {
+          InkSwitch({
+            isOn: this.confirm,
+            label: $r('app.string.collab_ask_first'),
+            hint: $r('app.string.collab_ask_first_hint'),
+            controlId: 'inviteConfirm',
+            onToggle: (on: boolean) => {
               this.confirm = on;
-            })
-            .id('inviteConfirm')
+            }
+          })
         }
         .width('100%')
       }

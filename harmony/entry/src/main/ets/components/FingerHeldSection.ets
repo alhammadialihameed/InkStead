@@ -13,6 +13,7 @@ import {
   withFingerValue
 } from '../editor/InkTools';
 import { SettingsSectionHeader } from './SettingsGroups';
+import { InkSwitch } from 'inkdesign';
 
 /**
  * Settings → Pen and handwriting → Finger held (PEN-31, flow 12 settings A1): one switch for the
@@ -96,9 +97,12 @@ export struct FingerHeldSection {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.value.enabled })
-            .selectedColor(this.c().accent)
-            .onChange((on: boolean) => {
+          InkSwitch({
+            isOn: this.value.enabled,
+            label: $r('app.string.settings_finger_master'),
+            hint: $r('app.string.settings_finger_master_hint'),
+            controlId: 'settingsFingerModifiers',
+            onToggle: (on: boolean) => {
               const next: FingerModifiers = {
                 enabled: on,
                 highlighter: this.value.highlighter,
@@ -108,8 +112,8 @@ export struct FingerHeldSection {
                 shapes: this.value.shapes
               };
               this.save(next);
-            })
-            .id('settingsFingerModifiers')
+            }
+          })
         }
         .width('100%')
         .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })

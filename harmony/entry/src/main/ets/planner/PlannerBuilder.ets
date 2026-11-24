@@ -12,6 +12,7 @@ import {
   PLANNER_WEEK_STARTS, plannerPageCount, plannerProblem, togglePageKind
 } from './PlannerModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 // The planner builder (PAG-22, LRN-15): range, page kinds, week start, Hijri dates and style. The core
 // generates the notebook with computed templates; this sheet only collects the spec.
@@ -87,11 +88,14 @@ export struct PlannerBuilder {
               .fontSize(TypeSize.body)
               .fontColor(this.c().onSurface)
               .layoutWeight(1)
-            Toggle({ type: ToggleType.Switch, isOn: this.isHijri(this.v) })
-              .onChange((on: boolean) => {
+            InkSwitch({
+              isOn: this.isHijri(this.v),
+              label: $r('app.string.planner_hijri'),
+              onToggle: (on: boolean) => {
                 this.spec.hijri = on;
                 this.v++;
-              })
+              }
+            })
           }
           .width('100%')
 

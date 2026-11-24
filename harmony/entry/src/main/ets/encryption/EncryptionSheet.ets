@@ -20,6 +20,7 @@ import {
   strengthLabel
 } from './EncryptionModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 /** The label under the strength bar. */
 export function strengthText(label: StrengthLabel): Resource {
@@ -163,13 +164,15 @@ export struct EncryptionSheet {
             .fontSize(TypeSize.body)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.makeCode })
-            .selectedColor(this.c().accent)
-            .enabled(!this.busy)
-            .onChange((on: boolean) => {
+          InkSwitch({
+            isOn: this.makeCode,
+            available: !this.busy,
+            label: $r('app.string.enc_make_recovery'),
+            controlId: 'encSetupRecovery',
+            onToggle: (on: boolean) => {
               this.makeCode = on;
-            })
-            .id('encSetupRecovery')
+            }
+          })
         }
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget })

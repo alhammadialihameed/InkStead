@@ -8,6 +8,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CanvasPrefs } from './CanvasPrefs';
 import { ToolSettings } from './ToolSettings';
+import { InkSwitch } from 'inkdesign';
 
 /** One choice of a setting with a menu. */
 export class PrefOption {
@@ -127,12 +128,14 @@ export struct PenSettingsSection {
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: this.rev >= 0 && CanvasPrefs.bool(key, fallback) !== inverted })
-        .selectedColor(this.c().accent)
-        .onChange((on: boolean) => {
+      InkSwitch({
+        isOn: this.rev >= 0 && CanvasPrefs.bool(key, fallback) !== inverted,
+        label: title,
+        onToggle: (on: boolean) => {
           CanvasPrefs.set(key, on !== inverted);
           this.rev++;
-        })
+        }
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })
@@ -216,15 +219,14 @@ export struct PenSettingsSection {
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({
-        type: ToggleType.Switch,
-        isOn: this.rev >= 0 && CanvasPrefs.str('penFollowsLinks', this.defaults.penFollowsLinks) === 'always'
-      })
-        .selectedColor(this.c().accent)
-        .onChange((on: boolean) => {
+      InkSwitch({
+        isOn: this.rev >= 0 && CanvasPrefs.str('penFollowsLinks', this.defaults.penFollowsLinks) === 'always',
+        label: $r('app.string.pen_set_follow_links_pen'),
+        onToggle: (on: boolean) => {
           CanvasPrefs.set('penFollowsLinks', on ? 'always' : 'read');
           this.rev++;
-        })
+        }
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })

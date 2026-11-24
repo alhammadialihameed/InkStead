@@ -10,6 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { toolIcon, toolLabel } from '../editor/PenState';
 import { InkIcon } from './InkIcon';
 import { inkSheet, inkTimePicker } from '../design/SheetStyle';
+import { InkSwitch } from 'inkdesign';
 
 const POSITIONS: string[] = ['top', 'left', 'right', 'floating'];
 
@@ -349,10 +350,12 @@ export struct DisplaySettingsSection {
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .selectedColor(this.c().accent)
-        .id(id)
-        .onChange((value: boolean) => onChange(value))
+      InkSwitch({
+        isOn: on,
+        label: title,
+        controlId: id,
+        onToggle: (value: boolean) => onChange(value)
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })

@@ -10,6 +10,7 @@ import { AppLockCenter } from './AppLockCenter';
 import { APP_LOCK_AFTER } from './AppLockModel';
 import { autoLockLabel } from './EncryptionSettingsView';
 import { Announcer } from '../common/Accessibility';
+import { InkSwitch } from 'inkdesign';
 
 function text(context: Context, res: Resource): string {
   try {
@@ -165,11 +166,16 @@ export struct AppLockSettingsView {
               .fontSize(TypeSize.body)
               .fontColor(this.available || this.lock.on ? this.c().onSurface : this.c().onSurfaceMuted)
               .layoutWeight(1)
-            Toggle({ type: ToggleType.Switch, isOn: $$this.on })
-              .selectedColor(this.c().accent)
-              .enabled(this.available || this.lock.on)
-              .onChange((on: boolean) => this.setOn(on))
-              .id('appLockToggle')
+            InkSwitch({
+              isOn: this.on,
+              available: this.available || this.lock.on,
+              label: $r('app.string.applock_toggle'),
+              controlId: 'appLockToggle',
+              onToggle: (on: boolean) => {
+                this.on = on; // as the old two-way binding did
+                this.setOn(on);
+              }
+            })
           }
           .width('100%')
           .constraintSize({ minHeight: Size.hitTarget })
@@ -212,10 +218,12 @@ export struct AppLockSettingsView {
                 .fontSize(TypeSize.body)
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
-              Toggle({ type: ToggleType.Switch, isOn: this.lock.quickCapture })
-                .selectedColor(this.c().accent)
-                .onChange((on: boolean) => this.save(this.lock.afterMinutes, on))
-                .id('appLockQuickCapture')
+              InkSwitch({
+                isOn: this.lock.quickCapture,
+                label: $r('app.string.applock_quick_capture'),
+                controlId: 'appLockQuickCapture',
+                onToggle: (on: boolean) => this.save(this.lock.afterMinutes, on)
+              })
             }
             .width('100%')
             .constraintSize({ minHeight: Size.hitTarget })

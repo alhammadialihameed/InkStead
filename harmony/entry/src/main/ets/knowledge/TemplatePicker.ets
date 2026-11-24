@@ -18,6 +18,7 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -183,12 +184,14 @@ export struct TemplatePicker {
     Row({ space: Spacing.s2 }) {
       if (this.parent.length > 0 || this.folderDefault.length > 0) {
         Row({ space: Spacing.s2 }) {
-          Toggle({ type: ToggleType.Switch, isOn: this.makeDefault })
-            .selectedColor(this.c().accent)
-            .onChange((on: boolean) => {
+          InkSwitch({
+            isOn: this.makeDefault,
+            label: $r('app.string.f3_gallery_default'),
+            controlId: 'galleryDefault',
+            onToggle: (on: boolean) => {
               this.makeDefault = on;
-            })
-            .id('galleryDefault')
+            }
+          })
           Text($r('app.string.f3_gallery_default'))
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)

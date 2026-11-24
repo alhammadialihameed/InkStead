@@ -34,6 +34,7 @@ import { BrandMark } from './FirstRunView';
 import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -737,11 +738,14 @@ export struct ImportSheet {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: optionOn(this.choices, id) })
-            .selectedColor(this.c().accent)
-            .onChange(() => {
+          InkSwitch({
+            isOn: optionOn(this.choices, id),
+            label: this.optionLabel(id),
+            hint: this.optionMeta(id),
+            onToggle: () => {
               this.choices = optionToggled(this.choices, id);
-            })
+            }
+          })
         }
         .width('100%')
         .constraintSize({ minHeight: Size.hitTarget })

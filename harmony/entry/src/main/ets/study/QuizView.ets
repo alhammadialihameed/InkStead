@@ -24,6 +24,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -248,9 +249,12 @@ export struct QuizSetup {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
 
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .selectedColor(this.c().accent)
-        .onChange(change)
+      InkSwitch({
+        isOn: on,
+        label: title,
+        hint: body,
+        onToggle: change
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: 48 })
