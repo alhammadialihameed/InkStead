@@ -99,7 +99,7 @@ public struct InkSearchField: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { if isEnabled { focused = true } }
+        .simultaneousGesture(TapGesture().onEnded { if isEnabled { focused = true } })
         .background {
             if shortcut {
                 Button("") { focused = true }

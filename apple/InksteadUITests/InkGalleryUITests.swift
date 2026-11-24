@@ -182,7 +182,8 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Tag chip: a filter toggles and reads selected; × removes the chip and is read as "Remove …".
     func testChipsToggleAndRemove() {
-        let homework = app.buttons["gallery.chip.homework"]
+        // By its label: the chip's VoiceOver stand-in (a Button) doesn't take the Toggle's identifier.
+        let homework = app.buttons["Homework"].firstMatch
         scrollTo(homework)
         XCTAssertTrue(homework.isSelected)
         homework.tap()
