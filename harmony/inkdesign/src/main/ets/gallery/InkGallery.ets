@@ -74,6 +74,7 @@ import {
   InkOptionsDangerRow,
   InkOptionsRow,
   InkPaletteItem,
+  InkPalettePoint,
   InkPanelChoice,
   InkPanelIconButton,
   InkPanelLabel,
@@ -127,6 +128,36 @@ import {
   InkTableRow
 } from '../reading/InkReaderPieces';
 import { InkLocalGraphLook } from '../reading/InkReadingLooks';
+import {
+  InkAppLock,
+  InkAuthor,
+  InkAuthorLegend,
+  InkAuthorRun,
+  InkCameraBottomBar,
+  InkCameraTool,
+  InkCropBar,
+  InkCropRatios,
+  InkDeviceDetail,
+  InkDeviceKind,
+  InkDeviceRow,
+  InkJoinRequest,
+  InkLabelAction,
+  InkLockedTab,
+  InkOnboardingStep,
+  InkPairingCode,
+  InkPairingDigits,
+  InkPairingWords,
+  InkPromise,
+  InkRecoveryActions,
+  InkRecoveryField,
+  InkRecoveryWarning,
+  InkRecoveryWords,
+  InkScanDraw,
+  InkSharingRow,
+  InkWhoWrote,
+  inkAuthorColors
+} from '../security/InkSecurityPieces';
+import { InkCropHandlesLook } from '../security/InkSecurityLooks';
 import {
   InkAskCard,
   InkAudioPlayer,
@@ -334,7 +365,16 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('assistant-messages', 'Assistant messages', 8),
     new InkGalleryEntry('recognition-result', 'Recognition result', 8),
     new InkGalleryEntry('ask-card', 'Ask card', 8),
-    new InkGalleryEntry('note-views-panel', 'Note views panel', 8)
+    new InkGalleryEntry('note-views-panel', 'Note views panel', 8),
+    new InkGalleryEntry('camera-controls', 'Camera controls', 9),
+    new InkGalleryEntry('crop-handles', 'Crop handles', 9),
+    new InkGalleryEntry('qr-pairing', 'QR pairing', 9),
+    new InkGalleryEntry('recovery-code', 'Recovery code', 9),
+    new InkGalleryEntry('device-row', 'Device row', 9),
+    new InkGalleryEntry('sharing-row', 'Sharing row', 9),
+    new InkGalleryEntry('author-colors', 'Author colors (proposal)', 9),
+    new InkGalleryEntry('app-lock', 'App lock', 9),
+    new InkGalleryEntry('onboarding-step', 'Onboarding step', 9)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -453,6 +493,12 @@ const GALLERY_LOOKUP: InkLookUpAction[] = [
   new InkLookUpAction('web', 'M 12 3 A 9 9 0 1 1 12 21 A 9 9 0 1 1 12 3', 'Search the web', false)
 ];
 const GALLERY_LEVELS: number[] = [0.3, 0.6, 0.9, 0.5, 0.7, 0.4, 0.8, 0.6, 0.3, 0.5, 0.9, 0.7, 0.4, 0.6, 0.2];
+const GALLERY_CROP: InkLabelAction[] = [new InkLabelAction('Find edges', true, 'edges'),
+  new InkLabelAction('Rotate', true, 'rotate')];
+const GALLERY_RECOVERY: InkLabelAction[] = [new InkLabelAction('Copy', true, 'copy'),
+  new InkLabelAction('Save as file', true, 'save')];
+const GALLERY_LOCK: InkLabelAction[] = [new InkLabelAction('Use PIN', true, 'pin'),
+  new InkLabelAction('Quick note', true, 'quick')];
 const GALLERY_PALETTE: InkPaletteItem[] = [
   new InkPaletteItem('blue', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Blue fountain pen', '#1F5FBF', true),
   new InkPaletteItem('red', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Red ballpoint', '#D62828'),
@@ -523,6 +569,8 @@ struct InkGallerySamples {
   @State bold: boolean = true;
   @State highlightAt: number = 0;
   @State pageColorAt: number = 1;
+  @State flashOn: boolean = false;
+  @State ratioAt: number = 0;
   @State altAt: number = 0;
   @State viewAt: number = 1;
   @State itemDone: boolean = false;
@@ -1850,12 +1898,116 @@ struct InkGallerySamples {
             theme: this.theme })
         }
         .width(340)
+      } else if (this.entry === 'camera-controls') {
+        Column() {
+          Row({ space: Spacing.s2 }) {
+            InkCameraTool({ icon: GALLERY_PEN, label: 'Flash', on: this.flashOn, theme: this.theme,
+              controlId: `gallery-flash-${this.theme}`, onToggle: (on: boolean) => {
+                this.flashOn = on;
+              } })
+            InkCameraTool({ icon: GALLERY_PEN, label: 'Auto take', theme: this.theme })
+          }
+          InkCameraBottomBar({ line: 'Hold still', take: new InkLabelAction('Take page'), count: '4',
+            reviewLabel: '4 pages, open review', save: new InkLabelAction('Save'), theme: this.theme,
+            controlId: `gallery-camera-${this.theme}` })
+        }
+        .width(340)
+      } else if (this.entry === 'crop-handles') {
+        Column({ space: Spacing.s2 }) {
+          GalleryCanvas({ which: 'crop-handles', theme: this.theme })
+          InkCropRatios({ ratios: ['Free', 'Square', '4:3', '16:9'], chosen: this.ratioAt, theme: this.theme,
+            controlId: `gallery-ratio-${this.theme}`, onChoose: (i: number) => {
+              this.ratioAt = i;
+            } })
+          InkCropBar({ line: 'Edges found', actions: GALLERY_CROP, done: new InkLabelAction('Done'), theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'qr-pairing') {
+        Column({ space: Spacing.s3 }) {
+          InkPairingCode({ spoken: 'Pairing code, 4 minutes left', left: 0.8, time: '4:00', theme: this.theme })
+          InkPairingWords({ words: ['river', 'lamp', 'cedar', 'ocean', 'brick', 'maple'], theme: this.theme })
+          InkPairingDigits({ digits: '482913', theme: this.theme })
+        }
+        .width(320)
+      } else if (this.entry === 'recovery-code') {
+        Column({ space: Spacing.s3 }) {
+          InkRecoveryWords({ words: ['river', 'lamp', 'cedar', 'ocean', 'brick', 'maple', 'stone', 'cloud', 'amber',
+            'field', 'north', 'quiet'], theme: this.theme })
+          InkRecoveryWarning({ text: 'Anyone with these words can open your encrypted notebooks. Keep them offline.',
+            theme: this.theme })
+          InkRecoveryActions({ bordered: GALLERY_RECOVERY, primary: new InkLabelAction('I saved it', true, 'saved'),
+            quiet: new InkLabelAction('Show again later', true, 'later'), copied: 'Copied', theme: this.theme,
+            controlId: `gallery-recovery-${this.theme}` })
+          InkRecoveryField({ label: 'Word 4', value: 'ocaen', error: 'That isn\'t word 4.', theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'device-row') {
+        Column() {
+          InkDeviceRow({ kind: InkDeviceKind.TABLET, name: 'MatePad Pro', meta: 'Synced 2 minutes ago',
+            thisDevice: 'This device', stateWords: 'Synced', theme: this.theme, controlId: `gallery-device-${this.theme}` })
+          InkDeviceRow({ kind: InkDeviceKind.PHONE, name: 'Pura 70', meta: 'Syncing now', state: InkSyncState.SYNCING,
+            stateWords: 'Syncing', theme: this.theme })
+          InkDeviceRow({ kind: InkDeviceKind.LAPTOP, name: 'MateBook', meta: 'Seen 3 days ago',
+            state: InkSyncState.OFFLINE, stateWords: 'Offline', divider: false, theme: this.theme })
+          InkDeviceDetail({ keyName: 'Fingerprint', value: '4F2A 91C0', mono: true, theme: this.theme })
+        }
+        .width(360)
+      } else if (this.entry === 'sharing-row') {
+        Column({ space: Spacing.s3 }) {
+          Column() {
+            InkSharingRow({ initials: 'AH', name: 'Ali', meta: 'You', owner: 'Owner', theme: this.theme })
+            InkSharingRow({ initials: 'NA', name: 'Noor Ali', meta: 'Joined 2 Nov', role: 'Can edit', divider: false,
+              theme: this.theme, controlId: `gallery-share-${this.theme}` })
+          }
+          InkJoinRequest({ line: 'Sam wants to join', digits: '482913', note: 'Check that Sam sees the same digits.',
+            letIn: new InkLabelAction('Let in'), decline: new InkLabelAction('Decline'), theme: this.theme })
+        }
+        .width(360)
+      } else if (this.entry === 'author-colors') {
+        Column({ space: Spacing.s3 }) {
+          InkAuthorLegend({ title: 'Authors', authors: this.galleryAuthors(), hide: new InkLabelAction('Hide'),
+            theme: this.theme, controlId: `gallery-authors-${this.theme}` })
+          InkAuthorRun({ text: 'The period does not depend on the mass.', author: this.galleryAuthors()[0],
+            writtenBy: 'Written by Noor.', theme: this.theme })
+          InkWhoWrote({ author: this.galleryAuthors()[1], line: 'Wrote this on 12 Nov', theme: this.theme })
+        }
+        .width(360)
+      } else if (this.entry === 'app-lock') {
+        Column({ space: Spacing.s3 }) {
+          Column() {
+            InkAppLock({ title: 'Inkstead is locked', line: 'Unlock to see your notebooks.',
+              unlock: new InkLabelAction('Unlock with face'), others: GALLERY_LOCK, theme: this.theme,
+              controlId: `gallery-lock-${this.theme}` })
+          }
+          .height(360)
+          InkLockedTab({ label: 'Locked', theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'onboarding-step') {
+        Column() {
+          InkOnboardingStep({ count: 'Step 2 of 3', title: 'Which hand do you write with?',
+            line: 'So the tools sit on the other side.', steps: 3, current: 1, next: new InkLabelAction('Continue'),
+            back: new InkLabelAction('Back'), skip: new InkLabelAction('Skip'), theme: this.theme,
+            controlId: `gallery-onboarding-${this.theme}` }) {
+            Column({ space: Spacing.s2 }) {
+              InkPromise({ text: 'Your notes stay on your devices.', theme: this.theme })
+              InkPromise({ text: 'No account needed.', theme: this.theme })
+            }
+          }
+        }
+        .width(340)
+        .height(420)
       } else if (['lasso-selection', 'ruler', 'guide-line', 'laser-pointer', 'finger-chip', 'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor', 'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph'].indexOf(this.entry) >= 0) {
         GalleryCanvas({ which: this.entry, theme: this.theme })
       }
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
+  }
+
+  private galleryAuthors(): InkAuthor[] {
+    const pairs = inkAuthorColors(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT)));
+    return [new InkAuthor('Noor', 'NA', pairs[0].line, pairs[0].wash), new InkAuthor('Sam', 'SV', pairs[1].line, pairs[1].wash)];
   }
 
   private showDialog(which: number): void {
@@ -2044,6 +2196,11 @@ struct GalleryCanvas {
           [20, 34, 28, 12, 40, 30, 18], [4, 6, 2, 8, 5, 3, 2], 4, k);
         InkStatsDraw.target(ctx, InkStudyStatisticsLook.of(c), new InkRect(20 * k, 20 * k, 280 * k, 110 * k), 0.9,
           '90 %', k);
+        break;
+      case 'crop-handles':
+        InkScanDraw.crop(ctx, InkCropHandlesLook.of(c), [new InkPalettePoint(50 * k, 20 * k),
+          new InkPalettePoint(270 * k, 30 * k), new InkPalettePoint(260 * k, 140 * k), new InkPalettePoint(60 * k, 130 * k)],
+          0, true, k);
         break;
       case 'local-graph':
         InkGraphDraw.line(ctx, InkLocalGraphLook.of(c), 160 * k, 80 * k, 70 * k, 50 * k, k);
