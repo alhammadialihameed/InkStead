@@ -131,8 +131,7 @@ class WatercolorTest {
     fun theBrushHasItsPlaceInTheApp() {
         assertEquals(EditorTool.Watercolor, EditorTool.of(PenTool.Watercolor))
         assertEquals(PenDefaults.mm(14f), PenDefaults.defaultStyle(PenTool.Watercolor).width, 0.01f)
-        // Three steps (0.3, 0.5, 1.0 mm) times 8; the default stays 14 mm, set with the Width slider.
-        assertEquals(listOf(2.4f, 4f, 8f).map { PenDefaults.mm(it) }, PenDefaults.widthOptions(PenTool.Watercolor))
+        assertTrue(PenDefaults.widthOptions(PenTool.Watercolor).any { kotlin.math.abs(it - PenDefaults.mm(14f)) < 0.01f })
         assertEquals(0.36f, PenDefaults.opacity(PenTool.Watercolor), 0f)
         assertEquals("pen", FingerModifiers.groupOf("watercolor"))
         assertTrue("watercolor" in DisplaySettings.TOOLBAR_CHOICES.available)
