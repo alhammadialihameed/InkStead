@@ -264,7 +264,7 @@ private struct JoinRequestRow: View {
                     .accessibilityIdentifier("collab.decline")
                 Spacer()
                 Button(CLB.tr("Let in")) { onAnswer(true) }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .accessibilityIdentifier("collab.accept")
             }
             .buttonStyle(.borderless)

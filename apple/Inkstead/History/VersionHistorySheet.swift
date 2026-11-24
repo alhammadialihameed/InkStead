@@ -404,7 +404,7 @@ private struct VersionPreview: View {
                 .accessibilityIdentifier("history.more")
                 Spacer(minLength: Tokens.Spacing.s2)
                 Button { confirmsRestore = true } label: { Text(history: "Restore this version").lineLimit(1) }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .tint(colors.accent)
                     .fixedSize()
                     .disabled(isNewest && version.reason != .beforeChange)

@@ -110,7 +110,7 @@ struct NotebookReminderBar: View {
             }
             if !checked, !wasDone {
                 Button(action: done) { KLabel("Done", systemImage: "checkmark") }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .accessibilityIdentifier("reminder.bar.done")
                 Menu {
                     ForEach(ReminderLater.allCases) { choice in

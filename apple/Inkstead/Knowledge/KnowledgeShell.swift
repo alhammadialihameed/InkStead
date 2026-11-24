@@ -184,7 +184,7 @@ struct TodayKnowledgeView: View {
         Button { KnowledgeActions.shared.request = .daily } label: {
             KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
         }
-        .buttonStyle(.inkProminent)
+        .buttonStyle(.inkPrimary)
     }
 
     @ViewBuilder

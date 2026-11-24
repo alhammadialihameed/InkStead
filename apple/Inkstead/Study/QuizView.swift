@@ -418,7 +418,7 @@ struct QuizRunView: View {
                 Text(s: "Almost right: count it?")
                 Spacer()
                 Button(SL.tr("No")) { model.finish(false) }.buttonStyle(.inkSecondary)
-                Button(SL.tr("Yes")) { model.finish(true) }.buttonStyle(.inkProminent)
+                Button(SL.tr("Yes")) { model.finish(true) }.buttonStyle(.inkPrimary)
             }
         } else if let checked = model.checked {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -431,7 +431,7 @@ struct QuizRunView: View {
                 Button { model.next() } label: {
                     Text(s: "Next").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .keyboardShortcut(.return, modifiers: [])
                 .accessibilityIdentifier("quiz.next")
             }
@@ -441,13 +441,13 @@ struct QuizRunView: View {
                 Text(s: "Compare with the answer, then grade yourself.")
                 Spacer()
                 Button(SL.tr("Wrong")) { model.finish(false) }.buttonStyle(.inkSecondary)
-                Button(SL.tr("Right")) { model.finish(true) }.buttonStyle(.inkProminent)
+                Button(SL.tr("Right")) { model.finish(true) }.buttonStyle(.inkPrimary)
             }
         } else if ["type", "write", "match"].contains(q.kind) {
             Button { Task { await model.check() } } label: {
                 Text(s: "Check").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.inkProminent)
+            .buttonStyle(.inkPrimary)
             .accessibilityIdentifier("quiz.check")
         }
     }
@@ -485,7 +485,7 @@ struct QuizRunView: View {
                         .buttonStyle(.inkSecondary)
                     Spacer()
                     Button { dismiss() } label: { Text(s: "Done").frame(minWidth: 100, minHeight: 36) }
-                        .buttonStyle(.inkProminent)
+                        .buttonStyle(.inkPrimary)
                         .accessibilityIdentifier("quiz.done")
                 }
                 if let exportURL {

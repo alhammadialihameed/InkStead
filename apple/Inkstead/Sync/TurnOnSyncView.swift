@@ -179,7 +179,7 @@ struct RecoveryCodeView: View {
                         Text("I saved it")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .controlSize(.large)
                     .disabled(code == nil)
                     .accessibilityIdentifier("sync.recoverySaved")
