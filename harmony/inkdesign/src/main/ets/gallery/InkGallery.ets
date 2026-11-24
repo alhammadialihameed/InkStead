@@ -496,7 +496,7 @@ struct InkGallerySamples {
   @State layerShown: boolean = false;
   @State paperAt: number = 0;
   @State pageAt: number = 48;
-  @State taskDone: boolean = false;
+  @State blockTaskDone: boolean = false;
   @State bold: boolean = true;
   @State highlightAt: number = 0;
   @State pageColorAt: number = 1;
@@ -1519,9 +1519,9 @@ struct InkGallerySamples {
           InkCallout({ kind: InkCalloutKind.WARNING, title: 'Check the units', text: 'L in meters, T in seconds.',
             theme: this.theme })
           InkQuote({ text: 'Measure ten swings, not one.', theme: this.theme })
-          InkTaskLine({ text: 'Plot T² against L', done: this.taskDone, theme: this.theme,
+          InkTaskLine({ text: 'Plot T² against L', done: this.blockTaskDone, theme: this.theme,
             controlId: `gallery-task-${this.theme}`, onToggle: () => {
-              this.taskDone = !this.taskDone;
+              this.blockTaskDone = !this.blockTaskDone;
             } })
           InkCodeBlock({ code: 'T = 2 * pi * sqrt(L / g)', language: 'Python', copyLabel: 'Copy', theme: this.theme })
           InkEmbedBox({ title: 'Lab 3: springs', theme: this.theme }) {
