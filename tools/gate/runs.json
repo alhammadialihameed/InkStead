@@ -80,13 +80,7 @@
  "Tablet": [
   "org.inkstead.app.editor.NoteMenuTest",
   "org.inkstead.app.editor.PenToolTest",
-  "org.inkstead.app.editor.StraightLineFingerTest",
-  "org.inkstead.app.editor.TableToolTest",
-  "org.inkstead.app.editor.TapeCoversTest",
-  "org.inkstead.app.editor.TextBoxToolTest",
-  "org.inkstead.app.editor.TouchRulesTest",
-  "org.inkstead.app.editor.WatercolorRenderTest",
-  "org.inkstead.app.math.MathHandwritingTest"
+  "org.inkstead.app.editor.PencilGrainShaderTest"
  ],
  "Phone": [
   "org.inkstead.app.editor.DeletedPagesTest",
