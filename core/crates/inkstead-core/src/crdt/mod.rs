@@ -191,27 +191,18 @@ impl DocState {
 
     /// Writes the collected updates to the log as one record.
     pub fn flush(&self, log: &CrdtLog) -> Result<()> {
-        let updates = std::mem::take(&mut *self.pending.lock().unwrap_or_else(|e| e.into_inner()));
-        if updates.is_empty() {
-            return Ok(());
+        self.take_flush().write(log)
+    }
+
+    /// [`DocState::flush`] in two parts: the collected updates are taken now, and
+    /// [`PendingFlush::write`] merges and writes them later, without whatever holds this
+    /// document (a page save, #182). Updates commute, so records may reach the log in any order.
+    pub fn take_flush(&self) -> PendingFlush {
+        PendingFlush {
+            updates: std::mem::take(&mut *self.pending.lock().unwrap_or_else(|e| e.into_inner())),
+            pending: self.pending.clone(),
+            doc_id: self.doc_id.clone(),
         }
-        let merged = if updates.len() == 1 {
-            updates[0].clone()
-        } else {
-            yrs::merge_updates_v1(&updates).map_err(|e| Error::Crdt {
-                doc: self.doc_id.clone(),
-                message: format!("cannot merge updates: {e}"),
-            })?
-        };
-        if let Err(e) = log.append(RecordKind::Update, &self.doc_id, &merged) {
-            // Keep the updates so a later save can retry.
-            let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
-            let newer = std::mem::take(&mut *pending);
-            *pending = updates;
-            pending.extend(newer);
-            return Err(e);
-        }
-        Ok(())
     }
 
     /// The document's state vector (Yrs v1 encoding).
@@ -256,5 +247,39 @@ impl DocState {
                 doc: self.doc_id.clone(),
                 message: format!("cannot apply update: {e}"),
             })
+    }
+}
+
+/// Updates taken by [`DocState::take_flush`], to be written to the log.
+pub struct PendingFlush {
+    updates: Vec<Vec<u8>>,
+    pending: Arc<Mutex<Vec<Vec<u8>>>>,
+    doc_id: String,
+}
+
+impl PendingFlush {
+    /// Writes the updates to the log as one record. When that fails they are kept, ahead of newer
+    /// ones, so a later save can retry.
+    pub fn write(self, log: &CrdtLog) -> Result<()> {
+        if self.updates.is_empty() {
+            return Ok(());
+        }
+        let merged = if self.updates.len() == 1 {
+            Ok(self.updates[0].clone())
+        } else {
+            yrs::merge_updates_v1(&self.updates).map_err(|e| Error::Crdt {
+                doc: self.doc_id.clone(),
+                message: format!("cannot merge updates: {e}"),
+            })
+        };
+        let result =
+            merged.and_then(|merged| log.append(RecordKind::Update, &self.doc_id, &merged));
+        if result.is_err() {
+            let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+            let newer = std::mem::take(&mut *pending);
+            *pending = self.updates;
+            pending.extend(newer);
+        }
+        result
     }
 }

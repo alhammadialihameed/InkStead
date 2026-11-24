@@ -108,7 +108,7 @@ pub use cloudfolder::{CloudDevice, CloudFolderStatus, conflict_copy_name};
 pub use doc::note::Note;
 pub use doc::notebook::{DELETED_PAGE_DAYS, DeletedPage, Notebook, PageSummary};
 pub use doc::page::Page;
-pub use edit::{PageChange, PageEditor, StrokeView};
+pub use edit::{PageChange, PageEditor, PendingSave, StrokeView};
 pub use error::{Error, Result};
 pub use exchange::set_onenote_endpoints_for_test;
 pub use graph::{GraphEdge, GraphNode, GraphNodeKind, GraphOptions, LocalGraph};

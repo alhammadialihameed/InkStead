@@ -478,6 +478,19 @@ impl Page {
         self.save_inkj().map(drop)
     }
 
+    /// The part of a save that needs the page: its `.inkj` content and the changes for the log are
+    /// taken. The caller writes both (`PendingSave::write`).
+    pub(crate) fn begin_save(
+        &self,
+    ) -> (PathBuf, InkjFile, crate::crdt::PendingFlush, Arc<CrdtLog>) {
+        (
+            self.path(),
+            self.to_inkj(),
+            self.state.take_flush(),
+            self.log.clone(),
+        )
+    }
+
     /// [`Page::save`], returning the `.inkj` text.
     pub(crate) fn save_inkj(&self) -> Result<String> {
         self.state.flush(&self.log)?;
