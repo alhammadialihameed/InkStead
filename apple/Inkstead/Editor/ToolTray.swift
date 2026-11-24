@@ -901,12 +901,8 @@ private struct EraserOptions: View {
         // and a fixed width overflowed an 11-inch iPad in portrait, which pushed
         // the whole editor wider than the screen.
         HStack(spacing: Tokens.Spacing.s2) {
-            Picker("Eraser", selection: $model.eraserMode) {
-                ForEach(EraserMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text("Eraser"), selection: $model.eraserMode,
+                segments: EraserMode.allCases.map { InkSegment($0, Text($0.title)) })
             .frame(minWidth: 120, idealWidth: 200, maxWidth: 200)
             .layoutPriority(-1)
             .accessibilityIdentifier("eraser.mode")

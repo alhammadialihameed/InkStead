@@ -177,13 +177,9 @@ struct ExcerptCollectionPane: View {
     }
 
     private var layoutPicker: some View {
-        Picker(selection: $layout) {
-            Text("Grid").tag("grid")
-            Text("List").tag("list")
-        } label: {
-            Text("Layout")
-        }
-        .pickerStyle(.segmented)
+        InkSegmentedControl(Text("Layout"), selection: $layout, segments: [
+            InkSegment("grid", Text("Grid")), InkSegment("list", Text("List")),
+        ])
         .fixedSize()
         .accessibilityIdentifier("pdf.collection.layout")
     }

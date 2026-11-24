@@ -120,22 +120,12 @@ struct ShapeOptions: View {
                 Text(canvas: "Arrowheads")
             }
             .pickerStyle(.menu)
-            Picker(selection: $model.shapeLineStyle) {
-                ForEach(InkLineStyle.allCases) { style in
-                    Text(verbatim: style.title).tag(style)
-                }
-            } label: {
-                Text(canvas: "Line")
-            }
-            .pickerStyle(.segmented)
-            Picker(selection: $model.connectorRoute) {
-                Text(canvas: "Straight").tag("straight")
-                Text(canvas: "Elbow").tag("elbow")
-                Text(canvas: "Curved").tag("curved")
-            } label: {
-                Text(canvas: "Connectors")
-            }
-            .pickerStyle(.segmented)
+            InkSegmentedControl(Text(canvas: "Line"), selection: $model.shapeLineStyle,
+                segments: InkLineStyle.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
+            InkSegmentedControl(Text(canvas: "Connectors"), selection: $model.connectorRoute, segments: [
+                InkSegment("straight", Text(canvas: "Straight")), InkSegment("elbow", Text(canvas: "Elbow")),
+                InkSegment("curved", Text(canvas: "Curved")),
+            ])
         }
     }
 }

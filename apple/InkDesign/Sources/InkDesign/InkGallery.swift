@@ -16,6 +16,12 @@ public struct InkGallery: View {
     @State private var layout = "grid"
     @State private var retention = 90.0
     @State private var retentionEnds = 0
+    @State private var studyTab = "decks"
+    @State private var newCards = 20
+    @State private var server = "sync.inkstead.org"
+    @State private var badServer = "sync example"
+    @State private var password = ""
+    @State private var cue = ""
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -32,6 +38,9 @@ public struct InkGallery: View {
                 section("Checkbox") { checkboxes }
                 section("Segmented control") { segmented }
                 section("Slider") { sliders }
+                section("Tabs") { tabsSection }
+                section("Stepper") { steppers }
+                section("Text field") { textFields }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -178,6 +187,51 @@ public struct InkGallery: View {
             InkSlider(Text("Dimmed"), value: .constant(0.4), in: 0...1)
                 .disabled(true)
                 .accessibilityIdentifier("gallery.slider.disabled")
+        }
+    }
+
+    private var tabsSection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkTabs(Text("Study"), selection: $studyTab, tabs: [InkSegment("decks", Text("Decks")), InkSegment("stats", Text("Statistics"))])
+                .accessibilityIdentifier("gallery.tabs")
+            Group {
+                if studyTab == "decks" { Text("12 decks") } else { Text("Retention 91 %") }
+            }
+            .transition(InkTabs<String>.viewTransition)
+            .accessibilityIdentifier("gallery.tabs.view")
+            stateRow {
+                state("chosen") { InkSegmentBody(content: Text("Decks"), chosen: true).frame(width: 110).environment(\.inkSegmentPalette, .tabs) }
+                state("other") { InkSegmentBody(content: Text("Statistics"), chosen: false).frame(width: 110).environment(\.inkSegmentPalette, .tabs) }
+                state("disabled") { InkSegmentBody(content: Text("Statistics"), chosen: true, enabled: false).frame(width: 110).environment(\.inkSegmentPalette, .tabs) }
+            }
+        }
+    }
+
+    private var steppers: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkStepper(Text("Cards"), value: $newCards, in: 0...50)
+                .accessibilityIdentifier("gallery.stepper")
+            InkStepper(Text("New cards a day"), value: .constant(20), in: 0...50, hint: Text("How many new cards each deck brings"))
+            InkStepper(Text("Maximum reviews"), value: .constant(200), in: 0...500, step: 10)
+                .disabled(true)
+                .accessibilityIdentifier("gallery.stepper.disabled")
+        }
+    }
+
+    private var textFields: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkTextField(Text("Server address"), text: $server, prompt: Text(verbatim: "sync.example.com"),
+                         hint: Text("The address of your own sync server"), leftToRight: true)
+                .accessibilityIdentifier("gallery.textField")
+            InkTextField(Text("Backup server"), text: $badServer, error: Text("Enter an address like sync.example.com, without spaces."))
+                .accessibilityIdentifier("gallery.textField.error")
+            InkTextField(Text("New password"), text: $password, kind: .password, strength: (.fair, Text("Fair")))
+                .accessibilityIdentifier("gallery.textField.password")
+            InkTextField(Text("Cue"), text: $cue, prompt: Text("What the card asks"), kind: .multiline, optional: Text("Optional"))
+                .accessibilityIdentifier("gallery.textField.multiline")
+            InkTextField(Text("Dimmed"), text: .constant("read only"))
+                .disabled(true)
+                .accessibilityIdentifier("gallery.textField.disabled")
         }
     }
 

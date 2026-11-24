@@ -35,14 +35,9 @@ struct ToolbarCustomizeView: View {
                 }
             } else {
             Section {
-                Picker(DL.tr("Toolbar position"), selection: Binding(
+                InkSegmentedControl(Text(verbatim: DL.tr("Toolbar position")), selection: Binding(
                     get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
-                )) {
-                    ForEach(ToolbarPlacement.allCases) { place in
-                        Text(verbatim: place.title).tag(place)
-                    }
-                }
-                .pickerStyle(.segmented)
+                ), segments: ToolbarPlacement.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
                 .accessibilityIdentifier("toolbar.position")
             } header: {
                 SettingsSectionHeader(Text(display: "Position"), scope: .thisDevice)

@@ -1306,14 +1306,8 @@ struct SaveTaskViewSheet: View {
             Form {
                 TextField(text: $name) { Text(k: "Name") }
                     .accessibilityIdentifier("tasks.saveView.name")
-                Picker(selection: $icon) {
-                    ForEach(Self.icons, id: \.self) { name in
-                        Image(systemName: name).tag(name).accessibilityLabel(Text(verbatim: Self.iconName(name)))
-                    }
-                } label: {
-                    Text(k: "Icon")
-                }
-                .pickerStyle(.segmented)
+                InkSegmentedControl(Text(k: "Icon"), selection: $icon,
+                    segments: Self.icons.map { InkSegment($0, Text(verbatim: Self.iconName($0)), systemImage: $0) })
                 Section {
                     Text(verbatim: shown.chipNames.joined(separator: ", "))
                     Text(k: "\(count(shown)) open").foregroundStyle(colors.onSurfaceMuted)
