@@ -23,6 +23,9 @@ import org.inkstead.app.design.InkTokens.TypeSize
 /** The token colors of the current theme, for the roles Material 3 has no slot for. */
 val LocalInkColors = staticCompositionLocalOf { InkTokens.light }
 
+/** E-ink mode (M9): elements change at once, and sliders report a value when the finger lifts. */
+val LocalEink = staticCompositionLocalOf { false }
+
 /**
  * Material 3 driven by the generated tokens in [InkTokens]. Light or dark follows the system;
  * e-ink mode (M9) has its own black and white theme; [contrast] is Increase contrast (flow 8).
@@ -49,7 +52,7 @@ fun InksteadTheme(
         typography = InkTypography,
         shapes = InkShapes,
     ) {
-        CompositionLocalProvider(LocalInkColors provides ink, content = content)
+        CompositionLocalProvider(LocalInkColors provides ink, LocalEink provides eink, content = content)
     }
 }
 

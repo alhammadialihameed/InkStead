@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.HoldToShape
@@ -147,22 +148,12 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun Toggle(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag("canvasSetting-$label"),
-    ) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(
-            checked = value,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
-        )
-    }
+    InkSwitchRow(
+        title = stringResource(label),
+        checked = value,
+        onCheckedChange = onChange,
+        modifier = Modifier.testTag("canvasSetting-$label"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -350,21 +351,11 @@ private fun Hint(text: String) {
 @Composable
 private fun Toggle(label: String, value: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-            .testTag(tag),
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(
-            checked = value,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
-        )
-    }
+    InkSwitchRow(
+        title = label,
+        checked = value,
+        onCheckedChange = onChange,
+        modifier = Modifier.testTag(tag),
+    )
     HorizontalDivider(color = ink.outline)
 }

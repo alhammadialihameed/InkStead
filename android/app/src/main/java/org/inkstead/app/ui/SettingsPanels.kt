@@ -99,7 +99,7 @@ internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ()
     }
 }
 
-/** A setting with a switch at its end; the whole row toggles it. */
+/** A setting with a switch at its end; the whole row toggles it (InkDesign's Switch row). */
 @Composable
 internal fun SettingSwitchRow(
     title: String,
@@ -110,28 +110,15 @@ internal fun SettingSwitchRow(
     scope: SettingScope? = null,
     enabled: Boolean = true,
 ) {
-    val ink = LocalInkColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-            .testTag(tag),
-    ) {
-        Box(Modifier.weight(1f)) {
-            SettingTitle(title, detail = detail, scope = scope)
-            if (!enabled) Box(Modifier.matchParentSize().background(ink.surfaceRaised.copy(alpha = 0.45f)))
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
-            modifier = Modifier.padding(start = Spacing.s3),
-        )
-    }
+    org.inkstead.inkdesign.InkSwitchRow(
+        title = title,
+        checked = checked,
+        onCheckedChange = onChange,
+        hint = detail,
+        enabled = enabled,
+        below = scope?.let { { ScopeLabel(it, Modifier.padding(top = 2.dp)) } },
+        modifier = Modifier.testTag(tag),
+    )
 }
 
 /**

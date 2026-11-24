@@ -48,6 +48,24 @@ class InkValueControlsTest {
     }
 
     @Test
+    fun aSliderReportsTheEndOnce() {
+        compose.setContent { InkGallery(org.inkstead.app.design.InkTokens.Theme.LIGHT, only = "slider") }
+        compose.onNodeWithTag("slider-saved").assertTextContains("Saved -")
+        // TalkBack's adjust, like a tap on the track: the value and then its end.
+        within("slider-continuous", "Target retention").performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
+        compose.onNodeWithTag("slider-saved").assertTextContains("Saved 80")
+        within("slider-continuous", "Target retention").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "80 percent"))
+    }
+
+    @Test
+    fun aSliderReportsTheEndOnceInEink() {
+        compose.setContent { InkGallery(org.inkstead.app.design.InkTokens.Theme.EINK, only = "slider") }
+        within("slider-continuous", "Target retention").performSemanticsAction(SemanticsActions.SetProgress) { it(0.75f) }
+        compose.onNodeWithTag("slider-saved").assertTextContains("Saved 75")
+        within("slider-continuous", "Target retention").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "75 percent"))
+    }
+
+    @Test
     fun aStepperStopsAtItsLimitsAndCanBeAdjusted() {
         compose.showGallery("stepper")
         val more = within("stepper-max", "More")

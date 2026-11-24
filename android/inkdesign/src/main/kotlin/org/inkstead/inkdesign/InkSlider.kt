@@ -12,7 +12,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -22,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import kotlin.math.roundToInt
 
@@ -30,22 +34,34 @@ import kotlin.math.roundToInt
  * [valueText] above, a [hint] in words below. Android ladder step: native, the Material 3 Slider (the bar thumb),
  * in the element's colors with no alpha. [steps] gives the stops between the ends (0 for continuous); the platform's
  * tick plays at each stop and at the ends. TalkBack: "Target retention, 90 percent, slider".
+ *
+ * [onValue] follows the finger; [onValueEnd] comes once when the finger lifts or the track is tapped, for screens
+ * that save or apply only then (eye comfort strength, text size). In e-ink mode [onValue] also comes only then, while
+ * the bar still follows the finger. The same names on all three platforms.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InkSlider(
     label: String,
     value: Float,
-    onValueChange: (Float) -> Unit,
+    onValue: (Float) -> Unit,
     valueText: String,
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     hint: String? = null,
     enabled: Boolean = true,
+    onValueEnd: ((Float) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    val eink = LocalEink.current
     val haptics = LocalHapticFeedback.current
+    // While a finger is on it in e-ink mode: where the bar is, not yet reported.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val shown = dragging ?: value
+    // The last value reported or dragged to: the end comes before [value] has caught up with it.
+    val last = remember { floatArrayOf(value) }
+    if (dragging == null) last[0] = value
     val interactions = remember { MutableInteractionSource() }
     val colors = SliderDefaults.colors(
         thumbColor = SliderTokens.fill(ink),
@@ -67,12 +83,19 @@ fun InkSlider(
             Text(valueText, style = MaterialTheme.typography.bodyLarge, color = muted)
         }
         Slider(
-            value = value,
+            value = shown,
             onValueChange = { next ->
-                if (stopOf(next, valueRange, steps) != stopOf(value, valueRange, steps)) {
+                if (stopOf(next, valueRange, steps) != stopOf(shown, valueRange, steps)) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 }
-                onValueChange(next)
+                last[0] = next
+                if (eink) dragging = next else onValue(next)
+            },
+            onValueChangeFinished = {
+                val end = last[0]
+                dragging = null
+                if (eink) onValue(end)
+                onValueEnd?.invoke(end)
             },
             enabled = enabled,
             valueRange = valueRange,
