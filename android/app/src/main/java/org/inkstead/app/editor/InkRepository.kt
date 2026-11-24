@@ -365,12 +365,13 @@ class InkRepository(
 
     fun createNotebook(title: String): NotebookInfo = library.createNotebook(title)
 
-    /** Opens the editor for a notebook. Call [EditorController.close] when done. */
-    fun openEditor(notebookId: String): EditorController {
+    /** Opens the editor for a notebook, on [pageId] when given. Call [EditorController.close] when done. */
+    fun openEditor(notebookId: String, pageId: String? = null): EditorController {
         val saver = ExecutorSaveScheduler()
         val controller = EditorController(
             core, library, library.openNotebook(notebookId), saver, mainExecutor,
             canvas = org.inkstead.app.canvas.CanvasBridge.support,
+            startPageId = pageId,
         )
         return controller
     }
