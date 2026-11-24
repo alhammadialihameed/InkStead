@@ -255,6 +255,16 @@ struct CanvasPageContent {
 final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDelegate, UIGestureRecognizerDelegate {
     weak var delegate: InkCanvasDelegate?
 
+    /// Measuring only: how much of UIKit's focus pass is the canvas (#261).
+    /// UIKit expects the same container on every ask: made once.
+    private var timedFocusContainer: UIFocusItemContainer?
+
+    override var focusItemContainer: UIFocusItemContainer? {
+        guard FrameClock.shared.isMeasuring, let own = super.focusItemContainer else { return super.focusItemContainer }
+        if timedFocusContainer == nil { timedFocusContainer = FrameClock.shared.timedFocusItems(own) }
+        return timedFocusContainer
+    }
+
     let scrollView = InkScrollView()
     let pageView = InkPageView()
 
@@ -463,7 +473,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         }
         pageView.load(
             template: page.template, size: pageSize, origin: origin, whiteboard: isWhiteboard,
-            strokes: strokes, content: content, appearance: appearance, picture: picture
+            strokes: strokes, content: content, appearance: appearance, picture: picture,
+            drawAtFirstFit: !didFitInitially
         )
         if isWhiteboard {
             pendingFocus = content.focus ?? .zero
@@ -1454,7 +1465,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     func load(
         template: String, size: CGSize, origin: CGPoint, whiteboard: Bool,
         strokes list: [InkStroke], content: CanvasPageContent, appearance: CanvasAppearance,
-        picture: CGImage? = nil
+        picture: CGImage? = nil, drawAtFirstFit: Bool = false
     ) {
         cancelInput()
         endTextEditing(notify: true)
@@ -1503,7 +1514,22 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         applyLayerColors()
         layoutLayers()
         if !whiteboard {
-            if let picture { showUntilDrawn(picture) } else { renderAll() }
+            // Before the canvas has fitted the page, the first layout sets the
+            // zoom and draws the page at its scale: drawing it here as well drew
+            // it twice while a notebook opened (#183).
+            if let picture {
+                showUntilDrawn(picture)
+            } else if drawAtFirstFit {
+                // No bitmap: the layout's `updateResolution` draws the page.
+                dryContext = nil
+                dryImageCache = nil
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                dryLayer.contents = nil
+                CATransaction.commit()
+            } else {
+                renderAll()
+            }
         }
         drawRuler()
         drawMirrorAxis()
