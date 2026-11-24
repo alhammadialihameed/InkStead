@@ -148,16 +148,16 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Text field: typing shows Clear, Clear empties it; the error field reads its error as the hint.
     func testTheTextFieldClearsAndReadsItsError() {
-        let field = app.textFields.matching(identifier: "Server address").firstMatch
-        let fieldByLabel = field.exists ? field : app.textFields["Server address"].firstMatch
-        scrollTo(fieldByLabel)
-        fieldByLabel.tap()
-        fieldByLabel.typeText("x")
+        let field = app.textFields["Server address"].firstMatch
+        scrollTo(field)
+        field.tap()
+        field.typeText("x")
+        XCTAssertEqual(field.value as? String, "sync.inkstead.orgx")
         let clear = app.buttons["Clear text"]
         XCTAssertTrue(clear.waitForExistence(timeout: 2))
         clear.tap()
-        XCTAssertNotEqual(fieldByLabel.value as? String, "sync.inkstead.orgx")
-        XCTAssertGreaterThanOrEqual(fieldByLabel.frame.height, 20)
+        // Empty: the field shows its placeholder.
+        XCTAssertEqual(field.value as? String, "sync.example.com")
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
