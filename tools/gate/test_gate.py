@@ -148,6 +148,49 @@ class Evidence(unittest.TestCase):
             self.assertEqual(devices, {'Tablet'})
 
 
+    @staticmethod
+    def _xml(d, cls, device):
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, f'TEST-{cls}-{device}.xml'), 'w').write(
+            f'<testsuite name="a.{cls}" timestamp="2026-11-25T03:00:00"><testcase classname="a.{cls}" name="t"/></testsuite>')
+
+    def test_runs_from_worktrees_anywhere_count(self):
+        """GATE_ROOTS and --root add places: a folder of worktrees or one worktree (as in a scratchpad)."""
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as scratch:
+            self._xml(os.path.join(home, 'wt-a', 'android', 'build', 'gate-runs', 'Tablet'), 'ATest', 'Tablet')
+            self._xml(os.path.join(scratch, 'wt-main', 'android', 'build', 'gate-runs', 'Phone'), 'BTest', 'Phone')
+            other = os.path.join(scratch, 'elsewhere', 'wt-x')
+            self._xml(os.path.join(other, 'android', 'build', 'gate-runs', 'Phone'), 'CTest', 'Phone')
+            out = os.path.join(home, 'evidence.json')
+            env = dict(os.environ, GATE_ROOT=home, GATE_ROOTS=scratch)
+            subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out, '--root', other], check=True,
+                           capture_output=True, env=env)
+            found = {r['cls']: r['worktree'] for r in json.load(open(out))}
+            self.assertEqual(set(found), {'ATest', 'BTest', 'CTest'})
+            self.assertEqual(found['ATest'], 'wt-a')
+            # A worktree outside the usual folder is named by its path, so two wt-mains never mix.
+            self.assertTrue(found['BTest'].endswith('wt-main') and found['BTest'] != 'wt-main', found)
+
+    def test_a_worktree_counts_once_however_it_is_named(self):
+        with tempfile.TemporaryDirectory() as home:
+            self._xml(os.path.join(home, 'wt-a', 'android', 'build', 'gate-runs', 'Tablet'), 'ATest', 'Tablet')
+            out = os.path.join(home, 'evidence.json')
+            env = dict(os.environ, GATE_ROOT=home, GATE_ROOTS=os.path.join(home, 'wt-a'))
+            r = subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out, '--root', home], check=True,
+                               capture_output=True, env=env, text=True)
+            self.assertIn('1 worktree', r.stderr)
+
+    def test_retry_bundles_are_looked_for(self):
+        """run-ios.sh writes a retry's bundle under build/gate-runs/retries/, not under apple/."""
+        with tempfile.TemporaryDirectory() as home:
+            for d in ('apple/build/gate-runs/iPhone/A.xcresult', 'build/gate-runs/retries/iPhone/A.retry.t.xcresult'):
+                os.makedirs(os.path.join(home, 'wt-a', d))
+            out = os.path.join(home, 'evidence.json')
+            r = subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out], check=True, capture_output=True,
+                               env=dict(os.environ, GATE_ROOT=home), text=True)
+            self.assertIn('2 xcresult bundles', r.stderr)
+
+
 class RunAndroid(unittest.TestCase):
     """run-android.sh's check that the APK carries the native core."""
 
