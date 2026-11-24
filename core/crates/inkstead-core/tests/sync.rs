@@ -501,6 +501,46 @@ fn files_travel_as_blobs() {
     settle(&[&a, &b]);
 }
 
+/// A file that changes on one device (a PDF saved again, a picture
+/// edited) reaches the other with its new content. Fails today: the other
+/// device keeps the old bytes (security review, sync item 2; see the PR).
+#[test]
+#[ignore = "a changed file never reaches the other device; needs a design (draft PR)"]
+fn a_changed_file_reaches_the_other_device() {
+    let server = start_server();
+    let a = first_device(&server);
+    let src = tempfile::tempdir().unwrap();
+    fs::write(src.path().join("Notes.pdf"), b"%PDF-1.7 first").unwrap();
+    a.lib
+        .import_file(src.path().join("Notes.pdf").to_str().unwrap(), "")
+        .unwrap();
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    wait_until("the file on B", 15_000, || {
+        fs::read(b.root().join("Notes.pdf")).ok().as_deref() == Some(b"%PDF-1.7 first".as_slice())
+    });
+
+    // Saved again on A, by another app.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    fs::write(a.root().join("Notes.pdf"), b"%PDF-1.7 second, longer").unwrap();
+    a.lib.rescan().unwrap();
+    wait_until("the new content on B", 20_000, || {
+        let _ = b.lib.rescan();
+        fs::read(b.root().join("Notes.pdf")).ok().as_deref()
+            == Some(b"%PDF-1.7 second, longer".as_slice())
+    });
+    // And A keeps its own new content.
+    assert_eq!(
+        fs::read(a.root().join("Notes.pdf")).unwrap(),
+        b"%PDF-1.7 second, longer"
+    );
+    settle(&[&a, &b]);
+}
+
 /// Pictures and sticker art in a notebook (`Name.ink/assets/`) travel as
 /// blobs too, and one picture in two notebooks is fetched once.
 #[test]
