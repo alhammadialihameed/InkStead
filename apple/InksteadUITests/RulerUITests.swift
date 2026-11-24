@@ -31,11 +31,18 @@ final class RulerUITests: XCTestCase {
         let canvas = app.otherElements["editor.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
         app.buttons["tool.more"].firstMatch.tap()
+        // The aids are the last section of More tools, below the fold on an iPad in portrait, and
+        // each section is a lazy grid: its tiles exist only once scrolled into view. Scroll the
+        // panel (found by a tile at its top) until Ruler is there, then let the scroll settle.
+        let panel = app.scrollViews.containing(.button, identifier: "tool.shape").firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "More tools did not open")
         let tile = app.buttons["aid.ruler"].firstMatch
+        var swipes = 0
+        while !(tile.exists && tile.isHittable), swipes < 5 {
+            panel.swipeUp(velocity: .slow)
+            swipes += 1
+        }
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "no Ruler in More tools")
-        // The aids are the last row of More tools, below the fold on an iPad in portrait:
-        // scroll them up from behind the tool tray first, and let the scroll settle.
-        app.scrollViews.containing(.button, identifier: "aid.ruler").firstMatch.swipeUp(velocity: .slow)
         Thread.sleep(forTimeInterval: 0.8)
         tile.tap()
         // An adjustable element, so not a plain group.
