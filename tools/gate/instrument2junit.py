@@ -20,11 +20,14 @@ def parse(text):
     last_key = None
     started = None
     crash = None
+    announced = 0  # numtests: how many tests the runner said it would run
     for line in text.splitlines():
         m = re.match(r'INSTRUMENTATION_STATUS: (\w+)=(.*)', line)
         if m:
             last_key = m.group(1)
             status[last_key] = m.group(2)
+            if last_key == 'numtests' and m.group(2).isdigit():
+                announced = max(announced, int(m.group(2)))
             continue
         m = re.match(r'INSTRUMENTATION_STATUS_CODE: (-?\d+)', line)
         if m:
@@ -53,8 +56,12 @@ def parse(text):
             status[last_key] += '\n' + line
     if started:
         results.append((started[0], started[1], 'Error', crash or 'the run ended inside this test'))
-    elif crash and not results:
-        results.append(('?', 'run', 'Error', crash))
+    elif crash:
+        # The process died between two tests: the run is not green, however many passed before.
+        results.append((results[-1][0] if results else '?', 'run', 'Error', crash))
+    elif announced and len(results) < announced:
+        results.append((results[-1][0] if results else '?', 'run', 'Error',
+                        f'the run stopped after {len(results)} of {announced} tests'))
     return results
 
 
@@ -156,7 +163,7 @@ if __name__ == '__main__':
         sys.exit(0)
     if sys.argv[1] == '--failed':
         for cls, test, result, _ in parse(open(sys.argv[2], errors='replace').read()):
-            if result in ('Failed', 'Error') and cls != '?':
+            if result in ('Failed', 'Error') and cls != '?' and test != 'run':  # 'run': the process, not a test
                 print(f'{cls}#{test}')
         sys.exit(0)
     raw, out_dir, device = sys.argv[1:4]

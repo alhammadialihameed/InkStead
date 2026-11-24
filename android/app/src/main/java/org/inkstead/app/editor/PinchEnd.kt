@@ -16,6 +16,10 @@ object PinchEnd {
         scrolled && abs(endScale / startScale - 1f) < ZOOMED
 }
 
-/** A change of zoom of more than half a percent is a pinch, not a two-finger scroll. */
-private const val ZOOMED = 0.005f
+/**
+ * A change of zoom of 5 % or more is a pinch, not a two-finger scroll: two fingers never keep exactly
+ * the same distance, so a scroll's zoom drifts by a few percent (with finger drawing on, scrolling
+ * takes two fingers and must still glide, #192); a pinch changes it far more.
+ */
+private const val ZOOMED = 0.05f
 

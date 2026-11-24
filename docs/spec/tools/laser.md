@@ -37,7 +37,7 @@ Designs: `e2-laser` (tablets, per platform); on phones the laser is in More tool
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 marks nothing | | `LaserUITests.testALaserLoopLeavesNothingOnThePage` | `CanvasControllerTest.theLaserLeavesNothingOnThePage` | |
+| T1 marks nothing |  | `LaserUITests.testALaserLoopLeavesNothingOnThePage`, `PhoneGateUITests.testALaserLoopLeavesNothingOnThePageOnAPhone` | `CanvasControllerTest.theLaserLeavesNothingOnThePage` |  |
 | T2 thin trail that fades | | `LaserTests.testTheTrailIsALineNotAFilledShape`, `testALoopStaysOpenInside` | `CanvasHelpersTest.laserFades`, `CanvasControllerTest.aLaserLoopStaysOpenInside` | |
 | T3 dot | | `LaserTests.testOnlyTheDotIsFilled` | `CanvasControllerTest.theLaserDotModeDrawsOnlyTheDot` | |
 | T4 latency | | | | with pen.md T1 |

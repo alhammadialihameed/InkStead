@@ -4,7 +4,8 @@ under ~/Documents/Inkstead/*. Writes evidence.json: for each (platform, device, 
 latest run: result, date, worktree, and whether that worktree had the real core linked."""
 import glob, json, os, re, subprocess, sys, datetime, xml.etree.ElementTree as ET
 
-ROOT = os.path.expanduser('~/Documents/Inkstead')
+# GATE_ROOT: another folder of worktrees (the tests use one).
+ROOT = os.environ.get('GATE_ROOT') or os.path.expanduser('~/Documents/Inkstead')
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'evidence.json'
 DAYS = 30
 now = datetime.datetime.now().timestamp()
@@ -71,7 +72,11 @@ print(f'{len(xmls)} android connected xmls', file=sys.stderr)
 for p in xmls:
     wt = os.path.relpath(p, ROOT).split('/')[0]
     base = os.path.basename(p)
-    dev = 'Phone' if 'Phone' in base else ('Tablet' if 'Tablet' in base else base)
+    # run-android.sh writes TEST-<Class>-<Device>.xml: the device is the last part (a class may be called
+    # PhoneSomethingTest). Gradle's connected results name the AVD: TEST-Inkstead_Tablet(AVD) - 15-_app-.xml.
+    tail = re.search(r'-(Tablet|Phone)\.xml$', base)
+    avd = re.search(r'Inkstead_(Tablet|Phone)', base)
+    dev = tail.group(1) if tail else (avd.group(1) if avd else base)
     core = bool(glob.glob(os.path.join(ROOT, wt, 'android/app/src/main/jniLibs/*/*.so'))) or \
         bool(glob.glob(os.path.join(ROOT, wt, 'android/app/build/intermediates/merged_native_libs/debug/**/libinkstead_ffi.so'), recursive=True))
     try:

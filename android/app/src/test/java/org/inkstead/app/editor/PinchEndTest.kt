@@ -19,6 +19,16 @@ class PinchEndTest {
     }
 
     @Test
+    fun aTwoFingerScrollWhoseSpanDriftsALittleStillGlides() {
+        // Two fingers never keep exactly the same distance: a scroll that drifts by 1 to 3 % is still
+        // a scroll (with finger drawing on, scrolling takes two fingers and must glide, #192).
+        assertTrue(PinchEnd.glides(scrolled = true, startScale = 1.6f, endScale = 1.6f * 1.01f))
+        assertTrue(PinchEnd.glides(scrolled = true, startScale = 1.6f, endScale = 1.6f * 0.97f))
+        // A pinch changes it far more.
+        assertFalse(PinchEnd.glides(scrolled = true, startScale = 1.6f, endScale = 1.6f * 1.12f))
+    }
+
+    @Test
     fun theZoomStaysUnderTheFingersAndInsideItsLimits() {
         val t = ViewTransform(1.6f, 63f, 42f)
         // The page point under the fingers before the zoom.

@@ -3481,6 +3481,15 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             if delegate.canvasAudioTaps { tapObjectWithFinger(at: point) }
             return
         }
+        paperTap(at: point)
+    }
+
+    /// A finger tap that is no object's: the editor's tap first, then the tool's. An open sticky
+    /// note is no tap target (its double tap types, #423), so this is where a tap on it follows its
+    /// link, and where a tap anywhere folds back the note a tap opened (PAG-26 T4).
+    func paperTap(at point: CGPoint) {
+        guard let delegate else { return }
+        if handleTap(at: point) { return }
         guard !delegate.canvasReadOnly else { return }
         toolTap(at: point)
     }
