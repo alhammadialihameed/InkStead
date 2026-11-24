@@ -541,7 +541,7 @@ struct PageThumbnail: View {
         }
         .aspectRatio(page.shownSize.width / max(page.shownSize.height, 1), contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .task(id: "\(page.id)-\(page.modifiedMs)-\(page.template)-\(model.pagePapers[page.id]?.color ?? "")-\(model.notebookDirection)") {
+        .task(id: "\(page.id)-\(page.modifiedMs)-\(page.rotation)-\(page.template)-\(model.pagePapers[page.id]?.color ?? "")-\(model.notebookDirection)") {
             load()
         }
     }
