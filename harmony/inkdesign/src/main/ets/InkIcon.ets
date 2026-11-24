@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { InkGlyphs } from './feedback/InkGlyphs';
+
+/** The design's icons that are drawn filled (design/icons, fill on the path): play (#650). */
+const FILLED_PATHS: string[] = [InkGlyphs.play];
+
 /**
  * One of the line icons in IconPaths, drawn as a stroked path so it takes any token color.
  * Path commands are in px, so the 24-unit icon grid is scaled to the requested vp size.
@@ -21,7 +26,7 @@ export struct InkIcon {
       .width(this.iconSize)
       .height(this.iconSize)
       .commands(this.scaledCommands())
-      .fill(this.fillColor.length > 0 ? this.fillColor : Color.Transparent)
+      .fill(this.fill())
       .stroke(this.color)
       .strokeWidth(1.75 * this.iconSize / 24)
       .strokeLineCap(LineCapStyle.Round)
@@ -29,6 +34,14 @@ export struct InkIcon {
       .scale({ x: this.directional && this.layoutRtl ? -1 : 1, y: 1 })
       // Decorative: the button around it carries the label (UI-20).
       .accessibilityLevel('no')
+  }
+
+  /** The fill: the screen's, or the stroke color for an icon the design draws filled. */
+  private fill(): ResourceColor {
+    if (this.fillColor.length > 0) {
+      return this.fillColor;
+    }
+    return FILLED_PATHS.indexOf(this.path) >= 0 ? this.color : Color.Transparent;
   }
 
   private scaledCommands(): string {
