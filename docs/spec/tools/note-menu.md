@@ -78,3 +78,5 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 | T5 dimmed | | `NoteMenuTests.testDeletePageIsDimmedOnlyOnTheOnlyPage`, `NoteMenuUITests.testDeletePageIsDimmedOnTheOnlyPage` | `PageMenuTest.deletePageIsDimmedOnlyOnTheOnlyPage`, `NoteMenuTest.deletePageIsDimmedOnTheOnlyPage` | |
 | T6 delete with Undo | `deleted_pages_come_back_in_their_place_for_30_days`, `undoing_the_delete_of_the_last_page_drops_its_empty_stand_in` | `DrawingUITests.testAddPageFromThePaperPicker` (Undo, iPad and iPhone), `testDeletedPagesRestoreAPage` (iPad) | `DeletedPagesTest` (phone and tablet) | HarmonyOS: the toast and Restore on a device (hypium covers the controller) |
 | T7 phone sheet | | `NoteMenuUITests.testThePageMenuIsASheetOnAnIPhone` (from the page overview) | `NoteMenuTest.onAPhoneThePageMenuIsASheetThatBackCloses` | |
+
+HarmonyOS (local ArkTS tests; not part of the gate): T6 `Paper.test` `deletedPagesComeBackInTheirPlace`. The menu itself (T1 to T5, T7) is a screen; it is checked on a HarmonyOS device.

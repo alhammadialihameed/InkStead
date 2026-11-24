@@ -52,3 +52,5 @@ and the phone failure fixed in #272 (Done off screen on a narrow phone, T3).
 | T6 right to left | `edit::objects` `each_paragraph_of_a_text_box_takes_its_own_direction` (page SVG, like the PDF) | `TextBoxRenderTests.testAutoDirectionFollowsTheText` | `TextBoxToolTest.anArabicParagraphIsLaidOutRightToLeft` | |
 | T7 same render | `objects::rich_text_keeps_bold_and_italic` | `TextBoxRenderTests.testTextBoxDrawsInPlace`, `testTextBoxDrawsInPlaceWithCoreSpans` | | screenshot comparison of one box on iPad and Android tablet (Phase 3 gallery) |
 | T8 large text | | `TextBoxUITests.testAtTheLargestTextSizeDoneStaysInView` | `TextBoxToolTest.atTheLargestFontSizeDoneStaysInView` | |
+
+HarmonyOS (local ArkTS tests; not part of the gate): T1 `CanvasInput.test` `textToolMakesAndOpensBoxes`; T2 `CanvasInput.test` `aFingerTapActsOnObjectsWhateverTheTool`, `inReadModeAFingerTapNeitherEditsNorSelects`; T5 `Canvas.test` `editsTextPerCharacterAndTables`; T6 (core) `each_paragraph_of_a_text_box_takes_its_own_direction`. The format bar and Done (T3), handwriting (T4) and large text (T8) are screens, on a device.

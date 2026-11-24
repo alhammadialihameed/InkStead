@@ -60,3 +60,5 @@ Designs (flow 12, chosen: live math A1, card A1, errors A1, page-menu switch A2)
 | T7 over other ink | `a_sum_written_over_a_drawing_is_read_on_its_own` (failed before #248), `a_sum_written_beside_earlier_ink_stays_on_its_line`, `recognize` `ink_written_later_over_ink_is_a_pass_of_its_own` | | | a recorded sum over ink from a device as a core fixture (HarmonyOS reads in passes since #315) |
 | T8 not every `=` | `prose_with_an_equals_sign_is_not_math`, `kept_answers_are_not_written_again` | | | |
 | T9 Arabic | `eastern_arabic_digits_and_separators` | | | |
+
+HarmonyOS (local ArkTS tests; not part of the gate): T1, T2, T4 and T5 `InkTools.test` `liveMathSwitchAndAnswers` (the three-way switch, the answer under the line, the names in the recompute toast, an answer kept as ink); T6 the error cards are a screen, on a device.

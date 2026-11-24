@@ -2216,6 +2216,15 @@ class StubPage implements InkPage, CanvasPage {
         return true;
       }
     }
+    // An eraser crossing a long straight segment (tape, a shape's side) between its points hits it
+    // too, as in the core.
+    if (s.points.length > 1) {
+      for (const p of path) {
+        if (this.near(p, s.points, reach)) {
+          return true;
+        }
+      }
+    }
     return false;
   }
 

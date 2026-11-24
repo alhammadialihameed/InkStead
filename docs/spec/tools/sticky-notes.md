@@ -79,8 +79,8 @@ in the page's `.inkj`, with the base fields every object has (`objects::sticky`)
 | T2 pen ink joins the note | `edit::objects` `ink_written_on_an_open_note_belongs_to_it` | (core) | (core) | (core) |
 | T3 one piece | `edit::objects` `the_notes_ink_moves_scales_and_turns_with_it` | (core) | (core) | (core) |
 | T4 fold, open | `objects::sticky` `a_folded_note_is_a_small_square_with_its_first_line`; `edit::objects` `folding_hides_the_notes_ink_and_opening_shows_it` | `StickyNoteTests.testATapOpensAFoldedNoteAndATapOutsideFoldsIt` | `StickyNoteTest.aTapOpensAFoldedNoteAndATapOutsideFoldsIt` | `StickyNote.test` `aTapOpensAFoldedNote` |
-| T5 ungroup, delete | `edit::objects` `ungroup_leaves_text_and_ink_on_the_page`, `deleting_a_note_deletes_its_ink` | | | |
-| T7 preview and export | `edit::objects` `the_preview_and_pdf_show_a_folded_note_open` | | | |
+| T5 ungroup, delete | `edit::objects` `ungroup_leaves_text_and_ink_on_the_page`, `deleting_a_note_deletes_its_ink` | | | (core) |
+| T7 preview and export | `edit::objects` `the_preview_and_pdf_show_a_folded_note_open` | | | (core) |
 | T8 screen readers | `objects::sticky` `first_line` | `StickyNoteTests.testVoiceOverReadsTheFirstLineAndFolded` | `StickyNoteTest.talkBackReadsTheFirstLineAndFolded` | `StickyNote.test` `readerReadsTheFirstLine` |
 
 Simulator and device checks still open (none booted for this change):
