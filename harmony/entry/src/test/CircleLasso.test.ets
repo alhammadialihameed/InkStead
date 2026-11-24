@@ -5,7 +5,7 @@ import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, StrokeStyle, Strok
 import { PageChangeM4, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
 import { CanvasInput, InkHost } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
-import { CIRCLE_CLOSE_PT, circleAllowedLocal, isLoopLocal } from '../main/ets/canvas/CircleLasso';
+import { CIRCLE_CLOSE_PT, circleAllowedLocal, circleTipDue, isLoopLocal } from '../main/ets/canvas/CircleLasso';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
@@ -181,6 +181,14 @@ export default function circleLassoTest() {
       expect(isLoopLocal(ellipse(9 * mm, 9 * mm))).assertTrue();
       expect(isLoopLocal(ellipse(6 * mm, 6 * mm))).assertFalse();
       expect(isLoopLocal(ellipse(40 * mm, 5 * mm))).assertFalse();
+    });
+
+    // T15 with Show tips: the tip shows the first three times, and never with tips off.
+    it('theTipFollowsShowTips', 0, () => {
+      expect(circleTipDue(true, 0)).assertTrue();
+      expect(circleTipDue(true, 2)).assertTrue();
+      expect(circleTipDue(true, 3)).assertFalse();
+      expect(circleTipDue(false, 0)).assertFalse();
     });
   });
 }

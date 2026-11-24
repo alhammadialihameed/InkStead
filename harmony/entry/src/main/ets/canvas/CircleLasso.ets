@@ -73,3 +73,8 @@ export function isLoopLocal(points: number[]): boolean {
   }
   return Math.abs(turn) * 180 / Math.PI >= CIRCLE_MIN_TURN_DEG;
 }
+
+/** Whether the circle-to-lasso tip shows (T15): only with Show tips on, the first CIRCLE_TIPS times. */
+export function circleTipDue(tipsOn: boolean, shown: number): boolean {
+  return tipsOn && shown < CIRCLE_TIPS;
+}

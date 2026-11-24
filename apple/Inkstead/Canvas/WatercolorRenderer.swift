@@ -66,6 +66,8 @@ enum WatercolorRenderer {
     nonisolated(unsafe) private static let masks: NSCache<NSString, Mask> = {
         let cache = NSCache<NSString, Mask>()
         cache.countLimit = 200
+        // A mask costs a byte per pixel: at most 64 MB of them.
+        cache.totalCostLimit = 64 << 20
         return cache
     }()
 
@@ -77,7 +79,7 @@ enum WatercolorRenderer {
     /// Draws `stroke` with `paint` into `ctx`. `key` names the stroke's look for the cache.
     static func draw(_ stroke: InkStroke, paint: () -> InkWatercolorPaint?, tile: InkWatercolorTile, key: String, in ctx: CGContext) {
         let device = ctx.userSpaceToDeviceSpaceTransform
-        let fullKey = "\(key)|\(device.a),\(device.b),\(device.c),\(device.d),\(device.tx),\(device.ty)" as NSString
+        let fullKey = cacheKey(key, device: device) as NSString
         let mask: Mask
         if let hit = masks.object(forKey: fullKey) {
             mask = hit
@@ -92,13 +94,20 @@ enum WatercolorRenderer {
                 return
             }
             mask = Mask(image: made.image, rect: made.rect, color: opaque(paint.color))
-            masks.setObject(mask, forKey: fullKey)
+            masks.setObject(mask, forKey: fullKey, cost: made.image.width * made.image.height)
         }
         ctx.saveGState()
         ctx.clip(to: mask.rect, mask: mask.image)
         ctx.setFillColor(mask.color)
         ctx.fill(mask.rect)
         ctx.restoreGState()
+    }
+
+    /// The cache key of a stroke's mask: its look and the zoom it was made at. Not where the page
+    /// sits on screen: the mask is placed in page points, so a pan reuses it instead of blurring
+    /// every visible stroke again.
+    static func cacheKey(_ key: String, device: CGAffineTransform) -> String {
+        "\(key)|\(device.a),\(device.b),\(device.c),\(device.d)"
     }
 
     private static func opaque(_ hex: String) -> CGColor {

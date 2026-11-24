@@ -6,7 +6,7 @@ import { CommitOptions, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
 import { watercolorTile, watercolorWetnessSteps } from '../main/ets/canvas/CanvasBridge';
 import { CanvasInput, InkHost } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
-import { referenceBlur, watercolorDensity, watercolorKey } from '../main/ets/canvas/CanvasRenderer';
+import { keepOnePerStroke, referenceBlur, watercolorDensity, watercolorKey } from '../main/ets/canvas/CanvasRenderer';
 import { ALL_PENS, ToolSettings } from '../main/ets/canvas/ToolSettings';
 import {
   applyTexture,
@@ -245,6 +245,18 @@ export default function watercolorTest() {
       const r = session.commit({ tool: 'ballpoint', color: '#000000FF', width: 2, lineStyle: 'solid', opacity: 1,
         nibAngle: 30, ratio: 6, fill: null, heads: 'none', pattern: '' }, [pt(10, 10, 0), pt(40, 20, 10)], opts);
       expect(session.watercolorPaint(r?.change.added[0].id ?? '', false, false)).assertUndefined();
+    });
+
+    // A moved or scaled stroke gets a new image: the old one leaves the cache, so it doesn't grow.
+    it('keepsOneImagePerStroke', 0, () => {
+      const cache = new Map<string, number>();
+      keepOnePerStroke(cache, 's-1|#286EC8FF|0,0,100,40|2|page', 1);
+      keepOnePerStroke(cache, 's-2|#286EC8FF|0,0,100,40|2|page', 2);
+      keepOnePerStroke(cache, 's-1|#286EC8FF|50,0,100,40|2|page', 3);
+      keepOnePerStroke(cache, 's-1|#286EC8FF|50,0,200,80|2|page', 4);
+      expect(cache.size).assertEqual(2);
+      expect(cache.get('s-1|#286EC8FF|50,0,200,80|2|page')).assertEqual(4);
+      expect(cache.get('s-2|#286EC8FF|0,0,100,40|2|page')).assertEqual(2);
     });
   });
 }
