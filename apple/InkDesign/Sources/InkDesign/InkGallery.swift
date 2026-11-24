@@ -590,6 +590,8 @@ public struct InkGallery: View {
                             .background(InkSidebarRowBackground(isSelected: sidebarPick == id))
                     }
                     .buttonStyle(.plain)
+                    // In an app the sidebar's List(selection:) gives this; a plain Button needs it said.
+                    .accessibilityAddTraits(sidebarPick == id ? .isSelected : [])
                 }
             }
             .accessibilityIdentifier("gallery.sidebar")
