@@ -73,3 +73,22 @@ app doesn't ask for that permission yet.
 |---|---|---|---|
 | Tool tray | `InkToolTray` (the floating pen panel), `InkTrayPenSlot`, `InkTrayColorWheel` | none (our own panel; the screen draws its pens) | Drag, collapse and open with the screen reader; stylus hover |
 | Pen box | `InkPenTile`, `InkPenBoxLabel`, `InkPenBoxSetting` | none (our tiles; the screen's Grid reorders) | "Blue, fountain pen, 0.7 millimeters, selected"; the long press menu |
+
+## Group 5, Canvas and ink tools (the rest)
+
+Every element's colors are in `tools/InkToolLooks.ets` (one `…Look` per element, from its element tokens, each
+checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Color picker | `InkToolPanel`, `InkPanelChoice`, `InkPanelIconButton`, `InkPenSwatch` | none (our picker in the screen's popup or sheet) | Tabs and colors read out as selected |
+| Quick palette | `InkQuickPalette`, `InkPaletteGeometry` | none (our ring in an overlay) | The stylus gesture; ring order for the screen reader |
+| Tool options panel | `InkToolPanel`, `InkPanelChoice`, `InkOptionsRow`, `InkOptionsDangerRow` | native popup or sheet, our contents | "Highlighter, checked" |
+| Shape picker, Sticker picker | `InkPanelTile`, `InkPanelChoice` | none (our tiles) | "Pie, selected" |
+| Layers panel | `InkLayerRow` | own-style (rows in the screen's List) | Eye and lock read on or off |
+| Add page options | `InkPaperSwatch` with group 1's Segmented control, Switch row and Button | native | "Dark, selected" |
+| Lock badge | `InkLockBadge` | none | Read with its item |
+| Page strip, Page thumbnail | `InkPageThumb`, `InkAddPageTile` | none (in the screen's List or Grid) | "Page 47, current page, bookmarked" |
+| Outline | `InkOutlineRow` | own-style | "…, collapsed" and selected |
+| Zoom window | `InkZoomWindow` | none (the screen's Canvas as the area) | Move back unavailable at the page start |
+| Lasso selection, Ruler, Guide line, Laser pointer, Finger chip, Text box, Table, Link chip, Whiteboard minimap, Connector, Tape strip, Presence cursor, Sticky note, Video on the page, Live math answer, Formula and graph | `InkCanvasDraw` (drawing helpers the canvas renderer calls), `InkCanvasReaderLayer` with `InkCanvasNode` (an invisible box per thing, since Canvas has no virtual nodes) | none (on the canvas) | The reader boxes reached in order and activated by a double tap, touches still reaching the canvas |

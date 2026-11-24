@@ -209,6 +209,7 @@ export {
   InkPaperSwatch,
   InkZoomWindow
 } from './src/main/ets/tools/InkPagePieces';
+export { InkCanvasDraw, InkCanvasNode, InkCanvasReaderLayer, InkRect } from './src/main/ets/tools/InkCanvasHelpers';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

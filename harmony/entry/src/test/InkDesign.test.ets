@@ -95,6 +95,10 @@ import {
   InkVideoOnPageLook,
   InkLiveMathAnswerLook,
   InkFormulaGraphLook,
+  InkPaletteGeometry,
+  InkPalettePoint,
+  InkPanelLook,
+  InkToolPanelKind,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -1218,6 +1222,33 @@ export default function inkDesignTest() {
         expect(formulaGraph.handleRing).assertEqual(c.page); // formula-graph-handle-ring
       });
     });
+    it('quickPaletteRingStaysOnScreen', 0, () => {
+      // Near the top left corner the ring moves inward: radius 84 plus half a plate (24).
+      const centre: InkPalettePoint = InkPaletteGeometry.centre(10, 10, 84, 800, 600);
+      expect(centre.x).assertEqual(108);
+      expect(centre.y).assertEqual(108);
+      const free: InkPalettePoint = InkPaletteGeometry.centre(400, 300, 84, 800, 600);
+      expect(free.x).assertEqual(400);
+      // The first plate is at the top; ten plates go round once, clockwise (counterclockwise in Arabic).
+      const places: InkPalettePoint[] = InkPaletteGeometry.places(10, 84, free, false);
+      expect(places.length).assertEqual(10);
+      expect(Math.round(places[0].x)).assertEqual(400);
+      expect(Math.round(places[0].y)).assertEqual(216);
+      expect(places[1].x > 400).assertTrue();
+      expect(InkPaletteGeometry.places(10, 84, free, true)[1].x < 400).assertTrue();
+    });
+
+    it('panelPartsTakeTheirElementsTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        expect(InkPanelLook.of(c, InkToolPanelKind.COLOR_PICKER).thumbEdge).assertEqual(c.outlineStrong); // color-picker-tab-edge
+        expect(InkPanelLook.of(c, InkToolPanelKind.TOOL_OPTIONS).onIcon).assertEqual(c.accent);         // tool-options-panel-check
+        expect(InkPanelLook.of(c, InkToolPanelKind.SHAPE_PICKER).onFill).assertEqual(c.accentContainer); // shape-picker-selected
+        expect(InkPanelLook.of(c, InkToolPanelKind.STICKER_PICKER).track).assertEqual(c.surfaceSunken);  // sticker-picker-track
+        expect(InkPanelLook.of(c, InkToolPanelKind.ZOOM_WINDOW).fill).assertEqual(c.surfaceRaised);      // zoom-window-panel
+      });
+    });
+
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -1245,9 +1276,15 @@ export default function inkDesignTest() {
         'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet',
         'list-row', 'settings-rows', 'notebook-tile', 'cover-picker', 'folder-look-picker', 'search-result', 'trash-row',
         'version-history', 'quick-capture', 'template-tile', 'swatch', 'width-picker', 'width-slider',
-        'tool-button', 'tool-tray', 'pen-box'].forEach((id: string) => {
+        'tool-button', 'tool-tray', 'pen-box', 'color-picker', 'quick-palette', 'tool-options-panel', 'shape-picker',
+        'layers-panel', 'add-page-options', 'sticker-picker', 'lock-badge', 'page-strip', 'page-thumbnail',
+        'outline', 'zoom-window', 'lasso-selection', 'ruler', 'guide-line', 'laser-pointer', 'finger-chip',
+        'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor',
+        'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 5, Canvas and ink tools: all 34 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 5).length).assertEqual(34);
       // Group 1, Controls: all 17 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 1).length).assertEqual(17);
       expect(InkGalleryCatalog.THEME_NAMES.length).assertEqual(InkTheme.IDS.length);
