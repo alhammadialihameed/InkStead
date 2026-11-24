@@ -17,6 +17,7 @@ import { inkContextMenu } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -364,6 +365,7 @@ export struct TemplatePicker {
   @Builder
   listView() {
     Search({ value: this.query, placeholder: $r('app.string.kn_search_templates') })
+      .editMenuOptions(aiTextMenu())
       .width('100%')
       .onChange((v: string) => {
         this.query = v;
@@ -450,6 +452,7 @@ export struct TemplatePicker {
       .fontWeight(FontWeights.headline)
       .fontColor(this.c().onSurface)
     TextInput({ text: this.title, placeholder: $r('app.string.kn_untitled') })
+      .editMenuOptions(aiTextMenu())
       .width('100%')
       .defaultFocus(true)
       .onChange((v: string) => {
@@ -487,6 +490,7 @@ export struct TemplatePicker {
       .width('100%')
     } else {
       TextInput({ text: this.answer })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .defaultFocus(true)
         .onChange((v: string) => {

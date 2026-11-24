@@ -22,6 +22,7 @@ import {
   VersionSource
 } from './HistoryLogic';
 import { inkDialog } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -320,6 +321,7 @@ export struct HistoryPanel {
       if (this.naming) {
         Row({ space: Spacing.s2 }) {
           TextInput({ text: this.nameText, placeholder: $r('app.string.history_name') })
+            .editMenuOptions(aiTextMenu())
             .layoutWeight(1)
             .onChange((value: string) => {
               this.nameText = value;

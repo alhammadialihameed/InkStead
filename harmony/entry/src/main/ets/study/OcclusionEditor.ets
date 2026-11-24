@@ -8,6 +8,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { previewUri } from './FlashcardPanel';
 import { NotebookCards, OcclusionDraft } from './NotebookCards';
 import { plural, strArgs } from './StudyText';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** Shapes smaller than this share of the picture are a slip of the finger. */
 const MIN_SHARE = 0.02;
@@ -144,6 +145,7 @@ export struct OcclusionEditor {
               text: this.draft.shapes[this.selected].label ?? '',
               placeholder: $r('app.string.study_label')
             })
+              .editMenuOptions(aiTextMenu())
               .layoutWeight(1)
               .height(Size.hitTarget)
               .backgroundColor(this.c().surfaceSunken)

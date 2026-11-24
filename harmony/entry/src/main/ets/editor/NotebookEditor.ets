@@ -143,6 +143,7 @@ import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { ListMirror } from './ListMirror';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -1686,6 +1687,7 @@ export struct NotebookEditor {
         Row({ space: 8 }) {
           InkIcon({ path: IconPaths.search, color: this.c().onSurfaceMuted, iconSize: 18 })
           TextInput({ text: this.findQuery, placeholder: $r('app.string.r2_find') })
+            .editMenuOptions(aiTextMenu())
             .layoutWeight(1)
             .backgroundColor(Color.Transparent)
             .padding(0)

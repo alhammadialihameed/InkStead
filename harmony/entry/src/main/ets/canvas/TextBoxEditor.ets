@@ -10,6 +10,7 @@ import { activeRangeAt, LineEdit, RunStyle, styleRuns, togglePrefix, wrapSelecti
 import { CanvasObject } from './CanvasApi';
 import { cellAfterTableOp, parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** Restyle this long after the last keystroke. */
 const RESTYLE_MS = 250;
@@ -69,6 +70,7 @@ export struct TextBoxEditor {
     Column({ space: Spacing.s1 }) {
       this.formatBar()
       RichEditor({ controller: this.rich })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .constraintSize({ minHeight: 44, maxHeight: 280 })
         .padding(Spacing.s2)

@@ -42,6 +42,7 @@ import {
   viewFilters
 } from './TaskFlow9';
 import { InkSmall } from '../design/Motion';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** Main's source menu order: notebooks, notes, todo.txt. */
 const SOURCES: string[] = ['notebook', 'markdown', 'todotxt'];
@@ -338,6 +339,7 @@ export struct TasksView {
         .fontWeight(FontWeights.title)
         .fontColor(this.c().onSurface)
       TextInput({ text: this.newTask, placeholder: $r('app.string.t9_what') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .height(Size.hitTarget)
         .accessibilityText($r('app.string.t9_new_task'))
@@ -400,6 +402,7 @@ export struct TasksView {
   saveContent() {
     Column({ space: Spacing.s3 }) {
       TextInput({ text: this.saveName, placeholder: $r('app.string.t9_view_name') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .height(Size.hitTarget)
         .accessibilityText($r('app.string.t9_view_name'))
@@ -995,6 +998,7 @@ export struct TasksView {
         ForEach(this.correctWords, (w: TaskWord, i: number) => {
           TextInput({ text: this.correctTyped[i] ?? w.text, placeholder: this.correctWords.length === 1 ?
             $r('app.string.cg_correct_read_as') : $r('app.string.cg_correct_word', i + 1) })
+            .editMenuOptions(aiTextMenu())
             .width('100%')
             .accessibilityText(this.correctWords.length === 1 ? $r('app.string.cg_correct_read_as') :
               $r('app.string.cg_correct_word', i + 1))

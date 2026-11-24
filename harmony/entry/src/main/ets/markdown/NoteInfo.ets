@@ -19,6 +19,7 @@ import { formatMoment, langOf } from '../knowledge/Dates';
 import { isStatusKey, statusColors } from '../knowledge/Flow3Logic';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
 import { cleanTag, propertyKey } from './PropertyLine';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** The Details of the info panel and the note's tags, read from the text and its spans. */
 export class NoteStats {
@@ -251,6 +252,7 @@ export struct NoteInfo {
           }, (tag: string) => tag)
           if (this.adding === 2) {
             TextInput({ text: this.newTag, placeholder: $r('app.string.kn_tag') })
+              .editMenuOptions(aiTextMenu())
               .width(160)
               .height(32)
               .fontSize(TypeSize.subhead)
@@ -446,6 +448,7 @@ export struct NoteInfo {
   propertyForm() {
     Column({ space: Spacing.s2 }) {
       TextInput({ text: this.newKey, placeholder: $r('app.string.f3_prop_name') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .defaultFocus(true)
         .onChange((v: string) => {
@@ -453,6 +456,7 @@ export struct NoteInfo {
         })
         .id('infoPropName')
       TextInput({ text: this.newValue, placeholder: $r('app.string.f3_prop_value') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .onChange((v: string) => {
           this.newValue = v;

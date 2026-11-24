@@ -9,6 +9,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { isoOfMs } from './Dates';
 import { calendarSpans, Knowledge, todoSpans } from './KnowledgeCore';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const SAVE_DELAY_MS = 800;
 const RESTYLE_DELAY_MS = 200;
@@ -80,6 +81,7 @@ export struct TxtSourceView {
 
   build() {
     RichEditor({ controller: this.controller })
+      .editMenuOptions(aiTextMenu())
       .width('100%')
       .layoutWeight(1)
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s12))

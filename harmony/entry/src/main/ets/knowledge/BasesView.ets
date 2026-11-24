@@ -59,6 +59,7 @@ import {
   statusColors,
   summaryOf
 } from './Flow3Logic';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const PAGE = 500;
 const DEFAULT_WIDTH = 160;
@@ -1004,6 +1005,7 @@ export struct BasesView {
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
       TextInput({ text: this.editValue })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .defaultFocus(true)
         .onChange((v: string) => {
@@ -1037,6 +1039,7 @@ export struct BasesView {
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
       TextInput({ text: this.newTitle, placeholder: $r('app.string.kn_untitled') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .defaultFocus(true)
         .onChange((v: string) => {

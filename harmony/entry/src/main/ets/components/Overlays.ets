@@ -8,6 +8,7 @@ import { FontWeights, LineHeight, Motion, Radius, Size, Spacing, ThemeColors, Ty
 import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 import { InkMotion } from '../design/Motion';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // Small pieces shared by the library screens: the name prompt, the folder picker, the undo bar,
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
@@ -54,6 +55,7 @@ export struct NamePrompt {
             .width('100%')
         }
         TextInput({ text: this.value, controller: this.inputController })
+          .editMenuOptions(aiTextMenu())
           .height(Size.hitTarget + 4)
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
