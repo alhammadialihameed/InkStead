@@ -746,6 +746,7 @@ impl Library {
 
     /// Three-way merge of a note edited outside Inkstead (SYN-02).
     fn merge_note(&self, id: &ItemId, rel: &str, abs: &Path, bytes: Vec<u8>) -> Result<()> {
+        let bytes_read = bytes.clone();
         let external = if crate::vault::is_encrypted_path(rel) {
             // An encrypted note (SYN-23) changed with `age`: merged once
             // unlocked; until then the change waits on disk.
@@ -759,7 +760,17 @@ impl Library {
         let Some(external) = external else {
             return Ok(());
         };
-        let base = self.cache.file(rel).and_then(|r| r.base);
+        let base = self.cache.file(rel).and_then(|r| r.base).or_else(|| {
+            // An encrypted note: its base is the file as last written or
+            // read here, kept encrypted. Without one an outside copy would
+            // replace the note, and with it edits not written out yet.
+            if !crate::vault::is_encrypted_path(rel) {
+                return None;
+            }
+            let sealed = self.cache.get(&crate::library::sealed_base_key(rel))?;
+            let plain = self.log().vault().decrypt_file(&sealed, abs).ok()?;
+            String::from_utf8(plain).ok()
+        });
         let fresh = Note::open(
             Arc::clone(self.log()),
             note_doc_id(id),
@@ -772,6 +783,12 @@ impl Library {
             Some(base) => crate::merge::three_way(base, &external, &internal),
             None => crate::merge::diff(&internal, &external),
         };
+        if crate::vault::is_encrypted_path(rel) {
+            // What was just read in is the base from now on.
+            let _ = self
+                .cache
+                .set(&crate::library::sealed_base_key(rel), &bytes_read);
+        }
         if edits.is_empty() {
             fresh.save()?;
             return Ok(());
