@@ -139,7 +139,8 @@ struct InkSwitchRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+        let baselineBelowLineCenter = baselineBelowLineCenter
+        return HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
             if labelsVisibility != .hidden {
                 configuration.label
                     .foregroundStyle(InkSwitchLook.of(on: configuration.isOn, enabled: isEnabled, colors).label)
