@@ -4,7 +4,7 @@ import { LengthMetrics } from '@kit.ArkUI';
 import { FontWeights, LineHeight, Radius, Spacing, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
-import { inkLocale, inkString } from '../InkText';
+import { inkNumber, inkString } from '../InkText';
 import { InkCheckedButton, InkSelectedButton, InkSelectedStack } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { InkRect } from '../tools/InkCanvasHelpers';
@@ -457,11 +457,7 @@ export class InkTimerText {
 
   /** Two digits in the app's language; plain digits where the language has no number format. */
   private static two(n: number): string {
-    try {
-      return new Intl.NumberFormat(inkLocale(), { minimumIntegerDigits: 2, useGrouping: false }).format(n);
-    } catch (e) {
-      return n < 10 ? `0${n}` : `${n}`;
-    }
+    return inkNumber(n, { minimumIntegerDigits: 2, useGrouping: false });
   }
 }
 
