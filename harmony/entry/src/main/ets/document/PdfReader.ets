@@ -1384,10 +1384,11 @@ export struct PdfReader {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.doc_remove_margin'))
-          .fontColor(this.c().danger)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.applyMargin(true))
+        InkButton({
+          label: $r('app.string.doc_remove_margin'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.applyMargin(true)
+        })
         Blank()
         InkButton({
           label: $r('app.string.doc_apply'),

@@ -174,10 +174,11 @@ export struct PdfCanvas {
 
       if (this.lassoCount > 0) {
         Row() {
-          Button($r('app.string.delete'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.deleteLassoSelection())
+          InkButton({
+            label: $r('app.string.delete'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            onTap: () => this.deleteLassoSelection()
+          })
           InkButton({
             label: $r('app.string.done'),
             variant: InkButtonVariant.QUIET,
