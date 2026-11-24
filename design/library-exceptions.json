@@ -1012,7 +1012,7 @@
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/components/FirstRunView.ets": {
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/components/FrameHeader.ets": {
       "raw-control": 5
@@ -1311,7 +1311,7 @@
       "token-opacity": 1
     },
     "harmony/entry/src/main/ets/sync/ChooseSyncView.ets": {
-      "raw-control": 3
+      "raw-control": 2
     },
     "harmony/entry/src/main/ets/sync/HandoffBar.ets": {
       "raw-control": 2
