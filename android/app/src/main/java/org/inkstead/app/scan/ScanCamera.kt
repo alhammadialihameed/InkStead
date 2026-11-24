@@ -89,6 +89,7 @@ import org.inkstead.app.ui.sync.hasCameraPermission
 import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 private val Rail = Color(0xFF0E1415)
 
@@ -202,12 +203,7 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
             }
             if (flashing) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.7f)))
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Spacing.s4)) {
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.align(Alignment.TopStart).clip(CircleShape).background(Color(0x990E1415)).testTag("scanCameraClose"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.scan_cancel_scan), tint = Color.White)
-                }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_cancel_scan), onClose, modifier = Modifier.align(Alignment.TopStart).clip(CircleShape).background(Color(0x990E1415)).testTag("scanCameraClose"), tint = Color.White)
                 Pill(
                     if (flow.retake >= 0) stringResource(R.string.scan_retaking, flow.retake + 1) else stringResource(R.string.scan_manual),
                     Modifier.align(Alignment.TopCenter).testTag("scanCameraStatus"),

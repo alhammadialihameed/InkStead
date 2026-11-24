@@ -70,6 +70,7 @@ import org.inkstead.app.search.SpokenMatch
 import org.inkstead.app.search.placedOnPages
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * Find in this notebook (flow 5, Main and Search A3): what the bar has found and where it is.
@@ -230,12 +231,8 @@ fun NotebookFindBar(
                 modifier = Modifier.widthIn(min = 64.dp).padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("findPosition"),
             )
             val stepping = find.matches.size > 1
-            IconButton(onClick = { find.go(find.index - 1, controller, refresh) }, enabled = stepping, modifier = Modifier.testTag("findPrevious")) {
-                Icon(painterResource(R.drawable.ic_chevron_up), contentDescription = stringResource(R.string.find_previous), tint = if (stepping) ink.onSurface else ink.onSurfaceMuted)
-            }
-            IconButton(onClick = { find.go(find.index + 1, controller, refresh) }, enabled = stepping, modifier = Modifier.testTag("findNext")) {
-                Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = stringResource(R.string.find_next), tint = if (stepping) ink.onSurface else ink.onSurfaceMuted)
-            }
+            InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.find_previous), { find.go(find.index - 1, controller, refresh) }, modifier = Modifier.testTag("findPrevious"), enabled = stepping, tint = if (stepping) ink.onSurface else ink.onSurfaceMuted)
+            InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.find_next), { find.go(find.index + 1, controller, refresh) }, modifier = Modifier.testTag("findNext"), enabled = stepping, tint = if (stepping) ink.onSurface else ink.onSurfaceMuted)
             if (!compact) scopeSwitch()
             if (!compact) Spacer(Modifier.weight(1f))
             InkButton(stringResource(R.string.find_done), onDone, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("findDone"))

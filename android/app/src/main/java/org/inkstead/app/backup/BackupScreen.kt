@@ -77,6 +77,7 @@ import java.text.DateFormat
 import java.util.Date
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 private enum class BackupPage { Main, Restore }
@@ -127,9 +128,7 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = ::back, modifier = Modifier.testTag("backupBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("backupBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,

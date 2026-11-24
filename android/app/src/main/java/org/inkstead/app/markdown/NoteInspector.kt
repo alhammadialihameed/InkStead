@@ -64,6 +64,7 @@ import org.inkstead.app.ui.SectionLabel
 import org.inkstead.app.ui.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** A property value as the user reads it: a JSON list becomes "a, b". */
 fun propertyText(value: String): String {
@@ -147,9 +148,7 @@ fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = nu
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (onClose != null) {
-                IconButton(onClick = onClose, modifier = Modifier.testTag("infoClose")) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("infoClose"), tint = ink.onSurface)
             }
         }
         Row(

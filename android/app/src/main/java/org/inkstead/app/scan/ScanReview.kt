@@ -95,6 +95,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
@@ -144,9 +145,7 @@ internal fun ScanReviewScreen(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s3, vertical = Spacing.s2),
         ) {
-            IconButton(onClick = onClose, modifier = Modifier.testTag("scanClose")) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.scan_discard_a11y), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_discard_a11y), onClose, modifier = Modifier.testTag("scanClose"), tint = ink.onSurface)
             Column(Modifier.weight(1f)) {
                 Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("scanSubtitle"))
                 Text(

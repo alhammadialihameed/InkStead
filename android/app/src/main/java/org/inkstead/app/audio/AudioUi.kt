@@ -76,6 +76,7 @@ import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 // Flow 5, recording A3: the capsule in the title bar that opens the recording card, and the
@@ -238,9 +239,7 @@ fun RecordingCard(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                IconButton(onClick = onClose, modifier = Modifier.size(34.dp)) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.audio_hide), tint = ink.onSurfaceMuted)
-                }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_hide), onClose, modifier = Modifier.size(34.dp), tint = ink.onSurfaceMuted)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -462,9 +461,7 @@ fun PlayerCapsule(
             ) {
                 Icon(painterResource(R.drawable.ic_sliders), contentDescription = stringResource(R.string.audio_options))
             }
-            IconButton(onClick = onHide, modifier = Modifier.size(36.dp).testTag("hidePlayer")) {
-                Icon(painterResource(R.drawable.ic_chevron_up), contentDescription = stringResource(R.string.audio_hide_player), tint = ink.onSurfaceMuted)
-            }
+            InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.audio_hide_player), onHide, modifier = Modifier.size(36.dp).testTag("hidePlayer"), tint = ink.onSurfaceMuted)
         }
         if (compact) Timeline(rec, position, duration, rtl, onSeek, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), time, hits)
       }
@@ -806,12 +803,8 @@ fun RecordingsPanel(
                         color = ink.onSurfaceMuted,
                     )
                 }
-                IconButton(onClick = onImport, modifier = Modifier.size(36.dp).testTag("importAudio")) {
-                    Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.audio_import), tint = ink.onSurface)
-                }
-                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.audio_import), onImport, modifier = Modifier.size(36.dp).testTag("importAudio"), tint = ink.onSurface)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.size(36.dp), tint = ink.onSurface)
             }
             HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
             LazyColumn(Modifier.heightIn(max = 380.dp).padding(10.dp)) {
@@ -879,9 +872,7 @@ private fun RecordingRow(
                 )
             }
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp).testTag("recordingMenu-${rec.id}")) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more), tint = ink.onSurfaceMuted)
-                }
+                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true }, modifier = Modifier.size(36.dp).testTag("recordingMenu-${rec.id}"), tint = ink.onSurfaceMuted)
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_rename)) }, onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.audio_export)) }, onClick = { menu = false; onExport() })
@@ -997,9 +988,7 @@ fun SelectionAudioBar(
                 Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(15.dp))
                 Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer, maxLines = 2, modifier = Modifier.widthIn(max = 280.dp).testTag("selectionSaid"))
             }
-            IconButton(onClick = onPlay, modifier = Modifier.testTag("selectionPlay")) {
-                Icon(painterResource(R.drawable.ic_play), contentDescription = stringResource(R.string.audio_play_part), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_play), stringResource(R.string.audio_play_part), onPlay, modifier = Modifier.testTag("selectionPlay"), tint = ink.onSurface)
             if (onTranscript != null) {
                 IconButton(
                     onClick = onTranscript,
@@ -1010,13 +999,9 @@ fun SelectionAudioBar(
                 }
             }
             if (onMakeCard != null) {
-                IconButton(onClick = onMakeCard, modifier = Modifier.testTag("selectionCard")) {
-                    Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = stringResource(R.string.audio_make_flashcard), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_kb_cards), stringResource(R.string.audio_make_flashcard), onMakeCard, modifier = Modifier.testTag("selectionCard"), tint = ink.onSurface)
             }
-            IconButton(onClick = onClear) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.audio_clear_selection), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.audio_clear_selection), onClear, tint = ink.onSurface)
         }
     }
 }

@@ -58,6 +58,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
@@ -230,12 +231,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                             Text("↓", color = ink.onSurface)
                         }
                         val removeLabel = stringResource(R.string.display_remove, stringResource(tool.label))
-                        IconButton(
-                            onClick = { display.removeTool(id) },
-                            modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), null, { display.removeTool(id) }, modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"), tint = ink.onSurface)
                     }
                 }
                 val off = DisplaySettings.TOOLBAR_CHOICES.available.filter { it !in tools }

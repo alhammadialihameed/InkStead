@@ -55,6 +55,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 /** The value of the Settings row: Off, Locked or Unlocked. */
@@ -90,9 +91,7 @@ fun EncryptionSettingsScreen(actions: EncryptionActions, onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.enc_settings_title), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("encryptionBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("encryptionBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,

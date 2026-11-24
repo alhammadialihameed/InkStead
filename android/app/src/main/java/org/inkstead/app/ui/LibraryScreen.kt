@@ -97,6 +97,7 @@ import org.inkstead.app.library.SortField
 import org.inkstead.app.library.SortOrder
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** The pending dialog of the folder screen. */
 private sealed interface FolderDialog {
@@ -682,15 +683,8 @@ private fun FolderToolbar(
             Breadcrumb(folder, onFolder, Modifier.weight(1f))
             if (compact) {
                 val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
-                IconButton(onClick = { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle")) {
-                    Icon(
-                        painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid),
-                        contentDescription = stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid),
-                    )
-                }
-                IconButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
-                    Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
-                }
+                InkIconButton(painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid), stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid), { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle"))
+                InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
                 SelectButton(onSelect)
             } else {
                 LayoutSwitch(view.layout) { onView(view.copy(layout = it)) }
@@ -701,9 +695,7 @@ private fun FolderToolbar(
                 if (LocalNewInRail.current || LocalNewAsFab.current) {
                     // #253, #312: New is the rail's extended FAB or the phone's FAB (P3); the menu stays for "More".
                 } else if (compact) {
-                    IconButton(onClick = { newMenu = true }, modifier = Modifier.testTag("newButton")) {
-                        Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.new_action), tint = ink.accent)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.new_action), { newMenu = true }, modifier = Modifier.testTag("newButton"), tint = ink.accent)
                 } else {
                     InkButton(stringResource(R.string.new_action), { newMenu = true }, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.heightIn(min = 44.dp).testTag("newButton"))
                 }
