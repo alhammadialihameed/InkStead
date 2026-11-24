@@ -143,6 +143,14 @@
     {
       "name": "a11y_tab_actions",
       "value": "Long press for open beside, float and close"
+    },
+    {
+      "name": "a11y_tape_covered",
+      "value": "Covered"
+    },
+    {
+      "name": "a11y_tape_revealed",
+      "value": "Revealed"
     }
   ]
 }

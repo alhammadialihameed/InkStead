@@ -171,6 +171,10 @@
     {
       "name": "settings_finger_shapes",
       "value": "Vormen"
+    },
+    {
+      "name": "live_math_answer",
+      "value": "Antwoord %s"
     }
   ]
 }

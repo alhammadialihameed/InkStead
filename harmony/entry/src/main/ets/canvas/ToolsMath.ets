@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { InkPoint, Rect } from 'libinkstead_ohos.so';
+import { InkPoint, Rect, StrokeView } from 'libinkstead_ohos.so';
 import { MirrorAxis, RulerPose } from './CanvasApi';
+import { readingOrder } from '../common/A11yRules';
 
 // Overlay tools of the canvas: ruler, set square and protractor (PEN-21), laser (PEN-23), tape
 // open state (PEN-22), zoom window (PEN-26) and the mirror axis (PEN-29). The geometry that
@@ -305,6 +306,9 @@ export function laserColor(name: string, darkPage: boolean): string {
 export class TapeState {
   private open: Set<string> = new Set();
   private allOpen: boolean = false;
+  /** A strip opened or closed: the screen reader's elements say so. */
+  onChange: () => void = () => {
+  };
 
   isOpen(id: string): boolean {
     return this.allOpen ? !this.open.has(id) : this.open.has(id);
@@ -316,17 +320,38 @@ export class TapeState {
     } else {
       this.open.add(id);
     }
+    this.onChange();
   }
 
   /** "Show or hide all tape". */
   setAll(open: boolean): void {
     this.allOpen = open;
     this.open.clear();
+    this.onChange();
   }
 
   reset(): void {
     this.setAll(false);
   }
+}
+
+/** A tape strip on the page: its stroke and outline box (page pt). */
+export interface TapeStrip {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The tape strips among `strokes`, from the top and then from the leading side: the screen reader's elements. */
+export function tapeStrips(strokes: StrokeView[], rightToLeft: boolean): TapeStrip[] {
+  const found: TapeStrip[] = strokes.filter((st: StrokeView) => (st.style.tool as string) === 'tape')
+    .map((st: StrokeView) => {
+      const t: TapeStrip = { id: st.id, x: st.bbox.x, y: st.bbox.y, width: st.bbox.width, height: st.bbox.height };
+      return t;
+    });
+  return readingOrder(found, rightToLeft).map((i: number) => found[i]);
 }
 
 /** Tape colors: 12 presets, soft yellow first (PEN-22). Pairs of band colors for the stripes. */

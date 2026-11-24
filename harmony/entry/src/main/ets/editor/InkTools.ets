@@ -328,19 +328,37 @@ export function answerKey(l: LiveMathLine): string {
   return l.strokes.length > 0 ? l.strokes.join(',') : `text:${l.text}`;
 }
 
-/** The answer at page point (x, y), for a tap; undefined when there is none. */
-export function answerAt(page: LiveMathPage, hidden: string[], x: number, y: number): LiveMathLine | undefined {
+/** An answer the page shows and the box (page pt) a tap on it reaches. */
+export interface AnswerBox {
+  line: LiveMathLine;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The answers the page shows, each with the box a tap reaches (AUD-21): also the screen reader's elements. */
+export function answerBoxes(page: LiveMathPage, hidden: string[]): AnswerBox[] {
   if (!page.on) {
-    return undefined;
+    return [];
   }
-  return page.lines.find((l: LiveMathLine) => {
+  const out: AnswerBox[] = [];
+  for (const l of page.lines) {
     if (l.answer.length === 0 || hidden.indexOf(answerKey(l)) >= 0 || l.bbox.length !== 4 || l.answerAt.length !== 2) {
-      return false;
+      continue;
     }
     const h = Math.max(12, l.bbox[3] - l.bbox[1]);
     const w = Math.max(h, l.answer.length * h * 0.55);
-    return x >= l.answerAt[0] - 4 && x <= l.answerAt[0] + w + 4 && y >= l.answerAt[1] - 4 && y <= l.answerAt[1] + h + 4;
-  });
+    out.push({ line: l, x: l.answerAt[0] - 4, y: l.answerAt[1] - 4, width: w + 8, height: h + 8 });
+  }
+  return out;
+}
+
+/** The answer at page point (x, y), for a tap; undefined when there is none. */
+export function answerAt(page: LiveMathPage, hidden: string[], x: number, y: number): LiveMathLine | undefined {
+  const hit = answerBoxes(page, hidden).find((b: AnswerBox) =>
+    x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height);
+  return hit === undefined ? undefined : hit.line;
 }
 
 /** "a", "a and b", "a, b and c" with the app's word for "and". */

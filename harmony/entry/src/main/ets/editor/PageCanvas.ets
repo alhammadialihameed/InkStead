@@ -88,6 +88,8 @@ import {
   rulerTicks,
   shownAngle,
   tapeBandColor,
+  TapeStrip,
+  tapeStrips,
   tickLabel
 } from '../canvas/ToolsMath';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -109,12 +111,14 @@ import { CollabCenter } from '../collab/CollabCenter';
 import { argbCss, followView, rgbaToArgb, viewportOf } from '../collab/CollabModel';
 import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
 import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
-import { A11yRect, pageObjectText, readingOrder, spokenText } from '../common/A11yRules';
+import { A11yRect, pageObjectText, reachable, readingOrder, spokenText } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { jStr, parseJson } from '../canvas/CanvasObjects';
 import { readPageForSearch, recognizeWholePage } from './PageRecognizer';
 import {
+  AnswerBox,
   answerAt,
+  answerBoxes,
   answerKey,
   answerStrokes,
   behaviorIcon,
@@ -178,6 +182,8 @@ const TAP_MAX_MS = 250;
 const TAP_MAX_MOVE_VP = 10;
 /** A finger held still this long is a long press (the audio menu, AUD-02). */
 const LONG_PRESS_MS = 500;
+/** The smallest screen reader element a finger can reach (vp, the HDS touch target). */
+const A11Y_TARGET_VP = 48;
 /** A glide moves the page once a frame (about 60 Hz; each frame moves by the time that really passed). */
 const GLIDE_FRAME_MS = 16;
 /** The second tap of a double tap lands within this time of the first one lifting. */
@@ -441,6 +447,8 @@ export struct PageCanvas {
   @State private chipX: number = 0;
   @State private chipY: number = 0;
   @State private liveMath: LiveMathPage = noLiveMath();
+  /** A tape strip opened or closed: its screen reader element says Covered or Revealed. */
+  @State private tapeTick: number = 0;
   @State private liveCard: LiveMathLine | null = null;
   @State private liveCardX: number = 0;
   @State private liveCardY: number = 0;
@@ -504,6 +512,9 @@ export struct PageCanvas {
       input.onFollowLink = (target: string) => this.onFollowLink(target);
       input.onVideo = (o: CanvasObject, fromMs: number) => this.toggleVideo(o, fromMs);
       input.onRedrawDry = () => this.redrawDry();
+      input.tape.onChange = () => {
+        this.tapeTick++;
+      };
       input.onPointShape = (active: boolean) => {
         this.pointHint = active;
       };
@@ -647,6 +658,37 @@ export struct PageCanvas {
           .hitTestBehavior(HitTestMode.None)
           .accessibilityLevel('yes')
           .accessibilityText(o.label)
+      }, (o: PageObjectElement) => `${o.id}:${o.label}:${o.x}:${o.y}:${o.width}:${o.height}`)
+
+      // Live math answers for the screen reader (AUD-21, #491 on the iPad): "Answer 11", and activating one
+      // opens its card as a tap does. They take no touches; a finger still reaches the page under them.
+      ForEach(this.revision >= 0 ? this.answerElements() : [], (o: PageObjectElement) => {
+        Column()
+          .position({ x: o.x, y: o.y })
+          .width(o.width)
+          .height(o.height)
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('yes')
+          .accessibilityText(o.label)
+          .onClick(() => this.liveMathTap(o.x + o.width / 2, o.y + o.height / 2))
+          .id(`liveMathAnswer-${o.id}`)
+      }, (o: PageObjectElement) => `${o.id}:${o.label}:${o.x}:${o.y}:${o.width}:${o.height}`)
+
+      // Tape strips for the screen reader (PEN-22): "Tape", Covered or Revealed; activating one opens or closes it.
+      ForEach(this.revision >= 0 && this.tapeTick >= 0 ? this.tapeElements() : [], (o: PageObjectElement) => {
+        Column()
+          .position({ x: o.x, y: o.y })
+          .width(o.width)
+          .height(o.height)
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('yes')
+          .accessibilityText($r('app.string.kind_tape'))
+          .accessibilityDescription(o.label)
+          .onClick(() => {
+            this.input?.tape.toggle(o.id);
+            this.redrawDry();
+          })
+          .id(`pageTape-${o.id}`)
       }, (o: PageObjectElement) => `${o.id}:${o.label}:${o.x}:${o.y}:${o.width}:${o.height}`)
 
       // The ruler, set square or protractor for the screen reader (PEN-21): its name, and its
@@ -1125,6 +1167,37 @@ export struct PageCanvas {
     }
     const order = readingOrder(found, AppSettings.isRtl());
     return order.map((i: number) => found[i]);
+  }
+
+  /** The answers the page shows, where they are on the screen, at least 48 vp to reach (AUD-21). */
+  private answerElements(): PageObjectElement[] {
+    const rm = getContext(this).resourceManager;
+    return answerBoxes(this.liveMath, this.liveHidden).map((b: AnswerBox) => {
+      const v = this.viewRectOf({ x: b.x, y: b.y, width: b.width, height: b.height });
+      const r = reachable({ x: v.x, y: v.y, width: v.width, height: v.height }, A11Y_TARGET_VP);
+      const e: PageObjectElement = { id: `${b.line.line}`,
+        label: rm.getStringSync($r('app.string.live_math_answer').id, b.line.answer), x: r.x, y: r.y, width: r.width,
+        height: r.height };
+      return e;
+    });
+  }
+
+  /** The tape strips on the page, Covered or Revealed, at least 48 vp to reach (PEN-22). */
+  private tapeElements(): PageObjectElement[] {
+    const c = this.controller;
+    const input = this.input;
+    if (c === undefined || input === undefined) {
+      return [];
+    }
+    const rm = getContext(this).resourceManager;
+    return tapeStrips(c.strokes, AppSettings.isRtl()).map((t: TapeStrip) => {
+      const v = this.viewRectOf({ x: t.x, y: t.y, width: t.width, height: t.height });
+      const r = reachable({ x: v.x, y: v.y, width: v.width, height: v.height }, A11Y_TARGET_VP);
+      const e: PageObjectElement = { id: t.id, label: rm.getStringSync(input.tape.isOpen(t.id) ?
+        $r('app.string.a11y_tape_revealed').id : $r('app.string.a11y_tape_covered').id), x: r.x, y: r.y,
+        width: r.width, height: r.height };
+      return e;
+    });
   }
 
   private showsRecognize(): boolean {
