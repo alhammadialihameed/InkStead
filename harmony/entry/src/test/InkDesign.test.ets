@@ -128,6 +128,10 @@ import {
   InkCardMarkLook,
   InkWritingPadLook,
   InkTaskRowLook,
+  InkQuizOptionLook,
+  InkQuizState,
+  InkSessionSegments,
+  InkTimerText,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -1747,6 +1751,29 @@ export default function inkDesignTest() {
         expect(taskRow.focus).assertEqual(c.focusRing); // task-row-focus
       });
     });
+    it('quizOptionsShowRightAndWrong', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const quiz = InkQuizLook.of(c);
+        const right = InkQuizOptionLook.of(quiz, InkQuizState.RIGHT);
+        expect(right.edge).assertEqual(c.success);       // quiz-right-edge
+        expect(right.edgeWidth).assertEqual(2);
+        const wrong = InkQuizOptionLook.of(quiz, InkQuizState.WRONG);
+        expect(wrong.edge).assertEqual(c.danger);        // quiz-wrong-edge
+        expect(InkQuizOptionLook.of(quiz, InkQuizState.DIMMED).text).assertEqual(c.onSurfaceDisabled);
+        expect(InkQuizOptionLook.of(quiz, InkQuizState.OPEN).edge).assertEqual(quiz.optionEdge);
+      });
+    });
+
+    it('studyTimerAndSegmentsCount', 0, () => {
+      expect(InkTimerText.of(1084)).assertEqual('18:04');
+      expect(InkTimerText.of(5)).assertEqual('00:05');
+      expect(InkTimerText.of(3725)).assertEqual('01:02:05');
+      expect(InkTimerText.of(-3)).assertEqual('00:00');
+      expect(InkSessionSegments.range(7).length).assertEqual(7);
+      expect(InkSessionSegments.range(-1).length).assertEqual(0);
+    });
+
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -1780,9 +1807,12 @@ export default function inkDesignTest() {
         'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor',
         'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph',
         'editor-blocks', 'format-bar', 'link-suggestions', 'backlinks', 'note-info', 'local-graph', 'table-view', 'kanban-board',
-        'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card'].forEach((id: string) => {
+        'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card',
+        'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 7, Study and tasks: all 10 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 7).length).assertEqual(10);
       // Group 6, Reading and writing: all 16 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 6).length).assertEqual(16);
       // Group 5, Canvas and ink tools: all 34 elements.

@@ -128,6 +128,26 @@ import {
 } from '../reading/InkReaderPieces';
 import { InkLocalGraphLook } from '../reading/InkReadingLooks';
 import {
+  InkCardMark,
+  InkCardTypeTile,
+  InkDeckTile,
+  InkFlashcard,
+  InkQuizOption,
+  InkQuizScore,
+  InkQuizState,
+  InkReviewButton,
+  InkSessionSegments,
+  InkStatsCard,
+  InkStatsDraw,
+  InkStreak,
+  InkStreakPill,
+  InkStudyTimer,
+  InkTaskRow,
+  InkTimerPreset,
+  InkWritingPad
+} from '../study/InkStudyPieces';
+import { InkStudyStatisticsLook } from '../study/InkStudyLooks';
+import {
   InkConnectorLook,
   InkFingerChipLook,
   InkFormulaGraphLook,
@@ -282,7 +302,17 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('excerpt', 'Excerpt', 6),
     new InkGalleryEntry('pdf-form-field', 'PDF form field', 6),
     new InkGalleryEntry('epub-reader-settings', 'ePub reader settings', 6),
-    new InkGalleryEntry('look-up-card', 'Look up card', 6)
+    new InkGalleryEntry('look-up-card', 'Look up card', 6),
+    new InkGalleryEntry('flashcard', 'Flashcard', 7),
+    new InkGalleryEntry('review-buttons', 'Review buttons', 7),
+    new InkGalleryEntry('study-statistics', 'Study statistics', 7),
+    new InkGalleryEntry('streak', 'Streak', 7),
+    new InkGalleryEntry('study-timer', 'Study timer', 7),
+    new InkGalleryEntry('deck-tile', 'Deck tile', 7),
+    new InkGalleryEntry('quiz', 'Quiz', 7),
+    new InkGalleryEntry('card-mark', 'Card mark', 7),
+    new InkGalleryEntry('writing-pad', 'Writing pad', 7),
+    new InkGalleryEntry('task-row', 'Task row', 7)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -470,6 +500,10 @@ struct InkGallerySamples {
   @State bold: boolean = true;
   @State highlightAt: number = 0;
   @State pageColorAt: number = 1;
+  @State cardTurned: boolean = false;
+  @State presetAt: number = 0;
+  @State markOpen: boolean = false;
+  @State taskRowDone: boolean = false;
   @State openTab: number = 0;
   @State splitDragging: boolean = false;
   @State stepAt: number = 1;
@@ -1620,6 +1654,104 @@ struct InkGallerySamples {
         InkLookUpCard({ word: 'Angular frequency', meta: 'noun · physics', text: 'How fast something turns, in radians per second.',
           actions: GALLERY_LOOKUP, linkLabel: 'Change language', theme: this.theme, controlId: `gallery-lookup-${this.theme}` })
           .width(320)
+      } else if (this.entry === 'flashcard') {
+        Column({ space: Spacing.s3 }) {
+          InkSessionSegments({ total: 7, done: 3, count: 'Card 4 of 7', theme: this.theme })
+          InkFlashcard({ questionLabel: 'QUESTION', answerLabel: 'ANSWER',
+            question: 'What does a pendulum\'s period depend on?', answer: 'Its length and g, not the mass.',
+            turned: this.cardTurned, theme: this.theme, controlId: `gallery-flashcard-${this.theme}`, onTurn: () => {
+              this.cardTurned = !this.cardTurned;
+            } })
+          Row({ space: Spacing.s2 }) {
+            InkCardTypeTile({ title: 'Simple', line: 'Front to back', chosen: true, theme: this.theme })
+              .layoutWeight(1)
+            InkCardTypeTile({ title: 'Cloze', line: 'Hide words', theme: this.theme })
+              .layoutWeight(1)
+          }
+        }
+        .width(340)
+      } else if (this.entry === 'review-buttons') {
+        Row({ space: Spacing.s2 }) {
+          InkReviewButton({ label: 'Again', interval: '1 min', theme: this.theme }).layoutWeight(1)
+          InkReviewButton({ label: 'Hard', interval: '6 min', theme: this.theme }).layoutWeight(1)
+          InkReviewButton({ label: 'Good', interval: '1 day', spoken: 'Good, again in 1 day', main: true, theme: this.theme,
+            controlId: `gallery-good-${this.theme}` }).layoutWeight(1)
+          InkReviewButton({ label: 'Easy', interval: '4 days', available: false, theme: this.theme }).layoutWeight(1)
+        }
+        .width(360)
+      } else if (this.entry === 'study-statistics') {
+        Column() {
+          InkStatsCard({ title: 'Reviews a day', summary: '212 this week · 86 % right', legend: ['Right', 'Again'],
+            spoken: 'Reviews a day, 212 this week, 86 % right', theme: this.theme }) {
+            GalleryCanvas({ which: 'study-statistics', theme: this.theme })
+          }
+        }
+        .width(352)
+      } else if (this.entry === 'streak') {
+        Column({ space: Spacing.s3 }) {
+          InkStreak({ count: '12', days: [true, true, false, true, true, false, false], letters: ['M', 'T', 'W', 'T', 'F',
+            'S', 'S'], today: 4, note: 'Goal met: 34 of 30 cards', spoken: '12 days in a row. Friday, today, studied.',
+            theme: this.theme })
+          InkStreakPill({ text: '12', spoken: '12 days in a row', theme: this.theme })
+        }
+        .width(320)
+      } else if (this.entry === 'study-timer') {
+        Column({ space: Spacing.s3 }) {
+          InkStudyTimer({ seconds: 1084, total: 1500, label: 'Focus · Block 2 of 4', ringSize: 180,
+            spoken: 'Study timer, 18 minutes left, block 2 of 4', theme: this.theme })
+          Row({ space: Spacing.s2 }) {
+            InkTimerPreset({ label: '25 / 5', chosen: this.presetAt === 0, theme: this.theme,
+              controlId: `gallery-preset-${this.theme}`, onChoose: () => {
+                this.presetAt = 0;
+              } })
+            InkTimerPreset({ label: '50 / 10', chosen: this.presetAt === 1, theme: this.theme, onChoose: () => {
+              this.presetAt = 1;
+            } })
+          }
+        }
+      } else if (this.entry === 'deck-tile') {
+        Row({ space: Spacing.s3 }) {
+          InkDeckTile({ name: 'Physics', sizeText: '48 cards', newCount: '12 new', learning: '5 learning', due: '17 due',
+            spoken: 'Physics, 48 cards, 12 new, 5 learning, 17 due', theme: this.theme,
+            controlId: `gallery-deck-${this.theme}` })
+          InkDeckTile({ name: 'New deck', add: true, theme: this.theme })
+        }
+      } else if (this.entry === 'quiz') {
+        Column({ space: Spacing.s2 }) {
+          InkSessionSegments({ total: 10, done: 2, count: 'Question 3 of 10', quiz: true, theme: this.theme })
+          InkQuizOption({ letter: 'A', text: 'The length of the string', state: InkQuizState.RIGHT, theme: this.theme })
+          InkQuizOption({ letter: 'B', text: 'The mass of the bob', state: InkQuizState.WRONG,
+            spoken: 'Wrong. Right answer: The length of the string.', theme: this.theme,
+            controlId: `gallery-quiz-${this.theme}` })
+          InkQuizOption({ letter: 'C', text: 'The colour of the bob', state: InkQuizState.DIMMED, theme: this.theme })
+          InkQuizScore({ right: 7, total: 10, text: '7 of 10 right', theme: this.theme })
+        }
+        .width(340)
+      } else if (this.entry === 'card-mark') {
+        Row({ space: Spacing.s3 }) {
+          InkCardMark({ spoken: 'Flashcard, Physics, due tomorrow', open: this.markOpen, theme: this.theme,
+            controlId: `gallery-mark-${this.theme}`, onOpen: () => {
+              this.markOpen = !this.markOpen;
+            } })
+          InkCardMark({ spoken: 'Flashcard, Physics', untinted: true, theme: this.theme })
+        }
+      } else if (this.entry === 'writing-pad') {
+        Column() {
+          InkWritingPad({ title: 'Scratch area', notSaved: 'Not saved', placeholder: 'Try the answer here',
+            clearLabel: 'Clear', theme: this.theme, controlId: `gallery-pad-${this.theme}` })
+        }
+        .width(340)
+      } else if (this.entry === 'task-row') {
+        Column() {
+          InkTaskRow({ title: 'Hand in the lab report', date: 'Fri 21 Nov', priority: 'A', tags: '+physics',
+            done: this.taskRowDone, spoken: 'Hand in the lab report, Friday 21 November, priority A', theme: this.theme,
+            controlId: `gallery-taskrow-${this.theme}`, onToggle: () => {
+              this.taskRowDone = !this.taskRowDone;
+            } })
+          InkTaskRow({ title: 'Read chapter 4', date: 'Overdue · yesterday', overdue: true, divider: false,
+            theme: this.theme })
+        }
+        .width(340)
       } else if (['lasso-selection', 'ruler', 'guide-line', 'laser-pointer', 'finger-chip', 'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor', 'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph'].indexOf(this.entry) >= 0) {
         GalleryCanvas({ which: this.entry, theme: this.theme })
       }
@@ -1808,6 +1940,12 @@ struct GalleryCanvas {
         break;
       case 'live-math-answer':
         InkCanvasDraw.mathAnswer(ctx, InkLiveMathAnswerLook.of(c), '= 5', 120 * k, 90 * k, 28 * k, true, k);
+        break;
+      case 'study-statistics':
+        InkStatsDraw.bars(ctx, InkStudyStatisticsLook.of(c), new InkRect(20 * k, 20 * k, 280 * k, 110 * k),
+          [20, 34, 28, 12, 40, 30, 18], [4, 6, 2, 8, 5, 3, 2], 4, k);
+        InkStatsDraw.target(ctx, InkStudyStatisticsLook.of(c), new InkRect(20 * k, 20 * k, 280 * k, 110 * k), 0.9,
+          '90 %', k);
         break;
       case 'local-graph':
         InkGraphDraw.line(ctx, InkLocalGraphLook.of(c), 160 * k, 80 * k, 70 * k, 50 * k, k);

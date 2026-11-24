@@ -281,6 +281,27 @@ export {
   InkTaskRowLook,
   InkWritingPadLook
 } from './src/main/ets/study/InkStudyLooks';
+export {
+  InkCardMark,
+  InkCardTypeTile,
+  InkDeckTile,
+  InkFlashcard,
+  InkQuizOption,
+  InkQuizOptionLook,
+  InkQuizScore,
+  InkQuizState,
+  InkReviewButton,
+  InkSessionSegments,
+  InkStatsCard,
+  InkStatsDraw,
+  InkStreak,
+  InkStreakPill,
+  InkStudyTimer,
+  InkTaskRow,
+  InkTimerPreset,
+  InkTimerText,
+  InkWritingPad
+} from './src/main/ets/study/InkStudyPieces';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
