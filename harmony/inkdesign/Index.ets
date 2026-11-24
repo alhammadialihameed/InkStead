@@ -151,6 +151,7 @@ export {
   InkToolTray,
   InkToolTrayLook,
   InkTrayColorWheel,
+  InkTrayPen,
   InkTrayPenSlot,
   PenTileWidth
 } from './src/main/ets/tools/InkToolTray';

@@ -19,12 +19,45 @@ export const ART_PENS: string[] = ['calligraphy', 'softpaint', 'brush', 'waterco
 /** Tools that are not pens, shown in the tools popover (PEN-19 to PEN-25, PAG-21). */
 export const MORE_TOOLS: string[] = ['tape', 'laser', 'connector', 'measure', 'space'];
 
-/** Width steps of the pen box in pt, with their labels in mm. The highlighter uses four times these. */
-export const WIDTHS_PT: number[] = [1.4, 2.2, 3.4, 5, 7];
-export const WIDTH_LABELS_MM: string[] = ['0.3', '0.5', '0.7', '1.0', '1.4'];
-export const HIGHLIGHTER_FACTOR = 4;
-/** The watercolor brush is broad (PEN-34): eight times the steps, 4 to 20 mm, 14 mm by default. */
-export const WATERCOLOR_FACTOR = 8;
+/** Widths are kept in pt; the pen box speaks millimeters (as Android's PenDefaults.mm). */
+export const PT_PER_MM: number = 72 / 25.4;
+
+export function mmToPt(mm: number): number {
+  return mm * PT_PER_MM;
+}
+
+/**
+ * The pen box's three widths per pen in mm, thin, default and thick, the default in the middle
+ * (docs/spec/tools/width-steps.md; the owner chose three steps on 2026-11-24). Any other width comes
+ * from the Width slider. The watercolor brush is broad (PEN-34): 14 mm by default.
+ */
+export function widthOptionsMm(tool: string): number[] {
+  switch (tool) {
+    case 'fountain':
+      return [0.5, 0.7, 1.4];
+    case 'pencil':
+      return [0.3, 0.6, 1.2];
+    case 'highlighter':
+      return [3, 5, 8];
+    case 'calligraphy':
+      return [1, 2, 4];
+    case 'softpaint':
+      return [2, 4, 8];
+    case 'brush':
+      return [0.8, 1.5, 3];
+    case 'tape':
+      return [5, 8, 12];
+    case 'watercolor':
+      return [8, 14, 20];
+    default:
+      return [0.3, 0.5, 1.0];
+  }
+}
+
+/** The three widths in pt. */
+export function widthOptions(tool: string): number[] {
+  return widthOptionsMm(tool).map((mm: number) => mmToPt(mm));
+}
 
 /** Quick colors in the tray, and the full row in the pen box (flow 2 prototype). */
 export const TRAY_COLORS: string[] = [Ink.inkBlack, Ink.inkBlue, Ink.inkRed];
@@ -41,7 +74,8 @@ export const DEFAULT_PEN_COLORS: string[] = [
   coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkGray), coreColor(Ink.hlYellow),
   coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkRed), coreColor(Ink.inkBlue)
 ];
-export const DEFAULT_PEN_WIDTHS: number[] = [2.2, 3.4, 2.6, 16, 3.4, 7, 5, 5 * WATERCOLOR_FACTOR];
+/** Each pen's default width: the middle of its three steps. */
+export const DEFAULT_PEN_WIDTHS: number[] = PEN_TOOLS.map((t: string) => widthOptions(t)[1]);
 
 export function isPenTool(tool: string): boolean {
   return PEN_TOOLS.indexOf(tool) >= 0;
@@ -141,22 +175,13 @@ export function toolLabel(tool: string): Resource {
   }
 }
 
-/** How much broader than the pen box's steps a pen's widths are: the highlighter 4, watercolor 8. */
-export function widthFactor(tool: string): number {
-  if (tool === 'highlighter') {
-    return HIGHLIGHTER_FACTOR;
-  }
-  return tool === 'watercolor' ? WATERCOLOR_FACTOR : 1;
-}
-
-/** The width step closest to a pen's width, for the pen box. */
+/** Which of the pen's three steps a width is; -1 for any other width (one from the Width slider). */
 export function widthStep(tool: string, width: number): number {
-  const base = width / widthFactor(tool);
-  let best = 0;
-  for (let i = 1; i < WIDTHS_PT.length; i++) {
-    if (Math.abs(WIDTHS_PT[i] - base) < Math.abs(WIDTHS_PT[best] - base)) {
-      best = i;
+  const options = widthOptions(tool);
+  for (let i = 0; i < options.length; i++) {
+    if (Math.abs(options[i] - width) < 0.05) {
+      return i;
     }
   }
-  return best;
+  return -1;
 }

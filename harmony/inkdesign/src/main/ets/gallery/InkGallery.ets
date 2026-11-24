@@ -74,8 +74,8 @@ import {
   InkPenBoxSetting,
   InkPenTile,
   InkToolTray,
-  InkToolTrayLook,
   InkTrayColorWheel,
+  InkTrayPen,
   InkTrayPenSlot
 } from '../tools/InkToolTray';
 import {
@@ -1476,7 +1476,8 @@ struct InkGallerySamples {
                 widthMm: i === 2 ? '5' : '', theme: this.theme, onTap: () => {
                   this.trayPen = i;
                 } }) {
-                this.galleryPen(i === 2 ? '#FFE45C' : '#1A1A1A')
+                InkTrayPen({ tool: ['ballpoint', 'fountain', 'highlighter'][i], ink: i === 2 ? '#FFE45C' : '#1A1A1A',
+                  theme: this.theme })
               }
             }, (name: string) => name)
             InkPenSwatch({ color: '#1A1A1A', label: 'Black', selected: true, theme: this.theme })
@@ -2125,25 +2126,6 @@ struct InkGallerySamples {
       this.answer = i < 0 ? 'Cancelled' : `Answer ${i + 1}${which === 2 ? `: ${v}` : ''}`;
     };
     InkDialog.show(this.getUIContext(), content);
-  }
-
-  /** A plain pen for the tray's slots: its barrel, edge and ink tip in the tray's tokens. */
-  @Builder
-  galleryPen(ink: string) {
-    Column() {
-      Column()
-        .width(8)
-        .height(14)
-        .borderRadius({ topLeft: 4, topRight: 4 })
-        .backgroundColor(ink)
-        .border({ width: 1, color: InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT))).penEdge })
-      Column()
-        .width(18)
-        .height(70)
-        .borderRadius({ topLeft: 3, topRight: 3 })
-        .backgroundColor(InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT))).barrel)
-        .border({ width: 1, color: InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT))).penEdge })
-    }
   }
 
   @Builder

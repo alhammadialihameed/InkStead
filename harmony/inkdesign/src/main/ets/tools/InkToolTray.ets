@@ -252,6 +252,98 @@ export struct InkTrayPenSlot {
   }
 }
 
+/**
+ * A pen standing in the tray, drawn flat as on the Tool tray page (the owner chose the design over
+ * the prototype's pictures, 2026-11-24): the barrel in tool-tray-barrel (the page color) with its
+ * tool-tray-pen-edge, and the pen's `ink` on its tip and band. `tool` picks the shape: a pen
+ * (ballpoint, fountain, pencil, art pens), the highlighter's broad chisel, the eraser's block, the
+ * lasso with its dashed loop in tool-tray-lasso, the ruler with its marks. Decoration: the slot
+ * around it (InkTrayPenSlot) is the button and says its name.
+ */
+@Component
+export struct InkTrayPen {
+  @Prop tool: string = 'ballpoint';
+  @Prop ink: string = '#1A1A1A';
+  @Prop theme: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+
+  build() {
+    Stack({ alignContent: Alignment.Top }) {
+      if (this.tool === 'ruler') {
+        Column() {
+          ForEach([0, 1, 2, 3, 4, 5, 6, 7], (i: number) => {
+            Column()
+              .width(i % 2 === 0 ? 8 : 5)
+              .height(1)
+              .backgroundColor(this.look().penEdge)
+              .margin({ top: 7 })
+          }, (i: number) => `${i}`)
+        }
+        .width(22)
+        .height(76)
+        .margin({ top: 8 })
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: 2 })
+        .borderRadius({ topLeft: 3, topRight: 3 })
+        .backgroundColor(this.look().barrel)
+        .border({ width: 1, color: this.look().penEdge })
+      } else if (this.tool === 'eraser') {
+        Column() {
+          Column().width('100%').height(14).backgroundColor(this.look().tile)
+            .border({ width: { bottom: 1 }, color: { bottom: this.look().penEdge } })
+        }
+        .width(20)
+        .height(72)
+        .margin({ top: 12 })
+        .borderRadius({ topLeft: 4, topRight: 4 })
+        .backgroundColor(this.look().barrel)
+        .border({ width: 1, color: this.look().penEdge })
+        .clip(true)
+      } else {
+        // The tip: a point for a pen, a broad chisel for the highlighter.
+        Path()
+          .commands(this.tool === 'highlighter' ?
+            `M ${vp2px(9)} ${vp2px(18)} L ${vp2px(9)} ${vp2px(8)} L ${vp2px(25)} ${vp2px(4)} L ${vp2px(25)} ${vp2px(18)} Z` :
+            `M ${vp2px(11)} ${vp2px(20)} L ${vp2px(17)} ${vp2px(4)} L ${vp2px(23)} ${vp2px(20)} Z`)
+          .fill(this.tool === 'lasso' ? this.look().barrel : this.ink)
+          .stroke(this.look().penEdge)
+          .strokeWidth(1)
+          .width(34)
+          .height(22)
+        Column() {
+          // The band in the pen's ink, under the tip.
+          Column()
+            .width('100%')
+            .height(4)
+            .margin({ top: 4 })
+            .backgroundColor(this.tool === 'lasso' ? this.look().lasso : this.ink)
+          if (this.tool === 'lasso') {
+            Column()
+              .width(10)
+              .height(10)
+              .margin({ top: 6 })
+              .borderRadius(Radius.full)
+              .border({ width: 1.5, color: this.look().lasso, style: BorderStyle.Dashed })
+          }
+        }
+        .width(this.tool === 'highlighter' ? 18 : 14)
+        .height(66)
+        .margin({ top: 18 })
+        .borderRadius({ topLeft: 2, topRight: 2 })
+        .backgroundColor(this.look().barrel)
+        .border({ width: 1, color: this.look().penEdge })
+      }
+    }
+    .width(34)
+    .height(84)
+    .accessibilityLevel('no')
+  }
+
+  private look(): InkToolTrayLook {
+    return InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode)));
+  }
+}
+
 /** The wheel's colors: decoration, the same in every theme. */
 const WHEEL: Array<[ResourceColor, number]> = [['#D62828', 0], ['#F07F1A', 0.17], ['#FFE14D', 0.34],
   ['#2A9D4B', 0.5], ['#3FA7E0', 0.67], ['#7B3FB8', 0.84], ['#D62828', 1]];

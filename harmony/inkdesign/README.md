@@ -177,3 +177,8 @@ device row's state is group 3's `InkSyncState`, as on Android (Attention in dang
 | Control Center control | `InkControlCenterControlLook` only | none: HarmonyOS Control Panel has no place for apps | The lock screen's note entry |
 
 The gallery now holds all 134 element pages; the local test checks the count.
+
+**Tray pens (2026-11-24, the owner's choice):** the pens stand in the tray drawn flat as on the Tool tray page
+(`InkTrayPen`: the barrel in the page color with its outline-strong edge, the ink on the tip and band), not as the
+prototype's pictures. **Widths:** three steps per pen, thin, default and thick (`docs/spec/tools/width-steps.md`);
+any other width from the Width slider.
