@@ -1,0 +1,84 @@
+{
+  "id": "extra-margin",
+  "name": "Extra margin",
+  "group": 6,
+  "order": 12,
+  "purpose": "Writing room added beside or below a PDF page. Pull the page edge to open it (the width follows the finger), or set the side, width, paper and pages in the page menu. The strip has its own paper and a lasso-colored line where it joins the page; the PDF file is not changed. Pulling back removes it; a margin that holds ink is hidden, not deleted. For a whole new page use Insert page.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Margin paper": "The added strip: our own paper in the page color. Decoration: the PDF page beside it is the same paper.",
+    "Paper lines": "The ruled lines or dots of the margin's paper (lined to start). Decoration.",
+    "Join line": "The 1 pt lasso-colored line where the margin meets the PDF page, so you can tell your room from the file.",
+    "Pull handle": "The tab at the margin's outer edge (and at every page edge without a margin) that you pull. Decoration: its edge carries it.",
+    "Handle edge": "The edge of the pull handle against the canvas area, at 3:1.",
+    "Grip": "The two lines on the handle that say it can be pulled.",
+    "Width label": "While pulling: how wide the margin is and that letting go adds it.",
+    "Disabled handle": "The handle in read mode, where pulling does nothing until Edit.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the handle when focused by keyboard."
+  },
+  "tokens": {
+    "extra-margin-paper": "page",
+    "extra-margin-lines": "template-line",
+    "extra-margin-join": "lasso",
+    "extra-margin-handle": "surface-raised",
+    "extra-margin-handle-edge": "outline-strong",
+    "extra-margin-grip": "on-surface-muted",
+    "extra-margin-label": "on-surface",
+    "extra-margin-disabled": "on-surface-disabled",
+    "extra-margin-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, margin added (40 %)", "kind": "rest"},
+    {"key": "hover", "label": "Hover on the handle", "kind": "hover"},
+    {"key": "pressed", "label": "Pulling the edge (55 %)", "kind": "pressed"},
+    {"key": "focused", "label": "Handle focused", "kind": "focused"},
+    {"key": "disabled", "label": "Read mode: handle off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Margin paper", "token": "extra-margin-paper", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Paper lines", "token": "extra-margin-lines", "against": "extra-margin-paper", "kind": "decoration"},
+    {"state": "rest", "part": "Join line", "token": "extra-margin-join", "against": "extra-margin-paper", "kind": "part"},
+    {"state": "rest", "part": "Pull handle", "token": "extra-margin-handle", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Handle edge", "token": "extra-margin-handle-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Grip", "token": "extra-margin-grip", "against": "extra-margin-handle", "kind": "part"},
+    {"state": "hover", "part": "Handle edge", "token": "extra-margin-handle-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Grip", "token": "extra-margin-grip", "against": "extra-margin-handle", "kind": "part"},
+    {"state": "pressed", "part": "Join line", "token": "extra-margin-join", "against": "extra-margin-paper", "kind": "part"},
+    {"state": "pressed", "part": "Handle edge", "token": "extra-margin-handle-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Width label", "token": "extra-margin-label", "against": "extra-margin-handle", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "extra-margin-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Handle edge", "token": "extra-margin-handle-edge", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Disabled handle", "token": "extra-margin-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Disabled handle", "token": "extra-margin-disabled", "against": "extra-margin-handle", "kind": "disabled"},
+    {"state": "disabled", "part": "Join line", "token": "extra-margin-join", "against": "extra-margin-paper", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Beside the page", "use": "On the trailing side to start (the person can choose the leading side), 40 % of the page's width, lined paper; for this page, every page or the pages chosen."},
+    {"name": "Below the page", "use": "The same strip under the page, for long working; the handle sits at its bottom edge."},
+    {"name": "Pulling the edge", "use": "A pull on the page edge opens a margin at once: the label says how wide and that letting go adds it; a haptic tick at 25, 50 and 75 %. Pulling back removes it."},
+    {"name": "Margin settings", "use": "Side, width, paper and which pages, in the page's menu (flow 4). Built from Segmented control, Slider and Settings rows."}
+  ],
+  "rtl": "Trailing is the left in Arabic, so a new margin opens at the left of the page and its handle sits at its left edge; the leading side is the right. The PDF itself never mirrors. The width label reads right to left with Arabic digits (٥٥٪).",
+  "large_text": "Only the width label grows; it wraps to two lines and stays clear of the finger. The handle keeps its size and its 44 pt target.",
+  "motion": "The margin follows the finger 1:1 while pulling and settles with a spring (duration-medium, spring-snappy) on release; a haptic tick at 25, 50 and 75 %. Changing the width in the settings grows the margin from the page edge. Reduced motion: it snaps to the width without the spring. E-ink: the margin shows at its new width at once, with an outline while pulling.",
+  "reader": [
+    {"platform": "apple", "says": "“Extra margin, 40 percent of the page, adjustable. Swipe up or down to adjust the value.” Read mode: “Extra margin, dimmed”. Pulling is also an adjustable action, so no drag is needed."},
+    {"platform": "android", "says": "“Extra margin, 40 percent, slider. Swipe up or down to adjust.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Extra margin, 40 percent, adjustable.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own view beside each PDFPage, through PDFPageOverlayViewProvider, with a pan gesture on the handle and accessibilityAdjustableAction for the width", "colors": "Paper extra-margin-paper with extra-margin-lines, join line extra-margin-join, handle extra-margin-handle with a 1 pt extra-margin-handle-edge and extra-margin-grip, width label extra-margin-label, disabled extra-margin-disabled.", "behaviour": "Ours: the drag with haptic ticks (UISelectionFeedbackGenerator), the adjustable trait for VoiceOver, keyboard arrows on the focused handle, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own composable drawn beside each page bitmap of the PDF pager, with draggable on the handle and a progressBarRangeInfo semantics for the width", "colors": "All parts from the element tokens, as on iPad and iPhone.", "behaviour": "Ours: drag with HapticFeedbackType.SegmentTick, setProgress semantics for TalkBack, focus and arrow keys, 48 dp handle target."},
+    {"platform": "harmony", "step": "none", "control": "Our own component beside each page of the PDF Kit view, with a PanGesture on the handle and the accessibility role of a slider", "colors": "All parts from the element tokens, as on iPad and iPhone.", "behaviour": "Ours: drag with the vibrator's tick at 25, 50 and 75 %, ScreenReader adjustable value, focusBox in extra-margin-focus. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": PDF: extra margin and PDF: pull the page edge (flow 4, Margin A1 and A2).",
+    "Finished element pages (the catalog): Extra margin.",
+    "Element list for 1.0 (#234): Extra margin (M3).",
+    "Apple HIG Gestures and Sliders (the adjustable value); Material 3 Sliders (semantics); HarmonyOS Design Slider."
+  ]
+}

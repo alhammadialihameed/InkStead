@@ -114,6 +114,8 @@ internal fun SelectionOverlay(
     onSearchFor: (String) -> Unit = {},
     /** Mark A1: make a flashcard whose back is the selected text. */
     onFlashcard: (String) -> Unit = {},
+    /** False in an encrypted folder or a locked notebook: Look up would send the text to a web search. */
+    canLookUp: Boolean = true,
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -223,9 +225,11 @@ internal fun SelectionOverlay(
                     onMessage(context.getString(R.string.doc_copied))
                     clear()
                 },
-                onLookUp = {
-                    if (!lookUp(context, quote)) onMessage(context.getString(R.string.toast_action_failed))
-                    clear()
+                onLookUp = if (!canLookUp) null else {
+                    {
+                        if (!lookUp(context, quote)) onMessage(context.getString(R.string.toast_action_failed))
+                        clear()
+                    }
                 },
                 onClip = {
                     DocRect.unionOf(rects)?.let(onClip)
@@ -261,7 +265,8 @@ private fun SelectionMenu(
     /** Underline or Strikethrough (Mark A1): [MarkKinds.UNDERLINE] or [MarkKinds.STRIKETHROUGH]. */
     onMark: (String) -> Unit,
     onCopy: () -> Unit,
-    onLookUp: () -> Unit,
+    /** Null leaves Look up out (iOS removes the system Look up the same way). */
+    onLookUp: (() -> Unit)?,
     onClip: () -> Unit,
     onFlashcard: () -> Unit,
     onSearch: () -> Unit,
@@ -291,7 +296,7 @@ private fun SelectionMenu(
             Row(Modifier.padding(top = 6.dp)) {
                 MenuAction(R.drawable.ic_copy, R.string.doc_copy, "selCopy", onCopy)
                 MenuAction(R.drawable.ic_note, R.string.doc_add_note, "selNote", onNote)
-                MenuAction(R.drawable.ic_globe, R.string.reader_look_up, "selLookUp", onLookUp)
+                if (onLookUp != null) MenuAction(R.drawable.ic_globe, R.string.reader_look_up, "selLookUp", onLookUp)
                 MenuAction(R.drawable.ic_scissors, R.string.doc_clip_to_note, "clipToNote", onClip)
                 MenuAction(R.drawable.ic_kb_cards, R.string.study_flashcard, "selFlashcard", onFlashcard)
                 Box {

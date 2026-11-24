@@ -11,6 +11,7 @@ import { recordingAudioPath } from '../speech/SpeechModel';
 import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
 import { inkMenu } from '../design/SheetStyle';
+import { InkSwitch } from 'inkdesign';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
 // the selected one, the player with back/forward 15 s, the speed step, the timeline, the marks,
@@ -266,9 +267,11 @@ export struct AudioPanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.replay.followPage })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => this.onFollowPage(on))
+        InkSwitch({
+          isOn: this.replay.followPage,
+          label: $r('app.string.audio_follow_page'),
+          onToggle: (on: boolean) => this.onFollowPage(on)
+        })
       }
       .width('100%')
 

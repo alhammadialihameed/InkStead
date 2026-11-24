@@ -1,0 +1,93 @@
+{
+  "id": "video-on-page",
+  "name": "Video on the page",
+  "group": 5,
+  "order": 32,
+  "purpose": "A video kept on the page next to the notes about it: its first frame, a play button and its length. It never plays by itself. A tap plays it in place; ink written while it plays is tied to that moment, so tapping the ink later jumps the video there. Open large plays it over the page with the platform's own player.",
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "playing",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Frame": "The video's first image, with the page's corner radius. Content, so decoration: the play button and length say what it is.",
+    "Play button": "A round plate in the middle with the play symbol; it carries its own contrast on any picture.",
+    "Length": "The video's length on a small plate at the bottom trailing corner.",
+    "Controls": "While playing: pause, the time bar (played part in accent) and the time, on one plate along the bottom.",
+    "Ink link": "While the pen is near ink written during the video, a lasso chip says which moment it is linked to.",
+    "Message": "When the video can't play on this device: a plate with Can't play here and Open in another app.",
+    "Selection handles": "On a selected video, a lasso outline with four round handles: the selection mark, on a page-colored halo so it reads on a tinted page too. It moves and resizes like an image.",
+    "Focus ring": "2 pt ring round the frame when it has keyboard focus. In lasso on a page-colored halo, because the page stays white in the dark theme."
+  },
+  "tokens": {
+    "video-on-page-plate": "surface-raised",
+    "video-on-page-icon": "on-surface",
+    "video-on-page-time": "on-surface",
+    "video-on-page-track": "outline-strong",
+    "video-on-page-played": "accent",
+    "video-on-page-elapsed": "on-surface-muted",
+    "video-on-page-link-chip": "lasso",
+    "video-on-page-link-text": "page",
+    "video-on-page-message": "on-surface",
+    "video-on-page-action": "accent",
+    "video-on-page-disabled": "on-surface-disabled",
+    "video-on-page-handle": "lasso",
+    "video-on-page-handle-ring": "page",
+    "video-on-page-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: first frame", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Play pressed", "kind": "pressed"},
+    {"key": "playing", "label": "Playing, ink linked", "kind": "rest"},
+    {"key": "selected", "label": "Selected", "kind": "selected"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled: can't play here", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Play button", "token": "video-on-page-plate", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Play button", "token": "video-on-page-icon", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "rest", "part": "Length", "token": "video-on-page-time", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "hover", "part": "Play button", "token": "video-on-page-icon", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "pressed", "part": "Play button", "token": "video-on-page-icon", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "playing", "part": "Controls", "token": "video-on-page-icon", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "playing", "part": "Controls", "token": "video-on-page-track", "against": "video-on-page-plate", "kind": "part"},
+    {"state": "playing", "part": "Controls", "token": "video-on-page-played", "against": "video-on-page-plate", "kind": "part"},
+    {"state": "playing", "part": "Controls", "token": "video-on-page-elapsed", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "playing", "part": "Ink link", "token": "video-on-page-link-chip", "against": "page", "kind": "part"},
+    {"state": "playing", "part": "Ink link", "token": "video-on-page-link-text", "against": "video-on-page-link-chip", "kind": "text"},
+    {"state": "selected", "part": "Selection handles", "token": "video-on-page-handle", "against": "video-on-page-handle-ring", "kind": "part"},
+    {"state": "selected", "part": "Selection handles", "token": "video-on-page-handle-ring", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Play button", "token": "video-on-page-icon", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "video-on-page-focus", "against": "video-on-page-handle-ring", "kind": "focus"},
+    {"state": "focused", "part": "Play button", "token": "video-on-page-icon", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "disabled", "part": "Play button", "token": "video-on-page-disabled", "against": "video-on-page-plate", "kind": "disabled"},
+    {"state": "disabled", "part": "Message", "token": "video-on-page-message", "against": "video-on-page-plate", "kind": "text"},
+    {"state": "disabled", "part": "Message", "token": "video-on-page-action", "against": "video-on-page-plate", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "First frame with play and length", "use": "How every video sits on the page until it is tapped. It moves and resizes like an image."},
+    {"name": "Playing, ink linked", "use": "Plays in place with its own controls; ink written meanwhile is tied to the playing time (as audio, AUD-01). Open large plays it over the page and keeps playing in picture in picture."},
+    {"name": "Can't play here", "use": "A format this device can't play: the first frame stays, with Can't play here and Open in another app."},
+    {"name": "Downloading", "use": "Another device hasn't downloaded it yet: the first frame with Downloading in place of the length."},
+    {"name": "E-ink", "use": "Only the first image, with a line saying videos don't play in e-ink mode."}
+  ],
+  "rtl": "The length and the time bar mirror: the length sits at the bottom left, the bar fills from the right, the time reads in Arabic digits. The video's picture is never mirrored, and the play symbol keeps pointing right, as on every platform.",
+  "large_text": "The length, time and messages grow with the text size and wrap inside their plates; the play button keeps its size, so the picture stays visible around it.",
+  "motion": "Play crossfades the button into the controls (duration-short); the controls hide while it plays untouched and come back on a tap. The ink link chip fades in while the pen is near. Open large grows the video out of its frame (spring-smooth). Reduced motion: crossfades only. E-ink: the video does not play.",
+  "reader": [
+    {"platform": "apple", "says": "“Pendulum lab, video, 12 minutes 14 seconds, button. Double-tap to play.” Linked ink: “Handwriting, linked to 3:42 in Pendulum lab.”"},
+    {"platform": "android", "says": "“Pendulum lab, video, 12 minutes 14 seconds. Double-tap to play.” Playing: “Pause, button.”"},
+    {"platform": "harmony", "says": "“Pendulum lab, video, 12 minutes 14 seconds, button.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn by us on the canvas: the poster from AVAssetImageGenerator, playing in place through AVPlayerLayer with our own controls; Open large is AVPlayerViewController (native, with picture in picture)", "colors": "Plates, symbols and the time bar from the element tokens; the player's own controls in Open large keep the system look.", "behaviour": "Never autoplays (UI-23). Pencil writing while it plays links the strokes. VoiceOver: the video is a button with a Play action; Open large and Delete are custom actions."},
+    {"platform": "android", "step": "none", "control": "Drawn by us on the canvas: Media3 ExoPlayer into a SurfaceView with our own controls; Open large is a Media3 PlayerView in a full-screen dialog with picture in picture", "colors": "As on iPad and iPhone.", "behaviour": "48 dp targets for play and pause; a format it can't play shows Can't play here and offers an ACTION_VIEW intent."},
+    {"platform": "harmony", "step": "none", "control": "Drawn by us on the canvas: AVPlayer into an XComponent with our own controls; Open large is the ArkUI Video component full screen", "colors": "As on iPad and iPhone.", "behaviour": "48 vp targets; Open in another app through a Want."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Insert: sticky note and video, Video on the page, Video playing, ink linked (flow 2, M12); Video in a note: picture in picture (flow 13).",
+    "Spec 02 PAG-27; spec 09 UI-14 and UI-23; spec 05 AUD-01 and AUD-02.",
+    "Apple HIG Playing video; Material 3 and Media3 player guidance; HarmonyOS Design Video."
+  ]
+}

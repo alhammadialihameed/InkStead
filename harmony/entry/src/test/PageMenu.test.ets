@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState, runPageMenu } from '../main/ets/editor/PageMenuItems';
+import {
+  HoldTap,
+  menuSheetShown,
+  PageMenuActions,
+  PageMenuEntry,
+  pageMenuEntries,
+  PageMenuState,
+  runPageMenu
+} from '../main/ets/editor/PageMenuItems';
 
 function state(index: number, count: number): PageMenuState {
   const s = new PageMenuState();
@@ -35,11 +43,53 @@ export default function pageMenuTest() {
       expect(e.find((x: PageMenuEntry) => x.key === 'liveMath:off')?.selected).assertFalse();
     });
 
-    it('theFirstAndLastPageMoveOneWayAndABookmarkComesOff', 0, () => {
-      expect(keys(pageMenuEntries(state(0, 2)))).assertEqual('duplicate,paper,later,bookmark,delete');
+    it('theFirstAndLastPageShowTheOtherMoveDimmedAndABookmarkComesOff', 0, () => {
+      // #536 review: Move earlier and Move later stay in place, dimmed where the page can't move that way.
+      const first = pageMenuEntries(state(0, 2));
+      expect(keys(first)).assertEqual('duplicate,paper,earlier,later,bookmark,delete');
+      expect(first.find((x: PageMenuEntry) => x.key === 'earlier')?.enabled).assertFalse();
+      expect(first.find((x: PageMenuEntry) => x.key === 'later')?.enabled).assertTrue();
       const last = state(1, 2);
       last.bookmarked = true;
-      expect(keys(pageMenuEntries(last))).assertEqual('duplicate,paper,earlier,unbookmark,delete');
+      const l = pageMenuEntries(last);
+      expect(keys(l)).assertEqual('duplicate,paper,earlier,later,unbookmark,delete');
+      expect(l.find((x: PageMenuEntry) => x.key === 'earlier')?.enabled).assertTrue();
+      expect(l.find((x: PageMenuEntry) => x.key === 'later')?.enabled).assertFalse();
+      const only = pageMenuEntries(state(0, 1));
+      expect(only.filter((x: PageMenuEntry) => !x.enabled).map((x: PageMenuEntry) => x.key).join(',')).assertEqual('earlier,later');
+    });
+
+    it('onlyLockAndLiveMathRowsAreReadOutAsCheckedOrNot', 0, () => {
+      const s = state(1, 3);
+      s.canvasTools = true;
+      s.hasLiveMath = true;
+      const checkable = pageMenuEntries(s).filter((x: PageMenuEntry) => x.checkable).map((x: PageMenuEntry) => x.key);
+      expect(checkable.join(',')).assertEqual('lock,liveMath:off,liveMath:page,liveMath:notebook');
+    });
+
+    it('aHoldIsNotAlsoATap', 0, () => {
+      // #536 review: on a phone, letting go after a hold also opened the page under the sheet.
+      const h = new HoldTap();
+      h.down();
+      expect(h.tap()).assertTrue();
+      h.down();
+      h.hold();
+      expect(h.tap()).assertFalse();
+      // The next touch is a tap again, also when no tap came after the hold.
+      h.down();
+      h.hold();
+      h.down();
+      expect(h.tap()).assertTrue();
+      // A screen reader's activation comes without a touch: it opens the page.
+      h.hold();
+      h.reset();
+      expect(h.tap()).assertTrue();
+    });
+
+    it('theSheetClosesWhenTheWindowGrowsToATablet', 0, () => {
+      expect(menuSheetShown(true, true)).assertTrue();
+      expect(menuSheetShown(true, false)).assertFalse();
+      expect(menuSheetShown(false, true)).assertFalse();
     });
 
     it('lockAndLiveMathAreCheckedOnlyForTheOpenPage', 0, () => {

@@ -18,6 +18,7 @@ import {
   settingString
 } from './KnowledgeSettings';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 /** One row of the section: a switch, a text field, a number field or a two-way choice. */
 class SettingRow {
@@ -192,9 +193,11 @@ export struct KnowledgeSettingsSection {
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.boolOf(row, epoch) })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => this.setBool(row, on))
+        InkSwitch({
+          isOn: this.boolOf(row, epoch),
+          label: row.label,
+          onToggle: (on: boolean) => this.setBool(row, on)
+        })
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget })

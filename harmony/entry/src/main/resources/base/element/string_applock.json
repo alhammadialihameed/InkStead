@@ -111,6 +111,10 @@
     {
       "name": "applock_show_titles_footer",
       "value": "Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices."
+    },
+    {
+      "name": "applock_reminder_public",
+      "value": "Reminder"
     }
   ]
 }

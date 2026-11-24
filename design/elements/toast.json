@@ -1,0 +1,83 @@
+{
+  "id": "toast",
+  "name": "Toast",
+  "group": 3,
+  "order": 2,
+  "purpose": "A short note after an action, at the bottom centre above the pen tray, in inverted colors so it stands apart in every theme. One sentence, past tense, with the count or the name; at most one action (Undo, Rename, Open, Reopen). It leaves by itself and never asks a question. One at a time. For something that needs reading or a fix, use a Banner; for a question, a Dialog.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "undo",
+  "motion_state": "undo",
+  "font_size": 15,
+  "parts": {
+    "Container": "The inverted capsule (on-surface). Its fill against the screen is what sets it apart, so it reaches 3:1 on every surface.",
+    "Text": "One sentence in surface color: what happened.",
+    "Action": "At most one text button in surface color, bold: Undo, Rename, Open or Reopen.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused action, in surface color: the ring color focus-ring is too close to the inverted container (1.0 to 2.6:1)."
+  },
+  "tokens": {
+    "toast-container": "on-surface",
+    "toast-text": "surface",
+    "toast-action": "surface",
+    "toast-focus": "surface"
+  },
+  "states": [
+    {"key": "plain", "label": "Plain", "kind": "rest"},
+    {"key": "undo", "label": "With Undo", "kind": "rest"},
+    {"key": "rename", "label": "With one action: Rename", "kind": "rest"},
+    {"key": "open", "label": "With one action: Open", "kind": "rest"},
+    {"key": "reopen", "label": "With one action: Reopen", "kind": "rest"},
+    {"key": "back", "label": "Back-gesture toast (HarmonyOS)", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Undo", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Undo", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Undo", "kind": "focused"},
+    {"key": "disabled", "label": "After Undo: the action leaves (never dimmed)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "plain", "part": "Container", "token": "toast-container", "against": "surfaces", "kind": "part"},
+    {"state": "plain", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"},
+    {"state": "undo", "part": "Container", "token": "toast-container", "against": "surfaces", "kind": "part"},
+    {"state": "undo", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"},
+    {"state": "undo", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "rename", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"},
+    {"state": "rename", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "open", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"},
+    {"state": "open", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "reopen", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"},
+    {"state": "reopen", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "back", "part": "Container", "token": "toast-container", "against": "surfaces", "kind": "part"},
+    {"state": "back", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"},
+    {"state": "hover", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "pressed", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "toast-focus", "against": "toast-container", "kind": "focus"},
+    {"state": "focused", "part": "Action", "token": "toast-action", "against": "toast-container", "kind": "text"},
+    {"state": "disabled", "part": "Text", "token": "toast-text", "against": "toast-container", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Plain", "use": "A confirmation that needs nothing more: Saved to Files, Copied, Link copied."},
+    {"name": "With Undo", "use": "After an action that acts at once and can be taken back: Moved 3 items to the trash, Deleted page 12, Updated 12 links. Undo restores everything the action changed."},
+    {"name": "With one action", "use": "A next step that is likely but not needed: Rename (Saved as “Lab 4 (2)”), Open (Exported “Physics.pdf”, View report after a background import), Reopen (Closed “Physics”)."},
+    {"name": "Back-gesture toast (P7)", "use": "HarmonyOS only: in the editor, which is immersive, the first finger swipe from a side edge shows “Swipe again to go back” for 1.5 s, 36 vp tall, no button; the second swipe goes back. The pen never triggers it. Android shows the predictive back preview instead."},
+    {"name": "No disabled action", "use": "A toast's action is never shown dimmed. Once it is used (Undo shows “Undoing…”) or no longer applies, the action leaves, and the toast leaves soon after."}
+  ],
+  "rtl": "The toast stays centred; in Arabic the text starts at the right and the action sits at the left (the trailing end). File names keep their own direction.",
+  "large_text": "The text grows and wraps to two lines, then three; the capsule grows in height and keeps its corners (on Android the Snackbar moves the action under the text when it no longer fits). The toast stays at most 560 pt wide and 16 pt from each edge.",
+  "motion": "Toast motion: it rises from the bottom edge over duration-medium (200 ms) with ease-out, holds for duration-toast-hold (4 s; 6 s when it has an action; 1.5 s for the back-gesture toast), then leaves downward with ease-in. It waits while the pen is down, and it does not leave while the screen reader is on it. Haptic: none. Reduced motion: it crossfades in place in duration-short. E-ink: it appears and leaves at once.",
+  "reader": [
+    {"platform": "apple", "says": "Announced: “Moved 3 items to the trash.” Then “Undo, button” can be reached with a swipe. It stays while VoiceOver is on it."},
+    {"platform": "android", "says": "A polite live region: “Moved 3 items to the trash.” Then “Undo, button”. With TalkBack on, the Snackbar stays until it is dismissed (accessibility timeout)."},
+    {"platform": "harmony", "says": "Announced: “Moved 3 items to the trash.” Then “Undo, button”. The back-gesture toast says “Swipe again to go back”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkToast: our own overlay at the bottom centre (iOS has no toast)", "colors": "Capsule on-surface, text and action surface, focus ring surface. Solid on iOS 26 too: glass would lose the inverted contrast.", "behaviour": "Built by us: AccessibilityNotification.Announcement, the action as a Button, no auto-dismiss while VoiceOver focus is on it, Dynamic Type, Toast motion and Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "native", "control": "Material 3 Snackbar in a SnackbarHost", "colors": "Snackbar(containerColor = on-surface, contentColor = surface, actionColor = surface, actionContentColor = surface).", "behaviour": "Native: polite live region, swipe to dismiss, SnackbarDuration with the accessibility timeout, the action as a TextButton with its ripple; the keyboard focus look is the platform's state layer."},
+    {"platform": "harmony", "step": "own-control", "control": "Plain and back-gesture toasts: promptAction.showToast; toasts with an action: our own overlay (showToast has no buttons)", "colors": "showToast backgroundColor on-surface, textColor surface, backgroundBlurStyle NONE (API 12); our overlay uses the same colors, with the action's fontColor surface.", "behaviour": "showToast keeps the platform's place (80 vp above the bottom), timing and announcement. Our overlay rebuilds the announcement and the timing; to be checked on a device with ScreenReader (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": Deleted, with Undo and Import finished in the background (flow 1); Sticker on the page and Overview: page moved up (flow 2); Update links after a rename (flow 3); Editor: the first edge swipe shows a toast (flow 2, P7).",
+    "Finished element pages (the catalog): Toast.",
+    "design/app-frame.md (Toast: dark, bottom centre, above the pen tray, one at a time); design/motion.md (Toast; duration-toast-hold).",
+    "Decision P7 (back gestures in the editor).",
+    "Apple HIG (no toast control); Material 3 Snackbar; HarmonyOS Design Toast and the side-swipe back rule."
+  ]
+}

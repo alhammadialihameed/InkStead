@@ -65,6 +65,14 @@ class TheList(unittest.TestCase):
         found = check.scan(self.root)
         self.assertEqual(set(found), {"apple/Inkstead/Settings/Sync.swift", "harmony/entry/src/main/ets/pages/Home.ets"})
 
+    def test_the_generated_token_files_are_the_color_source(self):
+        root = self.root
+        for path in ("android/inkdesign/src/main/kotlin/org/inkstead/app/design/Tokens.kt",
+                     "harmony/entry/src/main/ets/design/Tokens.ets"):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text('let x = Color(red: 1, green: 0, blue: 0)\nColor(0xFF112233)\n$r("app.color.x")\n', encoding="utf-8")
+        self.assertFalse({p for p in check.scan(root) if "/design/Tokens." in p})
+
     def test_a_screen_not_on_the_list_fails(self):
         found = check.scan(self.root)
         problems = check.compare(found, {"apple/Inkstead/Settings/Sync.swift": {"raw-control": 2}})
@@ -94,6 +102,15 @@ class TheList(unittest.TestCase):
         check.main(["--root", str(self.root), "--baseline"])
         doc = json.loads((self.root / check.EXCEPTIONS).read_text(encoding="utf-8"))
         self.assertEqual(len(doc["files"]), 2)
+        self.assertEqual(check.main(["--root", str(self.root)]), 0)
+
+    def test_main_also_checks_that_text_has_room(self):
+        check.main(["--root", str(self.root), "--baseline"])
+        tray = self.root / "harmony/entry/src/main/ets/editor/ToolTray.ets"
+        tray.parent.mkdir(parents=True, exist_ok=True)
+        tray.write_text("Text(label)\n  .height(32)\n", encoding="utf-8")
+        self.assertEqual(check.main(["--root", str(self.root)]), 1)
+        tray.write_text("Text(label)\n  .constraintSize({ minHeight: 32 })\n", encoding="utf-8")
         self.assertEqual(check.main(["--root", str(self.root)]), 0)
 
 

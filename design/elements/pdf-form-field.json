@@ -1,0 +1,71 @@
+{
+  "id": "pdf-form-field",
+  "name": "PDF form field",
+  "group": 6,
+  "order": 14,
+  "purpose": "The fillable fields of a PDF form: text, check box and radio buttons. With Highlight fields on (in the form bar, a Context bar that counts the filled fields) every field gets a lasso-colored edge so you can see where to type; the focused field's edge doubles. Next on the keyboard moves from field to field. Signature fields show but can't be signed here, and ink written over a field stays ink. Inkstead's own forms use the Text field and the Checkbox instead.",
+  "surfaces": ["page"],
+  "main_state": "selected",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Field edge": "The 1 pt edge of a text field, check box or radio button while Highlight fields is on: lasso, the canvas color made for marks on the page.",
+    "Value": "What you typed or chose. It is written into the PDF in the form's own text color, so it is content, not ours.",
+    "Mark": "The check in a check box and the dot of the chosen radio button: the selection mark.",
+    "Caret": "The insertion point in the field you are typing in.",
+    "Focused edge": "The 2 pt edge of the field you are in, with a 2 pt lasso ring: the focus mark. Lasso, not focus-ring, because the PDF page stays white in the dark themes.",
+    "Signature field": "A field that can't be filled here: a dashed edge and the words Sign in another app."
+  },
+  "tokens": {
+    "pdf-form-field-edge": "lasso",
+    "pdf-form-field-mark": "lasso",
+    "pdf-form-field-caret": "lasso",
+    "pdf-form-field-focus": "lasso",
+    "pdf-form-field-disabled": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Highlight fields on", "kind": "rest"},
+    {"key": "selected", "label": "Box ticked, Group B chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Name", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on the check box", "kind": "pressed"},
+    {"key": "focused", "label": "Typing in Name", "kind": "focused"},
+    {"key": "disabled", "label": "Signature field", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Field edge", "token": "pdf-form-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Mark", "token": "pdf-form-field-mark", "against": "surfaces", "kind": "part"},
+    {"state": "selected", "part": "Field edge", "token": "pdf-form-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Field edge", "token": "pdf-form-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Field edge", "token": "pdf-form-field-edge", "against": "surfaces", "kind": "part"},
+    {"state": "focused", "part": "Focused edge", "token": "pdf-form-field-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Caret", "token": "pdf-form-field-caret", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Signature field", "token": "pdf-form-field-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Text", "use": "One line or several; the keyboard's Next moves to the next field and Done closes it. A number field shows the number keyboard."},
+    {"name": "Check box", "use": "A tap ticks or clears it; the tick is the form's own shape (a check, a cross or a dot), drawn in lasso."},
+    {"name": "Radio buttons", "use": "One choice of a group; choosing one clears the others."},
+    {"name": "Highlight fields off", "use": "Without the edges the fields look as the PDF draws them; the form bar still counts them."},
+    {"name": "Signature field", "use": "Shown with a dashed edge and Sign in another app; it can't be signed here (ink over it stays ink)."}
+  ],
+  "rtl": "Fields stay where the PDF puts them: a PDF never mirrors. In an Arabic form the typed text runs right to left; the keyboard follows the language typed.",
+  "large_text": "The PDF's fields don't grow with the text size; zooming the page makes them larger. The form bar and the keyboard follow the text size.",
+  "motion": "Highlight fields fades the edges in and out in duration-short (120 ms). Moving to the next field scrolls it into view above the keyboard (duration-medium). Reduced motion: the edges appear at once and the page jumps. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Name, text field, Sam de Vries.” “I took part in all labs, checkbox, checked.” “Group B, radio button, selected, 2 of 2.” Signature: “Signature, can't be signed here, dimmed”."},
+    {"platform": "android", "says": "“Name, edit box, Sam de Vries.” “I took part in all labs, checked, checkbox.” “Group B, selected, radio button.” Signature adds “disabled”."},
+    {"platform": "harmony", "says": "“Name, text box, Sam de Vries.” “I took part in all labs, checkbox, checked.” Signature adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "PDFKit's widget annotations in PDFView (text and button fields keep PDFKit's editing and its accessibility); our page overlay (PDFPageOverlayViewProvider) draws the edges, the focus and the signature field's words", "colors": "Edges pdf-form-field-edge, marks pdf-form-field-mark (the annotation's fontColor for check and radio appearance), caret pdf-form-field-caret through the editor's tint, focus pdf-form-field-focus, signature pdf-form-field-disabled.", "behaviour": "Kept from PDFKit: typing, Next and Done, the field types and VoiceOver. Ours: Highlight fields, the focus edge. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-control", "control": "Our own fields drawn over the page bitmap from PdfRenderer's form widgets (Android 15: getFormWidgetInfos and applyEdit); a BasicTextField while typing, Checkbox and RadioButton shapes in our colors", "colors": "All parts from the element tokens; the BasicTextField's cursorBrush pdf-form-field-caret.", "behaviour": "Ours: the text field and toggle semantics for TalkBack, ImeAction.Next between fields, 48 dp targets over small fields. Below Android 15 the fields show but can't be filled: to be checked."},
+    {"platform": "harmony", "step": "own-control", "control": "Our own fields over the PDF Kit page (whether PDF Kit fills forms itself is to be checked); a TextInput while typing, Checkbox and Radio in our colors", "colors": "TextInput caretColor pdf-form-field-caret; Checkbox mark strokeColor and Radio indicatorColor pdf-form-field-mark; edges pdf-form-field-edge.", "behaviour": "Ours: ScreenReader roles from TextInput, Checkbox and Radio, enterKeyType Next. To be checked on a device (#236)."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": PDF: filling in a form (iPad and iPhone), PDF: search in a form, no results (flow 4).",
+    "Finished element pages (the catalog): PDF form field (its tinted fill is dropped: no opacity on tokens).",
+    "Element list for 1.0 (#234): text, checkbox, radio.",
+    "Apple HIG Text fields and Toggles; Material 3 Text fields, Checkbox and Radio button; HarmonyOS Design Text input."
+  ]
+}

@@ -594,6 +594,9 @@ impl InkNotebook {
     }
 }
 
+/// Page saves one at a time, from the copy to the written files (see [`InkPage::save`]).
+static PAGE_SAVES: Mutex<()> = Mutex::new(());
+
 /// An open page. Safe to use from any thread; calls are serialized.
 #[derive(uniffi::Object)]
 pub struct InkPage {
@@ -740,7 +743,12 @@ impl InkPage {
     /// Writes the page (CRDT log, `.inkj`) and its SVG preview. Call it
     /// off the main thread, debounced after edits and when the app pauses.
     pub fn save(&self) -> Result<(), InksteadError> {
-        Ok(self.editor().save()?)
+        // The editor is held only while the page is copied (about 1 ms on a full page); the files are
+        // written after it is let go, so a pen-up on the main thread does not wait for them (#182).
+        // Saves stay in order: a later copy is never overwritten by an earlier one.
+        let _in_order = lock(&PAGE_SAVES);
+        let pending = self.editor().begin_save();
+        Ok(pending.write()?)
     }
 
     /// Applies the changes other devices made to this page since the last

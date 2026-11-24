@@ -123,6 +123,10 @@
     {
       "name": "crash_test_arkts",
       "value": "تعطّل في ArkTS"
+    },
+    {
+      "name": "design_gallery",
+      "value": "معرض التصميم"
     }
   ]
 }

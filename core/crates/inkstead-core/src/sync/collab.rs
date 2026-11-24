@@ -2811,22 +2811,46 @@ fn finish_lan_join(state: LanJoinState, answer: &Value) -> Result<Arc<Library>> 
         ));
     }
     members.set_own_roster(&me, &state.roster);
-    let data_dir =
-        crate::ids::library_data_dir(Path::new(&state.app_data_dir), &cfg.shared.library_id)?;
-    let store = super::store::Store::open(&data_dir)?;
-    // The inviting device is tried first, before discovery finds it.
-    store.set(
-        super::lan::HINTS_KEY,
-        json!([state.join.address]).to_string().as_bytes(),
+    write_lan_join_data(
+        &state.app_data_dir,
+        &state.target_dir,
+        &cfg.shared.library_id,
+        &[
+            // The inviting device is tried first, before discovery finds it.
+            (
+                super::lan::HINTS_KEY,
+                json!([state.join.address]).to_string().into_bytes(),
+            ),
+            (memberlog::STORE_KEY, members.to_bytes()),
+            (super::mesh::ROSTER_KEY, state.roster.to_bytes()),
+        ],
     )?;
-    store.set(memberlog::STORE_KEY, &members.to_bytes())?;
-    store.set(super::mesh::ROSTER_KEY, &state.roster.to_bytes())?;
-    drop(store);
     let lib = finish_join(&state.target_dir, &state.app_data_dir, cfg)?;
     if lib.my_role().is_none_or(MemberRole::can_write) {
         let _ = lib.set_display_name(&state.person_name);
     }
     Ok(lib)
+}
+
+/// Writes what a LAN join brings (the inviting device's address, the members, this device's roster)
+/// into the app data of the joined library, claimed for `target_dir` first: an id another library
+/// folder here already has is refused before anything of its data is written (#543).
+fn write_lan_join_data(
+    app_data_dir: &str,
+    target_dir: &str,
+    library_id: &str,
+    entries: &[(&str, Vec<u8>)],
+) -> Result<()> {
+    let data_dir = crate::library::claim_library_data(
+        Path::new(app_data_dir),
+        library_id,
+        Path::new(target_dir),
+    )?;
+    let store = super::store::Store::open(&data_dir)?;
+    for (key, value) in entries {
+        store.set(key, value)?;
+    }
+    Ok(())
 }
 
 async fn fetch_answer(state: &JoinState) -> Result<Option<AnswerWire>> {
@@ -2916,6 +2940,38 @@ pub(crate) fn next_presence(engine: &Engine) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A LAN invite for a library id this device already has in another folder writes nothing into
+    /// that library's data: the members, roster and hints stay its own (#543).
+    #[test]
+    fn a_lan_join_into_an_id_in_use_here_writes_nothing_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let app_data = dir.path().join("app");
+        let mine = crate::Library::open_with(
+            dir.path().join("Mine"),
+            crate::OpenOptions {
+                app_data_dir: Some(app_data.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let id = mine.id().to_owned();
+        drop(mine);
+        let joined = write_lan_join_data(
+            app_data.to_str().unwrap(),
+            dir.path().join("Joined").to_str().unwrap(),
+            &id,
+            &[(memberlog::STORE_KEY, b"theirs".to_vec())],
+        );
+        assert!(joined.is_err(), "the join is refused");
+        let data = crate::ids::library_data_dir(&app_data, &id).unwrap();
+        let store = crate::sync::store::Store::open(&data).unwrap();
+        assert_eq!(
+            store.get(memberlog::STORE_KEY),
+            None,
+            "Mine's members are untouched"
+        );
+    }
 
     #[test]
     fn links_round_trip() {

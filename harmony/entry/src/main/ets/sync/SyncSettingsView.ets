@@ -24,6 +24,7 @@ import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { InkSwitch } from 'inkdesign';
 
 /**
  * Settings › Sync and devices (flow 7, design/sync.md). With sync off: "Sync is off", choose how
@@ -390,13 +391,16 @@ export struct SyncSettingsView {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.stopAlert })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => {
+        InkSwitch({
+          isOn: this.stopAlert,
+          label: $r('app.string.sync_option_stop_alert'),
+          hint: $r('app.string.sync_option_stop_alert_detail'),
+          controlId: 'syncStopAlert',
+          onToggle: (on: boolean) => {
             this.stopAlert = on;
             DeviceSettings.setSyncStopAlert(on);
-          })
-          .id('syncStopAlert')
+          }
+        })
       }
       .width('100%')
       .constraintSize({ minHeight: Size.hitTarget + 12 })

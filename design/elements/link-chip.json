@@ -1,0 +1,84 @@
+{
+  "id": "link-chip",
+  "name": "Link chip",
+  "group": 5,
+  "order": 25,
+  "purpose": "A link placed on the page to another page, a note or a website: the linked words become an outlined chip in the lasso color. After you follow a link, a Back to page pill at the top leads back; a page that others link to shows Linked from at its top. For links inside a Markdown note, the note's own wikilinks are used.",
+  "surfaces": ["page"],
+  "main_state": "rest",
+  "motion_state": "v-back",
+  "font_size": 17,
+  "parts": {
+    "Chip": "The chip's fill, the page color. Decoration; the edge and the words carry it.",
+    "Edge": "The 1.5 pt lasso edge of the chip.",
+    "Icon": "The link icon at the start of the chip.",
+    "Title": "Where the link goes: a page's heading and number, a note's title or a web address.",
+    "Pressed chip": "While pressed the chip fills with lasso and the words turn page-colored.",
+    "Back to page pill": "The lasso pill at the top after following a link or opening a page from the panel: Back to page 48. It stays until you write or scroll away.",
+    "Linked from": "The chip at the top end of a page that others link to, with how many; it lists where the links come from.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard. In lasso, since it sits on the page."
+  },
+  "tokens": {
+    "link-chip-fill": "page",
+    "link-chip-edge": "lasso",
+    "link-chip-text": "lasso",
+    "link-chip-pressed-fill": "lasso",
+    "link-chip-pressed-text": "page",
+    "link-chip-pill": "lasso",
+    "link-chip-pill-text": "page",
+    "link-chip-ink": "ink-black",
+    "link-chip-focus": "lasso"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: a link to page 41", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Focused by keyboard", "kind": "focused"},
+    {"key": "disabled", "label": "Its page was deleted", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Chip", "token": "link-chip-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "link-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Icon", "token": "link-chip-text", "against": "link-chip-fill", "kind": "text"},
+    {"state": "rest", "part": "Title", "token": "link-chip-text", "against": "link-chip-fill", "kind": "text"},
+    {"state": "rest", "part": "Back to page pill", "token": "link-chip-pill", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Back to page pill", "token": "link-chip-pill-text", "against": "link-chip-pill", "kind": "text"},
+    {"state": "rest", "part": "Linked from", "token": "link-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Linked from", "token": "link-chip-text", "against": "link-chip-fill", "kind": "text"},
+    {"state": "hover", "part": "Edge", "token": "link-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Title", "token": "link-chip-text", "against": "link-chip-fill", "kind": "text"},
+    {"state": "pressed", "part": "Pressed chip", "token": "link-chip-pressed-fill", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Pressed chip", "token": "link-chip-pressed-text", "against": "link-chip-pressed-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "link-chip-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Title", "token": "link-chip-text", "against": "link-chip-fill", "kind": "text"},
+    {"state": "disabled", "part": "Edge", "token": "link-chip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Title", "token": "link-chip-text", "against": "link-chip-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Link on the page", "use": "Made from a lassoed line with Add link (a page, another note or a web address). A tap follows it; holding opens its menu: Open, Edit link…, Copy link, Remove link (the words stay as ink)."},
+    {"name": "Back to page pill", "use": "After following a link, an outline heading or a page from the panel: Back to page 48 at the top of the page (under the bar on iPhone). It stays until you write or scroll away, then fades; a tap jumps back."},
+    {"name": "Linked from", "use": "A page that others link to shows Linked from 2 at its top end. A tap lists where the links come from, with the words around each; tap one to go there. Also in a page's menu."},
+    {"name": "Link to a deleted page", "use": "When its page is deleted the chip turns dashed with an alert and Page deleted; a tap says so and offers Remove link. Words carry it, not a dimmed color."}
+  ],
+  "rtl": "The icon is at the start of the chip, which is the right in Arabic; the words read from the right. The Back to page pill's arrow points right (back is to the right in Arabic). Linked from sits at the top left of the page. Page numbers are Arabic digits.",
+  "large_text": "The chip is part of the page and zooms with it; its words keep the page's size. The Back to page pill and Linked from are chrome over the page and grow with the system text size; the pill stays one line and truncates the heading, never the page number.",
+  "motion": "Pressed scales the chip to 0.97 and fills it (duration-short). Following a link turns to the page (Page turn) and tints the target heading for a second (duration-long). The Back to page pill lands from above (duration-short) and fades when you write or scroll away. Reduced motion: no scale, the page crossfades, the pill appears and disappears without moving. E-ink: all at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Lab 3: springs, page 41, link. Actions available.” The pill: “Back to page 48, button.” Linked from: “Linked from 2 pages, button.” A deleted page: “Lab 3: springs, page deleted, link.”"},
+    {"platform": "android", "says": "“Lab 3: springs, page 41, link. Double-tap to open, double-tap and hold for options.” The pill: “Back to page 48, button.”"},
+    {"platform": "harmony", "says": "“Lab 3: springs, page 41, link.” The pill: “Back to page 48, button.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn on the canvas layer; each chip an accessibility element with the link trait and custom actions for its menu; the Back to page pill and Linked from our own Buttons over the page.", "colors": "All parts from the element tokens.", "behaviour": "Built by us: the link trait, the actions, the 44 pt target around a small chip, the pill's fade. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Drawn on the canvas; semantics with a link role (LinkAnnotation-style onClick) and customActions; the pill a Surface with onClick.", "colors": "All parts from the element tokens.", "behaviour": "Built by us: 48 dp targets, ripple on the pill. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Drawn on the canvas with a link accessibility role; the pill our own Button (capsule) with our colors.", "colors": "All parts from the element tokens.", "behaviour": "Built by us. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Add link, Linked from, Back to page, Long press on a link, Link opened: page 41 (and iPhone), Page 41 with Back to page 48 (iPhone), Linked from, page 41 and 48 (iPhone), Page 43: link removed; flow 4: PDF sidebar: notes and Back to page.",
+    "Spec 02 PAG-09 (“← Back to page N”).",
+    "Finished element pages (the catalog): Link chip.",
+    "Element list for 1.0 (#234): on-page link, Back to page pill, Linked from.",
+    "Apple HIG Accessibility (links); Material 3 Chips; HarmonyOS Design Chip."
+  ]
+}

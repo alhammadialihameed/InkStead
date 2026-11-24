@@ -1,0 +1,100 @@
+{
+  "id": "trash-row",
+  "name": "Trash row",
+  "group": 4,
+  "order": 7,
+  "purpose": "One deleted item in Trash: what it is, where it came from, who deleted it on which device, how many days are left, and its two actions, Restore and Delete permanently. Restore acts at once with an Undo toast; Delete permanently asks first. For items that are not deleted, use the List row.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Row": "The row's fill, in a rounded list on the Trash screen.",
+    "Divider": "The hairline between rows, from the text's leading edge.",
+    "Kind icon": "Notebook, note, PDF, folder or recording: what the item was.",
+    "Name": "The item's name.",
+    "Where and when": "The folder it came from, the day it was deleted and on which device.",
+    "Days left": "How many days until it is deleted for good; in the danger color, with the same words, when under a week is left.",
+    "Restore": "Puts the item back where it was, at once, with an Undo toast.",
+    "Delete permanently": "Deletes it for good after a question that names the item.",
+    "Swipe action": "The two actions behind the row when it is swiped from the trailing edge: Restore, then Delete permanently.",
+    "Swipe label": "The icon and word on each swipe action.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "trash-row-fill": "surface-raised",
+    "trash-row-divider": "outline",
+    "trash-row-icon": "on-surface-muted",
+    "trash-row-name": "on-surface",
+    "trash-row-meta": "on-surface-muted",
+    "trash-row-days": "on-surface-muted",
+    "trash-row-days-soon": "danger",
+    "trash-row-restore": "accent",
+    "trash-row-delete": "danger",
+    "trash-row-swipe-restore": "accent",
+    "trash-row-swipe-restore-label": "on-accent",
+    "trash-row-swipe-delete": "danger",
+    "trash-row-swipe-delete-label": "on-danger",
+    "trash-row-disabled": "on-surface-disabled",
+    "trash-row-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "soon", "label": "Rest, 5 days left", "kind": "rest"},
+    {"key": "swiped", "label": "Swiped open", "kind": "rest"},
+    {"key": "disabled", "label": "Disabled: view-only shared library", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Row", "token": "trash-row-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Divider", "token": "trash-row-divider", "against": "trash-row-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Kind icon", "token": "trash-row-icon", "against": "trash-row-fill", "kind": "text"},
+    {"state": "rest", "part": "Name", "token": "trash-row-name", "against": "trash-row-fill", "kind": "text"},
+    {"state": "rest", "part": "Where and when", "token": "trash-row-meta", "against": "trash-row-fill", "kind": "text"},
+    {"state": "rest", "part": "Days left", "token": "trash-row-days", "against": "trash-row-fill", "kind": "text"},
+    {"state": "rest", "part": "Restore", "token": "trash-row-restore", "against": "trash-row-fill", "kind": "text"},
+    {"state": "rest", "part": "Delete permanently", "token": "trash-row-delete", "against": "trash-row-fill", "kind": "text"},
+    {"state": "hover", "part": "Name", "token": "trash-row-name", "against": "trash-row-fill", "kind": "text"},
+    {"state": "hover", "part": "Restore", "token": "trash-row-restore", "against": "trash-row-fill", "kind": "text"},
+    {"state": "pressed", "part": "Name", "token": "trash-row-name", "against": "trash-row-fill", "kind": "text"},
+    {"state": "pressed", "part": "Delete permanently", "token": "trash-row-delete", "against": "trash-row-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "trash-row-focus", "against": "trash-row-fill", "kind": "focus"},
+    {"state": "focused", "part": "Name", "token": "trash-row-name", "against": "trash-row-fill", "kind": "text"},
+    {"state": "soon", "part": "Days left", "token": "trash-row-days-soon", "against": "trash-row-fill", "kind": "text"},
+    {"state": "soon", "part": "Name", "token": "trash-row-name", "against": "trash-row-fill", "kind": "text"},
+    {"state": "swiped", "part": "Swipe action", "token": "trash-row-swipe-restore", "against": "surfaces", "kind": "part"},
+    {"state": "swiped", "part": "Swipe label", "token": "trash-row-swipe-restore-label", "against": "trash-row-swipe-restore", "kind": "text"},
+    {"state": "swiped", "part": "Swipe action", "token": "trash-row-swipe-delete", "against": "surfaces", "kind": "part"},
+    {"state": "swiped", "part": "Swipe label", "token": "trash-row-swipe-delete-label", "against": "trash-row-swipe-delete", "kind": "text"},
+    {"state": "disabled", "part": "Restore", "token": "trash-row-disabled", "against": "trash-row-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Delete permanently", "token": "trash-row-disabled", "against": "trash-row-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Name", "token": "trash-row-name", "against": "trash-row-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Item kinds", "use": "Notebook, note, PDF and ePub, folder, whiteboard and recording rows; only the kind icon changes. A folder says how many items it holds."},
+    {"name": "Under a week left", "use": "Days left turns to the danger color and semibold when fewer than 7 days are left. The words still say it, so color is never the only sign."},
+    {"name": "Swiped", "use": "On iPhone and with touch on iPad, Android and HarmonyOS, a swipe from the trailing edge shows the same two actions; a full swipe restores."}
+  ],
+  "rtl": "The row mirrors: the kind icon at the right, days left at the left, the actions under the text from the right. The swipe starts from the left edge in Arabic. The restore arrow mirrors (it points back); the bin does not.",
+  "large_text": "Name and where-and-when wrap to two lines each; days left moves under them at the largest sizes, and Restore and Delete permanently stack, Restore first. The row grows; the minimum height stays the touch target. Swipe actions keep their icons and let the words wrap.",
+  "motion": "Restore and Delete permanently remove the row with a slide (List motion, duration-short 120 ms); the rows below close the gap with spring-gentle and a toast rises with Undo. A swipe follows the finger and snaps open with the spring. With reduced motion the row fades out and the gap closes at once. In e-ink mode nothing animates.",
+  "reader": [
+    {"platform": "apple", "says": "“Lab draft, from Physics, deleted 12 November on iPhone, 24 days left.” Actions rotor: “Restore, Delete permanently.” Disabled: “Restore, dimmed, button.”"},
+    {"platform": "android", "says": "“Lab draft, from Physics, deleted 12 November on iPhone, 24 days left.” Custom actions: “Restore, Delete permanently.” Disabled: “Restore, button, disabled.”"},
+    {"platform": "harmony", "says": "“Lab draft, from Physics, deleted 12 November on iPhone, 24 days left.” Then “Restore, button” and “Delete permanently, button.” Disabled: “Restore, button, unavailable.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "SwiftUI List row (TrashRow) with two Buttons and accessibilityActions; the swipe actions from UIKit (UIContextualAction in a UICollectionView list) instead of SwiftUI .swipeActions", "colors": "Row, text and buttons from the element tokens through foregroundStyle and listRowBackground. SwiftUI .swipeActions takes only .tint for the fill and draws its label in system white, which is under 4.5:1 on the dark theme's light accent and danger. UIContextualAction takes backgroundColor and an image drawn in on-accent or on-danger (rendering mode alwaysOriginal); its title is still white, so it is set as the accessibility label only. Not confirmed on a device.", "behaviour": "Native list row, swipe gesture with full-swipe to Restore, VoiceOver actions rotor, keyboard focus and the context menu with the same two actions on iPad."},
+    {"platform": "android", "step": "native", "control": "Material 3 ListItem with TextButtons for Restore and Delete permanently, inside SwipeToDismissBox with our two actions as its background", "colors": "ListItemDefaults.colors from the element tokens (containerColor, headlineColor, supportingColor, trailingIconColor); TextButton contentColor accent and danger, disabled on-surface-disabled; the swipe background is our own Row in the swipe tokens.", "behaviour": "Native ripple, swipe with the Material thresholds, custom accessibility actions, 48 dp targets."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI ListItem with swipeAction({ end: our builder }) and two Text buttons in the row", "colors": "backgroundColor and fontColor from the element tokens; the swipe builder's colors are ours; disabled through stateStyles({ disabled }).", "behaviour": "Native ListItem swipe and press effect, ScreenReader reads the row then each button."}
+  ],
+  "icons": ["notebook", "pdf"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Trash, Trash (iPhone), Delete permanently?, Restored from the trash, Deleted for good (flow 13).",
+    "Finished element pages (the catalog): Trash row.",
+    "App: TrashScreen.swift (TrashRow, Restore, Delete permanently, days left); 07 ORG-05 (who deleted it, days left).",
+    "Apple HIG Lists and tables, Swipe actions; Material 3 Lists; HarmonyOS Design Lists."
+  ]
+}

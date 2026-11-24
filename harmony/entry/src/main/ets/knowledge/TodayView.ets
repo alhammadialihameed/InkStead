@@ -18,6 +18,7 @@ import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
 import { emptyTaskFilter } from './KnowledgeTypes';
 import { MonthCalendar } from './MonthCalendar';
+import { InkCheckbox } from 'inkdesign';
 
 /**
  * Today (MD-12 and the agenda of LRN-14): the day's daily note, created from the daily template on
@@ -220,11 +221,12 @@ export struct TodayView {
   @Builder
   taskRow(t: TaskItem) {
     Row({ space: Spacing.s3 }) {
-      Checkbox({ name: t.id })
-        .select(t.done)
-        .selectedColor(this.c().accent)
-        .enabled(t.source !== 'notebook')
-        .onChange((on: boolean) => this.setDone(t, on))
+      InkCheckbox({
+        isOn: t.done,
+        available: t.source !== 'notebook',
+        label: t.text,
+        onToggle: (on: boolean) => this.setDone(t, on)
+      })
       Column() {
         Text(t.text)
           .fontSize(TypeSize.body)

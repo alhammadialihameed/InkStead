@@ -1,0 +1,95 @@
+{
+  "id": "floating-window",
+  "name": "Floating window",
+  "group": 2,
+  "order": 11,
+  "purpose": "A tab lifted over the others in the workspace: a grab bar to move it, Dock beside and Close window, a corner to resize. The same window carries a video or audio item in picture in picture, playing over another tab. For two tabs that share the screen, use the Split view; for a tab in a window of its own, the system's windows.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Window": "The raised window. Its fill also sets it apart from a dark page behind it. Decoration.",
+    "Window edge": "The 1 pt edge, at 3:1 so the window reads over the tab behind it.",
+    "Grab bar": "The capsule at the top: drag it to move the window anywhere.",
+    "Grab bar, dragging": "The grab bar in accent while the window is moved.",
+    "Title": "The name of the floating tab.",
+    "Window buttons": "Dock beside (it joins the Split view) and Close window; in picture in picture, play or pause, back to the note, close.",
+    "Resize corner": "The arc at the trailing bottom corner: drag to resize (a pinch also resizes).",
+    "Content": "A small view of the document or the video. Content. Decoration.",
+    "Progress": "How far a video or recording has played, in accent; its track is decoration.",
+    "Time": "The time played.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the window when it is focused by keyboard."
+  },
+  "tokens": {
+    "floating-window-fill": "surface-raised",
+    "floating-window-edge": "outline-strong",
+    "floating-window-grab": "outline-strong",
+    "floating-window-grab-active": "accent",
+    "floating-window-title": "on-surface",
+    "floating-window-button": "on-surface",
+    "floating-window-corner": "outline-strong",
+    "floating-window-page": "page",
+    "floating-window-line": "template-line",
+    "floating-window-media": "surface-sunken",
+    "floating-window-progress": "accent",
+    "floating-window-track": "outline",
+    "floating-window-time": "on-surface-muted",
+    "floating-window-disabled": "on-surface-disabled",
+    "floating-window-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, a floating tab", "kind": "rest"},
+    {"key": "hover", "label": "Hover on the grab bar", "kind": "hover"},
+    {"key": "pressed", "label": "Moving the window", "kind": "pressed"},
+    {"key": "focused", "label": "Window focused", "kind": "focused"},
+    {"key": "disabled", "label": "Narrow window: Dock beside off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Window", "token": "floating-window-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Window", "token": "floating-window-fill", "against": "page", "kind": "decoration"},
+    {"state": "rest", "part": "Window edge", "token": "floating-window-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Grab bar", "token": "floating-window-grab", "against": "floating-window-fill", "kind": "part"},
+    {"state": "rest", "part": "Title", "token": "floating-window-title", "against": "floating-window-fill", "kind": "text"},
+    {"state": "rest", "part": "Window buttons", "token": "floating-window-button", "against": "floating-window-fill", "kind": "text"},
+    {"state": "rest", "part": "Resize corner", "token": "floating-window-corner", "against": "floating-window-fill", "kind": "part"},
+    {"state": "rest", "part": "Content", "token": "floating-window-page", "against": "floating-window-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Content", "token": "floating-window-media", "against": "floating-window-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Progress", "token": "floating-window-progress", "against": "floating-window-fill", "kind": "part"},
+    {"state": "rest", "part": "Progress", "token": "floating-window-track", "against": "floating-window-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Time", "token": "floating-window-time", "against": "floating-window-fill", "kind": "text"},
+    {"state": "hover", "part": "Grab bar", "token": "floating-window-grab", "against": "floating-window-fill", "kind": "part"},
+    {"state": "hover", "part": "Window buttons", "token": "floating-window-button", "against": "floating-window-fill", "kind": "text"},
+    {"state": "pressed", "part": "Grab bar, dragging", "token": "floating-window-grab-active", "against": "floating-window-fill", "kind": "part"},
+    {"state": "pressed", "part": "Window edge", "token": "floating-window-edge", "against": "surfaces", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "floating-window-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Window edge", "token": "floating-window-edge", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Window buttons", "token": "floating-window-disabled", "against": "floating-window-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Window buttons", "token": "floating-window-button", "against": "floating-window-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Floating tab", "use": "Float in the tab menu lifts a tab over the others: grab bar, its name, Dock beside and Close window, a corner to resize. Dock beside turns it into the Split view."},
+    {"name": "Picture in picture", "use": "A video or audio item keeps playing in the window over another tab: play and pause, back to the note, close; drag it to any corner, pinch to resize. Back to the note grows it back into its item."},
+    {"name": "iPad only", "use": "iPhone and phones have no floating window and no picture in picture of our own; the tab menu there only closes tabs."}
+  ],
+  "rtl": "The window starts at the left corner in Arabic, its title and buttons mirror (Close at the left end), and the resize corner moves to the bottom left. Dragging works the same in both directions.",
+  "large_text": "The title and the time grow and the title bar grows in height; the buttons keep 44 pt targets. The window keeps its size, so its content shows less; the window can be resized larger.",
+  "motion": "Float grows the window out of its tab (duration-medium); while moved it follows the finger with a lifted shadow and settles with spring-snappy; in picture in picture it snaps to the nearest corner. Dock beside slides it into the Split view with spring-smooth. Reduced motion: it fades in and out in duration-short and jumps to the corner. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Lecture 4.pdf, floating window.” Then “Move window, button”, “Dock beside, button”, “Close window, button”. Actions on the window: Move to a corner, Resize."},
+    {"platform": "android", "says": "“Lecture 4.pdf, floating window. Pane.” Then “Dock beside, button”, “Close window, button”; custom actions: Move to a corner, Resize."},
+    {"platform": "harmony", "says": "“Lecture 4.pdf, floating window.” Then “Dock beside, button”, “Close window, button”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own window view inside the workspace, moved with a DragGesture and resized from the corner (the system's windows and picture in picture are separate scenes and can't float one tab inside our workspace)", "colors": "Fill surface-raised (solid; Liquid Glass with this fallback on iOS 26) with a 1 pt outline-strong edge and a neutral shadow, grab bar and corner outline-strong, accent while moved, title and buttons on-surface, progress accent on an outline track.", "behaviour": "Built by us: drag, corner snap, pinch and corner resize, the modal-free focus order (the window comes first), accessibility actions to move and resize, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own window: a Surface in a Box over the workspace, moved with Modifier.draggable2D on the grab bar (Android's own picture in picture is for the whole activity)", "colors": "The same element tokens; Surface tonalElevation 0 so the fill stays surface-raised, a 1 dp border in outline-strong.", "behaviour": "Built by us: drag, corner snap, resize, pane semantics and custom actions, 48 dp targets. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own window: a Stack child over the workspace, moved with a PanGesture (system floating windows hold whole apps)", "colors": "The same element tokens; focusBox({ strokeColor: focus-ring }).", "behaviour": "Built by us: drag, corner snap, resize, the screen reader labels. To be checked on a device (#236)."}
+  ],
+  "icons": ["close", "sidebar"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 13: Workspace: floating window, Tab menu (Float), Picture in picture window.",
+    "Element list for 1.0 (#234): floating tab with grab bar, picture-in-picture window.",
+    "Spec 09 UI-14 (picture in picture for video and audio items).",
+    "Apple HIG Multitasking and Picture in Picture; Material 3 adaptive (floating panes); HarmonyOS Design multi-window."
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "id": "epub-reader-settings",
+  "name": "ePub reader settings",
+  "group": 6,
+  "order": 15,
+  "purpose": "The Aa panel of the ePub reader: text size, typeface and page color, then spacing, margins, justify, hyphenation and columns. Every page color is named and shown with an Aa sample; Match app follows the app theme. Changes apply live behind the panel, so you see them as you make them. A popover from Aa on iPad, a sheet over the lower page on iPhone. For the app's own theme use Settings.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Panel": "The panel's card. Decoration: its shadow and hairline set it apart.",
+    "Edge": "A hairline around the panel. Decoration; strong in the high-contrast and e-ink themes.",
+    "Group label": "Text size, Typeface, Page color, Columns.",
+    "Text": "The size glyphs (a small and a large A), option names and the page colors' names.",
+    "Size track": "The text size slider's track, at 3:1 on the panel.",
+    "Size fill": "The filled part of the track and its thumb: the current size.",
+    "Option": "The fill of a typeface or column choice. Decoration.",
+    "Chosen mark": "The 2 pt accent edge of the chosen typeface and column, and the 2.5 pt ring around the chosen page color: the selection mark.",
+    "Page color": "A reading page color with its Aa sample (White, Sepia, Dark; Match app shows both halves). Its colors are the book's, not the theme's: decoration.",
+    "Page color edge": "The edge around each page color, so White reads at 3:1 on a white panel.",
+    "Disabled choice": "A choice that can't be used now: Two columns in a window narrower than 900 pt.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused choice."
+  },
+  "tokens": {
+    "epub-reader-settings-panel": "surface-raised",
+    "epub-reader-settings-edge": "outline",
+    "epub-reader-settings-label": "on-surface-muted",
+    "epub-reader-settings-text": "on-surface",
+    "epub-reader-settings-track": "outline-strong",
+    "epub-reader-settings-fill": "accent",
+    "epub-reader-settings-option": "surface-sunken",
+    "epub-reader-settings-chosen": "accent",
+    "epub-reader-settings-swatch-edge": "outline-strong",
+    "epub-reader-settings-disabled": "on-surface-disabled",
+    "epub-reader-settings-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Sepia chosen", "kind": "rest"},
+    {"key": "selected", "label": "Dark chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Dark", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Dark", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Dark", "kind": "focused"},
+    {"key": "disabled", "label": "Two columns off (narrow window)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Panel", "token": "epub-reader-settings-panel", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "epub-reader-settings-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Group label", "token": "epub-reader-settings-label", "against": "epub-reader-settings-panel", "kind": "text"},
+    {"state": "rest", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-panel", "kind": "text"},
+    {"state": "rest", "part": "Size track", "token": "epub-reader-settings-track", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "rest", "part": "Size fill", "token": "epub-reader-settings-fill", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "rest", "part": "Option", "token": "epub-reader-settings-option", "against": "epub-reader-settings-panel", "kind": "decoration"},
+    {"state": "rest", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-option", "kind": "text"},
+    {"state": "rest", "part": "Chosen mark", "token": "epub-reader-settings-chosen", "against": "epub-reader-settings-option", "kind": "part"},
+    {"state": "rest", "part": "Chosen mark", "token": "epub-reader-settings-chosen", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "rest", "part": "Page color edge", "token": "epub-reader-settings-swatch-edge", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "selected", "part": "Chosen mark", "token": "epub-reader-settings-chosen", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "selected", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-panel", "kind": "text"},
+    {"state": "hover", "part": "Page color edge", "token": "epub-reader-settings-swatch-edge", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "hover", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-panel", "kind": "text"},
+    {"state": "pressed", "part": "Page color edge", "token": "epub-reader-settings-swatch-edge", "against": "epub-reader-settings-panel", "kind": "part"},
+    {"state": "pressed", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-panel", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "epub-reader-settings-focus", "against": "epub-reader-settings-panel", "kind": "focus"},
+    {"state": "focused", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-panel", "kind": "text"},
+    {"state": "disabled", "part": "Disabled choice", "token": "epub-reader-settings-disabled", "against": "epub-reader-settings-option", "kind": "disabled"},
+    {"state": "disabled", "part": "Text", "token": "epub-reader-settings-text", "against": "epub-reader-settings-option", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Text size", "use": "A slider between a small and a large A; the book reflows behind the panel as it moves."},
+    {"name": "Typeface", "use": "Literata, System, Dyslexia (OpenDyslexic) and, for Arabic books, IBM Plex Sans Arabic; each name is set in its own typeface."},
+    {"name": "Page color", "use": "White, Sepia, Dark and Match app (follows the app theme), each with its name and an Aa sample in its own colors."},
+    {"name": "Layout", "use": "Spacing, margins, justify, hyphenation and columns (two in landscape, one below 900 pt), as Settings rows under the colors."},
+    {"name": "On iPhone", "use": "The same rows in a sheet over the lower page, so the change shows above it."}
+  ],
+  "rtl": "The panel mirrors: labels start at the right in Arabic, the small A of the text size is at the right and the large A at the left, and the page colors run from the right. The Aa samples stay Latin; an Arabic book's sample reads أب.",
+  "large_text": "Labels and names grow and wrap; the page colors wrap to a second row and keep their 44 pt circles. The panel scrolls inside itself when it no longer fits; on iPad it becomes a sheet at the largest sizes.",
+  "motion": "Grows from Aa with fade and scale from 0.94 in duration-short (120 ms); on iPhone the sheet rises (duration-medium). A new page color crossfades the page behind the panel with the theme's crossfade; the book reflows with a crossfade when the size or typeface changes. Reduced motion: crossfades only. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Text and display. Text size, 17 points, adjustable. Typeface, Literata, selected, 1 of 3. Sepia, page color, selected, 2 of 4 …” Disabled: “Two columns, dimmed”."},
+    {"platform": "android", "says": "“Text size, slider, 17. Literata, selected. Sepia, page color, selected, 2 of 4 …” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Text size, 17. Literata, selected. Sepia, page color, selected …” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "A SwiftUI .popover from Aa (a .sheet with detents on iPhone) holding the text size as a UISlider (as in the Slider), the typefaces and columns as Buttons with our choice style, and the page colors as Buttons in a radio group with our swatch style", "colors": "Panel epub-reader-settings-panel with epub-reader-settings-edge, labels epub-reader-settings-label, names epub-reader-settings-text, slider minimumTrackTintColor and thumb epub-reader-settings-fill, maximumTrackTintColor epub-reader-settings-track, chosen epub-reader-settings-chosen, page color edges epub-reader-settings-swatch-edge, disabled epub-reader-settings-disabled.", "behaviour": "Kept from Button and UISlider: tap, keyboard, the selected trait and the adjustable value for VoiceOver, pointer hover. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-style", "control": "Our panel in a Popup on tablets and a Material 3 ModalBottomSheet on phones, holding a Material 3 Slider, a SingleChoiceSegmentedButtonRow for typefaces and columns, and our page color options with Modifier.selectable(role = Role.RadioButton)", "colors": "SliderDefaults.colors: activeTrackColor and thumbColor epub-reader-settings-fill, inactiveTrackColor epub-reader-settings-track; SegmentedButtonDefaults: activeBorderColor epub-reader-settings-chosen, inactiveContainerColor epub-reader-settings-option, disabledInactiveContentColor epub-reader-settings-disabled; our swatches with epub-reader-settings-swatch-edge.", "behaviour": "Native slider and segmented semantics; ours: the radio role and ripple on the page colors, 48 dp targets."},
+    {"platform": "harmony", "step": "own-style", "control": "bindPopup with our builder from Aa (bindSheet on phones) holding an ArkUI Slider, a SegmentButton for typefaces and columns, and our page color options with the radio role", "colors": "Slider selectedColor and blockColor epub-reader-settings-fill, trackColor epub-reader-settings-track; SegmentButton selectedBackgroundColor epub-reader-settings-option with our epub-reader-settings-chosen border; our swatches with epub-reader-settings-swatch-edge.", "behaviour": "Native slider and segment roles for ScreenReader; ours: the page color options, focusBox in epub-reader-settings-focus. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": ePub: text and display (iPad and iPhone), ePub reader, ePub: an Arabic book (flow 4, ePub A1).",
+    "Finished element pages (the catalog): ePub reader settings (its A− and A+ buttons became the canvas's slider).",
+    "Element list for 1.0 (#234): text size, typeface, page color.",
+    "Apple HIG Popovers and Sliders; Material 3 Sliders and Segmented buttons; HarmonyOS Design Popup and Slider."
+  ]
+}

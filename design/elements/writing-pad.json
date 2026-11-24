@@ -1,0 +1,98 @@
+{
+  "id": "writing-pad",
+  "name": "Writing pad",
+  "group": 7,
+  "order": 9,
+  "purpose": "A piece of ruled paper to write on that saves nothing, with Clear. It is the practice strip in the first run (try the pen and the hand), the Check your pen page in Settings (pressure, tilt and speed read live under the pen) and the scratch area under a card in a review (try the answer by hand before turning). Its header always says “Not saved”. For writing that is kept, use a page.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "written",
+  "motion_state": "written",
+  "font_size": 17,
+  "touch_target": "The paper takes the pen (and a finger when Draw with finger is on, or after No pen? in the first run). Clear: 44 pt on iPad and iPhone, 48 dp on Android, 48 vp on HarmonyOS; 56 in e-ink mode.",
+  "parts": {
+    "Paper": "The writing area, the color of a tinted page so ink reads as on a page. Decoration: the edge sets it apart.",
+    "Paper edge": "A 1 pt edge at 3:1, so the place to write is clear on every surface.",
+    "Ruled line": "The lines on the paper (one ruled band on the practice strip). Decoration.",
+    "Ink": "What was written, in the chosen pen's look; shown here as a dark neutral ink.",
+    "Placeholder": "Where to write (“Try the answer here”), until the first stroke.",
+    "Title": "The pad's name: Scratch area, Practice, Check your pen.",
+    "Not saved": "“Not saved” next to the title, always.",
+    "Clear": "Clears the paper; off while it is empty.",
+    "Readings": "On Check your pen: pressure, tilt and speed under the pen, with a small meter for pressure.",
+    "Meter": "The pressure meter's fill (3:1) on its sunken track (decoration).",
+    "Focus ring": "2 pt ring around the focused Clear."
+  },
+  "tokens": {
+    "writing-pad-paper": "page-tinted",
+    "writing-pad-edge": "outline-strong",
+    "writing-pad-line": "template-line-tinted",
+    "writing-pad-ink": "ink-display-cap",
+    "writing-pad-placeholder": "on-surface-muted",
+    "writing-pad-title": "on-surface",
+    "writing-pad-note": "on-surface-muted",
+    "writing-pad-clear": "accent",
+    "writing-pad-disabled": "on-surface-disabled",
+    "writing-pad-focus": "focus-ring",
+    "writing-pad-meter": "accent",
+    "writing-pad-meter-track": "surface-sunken"
+  },
+  "states": [
+    {"key": "written", "label": "Scratch area with a try", "kind": "rest"},
+    {"key": "empty", "label": "Empty, with its placeholder", "kind": "rest"},
+    {"key": "check", "label": "Check your pen, with readings", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Clear", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed Clear", "kind": "pressed"},
+    {"key": "focused", "label": "Focused Clear", "kind": "focused"},
+    {"key": "disabled", "label": "Clear off: nothing written", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "written", "part": "Paper", "token": "writing-pad-paper", "against": "surfaces", "kind": "decoration"},
+    {"state": "written", "part": "Paper edge", "token": "writing-pad-edge", "against": "surfaces", "kind": "part"},
+    {"state": "written", "part": "Paper edge", "token": "writing-pad-edge", "against": "writing-pad-paper", "kind": "part"},
+    {"state": "written", "part": "Ruled line", "token": "writing-pad-line", "against": "writing-pad-paper", "kind": "decoration"},
+    {"state": "written", "part": "Ink", "token": "writing-pad-ink", "against": "writing-pad-paper", "kind": "text"},
+    {"state": "written", "part": "Title", "token": "writing-pad-title", "against": "surfaces", "kind": "text"},
+    {"state": "written", "part": "Not saved", "token": "writing-pad-note", "against": "surfaces", "kind": "text"},
+    {"state": "written", "part": "Clear", "token": "writing-pad-clear", "against": "surfaces", "kind": "text"},
+    {"state": "empty", "part": "Placeholder", "token": "writing-pad-placeholder", "against": "writing-pad-paper", "kind": "text"},
+    {"state": "empty", "part": "Paper edge", "token": "writing-pad-edge", "against": "surfaces", "kind": "part"},
+    {"state": "empty", "part": "Not saved", "token": "writing-pad-note", "against": "surfaces", "kind": "text"},
+    {"state": "check", "part": "Readings", "token": "writing-pad-title", "against": "surfaces", "kind": "text"},
+    {"state": "check", "part": "Readings", "token": "writing-pad-note", "against": "surfaces", "kind": "text"},
+    {"state": "check", "part": "Meter", "token": "writing-pad-meter-track", "against": "surfaces", "kind": "decoration"},
+    {"state": "check", "part": "Meter", "token": "writing-pad-meter", "against": "surfaces", "kind": "part"},
+    {"state": "check", "part": "Meter", "token": "writing-pad-meter", "against": "writing-pad-meter-track", "kind": "part"},
+    {"state": "check", "part": "Ink", "token": "writing-pad-ink", "against": "writing-pad-paper", "kind": "text"},
+    {"state": "hover", "part": "Clear", "token": "writing-pad-clear", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Clear", "token": "writing-pad-clear", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "writing-pad-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Clear", "token": "writing-pad-clear", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Clear", "token": "writing-pad-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Placeholder", "token": "writing-pad-placeholder", "against": "writing-pad-paper", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Scratch area in a review", "use": "Under the Flashcard, lined paper to try the answer before turning; the try stays there while the answer shows, for comparing, and goes when the next card comes."},
+    {"name": "Practice strip", "use": "In the first run (Hand and pen): one ruled band to try the pen and the hand; Clear empties it; the pen row above says whether Apple Pencil is seen, with No pen? for finger writing."},
+    {"name": "Check your pen", "use": "Settings › Pen and handwriting › Check your pen: a test page drawn with the chosen pressure curve, and pressure, tilt and speed read live under the pen; after Clear the readings show a dash until the next stroke."}
+  ],
+  "rtl": "The header mirrors: the title at the right, Clear at the left. The placeholder starts at the right. What is written is never mirrored; the ruled lines are the same both ways.",
+  "large_text": "The title, the note, Clear, the placeholder and the readings grow; the paper keeps its height and line spacing (ink is not text) and the placeholder wraps. The readings wrap to one per row at the largest sizes.",
+  "motion": "Each stroke appears under the pen with no delay (the canvas's own latency, no animation). Clear fades the ink out (200 ms) and the placeholder fades back in. Haptic: none. Reduced motion: Clear empties it at once with a crossfade in duration-short. E-ink: the paper refreshes once after Clear.",
+  "reader": [
+    {"platform": "apple", "says": "“Scratch area, not saved. Writing area.” Then “Clear, button.” Disabled: “Clear, dimmed, button.” Check your pen: “Pressure 0.62, tilt 38 degrees, speed 12 centimetres a second.”"},
+    {"platform": "android", "says": "“Scratch area, not saved.” “Clear, button.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Scratch area, not saved.” “Clear, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkWritingPad: our ink canvas view (the same engine as a page, with no document behind it) in a rounded container, and a Button for Clear", "colors": "Paper page-tinted with an outline-strong edge and template-line-tinted lines, ink at ink-display-cap; header text and Clear from the element tokens.", "behaviour": "Apple Pencil and, when allowed, a finger write; palm rejection as on a page; .accessibilityElement with the label “Scratch area, not saved” and the Clear action; nothing is written to disk."},
+    {"platform": "android", "step": "none", "control": "Our ink canvas View in a Compose AndroidView with a Material 3 TextButton for Clear", "colors": "From the element tokens.", "behaviour": "Stylus and, when allowed, finger input; low-latency front buffer as on a page; nothing saved."},
+    {"platform": "harmony", "step": "none", "control": "Our ink canvas (XComponent) with a text Button for Clear", "colors": "From the element tokens.", "behaviour": "Stylus and finger input; nothing saved (to be checked on a device)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\": flow 11 Hand and pen (practice strip, strip cleared, waiting for the pen, writing with your finger); flow 8 Check your pen (and cleared); flow 6 Review: the question (scratch area, lined paper, nothing saved).",
+    "Element list for 1.0 (#234): merged: practice strip, Check your pen, review scratch area; nothing written is saved.",
+    "Spec 06 LRN-05 (scratch area not saved); platform-check round 3 (scratch area as lined paper).",
+    "Apple HIG Apple Pencil and Scribble; Material 3 Text buttons; HarmonyOS Design Stylus."
+  ]
+}

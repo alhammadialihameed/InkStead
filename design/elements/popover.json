@@ -1,0 +1,94 @@
+{
+  "id": "popover",
+  "name": "Popover",
+  "group": 2,
+  "order": 6,
+  "purpose": "A small floating panel anchored to the thing that opened it, for settings you change and see at once: pen settings, quick menus with a few controls, a card mark's details, a speaker's name. It opens away from the writing hand and closes when the pen touches the page or you tap outside. For a plain list of actions use a List menu; for a task with Cancel and Done, a Sheet.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Panel": "The popover's card. Decoration: its shadow sets it apart over the page.",
+    "Edge": "A hairline around the card (and its arrow on HarmonyOS). Decoration; strong in the high-contrast and e-ink themes.",
+    "Title": "What the popover is about: the pen, the card, the speaker.",
+    "Group label": "The name of a group of choices (Width) and secondary text.",
+    "Text": "Labels and values in the popover.",
+    "Option": "The fill of a choice tile. Decoration.",
+    "Option glyph": "What the choice shows (the width's dot).",
+    "Chosen mark": "The 2 pt accent ring of the chosen tile (the tick in a list of names): the selection mark.",
+    "Action": "A worded action at the foot (Reset, Edit card, New name).",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused choice."
+  },
+  "tokens": {
+    "popover-panel": "surface-raised",
+    "popover-edge": "outline",
+    "popover-title": "on-surface",
+    "popover-label": "on-surface-muted",
+    "popover-text": "on-surface",
+    "popover-option": "surface-sunken",
+    "popover-option-icon": "on-surface",
+    "popover-selected-edge": "accent",
+    "popover-action": "accent",
+    "popover-action-disabled": "on-surface-disabled",
+    "popover-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Medium chosen", "kind": "rest"},
+    {"key": "selected", "label": "Bold chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Bold", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Bold", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Bold", "kind": "focused"},
+    {"key": "disabled", "label": "Reset disabled (at the defaults)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Panel", "token": "popover-panel", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "popover-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Title", "token": "popover-title", "against": "popover-panel", "kind": "text"},
+    {"state": "rest", "part": "Group label", "token": "popover-label", "against": "popover-panel", "kind": "text"},
+    {"state": "rest", "part": "Text", "token": "popover-text", "against": "popover-panel", "kind": "text"},
+    {"state": "rest", "part": "Option", "token": "popover-option", "against": "popover-panel", "kind": "decoration"},
+    {"state": "rest", "part": "Option glyph", "token": "popover-option-icon", "against": "popover-option", "kind": "text"},
+    {"state": "rest", "part": "Text", "token": "popover-text", "against": "popover-option", "kind": "text"},
+    {"state": "rest", "part": "Chosen mark", "token": "popover-selected-edge", "against": "popover-option", "kind": "part"},
+    {"state": "rest", "part": "Chosen mark", "token": "popover-selected-edge", "against": "popover-panel", "kind": "part"},
+    {"state": "rest", "part": "Action", "token": "popover-action", "against": "popover-panel", "kind": "text"},
+    {"state": "selected", "part": "Chosen mark", "token": "popover-selected-edge", "against": "popover-option", "kind": "part"},
+    {"state": "selected", "part": "Chosen mark", "token": "popover-selected-edge", "against": "popover-panel", "kind": "part"},
+    {"state": "selected", "part": "Text", "token": "popover-text", "against": "popover-option", "kind": "text"},
+    {"state": "hover", "part": "Text", "token": "popover-text", "against": "popover-option", "kind": "text"},
+    {"state": "hover", "part": "Option glyph", "token": "popover-option-icon", "against": "popover-option", "kind": "text"},
+    {"state": "pressed", "part": "Text", "token": "popover-text", "against": "popover-option", "kind": "text"},
+    {"state": "pressed", "part": "Option glyph", "token": "popover-option-icon", "against": "popover-option", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "popover-focus", "against": "popover-panel", "kind": "focus"},
+    {"state": "focused", "part": "Text", "token": "popover-text", "against": "popover-option", "kind": "text"},
+    {"state": "disabled", "part": "Action", "token": "popover-action-disabled", "against": "popover-panel", "kind": "disabled"},
+    {"state": "disabled", "part": "Text", "token": "popover-text", "against": "popover-panel", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Pen settings", "use": "The pen's width, pressure and color, from the Tool tray; it opens above the tray and away from the writing hand. Widths and colors are the Width picker and Swatch elements."},
+    {"name": "Quick menus", "use": "A few controls in a row (paper color, page flow) where a List menu's words would be too slow."},
+    {"name": "Card mark details", "use": "Tapping a card mark in the margin: the card, its deck, when it is due, Edit card."},
+    {"name": "Speaker name", "use": "Tapping a speaker in the transcript: the names used so far with a tick on this one, and New name."}
+  ],
+  "rtl": "The popover mirrors: its content starts at the right in Arabic, and it opens on the side away from the writing hand, which Settings sets apart from the language. Width dots keep their order from thin to thick, starting at the right.",
+  "large_text": "The title, labels and choices grow and wrap; the popover widens up to 400 pt and then scrolls. When it no longer fits beside its anchor it becomes a Sheet.",
+  "motion": "Grows from its anchor: fade plus scale from 0.94 in duration-medium (200 ms), ease-out; closes in duration-short. A pen touch on the page closes it at once. Reduced motion: fade only. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Ballpoint pen, popover.” Focus moves into it: “Width. Medium, selected, 2 of 3.” The two-finger scrub or Escape closes it and focus returns to the pen."},
+    {"platform": "android", "says": "“Ballpoint pen, pop-up window.” Then “Medium, radio button, checked, 2 of 3.” Back closes it."},
+    {"platform": "harmony", "says": "“Ballpoint pen, dialog.” Then “Medium, selected.” Back closes it."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "native", "control": "SwiftUI .popover(isPresented:attachmentAnchor:arrowEdge:) with .presentationCompactAdaptation(.popover) and our content", "colors": "Our content in the tokens; .presentationBackground(popover-panel) for the solid look (iOS 18, Reduce Transparency, high contrast, e-ink); on iOS 26 the system's clear glass (P4). The hairline is the system's; in high contrast and e-ink we add a 1 pt popover-edge overlay (to check on a device).", "behaviour": "Native: anchoring and placement, tap outside to close, VoiceOver modal and escape, keyboard focus moves in and back."},
+    {"platform": "android", "step": "own-control", "control": "Our panel in a Compose Popup (the positioning primitive; Material 3 has no popover), a Surface with shadowElevation 3 dp", "colors": "Surface color popover-panel, border 1 dp popover-edge; content in the tokens.", "behaviour": "Ours on Popup: placement beside the anchor, dismiss on outside tap and Back (PopupProperties), paneTitle for TalkBack, focus moves in. To be checked on a device with TalkBack, a keyboard and Remove animations (#236)."},
+    {"platform": "harmony", "step": "native", "control": "bindPopup with CustomPopupOptions and our builder", "colors": "popupColor popover-panel, our builder's border 1 vp popover-edge; enableArrow on, its color follows popupColor; mask off.", "behaviour": "Native: placement and arrow, close on outside tap and back, focus moves into the popup, ScreenReader reads it as a dialog."}
+  ],
+  "icons": ["check", "plus"],
+  "sources": [
+    "Canvas \"Inkstead screens\": pen settings above the tray (flow 2, PenFinal A2), page menu growing from a thumbnail (flow 2), card mark details (flow 6), speaker name in the transcript (flow 5).",
+    "Finished element pages (the catalog): Popover.",
+    "Owner decision P4 (clear glass).",
+    "Apple HIG Popovers; Material 3 (no popover: Popup with a Surface); HarmonyOS Design Popup."
+  ]
+}

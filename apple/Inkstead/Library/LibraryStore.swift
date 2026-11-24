@@ -324,7 +324,9 @@ final class LibraryStore {
             // #183: the editor built once out of sight, so the first notebook opened opens as fast as
             // the next ones; not when the launch already brought a notebook back.
             StartupGate.shared.later("launch: warm editor") { [weak self] in
-                guard !ProcessInfo.processInfo.arguments.contains("-perf.noWarmEditor") else { return }
+                // Not in UI tests (-perf.noWarmEditor, UITestLaunch) or unit tests, whose timing it would move.
+                guard !ProcessInfo.processInfo.arguments.contains("-perf.noWarmEditor"),
+                      ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
                 EditorWarmUp.runWhenIdle { [weak self] in self?.presented != nil }
             }
             isLoaded = true

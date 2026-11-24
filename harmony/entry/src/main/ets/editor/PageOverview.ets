@@ -17,8 +17,16 @@ import { arkColor, DARK_LINE, ENDLESS, isDarkPaper, normalizedPaperColor, PAPER_
   paperColorHex, paperColorName } from './Paper';
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 import { PageMenuSheet, PageMenuPopup } from './PageMenu';
-import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
+import {
+  HoldTap,
+  menuSheetShown,
+  PageMenuActions,
+  PageMenuEntry,
+  pageMenuEntries,
+  PageMenuState
+} from './PageMenuItems';
 import { pageItemKey } from './PageItemKey';
+import { InkSwitch } from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -65,8 +73,10 @@ export struct PageOverview {
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
   /** A phone: holding a page opens its menu as a bottom sheet (note-menu T7). */
-  @Prop phone: boolean = false;
+  @Prop @Watch('onPhone') phone: boolean = false;
   @State menuShown: boolean = false;
+  /** A hold that opened the sheet is not also a tap that opens the page under it (#536 review). */
+  private holdTap: HoldTap = new HoldTap();
   @State menuIndex: number = -1;
   /** A page setting for the page at an index: lock, read, linkedFrom, tapeShow, tapeHide, liveMath:<mode>. */
   onPageSetting: (index: number, what: string) => void = () => {
@@ -187,6 +197,7 @@ export struct PageOverview {
       dragBar: true,
       onDisappear: () => {
         this.menuShown = false;
+        this.holdTap.reset();
       }
     }))
   }
@@ -247,12 +258,21 @@ export struct PageOverview {
         .fontWeight(i === this.currentIndex ? FontWeights.headline : FontWeights.body)
         .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
     }
-    .onClick(() => this.onOpen(i))
+    .onClick(() => {
+      if (this.holdTap.tap()) {
+        this.onOpen(i);
+      }
+    })
     // Holding a page opens its menu: beside it on a tablet, as a sheet on a phone (note-menu T2, T7). A right
     // click with a mouse opens the menu beside it on a phone too.
     .bindContextMenu(this.pageMenu(p, i), this.phone ? ResponseType.RightClick : ResponseType.LongPress,
       inkContextMenu())
     .parallelGesture(LongPressGesture().onAction(() => this.holdPage(i)))
+    .onTouch((e: TouchEvent) => {
+      if (e.type === TouchType.Down) {
+        this.holdTap.down();
+      }
+    })
     .accessibilityText(`${i + 1}`)
   }
 
@@ -278,11 +298,17 @@ export struct PageOverview {
     }
   }
 
+  /** A window that grows to tablet width closes the sheet; the menu shows beside the page there (#536 review). */
+  onPhone(): void {
+    this.menuShown = menuSheetShown(this.menuShown, this.phone);
+  }
+
   /** A page held on a phone: its menu as a sheet. On a tablet the context menu shows instead. */
   private holdPage(i: number): void {
     if (this.phone) {
       this.menuIndex = i;
       this.menuShown = true;
+      this.holdTap.hold();
     }
   }
 
@@ -1014,8 +1040,10 @@ export struct PaperSheet {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.useForNew })
-            .selectedColor(this.c().accent)
+          InkSwitch({
+            isOn: this.useForNew,
+            label: $r('app.string.use_for_new_pages')
+          })
             .hitTestBehavior(HitTestMode.None)
         }
         .width('100%')

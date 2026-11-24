@@ -1,0 +1,96 @@
+{
+  "id": "tip",
+  "name": "Tip",
+  "group": 3,
+  "order": 3,
+  "purpose": "A one-time hint next to the thing it explains: a raised bubble that points at it, with Got it, Turn off tips and a close button. Never more than one at a time, never over the pen, never while writing. While more tips wait, the tip pill says how many; the first time a notebook opens, one line over the page says where to start. For news about the app's state, use a Banner.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Container": "The raised bubble (decision 5): surface-raised, the same surface as menus and popovers. Decoration: the edge sets it apart.",
+    "Edge": "The bubble's and the pill's edge in outline-strong, 3:1 on every surface. Over the page the first-open hint keeps it as decoration.",
+    "Pointer": "The arrow toward the thing the tip is about. Decoration, in the container's fill with the edge.",
+    "Label": "“Tip” above the text, and the pill's bulb, in accent.",
+    "Text": "One or two sentences: what to try, said as an action.",
+    "Close": "The × at the top trailing corner; the tip does not come back.",
+    "Divider": "On iPad and iPhone a hairline above the actions. Decoration.",
+    "Action": "Got it, or Show me when the tip can show the thing itself.",
+    "Turn off tips": "Turns off every tip (Settings › General › Show tips brings them back).",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused action."
+  },
+  "tokens": {
+    "tip-container": "surface-raised",
+    "tip-edge": "outline-strong",
+    "tip-label": "accent",
+    "tip-text": "on-surface",
+    "tip-close": "on-surface",
+    "tip-divider": "outline",
+    "tip-action": "accent",
+    "tip-quiet-action": "on-surface-muted",
+    "tip-action-disabled": "on-surface-disabled",
+    "tip-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Raised bubble at the eraser", "kind": "rest"},
+    {"key": "pill", "label": "Tip pill", "kind": "rest"},
+    {"key": "hint", "label": "First-open hint over the page", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Got it", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Got it", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Got it", "kind": "focused"},
+    {"key": "disabled", "label": "Show me disabled (no Apple Pencil Pro)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Container", "token": "tip-container", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "tip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Pointer", "token": "tip-container", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Label", "token": "tip-label", "against": "tip-container", "kind": "text"},
+    {"state": "rest", "part": "Text", "token": "tip-text", "against": "tip-container", "kind": "text"},
+    {"state": "rest", "part": "Close", "token": "tip-close", "against": "tip-container", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "tip-divider", "against": "tip-container", "kind": "decoration"},
+    {"state": "rest", "part": "Action", "token": "tip-action", "against": "tip-container", "kind": "text"},
+    {"state": "rest", "part": "Turn off tips", "token": "tip-quiet-action", "against": "tip-container", "kind": "text"},
+    {"state": "pill", "part": "Container", "token": "tip-container", "against": "surfaces", "kind": "decoration"},
+    {"state": "pill", "part": "Edge", "token": "tip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pill", "part": "Label", "token": "tip-label", "against": "tip-container", "kind": "text"},
+    {"state": "pill", "part": "Text", "token": "tip-text", "against": "tip-container", "kind": "text"},
+    {"state": "hint", "part": "Container", "token": "tip-container", "against": "page", "kind": "decoration"},
+    {"state": "hint", "part": "Edge", "token": "tip-edge", "against": "page", "kind": "decoration"},
+    {"state": "hint", "part": "Text", "token": "tip-text", "against": "tip-container", "kind": "text"},
+    {"state": "hover", "part": "Action", "token": "tip-action", "against": "tip-container", "kind": "text"},
+    {"state": "pressed", "part": "Action", "token": "tip-action", "against": "tip-container", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "tip-focus", "against": "tip-container", "kind": "focus"},
+    {"state": "focused", "part": "Action", "token": "tip-action", "against": "tip-container", "kind": "text"},
+    {"state": "focused", "part": "Edge", "token": "tip-edge", "against": "surfaces", "kind": "part"},
+    {"state": "disabled", "part": "Action", "token": "tip-action-disabled", "against": "tip-container", "kind": "disabled"},
+    {"state": "disabled", "part": "Turn off tips", "token": "tip-quiet-action", "against": "tip-container", "kind": "text"},
+    {"state": "disabled", "part": "Text", "token": "tip-text", "against": "tip-container", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Raised bubble", "use": "Decision 5: the tip on the raised surface, pointing at its tool (the eraser after the first erase, the pencil for the Quick palette). At most one each time the app opens, never one seen before. Got it or × closes it for good; using the gesture it teaches closes it too, with a short line at the same tool for 3 s."},
+    {"name": "Tip pill", "use": "A small pill at the top of the editor while tips wait: “2 tips”. A tap shows the next tip; it counts down and leaves when none are left."},
+    {"name": "First-open hint over the page", "use": "The first time a notebook opens: one line over the page (Write anywhere) until the first stroke, then it fades. Not interactive."}
+  ],
+  "rtl": "The bubble mirrors: in Arabic its text starts at the right, the × sits at the top left and the pointer follows its tool. The pill and the hint stay centred.",
+  "large_text": "The bubble grows in height and keeps its width (at most 320 pt, 16 pt from the screen's edges); the actions wrap to a second line when they no longer fit. The pointer still points at its tool. The pill and the hint grow with the text; the hint wraps to two lines.",
+  "motion": "The bubble grows from its tool (scale-enter 0.94 to 1 and a fade, duration-medium, 200 ms) after the pen lifts, never while writing; it shrinks back into the tool when closed (150 ms). The pill and the hint fade (duration-medium); the hint fades out as the pen lands. Haptic: none. Reduced motion: everything crossfades in place in duration-short. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Tip. Tap with two fingers to undo.” Then “Turn off tips, button”, “Got it, button”, “Close, button”. The pill: “2 tips, button. Shows the next tip.” The hint is read as text."},
+    {"platform": "android", "says": "“Tip. Tap with two fingers to undo.” Then “Turn off tips, button”, “Got it, button”, “Close, button”. A disabled action adds “disabled”."},
+    {"platform": "harmony", "says": "“Tip. Tap with two fingers to undo.” Then “Turn off tips, button”, “Got it, button”, “Close, button”. A disabled action adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "InkTip: our own bubble with a pointer, anchored like a popover; TipKit still decides when a tip shows (Tip rules, display frequency, invalidation). TipKit's popoverTip draws its own popover chrome, which can be filled (.tipBackground) but has no edge, and surface-raised on surface is only 1.06:1", "colors": "Container surface-raised with an outline-strong edge, Tip and the bulb accent, text and × on-surface, divider outline, Got it accent, Turn off tips on-surface-muted, disabled on-surface-disabled, focus focus-ring.", "behaviour": "Rebuilt: the popover anchor and arrow, dismiss on a tap outside, VoiceOver focus moves to the tip when it shows, Escape closes it, Dynamic Type, the grow from the tool and Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "native", "control": "Material 3 RichTooltip in a TooltipBox (persistent, with a caret)", "colors": "RichTooltipColors(containerColor = surface-raised, contentColor = on-surface, titleContentColor = accent, actionContentColor = accent); Modifier.border(1.dp, outline-strong, shape) for the edge; Turn off tips TextButton contentColor on-surface-muted, disabledContentColor on-surface-disabled.", "behaviour": "Native: the anchor, the caret, dismiss on outside tap, TalkBack pane. The border goes round the bubble but not the caret: to be checked on a device."},
+    {"platform": "harmony", "step": "own-style", "control": "bindPopup with CustomPopupOptions and our builder (the plain popup's text colors follow the system)", "colors": "popupColor surface-raised, backgroundBlurStyle NONE; the builder draws the edge with border({ width: 1, color: outline-strong }), Tip in accent, text on-surface, buttons accent and on-surface-muted, disabled on-surface-disabled.", "behaviour": "Kept from the popup: the anchor, the arrow, placement and dismiss on outside tap. The arrow has no edge. Whether ScreenReader moves to the popup is to be checked on a device (#236)."}
+  ],
+  "icons": ["eraser", "close"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Tip and tip pill, Tip: the Quick palette, First-open hint (flow 2); Tip: tap with two fingers to undo, Tip used, Tip closed, First open: write anywhere (flow 11).",
+    "Decision 5 (Tips: raised bubble).",
+    "Finished element pages (the catalog): Tip.",
+    "Element list for 1.0 (#234): raised bubble, tip pill, first-open hint over the page.",
+    "Apple HIG and TipKit; Material 3 Tooltips (rich tooltip); HarmonyOS Design Popup."
+  ]
+}

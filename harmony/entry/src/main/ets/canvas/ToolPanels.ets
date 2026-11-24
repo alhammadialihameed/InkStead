@@ -13,6 +13,7 @@ import { isOpenShape, shapeIconPath } from './ShapeCatalog';
 import { ToolSettings } from './ToolSettings';
 import { CanvasPrefs } from './CanvasPrefs';
 import { TAPE_COLORS, TAPE_PATTERNS, TAPE_WIDTHS_MM } from './ToolsMath';
+import { InkSwitch } from 'inkdesign';
 
 // The option panels of the M4 tools, in the style of the pen box (design/components.css: raised
 // surface, l radius, outline border, md shadow). Each edits the editor's ToolSettings in place and
@@ -157,12 +158,14 @@ export struct ShapePanel {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Toggle({ type: ToggleType.Switch, isOn: this.settings.holdToShape !== 'off' })
-            .selectedColor(this.c().accent)
-            .onChange((on: boolean) => this.set(() => {
+          InkSwitch({
+            isOn: this.settings.holdToShape !== 'off',
+            label: $r('app.string.shape_hold_to_snap'),
+            onToggle: (on: boolean) => this.set(() => {
               this.settings.holdToShape = on ? 'short' : 'off';
               CanvasPrefs.set('holdToShape', this.settings.holdToShape);
-            }))
+            })
+          })
         }
         .width('100%')
       }
@@ -395,11 +398,13 @@ export struct TapePanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.settings.tapeFreehand })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => this.set(() => {
+        InkSwitch({
+          isOn: this.settings.tapeFreehand,
+          label: $r('app.string.tape_freehand'),
+          onToggle: (on: boolean) => this.set(() => {
             this.settings.tapeFreehand = on;
-          }))
+          })
+        })
       }
       .width('100%')
 
@@ -484,12 +489,14 @@ export struct LaserPanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.settings.laserTrail })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => this.set(() => {
+        InkSwitch({
+          isOn: this.settings.laserTrail,
+          label: $r('app.string.laser_trail'),
+          onToggle: (on: boolean) => this.set(() => {
             this.settings.laserTrail = on;
             CanvasPrefs.set('laserTrail', on);
-          }))
+          })
+        })
       }
       .width('100%')
       Row({ space: Spacing.s1 }) {
@@ -627,11 +634,13 @@ export struct MoreToolsPanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.settings.inches })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => this.set(() => {
+        InkSwitch({
+          isOn: this.settings.inches,
+          label: $r('app.string.measure_inches'),
+          onToggle: (on: boolean) => this.set(() => {
             this.settings.inches = on;
-          }))
+          })
+        })
       }
       .width('100%')
       Row({ space: Spacing.s2 }) {

@@ -1,0 +1,67 @@
+{
+  "id": "stat-tile",
+  "name": "Stat tile",
+  "group": 3,
+  "order": 10,
+  "purpose": "One number with its label, in a small tile, set two or four in a row: the study streak and reviews, what an import brought in, how much space is free. The number is the point; the label says what it counts, and a short note may add a target. It can't be tapped. For a trend over time, use a chart; for a running job, Progress.",
+  "not_interactive": true,
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "touch_target": "None: a tile can't be tapped.",
+  "parts": {
+    "Tile": "The tile's fill: raised on a page, sunken inside a sheet. Decoration.",
+    "Edge": "A hairline around a tile on a page. Decoration; strong in the high-contrast and e-ink themes.",
+    "Number": "The value with its unit, large and in tabular figures.",
+    "Label": "What the number counts, and an optional note under it (“Target 90 %”).",
+    "Warning": "A number that needs you (“3 need a look”): the number and the label in warning, with the warning icon."
+  },
+  "tokens": {
+    "stat-tile-fill": "surface-raised",
+    "stat-tile-fill-in-sheet": "surface-sunken",
+    "stat-tile-edge": "outline",
+    "stat-tile-number": "on-surface",
+    "stat-tile-label": "on-surface-muted",
+    "stat-tile-warning": "warning"
+  },
+  "states": [
+    {"key": "rest", "label": "On a page (Statistics)", "kind": "rest"},
+    {"key": "in-sheet", "label": "In a sheet (Import report), with a warning", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Tile", "token": "stat-tile-fill", "against": "surface", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "stat-tile-edge", "against": "surface", "kind": "decoration"},
+    {"state": "rest", "part": "Number", "token": "stat-tile-number", "against": "stat-tile-fill", "kind": "text"},
+    {"state": "rest", "part": "Label", "token": "stat-tile-label", "against": "stat-tile-fill", "kind": "text"},
+    {"state": "in-sheet", "part": "Tile", "token": "stat-tile-fill-in-sheet", "against": "surface-raised", "kind": "decoration"},
+    {"state": "in-sheet", "part": "Number", "token": "stat-tile-number", "against": "stat-tile-fill-in-sheet", "kind": "text"},
+    {"state": "in-sheet", "part": "Label", "token": "stat-tile-label", "against": "stat-tile-fill-in-sheet", "kind": "text"},
+    {"state": "in-sheet", "part": "Warning", "token": "stat-tile-warning", "against": "stat-tile-fill-in-sheet", "kind": "text"},
+    {"state": "in-sheet", "part": "Warning", "token": "stat-tile-warning", "against": "stat-tile-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Statistics", "use": "Streak, reviews, retention against the 90 % target and time a day, two by two below 860 pt (flow 6). They roll to new numbers when the range changes."},
+    {"name": "Import report", "use": "What came in and what needs a look, in the import sheet; a number that needs you is in warning with its icon, and the row under it says why (flow 1)."},
+    {"name": "Free up space", "use": "How much is free and what the cache holds, with a note on what each means; the actions are rows under the tiles (flow 13)."}
+  ],
+  "rtl": "Tiles fill from the right in Arabic; inside a tile the number and the label start at the right. Numbers use the Arabic-Indic digits and the Arabic percent sign when the app's language is Arabic. The warning icon is not mirrored.",
+  "large_text": "The number grows to at most 1.5 times its size; the label wraps to two lines. When two tiles no longer fit side by side they stack one per row, each full width.",
+  "motion": "When the range or the data changes, each number rolls to the new value over duration-short (200 ms, ease-out): the old one leaves upward as the new one comes in. Haptic: none. Reduced motion: the numbers crossfade. E-ink: they change at once.",
+  "reader": [
+    {"platform": "apple", "says": "One element per tile, label first: “Streak, 12 days.” “Retention, 91 %, target 90 %.” “Warning: need a look, 3.”"},
+    {"platform": "android", "says": "One focus per tile (mergeDescendants): “Streak, 12 days.” “Retention, 91 percent, target 90 percent.” “Warning, need a look, 3.”"},
+    {"platform": "harmony", "says": "One focus per tile (accessibilityGroup): “Streak, 12 days.” “Retention, 91 %, target 90 %.” “Warning, need a look, 3.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkStatTile: our own SwiftUI view (VStack with Text, a RoundedRectangle background); no system control shows a value with a label", "colors": "Fill surface-raised with a hairline in outline on a page, surface-sunken in a sheet; number on-surface, label and note on-surface-muted, warning warning.", "behaviour": ".accessibilityElement(children: .combine) with the label read first; contentTransition(.numericText()) for the roll, which Reduce Motion turns into a crossfade. Dynamic Type up to the largest sizes."},
+    {"platform": "android", "step": "none", "control": "Our own composable: a Material 3 Card (CardDefaults.cardColors) with Text inside", "colors": "containerColor surface-raised with a 1 dp border in outline on a page, surface-sunken in a sheet; Text colors on-surface, on-surface-muted and warning.", "behaviour": "Not clickable; semantics(mergeDescendants = true); AnimatedContent rolls the number, and it crossfades when animations are off."},
+    {"platform": "harmony", "step": "none", "control": "Our own Column with Text, borderRadius 16 vp", "colors": "backgroundColor surface-raised with border({ width: 1, color: outline }) on a page, surface-sunken in a sheet; fontColor on-surface, on-surface-muted and warning.", "behaviour": "accessibilityGroup(true) on the tile; the number changes with a transition (to be checked on a device)."}
+  ],
+  "icons": ["alert"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Study: Statistics (flow 6), Import report (flow 1), Free up space (flow 13).",
+    "Element list for 1.0 (#234): a number with its label; coverage marks the import report ready.",
+    "Apple HIG Charts and Health-style summaries; Material 3 Cards; HarmonyOS Design Cards."
+  ]
+}

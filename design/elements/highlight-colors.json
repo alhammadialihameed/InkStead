@@ -1,0 +1,82 @@
+{
+  "id": "highlight-colors",
+  "name": "Highlight colors",
+  "group": 6,
+  "order": 11,
+  "purpose": "The five highlight colors as a named list with a check on the current one (decision 2): Yellow, Green, Pink, Blue and Orange. It sits in the highlight editor on a PDF or an ePub and in the highlighter's options. Every color has a name, so no one has to tell green from yellow by sight. The quick dots in the PDF selection menu are the same five colors; for ink colors use the pen palette.",
+  "surfaces": ["surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Group label": "Color, over the list.",
+    "Swatch": "The stored highlight color (hl-yellow and the others in design/tokens/ink.json, the same in every theme). Decoration: the edge carries the contrast.",
+    "Swatch edge": "The 1 pt edge around each swatch, so a pale color still reads at 3:1.",
+    "Name": "The color's name; the whole row is the target.",
+    "Check": "The check on the current color: the selection mark.",
+    "Highlight": "The fill of the row under the pointer or finger. Decoration.",
+    "Disabled": "Names, edges and the check of a list that can't be used now (a mark made in another app, before you take it over).",
+    "Focus ring": "2 pt ring inside the focused row."
+  },
+  "tokens": {
+    "highlight-colors-label": "on-surface-muted",
+    "highlight-colors-edge": "outline-strong",
+    "highlight-colors-name": "on-surface",
+    "highlight-colors-check": "accent",
+    "highlight-colors-highlight": "surface-sunken",
+    "highlight-colors-disabled": "on-surface-disabled",
+    "highlight-colors-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Yellow chosen", "kind": "rest"},
+    {"key": "selected", "label": "Blue chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Green", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Green", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Green", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled (a mark from another app)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Group label", "token": "highlight-colors-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Swatch edge", "token": "highlight-colors-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Name", "token": "highlight-colors-name", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Check", "token": "highlight-colors-check", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Check", "token": "highlight-colors-check", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Name", "token": "highlight-colors-name", "against": "surfaces", "kind": "text"},
+    {"state": "selected", "part": "Swatch edge", "token": "highlight-colors-edge", "against": "surfaces", "kind": "part"},
+    {"state": "hover", "part": "Highlight", "token": "highlight-colors-highlight", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Name", "token": "highlight-colors-name", "against": "highlight-colors-highlight", "kind": "text"},
+    {"state": "hover", "part": "Swatch edge", "token": "highlight-colors-edge", "against": "highlight-colors-highlight", "kind": "part"},
+    {"state": "pressed", "part": "Name", "token": "highlight-colors-name", "against": "highlight-colors-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Swatch edge", "token": "highlight-colors-edge", "against": "highlight-colors-highlight", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "highlight-colors-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Name", "token": "highlight-colors-name", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Disabled", "token": "highlight-colors-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "In the highlight editor", "use": "Tapping a highlight on a PDF or in a book opens its editor: the style (Highlight, Underline, Strike), then this list, the note, Copy and Flashcard (flow 4). A new color crossfades on the page at once."},
+    {"name": "Underline and Strike", "use": "With Underline or Strike chosen the five colors apply to the line, so each swatch shows a short line in its color instead of a filled chip."},
+    {"name": "Highlighter options", "use": "The highlighter pen's options in the editor show the same five named colors (flow 2, redrawn after decision 2)."},
+    {"name": "On iPhone", "use": "The same rows in the highlight sheet, 44 pt each, with the check at the trailing end."}
+  ],
+  "rtl": "The rows mirror: the swatch is at the right in Arabic, the name follows it and the check sits at the left. The names are in Arabic (أصفر، أخضر، وردي، أزرق، برتقالي); the colors don't change.",
+  "large_text": "Names grow and wrap; the swatch and the check stay their size and centered on the first line. The list scrolls inside its editor when it no longer fits.",
+  "motion": "Choosing a color moves the check at once and the highlight on the page crossfades to the new color in duration-short (120 ms). Haptic: the platform's selection tick. Reduced motion: the highlight changes at once. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Color. Yellow, selected, 1 of 5. Green, 2 of 5 …” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Yellow, selected, in list, 5 items. Green, not selected …” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Yellow, selected. Green …” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "Rows in the editor's List, each a Button with InkChoiceRowStyle in a radio group: our swatch, the name and a checkmark; the isSelected trait for VoiceOver (a Picker(.inline) draws the checkmark but dims disabled rows with opacity)", "colors": "Swatch edge highlight-colors-edge, name highlight-colors-name, check highlight-colors-check, highlight highlight-colors-highlight, disabled highlight-colors-disabled; the swatch fill is the stored color.", "behaviour": "Kept from Button and List: tap, keyboard focus and arrows, the selection haptic, pointer hover on iPad. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "native", "control": "Material 3 ListItem rows with Modifier.selectable(role = Role.RadioButton) in a selectableGroup; the check a trailing Icon", "colors": "ListItemDefaults.colors: headlineColor highlight-colors-name, disabledHeadlineColor highlight-colors-disabled, trailingIconColor highlight-colors-check; our swatch with a 1 dp highlight-colors-edge border.", "behaviour": "Native: ripple, focus, TalkBack radio role and position in the list, 48 dp rows."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI List with ListItem rows (our swatch, a Text and a check Image) and the radio role for ScreenReader", "colors": "Text fontColor highlight-colors-name, the check fillColor highlight-colors-check, the swatch border highlight-colors-edge; stateStyles pressed highlight-colors-highlight and disabled highlight-colors-disabled.", "behaviour": "Native: press effect, focus frame, ScreenReader selected state, 48 vp rows."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": PDF: edit a highlight and PDF: underlined (flow 4), ePub: highlight (flow 4), the highlighter (flow 2).",
+    "Owner decision 2: the fifth color is Orange.",
+    "Finished element pages (the catalog): Highlight colors.",
+    "Element list for 1.0 (#234): named list with check, five colors.",
+    "Apple HIG Pickers and Lists; Material 3 Lists; HarmonyOS Design List."
+  ]
+}

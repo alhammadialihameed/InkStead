@@ -24,6 +24,7 @@ import { DECK_FOLDER } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 let previewCount = 0;
 
@@ -237,13 +238,14 @@ export struct FlashcardPanel {
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
-            Toggle({ type: ToggleType.Switch, isOn: this.draft.quick })
-              .selectedColor(this.c().accent)
-              .accessibilityText($r('app.string.study_quick_mode'))
-              .onChange((on: boolean) => {
+            InkSwitch({
+              isOn: this.draft.quick,
+              label: $r('app.string.study_quick_mode'),
+              controlId: 'cardQuick',
+              onToggle: (on: boolean) => {
                 this.cards.setQuick(on);
-              })
-              .id('cardQuick')
+              }
+            })
           }
           .width('100%')
 

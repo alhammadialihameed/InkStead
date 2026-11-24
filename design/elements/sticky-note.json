@@ -1,0 +1,88 @@
+{
+  "id": "sticky-note",
+  "name": "Sticky note",
+  "group": 5,
+  "order": 31,
+  "purpose": "A paper note on the page that holds typed text, handwriting and a picture, moves as one piece and folds to its first line when it is in the way. Ask's Put on page leaves its answer as one. For a box of text that is part of the page, use the Text box.",
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "open",
+  "motion_state": "open",
+  "font_size": 17,
+  "parts": {
+    "Paper": "The note in one of its paper colors (stored, the same in every theme; yellow by default), with the paper shadow. Decoration: it is page content, and the shadow lifts it off the page.",
+    "Text": "Typed text and recognized words, in the pen's color (black by default), on the paper.",
+    "Handwriting and picture": "Ink and pictures inside the note, in their own colors. They move, scale and turn with it.",
+    "Fold button": "At the top trailing corner: folds the note to a small square with its first line, or opens it again.",
+    "Selection handles": "On a selected note, a lasso outline with four round handles: the selection mark. A page-colored halo under the outline and round each handle keeps them at 3:1 on a tinted page too.",
+    "Focus ring": "2 pt ring with a gap round the note when it has keyboard focus. In lasso on a page-colored halo, because the page stays white in the dark theme."
+  },
+  "tokens": {
+    "sticky-note-paper-yellow": "hl-yellow",
+    "sticky-note-paper-green": "hl-green",
+    "sticky-note-paper-pink": "hl-pink",
+    "sticky-note-paper-blue": "hl-blue",
+    "sticky-note-text": "ink-black",
+    "sticky-note-fold": "ink-black",
+    "sticky-note-handle": "lasso",
+    "sticky-note-handle-ring": "page",
+    "sticky-note-focus": "lasso"
+  },
+  "states": [
+    {"key": "open", "label": "Rest, open", "kind": "rest"},
+    {"key": "folded", "label": "Folded", "kind": "rest"},
+    {"key": "pressed", "label": "Fold button pressed", "kind": "pressed"},
+    {"key": "selected", "label": "Selected", "kind": "selected"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled, on a locked page", "kind": "disabled"},
+    {"key": "answer", "label": "With an answer from Ask", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "open", "part": "Paper", "token": "sticky-note-paper-yellow", "against": "surfaces", "kind": "decoration"},
+    {"state": "open", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "open", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-green", "kind": "text"},
+    {"state": "open", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-pink", "kind": "text"},
+    {"state": "open", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-blue", "kind": "text"},
+    {"state": "open", "part": "Fold button", "token": "sticky-note-fold", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "open", "part": "Fold button", "token": "sticky-note-fold", "against": "sticky-note-paper-pink", "kind": "text"},
+    {"state": "folded", "part": "Paper", "token": "sticky-note-paper-yellow", "against": "surfaces", "kind": "decoration"},
+    {"state": "folded", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "folded", "part": "Fold button", "token": "sticky-note-fold", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "pressed", "part": "Fold button", "token": "sticky-note-fold", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "selected", "part": "Selection handles", "token": "sticky-note-handle", "against": "sticky-note-handle-ring", "kind": "part"},
+    {"state": "selected", "part": "Selection handles", "token": "sticky-note-handle-ring", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "sticky-note-focus", "against": "sticky-note-handle-ring", "kind": "focus"},
+    {"state": "focused", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "disabled", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-yellow", "kind": "text"},
+    {"state": "disabled", "part": "Paper", "token": "sticky-note-paper-yellow", "against": "surfaces", "kind": "decoration"},
+    {"state": "answer", "part": "Paper", "token": "sticky-note-paper-blue", "against": "surfaces", "kind": "decoration"},
+    {"state": "answer", "part": "Text", "token": "sticky-note-text", "against": "sticky-note-paper-blue", "kind": "text"},
+    {"state": "answer", "part": "Fold button", "token": "sticky-note-fold", "against": "sticky-note-paper-blue", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Open", "use": "A 60 by 60 mm note with whatever was typed, written or dropped in it. Text longer than the note grows it down to three times its height, then it scrolls inside."},
+    {"name": "Folded", "use": "A small square with the first line; a tap opens it, a tap outside folds it back. Folded notes print open in PDF export unless “as they are” is picked."},
+    {"name": "Paper colors", "use": "Five paper colors; the last one used is the default (yellow at first). The pen palette has four light ones (yellow, green, pink, blue); the fifth has no stored color yet."},
+    {"name": "With an answer in it", "use": "Ask's Put on page leaves the answer as a blue note beside the selection, labeled Answer from Ask so it never reads as your handwriting. It moves, folds and deletes like any note."}
+  ],
+  "rtl": "The fold button sits at the top trailing corner, the top left in Arabic, and the folded corner moves with it. Text inside follows its own language. The note's tilt stays as it was placed.",
+  "large_text": "Typed text in the note follows the text size the note was written with, not the system size, because it is page content (as in a text box). The fold button keeps a 44 pt target at every size.",
+  "motion": "A placed note lands with a slight tilt on spring-bouncy. Folding shrinks it to its first line on spring-snappy; opening reverses it. Reduced motion: it crossfades between open and folded in duration-short. E-ink: it changes at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Sticky note: Measure L three times, folded.” Actions: Open, Fold, Color, Ungroup, Delete. The answer note: “Sticky note, Answer from Ask: T grows with …”"},
+    {"platform": "android", "says": "“Sticky note: Measure L three times, folded.” Custom actions as on iPad and iPhone."},
+    {"platform": "harmony", "says": "“Sticky note: Measure L three times, folded.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Drawn by us on the canvas, with the text box editor (PAG-15) for its text; an accessibility element per note with custom actions", "colors": "Paper in its stored color, text and fold icon in ink black, handles and focus ring in lasso.", "behaviour": "Tap opens a folded note, double tap starts typing, long press opens its menu at the spot (Open, Color, Ungroup, Delete). Pointer hover shows the fold button's highlight."},
+    {"platform": "android", "step": "none", "control": "Drawn by us on the canvas with the shared text editor; a virtual view per note with custom accessibility actions", "colors": "As on iPad and iPhone.", "behaviour": "As on iPad and iPhone; the fold button has a 48 dp target and a ripple."},
+    {"platform": "harmony", "step": "none", "control": "Drawn by us on the ArkUI Canvas with the shared text editor; an accessibility virtual node per note", "colors": "As on iPad and iPhone.", "behaviour": "As on iPad and iPhone; 48 vp target for the fold button."}
+  ],
+  "icons": ["chevron-down"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Insert: sticky note and video, Sticky note: open, Sticky notes: folded (flow 2, M12); Ask: the answer on the page (flow 14).",
+    "Spec 02 PAG-26 and Q-PAG-17; spec 05 AUD-24.",
+    "Mobbin: GoodNotes iOS: a sticky note on the page, GoodNotes iOS: lasso with its actions.",
+    "Apple HIG Accessibility (custom actions); Material 3 Accessibility; HarmonyOS Design accessibility."
+  ]
+}

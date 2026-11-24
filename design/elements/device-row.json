@@ -1,0 +1,100 @@
+{
+  "id": "device-row",
+  "name": "Device row",
+  "group": 9,
+  "order": 5,
+  "purpose": "A device in Sync and devices: its kind, its name, when it last synced and its state as an icon and words (Synced, Syncing, Offline). This device is marked. The row opens the device's details: kind, when it joined, how it syncs, what waits for it, the fingerprint to compare, and Revoke.",
+  "surfaces": ["surface-raised", "surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Device icon": "The kind of device: tablet, phone, laptop.",
+    "Name": "The device's name; long names wrap onto two lines.",
+    "Last synced": "When it last synced, or was last seen.",
+    "This device": "The small pill on the device you are holding.",
+    "State": "The state as an icon and words at the end of the row; the icon's color adds to the words, never replaces them.",
+    "Chevron": "The row opens the details.",
+    "Divider": "Hairline between rows. Decoration.",
+    "Highlight": "The platform's hover and press feedback. Decoration.",
+    "Details": "Key and value rows in the details, the fingerprint in groups of four, and Revoke in danger.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "device-row-icon": "on-surface-muted",
+    "device-row-name": "on-surface",
+    "device-row-meta": "on-surface-muted",
+    "device-row-this-fill": "surface-sunken",
+    "device-row-this-label": "on-surface-muted",
+    "device-row-state": "on-surface-muted",
+    "device-row-synced": "success",
+    "device-row-syncing": "accent",
+    "device-row-offline": "on-surface-muted",
+    "device-row-chevron": "on-surface-muted",
+    "device-row-divider": "outline",
+    "device-row-hover": "surface-sunken",
+    "device-row-detail-key": "on-surface-muted",
+    "device-row-danger": "danger",
+    "device-row-disabled": "on-surface-disabled",
+    "device-row-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Three devices", "kind": "rest"},
+    {"key": "syncing", "label": "iPhone syncing", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Mac being revoked", "kind": "disabled"},
+    {"key": "details", "label": "Device details", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Device icon", "token": "device-row-icon", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Name", "token": "device-row-name", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Last synced", "token": "device-row-meta", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "This device", "token": "device-row-this-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "This device", "token": "device-row-this-label", "against": "device-row-this-fill", "kind": "text"},
+    {"state": "rest", "part": "State", "token": "device-row-state", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "State", "token": "device-row-synced", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "State", "token": "device-row-offline", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Chevron", "token": "device-row-chevron", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "device-row-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "syncing", "part": "State", "token": "device-row-syncing", "against": "surfaces", "kind": "text"},
+    {"state": "syncing", "part": "State", "token": "device-row-state", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "device-row-hover", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Name", "token": "device-row-name", "against": "device-row-hover", "kind": "text"},
+    {"state": "hover", "part": "Last synced", "token": "device-row-meta", "against": "device-row-hover", "kind": "text"},
+    {"state": "hover", "part": "State", "token": "device-row-synced", "against": "device-row-hover", "kind": "text"},
+    {"state": "pressed", "part": "Name", "token": "device-row-name", "against": "device-row-hover", "kind": "text"},
+    {"state": "pressed", "part": "State", "token": "device-row-state", "against": "device-row-hover", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "device-row-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Name", "token": "device-row-name", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Name", "token": "device-row-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "details", "part": "Details", "token": "device-row-detail-key", "against": "surfaces", "kind": "text"},
+    {"state": "details", "part": "Details", "token": "device-row-name", "against": "surfaces", "kind": "text"},
+    {"state": "details", "part": "Details", "token": "device-row-danger", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "State as icon and words", "use": "Synced (success), Syncing (accent, the arrows turn only while data moves), Offline with when it was last seen. Eight devices or long names: names wrap, the state stays at the end."},
+    {"name": "Device details", "use": "Pushed from the row: kind, joined, how it syncs, what waits for it, the fingerprint in groups of four to compare on the device itself, and Revoke … (asks first). This device's own name is editable here."}
+  ],
+  "rtl": "The row mirrors: the icon on the right, the state and the chevron on the left; the chevron points left. The fingerprint stays left-to-right.",
+  "large_text": "The name and last synced wrap; the state moves under the name when the row is too narrow, with its icon. The row grows; icons keep their size.",
+  "motion": "State changes crossfade (Sync status, 200 ms); the syncing arrows turn while data moves. The row opens the details with Push. With reduced motion the arrows stay still and the state crossfades; in e-ink mode it changes at once.",
+  "reader": [
+    {"platform": "apple", "says": "“iPhone, synced 2 minutes ago, Synced, button.” This device: “Sam's iPad, this device, synced just now, Synced.” Disabled: “Mac, revoking, dimmed.”"},
+    {"platform": "android", "says": "“iPhone, Synced 2 minutes ago, Synced. Double-tap to open.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“iPhone, Synced 2 minutes ago, Synced, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "SwiftUI List (inset grouped) with NavigationLink rows and our row content (Label, Text, the state view)", "colors": "All parts from the element tokens; the system highlight on press stays the platform's, our hover fill on iPad.", "behaviour": "Kept from List: navigation, keyboard and pointer, VoiceOver row traits. Rows combine into one accessibility element."},
+    {"platform": "android", "step": "native", "control": "Material 3 ListItem in a LazyColumn, with Modifier.clickable", "colors": "ListItemDefaults.colors: headlineColor on-surface, supportingColor on-surface-muted, leadingIconColor on-surface-muted, trailingIconColor from the state token; disabled colors on-surface-disabled.", "behaviour": "Native ripple, 72 dp two-line rows, 48 dp targets; the state in stateDescription."},
+    {"platform": "harmony", "step": "own-style", "control": "ArkUI List with ListItem; our row content built from Row, Image and Text", "colors": "List divider outline; the row's colors from the element tokens through stateStyles (pressed surface-sunken).", "behaviour": "Kept from List: press effect and ScreenReader list semantics. Check on a device that the row reads as one item (#236)."}
+  ],
+  "icons": ["synced", "syncing", "offline"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 7 Sync: Sync and devices, sync on; eight devices with long names; Device details (this device, iPhone, Galaxy Tab, Mac); Revoke a device.",
+    "Finished element pages (the catalog): Device row.",
+    "Elements already finished: List row (row shape and highlight), Sync status (state icons).",
+    "Apple HIG Lists and tables; Material 3 Lists; HarmonyOS Design List."
+  ]
+}

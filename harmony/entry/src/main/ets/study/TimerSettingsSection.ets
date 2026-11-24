@@ -7,6 +7,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from './StudyText';
 import { TimerPrefs } from './StudyTimer';
+import { InkSwitch } from 'inkdesign';
 
 /** A length setting with its choices in minutes. */
 class Minutes {
@@ -99,12 +100,14 @@ export struct TimerSettingsSection {
           }
           Row() {
             Text(t.label).fontSize(TypeSize.body).fontColor(this.c().onSurface).layoutWeight(1)
-            Toggle({ type: ToggleType.Switch, isOn: this.isOn(t) })
-              .selectedColor(this.c().accent)
-              .onChange((on: boolean) => {
+            InkSwitch({
+              isOn: this.isOn(t),
+              label: t.label,
+              onToggle: (on: boolean) => {
                 TimerPrefs.set(this.lib(), t.key, on);
                 this.epoch++;
-              })
+              }
+            })
           }
           .width('100%')
           .constraintSize({ minHeight: Size.hitTarget })

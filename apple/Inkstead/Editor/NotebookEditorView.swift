@@ -588,6 +588,8 @@ struct InkCanvas: UIViewRepresentable {
 
     func makeUIView(context: Context) -> InkCanvasView {
         let view = InkCanvasView(frame: .zero)
+        // The editor built out of sight after launch tells VoiceOver nothing.
+        if context.environment.isEditorWarmUp { view.pageView.postLayoutChanged = {} }
         model.attach(view, appearance: appearance)
         return view
     }
@@ -770,6 +772,8 @@ private struct EditorTitleBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("editor.titleBar")
     }
 
     private var recorder: RecordingController { .shared }
@@ -786,8 +790,9 @@ private struct EditorTitleBar: View {
         } label: {
             Image(systemName: here ? "mic.fill" : "mic")
                 .foregroundStyle(here ? colors.danger : colors.onSurface)
+                .frame(width: 38, height: 38)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(here ? colors.dangerContainer : .clear))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(here ? colors.dangerContainer : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -796,8 +801,10 @@ private struct EditorTitleBar: View {
         .accessibilityIdentifier("editor.record")
     }
 
+    /// Each button is tapped in 44 pt (HIG Accessibility, Buttons); the highlight stays 38 pt,
+    /// 3 pt inside the track.
     private var insertGroup: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             // Beside the transcript the text box, shapes and image stay in
             // the tool tray's More tools; the microphone stays.
             if model.hasCanvas, !narrow {
@@ -815,7 +822,6 @@ private struct EditorTitleBar: View {
                 recordButton
             }
         }
-        .padding(3)
         .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
@@ -1115,11 +1121,14 @@ private struct StudyBarPill: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(isOn ? (tint == .tape ? Color(hex: 0xFFE9A8) : colors.accentContainer) : Color.clear)
             )
+            // Tapped in 44 pt; the pill stays 36 pt.
+            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel(Text(s: key))
+        .largeToolbarLabel(Text(s: key))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(id)
     }

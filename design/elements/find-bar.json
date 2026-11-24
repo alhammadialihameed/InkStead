@@ -1,0 +1,99 @@
+{
+  "id": "find-bar",
+  "name": "Find bar",
+  "group": 2,
+  "order": 13,
+  "purpose": "Finds words in the open notebook, note or PDF: handwriting, typed text and, with Ink and audio, what was said. It slides down under the title bar with the field, the count (2 of 6), Previous and Next, and Done. For searching every note, use Search.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The raised bar under the title bar. Decoration.",
+    "Bar edge": "The hairline under the bar. Decoration.",
+    "Field": "The sunken field; its fill is decoration. The magnifier carries no action.",
+    "Query": "The words being found.",
+    "Placeholder": "What to type, once the field is cleared.",
+    "Count": "Which match is in view and how many there are (2 of 6; 1 of 3+ while a long note is still searched).",
+    "Previous and Next": "The up and down chevrons; off at the first or last match and when nothing matches.",
+    "Done": "Closes the bar; the note stays where the last match was. On Android and HarmonyOS a ×.",
+    "Spoken matches": "With Ink and audio: the times where the words were said, each plays from 2 s before.",
+    "No match line": "Says that nothing matched and offers to search all notes.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "find-bar-fill": "surface-raised",
+    "find-bar-edge": "outline",
+    "find-bar-field": "surface-sunken",
+    "find-bar-icon": "on-surface-muted",
+    "find-bar-query": "on-surface",
+    "find-bar-placeholder": "on-surface-muted",
+    "find-bar-count": "on-surface-muted",
+    "find-bar-step": "on-surface",
+    "find-bar-done": "accent",
+    "find-bar-spoken": "accent",
+    "find-bar-spoken-label": "on-surface-muted",
+    "find-bar-message": "on-surface-muted",
+    "find-bar-disabled": "on-surface-disabled",
+    "find-bar-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Finding “pendulum”, 2 of 6", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Next", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Next", "kind": "pressed"},
+    {"key": "focused", "label": "Next focused", "kind": "focused"},
+    {"key": "first", "label": "First match: Previous off", "kind": "disabled"},
+    {"key": "disabled", "label": "No matches: Previous and Next off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "find-bar-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Bar edge", "token": "find-bar-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Field", "token": "find-bar-field", "against": "find-bar-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Field", "token": "find-bar-icon", "against": "find-bar-field", "kind": "text"},
+    {"state": "rest", "part": "Query", "token": "find-bar-query", "against": "find-bar-field", "kind": "text"},
+    {"state": "rest", "part": "Placeholder", "token": "find-bar-placeholder", "against": "find-bar-field", "kind": "text"},
+    {"state": "rest", "part": "Count", "token": "find-bar-count", "against": "find-bar-field", "kind": "text"},
+    {"state": "rest", "part": "Previous and Next", "token": "find-bar-step", "against": "find-bar-fill", "kind": "text"},
+    {"state": "rest", "part": "Done", "token": "find-bar-done", "against": "find-bar-fill", "kind": "text"},
+    {"state": "rest", "part": "Spoken matches", "token": "find-bar-spoken", "against": "find-bar-fill", "kind": "text"},
+    {"state": "rest", "part": "Spoken matches", "token": "find-bar-spoken-label", "against": "find-bar-fill", "kind": "text"},
+    {"state": "hover", "part": "Previous and Next", "token": "find-bar-step", "against": "find-bar-fill", "kind": "text"},
+    {"state": "pressed", "part": "Previous and Next", "token": "find-bar-step", "against": "find-bar-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "find-bar-focus", "against": "find-bar-fill", "kind": "focus"},
+    {"state": "focused", "part": "Previous and Next", "token": "find-bar-step", "against": "find-bar-fill", "kind": "text"},
+    {"state": "first", "part": "Previous and Next", "token": "find-bar-disabled", "against": "find-bar-fill", "kind": "disabled"},
+    {"state": "first", "part": "Previous and Next", "token": "find-bar-step", "against": "find-bar-fill", "kind": "text"},
+    {"state": "disabled", "part": "Previous and Next", "token": "find-bar-disabled", "against": "find-bar-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "No match line", "token": "find-bar-message", "against": "find-bar-fill", "kind": "text"},
+    {"state": "disabled", "part": "No match line", "token": "find-bar-done", "against": "find-bar-fill", "kind": "text"},
+    {"state": "disabled", "part": "Count", "token": "find-bar-count", "against": "find-bar-field", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "In a notebook", "use": "Finds handwriting and typed text; each page in the page strip carries its number of matches, and Next turns to the next page with a match."},
+    {"name": "In a note", "use": "A typed note: the first hit is shown at once; the count reads 1 of 3+ while a long note is still searched."},
+    {"name": "In a PDF", "use": "The PDF's text and the ink on it; the same bar under the reader's title bar."},
+    {"name": "With spoken matches", "use": "With Ink and audio, a second row lists the times the words were said; each plays from 2 s before the word."},
+    {"name": "No matches", "use": "The count says No matches, Previous and Next are off, and a line suggests checking the spelling or searching all notes."},
+    {"name": "Field cleared", "use": "The query goes, the caret stays with the placeholder; marks, counts and spoken matches go until something is typed."},
+    {"name": "iPhone and phones", "use": "The bar takes the place of the floating tool bar's row under the title; the keyboard stays up while typing."}
+  ],
+  "rtl": "The bar mirrors: the field at the right, Done at the left in Arabic. Previous and Next keep up and down, since matches run down the pages; the count reads in Arabic digits (٢ من ٦).",
+  "large_text": "The field and the count grow; the count moves under the field when they no longer fit on one line. Previous, Next and Done keep 44 pt targets and stay on the first line.",
+  "motion": "The bar slides down from the title bar (200 ms) and rises back into it on Done. Next moves the ring to the next match; on another page the page turns or scrolls to it (duration-long, ease-in-out). The spoken row and the no-match line fade in and out (150 ms). Reduced motion: the bar fades in, pages jump. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Find in notebook, search field, pendulum. 2 of 6 matches.” Then “Previous match, button”, “Next match, button”, “Done, button.” Off buttons add “dimmed”."},
+    {"platform": "android", "says": "“Find in notebook, edit box, pendulum. 2 of 6.” Then “Previous match, button”, “Next match, button”, “Close find, button.” Off buttons add “disabled”."},
+    {"platform": "harmony", "says": "“Find in notebook, search, pendulum. 2 of 6.” Then “Previous match, button”, “Next match, button”, “Close, button.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "Our own bar: a TextField with a magnifier in a capsule, two chevron Buttons and Done, under the title bar (UIFindInteraction's find panel can't search handwriting, sits over the keyboard and takes no colors)", "colors": "Bar surface-raised (solid; Liquid Glass with this fallback) with an outline hairline, field surface-sunken, query on-surface, count on-surface-muted, chevrons on-surface, Done and the spoken times accent, off chevrons on-surface-disabled.", "behaviour": "Built by us: ⌘F, ⌘G and ⇧⌘G, Return for Next, Escape for Done, the count announced as it changes, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-control", "control": "Our own bar: a Surface row with a Material 3 TextField, two IconButtons (keyboard arrow up and down) and a close IconButton (Material 3 has no find bar)", "colors": "The same element tokens through TextFieldDefaults.colors and IconButtonDefaults.iconButtonColors (disabledContentColor on-surface-disabled).", "behaviour": "Native parts: ripple, 48 dp targets, IME action Search for Next. Built by us: the live region for the count, Ctrl+F and F3. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "own-control", "control": "Our own bar: a Row with ArkUI Search (no search button), two Buttons with chevrons and a close Button", "colors": "Search placeholderColor, fontColor and searchIcon({ color }) from the tokens; Buttons fontColor from the tokens, disabled on-surface-disabled.", "behaviour": "Native parts: press effect, keyboard. Built by us: the announced count. To be checked on a device (#236)."}
+  ],
+  "icons": ["search", "chevron-down", "close"],
+  "sources": [
+    "Canvas \"Inkstead screens\": flow 2 Find in notebook, next match, no matches, field cleared, the iPhone find bar; flow 3 Find in note (1 of 3+); flow 4 PDF search; flow 5 Find in notebook with what was said, field cleared, closed.",
+    "Element list for 1.0 (#234): in a notebook, a note, a PDF; counts, previous and next, spoken matches.",
+    "Apple HIG Searching (find in page); Material 3 Search; HarmonyOS Design Search."
+  ]
+}

@@ -71,10 +71,14 @@ struct LassoOptions: View {
             } label: {
                 Image(systemName: settings.lassoKinds == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     .font(.title3)
+                    // The tray doesn't grow; held, the symbol shows large (HIG Large content viewer).
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(settings.lassoKinds == .all ? colors.onSurface : colors.accent)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(CanvasL10n.tr("What the lasso picks up"))
+            .largeToolbarLabel(CanvasL10n.tr("What the lasso picks up"))
             .accessibilityIdentifier("lasso.filter")
         }
     }
@@ -117,6 +121,8 @@ struct TapeOptions: View {
                             lineWidth: InkColor.normalized(model.styles[.tape]?.color ?? "") == hex ? 2 : 1
                         ))
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        // Tapped in 44 pt, not on the 30 × 16 swatch alone.
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(CanvasL10n.tr(item.name))
@@ -141,10 +147,13 @@ struct TapeOptions: View {
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.title3)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(CanvasL10n.tr("Tape options"))
+            .largeToolbarLabel(CanvasL10n.tr("Tape options"))
             .accessibilityIdentifier("tape.options")
         }
     }
@@ -179,6 +188,7 @@ struct NibOptions: View {
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .background(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                .contentShape(Circle())
         }
         .accessibilityLabel(CanvasL10n.tr("Nib angle"))
         .accessibilityIdentifier("pen.nib")

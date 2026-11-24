@@ -1,0 +1,87 @@
+{
+  "id": "excerpt",
+  "name": "Excerpt",
+  "group": 6,
+  "order": 13,
+  "purpose": "A piece of a PDF or a book taken with the excerpt pen: a loop or a rectangle around anything makes a clipping that keeps a link to its source page. It can be placed on a notebook page or gathered in a collection with excerpts from other books. The clipping shows the source as it is; the footer under it names the source and opens it. For marked text that stays in the PDF use a highlight.",
+  "surfaces": ["page", "page-tinted", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Clipping": "The part of the source page that was taken, on its own paper (the page color), so it reads the same on a white, a tinted or a dark page. Decoration.",
+    "Edge": "A hairline around the excerpt. Decoration: on a tinted or dark page the paper of the clipping sets it apart.",
+    "Footer": "The strip under the clipping that holds the source. Decoration.",
+    "Source": "The source's name and page with its icon (Mechanics, p. 112): a link back to the place it was taken from.",
+    "Highlight": "The footer's fill under the pointer or finger. Decoration.",
+    "Selection outline": "The 2 pt lasso outline and handles of a selected excerpt on the page: the selection mark.",
+    "Selection halo": "The 2 pt page-colored ring outside the outline, so the outline keeps its contrast on a tinted page. Decoration.",
+    "Collection title": "In the collection pane: the collection's name, and how many excerpts it holds in a quieter color.",
+    "Missing source": "The footer when the source was deleted or moved out of Inkstead: the name stays, the link is off.",
+    "Focus ring": "2 pt ring inside the footer when the source link is focused by keyboard."
+  },
+  "tokens": {
+    "excerpt-clip": "page",
+    "excerpt-edge": "outline",
+    "excerpt-footer": "surface-raised",
+    "excerpt-source": "accent",
+    "excerpt-highlight": "surface-sunken",
+    "excerpt-select": "lasso",
+    "excerpt-select-halo": "page",
+    "excerpt-title": "on-surface",
+    "excerpt-meta": "on-surface-muted",
+    "excerpt-disabled": "on-surface-disabled",
+    "excerpt-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, on a notebook page", "kind": "rest"},
+    {"key": "selected", "label": "Selected on the page", "kind": "selected"},
+    {"key": "hover", "label": "Hover on the source", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on the source", "kind": "pressed"},
+    {"key": "focused", "label": "Source focused", "kind": "focused"},
+    {"key": "disabled", "label": "Source missing", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Clipping", "token": "excerpt-clip", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "excerpt-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Footer", "token": "excerpt-footer", "against": "excerpt-clip", "kind": "decoration"},
+    {"state": "rest", "part": "Source", "token": "excerpt-source", "against": "excerpt-footer", "kind": "text"},
+    {"state": "rest", "part": "Collection title", "token": "excerpt-title", "against": "surface-raised", "kind": "text"},
+    {"state": "rest", "part": "Collection title", "token": "excerpt-meta", "against": "surface-raised", "kind": "text"},
+    {"state": "selected", "part": "Selection outline", "token": "excerpt-select", "against": "excerpt-select-halo", "kind": "part"},
+    {"state": "selected", "part": "Selection outline", "token": "excerpt-select", "against": "excerpt-clip", "kind": "part"},
+    {"state": "selected", "part": "Selection halo", "token": "excerpt-select-halo", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Source", "token": "excerpt-source", "against": "excerpt-footer", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "excerpt-highlight", "against": "excerpt-footer", "kind": "decoration"},
+    {"state": "hover", "part": "Source", "token": "excerpt-source", "against": "excerpt-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Source", "token": "excerpt-source", "against": "excerpt-highlight", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "excerpt-focus", "against": "excerpt-footer", "kind": "focus"},
+    {"state": "focused", "part": "Source", "token": "excerpt-source", "against": "excerpt-footer", "kind": "text"},
+    {"state": "disabled", "part": "Missing source", "token": "excerpt-disabled", "against": "excerpt-footer", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "Excerpt on a page", "use": "Dropped or sent onto a notebook page: the clipping with its source footer. It moves, scales and can be written around like any object; a tap on the source opens the PDF at that page, side by side when there is room."},
+    {"name": "Collection", "use": "The collection pane gathers excerpts from one or more books as cards, each with its source; drop one in to add it. Grid or List; Make a note sends the whole collection to a note, New starts another. A new collection explains how to fill it (an Empty state)."},
+    {"name": "While taking", "use": "With the excerpt pen, marching ants in the lasso color show the area; the Edit bar then offers Drag, Copy, Send to and Add to collection."}
+  ],
+  "rtl": "The footer mirrors: the icon is at the right in Arabic and the name follows it. The clipping itself never mirrors; it shows the source as it is, in its own language and direction.",
+  "large_text": "The footer's text grows and wraps to two lines; the clipping keeps its size, since it is a picture of the source. In the collection, cards go from a grid to one column.",
+  "motion": "A new excerpt lands on the page from where it was taken with spring-smooth (duration-medium); a card dropped in the collection lands in its slot. The marching ants move in a 1 s loop while taking. Reduced motion: the excerpt appears in place and the ants stand still. E-ink: at once, with a still dashed line.",
+  "reader": [
+    {"platform": "apple", "says": "“Excerpt, image: For small angles the period does not depend on the amplitude. From Mechanics, page 112, link.” Text found in the clipping is read; a picture gets its description. Missing source: “Mechanics, page 112, source not found, dimmed”."},
+    {"platform": "android", "says": "“Excerpt: For small angles … Mechanics, page 112, link. Double-tap to open.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Excerpt: For small angles … Mechanics, page 112, link.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own canvas object (an image with its source link) drawn on the page; in the collection a LazyVGrid of our cards with Buttons for the source", "colors": "Clipping excerpt-clip with a hairline excerpt-edge, footer excerpt-footer, source excerpt-source, selection excerpt-select with its excerpt-select-halo, missing source excerpt-disabled.", "behaviour": "Ours: the link trait and the clipping's recognized text for VoiceOver, drag and drop (an NSItemProvider with the image and the source URL), keyboard focus on the source, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own canvas object; in the collection a LazyVerticalGrid of our cards (an OutlinedCard frame with our footer)", "colors": "All parts from the element tokens, as on iPad and iPhone.", "behaviour": "Ours: Role.Button with the source as its name, drag and drop with dragAndDropSource, focus, ripple on the footer."},
+    {"platform": "harmony", "step": "none", "control": "Our own canvas object; in the collection a Grid of our cards", "colors": "All parts from the element tokens, as on iPad and iPhone.", "behaviour": "Ours: onDragStart with the image and the source, the ScreenReader link role on the footer, focusBox in excerpt-focus. To be checked on a device (#236)."}
+  ],
+  "icons": ["pdf"],
+  "sources": [
+    "Canvas \"Inkstead screens\": PDF: excerpt pen, PDF: excerpt collection, PDF: new, empty collection, Send to a note (flow 4, Margin A3 and A4).",
+    "Finished element pages (the catalog): Excerpt (its quote bar became the clipping itself).",
+    "Element list for 1.0 (#234): excerpt on a page, collection.",
+    "Apple HIG Drag and drop and Images; Material 3 Cards; HarmonyOS Design Drag and drop."
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "tab-bar",
+  "name": "Tab bar",
+  "group": 2,
+  "order": 2,
+  "purpose": "Moves between the app's five sections on phones: Today, Notes, Study, Tasks and Voice, on every platform (P8). Search stays in the navigation bar, not a tab of its own (P11). On Android tablets the same sections sit in a navigation rail; on iPad and other tablets the Sidebar does this job. For views inside one screen use Tabs; for open notes, Document tabs.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The bar's fill: the floating Liquid Glass capsule on iPhone (iOS 26, P4 clear glass), drawn here as its solid fallback; the navigation bar on Android; the bottom tab bar on HarmonyOS. Decoration.",
+    "Edge": "The 1 pt edge of the iPhone bar's solid fallback (Reduce Transparency, high contrast, e-ink, iOS 18). It sets the bar apart from the content behind it.",
+    "Divider": "The hairline over the HarmonyOS tab bar. Decoration.",
+    "Tab": "The icon and label of the other tabs, in the muted color.",
+    "Chosen tab": "The chosen tab's icon and label in accent (P1). Its icon fills: the filled shape is the selection mark, at 3:1 and more against the bar, the highlight and the indicator.",
+    "Highlight": "The lighter capsule behind the chosen tab on iPhone. Decoration.",
+    "Indicator": "The pill behind the chosen icon on Android (the active indicator). Decoration: the filled icon is the mark.",
+    "Focus ring": "2 pt ring inside the focused tab when moved to by keyboard."
+  },
+  "tokens": {
+    "tab-bar-bar": "surface-raised",
+    "tab-bar-edge": "outline-strong",
+    "tab-bar-divider": "outline",
+    "tab-bar-label": "on-surface-muted",
+    "tab-bar-selected": "accent",
+    "tab-bar-highlight": "surface-sunken",
+    "tab-bar-indicator": "accent-container",
+    "tab-bar-label-disabled": "on-surface-disabled",
+    "tab-bar-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, Notes chosen", "kind": "rest"},
+    {"key": "selected", "label": "Study chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Study", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Study", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Study", "kind": "focused"},
+    {"key": "disabled", "label": "Voice disabled", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "tab-bar-bar", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "tab-bar-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Divider", "token": "tab-bar-divider", "against": "tab-bar-bar", "kind": "decoration"},
+    {"state": "rest", "part": "Tab", "token": "tab-bar-label", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Highlight", "token": "tab-bar-highlight", "against": "tab-bar-bar", "kind": "decoration"},
+    {"state": "rest", "part": "Indicator", "token": "tab-bar-indicator", "against": "tab-bar-bar", "kind": "decoration"},
+    {"state": "rest", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "rest", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-highlight", "kind": "text"},
+    {"state": "rest", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-indicator", "kind": "text"},
+    {"state": "selected", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "selected", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-highlight", "kind": "text"},
+    {"state": "selected", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-indicator", "kind": "text"},
+    {"state": "selected", "part": "Tab", "token": "tab-bar-label", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "hover", "part": "Tab", "token": "tab-bar-label", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "pressed", "part": "Tab", "token": "tab-bar-label", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "tab-bar-focus", "against": "tab-bar-bar", "kind": "focus"},
+    {"state": "focused", "part": "Tab", "token": "tab-bar-label", "against": "tab-bar-bar", "kind": "text"},
+    {"state": "disabled", "part": "Tab", "token": "tab-bar-label-disabled", "against": "tab-bar-bar", "kind": "disabled"},
+    {"state": "disabled", "part": "Chosen tab", "token": "tab-bar-selected", "against": "tab-bar-bar", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "iPhone tab bar", "use": "iOS 26: a floating glass capsule with five tabs, Search in the navigation bar (P11). On scroll it shrinks to the chosen tab (the system's minimize behaviour). In selection mode a Toolbar with the actions takes its place."},
+    {"name": "Android navigation bar", "use": "Material 3 navigation bar with five items, each an icon over a label; the chosen icon sits on the pill (P8). New is the floating action button above it (P3)."},
+    {"name": "HarmonyOS tab bar", "use": "The HDS bottom tab bar, five tabs at most, labels 10 fp; the Arabic labels fit (P8)."},
+    {"name": "Android navigation rail", "use": "Android tablets: the same five sections in a 96 dp rail at the leading edge, with the extended New button at its head (P3); the library's folders and tags stay in the Sidebar beside it."}
+  ],
+  "rtl": "The order mirrors: Today is at the right in Arabic and Voice at the left. Icons do not flip. The rail stays at the leading edge, which is the right in Arabic.",
+  "large_text": "On iPhone the labels keep their size, as the system's tab bar does; a long press shows the tab's name large (the Large Content Viewer). On Android and HarmonyOS the labels grow with the text size and wrap to two lines before they are cut; the icons keep their size and the bar grows in height.",
+  "motion": "Choosing a tab fills its icon and moves the highlight (iPhone) or grows the pill from the icon's center (Android) with spring-snappy (0.3 s); the screen below changes without a slide. Haptic: the selection tick on iPhone and HarmonyOS. Choosing the tab you are on scrolls its screen to the top. Reduced motion: the fill and the pill crossfade in duration-short (120 ms). E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Notes, tab, selected, 2 of 5.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Selected, Notes, tab, 2 of 5.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Notes, tab, selected.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "uikit", "control": "TabView (iOS 26 glass bar) with UITabBarAppearance set through the UIKit appearance (SwiftUI colors only the chosen item, through .tint)", "colors": "UITabBarItemStateAppearance normal iconColor and titleTextAttributes tab-bar-label, selected tab-bar-selected, disabled tab-bar-label-disabled; filled SF Symbol variants for the chosen tab; on iOS 18 backgroundColor tab-bar-bar with shadowColor tab-bar-edge. Whether the appearance colors still apply under the iOS 26 glass bar is not confirmed (#235): if they do not, the step is own-control, and the owner decides.", "behaviour": "Native: the glass bar and its minimize on scroll, tab position for VoiceOver, the Large Content Viewer, keyboard focus on iPad pointer, scroll to top on a second tap."},
+    {"platform": "android", "step": "native", "control": "Material 3 NavigationBar with NavigationBarItem; NavigationRail on tablets (NavigationSuiteScaffold picks one by window size)", "colors": "containerColor tab-bar-bar; NavigationBarItemDefaults.colors: selectedIconColor and selectedTextColor tab-bar-selected, indicatorColor tab-bar-indicator, unselectedIconColor and unselectedTextColor tab-bar-label, disabledIconColor and disabledTextColor tab-bar-label-disabled. Filled icon for the chosen item.", "behaviour": "Native: ripple, Role.Tab, 48 dp targets, the pill's grow, keyboard focus."},
+    {"platform": "harmony", "step": "native", "control": "ArkUI Tabs with barPosition End and BottomTabBarStyle", "colors": "iconStyle unselectedColor tab-bar-label and selectedColor tab-bar-selected (SVG icons; the chosen one filled), labelStyle unselectedColor and selectedColor the same, barBackgroundColor tab-bar-bar, divider({ color: tab-bar-divider }). A disabled tab needs a CustomBuilder item: step 3 for that tab only.", "behaviour": "Native: press effect, ScreenReader tab role, haptic, focusBox in tab-bar-focus."}
+  ],
+  "icons": ["notebook", "mic"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Notes home with the tab bar, Reduce Transparency and Increase Contrast (flow 1); iPhone screens of flows 1, 5, 6, 8 and 9; selection mode on iPhone (flow 1).",
+    "Owner decisions P1 (accent for selected), P3 (FAB on Android), P4 (clear glass), P8 (five tabs on every phone), P11 (no Search tab).",
+    "Element list for 1.0 (#234): Tab bar, prototype only; not in the catalog.",
+    "Native control facts: design/inventory/native-controls.md on branch research/native-control-colors (#235).",
+    "Apple HIG Tab bars; Material 3 Navigation bar and Navigation rail; HarmonyOS Design Bottom tab."
+  ]
+}

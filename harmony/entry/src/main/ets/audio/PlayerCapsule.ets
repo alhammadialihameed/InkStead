@@ -7,6 +7,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from '../study/StudyText';
 import { mmss, REPLAY_MODES, SPEED_STEPS, speedLabel } from './AudioModel';
+import { InkSwitch } from 'inkdesign';
 
 // The audio capsule under the title bar (flow 5, as on Android and the iPad): back and forward by
 // the skip step, play or pause, the recording's title and time (a tap opens the recordings), the
@@ -311,11 +312,12 @@ export struct PlayerCapsule {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .selectedColor(this.c().accent)
-        .accessibilityText(label)
-        .id(id)
-        .onChange((v: boolean) => action(v))
+      InkSwitch({
+        isOn: on,
+        label: label,
+        controlId: id,
+        onToggle: (v: boolean) => action(v)
+      })
     }
     .width('100%')
   }

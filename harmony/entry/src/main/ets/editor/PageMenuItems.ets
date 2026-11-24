@@ -24,41 +24,46 @@ export class PageMenuEntry {
   danger: boolean;
   /** Rows under a heading ('liveMath'), or '' for none. */
   group: string;
+  /** False for a Move the page can't make (the first or last page): the row shows dimmed. */
+  enabled: boolean;
+  /** A row that is on or off (Lock page, the live math choices): read out as checked or not. */
+  checkable: boolean;
 
-  constructor(key: string, selected: boolean, danger: boolean, group: string) {
+  constructor(key: string, selected: boolean, danger: boolean, group: string, enabled: boolean = true,
+    checkable: boolean = false) {
     this.key = key;
     this.selected = selected;
     this.danger = danger;
     this.group = group;
+    this.enabled = enabled;
+    this.checkable = checkable;
   }
 }
 
 /** The rows for the held page, in order. */
 export function pageMenuEntries(s: PageMenuState): PageMenuEntry[] {
   const out: PageMenuEntry[] = [];
-  const row = (key: string, selected: boolean = false, group: string = ''): void => {
-    out.push(new PageMenuEntry(key, selected, false, group));
+  const row = (key: string, selected: boolean = false, group: string = '', enabled: boolean = true,
+    checkable: boolean = false): void => {
+    out.push(new PageMenuEntry(key, selected, false, group, enabled, checkable));
   };
   row('duplicate');
   row('paper');
-  if (s.index > 0) {
-    row('earlier');
-  }
-  if (s.index < s.pageCount - 1) {
-    row('later');
-  }
+  // Both moves stay in place; the one the page can't make is dimmed (#536 review), as on Android and iPad.
+  row('earlier', false, '', s.index > 0);
+  row('later', false, '', s.index < s.pageCount - 1);
   row(s.bookmarked ? 'unbookmark' : 'bookmark');
   if (s.canvasTools) {
     // These act on the open page, so a held page opens first; checks show only for the open page.
     const open = s.index === s.currentIndex;
-    row('lock', open && s.pageLocked);
+    row('lock', open && s.pageLocked, '', true, true);
     row('linkedFrom');
     row('read');
     row('tapeShow');
     row('tapeHide');
     if (s.hasLiveMath) {
       for (const mode of ['off', 'page', 'notebook']) {
-        row(`liveMath:${mode}`, open && s.liveMathMode === mode, 'liveMath');
+        row(`liveMath:${mode}`, open && s.liveMathMode === mode, 'liveMath', true, true);
       }
     }
   }
@@ -134,4 +139,39 @@ export function pageMenuSections(entries: PageMenuEntry[]): PageMenuSection[] {
     }
   }
   return out;
+}
+
+/**
+ * A page that is held and then let go: on a phone the tap that comes with letting go must not also open the page
+ * under the menu's sheet (#536 review). A touch starts afresh, so a tap after a hold without its own tap still opens.
+ */
+export class HoldTap {
+  private held: boolean = false;
+
+  /** A finger touched the page. */
+  down(): void {
+    this.held = false;
+  }
+
+  /** The touch became a hold: the menu opens. */
+  hold(): void {
+    this.held = true;
+  }
+
+  /** The menu's sheet closed: whatever comes next is a tap again (a screen reader's activation has no touch). */
+  reset(): void {
+    this.held = false;
+  }
+
+  /** A tap came: true when it opens the page, false when it ends a hold. */
+  tap(): boolean {
+    const opens = !this.held;
+    this.held = false;
+    return opens;
+  }
+}
+
+/** The page menu's sheet shows on a phone only: a window that grows to tablet width closes it (#536 review). */
+export function menuSheetShown(shown: boolean, phone: boolean): boolean {
+  return shown && phone;
 }

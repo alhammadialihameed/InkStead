@@ -12,7 +12,14 @@ import { chosenInOrder } from './EditorFlow2';
 import { DeletedPagesRow } from './PageOverview';
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 import { PageMenuSheet, PageMenuPopup } from './PageMenu';
-import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
+import {
+  HoldTap,
+  menuSheetShown,
+  PageMenuActions,
+  PageMenuEntry,
+  pageMenuEntries,
+  PageMenuState
+} from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { pageItemKey } from './PageItemKey';
 
@@ -33,13 +40,15 @@ export struct PageOverviewScreen {
   @Prop columns: number = 3;
   @Prop canExport: boolean = false;
   /** Holding a page opens the page menu (note-menu T2), as a bottom sheet on a phone (T7). */
-  @Prop phone: boolean = false;
+  @Prop @Watch('onPhone') phone: boolean = false;
   @Prop canvasTools: boolean = false;
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
   menuActions: PageMenuActions = new PageMenuActions();
   @State menuShown: boolean = false;
+  /** A hold that opened the sheet is not also a tap that opens the page under it (#536 review). */
+  private holdTap: HoldTap = new HoldTap();
   @State menuIndex: number = -1;
   @State selecting: boolean = false;
   @State chosen: string[] = [];
@@ -122,6 +131,7 @@ export struct PageOverviewScreen {
       dragBar: true,
       onDisappear: () => {
         this.menuShown = false;
+        this.holdTap.reset();
       }
     }))
   }
@@ -218,11 +228,17 @@ export struct PageOverviewScreen {
     }
   }
 
+  /** A window that grows to tablet width closes the sheet; the menu shows beside the page there (#536 review). */
+  onPhone(): void {
+    this.menuShown = menuSheetShown(this.menuShown, this.phone);
+  }
+
   /** A page held on a phone, not while choosing pages: its menu as a sheet. */
   private holdPage(i: number): void {
     if (this.phone && !this.selecting) {
       this.menuIndex = i;
       this.menuShown = true;
+      this.holdTap.hold();
     }
   }
 
@@ -290,6 +306,9 @@ export struct PageOverviewScreen {
         .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
     }
     .onClick(() => {
+      if (!this.holdTap.tap()) {
+        return;
+      }
       if (this.selecting) {
         this.chosen = this.isChosen(p.id) ? this.chosen.filter((id: string) => id !== p.id) : this.chosen.concat([p.id]);
       } else {
@@ -301,6 +320,11 @@ export struct PageOverviewScreen {
     .bindContextMenu(this.pageMenu(p, i), this.phone || this.selecting ? ResponseType.RightClick :
       ResponseType.LongPress, inkContextMenu())
     .parallelGesture(LongPressGesture().onAction(() => this.holdPage(i)))
+    .onTouch((e: TouchEvent) => {
+      if (e.type === TouchType.Down) {
+        this.holdTap.down();
+      }
+    })
     .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.canvas_page_number').id, i + 1))
     .accessibilityChecked(this.selecting && this.isChosen(p.id))
     .accessibilitySelected(!this.selecting && i === this.currentIndex)

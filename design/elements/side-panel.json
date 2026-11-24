@@ -1,0 +1,98 @@
+{
+  "id": "side-panel",
+  "name": "Side panel",
+  "group": 2,
+  "order": 4,
+  "purpose": "A panel beside the open note that you keep open while you work: the Pages panel, Note info, the transcript, the PDF sidebar, the source page and the card editor. It sits at the trailing side on tablets and pushes the page over; on phones the same content is a Sheet from the bottom. For a choice that needs an answer before you go on, use a Sheet; for the library's places, the Sidebar.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Panel": "The panel's fill. Decoration.",
+    "Edge": "The 1 pt line on the panel's side toward the page; it sets the panel apart from the canvas area, which has nearly the same color.",
+    "Title": "The panel's name: Pages, Note info, Transcript, Source.",
+    "Header action": "A worded action in the header (Select in Pages, Edit in the card editor).",
+    "Close": "The close button at the header's end.",
+    "Highlight": "The fill under the pointer or finger on Close. Decoration.",
+    "Content": "What the panel holds; here page rows with a name and a hint. Rows are List rows and Page thumbnails in the app.",
+    "Page": "The page thumbnails' paper. Decoration; the thumbnail's hairline is too.",
+    "Current mark": "The accent ring around the page you are on, and its number in accent: the selection mark.",
+    "Grabber": "The handle at the top when the panel is a sheet on a phone.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused button."
+  },
+  "tokens": {
+    "side-panel-pane": "surface-raised",
+    "side-panel-edge": "outline-strong",
+    "side-panel-title": "on-surface",
+    "side-panel-action": "accent",
+    "side-panel-action-disabled": "on-surface-disabled",
+    "side-panel-icon": "on-surface",
+    "side-panel-highlight": "surface-sunken",
+    "side-panel-text": "on-surface",
+    "side-panel-meta": "on-surface-muted",
+    "side-panel-page": "page",
+    "side-panel-page-edge": "outline",
+    "side-panel-current": "accent",
+    "side-panel-grabber": "outline-strong",
+    "side-panel-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, on page 42", "kind": "rest"},
+    {"key": "selected", "label": "Page 43 chosen", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Close", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Close", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Close", "kind": "focused"},
+    {"key": "disabled", "label": "Select disabled (locked notebook)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Panel", "token": "side-panel-pane", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "side-panel-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Title", "token": "side-panel-title", "against": "side-panel-pane", "kind": "text"},
+    {"state": "rest", "part": "Header action", "token": "side-panel-action", "against": "side-panel-pane", "kind": "text"},
+    {"state": "rest", "part": "Close", "token": "side-panel-icon", "against": "side-panel-pane", "kind": "text"},
+    {"state": "rest", "part": "Content", "token": "side-panel-text", "against": "side-panel-pane", "kind": "text"},
+    {"state": "rest", "part": "Content", "token": "side-panel-meta", "against": "side-panel-pane", "kind": "text"},
+    {"state": "rest", "part": "Page", "token": "side-panel-page", "against": "side-panel-pane", "kind": "decoration"},
+    {"state": "rest", "part": "Page", "token": "side-panel-page-edge", "against": "side-panel-page", "kind": "decoration"},
+    {"state": "rest", "part": "Current mark", "token": "side-panel-current", "against": "side-panel-pane", "kind": "text"},
+    {"state": "rest", "part": "Grabber", "token": "side-panel-grabber", "against": "side-panel-pane", "kind": "part"},
+    {"state": "selected", "part": "Current mark", "token": "side-panel-current", "against": "side-panel-pane", "kind": "text"},
+    {"state": "selected", "part": "Content", "token": "side-panel-text", "against": "side-panel-pane", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "side-panel-highlight", "against": "side-panel-pane", "kind": "decoration"},
+    {"state": "hover", "part": "Close", "token": "side-panel-icon", "against": "side-panel-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Close", "token": "side-panel-icon", "against": "side-panel-highlight", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "side-panel-focus", "against": "side-panel-pane", "kind": "focus"},
+    {"state": "focused", "part": "Close", "token": "side-panel-icon", "against": "side-panel-pane", "kind": "text"},
+    {"state": "disabled", "part": "Header action", "token": "side-panel-action-disabled", "against": "side-panel-pane", "kind": "disabled"},
+    {"state": "disabled", "part": "Close", "token": "side-panel-icon", "against": "side-panel-pane", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Pages panel", "use": "Pages by heading, outline, bookmarks and layers under Tabs; the current page ringed; holding a page opens its menu."},
+    {"name": "Note info", "use": "Folder, dates, size, tags and properties; on iPhone with tabs (decision 26)."},
+    {"name": "Transcript", "use": "The recording's words beside the page; the passage being played is marked."},
+    {"name": "PDF sidebar", "use": "Thumbnails, outline, annotations and bookmarks of a PDF."},
+    {"name": "Source page", "use": "The page a card or a quote came from, opened beside the current one."},
+    {"name": "Card editor", "use": "A flashcard's front and back while the page stays in view (flow 6)."},
+    {"name": "On a phone", "use": "The same content in a Sheet from the bottom edge, at half height first, with a grabber; Done closes it."}
+  ],
+  "rtl": "The panel opens at the left in Arabic (the trailing side) and its edge line moves to its right side. The header mirrors: the title at the right, Close at the left.",
+  "large_text": "The title and rows grow and wrap; the header grows in height. On iPad and tablets the panel widens up to 420 pt at the largest sizes; if the page would get narrower than 320 pt the panel becomes a sheet instead.",
+  "motion": "Opening slides the panel in from the trailing edge with spring-smooth (0.4 s) while the page moves over; closing reverses it. On a phone it rises as a sheet and follows the finger. Reduced motion: the panel crossfades in duration-short (120 ms) and the page moves at once. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Pages, heading.” Then “Select, button”, “Close, button”, “Page 42, Pendulum, selected.” Escape closes the panel."},
+    {"platform": "android", "says": "“Pages, pane.” Then “Select, button”, “Close, button”, “Page 42, Pendulum, current.” Back closes the panel."},
+    {"platform": "harmony", "says": "“Pages.” Then “Select, button”, “Close, button”, “Page 42, Pendulum, selected.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "native", "control": "SwiftUI .inspector(isPresented:) with our content (a trailing column on iPad, a sheet on iPhone, by itself)", "colors": "Our content in the tokens; the column's background side-panel-pane through .background and .presentationBackground; the edge line is the system's separator, replaced by a 1 pt side-panel-edge overlay where the system draws none (to check on a device).", "behaviour": "Native: the column's width and resize, the sheet on compact width with its detents, Escape and the VoiceOver escape to close."},
+    {"platform": "android", "step": "own-control", "control": "Our own pane in the shape of Material's standard side sheet (Compose Material 3 1.4.0 has no side sheet); ModalBottomSheet on phones", "colors": "Surface color side-panel-pane with a 1 dp side-panel-edge line; header IconButton contentColor side-panel-icon; TextButton contentColor side-panel-action, disabledContentColor side-panel-action-disabled.", "behaviour": "Ours: the slide with the page, predictive back to close (P7), paneTitle for TalkBack, focus order header first. To be checked on a device with TalkBack, a keyboard and Remove animations (#236)."},
+    {"platform": "harmony", "step": "native", "control": "SideBarContainer with sideBarPosition End and our content; bindSheet on phones", "colors": "sideBar backgroundColor side-panel-pane, divider({ strokeWidth: 1, color: side-panel-edge }); header and rows in the tokens.", "behaviour": "Native: show and hide, drag to resize between minSideBarWidth and maxSideBarWidth, auto-hide on narrow windows, back to close."}
+  ],
+  "icons": ["close"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Pages panel by heading, outline, bookmarks, layers and empty (flow 2), Pages panel on iPhone (flow 2), Note info (flow 3, decision 26), PDF sidebar (flow 4), transcript beside the page (flow 5), card editor and source page (flow 6).",
+    "Element list for 1.0 (#234): Side panel, prototype only, its own element; a sheet on phones.",
+    "Apple HIG Inspectors (Sheets on iPhone); Material 3 Side sheets; HarmonyOS Design Side bar."
+  ]
+}

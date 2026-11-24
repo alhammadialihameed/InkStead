@@ -677,6 +677,79 @@ mod tests {
         assert_eq!(r.kind, "stroke");
     }
 
+    /// Pen-up on a full page (#182): committing a stroke on the performance notebook's page of 216
+    /// words stays well inside a frame, for a word and for a long zigzag across a line, and a save holds
+    /// the editor (which the pen-up needs) for under 4 ms. Timed in a release build
+    /// (`cargo test --release -p inkstead-core pen_up_on_a_full_page -- --nocapture`); a debug build
+    /// only prints.
+    #[test]
+    fn pen_up_on_a_full_page() {
+        let (_dir, mut ed) = editor();
+        for points in crate::perf::page_of_writing(0) {
+            ed.add_stroke(pen(), points).unwrap();
+        }
+        let opts = CommitOptions {
+            scribble: true,
+            ..CommitOptions::default()
+        };
+        // Up and down across the width of the page over one line, the way the phone test wrote.
+        let zigzag = |line: usize| -> Vec<InkPoint> {
+            let y = 90.0 + line as f64 * 30.0;
+            (0..=48)
+                .map(|k| {
+                    let x = 50.0 + f64::from(k) * 10.0;
+                    let dy = if k % 2 == 0 { -8.0 } else { 8.0 };
+                    InkPoint::new(x, y + dy, k * 12)
+                })
+                .collect()
+        };
+        // One more word at the end of a line.
+        let word = |line: usize| -> Vec<InkPoint> {
+            let y = 90.0 + line as f64 * 30.0;
+            (0..=60)
+                .map(|k| {
+                    let t = f64::from(k) * 0.4;
+                    InkPoint::new(
+                        520.0 + f64::from(k) * 0.9 + 4.0 * t.cos(),
+                        y - 6.0 + 6.0 * t.sin(),
+                        k * 8,
+                    )
+                })
+                .collect()
+        };
+        let mut worst = std::time::Duration::ZERO;
+        for line in 2..12 {
+            for points in [zigzag(line), word(line)] {
+                let start = std::time::Instant::now();
+                ed.commit_stroke(pen(), &PenExtras::default(), points, &opts)
+                    .unwrap();
+                worst = worst.max(start.elapsed());
+            }
+        }
+        println!("worst commit on a full page: {worst:?}");
+        // The save that runs 500 ms after the last stroke holds the same editor, so a pen-up can wait for
+        // it: only its copy of the page does (begin_save); the files are written after.
+        ed.commit_stroke(pen(), &PenExtras::default(), word(12), &opts)
+            .unwrap();
+        let t = std::time::Instant::now();
+        let pending = ed.begin_save();
+        let held = t.elapsed();
+        let t = std::time::Instant::now();
+        pending.write().unwrap();
+        println!(
+            "save on a full page: editor held {held:?}, files written after in {:?}",
+            t.elapsed()
+        );
+        #[cfg(not(debug_assertions))]
+        {
+            assert!(worst.as_secs_f64() < 0.004, "a pen-up took {worst:?}");
+            assert!(
+                held.as_secs_f64() < 0.004,
+                "a save held the editor {held:?}"
+            );
+        }
+    }
+
     #[test]
     fn drawn_check_ticks_a_checkbox() {
         let (_dir, mut ed) = editor();

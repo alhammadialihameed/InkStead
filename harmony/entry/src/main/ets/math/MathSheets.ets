@@ -36,6 +36,7 @@ import {
   viewY
 } from './MathModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 // The math sheet (AUD-18) and the graph sheet (AUD-19) of the notebook editor. Formulas are read
 // and shown left to right in every language.
@@ -661,8 +662,11 @@ export struct GraphSheet {
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .onChange((value: boolean) => change(value))
+      InkSwitch({
+        isOn: on,
+        label: label,
+        onToggle: (value: boolean) => change(value)
+      })
     }
     .width('100%')
     .height(Size.hitTarget)

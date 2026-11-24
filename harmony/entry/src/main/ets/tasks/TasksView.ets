@@ -43,6 +43,7 @@ import {
 } from './TaskFlow9';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkCheckbox } from 'inkdesign';
 
 /** Main's source menu order: notebooks, notes, todo.txt. */
 const SOURCES: string[] = ['notebook', 'markdown', 'todotxt'];
@@ -619,12 +620,10 @@ export struct TasksView {
       }
       ForEach(this.facetValues(facet), (value: string) => {
         Row({ space: Spacing.s3 }) {
-          Checkbox({ name: `${facet}:${value}` })
-            .select(this.facetOn(facet, value))
-            .selectedColor(this.c().accent)
-            .shape(CheckBoxShape.ROUNDED_SQUARE)
-            .width(20)
-            .height(20)
+          InkCheckbox({
+            isOn: this.facetOn(facet, value),
+            label: this.facetValueLabel(facet, value)
+          })
             .hitTestBehavior(HitTestMode.None)
           if (facet === 'priority' && value !== 'none') {
             InkIcon({ path: KIcons.flag, color: this.priorityColor(value === 'high' ? 2 : value === 'medium' ? 3 : 4), iconSize: 16 })
@@ -754,16 +753,13 @@ export struct TasksView {
   @Builder
   taskRow(t: TaskItem, group: string) {
     Row({ space: Spacing.s2 }) {
-      Checkbox({ name: t.id })
-        .select(t.done)
-        .selectedColor(this.c().accent)
-        .unselectedColor(this.c().outlineStrong)
-        .shape(CheckBoxShape.ROUNDED_SQUARE)
-        .width(22)
-        .height(22)
+      // A handwritten task is ticked on its page, as a tap on its box would.
+      InkCheckbox({
+        isOn: t.done,
+        label: t.text.length > 0 ? t.text : $r('app.string.kn_notebook_checkbox'),
+        onToggle: (on: boolean) => this.setDone(t, on)
+      })
         .margin(edges(Spacing.s3, Spacing.s2, 0, 0))
-        // A handwritten task is ticked on its page, as a tap on its box would.
-        .onChange((on: boolean) => this.setDone(t, on))
       Column({ space: 1 }) {
         // Flow 9: a handwritten task shows its ink, as written, with "Read as" under it.
         if (this.inkOf(t) !== null) {

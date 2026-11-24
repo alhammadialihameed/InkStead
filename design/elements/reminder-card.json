@@ -1,0 +1,88 @@
+{
+  "id": "reminder-card",
+  "name": "Reminder card",
+  "group": 3,
+  "order": 9,
+  "purpose": "While the app is open, a reminder comes as a card from the top edge instead of a system banner: when it rang, the task, where it lives, Done and Later. Tapping the words opens the task at its line. It stays until you act or swipe it up. Outside the app, reminders are the platform's own notifications; after opening a task, the Context bar takes over.",
+  "surfaces": ["surface", "surface-raised"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Card": "The card that drops over the top of the screen. Decoration: its shadow and edge set it apart.",
+    "Edge": "A hairline around the card. Decoration; strong in the high-contrast and e-ink themes.",
+    "Bell": "Says it is a reminder. Always with the words next to it.",
+    "When": "“Reminder, today 16:00”.",
+    "Task": "The task's own words, up to two lines.",
+    "Source": "The note and the line it lives on.",
+    "Done": "Checks the task off in its file, on all devices.",
+    "Later": "Opens a menu under the card: In 10 minutes, In 1 hour, Tomorrow 9:00, Pick a date.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused button."
+  },
+  "tokens": {
+    "reminder-card-container": "surface-raised",
+    "reminder-card-edge": "outline",
+    "reminder-card-bell": "accent",
+    "reminder-card-when": "on-surface-muted",
+    "reminder-card-task": "on-surface",
+    "reminder-card-source": "on-surface-muted",
+    "reminder-card-done-fill": "accent",
+    "reminder-card-done-text": "on-accent",
+    "reminder-card-later-fill": "surface-sunken",
+    "reminder-card-later-text": "accent",
+    "reminder-card-disabled-fill": "surface-sunken",
+    "reminder-card-disabled-text": "on-surface-disabled",
+    "reminder-card-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest", "kind": "rest"},
+    {"key": "hover", "label": "Hover on Done", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Done", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Done", "kind": "focused"},
+    {"key": "disabled", "label": "Done and Later disabled (read-only note)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Card", "token": "reminder-card-container", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "reminder-card-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Bell", "token": "reminder-card-bell", "against": "reminder-card-container", "kind": "text"},
+    {"state": "rest", "part": "When", "token": "reminder-card-when", "against": "reminder-card-container", "kind": "text"},
+    {"state": "rest", "part": "Task", "token": "reminder-card-task", "against": "reminder-card-container", "kind": "text"},
+    {"state": "rest", "part": "Source", "token": "reminder-card-source", "against": "reminder-card-container", "kind": "text"},
+    {"state": "rest", "part": "Done", "token": "reminder-card-done-fill", "against": "reminder-card-container", "kind": "part"},
+    {"state": "rest", "part": "Done", "token": "reminder-card-done-text", "against": "reminder-card-done-fill", "kind": "text"},
+    {"state": "rest", "part": "Later", "token": "reminder-card-later-fill", "against": "reminder-card-container", "kind": "decoration"},
+    {"state": "rest", "part": "Later", "token": "reminder-card-later-text", "against": "reminder-card-later-fill", "kind": "text"},
+    {"state": "rest", "part": "Later", "token": "reminder-card-later-text", "against": "reminder-card-container", "kind": "text"},
+    {"state": "hover", "part": "Done", "token": "reminder-card-done-fill", "against": "reminder-card-container", "kind": "part"},
+    {"state": "hover", "part": "Done", "token": "reminder-card-done-text", "against": "reminder-card-done-fill", "kind": "text"},
+    {"state": "pressed", "part": "Done", "token": "reminder-card-done-fill", "against": "reminder-card-container", "kind": "part"},
+    {"state": "pressed", "part": "Done", "token": "reminder-card-done-text", "against": "reminder-card-done-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "reminder-card-focus", "against": "reminder-card-container", "kind": "focus"},
+    {"state": "focused", "part": "Done", "token": "reminder-card-done-text", "against": "reminder-card-done-fill", "kind": "text"},
+    {"state": "disabled", "part": "Done", "token": "reminder-card-disabled-text", "against": "reminder-card-disabled-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Later", "token": "reminder-card-disabled-text", "against": "reminder-card-disabled-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Task", "token": "reminder-card-task", "against": "reminder-card-container", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Reminder", "use": "Bell, when, the task, its note and line, Later and Done (flow 9)."}
+  ],
+  "rtl": "The card mirrors: the bell and the words start at the right in Arabic. Done sits at the left (trailing) and Later at the right on every platform. The bell and the chevron are not mirrored.",
+  "large_text": "The task wraps to three lines, then ends with “…”; the buttons stack, Done on top, when they no longer fit side by side. The card grows down and scrolls inside past half the screen.",
+  "motion": "The card drops in from the top edge over duration-short (200 ms, ease-out) and the bell swings twice (400 ms). Done or Later sends it back up (200 ms) and a Toast with Undo follows. Swiping it up puts it away until the next reminder. Haptic: the platform's notification tap. Reduced motion: the card crossfades and the bell keeps still. E-ink: at once, no swing.",
+  "reader": [
+    {"platform": "apple", "says": "Announced when it arrives: “Reminder, today 16:00. Hand in the lab report. Week plan, line 12.” Then “Later, button, opens a menu” and “Done, button”. Disabled adds “dimmed”."},
+    {"platform": "android", "says": "An assertive live region: “Reminder, today 16:00. Hand in the lab report. Week plan, line 12.” Then “Later, button, menu” and “Done, button”. Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Reminder, today 16:00. Hand in the lab report. Week plan, line 12.” Then “Later, button” and “Done, button”. Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkReminderCard: our own SwiftUI view in an overlay at the top safe area, with SwiftUI Buttons and a Menu for Later (an in-app notification has no system control; the system banner can't be styled)", "colors": "Container surface-raised (solid; Liquid Glass with this fallback) with a hairline in outline, bell accent, when and source on-surface-muted, task on-surface, Done accent with on-accent, Later surface-sunken with accent, disabled surface-sunken with on-surface-disabled.", "behaviour": "Buttons and Menu stay native. UIAccessibility announcement on arrival; swipe up dismisses, and VoiceOver gets a Dismiss action. Reduce Motion and Dynamic Type. To be checked on a device with VoiceOver and a keyboard (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own composable at the top (an ElevatedCard with Button and TextButton; Material 3 has no in-app notification), with a DropdownMenu for Later", "colors": "CardDefaults.elevatedCardColors(containerColor surface-raised), a 1 dp border in outline; Button containerColor accent, contentColor on-accent; TextButton contentColor accent; disabled colors surface-sunken and on-surface-disabled.", "behaviour": "Native buttons with ripple and 48 dp targets; liveRegion Assertive; swipe up through SwipeToDismissBox."},
+    {"platform": "harmony", "step": "none", "control": "Our own Column in an overlay at the top, with ArkUI Buttons and a Menu for Later (the system notification can't be shown inside the app in our colors)", "colors": "backgroundColor surface-raised, border({ width: 1, color: outline }), shadow; Done backgroundColor accent, fontColor on-accent; Later backgroundColor surface-sunken, fontColor accent; stateStyles.disabled surface-sunken with on-surface-disabled.", "behaviour": "Native buttons with the press effect; announced through accessibility events when it arrives (to be checked on a device)."}
+  ],
+  "icons": ["chevron-down"],
+  "sources": [
+    "Canvas \"Inkstead screens\": A reminder arrives, A reminder: Later, A reminder moved, A reminder: done (flow 9).",
+    "ReminderViews.swift (Reminder, today 16:00; Done; Later: In 10 minutes, In 1 hour, Tomorrow 9:00); platform-check round 15 (Notify A1, A2).",
+    "Apple HIG Notifications (in-app); Material 3 Cards; HarmonyOS Design Notifications."
+  ]
+}

@@ -24,6 +24,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkCheckbox, InkSwitch } from 'inkdesign';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -160,10 +161,11 @@ export struct QuizSetup {
 
           ForEach(QUIZ_KINDS, (k: string) => {
             Row({ space: Spacing.s3 }) {
-              Checkbox({ name: k })
-                .select(this.options.kinds.indexOf(k) >= 0)
-                .selectedColor(this.c().accent)
-                .onChange((on: boolean) => this.setKind(k, on))
+              InkCheckbox({
+                isOn: this.options.kinds.indexOf(k) >= 0,
+                label: kindName(k),
+                onToggle: (on: boolean) => this.setKind(k, on)
+              })
               Text(kindName(k)).fontSize(TypeSize.body).fontColor(this.c().onSurface).layoutWeight(1)
             }
             .width('100%')
@@ -248,9 +250,12 @@ export struct QuizSetup {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
 
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .selectedColor(this.c().accent)
-        .onChange(change)
+      InkSwitch({
+        isOn: on,
+        label: title,
+        hint: body,
+        onToggle: change
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: 48 })

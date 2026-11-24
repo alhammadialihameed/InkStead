@@ -41,6 +41,18 @@ const MAX_CONTENT: usize = 64 * 1024 * 1024;
 /// The most all pages' content may decode to together: 5,000 pages that share one content
 /// stream of 63 MB each decoded it again and kept every copy (about 300 GB).
 const MAX_DECODED_CONTENT: usize = 1024 * 1024 * 1024;
+/// How much recovery decodes: content per page or form looked at, and all decoded content.
+#[derive(Clone, Copy)]
+struct Limits {
+    content: usize,
+    decoded: usize,
+}
+
+const LIMITS: Limits = Limits {
+    content: MAX_CONTENT,
+    decoded: MAX_DECODED_CONTENT,
+};
+
 /// Paths per page looked at most.
 const MAX_PATHS: usize = 50_000;
 /// The deepest graphics state stack kept (`q`), and the most operands kept before an operator:
@@ -69,6 +81,10 @@ pub(crate) struct Recovered {
 /// Reads `bytes` and recovers its ink, or `None` when the file cannot be
 /// read, is encrypted or holds no ink.
 pub(crate) fn recover(bytes: Vec<u8>, title: &str) -> Option<Recovered> {
+    recover_within(bytes, title, LIMITS)
+}
+
+fn recover_within(bytes: Vec<u8>, title: &str, limits: Limits) -> Option<Recovered> {
     let doc = Doc::open(bytes)?;
     if doc.encrypted() {
         return None;
@@ -81,17 +97,18 @@ pub(crate) fn recover(bytes: Vec<u8>, title: &str) -> Option<Recovered> {
     let mut form_uses: HashMap<u32, u32> = HashMap::new();
     let mut page_contents: HashMap<usize, Vec<u8>> = HashMap::new();
     let mut form_contents: HashMap<u32, (Dict, Vec<u8>)> = HashMap::new();
+    // All content decoded, pages and forms, counts towards `limits.decoded`, also what is then too
+    // big to look at; past it the rest of the file is not read for ink.
     let mut decoded = 0usize;
     for (i, page) in pages.iter().enumerate() {
-        if let Some(content) = doc.page_content(page)
-            && content.len() <= MAX_CONTENT
+        let (content, used) = doc.page_content_counted(page);
+        decoded = decoded.saturating_add(used);
+        if decoded > limits.decoded {
+            break;
+        }
+        if let Some(content) = content
+            && content.len() <= limits.content
         {
-            // The pages' content decodes to at most `MAX_DECODED_CONTENT` in all; past it the
-            // rest of the file is not read for ink.
-            decoded += content.len();
-            if decoded > MAX_DECODED_CONTENT {
-                break;
-            }
             let mut run = Run {
                 doc: &doc,
                 page: i,
@@ -99,9 +116,14 @@ pub(crate) fn recover(bytes: Vec<u8>, title: &str) -> Option<Recovered> {
                 form_uses: &mut form_uses,
                 form_contents: &mut form_contents,
                 paths: 0,
+                limits,
+                decoded: &mut decoded,
             };
             run.interpret(&content, &page.resources, identity(), Target::Page(i), 0);
             page_contents.insert(i, content);
+            if decoded > limits.decoded {
+                break;
+            }
         }
         annotations(&doc, page, i, &mut found);
     }
@@ -401,6 +423,9 @@ struct Run<'a, 'd> {
     form_uses: &'a mut HashMap<u32, u32>,
     form_contents: &'a mut HashMap<u32, (Dict, Vec<u8>)>,
     paths: usize,
+    limits: Limits,
+    /// All content decoded so far, pages and forms (see `recover_within`).
+    decoded: &'a mut usize,
 }
 
 impl Run<'_, '_> {
@@ -723,10 +748,18 @@ impl Run<'_, '_> {
         if dict.get("Subtype").and_then(Obj::as_name) != Some("Form") {
             return;
         }
+        if *self.decoded > self.limits.decoded {
+            return;
+        }
         let Some(content) = super::pdflite::decode(&dict, &raw, self.doc) else {
             return;
         };
-        if content.len() > MAX_CONTENT || has_text(&content) {
+        // A form counts towards the budget of all decoded content, as a page does (#542).
+        *self.decoded = self.decoded.saturating_add(content.len());
+        if *self.decoded > self.limits.decoded
+            || content.len() > self.limits.content
+            || has_text(&content)
+        {
             // A page of a document placed on the page: its drawings are
             // not ink.
             return;
@@ -744,8 +777,6 @@ impl Run<'_, '_> {
         };
         let own = self.doc.entry(&dict, "Resources");
         let res = own.as_dict().cloned().unwrap_or_else(|| resources.clone());
-        self.form_contents
-            .insert(num, (dict.clone(), content.clone()));
         self.interpret(
             &content,
             &res,
@@ -753,6 +784,8 @@ impl Run<'_, '_> {
             Target::Form(num),
             depth + 1,
         );
+        // Kept once, not copied: the cleaned PDF is written from it.
+        self.form_contents.insert(num, (dict, content));
     }
 }
 
@@ -1260,6 +1293,106 @@ mod tests {
         assert!(rest.contains("600 700 l S"), "the ruled line stays: {rest}");
         assert!(rest.contains("(Hi) Tj"), "text stays");
         assert!(!rest.contains("160 100 c"), "the ink is gone: {rest}");
+    }
+
+    /// One page per entry of `pages`: (the page's content, the content of a form XObject it
+    /// places as /F1, if any).
+    fn pdf_with_forms(pages: &[(String, Option<String>)]) -> Vec<u8> {
+        let n = pages.len();
+        let mut objs: Vec<String> = vec!["<< /Type /Catalog /Pages 2 0 R >>".into()];
+        let kids: Vec<String> = (0..n).map(|i| format!("{} 0 R", 3 + 3 * i)).collect();
+        objs.push(format!(
+            "<< /Type /Pages /Kids [{}] /Count {n} /MediaBox [0 0 600 800] >>",
+            kids.join(" ")
+        ));
+        for (i, (content, form)) in pages.iter().enumerate() {
+            let (stream, form_num) = (4 + 3 * i, 5 + 3 * i);
+            objs.push(format!(
+                "<< /Type /Page /Parent 2 0 R /Contents {stream} 0 R \
+                 /Resources << /XObject << /F1 {form_num} 0 R >> >> >>"
+            ));
+            objs.push(format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ));
+            let body = form.clone().unwrap_or_default();
+            objs.push(format!(
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 600 800] /Length {} >>\nstream\n{body}\nendstream",
+                body.len()
+            ));
+        }
+        // With a cross-reference table: recovery writes the cleaned PDF as an incremental update.
+        super::super::pdflite::tests_support::with_xref(&objs)
+    }
+
+    const INK: &str = "1 0 0 RG 2 w 1 J 100 100 m 120 140 140 140 160 100 c S";
+
+    /// Forms count towards the budget of all decoded content: each page placing its own big form
+    /// decoded it and kept it, uncounted (#542 review).
+    #[test]
+    fn forms_count_towards_the_decoded_budget() {
+        let form = format!("{INK}{}", " ".repeat(2000));
+        let pages: Vec<(String, Option<String>)> = (0..20)
+            .map(|_| ("/F1 Do".to_owned(), Some(form.clone())))
+            .collect();
+        let bytes = pdf_with_forms(&pages);
+        let all = recover_within(
+            bytes.clone(),
+            "Forms",
+            Limits {
+                content: 1 << 20,
+                decoded: 1 << 30,
+            },
+        )
+        .map_or(0, |r| r.book.pages.len());
+        assert_eq!(all, 20, "every page has its own form of ink");
+        let few = recover_within(
+            bytes,
+            "Forms",
+            Limits {
+                content: 1 << 20,
+                decoded: 5 * 2100,
+            },
+        )
+        .map_or(0, |r| r.book.pages.len());
+        assert!(
+            few > 0 && few < 20,
+            "the budget stops the forms: {few} of 20 pages read"
+        );
+    }
+
+    /// Pages too big to look at count towards the budget too: they were decoded, and then left
+    /// out of the count (#542 review).
+    #[test]
+    fn oversize_pages_count_towards_the_decoded_budget() {
+        let mut pages: Vec<(String, Option<String>)> =
+            (0..20).map(|_| (" ".repeat(300), None)).collect();
+        pages.push((INK.to_owned(), None));
+        let bytes = pdf_with_forms(&pages);
+        assert!(
+            recover_within(
+                bytes.clone(),
+                "Big",
+                Limits {
+                    content: 200,
+                    decoded: 1 << 30
+                }
+            )
+            .is_some(),
+            "the last page has ink"
+        );
+        assert!(
+            recover_within(
+                bytes,
+                "Big",
+                Limits {
+                    content: 200,
+                    decoded: 1000
+                }
+            )
+            .is_none(),
+            "20 pages of 300 bytes are past a budget of 1,000 before the last page"
+        );
     }
 
     #[test]

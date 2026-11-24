@@ -95,11 +95,9 @@ wait_for_load() {  # $1: the most the 1-minute load may be
 RETRIES=$REPO/build/gate-runs/retries/$DEVICE
 [ $FRESH = 1 ] && rm -rf "$OUT" "$RETRIES"
 mkdir -p "$OUT" "$RETRIES"
-# The commit this run is made with ("+" when the worktree has changes), for record.py.
-run_commit() {
-  local c; c=$(git -C "$REPO" rev-parse --short=8 HEAD)
-  git -C "$REPO" diff --quiet HEAD -- 2>/dev/null || c="$c+"
-  echo "$c"
+# The commit this run is made with (HEAD, or HEAD+<hash> with changes other than the gate's own), for record.py.
+run_commit() {  # HEAD, or HEAD+<hash of the changes>; the gate's own files don't count (run_commit.py)
+  python3 "${GATE:-$REPO/tools/gate}/run_commit.py" "$REPO"
 }
 # Each start of the runner, for record.py: a result belongs to the last start before it, so classes run
 # again later (--retry-failed) get their own commit and the earlier ones keep theirs.
