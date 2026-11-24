@@ -1,0 +1,100 @@
+{
+  "id": "page-position-pill",
+  "name": "Page position pill",
+  "group": 2,
+  "order": 14,
+  "purpose": "Says where you are in a notebook or a PDF while you scroll or zoom: the page number (47 / 48) at the bottom trailing corner, the zoom (150 %) while you pinch. Tap the number to type a page and Go; drag the scroll indicator for the page scrubber with a thumbnail. It fades out 2 s after scrolling stops. For the pages themselves, use the Pages panel.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Pill": "The raised capsule. On a white page in the light themes its edge and shadow set it apart; on a page in the dark themes its fill does. Decoration.",
+    "Pill edge": "The 1 pt edge, at 3:1 on the area around the pages.",
+    "Page number": "The page in view and how many there are; tap it to go to a page.",
+    "Zoom": "The zoom while pinching, in the same pill at the top centre.",
+    "Scroll indicator": "The thin bar along the trailing edge; drag it to scrub through the pages.",
+    "Scroll indicator, dragging": "The indicator in accent while it is dragged.",
+    "Scrubber bubble": "Beside the indicator while dragging: a thumbnail of the page under the finger, its number and heading.",
+    "Thumbnail": "The small page in the bubble. Content. Decoration.",
+    "Go to page": "The small field the pill turns into: Page [23] of 48 and Go.",
+    "Field edge": "The 1 pt edge of the page field, at 3:1.",
+    "Go": "Goes to the typed page; off until the number is a page of this notebook.",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "page-position-pill-fill": "surface-raised",
+    "page-position-pill-edge": "outline-strong",
+    "page-position-pill-label": "on-surface",
+    "page-position-pill-muted": "on-surface-muted",
+    "page-position-pill-indicator": "outline-strong",
+    "page-position-pill-indicator-active": "accent",
+    "page-position-pill-thumb": "page",
+    "page-position-pill-thumb-edge": "outline",
+    "page-position-pill-field": "surface-sunken",
+    "page-position-pill-field-edge": "outline-strong",
+    "page-position-pill-go": "accent",
+    "page-position-pill-disabled": "on-surface-disabled",
+    "page-position-pill-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, page 47 of 48", "kind": "rest"},
+    {"key": "hover", "label": "Hover on the pill", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed: the pill, the indicator dragged", "kind": "pressed"},
+    {"key": "focused", "label": "Pill focused", "kind": "focused"},
+    {"key": "disabled", "label": "Go to page, no page typed: Go off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Pill", "token": "page-position-pill-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Pill", "token": "page-position-pill-fill", "against": "page", "kind": "decoration"},
+    {"state": "rest", "part": "Pill edge", "token": "page-position-pill-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Page number", "token": "page-position-pill-label", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "rest", "part": "Page number", "token": "page-position-pill-muted", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "rest", "part": "Zoom", "token": "page-position-pill-label", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "rest", "part": "Scroll indicator", "token": "page-position-pill-indicator", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Scrubber bubble", "token": "page-position-pill-label", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "rest", "part": "Scrubber bubble", "token": "page-position-pill-muted", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "rest", "part": "Thumbnail", "token": "page-position-pill-thumb", "against": "page-position-pill-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Thumbnail", "token": "page-position-pill-thumb-edge", "against": "page-position-pill-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Go to page", "token": "page-position-pill-field", "against": "page-position-pill-fill", "kind": "decoration"},
+    {"state": "rest", "part": "Go to page", "token": "page-position-pill-label", "against": "page-position-pill-field", "kind": "text"},
+    {"state": "rest", "part": "Field edge", "token": "page-position-pill-field-edge", "against": "page-position-pill-fill", "kind": "part"},
+    {"state": "rest", "part": "Go", "token": "page-position-pill-go", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "hover", "part": "Page number", "token": "page-position-pill-label", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "hover", "part": "Pill edge", "token": "page-position-pill-edge", "against": "surfaces", "kind": "part"},
+    {"state": "pressed", "part": "Page number", "token": "page-position-pill-label", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "pressed", "part": "Scroll indicator, dragging", "token": "page-position-pill-indicator-active", "against": "surfaces", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "page-position-pill-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Page number", "token": "page-position-pill-label", "against": "page-position-pill-fill", "kind": "text"},
+    {"state": "disabled", "part": "Go", "token": "page-position-pill-disabled", "against": "page-position-pill-fill", "kind": "disabled"},
+    {"state": "disabled", "part": "Field edge", "token": "page-position-pill-field-edge", "against": "page-position-pill-fill", "kind": "part"},
+    {"state": "disabled", "part": "Go to page", "token": "page-position-pill-muted", "against": "page-position-pill-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Page number pill", "use": "Vertical page flow: “47 / 48” at the bottom trailing corner while scrolling, gone 2 s after. Horizontal flow and PDFs keep it while the page turns; a PDF with page labels shows its own label (xii)."},
+    {"name": "Zoom pill", "use": "While pinching the page or the whiteboard: “150 %” at the top centre; it fades 1 s after the fingers lift. A double tap goes back to the page width."},
+    {"name": "Page scrubber", "use": "Drag the scroll indicator: the bubble beside it shows the page under the finger with its number and heading; pages jump while scrubbing."},
+    {"name": "Go to page", "use": "Tap the number: the pill opens into Page [ ] of 48 and Go; Return goes; Go is off until the number is a page of this notebook."},
+    {"name": "iPhone and phones", "use": "The pill sits above the floating tool bar at the bottom trailing corner; in a PDF it opens Go to page."}
+  ],
+  "rtl": "The pill sits at the bottom left in Arabic and the scroll indicator runs along the left edge; the bubble opens to its right. Numbers are Arabic digits (٤٧ / ٤٨); the zoom reads ١٥٠ ٪.",
+  "large_text": "The pill and the bubble grow with the text and keep one line; the field grows taller. The indicator keeps its size. The pill never covers more than the page's corner.",
+  "motion": "The pill and the indicator fade in when scrolling starts and fade out 2 s after it stops (duration-short); the zoom pill fades out 1 s after a pinch. The pill opens into Go to page with spring-snappy. Go scrolls to the page (duration-long). While scrubbing, pages jump without animation. Reduced motion: no opening animation, Go jumps. E-ink: the pill shows and hides at once and stays until the page is still.",
+  "reader": [
+    {"platform": "apple", "says": "“Page 47 of 48, button. Double-tap to go to a page.” The indicator: “Page 47 of 48, adjustable.” The zoom is announced once a pinch ends: “150 percent.”"},
+    {"platform": "android", "says": "“Page 47 of 48, button. Double-tap to go to a page.” The indicator: “Page 47 of 48, seek control.”"},
+    {"platform": "harmony", "says": "“Page 47 of 48, button.” The indicator: “Page 47 of 48, slider.”"}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "Our own pill over the page view, a Button that opens our Go to page field; our own indicator over the UIScrollView (the system indicator can't show a page bubble)", "colors": "Pill surface-raised (solid; Liquid Glass with this fallback) with a 1 pt outline-strong edge and a neutral shadow, numbers on-surface and on-surface-muted, indicator outline-strong, accent while dragged, field surface-sunken with an outline-strong edge, Go accent, off on-surface-disabled.", "behaviour": "Built by us: the adjustable trait on the indicator, the button on the pill, the number pad for the field, Return for Go, the 2 s fade, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "none", "control": "Our own pill (a Surface with Text, clickable) and our own scrollbar with a drag handle over the LazyColumn of pages (Compose has no page scrubber)", "colors": "The same element tokens; the field is a Material 3 TextField with TextFieldDefaults.colors.", "behaviour": "Built by us: the button role, the seek semantics on the scrollbar, KeyboardType.Number, 48 dp targets. To be checked with TalkBack (#236)."},
+    {"platform": "harmony", "step": "none", "control": "Our own pill and our own ScrollBar child bound to the List's Scroller (the system scroll bar takes a color but no bubble)", "colors": "The same element tokens; TextInput with type Number for the field.", "behaviour": "Built by us: the button role, the slider role on the bar. To be checked on a device (#236)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 2: Vertical page flow: scrolling (the 47 / 48 pill, 2 s), Page scrubber and go to page, the iPhone page flows; whiteboard zoom (45 %, 100 %); flow 4: PDF reader with the page pill and Go to page.",
+    "Spec 02 PAG-09 (gap, number at the bottom trailing corner, 2 s).",
+    "Element list for 1.0 (#234): page number pill, zoom pill, page scrubber with go to page.",
+    "Apple HIG Scroll views; Material 3 scrollbars (none in Compose); HarmonyOS Design ScrollBar."
+  ]
+}

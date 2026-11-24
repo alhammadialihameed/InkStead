@@ -1,0 +1,95 @@
+{
+  "id": "split-view",
+  "name": "Split view",
+  "group": 2,
+  "order": 10,
+  "purpose": "Two open tabs side by side in the workspace, or top and bottom, with a divider to drag between them: a PDF beside the notebook you write in. Each pane keeps its own title bar. The Split view menu swaps sides, turns to top and bottom, scrolls both together or closes the split. In a window under 600 pt there is no split. For a tab over the others, use the Floating window.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 15,
+  "parts": {
+    "Pane": "Each side: its own title bar and its document. The document is content. Decoration.",
+    "Pane title": "The name of the document in each pane's title bar.",
+    "Divider": "The sunken bar between the panes. Decoration.",
+    "Divider edge": "The 1 pt edge on both sides of the divider, at 3:1 so the line between the panes reads.",
+    "Grip": "The capsule in the middle of the divider: drag it to resize, double tap for half and half, long press for the Split view menu.",
+    "Grip, dragging": "The grip in accent while it is dragged.",
+    "Split view menu": "Swap sides, Top and bottom, Scroll together, Close split view.",
+    "Check": "The check before Scroll together when it is on: the selection mark.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the divider when it is focused by keyboard."
+  },
+  "tokens": {
+    "split-view-pane": "surface",
+    "split-view-bar": "surface-raised",
+    "split-view-title": "on-surface",
+    "split-view-meta": "on-surface-muted",
+    "split-view-page": "page",
+    "split-view-line": "template-line",
+    "split-view-divider": "surface-sunken",
+    "split-view-edge": "outline-strong",
+    "split-view-grip": "outline-strong",
+    "split-view-grip-active": "accent",
+    "split-view-menu": "surface-raised",
+    "split-view-menu-edge": "outline",
+    "split-view-menu-item": "on-surface",
+    "split-view-check": "accent",
+    "split-view-disabled": "on-surface-disabled",
+    "split-view-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, half and half", "kind": "rest"},
+    {"key": "selected", "label": "Scroll together on", "kind": "selected"},
+    {"key": "hover", "label": "Hover on the grip", "kind": "hover"},
+    {"key": "pressed", "label": "Dragging the grip", "kind": "pressed"},
+    {"key": "focused", "label": "Divider focused", "kind": "focused"},
+    {"key": "disabled", "label": "Scroll together off beside a typed note", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Pane", "token": "split-view-pane", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Pane", "token": "split-view-page", "against": "split-view-pane", "kind": "decoration"},
+    {"state": "rest", "part": "Pane title", "token": "split-view-title", "against": "split-view-bar", "kind": "text"},
+    {"state": "rest", "part": "Pane title", "token": "split-view-meta", "against": "split-view-bar", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "split-view-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Divider edge", "token": "split-view-edge", "against": "split-view-pane", "kind": "part"},
+    {"state": "rest", "part": "Divider edge", "token": "split-view-edge", "against": "split-view-bar", "kind": "part"},
+    {"state": "rest", "part": "Grip", "token": "split-view-grip", "against": "split-view-divider", "kind": "part"},
+    {"state": "selected", "part": "Split view menu", "token": "split-view-menu-item", "against": "split-view-menu", "kind": "text"},
+    {"state": "selected", "part": "Split view menu", "token": "split-view-menu-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Check", "token": "split-view-check", "against": "split-view-menu", "kind": "part"},
+    {"state": "hover", "part": "Grip", "token": "split-view-grip", "against": "split-view-divider", "kind": "part"},
+    {"state": "pressed", "part": "Grip, dragging", "token": "split-view-grip-active", "against": "split-view-divider", "kind": "part"},
+    {"state": "pressed", "part": "Divider edge", "token": "split-view-edge", "against": "split-view-pane", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "split-view-focus", "against": "split-view-pane", "kind": "focus"},
+    {"state": "focused", "part": "Focus ring", "token": "split-view-focus", "against": "split-view-bar", "kind": "focus"},
+    {"state": "focused", "part": "Grip", "token": "split-view-grip", "against": "split-view-divider", "kind": "part"},
+    {"state": "disabled", "part": "Split view menu", "token": "split-view-disabled", "against": "split-view-menu", "kind": "disabled"},
+    {"state": "disabled", "part": "Split view menu", "token": "split-view-menu-item", "against": "split-view-menu", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Side by side", "use": "Two tabs beside each other; the one opened beside goes on the leading side. Drag to a third, half or two thirds; the pen tray sits in the pane being written in."},
+    {"name": "Top and bottom", "use": "For a portrait iPad: the PDF above, the notebook below; the divider drags up and down."},
+    {"name": "Split view menu", "use": "From Beside on the tab or a long press on the grip: Swap sides, Top and bottom, Scroll together (two pages that move as one), Close split view (both stay as tabs)."},
+    {"name": "Narrow window", "use": "Under 600 pt there is no split: the other tab waits in the strip as an ordinary tab, and Open beside is not offered."}
+  ],
+  "rtl": "The panes mirror: the leading pane is at the right in Arabic, and Swap sides moves it to the left. The grip and the menu are the same; the menu's checks sit at the right.",
+  "large_text": "The title bars and the menu grow with the text; the divider and the grip keep their size. Each pane keeps at least 320 pt; when two can't fit, the split closes into tabs.",
+  "motion": "Opening a split, the panes slide apart with spring-smooth; dragging, the panes follow the finger and snap to a third, half or two thirds with spring-smooth; swapping, the panes trade places. Haptic: a light tick at each snap. Reduced motion: the panes jump to their place and crossfade in duration-short. E-ink: at once, no snap animation.",
+  "reader": [
+    {"platform": "apple", "says": "“Divider, 50 percent, adjustable.” Swipe up or down moves it to the next stop (a third, half, two thirds). Actions: Swap sides, Top and bottom, Close split view."},
+    {"platform": "android", "says": "“Divider, 50 percent, seek control.” Volume keys or swipes move it to the next stop; custom actions: Swap sides, Top and bottom, Close split view."},
+    {"platform": "harmony", "says": "“Divider, 50 percent, slider.” Swipes move it to the next stop."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "Our own split: two panes in an HStack (VStack for top and bottom) with our divider view (NavigationSplitView and UISplitViewController have fixed column roles and no grip between two equal documents)", "colors": "Divider surface-sunken with 1 pt outline-strong edges, grip outline-strong, accent while dragged, focus-ring when focused; the Split view menu is our popover in the element tokens.", "behaviour": "Built by us: drag with snap points, double tap for half and half, the adjustable trait for VoiceOver, arrow keys on the focused divider, the pointer turns to a resize shape over the grip, the snap haptic, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-style", "control": "Two panes in a Row (Column for top and bottom) with the Material 3 VerticalDragHandle as the grip (material3 1.4)", "colors": "DragHandleColors: color outline-strong, pressedColor and draggedColor accent; the panes sit as rounded containers with a 1 dp outline-strong edge on the sunken gap, drawn by us.", "behaviour": "Kept from the handle: the drag, the press and drag sizes, 48 dp target. Added by us: snap points, the seek semantics and custom actions, the snap haptic. To be checked with TalkBack and a keyboard (#236)."},
+    {"platform": "harmony", "step": "own-control", "control": "Our own split: two panes in a Row (Column) with our divider and a PanGesture (RowSplit and ColumnSplit draw a plain line that takes no color and no grip)", "colors": "The same element tokens; focusBox({ strokeColor: focus-ring }) on the divider.", "behaviour": "Built by us: drag with snap points, the slider role for the screen reader, keyboard arrows, the haptic. To be checked on a device (#236)."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 13: Workspace: side by side, the note beside, Split view menu, Side by side: sides swapped, top and bottom, Open beside; flow 2: Editor: narrow window; flow 4: Read A3.",
+    "Finished element pages (the catalog): Split view (an edge on both sides of the divider and a grip).",
+    "Element list for 1.0 (#234): divider with grip, Split view menu, top and bottom.",
+    "Apple HIG Split views; Material 3 adaptive panes (pane expansion and drag handle); HarmonyOS Design multi-window and split layouts."
+  ]
+}
