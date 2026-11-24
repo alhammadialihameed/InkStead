@@ -553,6 +553,8 @@ private struct ToolButton: View {
 
     /// Larger in e-ink mode (M9).
     private var side: CGFloat { max(Tokens.Size.toolButton, DisplaySettings.shared.hitTarget) }
+    /// The width a tool object is tapped in.
+    private static let target = Tokens.Size.hitTarget
 
     @Environment(\.inkColors) private var colors
 
@@ -577,9 +579,13 @@ private struct ToolButton: View {
                 .frame(width: 34, height: 84, alignment: .top)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                 .inkAnimation(Tokens.Motion.select, value: isSelected)
+                // At least 44 pt to tap (HIG: Buttons), the object still 34 wide; the padding
+                // below gives the row its spacing back, so the tray looks as it did.
+                .frame(width: Self.target, height: 84)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, -(Self.target - 34) / 2)
         .padding(.bottom, -Tokens.Spacing.s2)
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value ?? ""))
