@@ -103,6 +103,7 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * todo.txt (LRN-13) and calendar.txt (LRN-14): plain text files with a list view and a text
@@ -447,15 +448,7 @@ private fun TodoInputBar(projects: List<String>, contexts: List<String>, onAdd: 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2)) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.kb_todo_input)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f).testTag("todoInput"),
-                )
+                InkTextField(input, { input = it }, stringResource(R.string.kb_todo_input), modifier = Modifier.weight(1f).testTag("todoInput"), showLabel = false, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
                 KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_add_task), enabled = input.isNotBlank(), tag = "todoAdd") { add() }
             }
         }
@@ -715,15 +708,7 @@ private fun CalendarInputBar(picked: LocalDate, today: LocalDate, locale: Locale
                     icon = R.drawable.ic_kb_calendar,
                     tag = "calendarDate",
                 ) { pickDate = true }
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.kb_calendar_input)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f).testTag("calendarInput"),
-                )
+                InkTextField(input, { input = it }, stringResource(R.string.kb_calendar_input), modifier = Modifier.weight(1f).testTag("calendarInput"), showLabel = false, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
                 KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_add_entry), enabled = input.isNotBlank(), tag = "calendarAdd") { add() }
             }
         }

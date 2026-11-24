@@ -73,6 +73,7 @@ import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * M2b part 2 on the sync screens (flow 7): "Choose how to sync" with sync off, the transports of
@@ -165,15 +166,7 @@ private fun TurnOnPanel(
         Column(Modifier.padding(Spacing.s4)) {
             Text(intro, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.sync_device_name)) },
-                supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth().testTag("syncMethodDeviceName"),
-            )
+            InkTextField(name, { name = it }, stringResource(R.string.sync_device_name), modifier = Modifier.fillMaxWidth().testTag("syncMethodDeviceName"), hint = stringResource(R.string.sync_device_name_hint), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InkButton(stringResource(R.string.sync_turn_on), {

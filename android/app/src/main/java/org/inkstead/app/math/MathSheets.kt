@@ -89,6 +89,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /** The math settings of this device (AUD-18). The separator follows the app's language. */
 object MathPrefs {
@@ -280,14 +281,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         if (recognition?.fromText == true) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         if (readFailed) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         LeftToRight {
-            OutlinedTextField(
-                value = formula,
-                onValueChange = { formula = it; outcome = null },
-                label = { Text(stringResource(R.string.math_type_formula)) },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                modifier = Modifier.fillMaxWidth().testTag("mathFormula"),
-            )
+            InkTextField(formula, { formula = it; outcome = null }, stringResource(R.string.math_type_formula), modifier = Modifier.fillMaxWidth().testTag("mathFormula"), lines = 2, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
         }
         LeftToRight {
             Column(Modifier.fillMaxWidth()) {
@@ -480,15 +474,7 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                         Box(Modifier.size(12.dp).background(Color(runCatching { InkColor.toArgb(s.color) }.getOrDefault(0xFF1F6FEB.toInt())), CircleShape))
-                        OutlinedTextField(
-                            value = s.expr,
-                            onValueChange = { v -> fields = fields.copy(series = fields.series.mapIndexed { j, old -> if (j == i) old.copy(expr = v) else old }) },
-                            placeholder = { Text(stringResource(R.string.math_series_hint)) },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
-                            modifier = Modifier.weight(1f).testTag("graphSeries-$i"),
-                        )
+                        InkTextField(s.expr, { v -> fields = fields.copy(series = fields.series.mapIndexed { j, old -> if (j == i) old.copy(expr = v) else old }) }, stringResource(R.string.math_series_hint), modifier = Modifier.weight(1f).testTag("graphSeries-$i"), showLabel = false, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
                         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.math_remove_function), { fields = fields.copy(series = fields.series.filterIndexed { j, _ -> j != i }) })
                     }
                     val error = small?.curves?.getOrNull(i)?.error

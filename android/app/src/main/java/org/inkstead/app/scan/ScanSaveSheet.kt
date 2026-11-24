@@ -71,6 +71,8 @@ import org.inkstead.app.reader.NotePickerDialog
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.isolate
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
@@ -192,13 +194,7 @@ internal fun ScanSaveSheet(
                 if (OcrBridge.available) RecognizeCard(form, count) { onForm(form.copy(recognize = it)) }
                 val problem = ScanSave.problem(form, count, intoNotebook)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        onClick = onCancel,
-                        enabled = !flow.saving,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, ink.outline),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("scanSaveCancel"),
-                    ) { Text(stringResource(R.string.cancel), color = ink.onSurface, fontWeight = FontWeight.SemiBold) }
+                    InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Secondary, enabled = !flow.saving, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("scanSaveCancel"))
                     Button(
                         onClick = onSave,
                         enabled = problem == null && !flow.saving,
