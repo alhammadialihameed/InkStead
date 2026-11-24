@@ -8,13 +8,9 @@
   ]
  },
  "iPhone": {
-  "InksteadTests": [
-   "MoreShapesTests",
-   "PencilGrainTests"
-  ],
+  "InksteadTests": [],
   "InksteadUITests": [
-   "PhoneGateUITests",
-   "PhoneToolsUITests"
+   "PhoneGateUITests"
   ]
  },
  "Tablet": [
