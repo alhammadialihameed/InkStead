@@ -63,6 +63,7 @@ import { CRASH_PROMPT_KEY, SafeMode } from '../crash/CrashModel';
 import { CrashPromptPanel } from '../crash/CrashViews';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { openNotebookPaths } from '../search/HandwritingQueueRules';
+import { launchSection, StartupGate } from '../perf/StartupGate';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -169,6 +170,12 @@ struct Index {
   @StorageLink('inkstead.intent') @Watch('onIntent') intent: string = '';
 
   aboutToAppear(): void {
+    launchSection('launch: page setup', () => this.setUp());
+    // #258: loading the AI models waits until the library is on screen.
+    StartupGate.openAfterFirstFrame(this.getUIContext());
+  }
+
+  private setUp(): void {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     // AUD-23: "Keep views up to date" follows the app's library.

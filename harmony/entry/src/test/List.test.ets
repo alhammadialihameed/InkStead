@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import startupQueueTest from './StartupQueue.test';
 import inkDesignTest from './InkDesign.test';
 import pageRotateTest from './PageRotate.test';
 import stickyNoteTest from './StickyNote.test';
@@ -165,4 +166,5 @@ export default function testsuite() {
   pageVideoTest();
   catalogFontsTest();
   wetInkTest();
+  startupQueueTest();
 }

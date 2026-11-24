@@ -93,14 +93,19 @@ object NativeAi : AiSupport {
         return services.getOrPut(lib.id()) {
             NativeAiService(lib.aiAssistant()).also { service ->
                 // Loads the downloaded local models and brings the vectors up to date, off the
-                // main thread. The memory is not known here: the models were checked on download.
-                thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
-                    // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
-                    runCatching { service.attachSystemModel(systemModel()) }
-                    runCatching {
-                        if (service.loadLocalModels(0).embed != null) service.updateIndex()
-                    }
-                }
+                // main thread, once the library is on screen (#258). The memory is not known here:
+                // the models were checked on download.
+                org.inkstead.app.perf.StartupGate.later("launch: ai models") { startModels(service) }
+            }
+        }
+    }
+
+    private fun startModels(service: NativeAiService) {
+        thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
+            // The system model (Gemini Nano, Play build) when the device has it (AUD-23).
+            runCatching { service.attachSystemModel(systemModel()) }
+            runCatching {
+                if (service.loadLocalModels(0).embed != null) service.updateIndex()
             }
         }
     }
