@@ -1440,7 +1440,10 @@ fun NotebookEditorScreen(
                 if (infoOpen && !bare) {
                     val sideModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(340.dp)
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    NotebookInfo(controller, state, audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
+                    // Info shows the open page's paper: it follows the page apart from [state].
+                    FollowPage({ page }) { open ->
+                        NotebookInfo(controller, state.on(open), audio?.recordings?.size, cards != null, onClose = { infoOpen = false }, modifier = sideModifier)
+                    }
                 }
                 if (panelAtEnd) sidePanel()
             }
@@ -1486,7 +1489,8 @@ fun NotebookEditorScreen(
                 },
             )
         }
-        if (showsOverview) {
+        // The overview marks the open page: it follows the page apart from [state] (a scroll changes only the page).
+        if (showsOverview) FollowPage({ page }) { open ->
             PageOverview(
                 toast = toast?.takeIf { toastReady },
                 toastAction = toastAction?.let { (label, act) ->
@@ -1496,7 +1500,7 @@ fun NotebookEditorScreen(
                         toastAction = null
                     }
                 },
-                state = state.copy(savedVersions = saved),
+                state = state.on(open).copy(savedVersions = saved),
                 title = state.notebookTitle,
                 actions = pageActions,
                 overview = OverviewActions(

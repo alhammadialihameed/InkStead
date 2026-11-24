@@ -134,7 +134,7 @@ internal fun PageOverview(
                     )
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = if (phone) 100.dp else 140.dp),
-                        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, top = Spacing.s4, bottom = if (selecting) 120.dp else Spacing.s6),
+                        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, top = Spacing.s4, bottom = if (selecting) (if (phone) 200.dp else 120.dp) else Spacing.s6),
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
                         modifier = Modifier.weight(1f).navigationBarsPadding().testTag("overviewGrid"),
@@ -383,7 +383,12 @@ private fun SelectionBar(
         shadowElevation = 6.dp,
         modifier = Modifier.testTag("overviewBar"),
     ) {
-        Row(Modifier.padding(horizontal = Spacing.s2)) {
+        // On a phone the eight actions (64 dp each at least) don't fit one row: they go on to a second row instead
+        // of running off the screen, where Move to and Delete couldn't be reached.
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = Spacing.s2),
+        ) {
             // PAG-28 (`Pages: rotate`): Rotate left and Rotate right come first.
             BarAction(R.drawable.ic_rotate, R.string.m12_rotate_left, "overviewRotateLeft", enabled) { onRotate(-1) }
             BarAction(R.drawable.ic_rotate_right, R.string.m12_rotate_right, "overviewRotateRight", enabled) { onRotate(1) }
