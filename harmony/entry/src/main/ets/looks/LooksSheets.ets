@@ -30,6 +30,7 @@ import {
   ON_COLOR
 } from './LooksModel';
 import { colorLabel, coverLabel, FolderArt, isDark, symbolLabel, symbolResource } from './LooksViews';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // M9 sheets: "Color and symbol" for a folder and "Cover" for a notebook. Changes apply at once;
 // Done closes. Drawn as overlays inside the screen, like the folder picker.
@@ -501,12 +502,12 @@ function sheetHeader(title: Resource, c: ThemeColors, onDone: () => void) {
       .fontWeight(FontWeights.headline)
       .fontColor(c.onSurface)
       .layoutWeight(1)
-    Button($r('app.string.done'))
-      .fontColor(c.accent)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .onClick(() => onDone())
-      .id('looksDone')
+    InkButton({
+      label: $r('app.string.done'),
+      variant: InkButtonVariant.QUIET,
+      controlId: 'looksDone',
+      onTap: () => onDone()
+    })
   }
   .width('100%')
   .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, Spacing.s2))

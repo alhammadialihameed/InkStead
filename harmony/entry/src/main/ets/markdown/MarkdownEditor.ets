@@ -109,6 +109,7 @@ import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './Prope
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -735,18 +736,14 @@ export struct MarkdownEditor {
   /** One view on the title bar's track: the open one raised, in the accent. */
   @Builder
   viewTab(label: Resource, mode: NoteView) {
-    Button(label, { type: ButtonType.Normal })
-      .height(32)
-      .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.headline)
-      .fontColor(this.mode === mode ? this.c().accent : this.c().onSurface)
-      .backgroundColor(this.mode === mode ? this.c().surfaceRaised : Color.Transparent)
-      .borderRadius(8)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: `view-${mode}`,
+      onTap: () => this.setMode(mode)
+    })
       .shadow(this.mode === mode ? { radius: 3, color: '#1F000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
       .accessibilitySelected(this.mode === mode)
-      .onClick(() => this.setMode(mode))
-      .id(`view-${mode}`)
   }
 
   @Builder
@@ -1092,14 +1089,12 @@ export struct MarkdownEditor {
       this.barDivider()
     }
     if (this.dateHint.length > 0) {
-      Button(this.dateHint, { type: ButtonType.Capsule, stateEffect: true })
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onAccentContainer)
-        .backgroundColor(this.c().accentContainer)
-        .height(Size.hitTarget - Spacing.s2)
-        .accessibilityText($r('app.string.kn_use_date', this.dateHint))
-        .onClick(() => this.acceptDateHint())
-        .id('fmt-datehint')
+      InkButton({
+        label: this.dateHint,
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'fmt-datehint',
+        onTap: () => this.acceptDateHint()
+      })
     }
     if (this.caretTask) {
       this.iconButton(KIcons.calendar, $r('app.string.kn_task_dates'), 'fmt-taskdate', () => this.openDateSheet(), false)
@@ -1278,17 +1273,13 @@ export struct MarkdownEditor {
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
-        Button($r('app.string.cancel'), { type: ButtonType.Normal })
-          .fontSize(TypeSize.caption)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(8)
-          .height(28)
-          .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'linkCancel',
+          onTap: () => this.cancelLinkPicker()
+        })
           .responseRegion({ x: 0, y: -8, width: '100%', height: 44 })
-          .onClick(() => this.cancelLinkPicker())
-          .id('linkCancel')
       }
       .width('100%')
       .padding(edges(10, 4, Spacing.s2, 4))

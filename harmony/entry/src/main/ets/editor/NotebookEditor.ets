@@ -146,7 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSlider, InkSwitch } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -1369,19 +1369,17 @@ export struct NotebookEditor {
             }
 
             if (this.backIndex >= 0) {
-              Button($r('app.string.canvas_back_to_page', this.backIndex + 1))
-                .fontSize(TypeSize.callout)
-                .height(Size.hitTarget)
-                .backgroundColor(this.c().surfaceRaised)
-                .fontColor(this.c().accent)
-                .border({ width: 1, color: this.c().outline })
-                .position({ x: Spacing.s4, y: Spacing.s4 })
-                .id('backToPage')
-                .onClick(() => {
+              InkButton({
+                label: $r('app.string.canvas_back_to_page', this.backIndex + 1),
+                variant: InkButtonVariant.SECONDARY,
+                controlId: 'backToPage',
+                onTap: () => {
                   const i = this.backIndex;
                   this.backIndex = -1;
                   this.controller?.openPageAt(i);
-                })
+                }
+              })
+                .position({ x: Spacing.s4, y: Spacing.s4 })
             }
 
             // Flow 5: the audio capsule under the title bar, at the top of the page.
@@ -1744,14 +1742,12 @@ export struct NotebookEditor {
           .borderRadius(12)
           .backgroundColor(this.c().surfaceSunken)
         }
-        Button($r('app.string.r2_find_done'), { type: ButtonType.Normal })
-          .height(40)
-          .borderRadius(11)
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => this.closeFind())
-          .id('findDone')
+        InkButton({
+          label: $r('app.string.r2_find_done'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'findDone',
+          onTap: () => this.closeFind()
+        })
       }
       .width('100%')
       if (this.currentFindUnplaced()) {
@@ -1968,21 +1964,16 @@ export struct NotebookEditor {
           .onClick(() => this.cardsFromTape())
           .id('tapeMakeCards')
 
-          Button($r('app.string.study_peel_all'), { type: ButtonType.Normal })
-            .height(40)
-            .padding({ left: 14, right: 14 })
-            .borderRadius(11)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.c().outline, radius: 11 })
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.study_peel_all'),
+            variant: InkButtonVariant.SECONDARY,
+            controlId: 'tapePeelAll',
+            onTap: () => {
               // Peels every strip, or covers them all again once they are all peeled.
               this.tapePeeled = !this.tapePeeled;
               this.setAllTape(this.tapePeeled);
-            })
-            .id('tapePeelAll')
+            }
+          })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -2049,21 +2040,16 @@ export struct NotebookEditor {
           .onClick(() => this.studyTapeCards(made))
           .id('tapeStudyNow')
 
-          Button($r('app.string.cg_not_now'), { type: ButtonType.Normal })
-            .height(Size.hitTarget)
-            .padding({ left: 14, right: 14 })
-            .borderRadius(11)
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.c().outline, radius: 11 })
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.cg_not_now'),
+            variant: InkButtonVariant.SECONDARY,
+            controlId: 'tapeNotNow',
+            onTap: () => {
               if (this.cards !== undefined) {
                 this.cards.tapeMade = undefined;
               }
-            })
-            .id('tapeNotNow')
+            }
+          })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -2194,21 +2180,18 @@ export struct NotebookEditor {
           .borderRadius(16)
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .id('quickCount')
-        Button($r('app.string.study_done'), { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(18)
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.study_done'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'quickDone',
+          onTap: () => {
             const made = cards.end();
             if (made > 0) {
               this.toast(plural(getContext(this), $r('app.plural.study_cards_made'), made));
             }
             this.applyCardMarks();
-          })
-          .id('quickDone')
+          }
+        })
       }
       .padding({ start: LengthMetrics.vp(18), end: LengthMetrics.vp(8), top: LengthMetrics.vp(6), bottom: LengthMetrics.vp(6) })
       .backgroundColor(this.c().surfaceRaised)
@@ -3054,12 +3037,13 @@ export struct NotebookEditor {
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
                 .id('notebookPaperSummary')
-              Button($r('app.string.paper_change'))
-                .fontColor(this.c().accent)
-                .backgroundColor(Color.Transparent)
+              InkButton({
+                label: $r('app.string.paper_change'),
+                variant: InkButtonVariant.QUIET,
+                controlId: 'notebookPaperChange',
+                onTap: () => this.openPaperDefaults()
+              })
                 .constraintSize({ minHeight: Size.hitTarget })
-                .onClick(() => this.openPaperDefaults())
-                .id('notebookPaperChange')
             }
             .width('100%')
             .padding({ start: LengthMetrics.vp(28) })

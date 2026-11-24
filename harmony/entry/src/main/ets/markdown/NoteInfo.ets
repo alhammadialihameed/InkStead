@@ -20,7 +20,7 @@ import { isStatusKey, statusColors } from '../knowledge/Flow3Logic';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
 import { cleanTag, propertyKey } from './PropertyLine';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 /** The Details of the info panel and the note's tags, read from the text and its spans. */
 export class NoteStats {
@@ -182,14 +182,10 @@ export struct NoteInfo {
   /** One of the two tabs on their sunken track, the open one raised. */
   @Builder
   tabButton(value: string, label: Resource) {
-    Button(label, { type: ButtonType.Normal })
-      .height(32)
-      .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-      .fontSize(TypeSize.footnote)
-      .fontWeight(FontWeights.headline)
-      .fontColor(this.tab === value ? this.c().accent : this.c().onSurface)
-      .backgroundColor(this.tab === value ? this.c().surfaceRaised : Color.Transparent)
-      .borderRadius(8)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET
+    })
       .shadow(this.tab === value ? { radius: 3, color: '#1F000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
@@ -473,18 +469,20 @@ export struct NoteInfo {
         .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.adding = 0;
-          })
-        Button($r('app.string.f3_info_add_property'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .enabled(propertyKey(this.newKey).length > 0)
-          .onClick(() => this.submitProperty())
-          .id('infoPropAdd')
+          }
+        })
+        InkButton({
+          label: $r('app.string.f3_info_add_property'),
+          variant: InkButtonVariant.PRIMARY,
+          available: propertyKey(this.newKey).length > 0,
+          controlId: 'infoPropAdd',
+          onTap: () => this.submitProperty()
+        })
       }
       .width('100%')
     }
@@ -513,13 +511,11 @@ export struct NoteInfo {
           .maxLines(1)
           .layoutWeight(1)
         if (unlinked) {
-          Button($r('app.string.link_action'))
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().accent)
-            .backgroundColor(this.c().accentContainer)
-            .height(Size.hitTarget - 12)
-            .borderRadius(Radius.full)
-            .onClick(() => this.linkMention(r))
+          InkButton({
+            label: $r('app.string.link_action'),
+            variant: InkButtonVariant.SECONDARY,
+            onTap: () => this.linkMention(r)
+          })
         }
       }
       .width('100%')

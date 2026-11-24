@@ -20,7 +20,7 @@ import {
   strengthLabel
 } from './EncryptionModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /** The label under the strength bar. */
 export function strengthText(label: StrengthLabel): Resource {
@@ -311,20 +311,22 @@ export struct EncryptionSheet {
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s3 }) {
-        Button($r('app.string.enc_copy'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.enc_copy'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'encCodeCopy',
+          onTap: () => copyText(this.code, $r('app.string.enc_code_copied'))
+        })
           .layoutWeight(1)
-          .onClick(() => copyText(this.code, $r('app.string.enc_code_copied')))
-          .id('encCodeCopy')
-        Button($r('app.string.enc_done'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.enc_done'),
+          variant: InkButtonVariant.PRIMARY,
+          fill: true,
+          controlId: 'encCodeDone',
+          onTap: () => this.onDone(true)
+        })
           .layoutWeight(1)
-          .onClick(() => this.onDone(true))
-          .id('encCodeDone')
       }
       .width('100%')
     }
@@ -344,13 +346,13 @@ export struct EncryptionSheet {
         .fontWeight(FontWeights.title)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Button($r('app.string.cancel'))
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
-        .enabled(!this.busy)
-        .onClick(() => this.onDone(false))
-        .id('encSheetCancel')
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.QUIET,
+        available: !this.busy,
+        controlId: 'encSheetCancel',
+        onTap: () => this.onDone(false)
+      })
     }
     .width('100%')
   }

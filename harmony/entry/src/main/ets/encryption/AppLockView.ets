@@ -10,7 +10,7 @@ import { AppLockCenter } from './AppLockCenter';
 import { APP_LOCK_AFTER } from './AppLockModel';
 import { autoLockLabel } from './EncryptionSettingsView';
 import { Announcer } from '../common/Accessibility';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 function text(context: Context, res: Resource): string {
   try {
@@ -81,15 +81,14 @@ export struct AppLockScreen {
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
         .textAlign(TextAlign.Center)
-      Button($r('app.string.enc_unlock'))
-        .fontColor(this.c().onAccent)
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .backgroundColor(this.c().accent)
+      InkButton({
+        label: $r('app.string.enc_unlock'),
+        variant: InkButtonVariant.PRIMARY,
+        fill: true,
+        controlId: 'appLockUnlock',
+        onTap: () => this.ask()
+      })
         .width('100%')
-        .height(Size.hitTarget + 4)
-        .onClick(() => this.ask())
-        .id('appLockUnlock')
     }
     .constraintSize({ maxWidth: 400 })
     .padding(Spacing.s8)

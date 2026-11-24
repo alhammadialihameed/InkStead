@@ -60,7 +60,7 @@ import {
   summaryOf
 } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 const PAGE = 500;
 const DEFAULT_WIDTH = 160;
@@ -1017,16 +1017,18 @@ export struct BasesView {
         .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.cancel'), { type: ButtonType.Capsule })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.editing = false;
-          })
-        Button($r('app.string.kn_save'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .onClick(() => this.saveCell())
+          }
+        })
+        InkButton({
+          label: $r('app.string.kn_save'),
+          variant: InkButtonVariant.PRIMARY,
+          onTap: () => this.saveCell()
+        })
       }
       .width('100%')
     }
@@ -1054,11 +1056,12 @@ export struct BasesView {
         .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.kn_create'), { type: ButtonType.Capsule })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .enabled(this.newTitle.trim().length > 0)
-          .onClick(() => this.addCard())
+        InkButton({
+          label: $r('app.string.kn_create'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.newTitle.trim().length > 0,
+          onTap: () => this.addCard()
+        })
       }
       .width('100%')
     }

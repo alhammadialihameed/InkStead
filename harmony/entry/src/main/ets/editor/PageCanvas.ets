@@ -134,6 +134,7 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 interface ScreenPoint {
   x: number;
@@ -708,15 +709,14 @@ export struct PageCanvas {
       // Recognize this page, for the screen reader on a page without recognized text yet. ArkUI
       // has no named screen reader actions, so it is a button that shows only then.
       if (this.revision >= 0 && this.showsRecognize()) {
-        Button($r('app.string.a11y_recognize_page'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outlineStrong })
+        InkButton({
+          label: $r('app.string.a11y_recognize_page'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'recognizePage',
+          onTap: () => this.recognizeThisPage()
+        })
           .constraintSize({ minHeight: Size.hitTarget })
           .margin({ top: Spacing.s2 })
-          .id('recognizePage')
-          .onClick(() => this.recognizeThisPage())
       }
 
       if (this.selectionCount > 0) {
@@ -724,20 +724,18 @@ export struct PageCanvas {
         this.selectionBar()
       }
       if (this.pasteAt.length === 2) {
-        Button($r('app.string.canvas_paste'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .height(Size.hitTarget)
-          .position({ x: this.pasteAt[0] * this.viewScale + this.ox - 40,
-            y: this.pasteAt[1] * this.viewScale + this.oy - Size.hitTarget - 8 })
-          .id('canvasPaste')
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.canvas_paste'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'canvasPaste',
+          onTap: () => {
             const at = this.pasteAt;
             this.pasteAt = [];
             this.input?.paste(at[0], at[1]);
-          })
+          }
+        })
+          .position({ x: this.pasteAt[0] * this.viewScale + this.ox - 40,
+            y: this.pasteAt[1] * this.viewScale + this.oy - Size.hitTarget - 8 })
       }
       if (this.menuAt.length === 2) {
         this.longPressMenu()
@@ -2755,13 +2753,12 @@ export struct PageCanvas {
 
   @Builder
   menuButton(label: Resource, id: string, kind: string) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontColor(this.c().accent)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .id(id)
-      .onClick(() => this.insertFromMenu(kind))
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: () => this.insertFromMenu(kind)
+    })
   }
 
   /** A small pill with text, centered on a point. */
@@ -3447,26 +3444,32 @@ export struct PageCanvas {
           Text(this.usesText(l)).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
         }
         Row({ space: 4 }) {
-          Button($r('app.string.live_math_keep'), { type: ButtonType.Normal })
-            .backgroundColor(Color.Transparent).fontColor(this.c().accent)
-            .onClick(() => this.keepAnswer(l))
-            .id('liveMathKeep')
-          Button($r('app.string.live_math_copy'), { type: ButtonType.Normal })
-            .backgroundColor(Color.Transparent).fontColor(this.c().accent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.live_math_keep'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'liveMathKeep',
+            onTap: () => this.keepAnswer(l)
+          })
+          InkButton({
+            label: $r('app.string.live_math_copy'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'liveMathCopy',
+            onTap: () => {
               copyText(l.answer);
               this.liveCard = null;
               this.redrawDry();
-            })
-            .id('liveMathCopy')
-          Button($r('app.string.live_math_hide'), { type: ButtonType.Normal })
-            .backgroundColor(Color.Transparent).fontColor(this.c().accent)
-            .onClick(() => {
+            }
+          })
+          InkButton({
+            label: $r('app.string.live_math_hide'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'liveMathHide',
+            onTap: () => {
               this.liveHidden.push(answerKey(l));
               this.liveCard = null;
               this.redrawDry();
-            })
-            .id('liveMathHide')
+            }
+          })
         }
       }
     }
