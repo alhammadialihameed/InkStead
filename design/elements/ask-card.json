@@ -119,7 +119,7 @@
     {"platform": "android", "step": "none", "control": "Our own card in a Popup placed beside the selection (phones: ModalBottomSheet); suggestions as Material 3 SuggestionChip; the field a TextField.", "colors": "Surface(color = ask-card-card, border = 1.dp ask-card-edge); SuggestionChip border ask-card-chip-edge, labelColor ask-card-chip-label; TextFieldColors container ask-card-field, unfocusedIndicator ask-card-field-edge; FilledIconButton Send with ask-card-send, disabled ask-card-send-disabled and ask-card-send-disabled-icon.", "behaviour": "Native chips and field keep their roles and ripple; the card is ours with Back to close. To be checked on a device with TalkBack (#236)."},
     {"platform": "harmony", "step": "none", "control": "Our own card in a bindPopup beside the selection (phones: bindSheet); TextInput for the question.", "colors": "Card backgroundColor ask-card-card, border ask-card-edge; chips as capsule Buttons with border ask-card-chip-edge; TextInput backgroundColor ask-card-field; focusBox ask-card-focus.", "behaviour": "Ours: accessibilityText and roles, press effect, back closes. To be checked on a device with ScreenReader (#236)."}
   ],
-  "icons": [],
+  "icons": ["send"],
   "sources": [
     "Canvas \"Inkstead screens\": Lasso: Ask, Ask about the selection, Ask: the answer, Ask: the answer on the page (flow 14, M12); Recording: Ask and Ask during the recording (flow 5, M12 additions).",
     "Element list for 1.0 (#234): Ask card (M12).",
