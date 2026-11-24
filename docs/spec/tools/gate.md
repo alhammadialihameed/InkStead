@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `86fecf20`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `bb4d52c9`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -192,7 +192,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 make a box | — | ✅ 24 Nov · app | ❌ failed 24 Nov · app | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
 | T2 tap to edit | ✅ 2 24 Nov | ✅ 24 Nov · app/core | ✅ 24 Nov · core | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
-| T3 format bar, Done | — | — iPhone only | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 7/8 24 Nov (1 skipped) · app | — |
+| T3 format bar, Done | — | — iPhone only | ✅ 24 Nov · app | — | ✅ 8/10 24 Nov · app | ✅ 7/10 24 Nov (1 skipped) · app | — |
 | T4 handwriting | — | ✅ 24 Nov · core | ✅ 24 Nov · core | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 shortcuts | — | ✅ 24 Nov · core | ✅ 24 Nov · core | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T6 right to left | ✅ 1 24 Nov | ✅ 24 Nov · core | ✅ 24 Nov · core | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
@@ -338,11 +338,11 @@ the specs name.
 
 **Android tablet emulator (`Inkstead_Tablet`)**, `connectedDebugAndroidTest` with the native core:
 
-- `NoteMenuTest` (1), `PenToolTest` (1)
+- `NoteMenuTest` (1), `PenToolTest` (1), `TouchRulesTest` (2)
 
 **Android phone emulator (`Inkstead_Phone`)**, `connectedDebugAndroidTest` with the native core:
 
-- `TouchRulesTest` (1)
+- `TouchRulesTest` (3)
 
 `tools/gate/run-ios.sh ipad|iphone` and `tools/gate/run-android.sh tablet|phone` run exactly these lists on the one
 booted simulator or emulator, resumably, and remake this file (see "How this file is made").
