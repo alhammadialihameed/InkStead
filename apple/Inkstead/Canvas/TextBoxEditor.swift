@@ -20,6 +20,8 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         isCell = cell != nil
         super.init(frame: .zero, textContainer: nil)
         delegate = self
+        // AUD-22: Writing Tools only while AI is on, in text boxes and table cells too.
+        followAIWritingTools()
         let style = object.fields["style"] as? [String: Any] ?? [:]
         let size = CGFloat((style["size"] as? NSNumber)?.doubleValue ?? (isCell ? 13 : 14))
         font = TextBoxLayout.font(name: style["font"] as? String ?? "system", size: size)
