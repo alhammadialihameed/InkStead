@@ -72,6 +72,7 @@
    "DrawingUITests",
    "NoteMenuUITests",
    "PerfUITests",
+   "PhoneGateUITests",
    "PhoneUITests",
    "TextBoxUITests"
   ]
