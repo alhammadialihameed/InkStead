@@ -50,6 +50,21 @@ export class InkSliderReport {
     r.live = r.end || (!eink && mode === SliderChangeMode.Moving);
     return r;
   }
+
+  /**
+   * Hands one change to the callbacks, always with the change's own value: onValueEnd gets the
+   * value the finger lifted at, never one kept from an earlier change.
+   */
+  static deliver(value: number, mode: SliderChangeMode, eink: boolean, onValue: (v: number) => void,
+    onValueEnd: (v: number) => void): void {
+    const report = InkSliderReport.of(mode, eink);
+    if (report.live) {
+      onValue(value);
+    }
+    if (report.end) {
+      onValueEnd(value);
+    }
+  }
 }
 
 /**
@@ -89,13 +104,8 @@ export struct InkSlider {
       .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onChange((value: number, mode: SliderChangeMode) => {
-        const report = InkSliderReport.of(mode, InkTheme.isEink(this.mode()));
-        if (report.live) {
-          this.onValue(value);
-        }
-        if (report.end) {
-          this.onValueEnd(value);
-        }
+        InkSliderReport.deliver(value, mode, InkTheme.isEink(this.mode()), (v: number) => this.onValue(v),
+          (v: number) => this.onValueEnd(v));
       })
   }
 
