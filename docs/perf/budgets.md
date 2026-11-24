@@ -306,6 +306,33 @@ What this says:
    search would also take it away from keyboard navigation (Full Keyboard Access), so nothing is changed until a
    Time Profiler trace on a real iPad (without a keyboard, and with one) shows the passes there.
 
+## Writing with pen and finger stutters (#182), Android tablet emulator and the core, 24 November 2026
+
+Android: Release builds of main `5dfbe7fa` on the tablet emulator (Inkstead_Tablet, `-gpu host`), straight stylus
+strokes injected with `adb shell input`, 2 strokes each of 0.4, 1.5 and 6 s, load 5 to 8. Ink latency is
+`InksteadPerf` from the touch event to the wet frame. The core: `cargo test --release -p inkstead-core --test wet_ink
+-- --include-ignored --nocapture` on main `fbe9a839`, Apple silicon Mac, load 5 to 9; 2 samples and 2 predicted points
+per touch event.
+
+| Measurement | Result |
+|---|---|
+| Android ink latency, the whole outline per event (as shipped) | p50 1 ms, p95 2 to 3 ms at 0.4, 1.5 and 6 s; no growth with the stroke's length |
+| Android ink latency, a sketch on the core's WetStroke (pieces kept as separate paths, all drawn each frame) | p50 5 ms, p95 15 to 25 ms, more late window frames: worse, not kept |
+| Core, the whole outline per event | 9 to 13 µs at 200 samples (a written word), 87 to 116 µs at 2,000 (an 8 s stroke): 9 times as much |
+| Core, `WetOutline` per event | 1.0 to 1.6 µs, the same at any length |
+| Android late frames while writing | at pen-up and Undo, not while the pen moves: Compose work on the main thread (about 18 ms of CPU) plus the emulator's GPU wait |
+
+What this says:
+1. **The per-event outline is not the stutter.** Even on a CPU four times slower than this Mac, the whole outline of an
+   8 s stroke stays under half a millisecond an event. Not measured here: copying all the points over JNA or N-API and
+   building the whole platform path, which also grow with the stroke; only very long strokes could feel them.
+2. **Pen-up recomposed the whole editor.** The editor screen read the stroke count in its own body, so every stroke
+   restarted the screen, and every autosave half a second later did it again because the saved versions were part of
+   its state. `EditorRecompositionTest` now counts the screen's, its body's and the title bar's compositions over three
+   strokes and their saves.
+3. **What that is worth in frame time needs a device.** One icon read from XML at the first pen-up after launch was a
+   first-use cost, not a per-stroke one.
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
