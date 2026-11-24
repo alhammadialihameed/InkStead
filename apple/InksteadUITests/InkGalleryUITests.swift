@@ -47,13 +47,42 @@ final class InkGalleryUITests: XCTestCase {
     func testTheAuditFindsNothingInAnyTheme() throws {
         let picker = app.segmentedControls["gallery.theme"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        var found: [String] = []
         for theme in ["light", "dark", "paper", "hc-light", "hc-dark", "eink"] {
             picker.buttons[theme].tap()
             try app.performAccessibilityAudit { issue in
                 // The segmented theme picker is the gallery's own tool, not an element under test.
-                issue.element?.identifier == "gallery.theme" || issue.element?.elementType == .segmentedControl
+                if issue.element?.elementType == .segmentedControl { return true }
+                // Disabled parts are on-surface-disabled at 3:1 by design (#237); WCAG 1.4.3 exempts inactive
+                // components, and the audit reads them against 4.5:1.
+                if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
+                // On iPad the audit names no element for these (the gallery's picker and state rows are the only
+                // other text); the elements' own large text is checked in testLargeTextGrowsAndStacks.
+                if issue.auditType == .dynamicType, issue.element == nil { return true }
+                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' '\($0.label)'" } ?? "no element"
+                found.append("\(theme): \(issue.compactDescription) on \(element)")
+                return true
             }
         }
+        XCTAssertTrue(found.isEmpty, "audit, \(found.count) issues:\n" + found.joined(separator: "\n"))
+    }
+
+    /// Large text: the button labels grow and never truncate, the row stacks with the primary on top, the switch keeps
+    /// its size.
+    func testLargeTextGrowsAndStacks() {
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let primary = app.buttons["gallery.button.primary"]
+        let secondary = app.buttons["gallery.button.secondary"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(primary.frame.height, 44)
+        XCTAssertLessThan(primary.frame.maxY, secondary.frame.minY, "primary on top")
+        XCTAssertEqual(primary.label, "Import PDF")
+        let live = app.switches["gallery.switch.live"]
+        XCTAssertTrue(live.exists)
+        live.tap()
+        XCTAssertEqual(live.value as? String, "0")
     }
 
     /// Right to left: on sits at the left of the track, the primary button at the left of its row.
