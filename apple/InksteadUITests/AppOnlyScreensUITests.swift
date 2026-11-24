@@ -210,8 +210,15 @@ final class AppOnlyScreensUITests: XCTestCase {
         let tape = app.buttons["tool.tape"].firstMatch
         XCTAssertTrue(tape.waitForExistence(timeout: 5), "tape not in More tools")
         tape.tap()
-        drag(0.3, 0.5, 0.55, 0.5)
-        drag(0.3, 0.62, 0.5, 0.62)
+        // On the window, above the tool tray: the canvas is the whole page, taller than the
+        // window in landscape, and 0.5 of it was below the screen.
+        let window = app.windows.firstMatch
+        func dragOnScreen(_ x0: CGFloat, _ y: CGFloat, _ x1: CGFloat) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y))
+                .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y)))
+        }
+        dragOnScreen(0.3, 0.5, 0.55)
+        dragOnScreen(0.3, 0.62, 0.5)
         sleep(1)
         let tapeButton = app.buttons["editor.tape"].firstMatch
         XCTAssertTrue(tapeButton.waitForExistence(timeout: 5), "Tape not in the title bar")
