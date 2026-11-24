@@ -1085,7 +1085,7 @@
     },
     "harmony/entry/src/main/ets/document/PdfReader.ets": {
       "fixed-color": 5,
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/editor/DarkPages.ets": {
       "fixed-color": 2,

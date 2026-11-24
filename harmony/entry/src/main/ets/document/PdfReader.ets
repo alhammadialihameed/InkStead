@@ -1199,13 +1199,13 @@ export struct PdfReader {
 
   @Builder
   menuButton(label: Resource, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(id === 'hlDelete' ? this.c().danger : this.c().onSurface)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .id(id)
-      .onClick(action)
+    // The menu over a highlight: quiet actions, Delete in quiet danger.
+    InkButton({
+      label: label,
+      variant: id === 'hlDelete' ? InkButtonVariant.QUIET_DANGER : InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: action
+    })
   }
 
   // Search (DOC-04 step 5)
