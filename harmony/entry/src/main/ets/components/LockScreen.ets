@@ -5,7 +5,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /**
  * A generic lock screen: a lock in a circle, a title, a message, a password field and a button,
@@ -147,13 +147,13 @@ export struct LockScreen {
           .id(`${this.idPrefix}Forgot`)
       }
       if (this.cancelLabel !== '') {
-        Button(this.cancelLabel)
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .enabled(!this.busy)
-          .onClick(() => this.onCancel())
-          .id(`${this.idPrefix}Cancel`)
+        InkButton({
+          label: this.cancelLabel,
+          variant: InkButtonVariant.QUIET,
+          available: !this.busy,
+          controlId: `${this.idPrefix}Cancel`,
+          onTap: () => this.onCancel()
+        })
       }
     }
     .width('100%')

@@ -18,6 +18,7 @@ import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
 import { inkDialog } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 const RECENT_LIMIT = 50;
 
@@ -330,12 +331,11 @@ export struct TrashView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button($r('app.string.restore'))
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().surfaceSunken)
-        .height(Size.hitTarget - 8)
-        .borderRadius(Radius.full)
-        .onClick(() => this.restore(e))
+      InkButton({
+        label: $r('app.string.restore'),
+        variant: InkButtonVariant.SECONDARY,
+        onTap: () => this.restore(e)
+      })
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.trash, color: this.c().danger })
       }

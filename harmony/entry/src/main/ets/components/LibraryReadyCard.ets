@@ -6,6 +6,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, LineHeight, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { BrandMark } from './FirstRunView';
 import { InkIcon } from './InkIcon';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /**
  * "Your library is ready" (flow 11): under the library's notebooks after the first run made a new
@@ -128,17 +129,12 @@ export struct LibraryReadyCard {
   @Builder
   buttons() {
     if (this.hasSample) {
-      Button($r('app.string.ready_open_sample'))
-        .height(Size.hitTarget)
-        .padding({ left: 18, right: 18 })
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceRaised)
-        .borderRadius(12)
-        .border({ width: 1, color: this.c().outline, radius: 12 })
-        .onClick(() => this.onOpenSample())
-        .id('libraryReadyOpen')
+      InkButton({
+        label: $r('app.string.ready_open_sample'),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: 'libraryReadyOpen',
+        onTap: () => this.onOpenSample()
+      })
     }
     Button() {
       Row({ space: Spacing.s2 }) {

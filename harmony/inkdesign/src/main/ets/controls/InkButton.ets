@@ -82,6 +82,8 @@ export struct InkButton {
   @Prop available: boolean = true;
   /** Icons with a direction (back, forward) mirror in Arabic; More and Close don't. */
   @Prop mirrors: boolean = false;
+  /** Fills the width it is given (a button across a sheet, buttons of equal width in a row). */
+  @Prop fill: boolean = false;
   @Prop theme: string = '';
   /** The id of the control inside, for tests (a custom component's own id is not the control's). */
   @Prop controlId: string = '';
@@ -127,6 +129,7 @@ export struct InkButton {
       }
       .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()), minWidth: InkTheme.hitTarget(this.mode()) })
       .height('auto')
+      .width(this.fill ? '100%' : 'auto')
       .backgroundColor(this.look().fill)
       .border(this.hasEdge() ? { width: 1, color: this.look().edge } : { width: 0 })
       .enabled(this.available)

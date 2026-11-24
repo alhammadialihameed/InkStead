@@ -18,7 +18,7 @@ import {
 } from './BackupModel';
 import { NextcloudSignIn } from './NextcloudSignIn';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 /** Opens a page in the system browser. */
 export function openInBrowser(context: common.UIAbilityContext, url: string): Promise<void> {
@@ -136,13 +136,12 @@ export struct WebDavSignIn {
           .layoutWeight(1)
       }
       .width('100%')
-      Button($r('app.string.cancel'))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().accent)
-        .backgroundColor(this.c().accentContainer)
-        .height(Size.hitTarget - 8)
-        .onClick(() => this.cancel())
-        .id(`${this.idPrefix}NextcloudCancel`)
+      InkButton({
+        label: $r('app.string.cancel'),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: `${this.idPrefix}NextcloudCancel`,
+        onTap: () => this.cancel()
+      })
     } else {
       this.field($r('app.string.wd_nextcloud_server'), BACKUP_SERVER_PLACEHOLDER, this.server, InputType.URL,
         `${this.idPrefix}NextcloudServer`, (v: string) => {

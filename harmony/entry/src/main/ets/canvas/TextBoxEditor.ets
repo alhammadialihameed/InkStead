@@ -11,6 +11,7 @@ import { CanvasObject } from './CanvasApi';
 import { cellAfterTableOp, parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** Restyle this long after the last keystroke. */
 const RESTYLE_MS = 250;
@@ -173,11 +174,10 @@ export struct TextBoxEditor {
 
   @Builder
   tableAction(label: Resource, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(Color.Transparent)
-      .height(36)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET
+    })
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .onClick(action)

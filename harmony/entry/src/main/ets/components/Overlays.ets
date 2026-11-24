@@ -9,7 +9,7 @@ import { InkIcon } from './InkIcon';
 import { ItemGlyph } from '../looks/LooksViews';
 import { InkMotion } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 // Small pieces shared by the library screens: the name prompt, the folder picker, the undo bar,
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
@@ -68,18 +68,18 @@ export struct NamePrompt {
         })
         Row({ space: Spacing.s2 }) {
           Blank()
-          Button($r('app.string.cancel'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.onCancel())
-          Button(this.confirmLabel)
-            .fontColor(this.c().onAccent)
-            .backgroundColor(this.c().accent)
-            .height(Size.hitTarget)
-            .enabled(this.value.trim().length > 0)
-            .onClick(() => this.submit())
-            .id('namePromptDone')
+          InkButton({
+            label: $r('app.string.cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.onCancel()
+          })
+          InkButton({
+            label: this.confirmLabel,
+            variant: InkButtonVariant.PRIMARY,
+            available: this.value.trim().length > 0,
+            controlId: 'namePromptDone',
+            onTap: () => this.submit()
+          })
         }
         .width('100%')
       }
@@ -149,11 +149,11 @@ export struct FolderPicker {
         Divider().color(this.c().outline)
         Row() {
           Blank()
-          Button($r('app.string.cancel'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.onCancel())
+          InkButton({
+            label: $r('app.string.cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.onCancel()
+          })
         }
         .width('100%')
         .padding(Spacing.s2)
@@ -220,14 +220,12 @@ export struct UndoBar {
         .fontColor(this.c().surface)
         .maxLines(2)
         .layoutWeight(1)
-      Button(this.actionLabel)
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().accentContainer)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
-        .onClick(() => this.onAction())
-        .id('undoBarAction')
+      InkButton({
+        label: this.actionLabel,
+        variant: InkButtonVariant.QUIET,
+        controlId: 'undoBarAction',
+        onTap: () => this.onAction()
+      })
     }
     .constraintSize({ maxWidth: 480 })
     .width('90%')
@@ -286,26 +284,20 @@ export struct EmptyState {
       if (this.hasLabel(this.primaryLabel) || this.hasLabel(this.secondaryLabel)) {
         Row({ space: Spacing.s2 }) {
           if (this.hasLabel(this.primaryLabel)) {
-            Button(this.primaryLabel, { type: ButtonType.Capsule })
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .height(Size.hitTarget)
-              .padding({ left: Spacing.s4, right: Spacing.s4 })
-              .onClick(() => this.onPrimary())
-              .id('emptyPrimary')
+            InkButton({
+              label: this.primaryLabel,
+              variant: InkButtonVariant.PRIMARY,
+              controlId: 'emptyPrimary',
+              onTap: () => this.onPrimary()
+            })
           }
           if (this.hasLabel(this.secondaryLabel)) {
-            Button(this.secondaryLabel, { type: ButtonType.Capsule })
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-              .fontColor(this.c().accent)
-              .backgroundColor(Color.Transparent)
-              .height(Size.hitTarget)
-              .padding({ left: Spacing.s4, right: Spacing.s4 })
-              .onClick(() => this.onSecondary())
-              .id('emptySecondary')
+            InkButton({
+              label: this.secondaryLabel,
+              variant: InkButtonVariant.QUIET,
+              controlId: 'emptySecondary',
+              onTap: () => this.onSecondary()
+            })
           }
         }
         .margin({ top: Spacing.s2 })

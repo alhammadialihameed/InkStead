@@ -23,7 +23,7 @@ import { emptyConfig, failureOf, hasLocalModels, isExternal, localReady, parseFo
 import { LocalModelsGroup } from './LocalModelsGroup';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from './AiTextMenu';
-import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 class Opt {
   id: string;
@@ -295,12 +295,12 @@ export struct AiSettingsSection {
                 .fontSize(TypeSize.body)
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
-              Button($r('app.string.ai_open_log'))
-                .fontSize(TypeSize.subhead)
-                .fontColor(this.c().onSurface)
-                .backgroundColor(this.c().surfaceSunken)
-                .onClick(() => this.openLog())
-                .id('aiOpenLog')
+              InkButton({
+                label: $r('app.string.ai_open_log'),
+                variant: InkButtonVariant.SECONDARY,
+                controlId: 'aiOpenLog',
+                onTap: () => this.openLog()
+              })
             }
             .width('100%')
             .constraintSize({ minHeight: Size.hitTarget })
@@ -370,32 +370,31 @@ export struct AiSettingsSection {
         }
       })
       Row({ space: Spacing.s2 }) {
-        Button($r('app.string.ai_save_key'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .enabled(this.apiKey.trim().length > 0)
-          .opacity(this.apiKey.trim().length > 0 ? 1 : 0.5)
-          .onClick(() => this.saveKey())
+        InkButton({
+          label: $r('app.string.ai_save_key'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.apiKey.trim().length > 0,
+          onTap: () => this.saveKey()
+        })
         if (this.hasKey) {
-          Button($r('app.string.ai_remove_key'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurface)
-            .backgroundColor(this.c().surfaceSunken)
-            .onClick(() => this.removeKey())
+          InkButton({
+            label: $r('app.string.ai_remove_key'),
+            variant: InkButtonVariant.SECONDARY,
+            onTap: () => this.removeKey()
+          })
         }
       }
       Text($r('app.string.ai_key_footer_device'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       Divider().color(this.c().outline)
-      Button($r('app.string.ai_test_connection'))
-        .fontSize(TypeSize.subhead)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .enabled(!this.testing && this.config.baseUrl.length > 0)
-        .onClick(() => this.test())
-        .id('aiTest')
+      InkButton({
+        label: $r('app.string.ai_test_connection'),
+        variant: InkButtonVariant.SECONDARY,
+        available: !this.testing && this.config.baseUrl.length > 0,
+        controlId: 'aiTest',
+        onTap: () => this.test()
+      })
       if (this.testResult.length > 0) {
         Text(this.testResult)
           .fontSize(TypeSize.subhead)
