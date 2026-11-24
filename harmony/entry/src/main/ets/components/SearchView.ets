@@ -29,6 +29,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSearchField } from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -169,20 +170,19 @@ export struct SearchView {
 
   build() {
     Column() {
-      Search({ value: this.query, placeholder: $r('app.string.search_placeholder_everywhere') })
-        .editMenuOptions(aiTextMenu())
-        .height(Size.hitTarget)
-        .margin(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-        .backgroundColor(this.c().surfaceSunken)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .fontColor(this.c().onSurface)
-        .defaultFocus(true)
-        .onChange((value: string) => {
+      InkSearchField({
+        value: this.query,
+        placeholder: $r('app.string.search_placeholder_everywhere'),
+        controlId: 'searchField',
+        focusFirst: true,
+        editMenu: aiTextMenu(),
+        onQuery: (value: string) => {
           this.query = value;
           this.schedule();
-        })
-        .onSubmit(() => this.runSearch())
-        .id('searchField')
+        },
+        onSearch: () => this.runSearch()
+      })
+        .margin(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
 
       if (this.hits.length > 0) {
         // The source tabs on one sunken track, the open one raised.

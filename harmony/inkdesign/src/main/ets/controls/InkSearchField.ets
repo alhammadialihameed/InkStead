@@ -3,7 +3,7 @@
 import { Radius, ThemeColors, TypeSize } from '../Tokens';
 import { SearchFieldTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
-import { inkString } from '../InkText';
+import { INK_PLAIN_MENU, inkString } from '../InkText';
 
 /** The colors of a Search field (design/elements/search-field.json). Pure, for the tests. */
 export class InkSearchFieldLook {
@@ -51,6 +51,12 @@ export struct InkSearchField {
   @Prop placeholder: ResourceStr = '';
   /** The Search button's word; '' for none. */
   @Prop action: string = '';
+  /** What the screen reader calls the field; '' uses the placeholder. */
+  @Prop label: ResourceStr = '';
+  /** Takes the focus when it appears (a search screen). */
+  @Prop focusFirst: boolean = false;
+  /** The text menu (the app's own, with its AI items); the system's by default. */
+  editMenu: EditMenuOptions = INK_PLAIN_MENU;
   @Prop available: boolean = true;
   @Prop theme: string = '';
   /** The id of the control inside, for tests (a custom component's own id is not the control's). */
@@ -77,7 +83,10 @@ export struct InkSearchField {
       .enabled(this.available)
       .id(this.controlId)
       .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
-      .accessibilityText(inkString(this.getUIContext().getHostContext(), this.placeholder))
+      .defaultFocus(this.focusFirst)
+      .editMenuOptions(this.editMenu)
+      .accessibilityText(inkString(this.getUIContext().getHostContext(),
+        typeof this.label !== 'string' || this.label.length > 0 ? this.label : this.placeholder))
       .onChange((q: string) => this.onQuery(q))
       .onSubmit((q: string) => this.onSearch(q))
   }

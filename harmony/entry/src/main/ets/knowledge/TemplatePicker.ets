@@ -18,7 +18,7 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSwitch } from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -367,13 +367,15 @@ export struct TemplatePicker {
 
   @Builder
   listView() {
-    Search({ value: this.query, placeholder: $r('app.string.kn_search_templates') })
-      .editMenuOptions(aiTextMenu())
-      .width('100%')
-      .onChange((v: string) => {
+    InkSearchField({
+      value: this.query,
+      placeholder: $r('app.string.kn_search_templates'),
+      controlId: 'templateSearch',
+      editMenu: aiTextMenu(),
+      onQuery: (v: string) => {
         this.query = v;
-      })
-      .id('templateSearch')
+      }
+    })
     if (this.templates.length === 0) {
       Column({ space: Spacing.s2 }) {
         InkIcon({ path: KIcons.template, color: this.c().onSurfaceMuted, iconSize: 32 })

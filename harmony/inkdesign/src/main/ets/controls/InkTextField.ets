@@ -3,7 +3,7 @@
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { TextFieldTokens } from '../ElementTokens';
 import { InkTheme } from '../InkTheme';
-import { inkString } from '../InkText';
+import { INK_PLAIN_MENU, inkString } from '../InkText';
 
 /** The colors of a Text field (design/elements/text-field.json). Pure, for the tests. */
 export class InkTextFieldLook {
@@ -78,6 +78,10 @@ export struct InkTextField {
   @Prop optional: boolean = false;
   /** Shows the clear button while there is text. */
   @Prop clearable: boolean = true;
+  /** Takes the focus when it appears. */
+  @Prop focusFirst: boolean = false;
+  /** The text menu (the app's own, with its AI items); the system's by default. */
+  editMenu: EditMenuOptions = INK_PLAIN_MENU;
   @Prop available: boolean = true;
   @Prop theme: string = '';
   /** The id of the control inside, for tests (a custom component's own id is not the control's). */
@@ -118,6 +122,8 @@ export struct InkTextField {
           .constraintSize({ maxHeight: LineHeight.body * 6 + Spacing.s4 })
           .enabled(this.available)
           .id(this.controlId)
+          .defaultFocus(this.focusFirst)
+          .editMenuOptions(this.editMenu)
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
       } else {
@@ -146,6 +152,8 @@ export struct InkTextField {
           .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
           .enabled(this.available)
           .id(this.controlId)
+          .defaultFocus(this.focusFirst)
+          .editMenuOptions(this.editMenu)
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
           .onSubmit(() => this.onDone(this.value))

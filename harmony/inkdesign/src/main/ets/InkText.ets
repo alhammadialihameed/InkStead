@@ -34,3 +34,9 @@ export function inkLocale(): string {
 export function inkIsRtl(): boolean {
   return i18n.isRTL(inkLocale());
 }
+
+/** The text menu of a field when its screen gives none: the system's own items. */
+export const INK_PLAIN_MENU: EditMenuOptions = {
+  onCreateMenu: (items: Array<TextMenuItem>): Array<TextMenuItem> => items,
+  onMenuItemClick: (): boolean => false
+};

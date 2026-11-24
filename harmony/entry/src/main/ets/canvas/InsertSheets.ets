@@ -10,7 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CanvasLibrary, LayerInfo, Sticker, StickerPack } from './CanvasApi';
 import { typedLinkTarget, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './Inserts';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSwitch } from 'inkdesign';
 
 // Sheets of the Insert menu and the notebook's more menu: the table size picker (PAG-16),
 // stickers (PAG-18), links with "Linked from" (PAG-12) and the PDF export (PEN-20). Built from
@@ -133,13 +133,16 @@ export struct StickerSheet {
   build() {
     Column({ space: Spacing.s2 }) {
       SheetHeader({ title: $r('app.string.insert_sticker'), onClose: () => this.onClose() })
-      Search({ value: this.query, placeholder: $r('app.string.sticker_search') })
-        .editMenuOptions(aiTextMenu())
-        .margin({ left: Spacing.s4, right: Spacing.s4 })
-        .onChange((v: string) => {
+      InkSearchField({
+        value: this.query,
+        placeholder: $r('app.string.sticker_search'),
+        editMenu: aiTextMenu(),
+        onQuery: (v: string) => {
           this.query = v;
           this.load();
-        })
+        }
+      })
+        .margin({ left: Spacing.s4, right: Spacing.s4 })
       Scroll() {
         Row({ space: Spacing.s2 }) {
           ForEach(this.packs, (p: StickerPack) => {
