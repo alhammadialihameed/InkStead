@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOKENS_DIR = Path("design/tokens")
 
 SWIFT_OUT = Path("apple/InkDesign/Sources/InkDesign/Tokens.swift")
-KOTLIN_OUT = Path("android/app/src/main/java/org/inkstead/app/design/Tokens.kt")
+KOTLIN_OUT = Path("android/inkdesign/src/main/kotlin/org/inkstead/app/design/Tokens.kt")
 # HarmonyOS: the tokens live in the design system's library (#240), so its elements can use them; the app's
 # screens keep importing them from design/Tokens, which forwards to the library.
 ARKTS_OUT = Path("harmony/inkdesign/src/main/ets/Tokens.ets")

@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.inkdesign
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.LocalInkColors
+
+/**
+ * Composer (group 1, `design/elements/composer.json`), the variants "Chat field" and "Quick-add bar": type at the
+ * foot of Ask, Voice notes or a todo list. Android ladder step: native, a Material 3 OutlinedTextField with a trailing
+ * IconButton (the microphone, [micLabel]) that becomes a FilledIconButton Send ([sendLabel]) as soon as there is
+ * text. It grows to six lines, then scrolls inside. [onMic] null leaves the microphone out (quick-add bar).
+ * TalkBack: "Ask about your notes, edit box", "Send, button".
+ *
+ * The voice-note recording row (hold to talk, slide up to lock) is a separate piece still to come.
+ */
+@Composable
+fun InkComposer(
+    text: String,
+    onTextChange: (String) -> Unit,
+    placeholder: String,
+    sendLabel: String,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    micLabel: String? = null,
+    onMic: (() -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    val ink = LocalInkColors.current
+    val canSend = text.isNotBlank()
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        placeholder = { Text(placeholder) },
+        enabled = enabled,
+        minLines = 1,
+        maxLines = 6,
+        shape = RoundedCornerShape(24.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+        keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+        trailingIcon = {
+            when {
+                canSend || onMic == null -> FilledIconButton(
+                    onClick = onSend,
+                    enabled = enabled && canSend,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = ComposerTokens.sendFill(ink),
+                        contentColor = ComposerTokens.sendIcon(ink),
+                        disabledContainerColor = ComposerTokens.field(ink),
+                        disabledContentColor = ComposerTokens.disabled(ink),
+                    ),
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = sendLabel },
+                ) { Icon(SendIcon, contentDescription = null) }
+                else -> IconButton(
+                    onClick = onMic,
+                    enabled = enabled,
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = ComposerTokens.mic(ink), disabledContentColor = ComposerTokens.disabled(ink)),
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = micLabel ?: "" },
+                ) { Icon(painterResource(InkIcon.Mic.res), contentDescription = null) }
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = ComposerTokens.field(ink),
+            unfocusedContainerColor = ComposerTokens.field(ink),
+            disabledContainerColor = ComposerTokens.field(ink),
+            focusedBorderColor = ComposerTokens.focus(ink),
+            unfocusedBorderColor = ComposerTokens.edge(ink),
+            disabledBorderColor = ComposerTokens.disabled(ink),
+            focusedTextColor = ComposerTokens.value(ink),
+            unfocusedTextColor = ComposerTokens.value(ink),
+            disabledTextColor = ComposerTokens.disabled(ink),
+            focusedPlaceholderColor = ComposerTokens.placeholder(ink),
+            unfocusedPlaceholderColor = ComposerTokens.placeholder(ink),
+            disabledPlaceholderColor = ComposerTokens.disabled(ink),
+            cursorColor = ComposerTokens.focus(ink),
+        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+    )
+}
+
+/** Send: an arrow up, in the stroke of design/icons (which has no send icon yet). */
+private val SendIcon: ImageVector = ImageVector.Builder("Send", 24.dp, 24.dp, 24f, 24f).apply {
+    path(stroke = SolidColor(androidx.compose.ui.graphics.Color.Black), strokeLineWidth = 1.75f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+        moveTo(12f, 19f)
+        verticalLineTo(5f)
+        moveTo(6f, 11f)
+        lineTo(12f, 5f)
+        lineTo(18f, 11f)
+    }
+}.build()
