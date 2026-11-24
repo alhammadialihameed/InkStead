@@ -913,6 +913,35 @@ mod tests {
     }
 
     #[test]
+    fn the_notes_ink_is_copied_and_cut_with_it() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 150.0);
+        let sel = Selection {
+            strokes: Vec::new(),
+            objects: vec![n.id.clone()],
+            locked_skipped: 0,
+        };
+        // Cut: copy, then delete, which takes the note's ink.
+        let fragment = ed.copy(&sel);
+        ed.delete_items(&sel);
+        assert!(ed.stroke(&ink).is_none());
+        let change = ed.paste(&fragment, 300.0, 300.0).unwrap();
+        assert_eq!(change.added.len(), 1, "the note's ink comes back with it");
+        let pasted = change.added_objects[0].id.clone();
+        assert_eq!(
+            ed.anchored_strokes(&pasted),
+            vec![change.added[0].id.clone()]
+        );
+        // A copy pasted next to it has its own ink too.
+        let again = ed.paste(&fragment, 500.0, 300.0).unwrap();
+        assert_eq!(ed.anchored_strokes(&again.added_objects[0].id).len(), 1);
+        assert_eq!(ed.anchored_strokes(&pasted).len(), 1);
+    }
+
+    #[test]
     fn the_notes_ink_moves_scales_and_turns_with_it() {
         let (_dir, mut ed) = editor();
         let n = ed
