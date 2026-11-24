@@ -48,6 +48,8 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("search-field", "Search field", 1) { SearchFieldGallery() },
     GalleryEntry("tag-chip", "Tag and filter chip", 1) { TagChipGallery() },
     GalleryEntry("filter-menu-chip", "Filter menu chip", 1) { FilterMenuChipGallery() },
+    GalleryEntry("choice-card", "Choice card", 1) { ChoiceCardGallery() },
+    GalleryEntry("dialog", "Dialog", 1) { DialogGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -257,4 +259,51 @@ private fun FilterMenuChipGallery() {
         shown = shown,
         modifier = Modifier.testTag("filter-menu-chip"),
     )
+}
+
+@Composable
+private fun ChoiceCardGallery() {
+    var place by remember { mutableStateOf(0) }
+    InkChoiceCards(
+        choices = listOf(
+            InkChoice("On this device", "Your notes stay here. You can sync later.", badge = "Recommended"),
+            InkChoice("In a folder you choose", "For a cloud folder or a USB drive."),
+            InkChoice("Inkstead Sync", "End-to-end encrypted sync between your devices.", pill = "Coming later"),
+        ),
+        selected = place,
+        onSelect = { place = it },
+        modifier = Modifier.testTag("choice-cards"),
+    )
+}
+
+@Composable
+private fun DialogGallery() {
+    var asking by remember { mutableStateOf(0) }
+    var answer by remember { mutableStateOf("none") }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkButton("Delete recording", { asking = 1 }, style = InkButtonStyle.Danger, modifier = Modifier.testTag("dialog-open-destructive"))
+        InkButton("Two ways", { asking = 2 }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("dialog-open-two"))
+    }
+    Text("Answer: $answer", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("dialog-answer"))
+    when (asking) {
+        1 -> InkDialog(
+            title = "Delete this recording?",
+            message = "It goes to the trash for 30 days.",
+            cancelLabel = "Cancel",
+            onCancel = { asking = 0; answer = "cancel" },
+            actions = listOf(InkDialogAction("Delete", { asking = 0; answer = "delete" }, danger = true)),
+            modifier = Modifier.testTag("dialog"),
+        )
+        2 -> InkDialog(
+            title = "Delete this recording?",
+            message = "The timestamps in the note can stay.",
+            cancelLabel = "Cancel",
+            onCancel = { asking = 0; answer = "cancel" },
+            actions = listOf(
+                InkDialogAction("Delete recording and timestamps", { asking = 0; answer = "both" }, danger = true),
+                InkDialogAction("Delete recording, keep timestamps", { asking = 0; answer = "recording" }, danger = true),
+            ),
+            modifier = Modifier.testTag("dialog"),
+        )
+    }
 }
