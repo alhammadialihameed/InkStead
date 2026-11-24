@@ -70,6 +70,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -646,11 +647,14 @@ export struct PdfReader {
       Text($r('app.string.doc_highlight_fields'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onAccentContainer)
-      Toggle({ type: ToggleType.Switch, isOn: this.showFields })
-        .onChange((on: boolean) => {
+      InkSwitch({
+        isOn: this.showFields,
+        label: $r('app.string.doc_highlight_fields'),
+        controlId: 'docFieldsToggle',
+        onToggle: (on: boolean) => {
           this.showFields = on;
-        })
-        .id('docFieldsToggle')
+        }
+      })
     }
     .width('100%')
     .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s1, bottom: Spacing.s1 })
@@ -1357,10 +1361,13 @@ export struct PdfReader {
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.marginAll })
-          .onChange((on: boolean) => {
+        InkSwitch({
+          isOn: this.marginAll,
+          label: $r('app.string.doc_margin_all_pages'),
+          onToggle: (on: boolean) => {
             this.marginAll = on;
-          })
+          }
+        })
       }
       .width('100%')
       Text($r('app.string.doc_margin_hint'))

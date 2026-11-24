@@ -19,6 +19,7 @@ import { transportIcon, transportLabel } from './SyncText';
 import { inkDialog } from '../design/SheetStyle';
 import { InkLoader } from '../design/Motion';
 import { WebDavSignIn } from '../backup/WebDavSignIn';
+import { InkSwitch } from 'inkdesign';
 
 /** The WebDAV way (SYN-19) in the rows that take a CloudOption; it needs no client id. */
 function webdavOption(): CloudOption {
@@ -260,10 +261,12 @@ export struct TransportsSection {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: this.hasLan && this.lanOn })
-        .selectedColor(this.c().accent)
-        .enabled(this.hasLan)
-        .onChange((on: boolean) => {
+      InkSwitch({
+        isOn: this.hasLan && this.lanOn,
+        available: this.hasLan,
+        label: $r('app.string.lan_toggle'),
+        controlId: 'syncLanToggle',
+        onToggle: (on: boolean) => {
           if (on === this.lanOn) {
             return;
           }
@@ -273,8 +276,8 @@ export struct TransportsSection {
             hilog.warn(0x0000, 'Inkstead', 'setLanEnabled failed: %{public}s', errorText(e));
           }
           this.reload();
-        })
-        .id('syncLanToggle')
+        }
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + 12 })

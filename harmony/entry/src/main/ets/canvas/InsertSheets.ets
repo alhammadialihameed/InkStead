@@ -10,6 +10,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CanvasLibrary, LayerInfo, Sticker, StickerPack } from './CanvasApi';
 import { typedLinkTarget, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './Inserts';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 // Sheets of the Insert menu and the notebook's more menu: the table size picker (PAG-16),
 // stickers (PAG-18), links with "Linked from" (PAG-12) and the PDF export (PEN-20). Built from
@@ -399,11 +400,13 @@ export struct PdfExportSheet {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.tape })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => {
+        InkSwitch({
+          isOn: this.tape,
+          label: $r('app.string.export_tape'),
+          onToggle: (on: boolean) => {
             this.tape = on;
-          })
+          }
+        })
       }
       .padding({ left: Spacing.s4, right: Spacing.s4 })
       Text($r('app.string.export_outline_note'))

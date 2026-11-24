@@ -47,6 +47,7 @@ import {
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -700,8 +701,11 @@ export struct EpubReader {
         .fontSize(TypeSize.subhead)
         .fontColor(this.c().onSurface)
         .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: on })
-        .onChange(change)
+      InkSwitch({
+        isOn: on,
+        label: label,
+        onToggle: change
+      })
     }
     .width('100%')
   }

@@ -21,6 +21,7 @@ import {
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C';
@@ -831,13 +832,14 @@ export struct ScanView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: this.recognize })
-        .selectedColor(this.c().accent)
-        .accessibilityText($r('app.string.sc_recognize'))
-        .onChange((on: boolean) => {
+      InkSwitch({
+        isOn: this.recognize,
+        label: $r('app.string.sc_recognize'),
+        controlId: 'scanRecognize',
+        onToggle: (on: boolean) => {
           this.recognize = on;
-        })
-        .id('scanRecognize')
+        }
+      })
     }
     .width('100%')
     .padding(Spacing.s4)

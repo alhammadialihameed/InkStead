@@ -146,6 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkSwitch } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -2777,7 +2778,10 @@ export struct NotebookEditor {
         Text(row.shortcut).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
       }
       if (row.isOn !== undefined) {
-        Toggle({ type: ToggleType.Switch, isOn: row.isOn })
+        InkSwitch({
+          isOn: row.isOn,
+          label: row.label
+        })
           .hitTestBehavior(HitTestMode.None)
           .accessibilityLevel('no')
       }
@@ -3092,8 +3096,10 @@ export struct NotebookEditor {
                 .fontSize(TypeSize.subhead)
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
-              Toggle({ type: ToggleType.Switch, isOn: this.settingsLiveMath })
-                .selectedColor(this.c().accent)
+              InkSwitch({
+                isOn: this.settingsLiveMath,
+                label: $r('app.string.live_math_every_page')
+              })
                 .hitTestBehavior(HitTestMode.None)
             }
             .width('100%')
