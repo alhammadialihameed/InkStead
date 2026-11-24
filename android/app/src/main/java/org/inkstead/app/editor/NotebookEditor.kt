@@ -145,6 +145,7 @@ fun NotebookEditorScreen(
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
+    androidx.compose.runtime.SideEffect { EditorCompositions.screen++ }
     var state by remember(controller) { mutableStateOf(controller.state) }
     // TalkBack hears "Saved" after an autosave, at most once a minute (UI-20).
     val view = androidx.compose.ui.platform.LocalView.current
@@ -677,6 +678,7 @@ fun NotebookEditorScreen(
             }
             .testTag("notebookEditor"),
     ) {
+        androidx.compose.runtime.SideEffect { EditorCompositions.body++ }
         val compact = WidthClass.of(maxWidth).isCompact
         val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
         Column(Modifier.fillMaxSize()) {
@@ -1578,6 +1580,7 @@ private fun TitleBar(
     /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
     findOpen: Boolean = false,
 ) {
+    androidx.compose.runtime.SideEffect { EditorCompositions.titleBar++ }
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
     // A phone has no room between the buttons; the title keeps what is left (M9).
@@ -1863,7 +1866,6 @@ private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Compos
     ) { content() }
 }
 
-/** Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook. */
 /**
  * Reads [read] in a composition scope of its own, so a value that changes with every frame while
  * the page scrolls or zooms (its transform, the page number) recomposes only [content], not the
@@ -1873,6 +1875,19 @@ private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Compos
 private fun <T> FollowPage(read: () -> T, content: @Composable (T) -> Unit) {
     content(read())
 }
+
+/**
+ * How many times the editor's scopes have composed: the screen function, the body under its
+ * BoxWithConstraints and the title bar. EditorRecompositionTest checks that a stroke and an
+ * autosave compose none of them (#182).
+ */
+internal object EditorCompositions {
+    @Volatile var screen = 0
+    @Volatile var body = 0
+    @Volatile var titleBar = 0
+}
+
+/** Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook. */
 
 @Composable
 private fun FirstNotebookHint(modifier: Modifier) {
