@@ -87,6 +87,14 @@
     {
       "name": "ink_font_remove",
       "value": "إزالة"
+    },
+    {
+      "name": "ink_section_expanded",
+      "value": "موسّع"
+    },
+    {
+      "name": "ink_section_folded",
+      "value": "مطوي"
     }
   ]
 }
