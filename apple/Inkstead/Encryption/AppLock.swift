@@ -107,8 +107,11 @@ final class AppLockController {
         value = AppLockRules.parse(AppLockRules.json(next))
         defaults.set(AppLockRules.json(value), forKey: AppLockRules.key)
         updateWindows()
-        // The Today widget follows the lock.
+        // The Today widget follows the lock, and so do the reminders waiting to ring (their text
+        // and buttons).
         store?.changed()
+        let reminders = ReminderScheduler.shared
+        Task { await reminders.reschedule(library: reminders.libraryProvider(), replacing: true) }
     }
 
     // MARK: Coming and going
