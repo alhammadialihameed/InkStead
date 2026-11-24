@@ -24,6 +24,12 @@ extension CoreLibraryBackend: SystemSearchBackend {
         library.systemSearchItem(path: path).map(SystemSearchEntry.init)
     }
 
+    var systemSearchOn: Bool { library.systemSearchOn() }
+
+    func setSystemSearchOn(_ on: Bool) throws {
+        try library.setSystemSearchOn(on: on)
+    }
+
     func systemSearchPath(_ id: String) -> String? {
         InksteadCore.systemSearchPath(id: id, libraryId: library.id())
     }

@@ -5472,6 +5472,17 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   // ORG-20: the system assistant's actions on the stub library.
 
+  // ORG-08: "Titles in system search" on the stub library.
+  private titlesInSystemSearch: boolean = true;
+
+  systemSearchOn(): boolean {
+    return this.titlesInSystemSearch;
+  }
+
+  setSystemSearchOn(on: boolean): void {
+    this.titlesInSystemSearch = on;
+  }
+
   assistantShowsNotes(): boolean {
     return true;
   }
