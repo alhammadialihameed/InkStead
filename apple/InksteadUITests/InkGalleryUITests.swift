@@ -393,7 +393,10 @@ final class InkGalleryUITests: XCTestCase {
         let gallery = app.scrollViews.firstMatch
         var tries = 0
         while !element.isHittable && tries < 40 {
-            gallery.swipeUp()
+            // Along the leading edge, not through the middle: near the end the floating window sits in the middle of
+            // the screen and a swipe there moves the window, not the gallery.
+            gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.3)))
             tries += 1
         }
         XCTAssertTrue(element.isHittable)
