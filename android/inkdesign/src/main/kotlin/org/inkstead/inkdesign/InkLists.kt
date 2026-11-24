@@ -141,6 +141,29 @@ fun InkSettingsValueRow(title: String, value: String, onClick: () -> Unit, modif
     }
 }
 
+/**
+ * The radio mark of a choice row, in the settings rows' tokens. The row around it is the selectable part
+ * (`Modifier.selectable(role = Role.RadioButton)`), so [onClick] stays null there; it is set only where the mark is
+ * tapped on its own.
+ */
+@Composable
+fun InkRadio(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val ink = LocalInkColors.current
+    RadioButton(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        colors = RadioButtonDefaults.colors(
+            // The chosen row's filled radio is the check (accent); an empty one the radio (outline-strong).
+            selectedColor = SettingsRowsTokens.check(ink),
+            unselectedColor = SettingsRowsTokens.radio(ink),
+            disabledSelectedColor = SettingsRowsTokens.disabled(ink),
+            disabledUnselectedColor = SettingsRowsTokens.disabled(ink),
+        ),
+        modifier = modifier,
+    )
+}
+
 /** A choice list: one radio row per option, read as "Selected, Immediately, radio button, 1 of 3". */
 @Composable
 fun InkSettingsChoices(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -157,7 +180,7 @@ fun InkSettingsChoices(options: List<String>, selected: Int, onSelect: (Int) -> 
                     .padding(horizontal = 16.dp),
             ) {
                 Text(option, style = MaterialTheme.typography.bodyLarge, color = SettingsRowsTokens.title(ink), modifier = Modifier.weight(1f))
-                RadioButton(selected = i == selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = SettingsRowsTokens.radio(ink), unselectedColor = SettingsRowsTokens.switchEdge(ink)))
+                InkRadio(selected = i == selected, onClick = null)
             }
             if (i < options.size - 1) HorizontalDivider(color = SettingsRowsTokens.divider(ink), modifier = Modifier.padding(start = 16.dp))
         }

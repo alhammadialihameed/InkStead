@@ -70,6 +70,7 @@ import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkTextField
 
 /** Export types (DOC-06). */
@@ -97,7 +98,7 @@ internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().selectable(selected = type == t, role = Role.RadioButton) { type = t },
                 ) {
-                    RadioButton(selected = type == t, onClick = null)
+                    InkRadio(selected = type == t, onClick = null)
                     Column(Modifier.padding(start = Spacing.s2)) {
                         Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(detail), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)

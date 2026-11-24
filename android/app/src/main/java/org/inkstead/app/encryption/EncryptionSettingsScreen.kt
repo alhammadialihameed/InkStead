@@ -56,6 +56,7 @@ import org.inkstead.app.ui.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 
 /** The value of the Settings row: Off, Locked or Unlocked. */
@@ -379,10 +380,6 @@ internal fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, ta
             .testTag(tag),
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
-        )
+        InkRadio(selected = selected, onClick = null)
     }
 }

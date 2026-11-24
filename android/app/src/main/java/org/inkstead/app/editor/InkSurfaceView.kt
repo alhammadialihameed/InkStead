@@ -1686,6 +1686,9 @@ class InkSurfaceView(
             val c = controller ?: return
             val g = gestures ?: return
             if (mode != Mode.Ink || penPointerId == NO_POINTER || g.holding) return
+            // A held finger already makes the line straight in 15° steps (PEN-31); hold to shape would replace it
+            // with a line at the hand's own angle, so it waits until the finger lets go.
+            if (behavior == org.inkstead.app.inktools.FingerModifiers.STRAIGHT_LINE) return
             val wait = touchModel.shapeHoldIn(SystemClock.uptimeMillis().toDouble()) ?: return
             if (wait > 0.0) {
                 // Still resting toward a shape: a new rest, which may be tried again.

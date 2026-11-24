@@ -104,6 +104,44 @@ class SurfaceTouches(private val compose: AndroidComposeTestRule<ActivityScenari
     }
 
     /**
+     * A two-finger scroll whose second finger lands [secondAfterMs] after the first, as hands do: the first finger
+     * moves a little on its own, then both move [dy] px together and lift.
+     */
+    fun twoFingers(a: Pair<Float, Float>, b: Pair<Float, Float>, dy: Float, secondAfterMs: Long = 60, steps: Int = 20, stepMs: Long = 10): Long {
+        val props = Array(2) { k -> MotionEvent.PointerProperties().apply { id = k; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, t: Long, count: Int, y: Float, firstLead: Float = 0f) {
+            val coords = Array(count) { k ->
+                val at = if (k == 0) a else b
+                MotionEvent.PointerCoords().apply { x = at.first; this.y = at.second + y + (if (k == 0) firstLead else 0f); pressure = 0.6f; touchMajor = 12f; touchMinor = 12f }
+            }
+            val e = MotionEvent.obtain(down, t, action, count, props.copyOf(count).requireNoNulls(), coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+            InstrumentationRegistry.getInstrumentation().sendPointerSync(e)
+            e.recycle()
+        }
+        var t = down
+        send(MotionEvent.ACTION_DOWN, t, 1, 0f)
+        // The first finger on its own: a few px, as it starts to move before the second lands.
+        val alone = (secondAfterMs / stepMs).coerceAtLeast(1)
+        for (i in 1..alone) {
+            t += stepMs
+            send(MotionEvent.ACTION_MOVE, t, 1, 0f, firstLead = -2f * i)
+        }
+        val lead = -2f * alone
+        send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, 2, 0f, firstLead = lead)
+        for (i in 1..steps) {
+            t += stepMs
+            send(MotionEvent.ACTION_MOVE, t, 2, dy * i / steps, firstLead = lead)
+        }
+        t += 120
+        send(MotionEvent.ACTION_MOVE, t, 2, dy, firstLead = lead)
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, 2, dy, firstLead = lead)
+        send(MotionEvent.ACTION_UP, t, 1, dy, firstLead = lead)
+        compose.waitForIdle()
+        return t
+    }
+
+    /**
      * Waits until [ms] after [liftAt], an event time from [drag]: past the palm guard (300 ms), so
      * a finger landing next is a held finger, not a palm. The events can run ahead of the clock,
      * so a plain sleep after a drag is not enough on a fast device.
