@@ -26,7 +26,16 @@ import {
   PageMenuState
 } from './PageMenuItems';
 import { pageItemKey } from './PageItemKey';
-import { InkButton, InkButtonVariant, InkSettingsRow, InkSettingsRowKind, InkSwitch } from 'inkdesign';
+import {
+  InkAddPageTile,
+  InkButton,
+  InkButtonVariant,
+  InkPageStripLook,
+  InkPageThumb,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkSwitch
+} from 'inkdesign';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -446,56 +455,43 @@ export struct PageStrip {
     List({ space: Spacing.s3, scroller: this.scroller }) {
       ForEach(this.pages, (p: PageSummary, i: number) => {
         ListItem() {
-          Column({ space: Spacing.s1 }) {
-            Stack() {
+          // Page strip (group 5): the current ring, the bookmark ribbon and Find's count on the page.
+          Column() {
+            InkPageThumb({
+              pageNumber: `${i + 1}`,
+              spoken: (this.hitCounts[i] ?? 0) > 0 ?
+                getContext(this).resourceManager.getStringSync($r('app.string.r2_find_page_hits').id, i + 1,
+                  this.hitCounts[i]) : `${i + 1}`,
+              current: i === this.currentIndex,
+              bookmarked: p.bookmarked,
+              matches: this.hitCounts[i] ?? 0,
+              strip: true,
+              pageWidth: 84,
+              pageHeight: 84 / (p.width > 0 && p.height > 0 ? p.width / p.height : 0.707),
+              controlId: `stripPage-${i}`,
+              onTap: () => this.onOpen(i)
+            }) {
               if (this.thumbUri(p).length > 0) {
                 Image(this.thumbUri(p))
                   .width('100%')
                   .height('100%')
                   .objectFit(ImageFit.Contain)
-                  .backgroundColor(this.c().page)
                   .syncLoad(false)
-              } else {
-                Column()
-                  .width('100%')
-                  .height('100%')
-                  .backgroundColor(this.c().page)
               }
             }
-            .width(84)
-            .aspectRatio(p.width > 0 && p.height > 0 ? p.width / p.height : 0.707)
-            .borderRadius(4)
-            .clip(true)
-            .border({ width: i === this.currentIndex ? 2.5 : 1, color: i === this.currentIndex ? this.c().accent : this.c().outline })
-            .shadow({ radius: 6, color: '#0F102022', offsetY: 2 })
-            .overlay(this.hitBadge(i), { align: Alignment.TopEnd, offset: { x: -4, y: 4 } })
-
-            Text(`${i + 1}`)
-              .fontSize(TypeSize.caption)
-              .fontWeight(i === this.currentIndex ? FontWeights.headline : FontWeights.body)
-              .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
           }
           .width('100%')
-          .onClick(() => this.onOpen(i))
           .bindContextMenu(this.pageMenu(p, i), ResponseType.LongPress, inkContextMenu())
-          .accessibilityText((this.hitCounts[i] ?? 0) > 0 ?
-            getContext(this).resourceManager.getStringSync($r('app.string.r2_find_page_hits').id, i + 1, this.hitCounts[i]) :
-            `${i + 1}`)
-          .id(`stripPage-${i}`)
         }
       }, (p: PageSummary) => pageItemKey(p))
       ListItem() {
-        Column() {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(84)
-        .height(40)
-        .justifyContent(FlexAlign.Center)
-        .borderRadius(10)
-        .border({ width: 1.5, color: this.c().outline, style: BorderStyle.Dashed })
-        .accessibilityText($r('app.string.add_page'))
-        .onClick(() => this.onAdd())
-        .id('stripAddPage')
+        InkAddPageTile({
+          label: $r('app.string.add_page'),
+          pageWidth: 84,
+          pageHeight: 40,
+          controlId: 'stripAddPage',
+          onTap: () => this.onAdd()
+        })
       }
       .width('100%')
     }
@@ -504,7 +500,8 @@ export struct PageStrip {
     .scrollBar(BarState.Off)
     .width(128)
     .height('100%')
-    .backgroundColor(this.c().surface)
+    .backgroundColor(InkPageStripLook.of(this.c()).fill)
+    .border({ width: { right: 1 }, color: { right: InkPageStripLook.of(this.c()).edge } })
     .id('pageStrip')
   }
 
@@ -525,22 +522,6 @@ export struct PageStrip {
     s.liveMathMode = this.liveMathMode;
     s.pageLocked = this.pageLocked;
     return pageMenuEntries(s);
-  }
-
-  @Builder
-  hitBadge(i: number) {
-    if ((this.hitCounts[i] ?? 0) > 0) {
-      Text(`${this.hitCounts[i]}`)
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeights.headline)
-        .fontColor('#3D2F00')
-        .constraintSize({ minHeight: 20, minWidth: 20 })
-        .textAlign(TextAlign.Center)
-        .padding({ left: 6, right: 6 })
-        .borderRadius(10)
-        .backgroundColor('#FFE14D')
-        .id(`stripHits-${i}`)
-    }
   }
 
   aboutToAppear(): void {
