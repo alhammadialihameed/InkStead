@@ -1,0 +1,90 @@
+{
+  "id": "pdf-selection-menu",
+  "name": "PDF selection menu",
+  "group": 6,
+  "order": 10,
+  "purpose": "The bar over selected text on a PDF or in a book: the five highlight colors as named dots (one tap highlights and opens the highlight editor), then Copy, Add note, Look up, Clip to note, Flashcard and More (Underline, Search the book; Translate, Search the web and Ask with M12). It replaces the system edit menu, sits above the words and never covers them. For a lasso selection of ink use the Edit bar; for the full list of colors with names, Highlight colors.",
+  "surfaces": ["page"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Bar": "The bar's fill: the raised surface over the page in every theme (decision 1 B); Liquid Glass on iPad and iPhone with this fallback. Decoration.",
+    "Edge": "The 1 pt edge around the bar. Decoration: over the white page in light and paper the edge (4:1) with the shadow sets the bar apart; in the dark themes the bar's dark fill does (16:1 and more).",
+    "Color": "A highlight color as a 44 pt dot, named for the screen reader. Its fill is the stored highlight color (decoration).",
+    "Color edge": "The edge around each dot, so a pale color reads at 3:1 on the bar.",
+    "Action": "An action's label (Copy, Add note, Look up, Clip to note, Flashcard) or the More icon; the whole cell is the target.",
+    "Divider": "The line between the colors and the actions. Decoration.",
+    "Highlight": "The fill of the item under the pointer or finger. Decoration.",
+    "Open fill": "The fill of More while its menu is open. Decoration: the edge is the mark.",
+    "Open mark": "The 1.5 pt accent edge of More while its menu is open: the selection mark.",
+    "Open label": "The More icon while its menu is open.",
+    "Disabled action": "An action this document doesn't allow (Copy when the PDF forbids copying); it keeps its place.",
+    "Focus ring": "2 pt ring around the focused color or inside the focused action."
+  },
+  "tokens": {
+    "pdf-selection-menu-bar": "surface-raised",
+    "pdf-selection-menu-edge": "outline-strong",
+    "pdf-selection-menu-color-edge": "outline-strong",
+    "pdf-selection-menu-label": "on-surface",
+    "pdf-selection-menu-divider": "outline",
+    "pdf-selection-menu-highlight": "surface-sunken",
+    "pdf-selection-menu-open": "accent-container",
+    "pdf-selection-menu-open-edge": "accent",
+    "pdf-selection-menu-open-label": "on-accent-container",
+    "pdf-selection-menu-disabled": "on-surface-disabled",
+    "pdf-selection-menu-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, text selected", "kind": "rest"},
+    {"key": "selected", "label": "More open", "kind": "selected"},
+    {"key": "hover", "label": "Hover on Copy", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed on Copy", "kind": "pressed"},
+    {"key": "focused", "label": "Focused on Yellow", "kind": "focused"},
+    {"key": "disabled", "label": "Copy disabled (the PDF forbids copying)", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Bar", "token": "pdf-selection-menu-bar", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Edge", "token": "pdf-selection-menu-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Color edge", "token": "pdf-selection-menu-color-edge", "against": "pdf-selection-menu-bar", "kind": "part"},
+    {"state": "rest", "part": "Action", "token": "pdf-selection-menu-label", "against": "pdf-selection-menu-bar", "kind": "text"},
+    {"state": "rest", "part": "Divider", "token": "pdf-selection-menu-divider", "against": "pdf-selection-menu-bar", "kind": "decoration"},
+    {"state": "selected", "part": "Open fill", "token": "pdf-selection-menu-open", "against": "pdf-selection-menu-bar", "kind": "decoration"},
+    {"state": "selected", "part": "Open mark", "token": "pdf-selection-menu-open-edge", "against": "pdf-selection-menu-bar", "kind": "part"},
+    {"state": "selected", "part": "Open label", "token": "pdf-selection-menu-open-label", "against": "pdf-selection-menu-open", "kind": "text"},
+    {"state": "selected", "part": "Action", "token": "pdf-selection-menu-label", "against": "pdf-selection-menu-bar", "kind": "text"},
+    {"state": "hover", "part": "Highlight", "token": "pdf-selection-menu-highlight", "against": "pdf-selection-menu-bar", "kind": "decoration"},
+    {"state": "hover", "part": "Action", "token": "pdf-selection-menu-label", "against": "pdf-selection-menu-highlight", "kind": "text"},
+    {"state": "pressed", "part": "Action", "token": "pdf-selection-menu-label", "against": "pdf-selection-menu-highlight", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "pdf-selection-menu-focus", "against": "pdf-selection-menu-bar", "kind": "focus"},
+    {"state": "focused", "part": "Color edge", "token": "pdf-selection-menu-color-edge", "against": "pdf-selection-menu-bar", "kind": "part"},
+    {"state": "disabled", "part": "Disabled action", "token": "pdf-selection-menu-disabled", "against": "pdf-selection-menu-bar", "kind": "disabled"},
+    {"state": "disabled", "part": "Action", "token": "pdf-selection-menu-label", "against": "pdf-selection-menu-bar", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "On a PDF", "use": "Selected text on a PDF page: the bar above the words (flow 4, Mark A1). In a narrow window it wraps to two rows."},
+    {"name": "In a book", "use": "Selected text in an ePub shows the same bar in the same order, in place of the system edit menu."},
+    {"name": "On iPhone", "use": "Laid out, not wrapped (decision 30): the five colors on the top row, then the six actions in an even 3 × 2 grid of 44 pt cells."},
+    {"name": "More", "use": "A List menu from More: Underline and Search the book; with M12 also Translate, Search the web and, while AI features are on, Ask. Look up stays in the bar."}
+  ],
+  "rtl": "The bar mirrors: the colors start at the right in Arabic, the actions follow to the left and More is at the left end. The order of the colors stays Yellow, Green, Pink, Blue, Orange from the start. In an Arabic book the bar follows the app's language, not the book's.",
+  "large_text": "Labels grow; the bar wraps to a second row before a label is cut, keeping the colors together on the first. On iPhone the grid cells grow taller and labels wrap to two lines. The dots keep their 44 pt target.",
+  "motion": "Pops above the words when the finger lifts: scale from 0.94 with a fade in duration-short (120 ms). It never shows while a handle is dragged. More's menu grows from More. Reduced motion: fade only. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Selection actions, toolbar. Yellow highlight, button. Green highlight, button … Copy, button. Add note, button … More, button, collapsed.” Disabled adds “dimmed”."},
+    {"platform": "android", "says": "“Selection actions. Yellow highlight, button … Copy, button … More, collapsed.” Disabled adds “disabled”."},
+    {"platform": "harmony", "says": "“Yellow highlight, button. Green highlight, button … Copy, button …” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-control", "control": "Our own bar over PDFView and the ePub web view, placed from the selection's bounds (UIEditMenuInteraction, the system edit menu, draws its own colors and can't hold color dots or a two-row grid); the system menu is turned off for the selection", "colors": "All parts from the element tokens: bar pdf-selection-menu-bar with a 1 pt pdf-selection-menu-edge and the shadow (solid; Liquid Glass with this fallback, decision 1), labels pdf-selection-menu-label, dot edges pdf-selection-menu-color-edge, More open pdf-selection-menu-open with pdf-selection-menu-open-edge, disabled pdf-selection-menu-disabled.", "behaviour": "Rebuilt: buttons with the toolbar trait and color names for VoiceOver, keyboard focus, Escape clears the selection, the Large Content Viewer for the dots, Reduce Motion. To be checked on an iPad with VoiceOver, a keyboard and Reduce Motion (#236)."},
+    {"platform": "android", "step": "own-control", "control": "Our own bar in the shape of Material 3 Expressive's floating toolbar, shown from a custom ActionMode.Callback2 that hides the system text selection toolbar (which can't be colored)", "colors": "Surface color pdf-selection-menu-bar, border 1 dp pdf-selection-menu-edge, shadowElevation 3 dp; item content pdf-selection-menu-label, More open pdf-selection-menu-open with a pdf-selection-menu-open-edge border, disabled pdf-selection-menu-disabled.", "behaviour": "Ours: buttons with Role.Button and the color names, ripple, keyboard focus, Back clears the selection. To be checked on a device with TalkBack (#236)."},
+    {"platform": "harmony", "step": "own-control", "control": "Our own builder in bindSelectionMenu for the ePub text and an overlay bar over the PDF Kit view (the default text selection menu takes no colors)", "colors": "Builder backgroundColor pdf-selection-menu-bar with border pdf-selection-menu-edge and a shadow; items in the tokens; disabled pdf-selection-menu-disabled through stateStyles.", "behaviour": "Ours: buttons with accessibilityText, focusBox in pdf-selection-menu-focus, back clears the selection. Whether bindSelectionMenu keeps the system's placement over PDF Kit is to be checked on a device (#236)."}
+  ],
+  "icons": ["more"],
+  "sources": [
+    "Canvas \"Inkstead screens\": PDF: text selection menu and PDF: selection More (flow 4, Mark A1), PDF selection on iPhone (decision 30), ePub: selection menu, M12 PDF: selection More, Translate and Ask.",
+    "Owner decisions 1 B (the raised surface over the page in dark), 2 (Orange) and 30 (labeled actions, a grid on iPhone).",
+    "Finished element pages (the catalog): PDF selection menu (its lasso fill is replaced by decision 1 B).",
+    "Apple HIG Edit menus; Material 3 Expressive Toolbars (floating); HarmonyOS Design Text selection menu."
+  ]
+}
