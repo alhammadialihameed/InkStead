@@ -115,6 +115,9 @@ import {
   InkPdfSelectionMenuLook,
   InkPresenterBarLook,
   InkTableViewLook,
+  InkCalloutKind,
+  InkCalloutLook,
+  InkMatch,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -1532,6 +1535,26 @@ export default function inkDesignTest() {
         expect(tableView.focus).assertEqual(c.focusRing); // table-view-focus
       });
     });
+    it('linkSuggestionsBoldTheTypedLetters', 0, () => {
+      const m: InkMatch = InkMatch.of('Pendulum', 'DUL');
+      expect(m.before).assertEqual('Pen');
+      expect(m.match).assertEqual('dul');
+      expect(m.after).assertEqual('um');
+      expect(InkMatch.of('Pendulum', 'xyz').before).assertEqual('Pendulum');
+      expect(InkMatch.of('Pendulum', '').match).assertEqual('');
+    });
+
+    it('calloutsTakeTheirTypesColors', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const blocks = InkEditorBlocksLook.of(c);
+        expect(InkCalloutLook.of(blocks, InkCalloutKind.WARNING).fill).assertEqual(blocks.warningFill);
+        expect(InkCalloutLook.of(blocks, InkCalloutKind.DANGER).icon).assertEqual(blocks.dangerIcon);
+        expect(InkCalloutLook.of(blocks, InkCalloutKind.TIP).fill).assertEqual(blocks.tipFill);
+        expect(InkCalloutLook.of(blocks, InkCalloutKind.NOTE).text).assertEqual(blocks.calloutText);
+      });
+    });
+
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -1563,9 +1586,13 @@ export default function inkDesignTest() {
         'layers-panel', 'add-page-options', 'sticker-picker', 'lock-badge', 'page-strip', 'page-thumbnail',
         'outline', 'zoom-window', 'lasso-selection', 'ruler', 'guide-line', 'laser-pointer', 'finger-chip',
         'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor',
-        'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph'].forEach((id: string) => {
+        'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph',
+        'editor-blocks', 'format-bar', 'link-suggestions', 'backlinks', 'note-info', 'local-graph', 'table-view', 'kanban-board',
+        'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 6, Reading and writing: all 16 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 6).length).assertEqual(16);
       // Group 5, Canvas and ink tools: all 34 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 5).length).assertEqual(34);
       // Group 1, Controls: all 17 elements.
