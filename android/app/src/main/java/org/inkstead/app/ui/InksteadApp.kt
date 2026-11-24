@@ -1257,7 +1257,7 @@ private fun NotebookHost(
         // Until the page's first frame is on the screen (InkSurfaceView), and the editor's own setup.
         org.inkstead.app.perf.PerfFrames.begin("first page")
         org.inkstead.app.perf.PerfFrames.begin("open editor")
-        runCatching { repository.openEditor(doc.id) }.getOrNull()
+        runCatching { repository.openEditor(doc.id, doc.pageId) }.getOrNull()
             .also { org.inkstead.app.perf.PerfFrames.end("open editor") }
     }
     LaunchedEffect(controller) { org.inkstead.app.perf.PerfFrames.endAtNextFrame("open notebook") }
@@ -1265,7 +1265,6 @@ private fun NotebookHost(
         val listener: (String?) -> Unit = { controller?.remoteChanged() }
         if (controller != null) {
             controller.notebookPath = doc.path
-            if (doc.pageId != null) controller.goToPageId(doc.pageId)
             if (doc.path.isNotEmpty()) {
                 controller.onPageShown = { pageId ->
                     repository.setPosition(doc.path, pageId)
