@@ -3175,6 +3175,10 @@ export interface AiAssistant {
   prepareCards(path: string, key: string | null): AiPlan;
   cardDrafts(plan: AiPlan, deckFile: string | null): AiCardDrafts;
   keepCards(deckFile: string, deckName: string, cards: AiCardDraft[]): number;
+  /** True when ticked cards come from an encrypted note or a locked notebook and the deck is not encrypted: keepCards refuses them. */
+  cardsLeaveEncryption(deckFile: string, cards: AiCardDraft[]): boolean;
+  /** "Keep in this deck anyway", after the person chose it. */
+  keepCardsFromPrivate(deckFile: string, deckName: string, cards: AiCardDraft[]): number;
   cardsSettings(): AiCardsSettings;
   setCardsSettings(settings: AiCardsSettings): void;
   /**

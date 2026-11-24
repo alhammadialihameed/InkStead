@@ -1870,6 +1870,27 @@ impl AiAssistant {
         Ok(self.inner.keep_cards(&deck_file, &deck_name, &cards)?)
     }
 
+    /// True when ticked cards come from an encrypted note or a locked
+    /// notebook and the deck is not encrypted: `keep_cards` refuses them,
+    /// and the draft list offers "Keep in this deck anyway".
+    pub fn cards_leave_encryption(&self, deck_file: String, cards: Vec<AiCardDraft>) -> bool {
+        let cards: Vec<ai::CardDraft> = cards.into_iter().map(Into::into).collect();
+        self.inner.cards_leave_encryption(&deck_file, &cards)
+    }
+
+    /// "Keep in this deck anyway", after the person chose it.
+    pub fn keep_cards_from_private(
+        &self,
+        deck_file: String,
+        deck_name: String,
+        cards: Vec<AiCardDraft>,
+    ) -> Result<u32, AiError> {
+        let cards: Vec<ai::CardDraft> = cards.into_iter().map(Into::into).collect();
+        Ok(self
+            .inner
+            .keep_cards_from_private(&deck_file, &deck_name, &cards)?)
+    }
+
     pub fn cards_settings(&self) -> AiCardsSettings {
         let s = self.inner.cards_settings();
         AiCardsSettings {

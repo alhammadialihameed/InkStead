@@ -40,6 +40,11 @@ protocol AICardsService: AnyObject {
     func cardDrafts(_ plan: AIPlanBackend, deckFile: String?) throws -> AICardDrafts
     /// Writes the ticked cards; returns how many were added.
     func keepCards(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32
+    /// True when ticked cards come from an encrypted note or a locked notebook and the deck is not
+    /// encrypted: `keepCards` refuses them, and the draft list offers "Keep in this deck anyway".
+    func cardsLeaveEncryption(deckFile: String, cards: [AICardDraft]) -> Bool
+    /// "Keep in this deck anyway", after the person chose it.
+    func keepCardsFromPrivate(deckFile: String, deckName: String, cards: [AICardDraft]) throws -> UInt32
     var cardsSettings: AICardsSettings { get }
     func setCardsSettings(_ settings: AICardsSettings) throws
 }
