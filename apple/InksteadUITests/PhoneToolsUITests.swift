@@ -32,6 +32,22 @@ final class PhoneToolsUITests: XCTestCase {
         return (app, canvas)
     }
 
+    /// A tile of More tools, scrolled into view: the panel's sections are lazy grids, so a tile
+    /// below the fold exists only once scrolled to. The panel is found by any of its tiles, since
+    /// the ones at the top may go while it scrolls.
+    @MainActor
+    private func moreToolsTile(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let tile = app.buttons[id].firstMatch
+        let anyTile = NSPredicate(format: "identifier BEGINSWITH 'tool.' OR identifier BEGINSWITH 'insert.' OR identifier BEGINSWITH 'aid.'")
+        let panel = app.scrollViews.containing(anyTile).firstMatch
+        var swipes = 0
+        while !(tile.exists && tile.isHittable), swipes < 6, panel.waitForExistence(timeout: 2) {
+            panel.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        return tile
+    }
+
     /// Picks a tool from the fan the pen button opens.
     @MainActor
     private func pick(_ app: XCUIApplication, _ id: String) {
@@ -129,8 +145,9 @@ final class PhoneToolsUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5), "no sticky note on the page")
 
         more.tap()
-        let video = app.buttons["insert.video"].firstMatch
+        let video = moreToolsTile(app, "insert.video")
         XCTAssertTrue(video.waitForExistence(timeout: 5), "no Video in More tools")
+        XCTAssertTrue(wait { video.isHittable }, "Video in More tools cannot be tapped")
         video.tap()
         // The system's document picker has a Cancel button of its own.
         let cancel = app.buttons["Cancel"].firstMatch
