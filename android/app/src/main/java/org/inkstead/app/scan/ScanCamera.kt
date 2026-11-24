@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -83,15 +84,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.sync.hasCameraPermission
 import java.io.File
+import org.inkstead.inkdesign.CameraControlsTokens
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 
-private val Rail = Color(0xFF0E1415)
+/** The camera screen is always dark (camera-controls.json): its colors come from the dark set, whatever the theme. */
+private val Cam = InkTokens.Theme.DARK.colors
+
+private val Rail = CameraControlsTokens.bar(Cam)
 
 /**
  * Inkstead's own camera (Capture A4), for devices without a system scanner: the preview, and a
@@ -166,7 +172,7 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
         )
     }
 
-    Row(Modifier.fillMaxSize().background(Color.Black).testTag("scanCamera")) {
+    Row(Modifier.fillMaxSize().background(CameraControlsTokens.view(Cam)).testTag("scanCamera")) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             AndroidView(
                 factory = { ctx ->
@@ -194,16 +200,16 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
             )
             if (flow.grid) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val c = Color.White.copy(alpha = 0.45f)
+                    val c = CameraControlsTokens.line(Cam)
                     for (i in 1..2) {
                         drawLine(c, Offset(size.width * i / 3, 0f), Offset(size.width * i / 3, size.height), strokeWidth = 1.dp.toPx())
                         drawLine(c, Offset(0f, size.height * i / 3), Offset(size.width, size.height * i / 3), strokeWidth = 1.dp.toPx())
                     }
                 }
             }
-            if (flashing) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.7f)))
+            if (flashing) Box(Modifier.fillMaxSize().alpha(0.7f).background(CameraControlsTokens.shutter(Cam)))
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Spacing.s4)) {
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_cancel_scan), onClose, modifier = Modifier.align(Alignment.TopStart).clip(CircleShape).background(Color(0x990E1415)).testTag("scanCameraClose"), tint = Color.White)
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_cancel_scan), onClose, modifier = Modifier.align(Alignment.TopStart).clip(CircleShape).background(CameraControlsTokens.bar(Cam)).testTag("scanCameraClose"), tint = CameraControlsTokens.label(Cam))
                 Pill(
                     if (flow.retake >= 0) stringResource(R.string.scan_retaking, flow.retake + 1) else stringResource(R.string.scan_manual),
                     Modifier.align(Alignment.TopCenter).testTag("scanCameraStatus"),
@@ -214,12 +220,12 @@ internal fun ScanCameraScreen(flow: ScanFlow, onClose: () -> Unit, onReview: () 
                         .align(Alignment.BottomStart)
                         .widthIn(max = 420.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xE60E1415))
+                        .background(CameraControlsTokens.bar(Cam))
                         .padding(Spacing.s4)
                         .testTag("scanCameraHint"),
                 ) {
-                    Text(stringResource(R.string.scan_hint), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Text(stringResource(R.string.scan_own_camera), style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C4C5))
+                    Text(stringResource(R.string.scan_hint), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = CameraControlsTokens.label(Cam))
+                    Text(stringResource(R.string.scan_own_camera), style = MaterialTheme.typography.bodySmall, color = CameraControlsTokens.line(Cam))
                 }
             }
         }
@@ -282,16 +288,16 @@ private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onRev
             modifier = Modifier
                 .padding(top = Spacing.s6)
                 .size(76.dp)
-                .border(4.dp, Color.White, CircleShape)
+                .border(4.dp, CameraControlsTokens.shutter(Cam), CircleShape)
                 .padding(7.dp)
                 .clip(CircleShape)
-                .background(if (busy) Color(0xFFB8C4C5) else Color.White)
+                .background(if (busy) CameraControlsTokens.disabled(Cam) else CameraControlsTokens.shutter(Cam))
                 .clickable(enabled = !busy, role = Role.Button, onClick = onShoot)
                 .semantics { contentDescription = shutterLabel }
                 .testTag("scanShutter"),
         ) {}
         val pageLabel = if (flow.retake >= 0) stringResource(R.string.scan_page, flow.retake + 1) else stringResource(R.string.scan_page, count + 1)
-        Text(pageLabel, style = MaterialTheme.typography.labelLarge, color = Color.White, modifier = Modifier.padding(top = Spacing.s2))
+        Text(pageLabel, style = MaterialTheme.typography.labelLarge, color = CameraControlsTokens.label(Cam), modifier = Modifier.padding(top = Spacing.s2))
         val last = flow.pages.lastOrNull()
         val reviewA11y = pluralStringResource(R.plurals.scan_review_a11y, count, count)
         Column(
@@ -306,15 +312,15 @@ private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onRev
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(width = 56.dp, height = 72.dp).clip(RoundedCornerShape(6.dp)).border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(6.dp)),
+                modifier = Modifier.size(width = 56.dp, height = 72.dp).clip(RoundedCornerShape(6.dp)).border(1.5.dp, CameraControlsTokens.thumbEdge(Cam), RoundedCornerShape(6.dp)),
             ) {
                 if (last != null) {
                     rememberRendered(last, ScanImages.THUMB_MAX)?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     Text(
                         "$count",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).clip(CircleShape).background(Color(0xFF00687A)).padding(horizontal = 6.dp, vertical = 1.dp),
+                        color = CameraControlsTokens.countLabel(Cam),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).clip(CircleShape).background(CameraControlsTokens.countFill(Cam)).padding(horizontal = 6.dp, vertical = 1.dp),
                     )
                 }
             }
@@ -325,7 +331,7 @@ private fun CameraRail(flow: ScanFlow, busy: Boolean, onShoot: () -> Unit, onRev
                     else -> stringResource(R.string.scan_no_pages)
                 },
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
+                color = CameraControlsTokens.label(Cam),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = Spacing.s1),
             )
@@ -352,11 +358,11 @@ private fun RailButton(icon: Int, label: String, description: String, tag: Strin
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(if (on) Color.White else Color(0x33FFFFFF)),
+            modifier = Modifier.size(40.dp).clip(CircleShape).background(if (on) CameraControlsTokens.toolOn(Cam) else Color.Transparent),
         ) {
-            Icon(painterResource(icon), contentDescription = null, tint = if (on) Rail else Color.White, modifier = Modifier.size(20.dp))
+            Icon(painterResource(icon), contentDescription = null, tint = if (on) CameraControlsTokens.toolOnIcon(Cam) else CameraControlsTokens.label(Cam), modifier = Modifier.size(20.dp))
         }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Spacing.s1))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = CameraControlsTokens.label(Cam), textAlign = TextAlign.Center, modifier = Modifier.padding(top = Spacing.s1))
     }
 }
 
