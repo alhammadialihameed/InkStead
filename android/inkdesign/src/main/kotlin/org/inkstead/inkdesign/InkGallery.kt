@@ -49,7 +49,11 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("tag-chip", "Tag and filter chip", 1) { TagChipGallery() },
     GalleryEntry("filter-menu-chip", "Filter menu chip", 1) { FilterMenuChipGallery() },
     GalleryEntry("choice-card", "Choice card", 1) { ChoiceCardGallery() },
+    GalleryEntry("date-quick-picks", "Date quick picks", 1) { DatePicksGallery() },
+    GalleryEntry("calendar", "Calendar", 1) { CalendarGallery() },
+    GalleryEntry("composer", "Composer", 1) { ComposerGallery() },
     GalleryEntry("dialog", "Dialog", 1) { DialogGallery() },
+    GalleryEntry("font-picker", "Font picker", 1) { FontPickerGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -304,6 +308,59 @@ private fun DialogGallery() {
                 InkDialogAction("Delete recording, keep timestamps", { asking = 0; answer = "recording" }, danger = true),
             ),
             modifier = Modifier.testTag("dialog"),
+        )
+    }
+}
+
+@Composable
+private fun DatePicksGallery() {
+    var pick by remember { mutableStateOf(1) }
+    var opened by remember { mutableStateOf(0) }
+    InkDatePicks(listOf("Today", "Tomorrow", "Next week", "Pick a date…", "No date"), pick, { pick = it }, modifier = Modifier.testTag("date-picks"))
+    InkPickRow("Remind me", "9:00", { opened++ }, modifier = Modifier.testTag("date-row-remind"))
+    InkPickRow("Repeat", "Never", { opened++ }, enabled = false, modifier = Modifier.testTag("date-row-repeat"))
+    Text("Opened $opened times", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("date-opened"))
+}
+
+@Composable
+private fun CalendarGallery() {
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    // November 2026 starts on a Sunday; weeks start on Monday here, so six blanks first.
+    val days = List(6) { null } + (1..30).map { d ->
+        InkDay("$d", "November $d, 2026" + if (d == 20) ", has a note" else "", dot = d == 20 || d == 3, today = d == 24)
+    } + List(6) { null }
+    InkMonthGrid("November 2026", listOf("M", "T", "W", "T", "F", "S", "S"), days, chosen, { chosen = it }, modifier = Modifier.testTag("calendar"))
+}
+
+@Composable
+private fun ComposerGallery() {
+    var ask by remember { mutableStateOf("") }
+    var task by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(0) }
+    InkComposer(ask, { ask = it }, "Ask about your notes", "Send", { sent++; ask = "" }, micLabel = "Hold to talk", onMic = {}, modifier = Modifier.testTag("composer-chat"))
+    InkComposer(task, { task = it }, "Add a task", "Add", { sent++; task = "" }, modifier = Modifier.testTag("composer-quick-add"))
+    Text("Sent $sent", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("composer-sent"))
+}
+
+@Composable
+private fun FontPickerGallery() {
+    var open by remember { mutableStateOf(false) }
+    var font by remember { mutableStateOf("Sans") }
+    androidx.compose.foundation.layout.Box {
+        InkButton("Font: $font", { open = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("font-button"))
+        InkFontMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            builtIn = listOf(
+                InkFont("Sans", androidx.compose.ui.text.font.FontFamily.SansSerif),
+                InkFont("Serif", androidx.compose.ui.text.font.FontFamily.Serif),
+                InkFont("Mono", androidx.compose.ui.text.font.FontFamily.Monospace),
+            ),
+            downloaded = listOf(InkFont("Cursive", androidx.compose.ui.text.font.FontFamily.Cursive)),
+            current = font,
+            onChoose = { font = it.name; open = false },
+            moreLabel = "More fonts…",
+            onMore = { open = false },
         )
     }
 }

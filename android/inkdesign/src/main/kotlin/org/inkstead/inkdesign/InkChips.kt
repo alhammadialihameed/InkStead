@@ -193,7 +193,7 @@ fun InkFilterMenuChip(
                 }
             },
             colors = FilterChipDefaults.filterChipColors(
-                containerColor = FilterMenuChipTokens.fill(ink),
+                containerColor = ListMenuTokens.container(ink),
                 labelColor = FilterMenuChipTokens.label(ink),
                 iconColor = FilterMenuChipTokens.chevron(ink),
                 selectedContainerColor = FilterMenuChipTokens.setFill(ink),
@@ -222,7 +222,7 @@ fun InkFilterMenuChip(
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            containerColor = ink.surfaceRaised,
+            containerColor = ListMenuTokens.container(ink),
         ) {
             values.forEachIndexed { i, value ->
                 DropdownMenuItem(
