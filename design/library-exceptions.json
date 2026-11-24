@@ -156,10 +156,6 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/scan/ScanCamera.kt": {
-      "fixed-color": 21,
-      "token-opacity": 2
-    },
     "android/app/src/main/java/org/inkstead/app/scan/ScanHost.kt": {
       "fixed-color": 1
     },
