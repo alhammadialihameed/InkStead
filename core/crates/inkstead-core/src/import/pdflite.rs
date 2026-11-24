@@ -486,8 +486,16 @@ fn unpredict(data: &[u8], parms: &Dict) -> Option<Vec<u8>> {
         .and_then(Obj::as_i64)
         .unwrap_or(1)
         .max(1) as usize;
-    let bpp = (colors * bits).div_ceil(8).max(1);
-    let row = (colors * bits * columns).div_ceil(8);
+    // The sizes are the file's word: a row longer than the data, or one
+    // whose size doesn't fit, is not a real one.
+    let bpp = colors.checked_mul(bits)?.div_ceil(8).max(1);
+    let row = colors.checked_mul(bits)?.checked_mul(columns)?.div_ceil(8);
+    if data.is_empty() {
+        return Some(Vec::new());
+    }
+    if row == 0 || row > data.len() {
+        return None;
+    }
     if predictor == 2 {
         if bits != 8 {
             return None;
@@ -630,7 +638,19 @@ pub(crate) struct Doc {
     /// Offset of the newest cross-reference section.
     pub startxref: usize,
     cache: std::cell::RefCell<HashMap<u32, Obj>>,
+    /// How deep `get` is in itself now: a `/Length` or an object stream
+    /// that leads to another object, and so on (bounded by `MAX_NESTING`).
+    nesting: std::cell::Cell<u32>,
+    /// Page-tree nodes visited by the current `pages` call.
+    visits: std::cell::Cell<u32>,
 }
+
+/// How deep one object may lead to others while it is read.
+const MAX_NESTING: u32 = 32;
+/// The most page-tree nodes one `pages` call visits.
+const MAX_TREE_NODES: u32 = 200_000;
+/// The most one page's content streams may decode to together.
+pub(crate) const MAX_PAGE_CONTENT: usize = 64 * 1024 * 1024;
 
 /// One page of the page tree, with its inherited attributes resolved.
 #[derive(Clone, Debug)]
@@ -681,6 +701,8 @@ impl Doc {
             kind: XrefKind::Table,
             startxref: 0,
             cache: Default::default(),
+            nesting: Default::default(),
+            visits: Default::default(),
         };
         if !doc.read_xref() {
             doc.rebuild()?;
@@ -953,6 +975,14 @@ impl Doc {
         if let Some(o) = self.cache.borrow().get(&num) {
             return o.clone();
         }
+        let depth = self.nesting.get();
+        if depth >= MAX_NESTING {
+            return Obj::Null;
+        }
+        // While it is read, the object reads as `Null` to itself: a
+        // `/Length` or an object stream that leads back to it ends there.
+        self.cache.borrow_mut().insert(num, Obj::Null);
+        self.nesting.set(depth + 1);
         let obj = match self.locs.get(&num) {
             Some(Loc::At(off, _)) if *off != usize::MAX => self
                 .object_at(*off)
@@ -964,6 +994,7 @@ impl Doc {
                 .unwrap_or(Obj::Null),
             _ => Obj::Null,
         };
+        self.nesting.set(depth);
         self.cache.borrow_mut().insert(num, obj.clone());
         obj
     }
@@ -979,7 +1010,8 @@ impl Doc {
         let n = dict.get("N").and_then(Obj::as_i64)?.max(0) as usize;
         let first = dict.get("First").and_then(Obj::as_i64)?.max(0) as usize;
         let mut lx = Lexer::new(&data, 0);
-        let mut offsets = Vec::with_capacity(n);
+        // `/N` is the file's word: the list grows with what is really there.
+        let mut offsets = Vec::with_capacity(n.min(data.len() / 4 + 1));
         for _ in 0..n {
             let (Some(Tok::Obj(Obj::Int(o))), Some(Tok::Obj(Obj::Int(off)))) =
                 (lx.token(), lx.token())
@@ -1041,6 +1073,7 @@ impl Doc {
 
     /// The pages in order, at most `limit`.
     pub fn pages(&self, limit: usize) -> Vec<PageInfo> {
+        self.visits.set(0);
         let mut out = Vec::new();
         let root = self.entry(&self.trailer, "Root");
         let Some(root) = root.as_dict() else {
@@ -1086,9 +1119,13 @@ impl Doc {
         seen: &mut HashSet<u32>,
         depth: u32,
     ) {
-        if depth > 64 || out.len() >= limit {
+        // Kids written in place have no number to remember, so the nodes
+        // visited are counted too: a tree that repeats itself ends.
+        let visits = self.visits.get();
+        if depth > 64 || out.len() >= limit || visits >= MAX_TREE_NODES {
             return;
         }
+        self.visits.set(visits + 1);
         if let Some(r) = r
             && !seen.insert(r.0)
         {
@@ -1164,7 +1201,8 @@ impl Doc {
         ])
     }
 
-    /// The page's content, all streams joined by a line break.
+    /// The page's content, all streams joined by a line break; `None` past
+    /// `MAX_PAGE_CONTENT` in all.
     pub fn page_content(&self, page: &PageInfo) -> Option<Vec<u8>> {
         let contents = page.dict.get("Contents")?;
         let parts: Vec<Obj> = match self.resolve(contents) {
@@ -1179,6 +1217,9 @@ impl Doc {
             };
             out.extend_from_slice(&decode(&d, &raw, self)?);
             out.push(b'\n');
+            if out.len() > MAX_PAGE_CONTENT {
+                return None;
+            }
         }
         Some(out)
     }
@@ -1396,6 +1437,131 @@ pub(crate) mod tests_support {
 mod tests {
     use super::tests_support::tiny;
     use super::*;
+
+    /// A PDF without a cross-reference table, so it is rebuilt by scanning.
+    fn scanned(objs: &[&str]) -> Vec<u8> {
+        let mut out = b"%PDF-1.4\n".to_vec();
+        for (i, o) in objs.iter().enumerate() {
+            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        out.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        out
+    }
+
+    const TREE: [&str; 3] = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] >>",
+        "<< /Type /Page /Contents 4 0 R >>",
+    ];
+
+    /// Runs `f` on another thread and fails when it takes longer than
+    /// `secs` (a hang in a hostile file).
+    fn within<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send + 'static) -> T {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .stack_size(8 << 20)
+            .spawn(move || {
+                let _ = tx.send(f());
+            })
+            .unwrap();
+        rx.recv_timeout(std::time::Duration::from_secs(secs))
+            .expect("did not finish: it hangs or crashed")
+    }
+
+    #[test]
+    fn a_length_that_points_at_itself_or_in_a_circle_is_not_followed() {
+        let mut objs = TREE.to_vec();
+        objs.push("<< /Length 4 0 R >>\nstream\nq Q\nendstream");
+        let content = within(10, move || {
+            let doc = Doc::open(scanned(&objs)).unwrap();
+            let pages = doc.pages(5);
+            doc.page_content(&pages[0])
+        });
+        assert!(content.unwrap().starts_with(b"q Q"));
+
+        let mut objs = TREE.to_vec();
+        objs.push("<< /Length 5 0 R >>\nstream\nq Q\nendstream");
+        objs.push("<< /Length 4 0 R >>\nstream\nQ\nendstream");
+        let pages = within(10, move || {
+            Doc::open(scanned(&objs)).unwrap().pages(5).len()
+        });
+        assert_eq!(pages, 1);
+    }
+
+    #[test]
+    fn object_streams_in_a_circle_or_with_a_huge_count_give_nothing() {
+        let mut objs = TREE.to_vec();
+        objs.push("<< /Length 3 >>\nstream\nq Q\nendstream");
+        // 5: an object stream that says it holds 2^63 objects.
+        objs.push(
+            "<< /Type /ObjStm /N 9223372036854775807 /First 4 /Length 6 >>\nstream\n9 0 42\nendstream",
+        );
+        let found = within(10, move || {
+            let mut doc = Doc::open(scanned(&objs)).unwrap();
+            doc.locs.insert(9, Loc::InStream(5, 0));
+            // 20 and 21 each in the other's stream.
+            doc.locs.insert(20, Loc::InStream(21, 0));
+            doc.locs.insert(21, Loc::InStream(20, 0));
+            (doc.get(9), doc.get(20))
+        });
+        assert_eq!(found, (Obj::Int(42), Obj::Null));
+    }
+
+    #[test]
+    fn predictor_sizes_from_the_file_are_checked() {
+        let mut parms = Dict::new();
+        parms.insert("Predictor".into(), Obj::Int(2));
+        parms.insert("Colors".into(), Obj::Int(1 << 32));
+        parms.insert("Columns".into(), Obj::Int(1 << 29));
+        assert_eq!(unpredict(&[1, 2, 3], &parms), None);
+        let mut parms = Dict::new();
+        parms.insert("Predictor".into(), Obj::Int(12));
+        parms.insert("Columns".into(), Obj::Int(1 << 40));
+        assert_eq!(unpredict(&[0, 1, 2, 3], &parms), None);
+    }
+
+    #[test]
+    fn a_page_tree_that_repeats_itself_ends() {
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids 3 0 R >>",
+            "[ << /Type /Pages /Kids 3 0 R >> << /Type /Pages /Kids 3 0 R >> ]",
+        ];
+        let n = within(20, move || {
+            Doc::open(scanned(&objs)).unwrap().pages(5).len()
+        });
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn page_content_has_a_total_limit() {
+        // 1 MB of spaces, packed small, used 100 times by one page.
+        let packed = deflate(&vec![b' '; 1 << 20]);
+        let mut pdf = b"%PDF-1.4\n".to_vec();
+        let refs = vec!["4 0 R"; 100].join(" ");
+        for (i, o) in [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+            "<< /Type /Pages /Kids [3 0 R] >>".to_owned(),
+            format!("<< /Type /Page /Contents [{refs}] >>"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            pdf.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        pdf.extend_from_slice(
+            format!(
+                "4 0 obj\n<< /Filter /FlateDecode /Length {} >>\nstream\n",
+                packed.len()
+            )
+            .as_bytes(),
+        );
+        pdf.extend_from_slice(&packed);
+        pdf.extend_from_slice(b"\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        let doc = Doc::open(pdf).unwrap();
+        let pages = doc.pages(5);
+        assert_eq!(doc.page_content(&pages[0]), None);
+    }
 
     #[test]
     fn reads_objects_and_pages() {
