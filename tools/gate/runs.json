@@ -1,51 +1,18 @@
 {
  "iPad": {
-  "InksteadTests": [
-   "CatalogFontsTests",
-   "CircleToLassoTests",
-   "EraserToolTests",
-   "FormulaToolTests",
-   "HighlighterToolTests",
-   "InkToolsTests",
-   "LaserTests",
-   "LassoToolTests",
-   "MathTests",
-   "MoreShapesTests",
-   "NoteMenuTests",
-   "PenToolTests",
-   "PencilGrainTests",
-   "PencilToolTests",
-   "RulerTests",
-   "ShapeToolTests",
-   "TapeToolTests",
-   "TextBoxRenderTests",
-   "WatercolorTests"
-  ],
+  "InksteadTests": [],
   "InksteadUITests": [
    "AppOnlyScreensUITests",
-   "DrawingUITests",
-   "EraserToolUITests",
    "FormulaUITests",
-   "InkToolsUITests",
-   "LaserUITests",
-   "LassoToolUITests",
    "LiveMathUITests",
    "NoteMenuUITests",
-   "PenToolUITests",
    "PerfUITests",
-   "RulerUITests",
-   "ShapeToolUITests",
-   "TableUITests",
-   "TapeUITests",
-   "TextBoxUITests"
+   "RulerUITests"
   ]
  },
  "iPhone": {
-  "InksteadTests": [
-   "InkToolsTests"
-  ],
+  "InksteadTests": [],
   "InksteadUITests": [
-   "NoteMenuUITests",
    "PhoneGateUITests"
   ]
  },
@@ -55,27 +22,8 @@
   "org.inkstead.app.editor.PencilGrainShaderTest"
  ],
  "Phone": [
-  "org.inkstead.app.editor.DeletedPagesTest",
-  "org.inkstead.app.editor.EraserToolTest",
-  "org.inkstead.app.editor.FormulaToolTest",
-  "org.inkstead.app.editor.HeldFingerTest",
-  "org.inkstead.app.editor.HighlighterFillTest",
-  "org.inkstead.app.editor.InkImageTest",
-  "org.inkstead.app.editor.LassoToolTest",
-  "org.inkstead.app.editor.LiveMathTest",
-  "org.inkstead.app.editor.MoreMenuTest",
   "org.inkstead.app.editor.NoteMenuTest",
-  "org.inkstead.app.editor.PenToolTest",
   "org.inkstead.app.editor.PencilGrainShaderTest",
-  "org.inkstead.app.editor.RulerToolTest",
-  "org.inkstead.app.editor.ShapeFingerTest",
-  "org.inkstead.app.editor.ShapeToolTest",
-  "org.inkstead.app.editor.StraightLineFingerTest",
-  "org.inkstead.app.editor.TableToolTest",
-  "org.inkstead.app.editor.TapeCoversTest",
-  "org.inkstead.app.editor.TextBoxToolTest",
-  "org.inkstead.app.editor.TouchRulesTest",
-  "org.inkstead.app.editor.WatercolorRenderTest",
-  "org.inkstead.app.math.MathHandwritingTest"
+  "org.inkstead.app.editor.TouchRulesTest"
  ]
 }
