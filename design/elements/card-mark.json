@@ -1,0 +1,98 @@
+{
+  "id": "card-mark",
+  "name": "Card mark",
+  "group": 7,
+  "order": 8,
+  "purpose": "A small mark in the page's margin next to strokes that became a flashcard (Make a flashcard from handwriting, tape on a page). Tapping it opens a popover that says which deck, when the card is due and how the last review went, with Review now and Open card. The mark is not ink: it is never exported or printed, and it hides with the other page marks.",
+  "surfaces": ["page", "page-tinted"],
+  "main_state": "selected",
+  "motion_state": "motion",
+  "font_size": 17,
+  "touch_target": "44 pt on iPad and iPhone, 48 dp on Android, 48 vp on HarmonyOS around the 26 pt mark; 56 in e-ink mode. The target never takes a pen stroke: the pen writes through it, a finger or a click opens it.",
+  "parts": {
+    "Mark": "A 26 pt rounded square with a card glyph, in the margin at the first line of the card's strokes. Its fill carries the 3:1 against the page.",
+    "Glyph": "The card glyph on the mark's fill.",
+    "Open ring": "While its popover is open: a 2 pt ring with a 2 pt gap around the mark (the selection mark).",
+    "Popover": "The raised panel with an arrow toward the mark. Decoration: the edge and the shadow set it apart from the page.",
+    "Popover edge": "The popover's hairline. Decoration.",
+    "Deck": "The card's deck, under the small label “Flashcard”.",
+    "Status": "When the card is due, or that it is suspended, and the last review (“Good, 3 days ago”).",
+    "Action": "Review now (reviews just this card) and Open card (the card in the card editor).",
+    "Focus ring": "2 pt ring with a 2 pt gap around the focused mark."
+  },
+  "tokens": {
+    "card-mark-fill": "accent",
+    "card-mark-icon": "on-accent",
+    "card-mark-fill-untinted": "lasso",
+    "card-mark-icon-untinted": "page",
+    "card-mark-ring": "accent",
+    "card-mark-ring-untinted": "lasso",
+    "card-mark-focus": "focus-ring",
+    "card-mark-focus-untinted": "lasso",
+    "card-mark-panel": "surface-raised",
+    "card-mark-panel-edge": "outline",
+    "card-mark-title": "on-surface",
+    "card-mark-text": "on-surface-muted",
+    "card-mark-action": "accent",
+    "card-mark-action-disabled": "on-surface-disabled"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest, in the margin", "kind": "rest"},
+    {"key": "hover", "label": "Hover", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "selected", "label": "Open: the popover", "kind": "selected"},
+    {"key": "disabled", "label": "Suspended card: Review now off", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Mark", "token": "card-mark-fill", "against": "page-tinted", "kind": "part"},
+    {"state": "rest", "part": "Glyph", "token": "card-mark-icon", "against": "card-mark-fill", "kind": "text"},
+    {"state": "rest", "part": "Mark", "token": "card-mark-fill-untinted", "against": "page", "kind": "part"},
+    {"state": "rest", "part": "Glyph", "token": "card-mark-icon-untinted", "against": "card-mark-fill-untinted", "kind": "text"},
+    {"state": "hover", "part": "Mark", "token": "card-mark-fill", "against": "page-tinted", "kind": "part"},
+    {"state": "hover", "part": "Glyph", "token": "card-mark-icon", "against": "card-mark-fill", "kind": "text"},
+    {"state": "pressed", "part": "Mark", "token": "card-mark-fill", "against": "page-tinted", "kind": "part"},
+    {"state": "pressed", "part": "Glyph", "token": "card-mark-icon", "against": "card-mark-fill", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "card-mark-focus", "against": "page-tinted", "kind": "focus"},
+    {"state": "focused", "part": "Focus ring", "token": "card-mark-focus-untinted", "against": "page", "kind": "focus"},
+    {"state": "focused", "part": "Mark", "token": "card-mark-fill", "against": "page-tinted", "kind": "part"},
+    {"state": "selected", "part": "Open ring", "token": "card-mark-ring", "against": "page-tinted", "kind": "part"},
+    {"state": "selected", "part": "Open ring", "token": "card-mark-ring-untinted", "against": "page", "kind": "part"},
+    {"state": "selected", "part": "Mark", "token": "card-mark-fill", "against": "page-tinted", "kind": "part"},
+    {"state": "selected", "part": "Popover", "token": "card-mark-panel", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Popover edge", "token": "card-mark-panel-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "selected", "part": "Deck", "token": "card-mark-title", "against": "card-mark-panel", "kind": "text"},
+    {"state": "selected", "part": "Status", "token": "card-mark-text", "against": "card-mark-panel", "kind": "text"},
+    {"state": "selected", "part": "Action", "token": "card-mark-action", "against": "card-mark-panel", "kind": "text"},
+    {"state": "disabled", "part": "Action", "token": "card-mark-action-disabled", "against": "card-mark-panel", "kind": "disabled"},
+    {"state": "disabled", "part": "Action", "token": "card-mark-action", "against": "card-mark-panel", "kind": "text"},
+    {"state": "disabled", "part": "Status", "token": "card-mark-text", "against": "card-mark-panel", "kind": "text"},
+    {"state": "disabled", "part": "Open ring", "token": "card-mark-ring", "against": "page-tinted", "kind": "part"}
+  ],
+  "variants": [
+    {"name": "Mark", "use": "One per card, in the leading margin at the first line of its strokes; a page with many cards keeps them in one column. Hidden with Show page marks off, and never exported or printed."},
+    {"name": "Popover", "use": "Grows from the mark: the deck, when it is due, the last review, Review now and Open card. On iPhone it is a small sheet."},
+    {"name": "On a white page in the dark theme", "use": "The canvas keeps a page white in the dark theme unless Pages in dark theme is Tinted; there the mark, its ring and its focus ring use the lasso color (the -untinted tokens), which reaches 3:1 on white in every theme. On a tinted page they use accent and focus-ring. In the light, paper, high contrast light and e-ink themes both sets are the same color."},
+    {"name": "Suspended card", "use": "The popover says the card is suspended; Review now is off and Open card can unsuspend it."}
+  ],
+  "rtl": "The margin is on the right of the page in Arabic, so the mark sits at the right and the popover's arrow points to it from the right; the glyph is not mirrored. Handwriting is never mirrored.",
+  "large_text": "The mark keeps its size (it belongs to the page, which zooms); the popover grows with the text up to 340 pt wide, and its actions wrap to two lines.",
+  "motion": "The popover grows from the mark (from 0.94, 200 ms) and shrinks back on close; the mark's ring appears with it. Pressing scales the mark to 0.92. Haptic: none. Reduced motion: the popover crossfades in duration-short. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Flashcard, Physics, due tomorrow, button.” In the popover: “Physics. Due tomorrow. Last review: Good, 3 days ago. Review now, button. Open card, button.” Suspended: “Review now, dimmed, button.”"},
+    {"platform": "android", "says": "“Flashcard, Physics, due tomorrow, button. Double-tap to show details.” A disabled action adds “disabled”."},
+    {"platform": "harmony", "says": "“Flashcard, Physics, due tomorrow, button.” A disabled action adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "A mark drawn in the canvas's overlay layer (above PencilKit-free ink, below the selection), with a UIPointerInteraction and an accessibility element; the popover is the Popover element's .popover with our content", "colors": "Mark fill accent with an on-accent glyph on a tinted page, lasso with a page-colored glyph on a white page in dark; ring the same; panel surface-raised with outline.", "behaviour": "Taps from a finger or a pointer open it; Apple Pencil strokes pass through. VoiceOver reaches it through the canvas's accessibility elements in reading order."},
+    {"platform": "android", "step": "none", "control": "A mark drawn in our canvas View's overlay, exposed through an ExploreByTouchHelper virtual view; the panel is our Popup at 3 dp elevation", "colors": "From the element tokens, as on iPad.", "behaviour": "Touch with a finger (TOOL_TYPE_FINGER) opens it, a stylus writes through; 48 dp target; ripple on the mark."},
+    {"platform": "harmony", "step": "none", "control": "A mark in our canvas overlay with a virtual accessibility node; the popover is bindPopup with our builder", "colors": "From the element tokens.", "behaviour": "Finger taps open it, the stylus writes through; press effect (to be checked on a device)."}
+  ],
+  "icons": [],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 6: Card mark on the source page (and the iPhone board); Make a flashcard from handwriting; Tape on a page.",
+    "Element list for 1.0 (#234): margin mark with its popover.",
+    "Spec 06 LRN-06 (card icon on the source page, leading to the card and its review status); CanvasEditorSheets.swift:177.",
+    "Apple HIG Popovers and Pointer; Material 3 Menus (elevation); HarmonyOS Design Popup."
+  ]
+}

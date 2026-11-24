@@ -1,0 +1,92 @@
+{
+  "id": "deck-tile",
+  "name": "Deck tile",
+  "group": 7,
+  "order": 6,
+  "purpose": "A deck on Study's shelf: a stack of three cards with the deck's name and size on the front card, and under it what waits today as new, learning and due, each a number with its word. Tapping it studies that deck; a long press opens its menu (Study, Add cards, Deck presets, Statistics). The last tile on the shelf is New deck. For a notebook use the Notebook tile.",
+  "surfaces": ["surface"],
+  "main_state": "rest",
+  "motion_state": "rest",
+  "font_size": 17,
+  "parts": {
+    "Stack": "The two cards behind the front card. Decoration.",
+    "Front card": "The deck's face: a raised card with a hairline. Decoration; the name and the counts carry the tile.",
+    "Card edge": "The hairline around each card of the stack. Decoration.",
+    "Name": "The deck's name in the reading face.",
+    "Size": "How many cards the deck holds; “Nothing due” and when the next card comes.",
+    "New": "Cards never studied, waiting today: a number and “new”.",
+    "Learning": "Cards being learned (seen today, coming back soon): a number and “learning”.",
+    "Due": "Cards due for review today: a number and “due”.",
+    "New deck": "The last tile: a dashed-looking edge at 3:1 with a plus and “New deck”.",
+    "Focus ring": "2 pt ring with a 2 pt gap around the front card."
+  },
+  "tokens": {
+    "deck-tile-card": "surface-raised",
+    "deck-tile-card-back": "surface-sunken",
+    "deck-tile-edge": "outline",
+    "deck-tile-name": "on-surface",
+    "deck-tile-meta": "on-surface-muted",
+    "deck-tile-new": "accent",
+    "deck-tile-learning": "warning",
+    "deck-tile-due": "success",
+    "deck-tile-add-edge": "outline-strong",
+    "deck-tile-add": "accent",
+    "deck-tile-disabled": "on-surface-disabled",
+    "deck-tile-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Rest: 12 new, 5 learning, 17 due", "kind": "rest"},
+    {"key": "hover", "label": "Hover (pointer lifts the stack)", "kind": "hover"},
+    {"key": "pressed", "label": "Pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Focused", "kind": "focused"},
+    {"key": "disabled", "label": "Disabled: still downloading", "kind": "disabled"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Front card", "token": "deck-tile-card", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Stack", "token": "deck-tile-card-back", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Card edge", "token": "deck-tile-edge", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Name", "token": "deck-tile-name", "against": "deck-tile-card", "kind": "text"},
+    {"state": "rest", "part": "Size", "token": "deck-tile-meta", "against": "deck-tile-card", "kind": "text"},
+    {"state": "rest", "part": "New", "token": "deck-tile-new", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Learning", "token": "deck-tile-learning", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Due", "token": "deck-tile-due", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Size", "token": "deck-tile-meta", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "New deck", "token": "deck-tile-add-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "New deck", "token": "deck-tile-add", "against": "surfaces", "kind": "text"},
+    {"state": "hover", "part": "Name", "token": "deck-tile-name", "against": "deck-tile-card", "kind": "text"},
+    {"state": "hover", "part": "Due", "token": "deck-tile-due", "against": "surfaces", "kind": "text"},
+    {"state": "pressed", "part": "Name", "token": "deck-tile-name", "against": "deck-tile-card", "kind": "text"},
+    {"state": "pressed", "part": "New", "token": "deck-tile-new", "against": "surfaces", "kind": "text"},
+    {"state": "focused", "part": "Focus ring", "token": "deck-tile-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Name", "token": "deck-tile-name", "against": "deck-tile-card", "kind": "text"},
+    {"state": "disabled", "part": "Card edge", "token": "deck-tile-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Name", "token": "deck-tile-disabled", "against": "deck-tile-card", "kind": "disabled"},
+    {"state": "disabled", "part": "Size", "token": "deck-tile-disabled", "against": "surfaces", "kind": "disabled"}
+  ],
+  "variants": [
+    {"name": "With cards waiting", "use": "The counts under the stack, each a number in its color with its word: new, learning, due. A count of 0 is left out."},
+    {"name": "Nothing due", "use": "When nothing waits today: “Nothing due” and when the next card comes. After a session every deck shows this and the sidebar count is gone."},
+    {"name": "New deck", "use": "The last tile on the shelf: a plus and “New deck”, opening the New deck sheet."},
+    {"name": "Downloading", "use": "A deck still coming from Inkstead Sync: dimmed, “Downloading…”, it opens once its cards are here."}
+  ],
+  "rtl": "The shelf fills from the right in Arabic and scrolls the other way; the stack fans out to the left and the counts start at the right. Numbers use the Arabic-Indic digits when the app's language is Arabic.",
+  "large_text": "The tile keeps its width (176 pt) and grows in height: the name wraps to three lines on the front card, then truncates with the full name read by VoiceOver; the counts wrap to one per line. At the largest sizes the shelf shows one and a half tiles so it still reads as a row to scroll.",
+  "motion": "The shelf lands with a 30 ms stagger, each tile rising 16 pt (duration-medium). Counts roll to new values. A pointer lifts the stack 3 pt; pressing scales it to 0.97 on iPad and iPhone; Android shows the ripple, HarmonyOS the press effect. Haptic: none on tap; the long press gives the platform's menu haptic. Reduced motion: tiles crossfade in, nothing lifts or scales. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Physics, 48 cards. 12 new, 5 learning, 17 due. Button. Double-tap to study.” Actions: Add cards, Deck presets, Statistics. Disabled: “Arabic verbs, downloading, dimmed.”"},
+    {"platform": "android", "says": "“Physics, 48 cards, 12 new, 5 learning, 17 due, button. Double-tap to study, double-tap and hold for more.”"},
+    {"platform": "harmony", "says": "“Physics, 48 cards, 12 new, 5 learning, 17 due, button.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkDeckTile: our own Button with our ButtonStyle (the stack drawn with RoundedRectangles) in a horizontal ScrollView; .contextMenu for the deck's menu", "colors": "Every part from the element tokens; the counts in accent, warning and success with their words.", "behaviour": "accessibilityElement(children: .combine) with custom actions; hover effect .lift on iPad; the shelf's stagger turns into a crossfade with Reduce Motion."},
+    {"platform": "android", "step": "none", "control": "Our own composable in a LazyRow; Modifier.combinedClickable for tap and long press (a DropdownMenu)", "colors": "Every part from the element tokens.", "behaviour": "Ripple on the front card; semantics with role Button and custom actions; 48 dp target is the whole tile."},
+    {"platform": "harmony", "step": "none", "control": "Our own Column in a horizontal List; bindContextMenu for the deck's menu", "colors": "Every part from the element tokens.", "behaviour": "Press effect; accessibilityGroup(true) with the counts in the text; long press menu with its haptic."}
+  ],
+  "icons": ["plus"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 6: Study: Decks (every deck as a stack with its counts, the shelf scrolls sideways, lands with a 30 ms stagger); Study: all done for today; New deck.",
+    "Element list for 1.0 (#234): deck on the shelf with counts.",
+    "Spec 06 LRN-05 (decks with new, learning and due counts); Inventory 6.1 (StudyScreen.swift).",
+    "Apple HIG Collections and Context menus; Material 3 Cards and Carousel; HarmonyOS Design Cards."
+  ]
+}
