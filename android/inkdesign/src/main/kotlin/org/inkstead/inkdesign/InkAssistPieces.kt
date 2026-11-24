@@ -95,33 +95,6 @@ class InkSource(val number: String, val spoken: String, val onOpen: () -> Unit)
 /** A marked moment on a timeline: its number and where it is (0 to 1). */
 class InkMoment(val number: String, val at: Float, val spoken: String)
 
-// Small drawn glyphs that design/icons has no file for yet (play, pause, send, stop, 15 s).
-
-private fun DrawScope.playGlyph(c: Color) {
-    val p = Path().apply { moveTo(size.width * 0.3f, size.height * 0.2f); lineTo(size.width * 0.82f, size.height * 0.5f); lineTo(size.width * 0.3f, size.height * 0.8f); close() }
-    drawPath(p, c)
-}
-
-private fun DrawScope.pauseGlyph(c: Color) {
-    val w = size.width * 0.18f
-    drawRect(c, Offset(size.width * 0.26f, size.height * 0.2f), Size(w, size.height * 0.6f))
-    drawRect(c, Offset(size.width * 0.56f, size.height * 0.2f), Size(w, size.height * 0.6f))
-}
-
-private fun DrawScope.sendGlyph(c: Color) {
-    val s = Stroke(size.width * 0.1f)
-    val p = Path().apply { moveTo(size.width * 0.5f, size.height * 0.82f); lineTo(size.width * 0.5f, size.height * 0.2f); moveTo(size.width * 0.25f, size.height * 0.45f); lineTo(size.width * 0.5f, size.height * 0.2f); lineTo(size.width * 0.75f, size.height * 0.45f) }
-    drawPath(p, c, style = s)
-}
-
-private fun DrawScope.skipGlyph(c: Color, forward: Boolean) {
-    val s = Stroke(size.width * 0.08f)
-    drawArc(c, if (forward) -60f else -120f, if (forward) 300f else -300f, false, Offset(size.width * 0.18f, size.height * 0.18f), Size(size.width * 0.64f, size.height * 0.64f), style = s)
-    val x = if (forward) size.width * 0.66f else size.width * 0.34f
-    val p = Path().apply { moveTo(x, size.height * 0.08f); lineTo(if (forward) x + size.width * 0.14f else x - size.width * 0.14f, size.height * 0.2f); lineTo(x, size.height * 0.32f) }
-    drawPath(p, c, style = s)
-}
-
 /** Waveform bars, the same every time for the same [seed]; [played] of them (0 to 1) in the played color. */
 private fun DrawScope.waveform(seed: Int, played: Float, playedColor: Color, waveColor: Color, bars: Int = 48) {
     val gap = 2.dp.toPx()
@@ -180,7 +153,7 @@ fun InkRecordingCapsule(time: String, spoken: String, onClick: () -> Unit, modif
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (paused) {
-                Canvas(Modifier.size(12.dp)) { pauseGlyph(RecordingBarTokens.pausedIcon(ink)) }
+                Icon(painterResource(InkIcon.Pause.res), contentDescription = null, tint = RecordingBarTokens.pausedIcon(ink), modifier = Modifier.size(14.dp))
             } else {
                 Box(Modifier.size(10.dp).background(RecordingBarTokens.dot(ink), CircleShape))
             }
@@ -235,7 +208,10 @@ fun InkRecordingCard(
                     enabled = stop.enabled,
                     colors = ButtonDefaults.buttonColors(containerColor = RecordingBarTokens.stop(ink), contentColor = RecordingBarTokens.stopIcon(ink)),
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stop.label) }
+                ) {
+                    Icon(painterResource(InkIcon.Stop.res), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stop.label, modifier = Modifier.padding(start = 6.dp))
+                }
             }
         }
     }
@@ -298,17 +274,16 @@ fun InkAudioPlayer(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                InkGlyphButton(back.label, back.onClick, on && back.enabled, AudioPlayerTokens.icon(ink), AudioPlayerTokens.disabled(ink)) { c -> skipGlyph(c, forward = false) }
+                InkPlayerButton(InkIcon.SkipBack, back.label, back.onClick, on && back.enabled)
                 FilledIconButton(
                     onClick = onPlayPause,
                     enabled = on,
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = AudioPlayerTokens.play(ink), contentColor = AudioPlayerTokens.playIcon(ink)),
                     modifier = Modifier.size(56.dp).semantics { contentDescription = if (playing) pauseLabel else playLabel },
                 ) {
-                    val c = if (on) AudioPlayerTokens.playIcon(ink) else AudioPlayerTokens.disabled(ink)
-                    Canvas(Modifier.size(22.dp)) { if (playing) pauseGlyph(c) else playGlyph(c) }
+                    Icon(painterResource(if (playing) InkIcon.Pause.res else InkIcon.Play.res), contentDescription = null, tint = if (on) AudioPlayerTokens.playIcon(ink) else AudioPlayerTokens.disabled(ink), modifier = Modifier.size(24.dp))
                 }
-                InkGlyphButton(forward.label, forward.onClick, on && forward.enabled, AudioPlayerTokens.icon(ink), AudioPlayerTokens.disabled(ink)) { c -> skipGlyph(c, forward = true) }
+                InkPlayerButton(InkIcon.SkipForward, forward.label, forward.onClick, on && forward.enabled)
                 Text(time, style = MaterialTheme.typography.labelLarge, color = AudioPlayerTokens.time(ink), modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
                 Surface(
                     onClick = speed.onClick,
@@ -327,13 +302,14 @@ fun InkAudioPlayer(
     }
 }
 
-/** A 48 dp button with a drawn glyph and a [label] for TalkBack. */
+/** A 48 dp player button with its design icon and a [label] for TalkBack. */
 @Composable
-private fun InkGlyphButton(label: String, onClick: () -> Unit, enabled: Boolean, color: Color, disabledColor: Color, glyph: DrawScope.(Color) -> Unit) {
+private fun InkPlayerButton(icon: InkIcon, label: String, onClick: () -> Unit, enabled: Boolean) {
+    val ink = LocalInkColors.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-    ) { Canvas(Modifier.size(24.dp)) { glyph(if (enabled) color else disabledColor) } }
+    ) { Icon(painterResource(icon.res), contentDescription = null, tint = if (enabled) AudioPlayerTokens.icon(ink) else AudioPlayerTokens.disabled(ink), modifier = Modifier.size(24.dp)) }
 }
 
 /** Listen as a conversation: one line of the read-aloud, the one being read [current]. */
@@ -532,8 +508,7 @@ fun InkVoiceNote(length: String, transcript: String, spoken: String, playLabel: 
     InkMessageAnswer(transcript, spoken, modifier, meta = meta, actions = actions) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledIconButton(onClick = onPlay, colors = IconButtonDefaults.filledIconButtonColors(containerColor = AssistantMessagesTokens.play(ink), contentColor = AssistantMessagesTokens.playIcon(ink)), modifier = Modifier.size(48.dp).semantics { contentDescription = playLabel }) {
-                val c = AssistantMessagesTokens.playIcon(ink)
-                Canvas(Modifier.size(20.dp)) { playGlyph(c) }
+                Icon(painterResource(InkIcon.Play.res), contentDescription = null, tint = AssistantMessagesTokens.playIcon(ink), modifier = Modifier.size(20.dp))
             }
             Canvas(Modifier.weight(1f).height(28.dp)) { waveform(7, played, AssistantMessagesTokens.played(ink), AssistantMessagesTokens.wave(ink), 32) }
             Text(length, style = MaterialTheme.typography.labelMedium, color = AssistantMessagesTokens.meta(ink))
@@ -710,8 +685,7 @@ fun InkAskCard(
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = AskCardTokens.send(ink), contentColor = AskCardTokens.sendIcon(ink), disabledContainerColor = AskCardTokens.sendDisabled(ink), disabledContentColor = AskCardTokens.sendDisabledIcon(ink)),
                         modifier = Modifier.size(48.dp).semantics { contentDescription = send.label },
                     ) {
-                        val c = if (on) AskCardTokens.sendIcon(ink) else AskCardTokens.sendDisabledIcon(ink)
-                        Canvas(Modifier.size(20.dp)) { sendGlyph(c) }
+                        Icon(painterResource(InkIcon.Send.res), contentDescription = null, tint = if (on) AskCardTokens.sendIcon(ink) else AskCardTokens.sendDisabledIcon(ink), modifier = Modifier.size(20.dp))
                     }
                 }
             }
