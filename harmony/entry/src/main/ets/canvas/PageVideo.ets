@@ -6,9 +6,10 @@
 // never play by themselves (UI-23).
 
 import { InkMediaFrame } from 'inkdesign';
-import { CanvasObject } from 'libinkstead_ohos.so';
+import { CanvasObject, Rect } from 'libinkstead_ohos.so';
 import { canvasColor } from '../editor/InkGeometry';
 import { jNum, jStr, parseJson } from './CanvasObjects';
+import { PageTurn, TurnPoint } from './PageTurn';
 
 /** The largest video copied into a notebook: 500 MB; the width of a new frame, pt (the core's). */
 export const VIDEO_MAX_BYTES: number = 500 * 1024 * 1024;
@@ -108,4 +109,107 @@ export class PickedVideo {
   height: number = 0;
   seconds: number = 0;
   title: string = '';
+}
+
+/** Where the video playing in place goes on the screen: its frame's own size around its center, turned by `angle` degrees. */
+export interface VideoScreenFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  angle: number;
+}
+
+/**
+ * The player over a video frame on a page shown at `scale` and moved by (`ox`, `oy`), turned by `turn` (PAG-28): the
+ * frame's own size around its turned middle, so the video keeps its shape and turns with the page (#476 on Android).
+ */
+export function videoScreenFrame(r: Rect, turn: PageTurn, scale: number, ox: number, oy: number): VideoScreenFrame {
+  const mid: TurnPoint = turn.viewPoint(r.x + r.width / 2, r.y + r.height / 2);
+  const width = r.width * scale;
+  const height = r.height * scale;
+  return { x: mid.x * scale + ox - width / 2, y: mid.y * scale + oy - height / 2, width: width, height: height,
+    angle: turn.rotation };
+}
+
+/** What PagePlayback asks of the system player. */
+export interface VideoPlayer {
+  start(): void;
+  pause(): void;
+  seekTo(ms: number): void;
+}
+
+/**
+ * The video playing in place (#468 on Android): it starts once the player is prepared, from its start time or a time
+ * asked for before then; leaving the app pauses it; an error is reported once and the video is left alone.
+ */
+export class PagePlayback {
+  private player: VideoPlayer;
+  private onError: () => void;
+  private startAt: number;
+  private ready: boolean = false;
+  private playing: boolean = false;
+  private broken: boolean = false;
+
+  constructor(player: VideoPlayer, startAtMs: number, onError: () => void) {
+    this.player = player;
+    this.startAt = startAtMs;
+    this.onError = onError;
+  }
+
+  get hasFailed(): boolean {
+    return this.broken;
+  }
+
+  /** The player is prepared: it starts, from the time asked for if any. */
+  prepared(): void {
+    this.ready = true;
+    if (this.broken) {
+      return;
+    }
+    if (this.startAt >= 0) {
+      this.player.seekTo(this.startAt);
+    }
+    this.player.start();
+  }
+
+  /** The player says it plays. */
+  started(): void {
+    this.playing = true;
+  }
+
+  /** The player says it paused or reached the end. */
+  paused(): void {
+    this.playing = false;
+  }
+
+  /** Plays from `ms`; before the player is prepared, from there once it is. */
+  playFrom(ms: number): void {
+    if (this.broken) {
+      return;
+    }
+    if (!this.ready) {
+      this.startAt = ms;
+      return;
+    }
+    this.player.seekTo(ms);
+    this.player.start();
+  }
+
+  /** The app leaves the screen: a playing video pauses. */
+  leave(): void {
+    if (this.playing && !this.broken) {
+      this.player.pause();
+      this.playing = false;
+    }
+  }
+
+  /** The player failed: said once, then nothing more is asked of it. */
+  failed(): void {
+    if (!this.broken) {
+      this.broken = true;
+      this.playing = false;
+      this.onError();
+    }
+  }
 }
