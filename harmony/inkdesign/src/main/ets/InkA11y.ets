@@ -136,3 +136,18 @@ export class InkCheckedButton implements AttributeModifier<ButtonAttribute> {
     }
   }
 }
+
+/** InkSelectedRow for a Stack (a card type tile with its corner check). */
+export class InkSelectedStack implements AttributeModifier<StackAttribute> {
+  selected: boolean = false;
+
+  constructor(selected: boolean) {
+    this.selected = selected;
+  }
+
+  applyNormalAttribute(instance: StackAttribute): void {
+    if (deviceInfo.sdkApiVersion >= SELECTED_API) {
+      instance.accessibilitySelected(this.selected);
+    }
+  }
+}
