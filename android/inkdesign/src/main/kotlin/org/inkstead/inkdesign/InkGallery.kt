@@ -110,6 +110,10 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("outline", "Outline", 5) { OutlineGallery() },
     GalleryEntry("zoom-window", "Zoom window", 5) { InkZoomWindow("Zoom window", modifier = Modifier.testTag("zoom-window")) {} },
     GalleryEntry("canvas", "Things on the canvas", 5) { CanvasGallery() },
+    GalleryEntry("editor-blocks", "Editor blocks", 6) { EditorBlocksGallery() },
+    GalleryEntry("format-bar", "Format bar", 6) { FormatBarGallery() },
+    GalleryEntry("link-suggestions", "Link suggestions, backlinks and note info", 6) { LinksGallery() },
+    GalleryEntry("reading", "Reading pieces", 6) { ReadingGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -1050,4 +1054,47 @@ private fun CanvasGallery() {
         )
     }
     Text("Activated $activated", color = ink.onSurfaceMuted, modifier = Modifier.testTag("canvas-activated"))
+}
+
+@Composable
+private fun EditorBlocksGallery() {
+    var done by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(0) }
+    InkCallout(InkCalloutKind.Tip, "Tip", androidx.compose.ui.res.painterResource(InkIcon.Alert.res)) { Text("Tap with two fingers to undo.", color = LocalInkColors.current.onSurface) }
+    InkQuote("The period of a pendulum depends on its length.")
+    InkTaskLine("Hand in the lab report", done, { done = it }, modifier = Modifier.testTag("task-line"))
+    InkCodeBlock("val g = 9.81", "Kotlin", "Copy", { copied++ })
+    Text("Copied $copied", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("code-copied"))
+}
+
+@Composable
+private fun FormatBarGallery() {
+    var bold by remember { mutableStateOf(false) }
+    InkFormatBar("Format", modifier = Modifier.testTag("format-bar")) {
+        InkFormatTool(androidx.compose.ui.res.painterResource(InkIcon.Text.res), "Bold", { bold = !bold }, on = bold)
+        InkFormatSeparator()
+        InkFormatTool(androidx.compose.ui.res.painterResource(InkIcon.Check.res), "Checklist", {})
+    }
+}
+
+@Composable
+private fun LinksGallery() {
+    var picked by remember { mutableStateOf("none") }
+    InkSuggestionRow("Physics lab", "School/Physics", { picked = "lab" }, matches = listOf(InkMatch(0, 3)), ready = true, modifier = Modifier.testTag("suggestion"))
+    InkBacklinkCard("Week plan", "…hand in the [[Physics lab]] on Friday…", {}, linkLabel = "Link", onLink = { picked = "link" })
+    InkNoteInfoRow("Created", "12 November 2026")
+    Text("Picked $picked", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("links-picked"))
+}
+
+@Composable
+private fun ReadingGallery() {
+    var sort by remember { mutableStateOf(0) }
+    var opened by remember { mutableStateOf("none") }
+    InkTableHeader(listOf("Name", "Due"), sort, { sort = it }, modifier = Modifier.testTag("table-header"))
+    InkTableRow(listOf("Lab report", "Friday"), { opened = "row" })
+    InkKanbanHeader("To do", "3")
+    InkKanbanCard("Lab report", "Friday", { opened = "card" })
+    InkSelectionMenu("Selection actions", listOf(InkSelectionAction("Copy", { opened = "copy" }), InkSelectionAction("Look up", {})), colors = inkHighlighterSwatches(LocalInkColors.current, listOf("Yellow", "Green", "Pink", "Blue")), modifier = Modifier.testTag("selection-menu"))
+    InkLookUpCard("pendulum", "noun", "A weight hung from a fixed point so that it can swing freely.", listOf(InkLookUpAction("Search the web") { opened = "web" }))
+    Text("Opened $opened", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("reading-opened"))
 }
