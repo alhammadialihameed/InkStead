@@ -1,0 +1,20 @@
+{
+ "platform": "apple",
+ "device": "iPad",
+ "commit": "7ca8462b",
+ "core": null,
+ "tests": [
+  ["LargeTextRTLUITests", "testMoreToolsAtTheLargestTextSize", "Passed", 1795507694],
+  ["LargeTextRTLUITests", "testMoreToolsInArabicIsMirrored", "Passed", 1795507694],
+  ["LargeTextRTLUITests", "testThePageMenuAtTheLargestTextSize", "Skipped", 1795507694],
+  ["LargeTextRTLUITests", "testThePenSettingsAtTheLargestTextSize", "Failed", 1795507694],
+  ["LargeTextRTLUITests", "testTheShapesPanelAtTheLargestTextSizeAndInArabic", "Passed", 1795507694],
+  ["LargeTextRTLUITests", "testTheToolFanAtTheLargestTextSizeAndInArabic", "Skipped", 1795507694],
+  ["LargeTextRTLUITests", "testTheTrayAtTheLargestTextSize", "Passed", 1795507694],
+  ["LargeTextRTLUITests", "testTheTrayInArabicIsMirrored", "Passed", 1795507694],
+  ["ReminderPrivacyTests", "testWhileTheAppLockIsOnAReminderShowsNoTaskAndHasNoButtons", "Passed", 1795507699],
+  ["ReminderPrivacyTests", "testWithoutTheAppLockAReminderIsAsItWas", "Passed", 1795507699],
+  ["WaitingRequestsTests", "testTheQueueOutlivesTheApp", "Passed", 1795507703],
+  ["WaitingRequestsTests", "testTwoRequestsBothGetTheirTurn", "Passed", 1795507703]
+ ]
+}
