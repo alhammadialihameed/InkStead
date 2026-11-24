@@ -9,7 +9,7 @@ import { previewUri } from './FlashcardPanel';
 import { NotebookCards, OcclusionDraft } from './NotebookCards';
 import { plural, strArgs } from './StudyText';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 /** Shapes smaller than this share of the picture are a slip of the finger. */
 const MIN_SHARE = 0.02;
@@ -63,15 +63,13 @@ export struct OcclusionEditor {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button(plural(getContext(this), $r('app.plural.study_save_n'), this.draft.shapes.length),
-          { type: ButtonType.Capsule })
-          .height(40)
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .enabled(this.draft.shapes.length > 0)
-          .opacity(this.draft.shapes.length > 0 ? 1 : 0.5)
-          .onClick(() => this.save())
-          .id('occlusionSave')
+        InkButton({
+          label: plural(getContext(this), $r('app.plural.study_save_n'), this.draft.shapes.length),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.draft.shapes.length > 0,
+          controlId: 'occlusionSave',
+          onTap: () => this.save()
+        })
       }
       .width('100%')
       .height(60)
@@ -182,15 +180,13 @@ export struct OcclusionEditor {
 
   @Builder
   mode(hideAll: boolean, label: Resource) {
-    Button(label, { type: ButtonType.Normal })
-      .height(36)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.draft.hideAll === hideAll ? this.c().onAccentContainer : this.c().onSurface)
-      .backgroundColor(this.draft.hideAll === hideAll ? this.c().accentContainer : Color.Transparent)
-      .borderRadius(Radius.s)
-      .onClick(() => {
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      onTap: () => {
         this.draft.hideAll = hideAll;
-      })
+      }
+    })
   }
 
   private addDragged(): void {

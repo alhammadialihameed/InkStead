@@ -17,7 +17,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { ConfirmCode } from './SyncPanels';
 import { CloudJoinCard } from './TransportViews';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
 // typing its code (SYN-06), through the cloud folder the other device syncs with (SYN-29), or
@@ -121,13 +121,14 @@ export struct JoinView {
             .layoutWeight(1)
         }
         .width('100%')
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().accent)
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'joinCancel',
+          onTap: () => this.cancel()
+        })
           .width('100%')
-          .onClick(() => this.cancel())
-          .id('joinCancel')
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)

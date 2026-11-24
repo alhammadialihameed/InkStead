@@ -14,6 +14,7 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { TaskFields } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { rewriteTaskLine, stepTime } from './TaskLine';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 import {
   clockOf,
   dueLabelOf,
@@ -262,25 +263,24 @@ export struct TaskDatePicker {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Button($r('app.string.t9_clear'), { type: ButtonType.Normal })
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().accent)
-          .height(Size.hitTarget)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.t9_clear'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'pickerClear',
+          onTap: () => {
             this.date = '';
             this.time = '';
             this.remindDay = '';
             this.other = false;
             this.repeat = '';
-          })
-          .id('pickerClear')
-        Button($r('app.string.kn_done'), { type: ButtonType.Normal })
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .borderRadius(Radius.m)
-          .height(Size.hitTarget)
-          .onClick(() => this.onDone(this.result()))
-          .id('dateDone')
+          }
+        })
+        InkButton({
+          label: $r('app.string.kn_done'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'dateDone',
+          onTap: () => this.onDone(this.result())
+        })
       }
       .width('100%')
     }
@@ -403,15 +403,12 @@ export struct TaskDatePicker {
 
   @Builder
   stepButton(label: string, a11y: Resource, action: () => void) {
-    Button(label, { type: ButtonType.Circle })
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      onTap: action
+    })
       .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .fontSize(TypeSize.title)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
-      .accessibilityText(a11y)
-      .onClick(action)
   }
 
   private unitLabel(u: string): Resource {

@@ -17,6 +17,7 @@ import { amountText, plural, str, strArgs, studyLocale } from './StudyText';
 import { subjectName } from './StudyTimer';
 import { inkMenu } from '../design/SheetStyle';
 import { forecastTotals, reviewTotals, STAT_RANGES, statRange } from './StatsMath';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 class StatTile {
   key: string;
@@ -95,18 +96,14 @@ export struct StatsControls {
 
       Row({ space: 2 }) {
         ForEach(STAT_RANGES, (d: number) => {
-          Button(d === 7 ? $r('app.string.study_7_days') : $r('app.string.study_30_days'), { type: ButtonType.Normal })
-            .height(34)
-            .padding(edges(12, 12, 0, 0))
-            .fontSize(TypeSize.subhead)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.days === d ? this.c().accent : this.c().onSurface)
-            .backgroundColor(this.days === d ? this.c().surfaceRaised : Color.Transparent)
-            .borderRadius(10)
+          InkButton({
+            label: d === 7 ? $r('app.string.study_7_days') : $r('app.string.study_30_days'),
+            variant: InkButtonVariant.QUIET,
+            controlId: `studyDays${d}`,
+            onTap: () => this.onDays(d)
+          })
             .shadow(this.days === d ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
             .accessibilitySelected(this.days === d)
-            .onClick(() => this.onDays(d))
-            .id(`studyDays${d}`)
         }, (d: number) => `${d}:${this.days}`)
       }
       .padding(3)

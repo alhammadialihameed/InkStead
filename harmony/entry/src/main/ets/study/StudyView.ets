@@ -28,6 +28,7 @@ import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 class UpNext {
   card: StudyCard;
@@ -327,18 +328,14 @@ export struct StudyView {
   /** One of the two tabs on their sunken track, the open one raised. */
   @Builder
   tabButton(label: Resource, selected: boolean, id: string, action: () => void) {
-    Button(label, { type: ButtonType.Normal })
-      .height(34)
-      .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-      .fontSize(TypeSize.subhead)
-      .fontWeight(FontWeights.headline)
-      .fontColor(selected ? this.c().accent : this.c().onSurfaceMuted)
-      .backgroundColor(selected ? this.c().surfaceRaised : Color.Transparent)
-      .borderRadius(9)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: action
+    })
       .shadow(selected ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
       .accessibilitySelected(selected)
-      .onClick(action)
-      .id(id)
   }
 
   /** The buttons of today's plan: 40 high with 11 corners, the others raised with an outline. */
