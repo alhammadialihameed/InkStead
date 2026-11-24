@@ -762,11 +762,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             Spacer(Modifier.height(Spacing.s3))
             DeviceNameField(name, { name = it }, "joinDeviceName")
             if (!typing) {
-                TextButton(onClick = { typing = true }, modifier = Modifier.testTag("joinType")) {
-                    Icon(painterResource(R.drawable.ic_kb_keyboard), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(Spacing.s2))
-                    Text(stringResource(R.string.join_type_instead))
-                }
+                InkButton(stringResource(R.string.join_type_instead), { typing = true }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("joinType"))
             } else if (camera) {
                 InkButton(stringResource(R.string.join_scan_instead), { typing = false }, style = InkButtonStyle.Quiet)
             }

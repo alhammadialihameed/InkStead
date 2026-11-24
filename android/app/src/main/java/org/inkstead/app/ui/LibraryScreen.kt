@@ -695,16 +695,7 @@ private fun FolderToolbar(
             } else {
                 LayoutSwitch(view.layout) { onView(view.copy(layout = it)) }
                 SelectButton(onSelect)
-                OutlinedButton(
-                    onClick = onImport,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, ink.outline),
-                    contentPadding = PaddingValues(horizontal = Spacing.s4),
-                    modifier = Modifier.heightIn(min = 44.dp).testTag("importButton"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.import_action), color = ink.onSurface, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
-                }
+                InkButton(stringResource(R.string.import_action), onImport, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_import), modifier = Modifier.heightIn(min = 44.dp).testTag("importButton"))
             }
             Box {
                 if (LocalNewInRail.current || LocalNewAsFab.current) {
@@ -714,16 +705,7 @@ private fun FolderToolbar(
                         Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.new_action), tint = ink.accent)
                     }
                 } else {
-                    Button(
-                        onClick = { newMenu = true },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        contentPadding = PaddingValues(horizontal = Spacing.s4),
-                        modifier = Modifier.heightIn(min = 44.dp).testTag("newButton"),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.new_action), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = Spacing.s2))
-                    }
+                    InkButton(stringResource(R.string.new_action), { newMenu = true }, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.heightIn(min = 44.dp).testTag("newButton"))
                 }
                 InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
                     listOf(

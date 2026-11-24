@@ -1799,10 +1799,7 @@ private fun SelectionBar(count: Int, onDelete: () -> Unit, onDone: () -> Unit) {
                 modifier = Modifier.padding(horizontal = Spacing.s2),
             )
             BarDivider()
-            TextButton(onClick = onDelete, modifier = Modifier.testTag("deleteSelection")) {
-                Icon(painterResource(R.drawable.ic_trash), contentDescription = null, tint = ink.onSurface)
-                Text(stringResource(R.string.delete), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s1))
-            }
+            InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("deleteSelection"))
             InkButton(stringResource(R.string.done), onDone, style = InkButtonStyle.Quiet)
         }
     }

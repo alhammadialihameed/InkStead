@@ -137,6 +137,26 @@
       "value": "ليس الآن"
     },
     {
+      "name": "ink_step",
+      "value": "الخطوة %d من %d"
+    },
+    {
+      "name": "ink_step_current",
+      "value": "الحالية"
+    },
+    {
+      "name": "ink_step_done",
+      "value": "تمت"
+    },
+    {
+      "name": "ink_sync",
+      "value": "المزامنة"
+    },
+    {
+      "name": "ink_reminder",
+      "value": "تذكير"
+    },
+    {
       "name": "ink_tile_new",
       "value": "جديد"
     },

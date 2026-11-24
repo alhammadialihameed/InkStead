@@ -137,13 +137,5 @@ private fun Buttons(sample: LibraryItem?, onOpenSample: (LibraryItem) -> Unit, o
             modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyOpen"),
         ) { Text(stringResource(R.string.ready_open_sample), fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
-    Button(
-        onClick = onNewNotebook,
-        shape = shape,
-        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-        modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyNew"),
-    ) {
-        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.new_notebook), fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = Spacing.s2))
-    }
+    InkButton(stringResource(R.string.new_notebook), onNewNotebook, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyNew"))
 }

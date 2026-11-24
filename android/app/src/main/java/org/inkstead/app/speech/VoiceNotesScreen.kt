@@ -967,11 +967,7 @@ private fun RecordingBar(live: VoiceNoteRecorder.Live, level: Float, onCancel: (
             levels.value.forEach { v -> Box(Modifier.width(3.dp).height((6 + 28 * v).dp).clip(RoundedCornerShape(2.dp)).background(ink.accent.copy(alpha = 0.45f))) }
         }
         if (live.locked) {
-            TextButton(onClick = onCancel, modifier = Modifier.testTag("voiceCancel")) {
-                Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.cancel), color = ink.onSurfaceMuted)
-            }
+            InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_chevron_left), modifier = Modifier.testTag("voiceCancel"))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))

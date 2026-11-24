@@ -137,6 +137,26 @@
       "value": "Not now"
     },
     {
+      "name": "ink_step",
+      "value": "Step %d of %d"
+    },
+    {
+      "name": "ink_step_current",
+      "value": "current"
+    },
+    {
+      "name": "ink_step_done",
+      "value": "done"
+    },
+    {
+      "name": "ink_sync",
+      "value": "Sync"
+    },
+    {
+      "name": "ink_reminder",
+      "value": "Reminder"
+    },
+    {
       "name": "ink_tile_new",
       "value": "New"
     },

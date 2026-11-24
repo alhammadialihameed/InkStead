@@ -5,6 +5,7 @@ import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from 
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { InkGlyphs } from './InkGlyphs';
+import { inkString } from '../InkText';
 import { inkIsSet, inkTextAction } from './InkNotices';
 import { InkCheckboxRow } from '../controls/InkCheckbox';
 
@@ -183,6 +184,9 @@ export struct InkReminderCard {
           .layoutWeight(1)
       }
       .width('100%')
+      // "Reminder, Today 9:00": the bell says it on screen.
+      .accessibilityGroup(true)
+      .accessibilityText(`${inkString(this.getUIContext().getHostContext(), $r('app.string.ink_reminder'))}, ${inkString(this.getUIContext().getHostContext(), this.when)}`)
       Text(this.task)
         .fontSize(TypeSize.body)
         .fontWeight(FontWeights.headline)

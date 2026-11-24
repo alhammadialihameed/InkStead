@@ -252,16 +252,7 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.padding(Spacing.s4)) {
             // Cancel keeps its own width, so Save has room for longer labels.
             InkButton(stringResource(if (draft.quick) R.string.study_done else R.string.study_cancel), { close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp))
-            Button(
-                onClick = ::save,
-                enabled = draft.ready(!written.isEmpty) && !draft.saving,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("cardSave"),
-            ) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(if (draft.bothWays) R.string.study_save_two else R.string.study_save_card), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            InkButton(stringResource(if (draft.bothWays) R.string.study_save_two else R.string.study_save_card), ::save, enabled = draft.ready(!written.isEmpty) && !draft.saving, icon = painterResource(R.drawable.ic_check), modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("cardSave"))
         }
     }
 

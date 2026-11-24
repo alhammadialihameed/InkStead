@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import { ToolbarTokens } from '../ElementTokens';
 import { FontWeights, LineHeight, Radius, Size, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
 import { InkSelectedButton } from '../InkA11y';
+import { InkOverlay } from './InkOverlay';
 
 /** The colors of the Toolbar (design/elements/toolbar.json). Pure, for the tests. */
 export class InkToolbarLook {
@@ -99,7 +101,7 @@ export struct InkToolbar {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      .padding({ left: this.showBack ? 0 : Spacing.s3 })
+      .padding({ start: LengthMetrics.vp(this.showBack ? 0 : Spacing.s3) })
       this.actions()
     }
     .width('100%')
@@ -137,7 +139,15 @@ export struct InkToolbarButton {
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  /** A button that opens a menu (More): the menu's items, opened on the button itself. */
+  @Prop hasMenu: boolean = false;
+  @BuilderParam menu: () => void = this.noMenu;
+  @State menuShown: boolean = false;
   onTap: () => void = () => {};
+
+  @Builder
+  noMenu() {
+  }
 
   build() {
     Button({ type: ButtonType.Normal, stateEffect: true }) {
@@ -147,13 +157,23 @@ export struct InkToolbarButton {
     .height(InkTheme.hitTarget(this.mode()))
     .borderRadius(Radius.m)
     .backgroundColor(this.on === true ? this.look().onFill : '#00000000')
-    .border(this.on === true ? { width: 1, color: this.look().onEdge } : { width: 0 })
+    .border(this.on === true ? { width: 1.5, color: this.look().onEdge } : { width: 0 })
     .enabled(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
     .attributeModifier(new InkSelectedButton(this.on))
     .id(this.controlId)
-    .onClick(() => this.onTap())
+    .bindMenu(this.menuShown, this.menu, InkOverlay.menu({
+      onDisappear: () => {
+        this.menuShown = false;
+      }
+    }))
+    .onClick(() => {
+      if (this.hasMenu) {
+        this.menuShown = true;
+      }
+      this.onTap();
+    })
   }
 
   private iconColor(): string {
