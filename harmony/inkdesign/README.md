@@ -116,3 +116,21 @@ each checked in the local tests against its page).
 | PDF form field | `InkFormFieldFrame` | own-control | Whether PDF Kit fills forms itself |
 | ePub reader settings | `InkPageColorOption` with group 1's Slider and Segmented control | own-style | "Sepia, page color, selected" |
 | Look up card | `InkLookUpCard`, `InkLookUpAction` | own-style | An Arabic translation runs right to left |
+
+## Group 7, Study and tasks
+
+Every element's colors are in `study/InkStudyLooks.ets` (one `…Look` per element, from its element tokens, each
+checked in the local tests against its page).
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Flashcard | `InkFlashcard`, `InkSessionSegments`, `InkCardTypeTile` | none | "Card 4 of 7. Question: …"; the turned card read |
+| Review buttons | `InkReviewButton` | native (capsule Button) | "Good, again in 1 day"; Return takes Good |
+| Study statistics | `InkStatsCard`, `InkStatsDraw` on the screen's Canvas | none | The days read in the description |
+| Streak | `InkStreak`, `InkStreakPill` | none | Read as one |
+| Study timer | `InkStudyTimer`, `InkTimerPreset`, `InkTimerText` | native (Progress, Ring) | The break announced once |
+| Deck tile | `InkDeckTile` | none | "Physics, 48 cards, 12 new …" |
+| Quiz | `InkQuizOption`, `InkQuizScore`, `InkSessionSegments` | none | "Wrong. Right answer: …" |
+| Card mark | `InkCardMark` | none (in the canvas overlay) | "Flashcard, Physics, due tomorrow" |
+| Writing pad | `InkWritingPad` around the screen's ink canvas | none | "Scratch area, not saved" |
+| Task row | `InkTaskRow` | own-style | "…, checkbox, not checked" |
