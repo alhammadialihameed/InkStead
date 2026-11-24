@@ -403,13 +403,26 @@ object CanvasPainter {
                 }
             }
             PenTool.Pencil -> {
-                // The pencil's grain (pencil T3): the fill through the core's grain, cell by cell.
-                val shader = if (eraseLayer) null else org.inkstead.app.ink.PencilGrainShader.forStroke(v.id, v.bbox)
-                val paint = if (shader != null) p.grain else p.fill
-                paint.color = color
-                paint.shader = shader
-                canvas.drawPath(r.path, paint)
-                paint.shader = null
+                // The pencil's grain (pencil T3): the fill through the core's grain, cell by cell. A big
+                // stroke in pieces along the grain's blocks; past 16 blocks a side plain, as the wet stroke was.
+                val pieces = if (eraseLayer) null else org.inkstead.app.ink.PencilGrainShader.pieces(v.bbox)
+                if (pieces == null) {
+                    p.fill.color = color
+                    canvas.drawPath(r.path, p.fill)
+                } else {
+                    p.grain.color = color
+                    for (piece in pieces) {
+                        val shader = org.inkstead.app.ink.PencilGrainShader.forStroke(v.id, piece)
+                        val save = canvas.save()
+                        if (pieces.size > 1) canvas.clipRect(piece.x, piece.y, piece.x + piece.width, piece.y + piece.height)
+                        val paint = if (shader != null) p.grain else p.fill
+                        paint.color = color
+                        paint.shader = shader
+                        canvas.drawPath(r.path, paint)
+                        paint.shader = null
+                        canvas.restoreToCount(save)
+                    }
+                }
             }
             else -> {
                 val paint = if (r.highlighter && !eraseLayer) highlighter else p.fill

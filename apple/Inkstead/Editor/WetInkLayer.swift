@@ -34,6 +34,8 @@ final class WetInkLayer: CALayer {
     /// The grain's blocks made so far, and the page rect (pt) they cover.
     private var grainBlocks = Set<GrainBlock>()
     private(set) var grainRect = CGRect.null
+    /// The box (pt) of the stroke so far, for the grain's size limit.
+    private var strokeBox = CGRect.null
 
     private struct GrainBlock: Hashable {
         let x: Int
@@ -47,7 +49,7 @@ final class WetInkLayer: CALayer {
         let pieces = CALayer()
         let live = CAShapeLayer()
         /// The pencil's grain blocks, seen through `shapes`; nil for a plain fill.
-        let grain: CALayer?
+        private(set) var grain: CALayer?
 
         init(transform: CGAffineTransform, fill: CGColor, grained: Bool) {
             grain = grained ? CALayer() : nil
@@ -67,6 +69,15 @@ final class WetInkLayer: CALayer {
             } else {
                 layer.addSublayer(shapes)
             }
+        }
+
+        /// The stroke grew too wide for its grain: from now on a plain fill.
+        func dropGrain() {
+            guard let grain else { return }
+            grain.mask = nil
+            grain.removeFromSuperlayer()
+            self.grain = nil
+            layer.addSublayer(shapes)
         }
 
         /// The grain layer and its mask cover `rect` (pt), in page coordinates.
@@ -107,6 +118,13 @@ final class WetInkLayer: CALayer {
     /// Makes the grain's blocks that `rect` (pt) reaches and has not had yet.
     private func grow(to rect: CGRect) {
         guard let seed = grainSeed, !copies.isEmpty, !rect.isNull else { return }
+        // Wider than the grain may get: a plain fill, as the kept stroke will be.
+        strokeBox = strokeBox.union(rect)
+        guard PencilGrain.grainFits(strokeBox) else {
+            for copy in copies { copy.dropGrain() }
+            grainSeed = nil
+            return
+        }
         var grew = false
         for b in PencilGrain.blocks(covering: rect.insetBy(dx: -1, dy: -1)) {
             let key = GrainBlock(x: b.x, y: b.y)
@@ -133,6 +151,8 @@ final class WetInkLayer: CALayer {
 
     /// The grain's blocks so far (for tests).
     var grainBlockCount: Int { grainBlocks.count }
+    /// Whether the stroke is still drawn through its grain (for tests).
+    var grained: Bool { grainSeed != nil }
 
     /// Takes what changed since the last touch event.
     func apply(_ update: WetInkUpdate) {
@@ -194,6 +214,7 @@ final class WetInkLayer: CALayer {
         grainSeed = nil
         grainBlocks = []
         grainRect = .null
+        strokeBox = .null
         piecesHidden = false
         for copy in copies { copy.layer.removeFromSuperlayer() }
         copies = []

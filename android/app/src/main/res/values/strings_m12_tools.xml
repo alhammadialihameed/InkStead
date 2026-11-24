@@ -14,4 +14,5 @@
     <string name="m12_video_a11y">Video, %1$s</string>
     <string name="m12_video_a11y_title">Video, %1$s, %2$s</string>
     <string name="m12_video_too_big">This video is over 500 MB. Link to it instead.</string>
+    <string name="m12_video_cannot_play">Inkstead cannot play this video.</string>
 </resources>

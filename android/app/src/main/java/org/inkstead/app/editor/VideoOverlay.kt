@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +29,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.PageVideo
@@ -50,10 +56,15 @@ fun VideoOverlay(screen: CanvasScreenState) {
     val density = LocalDensity.current
     var player by remember(id) { mutableStateOf<PageVideoPlayer?>(null) }
     // Clipped to the page area: a frame scrolled under the editor's bars must not cover them.
+    // Keyed on the video: playing another one releases this player and makes a new one.
     Box(Modifier.fillMaxSize().clipToBounds()) {
+        key(id, path) {
         AndroidView(
             factory = { context ->
-                PageVideoPlayer(context, path, startAt = from).apply {
+                PageVideoPlayer(context, path, startAt = from, onError = {
+                    canvas.stopVideo()
+                    canvas.notify(org.inkstead.app.canvas.CanvasNotice.VideoCannotPlay)
+                }).apply {
                     contentDescription = video.title
                     player = this
                 }
@@ -69,13 +80,25 @@ fun VideoOverlay(screen: CanvasScreenState) {
                 .size(with(density) { r.width.toDp() }, with(density) { r.height.toDp() })
                 .testTag("videoPlayer"),
         )
+        }
     }
-    // Where the video is, four times a second: ink written meanwhile is tied to that time.
+    // The app leaving the screen pauses the video: a TextureView keeps playing in the background.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, player) {
+        val view = player
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) view?.stop() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Where the video is, four times a second while the app is on screen: ink written meanwhile is
+    // tied to that time.
     LaunchedEffect(id, player) {
         val view = player ?: return@LaunchedEffect
-        while (true) {
-            canvas.videoTime(id, view.currentPosition.toLong(), view.isPlaying)
-            delay(250)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                canvas.videoTime(id, view.currentPosition.toLong(), view.isPlaying)
+                delay(250)
+            }
         }
     }
 }
@@ -84,51 +107,64 @@ fun VideoOverlay(screen: CanvasScreenState) {
  * A video drawn into a TextureView, so it is clipped and stacked like any other view. A VideoView is a
  * SurfaceView: its surface sits over the window, and a frame scrolled under the editor's bars covered
  * them and took their taps. Plays from [startAt] once prepared; a tap pauses it or plays it again.
+ * [onError] is called once when the file cannot be played.
  */
-internal class PageVideoPlayer(context: Context, private val path: String, private val startAt: Long?) :
-    TextureView(context), TextureView.SurfaceTextureListener {
+internal class PageVideoPlayer(
+    context: Context,
+    private val path: String,
+    private val startAt: Long?,
+    private val onError: () -> Unit = {},
+) : TextureView(context), TextureView.SurfaceTextureListener {
     private var media: MediaPlayer? = null
+    private var control: VideoControl? = null
     private var surface: Surface? = null
 
     val isPlaying: Boolean get() = runCatching { media?.isPlaying == true }.getOrDefault(false)
-    val currentPosition: Int get() = runCatching { media?.currentPosition ?: 0 }.getOrDefault(0)
+    val currentPosition: Int get() = if (control?.isPrepared == true) runCatching { media?.currentPosition ?: 0 }.getOrDefault(0) else 0
 
     init {
         surfaceTextureListener = this
-        setOnClickListener {
-            val m = media ?: return@setOnClickListener
-            runCatching { if (m.isPlaying) m.pause() else m.start() }
-        }
+        setOnClickListener { control?.tap() }
     }
 
-    /** Plays from [ms] (a tap on tied ink), on that exact frame. */
+    /** Plays from [ms] (a tap on tied ink), on that exact frame; once prepared, if it is not yet. */
     fun playFrom(ms: Long) {
-        val m = media ?: return
-        runCatching {
-            VideoSeek.playFrom(
-                object : VideoSeek.Player {
-                    override fun seekTo(ms: Long, mode: Int) = m.seekTo(ms, mode)
-                    override fun start() = m.start()
-                },
-                ms,
-            )
-        }
+        control?.playFrom(ms)
+    }
+
+    /** The app left the screen. */
+    fun stop() {
+        control?.stop()
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         val s = Surface(texture)
         surface = s
-        media = runCatching {
-            MediaPlayer().apply {
-                setSurface(s)
-                setDataSource(path)
-                setOnPreparedListener { mp ->
-                    startAt?.let { mp.seekTo(it, MediaPlayer.SEEK_CLOSEST) }
-                    mp.start()
-                }
-                prepareAsync()
-            }
-        }.getOrNull()
+        val m = MediaPlayer()
+        val c = VideoControl(
+            object : VideoControl.Player {
+                override val isPlaying: Boolean get() = m.isPlaying
+                override fun start() = m.start()
+                override fun pause() = m.pause()
+                override fun seekTo(ms: Long, mode: Int) = m.seekTo(ms, mode)
+            },
+            startAt,
+            onError = { post(onError) },
+        )
+        media = m
+        control = c
+        m.setOnPreparedListener { c.prepared() }
+        m.setOnErrorListener { _, _, _ ->
+            c.failed()
+            true
+        }
+        try {
+            m.setSurface(s)
+            m.setDataSource(path)
+            m.prepareAsync()
+        } catch (e: Exception) {
+            c.failed()
+        }
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
@@ -141,10 +177,70 @@ internal class PageVideoPlayer(context: Context, private val path: String, priva
     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
 
     fun release() {
+        control = null
         runCatching { media?.release() }
         media = null
         surface?.release()
         surface = null
+    }
+}
+
+/**
+ * What a tap, the app leaving the screen and a playback error do to a page video's player (#426). A
+ * MediaPlayer fails start(), pause() and seekTo() before it is prepared (error -38), so a tap waits for
+ * it and a time to play from becomes its start. An error is reported once, and the player is left alone
+ * after it.
+ */
+internal class VideoControl(private val player: Player, startAt: Long?, private val onError: () -> Unit) {
+    /** What the control needs of a player, so it can be tested without a device. */
+    interface Player {
+        val isPlaying: Boolean
+        fun start()
+        fun pause()
+        fun seekTo(ms: Long, mode: Int)
+    }
+
+    var isPrepared = false
+        private set
+    var hasFailed = false
+        private set
+    private var from: Long? = startAt
+
+    fun prepared() {
+        if (hasFailed) return
+        isPrepared = true
+        val at = from
+        from = null
+        if (at != null) {
+            VideoSeek.playFrom(seekPlayer, at)
+        } else {
+            player.start()
+        }
+    }
+
+    fun tap() {
+        if (!isPrepared || hasFailed) return
+        if (player.isPlaying) player.pause() else player.start()
+    }
+
+    fun playFrom(ms: Long) {
+        if (hasFailed) return
+        if (isPrepared) VideoSeek.playFrom(seekPlayer, ms) else from = ms
+    }
+
+    fun stop() {
+        if (isPrepared && !hasFailed && player.isPlaying) player.pause()
+    }
+
+    fun failed() {
+        if (hasFailed) return
+        hasFailed = true
+        onError()
+    }
+
+    private val seekPlayer = object : VideoSeek.Player {
+        override fun seekTo(ms: Long, mode: Int) = player.seekTo(ms, mode)
+        override fun start() = player.start()
     }
 }
 

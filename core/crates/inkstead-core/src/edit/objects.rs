@@ -234,16 +234,26 @@ impl PageEditor {
             self.page()
                 .splice_object_text(&current, cell, start, len, new_text);
         }
+        // A note grows with its text; turned, it turns about its center, so
+        // its frame moves and its ink follows (PAG-26). A table's cells keep
+        // their place, so this is empty for a table.
+        let (ink_before, ink_after) = if kind == ObjectKind::Sticky {
+            self.follow_table(&current, &new)
+        } else {
+            (Vec::new(), Vec::new())
+        };
         let now = crate::util::now_ms();
-        let merge = self.undo.last().is_some_and(|s| {
-            s.before.is_empty()
-                && s.after.is_empty()
-                && s.obj_after.len() == 1
-                && obj::id_of(&s.obj_after[0]) == Some(id)
-                && s.obj_after[0].get("_typing").is_none()
-        }) && self.last_typing.as_ref().is_some_and(|(tid, tcell, at)| {
-            tid == id && tcell.as_deref() == cell && now - at < TYPING_STEP_MS
-        });
+        let merge = ink_before.is_empty()
+            && self.undo.last().is_some_and(|s| {
+                s.before.is_empty()
+                    && s.after.is_empty()
+                    && s.obj_after.len() == 1
+                    && obj::id_of(&s.obj_after[0]) == Some(id)
+                    && s.obj_after[0].get("_typing").is_none()
+            })
+            && self.last_typing.as_ref().is_some_and(|(tid, tcell, at)| {
+                tid == id && tcell.as_deref() == cell && now - at < TYPING_STEP_MS
+            });
         let change = if merge {
             // Extend the last step; the document already holds the text.
             let mut step = self.undo.pop().expect("checked above");
@@ -258,7 +268,7 @@ impl PageEditor {
             self.redo.clear();
             change
         } else {
-            self.commit_all(Vec::new(), Vec::new(), vec![current], vec![new])
+            self.commit_all(ink_before, ink_after, vec![current], vec![new])
         };
         self.last_typing = Some((id.to_owned(), cell.map(str::to_owned), now));
         Ok(change)
@@ -910,6 +920,67 @@ mod tests {
         ed.update_object(&n.id, r#"{"folded": true}"#).unwrap();
         let later = note_ink(&mut ed, 110.0, 110.0);
         assert!(ed.stroke(&later).unwrap().anchor().is_none());
+    }
+
+    #[test]
+    fn the_notes_ink_is_copied_and_cut_with_it() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 150.0);
+        let sel = Selection {
+            strokes: Vec::new(),
+            objects: vec![n.id.clone()],
+            locked_skipped: 0,
+        };
+        // Cut: copy, then delete, which takes the note's ink.
+        let fragment = ed.copy(&sel);
+        ed.delete_items(&sel);
+        assert!(ed.stroke(&ink).is_none());
+        let change = ed.paste(&fragment, 300.0, 300.0).unwrap();
+        assert_eq!(change.added.len(), 1, "the note's ink comes back with it");
+        let pasted = change.added_objects[0].id.clone();
+        assert_eq!(
+            ed.anchored_strokes(&pasted),
+            vec![change.added[0].id.clone()]
+        );
+        // A copy pasted next to it has its own ink too.
+        let again = ed.paste(&fragment, 500.0, 300.0).unwrap();
+        assert_eq!(ed.anchored_strokes(&again.added_objects[0].id).len(), 1);
+        assert_eq!(ed.anchored_strokes(&pasted).len(), 1);
+    }
+
+    #[test]
+    fn a_turned_notes_ink_stays_on_it_while_the_note_grows_with_its_text() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100,"rot":30}"#)
+            .unwrap();
+        let ink = note_ink(&mut ed, 150.0, 180.0);
+        assert_eq!(ed.anchored_strokes(&n.id), vec![ink.clone()]);
+        let frame_before = obj::sticky::open_frame(ed.object(&n.id).unwrap());
+        let before = ed.entries[&ink].view.bbox;
+        // Enough lines that the note grows.
+        ed.edit_object_text(&n.id, None, 0, 0, &"line\n".repeat(14))
+            .unwrap();
+        let frame_after = obj::sticky::open_frame(ed.object(&n.id).unwrap());
+        assert!(
+            (frame_after[4] - frame_before[4]).abs() + (frame_after[5] - frame_before[5]).abs()
+                > 1.0,
+            "the turned note's frame moved"
+        );
+        let after = ed.entries[&ink].view.bbox;
+        // Same turn, so the ink moves by the frame's shift.
+        assert!(
+            (after[0] - before[0] - (frame_after[4] - frame_before[4])).abs() < 0.01
+                && (after[1] - before[1] - (frame_after[5] - frame_before[5])).abs() < 0.01,
+            "{before:?} -> {after:?}"
+        );
+        // One undo puts the text and the ink back.
+        ed.undo();
+        assert_eq!(ed.object_text(&n.id, None).unwrap(), "");
+        assert_eq!(ed.entries[&ink].view.bbox, before);
     }
 
     #[test]

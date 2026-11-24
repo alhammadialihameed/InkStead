@@ -107,6 +107,37 @@ class WetPencilGrainTest {
         assertEquals(0, cellOf(atlas, 2, -1, 10, 10))
     }
 
+    /**
+     * A kept stroke too big for one grain image (520 pt square, about 1.08 M cells) is drawn in pieces
+     * along the blocks, each small enough for an image; before, it was a plain fill while the wet stroke
+     * had shown its grain.
+     */
+    @Test
+    fun aBigKeptStrokeKeepsItsGrainInPieces() {
+        val box = InkRect(40f, 60f, 520f, 520f)
+        val pieces = PencilGrainShader.pieces(box)!!
+        assertTrue(pieces.size > 1)
+        assertEquals(40f, pieces.minOf { it.x })
+        assertEquals(560f, pieces.maxOf { it.right })
+        assertEquals(580f, pieces.maxOf { it.bottom })
+        // The pieces tile the box exactly.
+        assertEquals(520.0 * 520.0, pieces.sumOf { it.width.toDouble() * it.height }, 0.01)
+        for (piece in pieces) {
+            val cells = (piece.width / PencilGrain.CELL_PT + 1) * (piece.height / PencilGrain.CELL_PT + 1)
+            assertTrue(cells <= PencilGrainShader.MAX_CELLS)
+        }
+    }
+
+    /** The wet and the kept stroke keep their grain up to the same size and are plain past it. */
+    @Test
+    fun theWetAndKeptStrokeShareOneGrainLimit() {
+        val atlas = GrainAtlas(PencilGrain.seed("s-wide"))
+        assertEquals(GrainAtlas.Change.NEW_BLOCKS, atlas.cover(10f, 10f, 1000f, 13f))
+        assertTrue(PencilGrainShader.grainFits(InkRect(10f, 10f, 990f, 3f)))
+        assertEquals(GrainAtlas.Change.TOO_BIG, atlas.cover(10f, 10f, 1040f, 13f))
+        assertEquals(null, PencilGrainShader.pieces(InkRect(10f, 10f, 1030f, 3f)))
+    }
+
     /** A stroke wider than the image may get is filled plainly. */
     @Test
     fun aStrokeTooWideIsFilledPlainly() {
