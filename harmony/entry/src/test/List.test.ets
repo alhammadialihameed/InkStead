@@ -9,6 +9,7 @@ import inkDesignTest from './InkDesign.test';
 import pageRotateTest from './PageRotate.test';
 import stickyNoteTest from './StickyNote.test';
 import pageVideoTest from './PageVideo.test';
+import pageMenuTest from './PageMenu.test';
 import pageA11yTest from './PageA11y.test';
 import glideTest from './Glide.test';
 import listMirrorTest from './ListMirror.test';
@@ -170,6 +171,7 @@ export default function testsuite() {
   pageRotateTest();
   stickyNoteTest();
   pageVideoTest();
+  pageMenuTest();
   pageA11yTest();
   glideTest();
   listMirrorTest();

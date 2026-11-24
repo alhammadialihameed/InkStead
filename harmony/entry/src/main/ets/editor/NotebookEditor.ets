@@ -143,6 +143,7 @@ import { EditorCardsHost } from './EditorCards';
 import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
 import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { ListMirror } from './ListMirror';
+import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 
 const PANEL_WIDTH = 280;
@@ -2923,6 +2924,7 @@ export struct NotebookEditor {
       liveMathMode: this.liveMathMode,
       pageLocked: this.pageLocked,
       onPageSetting: (i: number, what: string) => this.pageSetting(i, what),
+      phone: Breakpoints.isPhone(this.breakpoint),
       deletedPages: this.deletedPages,
       onRestore: (id: string) => this.controller?.restorePage(id),
       onOverview: () => this.openOverview()
@@ -2939,6 +2941,12 @@ export struct NotebookEditor {
       deletedPages: this.deletedPages,
       columns: this.usesPanel() ? 6 : 3,
       canExport: this.canvasTools,
+      phone: Breakpoints.isPhone(this.breakpoint),
+      canvasTools: this.canvasTools,
+      hasLiveMath: this.canvasTools && hasNativeInkTools(),
+      liveMathMode: this.liveMathMode,
+      pageLocked: this.pageLocked,
+      menuActions: this.pageMenuActions(true),
       onOpen: (i: number) => {
         this.controller?.openPageAt(i);
         this.overviewShown = false;
@@ -4525,6 +4533,31 @@ export struct NotebookEditor {
    * Delete page asks nothing: the page goes to Deleted pages for 30 days. HDS toasts carry no
    * button, so the toast says where it went and the page comes back from there (#274).
    */
+  /**
+   * What the page menu's rows do from the strip or the page overview (note-menu T2). From the overview, a row that
+   * opens a sheet of the editor (Change paper, Linked from) closes the overview first, so the sheet shows.
+   */
+  private pageMenuActions(fromOverview: boolean): PageMenuActions {
+    const a = new PageMenuActions();
+    a.duplicate = (id: string) => this.controller?.duplicatePage(id);
+    a.changePaper = (id: string) => {
+      if (fromOverview) {
+        this.overviewShown = false;
+      }
+      this.openChangePaper(id);
+    };
+    a.move = (from: number, to: number) => this.controller?.movePage(from, to);
+    a.bookmark = (id: string, on: boolean) => this.controller?.setBookmark(id, on);
+    a.setting = (i: number, what: string) => {
+      if (fromOverview && what === 'linkedFrom') {
+        this.overviewShown = false;
+      }
+      this.pageSetting(i, what);
+    };
+    a.remove = (id: string) => this.deletePage(id);
+    return a;
+  }
+
   private deletePage(pageId: string): void {
     const before = this.controller?.deletedPages.length ?? 0;
     this.controller?.deletePage(pageId);
@@ -4636,7 +4669,12 @@ export struct NotebookEditor {
         currentIndex: this.pageIndex,
         onOpen: (i: number) => this.controller?.openPageAt(i),
         onAdd: () => this.openAddPage(),
-        hitCounts: this.findOpen ? this.findCounts : []
+        hitCounts: this.findOpen ? this.findCounts : [],
+        canvasTools: this.canvasTools,
+        hasLiveMath: this.canvasTools && hasNativeInkTools(),
+        liveMathMode: this.liveMathMode,
+        pageLocked: this.pageLocked,
+        menuActions: this.pageMenuActions(false)
       })
         .transition(InkMotion.fade(Motion.panel))
       if (!this.panelAtEnd()) {
