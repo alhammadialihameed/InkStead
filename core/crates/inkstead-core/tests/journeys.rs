@@ -115,6 +115,12 @@ fn provider(a: &Path, b: &Path, seen: &mut Seen) {
         };
         let (src, dst, value) = if from_a { (a, b, va) } else { (b, a, vb) };
         let _ = src;
+        if std::env::var("JOURNEY_TRACE").is_ok() && !rel.starts_with(".inkstead") {
+            eprintln!(
+                "TRACE   provider {rel}: {} (changed A {changed_a}, B {changed_b})",
+                if from_a { "A -> B" } else { "B -> A" }
+            );
+        }
         let target = dst.join(&rel);
         match value {
             Some(bytes) => {
@@ -515,7 +521,7 @@ fn random_journey(seed: u64, steps: usize) {
             // Write a word into the diary.
             0 | 1 if unlocked => {
                 if let Some(path) = note_path(lib) {
-                    let word = format!("Word{seed}x{n}");
+                    let word = format!("Word{seed}x{n}z");
                     write(lib, &path, |t| format!("{t}{word}\n"));
                     words.push(word);
                 }
@@ -539,6 +545,12 @@ fn random_journey(seed: u64, steps: usize) {
                     }
                 }
                 j.settle();
+                if std::env::var("JOURNEY_TRACE").is_ok() {
+                    for (l, nm) in [(&a, "A"), (&b, "B")] {
+                        let t = note_path(l).and_then(|p| l.open_note(&p).ok()).map(|n| n.text());
+                        eprintln!("TRACE   before op 5, {nm}: {t:?}");
+                    }
+                }
                 if encrypted {
                     lib.decrypt_item("Private").unwrap();
                 } else {
@@ -584,6 +596,21 @@ fn random_journey(seed: u64, steps: usize) {
             _ => {}
         }
         j.secrets = if encrypted { words.clone() } else { Vec::new() };
+        if std::env::var("JOURNEY_TRACE").is_ok() {
+            let t = |l: &Library| {
+                note_path(l)
+                    .and_then(|p| l.open_note(&p).ok().map(|n| (p, n.text())))
+                    .map(|(p, t)| format!("{p}: {:?}", t.replace('\n', " ")))
+                    .unwrap_or_else(|| "-".into())
+            };
+            eprintln!(
+                "TRACE {label} enc={encrypted} unlocked A={} B={} | A {} | B {}",
+                a.encryption_unlocked(),
+                b.encryption_unlocked(),
+                t(&a),
+                t(&b)
+            );
+        }
         j.check();
         if rng.below(3) == 0 || n + 1 == steps {
             j.step(&format!("{label}, then sync"));
@@ -604,3 +631,4 @@ fn random_journey(seed: u64, steps: usize) {
         }
     }
 }
+
