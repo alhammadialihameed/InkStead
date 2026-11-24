@@ -900,7 +900,8 @@ fun NotebookEditorScreen(
                     }
                 }
                 if (!panelAtEnd) sidePanel()
-                if (!(compact && (panelOpen || infoOpen))) {
+                // On a phone the panel and the info sheet cover the page; read and focus mode hide them, so the page shows.
+                if (!(compact && !bare && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
