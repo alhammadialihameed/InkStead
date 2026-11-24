@@ -61,6 +61,10 @@ export default class EntryAbility extends UIAbility {
     InkBlockSetup.register(this.context);
     // M9: with the app lock on, Inkstead starts locked (UI-26).
     AppLockCenter.start(this.context);
+    // Reminders show no task text while the app lock is on: turning it on or off publishes them again.
+    AppLockCenter.onTurned = () => {
+      ReminderScheduler.sync(this.context);
+    };
   }
 
   onDestroy(): void {

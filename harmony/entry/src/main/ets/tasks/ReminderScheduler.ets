@@ -7,6 +7,7 @@ import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { errorText } from '../core/CoreBridge';
 import { Knowledge } from '../knowledge/KnowledgeCore';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { Reminder } from 'libinkstead_ohos.so';
 import {
   decodeState,
@@ -15,6 +16,8 @@ import {
   markHandled,
   missedSince,
   planReminders,
+  ReminderLook,
+  reminderLook,
   ReminderState,
   Scheduled,
   upcoming
@@ -100,7 +103,10 @@ export class ReminderScheduler {
       state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > now);
       // In focus mode (LRN-10) reminders wait: none stays published until it ends.
       const held = ReminderScheduler.isHeld(context);
-      const diff = planReminders(held ? [] : upcoming(all, now, HARMONY_REMINDER_LIMIT), state.scheduled);
+      // While the app lock is on they are published without their text; a change of the lock publishes all again.
+      const look = reminderLook(AppLockCenter.value().on);
+      const republish = state.hidden !== look.hidesText;
+      const diff = planReminders(held ? [] : upcoming(all, now, HARMONY_REMINDER_LIMIT), state.scheduled, republish);
       for (const c of diff.cancel) {
         try {
           await reminderAgentManager.cancelReminder(c.systemId);
@@ -110,7 +116,7 @@ export class ReminderScheduler {
       }
       const kept: Scheduled[] = diff.keep.slice();
       for (const r of diff.add) {
-        const id = await ReminderScheduler.publish(context, r);
+        const id = await ReminderScheduler.publish(context, r, look);
         if (id >= 0) {
           const s = new Scheduled();
           s.stableId = r.id;
@@ -121,6 +127,7 @@ export class ReminderScheduler {
         }
       }
       state.scheduled = kept;
+      state.hidden = look.hidesText;
       ReminderScheduler.save(context, state);
     } catch (e) {
       hilog.warn(0x0000, TAG, 'reminder sync failed: %{public}s', errorText(e));
@@ -201,7 +208,8 @@ export class ReminderScheduler {
     return out;
   }
 
-  private static request(context: common.UIAbilityContext, r: Reminder): reminderAgentManager.ReminderRequestCalendar {
+  private static request(context: common.UIAbilityContext, r: Reminder,
+    look: ReminderLook): reminderAgentManager.ReminderRequestCalendar {
     const d = new Date(r.fireAtMs);
     const bundle = context.abilityInfo.bundleName;
     const ability = context.abilityInfo.name;
@@ -225,14 +233,17 @@ export class ReminderScheduler {
         minute: d.getMinutes(),
         second: 0
       },
-      actionButton: [done, later],
+      // With the app lock on: no buttons (Dismiss and Later would act without the unlock); a tap opens the task
+      // after it.
+      actionButton: look.buttons ? [done, later] : [],
       wantAgent: {
         pkgName: bundle,
         abilityName: ability,
         parameters: { inksteadReminderAction: 'open', inksteadReminderTask: r.taskId, inksteadReminderId: r.id }
       },
-      title: r.title,
-      content: r.body,
+      // With the app lock on the lock screen shows "Reminder" only, without the task.
+      title: look.hidesText ? context.resourceManager.getStringByNameSync('applock_reminder_public') : r.title,
+      content: look.hidesText ? '' : r.body,
       snoozeTimes: 3,
       timeInterval: SNOOZE_SECONDS,
       slotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
@@ -240,9 +251,9 @@ export class ReminderScheduler {
     };
   }
 
-  private static async publish(context: common.UIAbilityContext, r: Reminder): Promise<number> {
+  private static async publish(context: common.UIAbilityContext, r: Reminder, look: ReminderLook): Promise<number> {
     try {
-      return await reminderAgentManager.publishReminder(ReminderScheduler.request(context, r));
+      return await reminderAgentManager.publishReminder(ReminderScheduler.request(context, r, look));
     } catch (e) {
       hilog.warn(0x0000, TAG, 'publishReminder failed: %{public}s', errorText(e));
       return -1;
