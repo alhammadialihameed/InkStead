@@ -667,6 +667,55 @@ fn an_encrypted_note_in_the_trash_stays_sealed_in_the_log() {
 }
 
 #[test]
+fn an_encrypted_note_keeps_a_local_edit_when_its_file_comes_back_older() {
+    // Cloud folder mode, as on a device whose provider can put back a copy
+    // of the file written elsewhere.
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            cloud_folder: true,
+            settle_ms: Some(200),
+        },
+    )
+    .unwrap();
+    lib.create_folder("", "Private").unwrap();
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    lib.encrypt_item("Private").unwrap();
+    let path = lib.create_note("Private", "Diary").unwrap().path;
+    let note = lib.open_note(&path).unwrap();
+    note.set_text("# Diary\n\nFirst line.\n");
+    note.save().unwrap();
+    let abs = dir.path().join(&path);
+
+    // The provider brings the same text, encrypted again on another device
+    // (age output differs each time); it waits to settle.
+    let again = lib
+        .log()
+        .vault()
+        .encrypt_file(b"# Diary\n\nFirst line.\n")
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&abs, &again).unwrap();
+    lib.rescan().unwrap();
+    // Meanwhile the person writes; the file is left alone while it settles.
+    note.set_text("# Diary\n\nFirst line.\nWritten here.\n");
+    note.save().unwrap();
+    // Once it settles, the copy (same text as before) takes nothing away.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    lib.rescan().unwrap();
+    note.take_remote_edits().unwrap();
+    let text = lib.open_note(&path).unwrap().text();
+    assert!(
+        text.contains("Written here."),
+        "the local edit was lost: {text:?}"
+    );
+}
+
+#[test]
 fn another_device_gets_the_note_sealed_and_needs_the_password() {
     let a = with_note();
     let b = Device::new();

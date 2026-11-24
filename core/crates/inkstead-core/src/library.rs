@@ -198,6 +198,12 @@ impl Hub {
     }
 }
 
+/// The cache key of an encrypted note's merge base: the `.md.age` file as
+/// this device last wrote or read it, still encrypted.
+pub(crate) fn sealed_base_key(rel: &str) -> String {
+    format!("base.sealed:{rel}")
+}
+
 /// What the core knows about a file it wrote or checked.
 pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
     let meta = fs::metadata(path).ok()?;
@@ -238,6 +244,11 @@ impl LogHooks for Hub {
             return;
         };
         let _ = self.cache.set_file(&rel, &record);
+        if crate::vault::is_encrypted_path(&rel) && rel.ends_with(".md.age") {
+            // An encrypted note keeps no plain merge base; the file as
+            // written (still encrypted) serves as one.
+            let _ = self.cache.set(&sealed_base_key(&rel), bytes);
+        }
     }
 
     /// In cloud folder mode, a file the scan saw changed outside, and that
