@@ -56,9 +56,9 @@ class InkAssistTest {
     @Test
     fun thePlayerPlaysSkipsAndSeeks() {
         compose.showGallery("audio-player")
-        compose.onNode(hasContentDescription("Play")).assertHeightIsAtLeast(48.dp).performClick()
+        compose.onAllNodes(hasContentDescription("Play")).onFirst().assertHeightIsAtLeast(48.dp).performClick()
         compose.onNode(hasContentDescription("Pause")).assertExists()
-        compose.onNode(hasContentDescription("Forward 15 seconds")).assertWidthIsAtLeast(48.dp).performClick()
+        compose.onAllNodes(hasContentDescription("Forward 15 seconds")).onFirst().assertWidthIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag("audio-log").assertTextEquals("Position 35")
         compose.onAllNodes(hasContentDescription("Position, 14:02 of 48:00")).onFirst().performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
         compose.onNodeWithTag("audio-log").assertTextEquals("Position 50")
