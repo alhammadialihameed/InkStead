@@ -37,7 +37,7 @@ Designs: `e2-tape`, `tape`, `tape-peeled`, `tape-made` (tablets); on phones tape
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
 | T1 covers | `edit::pen` `tape_covers_the_welcome_notebooks_text` (tape on top) | `AppOnlyScreensUITests.testQuickModeAndTape` (makes tape), `TapeToolTests.testAClosedTapeHidesTheInk` | `TapeCoversTest.aPixelUnderAClosedTapeHasTheTapesColor`, `anOpenTapeShowsTheInk` (instrumented) | |
-| T2 tap toggles | | `TapeUITests.testAFingerTapRevealsAndASecondTapCovers`, `testATapRevealsTapeInReadMode` | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple: the Pencil tap on a device (the simulator has no Pencil) |
+| T2 tap toggles |  | `TapeUITests.testAFingerTapRevealsAndASecondTapCovers`, `testATapRevealsTapeInReadMode`, `PhoneGateUITests.testATapRevealsTapeAndASecondTapCoversItOnAPhone` | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | Apple: the Pencil tap on a device (the simulator has no Pencil) |
 | T3 show all | | `TapeToolTests.testThreeHundredTapesOpenAndCloseUnder100Ms` | `CanvasControllerTest.threeHundredTapesOpenAndCloseUnder100Ms` | |
 | T4 not saved | | `TapeToolTests.testReopeningClosesEveryTape` | `CanvasControllerTest.tapeOpensWithATapAndNeverSavesThat` | |
 | T5 straight / freehand | | `TapeToolTests.testAStraightStripHasTwoPoints` | `CanvasControllerTest.aStraightTapeStripHasTwoPoints` | |

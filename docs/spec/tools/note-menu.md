@@ -72,7 +72,7 @@ Designs: `e2-more`, `e2-page-menu`, `e2-moretools` (tablets); `e2-phone-more`, `
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
 | T1 groups, fits | | `InkToolsUITests.testTheMoreMenuFollowsTheDesign` (iPad), `PhoneUITests.testNotesTabPinsAFolderAndTheEditorFits` (iPhone sheet) | `MoreMenuTest` (tablet: in the window; phone: the sheet) | |
-| T2 page menu | | `InkToolsUITests.testThePageMenuHasTheLiveMathSwitch` (hold a page) | `MoreMenuTest.holdingAPageOpensThePageMenu`, `NoteMenuTest.holdingAPageShowsLockPageAndLiveMath` (native core) | |
+| T2 page menu |  | `InkToolsUITests.testThePageMenuHasTheLiveMathSwitch` (hold a page), `NoteMenuUITests.testThePageMenuIsASheetOnAnIPhone` | `MoreMenuTest.holdingAPageOpensThePageMenu`, `NoteMenuTest.holdingAPageShowsLockPageAndLiveMath` (native core) |  |
 | T3 each item works | | `NoteMenuUITests.testEachMoreItemDoesWhatItSays`, `testEachPageMenuItemDoesWhatItSays` (iPad) | `NoteMenuTest.eachMoreItemDoesWhatItSays`, `eachPageMenuItemDoesWhatItSays` | |
 | T4 targets | | the two tests of T1 (44 pt rows), `NoteMenuUITests.testAtTheLargestTextSizeEveryRowIsInsideTheWindow` | `MoreMenuTest` (48 dp, also at 1.5x text) | |
 | T5 dimmed | | `NoteMenuTests.testDeletePageIsDimmedOnlyOnTheOnlyPage`, `NoteMenuUITests.testDeletePageIsDimmedOnTheOnlyPage` | `PageMenuTest.deletePageIsDimmedOnlyOnTheOnlyPage`, `NoteMenuTest.deletePageIsDimmedOnTheOnlyPage` | |

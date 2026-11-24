@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// The Phase 2 gate's rules on an iPhone that only iPad UI tests checked (docs/spec/tools/gate.md, the rows marked
+/// "iPad only" in the iPhone column). The same behaviour through the phone's own paths: tools from the pen button's
+/// fan, the rest from More tools, the page fitted to the width. A finger draws (PEN-04 "always"), as the simulator has
+/// no pen, unless a test says otherwise. Pen T4 and the pen, highlighter and eraser are in PhoneToolsUITests; the
+/// lasso's bar in PhoneUITests.testTheSelectionBarFitsThePhone; the page menu in NoteMenuUITests.
+final class PhoneGateUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the phone's paths are checked on an iPhone")
+    }
+
+    // MARK: Helpers
+
+    /// The sample notebook (or the one whose title contains `titled`), with the given launch arguments.
+    @MainActor
+    private func open(_ arguments: [String] = ["-pen.fingerDrawing", "always"], titled: String? = nil) -> (XCUIApplication, XCUIElement) {
+        let app = XCUIApplication()
+        app.launchArguments += arguments
+        app.launchArguments += UITestLaunch.fresh()
+        app.launch()
+        let library = app.buttons["workspace.library"]
+        if library.waitForExistence(timeout: 3) { library.tap() }
+        app.tabBars.buttons["Notes"].tap()
+        app.buttons["notes.allNotes"].firstMatch.tap()
+        var notebooks = app.buttons.matching(identifier: "library.notebook")
+        if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
+        let notebook = notebooks.firstMatch
+        for _ in 0..<4 where !notebook.waitForExistence(timeout: 5) { app.swipeUp() }
+        XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes")
+        notebook.tap()
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        XCTAssertTrue(app.buttons["tool.fan"].waitForExistence(timeout: 10), "no pen button")
+        return (app, canvas)
+    }
+
+    /// A tool from the fan the pen button opens (the pens, the eraser, the lasso).
+    @MainActor
+    private func pick(_ app: XCUIApplication, _ id: String) {
+        app.buttons["tool.fan"].tap()
+        let tool = app.buttons[id].firstMatch
+        XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
+        tool.tap()
+    }
+
+    /// A tool or an insert from More tools on the tray (laser, text, tape, table…).
+    @MainActor
+    private func moreTools(_ app: XCUIApplication, _ id: String) {
+        let more = app.buttons["tool.moreTools"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the tray")
+        more.tap()
+        let tile = app.buttons[id].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "\(id) is not in More tools")
+        tile.tap()
+    }
+
+    private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
+        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+    }
+
+    private func wait(_ timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// The page's stroke count, as the canvas tells VoiceOver ("N strokes…", or "Empty page").
+    private func strokes(_ canvas: XCUIElement) -> Int {
+        let value = canvas.value as? String ?? ""
+        if let count = Int(value.split(separator: " ").first ?? "") { return count }
+        return value.isEmpty ? -1 : 0
+    }
+
+    // MARK: Pen T9
+
+    /// Pen T9: a two-finger tap undoes one stroke, and Redo has it.
+    @MainActor
+    func testATwoFingerTapUndoesOneStrokeOnAPhone() {
+        let (app, canvas) = open()
+        let before = strokes(canvas)
+        for y in [0.62, 0.68] {
+            drag(canvas, from: CGVector(dx: 0.25, dy: y), to: CGVector(dx: 0.65, dy: y + 0.01))
+        }
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 2 }, "two strokes were not kept: \(strokes(canvas))")
+        // Past the guard after a stroke, then two fingers tap once.
+        Thread.sleep(forTimeInterval: 0.5)
+        canvas.twoFingerTap()
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the tap did not undo one stroke: \(strokes(canvas))")
+        XCTAssertTrue(app.buttons["editor.redo"].firstMatch.isEnabled, "nothing to redo after the tap")
+    }
+
+    // MARK: Lasso T6, text box T1: a long press on empty paper
+
+    /// Lasso T6 and text box T1: a long press on empty paper opens the insert menu there (Text box, Table, Image),
+    /// draws nothing and doesn't scroll; Text box starts a box at the spot.
+    @MainActor
+    func testALongPressOnEmptyPaperInsertsThereOnAPhone() {
+        let (app, canvas) = open(["-pen.fingerDrawing", "never"])
+        let top = canvas.frame.minY
+        let before = strokes(canvas)
+        let spot = CGVector(dx: 0.3, dy: 0.62)
+        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        let textBox = app.menuItems["Text box"].firstMatch
+        XCTAssertTrue(textBox.waitForExistence(timeout: 5), "no menu after a long press")
+        XCTAssertTrue(app.menuItems["Table"].firstMatch.exists, "no Table in the menu")
+        XCTAssertEqual(strokes(canvas), before, "the long press made a stroke")
+        XCTAssertEqual(canvas.frame.minY, top, accuracy: 1, "the long press scrolled")
+        textBox.tap()
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "Text box did not start a text box")
+        let point = canvas.coordinate(withNormalizedOffset: spot).screenPoint
+        XCTAssertEqual(editor.frame.minX, point.x, accuracy: 24)
+    }
+
+    /// Text box T1: a drag with the text tool (from More tools) makes a box as wide as the drag, and the text wraps.
+    @MainActor
+    func testADragWithTheTextToolMakesAFixedWidthBoxOnAPhone() {
+        let (app, canvas) = open()
+        moreTools(app, "tool.text")
+        // In the upper half: the keyboard covers the lower half.
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.30))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.32))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        let editor = app.textViews["canvas.textEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
+        let width = end.screenPoint.x - start.screenPoint.x
+        XCTAssertEqual(editor.frame.width, width, accuracy: width * 0.15, "the box is not as wide as the drag")
+        editor.typeText("A line long enough to wrap in a box this wide on a phone")
+        XCTAssertEqual(editor.frame.width, width, accuracy: width * 0.15, "the box grew wider")
+        XCTAssertGreaterThan(editor.frame.height, 40, "the text did not wrap")
+    }
+
+    // MARK: Shapes T3, T8
+
+    /// Shapes T3: with a pen in use, a one-finger scroll that pauses at its end makes no shape and no stroke.
+    @MainActor
+    func testAScrollThatPausesNeverBecomesAShapeOnAPhone() {
+        let (app, canvas) = open(["-pen.fingerDrawing", "never"])
+        let before = strokes(canvas)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
+        XCTAssertEqual(strokes(canvas), before, "the scroll made a stroke or a shape")
+        XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
+    }
+
+    /// Shapes T8: the lasso's More › Convert to shapes turns a rough line into a clean shape.
+    @MainActor
+    func testConvertToShapesInTheLassoMenuOnAPhone() {
+        let (app, canvas) = open()
+        let before = strokes(canvas)
+        drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
+        pick(app, "tool.lasso")
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.665)).tap()
+        let more = app.buttons["selection.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "no selection bar after the lasso tap")
+        more.tap()
+        let convert = app.buttons["selection.more.square.on.circle"].firstMatch
+        if !convert.waitForExistence(timeout: 3) { app.otherElements["selection.moreMenu"].firstMatch.swipeUp() }
+        XCTAssertTrue(convert.waitForExistence(timeout: 5), "no Convert to shapes in More")
+        convert.tap()
+        XCTAssertTrue(app.staticTexts["Converted to clean shapes"].firstMatch.waitForExistence(timeout: 5), "the stroke was not converted")
+        XCTAssertEqual(strokes(canvas), before + 1, "the shape did not replace the stroke")
+    }
+
+    // MARK: Laser T1, tape T2
+
+    /// Laser T1: the laser (from More tools) leaves nothing on the page and nothing to undo.
+    @MainActor
+    func testALaserLoopLeavesNothingOnThePageOnAPhone() {
+        let (app, canvas) = open()
+        let undo = app.buttons["editor.undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertFalse(undo.isEnabled, "something to undo before the laser")
+        let before = strokes(canvas)
+        moreTools(app, "tool.laser")
+        drag(canvas, from: CGVector(dx: 0.4, dy: 0.6), to: CGVector(dx: 0.6, dy: 0.6))
+        drag(canvas, from: CGVector(dx: 0.6, dy: 0.6), to: CGVector(dx: 0.5, dy: 0.72))
+        drag(canvas, from: CGVector(dx: 0.5, dy: 0.72), to: CGVector(dx: 0.4, dy: 0.6))
+        sleep(2)  // past the trail's fade (1.5 s by default)
+        XCTAssertEqual(strokes(canvas), before, "the laser left a stroke")
+        XCTAssertFalse(undo.isEnabled, "the laser made something to undo")
+    }
+
+    /// Tape T2: a tap reveals a strip of tape and a second tap covers it again.
+    @MainActor
+    func testATapRevealsTapeAndASecondTapCoversItOnAPhone() {
+        let (app, canvas) = open(["-pen.fingerDrawing", "always", "-canvas.tapeFreehand", "NO"])
+        moreTools(app, "tool.tape")
+        drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.66))
+        let strip = app.buttons["page.tape"].firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "the strip was not kept")
+        XCTAssertEqual(strip.value as? String, "Covered")
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66)).tap()
+        XCTAssertTrue(wait { strip.value as? String == "Revealed" }, "a tap did not reveal the strip: \(strip.value ?? "")")
+        // Past the double tap window, so this is a second single tap.
+        sleep(1)
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66)).tap()
+        XCTAssertTrue(wait { strip.value as? String == "Covered" }, "a second tap did not cover it: \(strip.value ?? "")")
+    }
+
+    // MARK: Table T3
+
+    /// Table T3: with a pen in use, a one-finger drag that starts on a table scrolls the page, opens no cell and
+    /// draws nothing.
+    @MainActor
+    func testADragThatStartsOnATableScrollsAndOpensNoCellOnAPhone() {
+        let (app, canvas) = open(["-pen.fingerDrawing", "never"])
+        let spot = CGVector(dx: 0.2, dy: 0.55)
+        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        let table = app.menuItems["Table"].firstMatch
+        XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
+        table.tap()
+        // Leave the new table's selection with a tap on the paper beside it.
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.45)).tap()
+        XCTAssertTrue(wait { !app.otherElements["selectionBar"].firstMatch.exists }, "a tap on the paper did not end the table's selection")
+        sleep(1)
+        // Follow this page by its label: after a scroll, "first match" can be the next page.
+        let page = app.otherElements.matching(identifier: "editor.canvas").matching(NSPredicate(format: "label == %@", canvas.label)).firstMatch
+        let before = strokes(page)
+        let top = page.frame.minY
+        // Inside the table's first cells (96 × 28 pt at the page's scale).
+        let scale = canvas.frame.width / 595.28
+        let start = canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 60 * scale, dy: 42 * scale))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: 600, thenHoldForDuration: 0.1)
+        XCTAssertTrue(wait { !page.exists || page.frame.minY < top - 50 }, "the page did not scroll (top \(top), now \(page.frame.minY))")
+        XCTAssertFalse(app.textViews["canvas.textEditor"].firstMatch.exists, "the drag opened a cell")
+        if page.exists { XCTAssertEqual(strokes(page), before, "the drag drew") }
+    }
+
+    // MARK: Formula T1
+
+    /// Formula T1: handwriting selected with the lasso, then More › Math, opens the math sheet with the formula
+    /// read from it (or, when the simulator reads nothing, a field to type it).
+    @MainActor
+    func testLassoThenMathOpensTheSheetOnAPhone() {
+        // The rectangle lasso: XCUITest drags in straight lines.
+        let (app, canvas) = open(["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle"])
+        // x + 1, in straight strokes on empty paper.
+        drag(canvas, from: CGVector(dx: 0.30, dy: 0.62), to: CGVector(dx: 0.36, dy: 0.67))
+        drag(canvas, from: CGVector(dx: 0.36, dy: 0.62), to: CGVector(dx: 0.30, dy: 0.67))
+        drag(canvas, from: CGVector(dx: 0.40, dy: 0.645), to: CGVector(dx: 0.46, dy: 0.645))
+        drag(canvas, from: CGVector(dx: 0.43, dy: 0.62), to: CGVector(dx: 0.43, dy: 0.67))
+        drag(canvas, from: CGVector(dx: 0.50, dy: 0.62), to: CGVector(dx: 0.50, dy: 0.67))
+        pick(app, "tool.lasso")
+        drag(canvas, from: CGVector(dx: 0.26, dy: 0.60), to: CGVector(dx: 0.55, dy: 0.70))
+        let bar = app.otherElements["selectionBar"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "the lasso selected nothing")
+        XCTAssertTrue(bar.label.contains("5"), "not the five strokes: \(bar.label)")
+        app.buttons["selection.more"].firstMatch.tap()
+        let math = app.buttons["selection.more.function"].firstMatch
+        if !math.waitForExistence(timeout: 3) { app.otherElements["selection.moreMenu"].firstMatch.swipeUp() }
+        XCTAssertTrue(math.waitForExistence(timeout: 5), "no Math in the selection's More")
+        math.tap()
+        let field = app.textFields["math.formula"].firstMatch.exists ? app.textFields["math.formula"].firstMatch
+            : app.textViews["math.formula"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the math sheet did not open")
+        _ = wait { !(field.value as? String ?? "").isEmpty }
+        let value = field.value as? String ?? ""
+        if value.isEmpty || value == "Type a formula or LaTeX" {
+            field.tap()
+            field.typeText("x+1")
+        }
+        XCTAssertTrue(app.buttons["math.insert"].firstMatch.waitForExistence(timeout: 5), "no Insert in the math sheet")
+        XCTAssertTrue(app.buttons["math.insert"].firstMatch.isEnabled)
+    }
+
+    // MARK: Live math T4, T6
+
+    private func answers(_ app: XCUIApplication) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(identifier: "livemath.answer")
+    }
+
+    private func answer(_ app: XCUIApplication, _ shown: String) -> XCUIElement {
+        answers(app).matching(NSPredicate(format: "label ENDSWITH %@", " " + shown)).firstMatch
+    }
+
+    private func labels(_ query: XCUIElementQuery) -> String {
+        query.allElementsBoundByIndex.map(\.label).joined(separator: ", ")
+    }
+
+    /// The Live math notebook, read when it opens; skipped when the simulator reads no math.
+    @MainActor
+    private func openLiveMath() throws -> XCUIApplication {
+        let (app, _) = open(["-pen.fingerDrawing", "always", "-demo.liveMath"], titled: "Live math")
+        try XCTSkipUnless(answers(app).firstMatch.waitForExistence(timeout: 60), "the simulator read no math on the page")
+        return app
+    }
+
+    /// Live math T4: rewriting a value recomputes what depends on it and says so in a toast.
+    @MainActor
+    func testRewritingAValueShowsTheToastWithTheCountOnAPhone() throws {
+        let app = try openLiveMath()
+        XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
+        let canvas = app.otherElements["editor.canvas"].firstMatch
+        // "x = 11" in straight strokes on empty paper below the three lines.
+        drag(canvas, from: CGVector(dx: 0.10, dy: 0.50), to: CGVector(dx: 0.16, dy: 0.56))
+        drag(canvas, from: CGVector(dx: 0.16, dy: 0.50), to: CGVector(dx: 0.10, dy: 0.56))
+        drag(canvas, from: CGVector(dx: 0.20, dy: 0.52), to: CGVector(dx: 0.26, dy: 0.52))
+        drag(canvas, from: CGVector(dx: 0.20, dy: 0.545), to: CGVector(dx: 0.26, dy: 0.545))
+        drag(canvas, from: CGVector(dx: 0.31, dy: 0.50), to: CGVector(dx: 0.31, dy: 0.56))
+        drag(canvas, from: CGVector(dx: 0.35, dy: 0.50), to: CGVector(dx: 0.35, dy: 0.56))
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "x changed, 1 answer updated")).firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast; answers: \(labels(answers(app)))")
+        XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = x + 4 = is not 15: \(labels(answers(app)))")
+    }
+
+    /// Live math T6: a ? for a name that has no value opens a card that names the variable and says what to write.
+    @MainActor
+    func testAMissingNameCardNamesTheVariableOnAPhone() throws {
+        let app = try openLiveMath()
+        let missing = answer(app, "?")
+        XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after q + 1 =: \(labels(answers(app)))")
+        missing.tap()
+        let card = app.descendants(matching: .any)["livemath.card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "no card under the ?")
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "q isn")).firstMatch.exists,
+                      "the card doesn't name q: \(labels(card.staticTexts))")
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write q =")).firstMatch.exists,
+                      "the card doesn't say what to write")
+    }
+}

@@ -43,7 +43,7 @@ Designs: `f12-lasso`, `f12-recognize*`, `f12-formula-object`, `f12-graph*`, `md-
 
 | Behaviour | Core | Apple | Android | To write in Phase 2 |
 |---|---|---|---|---|
-| T1 lasso › Math | | `FormulaUITests.testLassoThenMathOpensTheSheetWithTheLatex` | `MathReadingTest.mathShowsOnlyWithAHandwritingRecognizerAndStrokes`, `FormulaToolTest.lassoThenMathShowsTheHandwritingAndTheFormulaGoesBackToIt` | |
+| T1 lasso › Math |  | `FormulaUITests.testLassoThenMathOpensTheSheetWithTheLatex`, `PhoneGateUITests.testLassoThenMathOpensTheSheetOnAPhone` | `MathReadingTest.mathShowsOnlyWithAHandwritingRecognizerAndStrokes`, `FormulaToolTest.lassoThenMathShowsTheHandwritingAndTheFormulaGoesBackToIt` |  |
 | T2 reading | `math` tests (`handwritten_times_signs`, `evaluates_typed_and_latex`); `math::model` with `INKSTEAD_TEST_MATH_MODEL` | `MathTests.testCoreEvaluatesSolvesAndPlots`, `testObjectsAreRecognizedByType` | `MathReadingTest.theBestReadingGoesInTheFormulaField`, `noReadingOrAFailingRecognizerAsksToTypeIt`, `mathShowsOnlyWithAHandwritingRecognizerAndStrokes` | |
 | T3 clean preview | | `FormulaToolTests.testTheHandwritingPreviewDrawsTheStrokesInTheThemesInk`, `testTheSheetShowsTheHandwritingItReads` | `MathHandwritingTest.thePreviewDrawsTheStrokesInTheThemesInkOnTheSheet`, `CanvasControllerTest.theHandwritingPreviewKeepsItsProportions` | a screenshot of the sheet next to `f12-recognize` on iPad, iPhone and Android (#171 evidence) |
 | T4 edit and act | `solves_exactly_and_numerically`, `writes_latex_and_text`, graph tests | `MathTests.testGraphFieldsRoundTrip`, `testPlotMapsBothWays`, `FormulaUITests.testInsertAsFormulaPlacesAnObject` | `FormulaToolTest.insertAsFormulaPlacesAnObject` (solve, evaluate and plot are the core's: Android calls them as they are) | |
