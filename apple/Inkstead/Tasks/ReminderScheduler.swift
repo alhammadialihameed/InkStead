@@ -266,11 +266,17 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     func respond(action: String, taskID: String?, path: String?, line: Int, fireAtMs: Int64? = nil) {
         let library = libraryProvider()
-        // Done or Later of a notification shown before the app lock was turned on writes nothing
-        // while it is on: the task opens, behind the lock screen, as a tap does.
-        if !ReminderPrivacy.writes(appLockOn: AppLockController.shared.value.on), action != UNNotificationDefaultActionIdentifier {
+        switch ReminderPrivacy.step(action: action, appLockOn: AppLockController.shared.value.on) {
+        case .nothing:
+            // Swiped away: nothing opens, nothing is written.
+            return
+        case .open:
+            // A tap, or Done or Later of a notification shown before the app lock was turned on
+            // while it is on: the task opens, behind the lock screen, and nothing is written.
             if let path { openRequest = OpenRequest(path: path, line: line, taskID: taskID, fireAtMs: fireAtMs) }
             return
+        case .write:
+            break
         }
         switch action {
         case Self.doneAction:
@@ -317,5 +323,23 @@ enum ReminderPrivacy {
 
     /// Whether a notification's buttons may write (check off, move a task).
     static func writes(appLockOn: Bool) -> Bool { !appLockOn }
+
+    /// What a response to a reminder does.
+    enum Step: Equatable {
+        /// Nothing: the notification was swiped away.
+        case nothing
+        /// Opens the task (behind the lock screen while the app lock is on).
+        case open
+        /// Done or Later, written to the task.
+        case write
+    }
+
+    static func step(action: String, appLockOn: Bool) -> Step {
+        switch action {
+        case UNNotificationDismissActionIdentifier: .nothing
+        case UNNotificationDefaultActionIdentifier: .open
+        default: writes(appLockOn: appLockOn) ? .write : .open
+        }
+    }
 }
 

@@ -39,7 +39,6 @@ LIBRARIES = (
     "apple/InkDesign/",
     "android/inkdesign/",
     "harmony/inkdesign/",
-    "apple/Inkstead/Design/Tokens.swift",
     "harmony/entry/src/main/ets/design/Tokens.ets",
 )
 

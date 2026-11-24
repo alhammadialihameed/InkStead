@@ -585,7 +585,10 @@ private fun AppFrameBody(
         // runs in the frame's scope.
         scope.launch {
             launch { snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page)) }
-            runCatching { WebClipper.save(context, repository, url) }
+            val result = runCatching { WebClipper.save(context, repository, url) }
+            // Off the disk only now that the save has finished; the next link's turn comes.
+            PendingShare.done(url)
+            result
                 .onSuccess { saved ->
                     repository.changed()
                     workspace.open(OpenDoc.Document(saved.path))
