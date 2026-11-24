@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { strokeStartsAt } from '../main/ets/canvas/PageEdge';
-import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, PenTool, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
 import {
   CanvasObject,
   emptySelection,
@@ -24,7 +24,9 @@ import { cellAfterTableOp, checkboxOf, drawOrder, parseJson, tableCellAt } from 
 import { newTable } from '../main/ets/canvas/Inserts';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
-import { alongRuler, laserColor, MM_PT, rulerCorners, SET_SQUARE_PT } from '../main/ets/canvas/ToolsMath';
+import { alongRuler, laserColor, MM_PT, rulerCorners, SET_SQUARE_PT, TapeState } from '../main/ets/canvas/ToolsMath';
+import { PageVideo } from '../main/ets/canvas/PageVideo';
+import { strokeOutline } from '../main/ets/core/CoreBridge';
 import { pagePaint } from '../main/ets/editor/DarkPages';
 import { isDarkPage, paintOnPaper } from '../main/ets/editor/Paper';
 import { dark, light } from '../main/ets/design/Tokens';
@@ -299,6 +301,83 @@ export default function canvasInputTest() {
       input.up(2030);
       expect(input.tape.isOpen(id)).assertTrue();
       expect(host.strokes.length).assertEqual(1);
+    });
+
+    it('theEraserRemovesTape', 0, () => {
+      // Tape T6 (PEN-22): tape is ink to the eraser; the ink under it stays.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      draw(input, lineCoords(100, 500, 300, 500, 10), 1000);
+      input.tool = 'tape';
+      draw(input, lineCoords(100, 400, 300, 400, 10), 2000);
+      expect(host.strokes.length).assertEqual(2);
+      input.tool = 'eraser';
+      input.eraserRadius = 20;
+      draw(input, lineCoords(200, 380, 200, 420, 6), 3000);
+      expect(host.strokes.length).assertEqual(1);
+      expect(host.strokes[0].style.tool as string).assertEqual('ballpoint');
+    });
+
+    it('showAllOpensThreeHundredTapesAtOnceAndATapStillToggles', 0, () => {
+      // Tape T3: "Show or hide all tape" is one switch, whatever the number of strips.
+      const tape = new TapeState();
+      const ids: string[] = [];
+      for (let i = 0; i < 300; i++) {
+        ids.push(`t-${i}`);
+      }
+      const start = Date.now();
+      tape.setAll(true);
+      expect(ids.every((id: string) => tape.isOpen(id))).assertTrue();
+      tape.toggle(ids[7]);
+      expect(tape.isOpen(ids[7])).assertFalse();
+      tape.setAll(false);
+      expect(ids.some((id: string) => tape.isOpen(id))).assertFalse();
+      expect(Date.now() - start < 100).assertTrue();
+    });
+
+    it('aTapOnAVideoPlaysItAndATapOnPaperDoesNot', 0, () => {
+      // Videos T2 (PAG-27): a tap on the frame plays or stops it, from where it was; it never plays by
+      // itself, and a tap on paper is no tap for it.
+      const host = new TestHost(false);
+      const json = PageVideo.newJson(72, 140, [320, 180], 'assets/a.mp4', 'assets/a.jpg', 734.2, 'Lecture 4');
+      const video = host.canvas.addObject(json);
+      expect(video === undefined).assertFalse();
+      const input = new CanvasInput(host, new ToolSettings());
+      let played = '';
+      let from = -2;
+      input.onVideo = (o: CanvasObject, fromMs: number) => {
+        played = o.id;
+        from = fromMs;
+      };
+      expect(played).assertEqual('');
+      expect(input.fingerTap(72 + 160, 140 + 90)).assertTrue();
+      expect(played).assertEqual(video?.id ?? '-');
+      expect(from).assertEqual(-1);
+      played = '';
+      expect(input.fingerTap(600, 700)).assertFalse();
+      expect(played).assertEqual('');
+    });
+
+    it('theBallpointAndFountainAreDrawnAsTheOutline', 0, () => {
+      // Pen T3: each pen is drawn from the outline (the core's, or the stub's with the same rules): the
+      // fountain widens with pressure, the ballpoint hardly.
+      const width = (tool: string, pressure: number): number => {
+        const pts: InkPoint[] = [];
+        for (let i = 0; i < 12; i++) {
+          pts.push({ x: 100 + i * 10, y: 300, pressure: pressure, altitude: Math.PI / 2, azimuth: 0, tMs: i * 8 });
+        }
+        const style: StrokeStyle = { tool: tool as PenTool, color: '#202020FF', width: 4 };
+        const outline = strokeOutline(style, pts);
+        let low = Infinity;
+        let high = -Infinity;
+        for (let i = 1; i < outline.length; i += 2) {
+          low = Math.min(low, outline[i]);
+          high = Math.max(high, outline[i]);
+        }
+        return high - low;
+      };
+      expect(width('fountain', 1) / width('fountain', 0.1) > 1.8).assertTrue();
+      expect(width('ballpoint', 1) / width('ballpoint', 0.1) < 1.35).assertTrue();
     });
 
     it('aLaserLoopStaysOpenAndLeavesNothing', 0, () => {

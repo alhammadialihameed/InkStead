@@ -58,3 +58,5 @@ Designs (flow 12, chosen: chip A1, settings A1): `f12-chip*`, `f12-held-*`, `f12
 | T6 palms, two fingers | `a_large_contact_is_a_palm`, `a_hundred_still_fingers_all_become_modifiers` (one at a time), `finger_drawing_read_mode_and_the_switch_turn_it_off` | | `PageTouchTest.aPalmIsWideAndFollowsThePalmSize` | |
 | T7 settings | `settings_round_trip_through_synced_values` | `InkToolsTests.testFingerModifierAndGapSettingsAreSynced` | `InkToolsTest.settingsRowsAndChoices` | |
 | T8 98 of 100 | | | | device check with the owner's iPad and a pen tablet (Before release) |
+
+HarmonyOS (local ArkTS tests; not part of the gate): T1 `PageTouch.test` `aStillFingerWhileThePenWritesIsAHeldFinger`, `aFingerOnItsOwnIsNeverAHeldFinger`, `aStillFingerRestingWhenThePenLandsBecomesTheHeldFinger`; T3 `InkTools.test` `aHeldFingerStraightensTheStroke`, `aTwentyDegreeLineSnapsToFifteen`, `aHeldFingerKeepsShapeProportionsOrGrowsFromTheCenter`; T7 `InkTools.test` `settingsAndStraightLines`. The chip (T2) is a screen, on a device.

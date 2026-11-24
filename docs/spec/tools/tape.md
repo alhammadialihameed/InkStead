@@ -44,3 +44,5 @@ Designs: `e2-tape`, `tape`, `tape-peeled`, `tape-made` (tablets); on phones tape
 | T6 remove | `edit::erase` `the_eraser_leaves_objects_and_locked_or_hidden_layers_alone` (tape goes) | `TapeToolTests.testTheEraserRemovesTape` | `CanvasControllerTest.theEraserRemovesTape` | |
 | T7 export | `pdf::notebook` `one_layer_export_leaves_out_the_others_and_tape` (with and without tape) | | | |
 | Accessibility | | `TapeToolTests.testVoiceOverReadsATapeAsCoveredAndRevealsIt` | `CanvasControllerTest.tapeIsAButtonThatSaysCoveredOrRevealed` | VoiceOver and TalkBack on a device |
+
+HarmonyOS (local ArkTS tests; not part of the gate): T1 `CanvasInput.test` `tapeOverATextBoxCoversItAndATapIsForTheTape`; T2 and T5 `CanvasInput.test` `tapeOpensWithATap` (a tap toggles it; straight tape keeps the start and the end); T3 `CanvasInput.test` `showAllOpensThreeHundredTapesAtOnceAndATapStillToggles`; T4 `Canvas.test` `opensTapeInMemoryOnly`; T6 `CanvasInput.test` `theEraserRemovesTape`. The screen reader on tape needs a device.
