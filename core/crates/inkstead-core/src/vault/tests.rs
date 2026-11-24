@@ -519,6 +519,34 @@ fn a_folder_encrypted_on_its_own_stays_encrypted_when_its_parent_is_decrypted() 
 }
 
 #[test]
+fn nothing_inside_an_encrypted_folder_is_decrypted_on_its_own() {
+    let d = Device::new();
+    let lib = &d.lib;
+    lib.create_folder("", "Private").unwrap();
+    lib.create_folder("Private", "Inner").unwrap();
+    let diary = lib.create_note("Private", "Diary").unwrap().path;
+    let n = lib.open_note(&diary).unwrap();
+    n.set_text(&format!("# Diary\n\n{SECRET}\n"));
+    n.save().unwrap();
+    lib.create_notebook_in("Private", "Lab").unwrap();
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    lib.encrypt_item("Private").unwrap();
+
+    for path in ["Private/Diary.md.age", "Private/Lab.ink", "Private/Inner"] {
+        assert!(
+            matches!(lib.decrypt_item(path), Err(Error::InvalidArgument(_))),
+            "{path} was decrypted inside the encrypted folder"
+        );
+    }
+    lib.lock_encryption().unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    assert!(matches!(
+        lib.open_note("Private/Diary.md.age"),
+        Err(Error::Locked)
+    ));
+}
+
+#[test]
 fn renaming_an_encrypted_note_keeps_it_encrypted() {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();

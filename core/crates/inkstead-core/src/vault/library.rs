@@ -644,6 +644,17 @@ impl Library {
             return Err(Error::Locked);
         }
         let item = self.item(&rel)?;
+        // Inside a folder that stays encrypted nothing is decrypted on its
+        // own: it would sit there in plain text. The folder goes first.
+        if self
+            .encrypted_folder_paths()
+            .iter()
+            .any(|f| *f != rel && paths::is_within(&rel, f))
+        {
+            return Err(Error::InvalidArgument(format!(
+                "{rel} is in an encrypted folder; remove the folder's encryption first"
+            )));
+        }
         let _guard = self.lock_tree();
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
