@@ -127,6 +127,30 @@ final class LargeTextRTLUITests: XCTestCase {
         }
     }
 
+    /// The phone's tool fan: an arc over the pen button, from the leading side to the trailing.
+    @MainActor
+    func testTheToolFanAtTheLargestTextSizeAndInArabic() throws {
+        try XCTSkipIf(isPad, "the phone's tool fan")
+        for (arguments, language, name) in [(Self.largest, "en", "largest text"), ([String](), "ar", "Arabic")] {
+            let app = openNotebook(arguments, language: language)
+            element(app, "tool.fan").tap()
+            let first = element(app, "tool.ballpoint"), last = element(app, "tool.lasso")
+            XCTAssertTrue(first.waitForExistence(timeout: 5), "\(name): the fan did not open")
+            Thread.sleep(forTimeInterval: 0.6)
+            let fan = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.' AND NOT identifier IN %@",
+                                                       ["tool.fan", "tool.penBox", "tool.width", "tool.moreTools"]))
+            assertLaidOut(targets(fan), in: window(app), "\(name) fan")
+            if last.exists {
+                if language == "ar" {
+                    XCTAssertGreaterThan(first.frame.midX, last.frame.midX, "the fan is not mirrored: the first tool is not at the right")
+                } else {
+                    XCTAssertLessThan(first.frame.midX, last.frame.midX, "the fan's first tool is not at the left")
+                }
+            }
+            app.terminate()
+        }
+    }
+
     // MARK: More tools
 
     @MainActor
