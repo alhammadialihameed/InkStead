@@ -765,6 +765,7 @@ androidComponents {
             sources.from(fileTree("src") { include("**/*.kt") })
             compiledClasses.from(tasks.named("compile${cap}Kotlin").map { it.outputs.files })
         }
-        tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(adapters) }
+        // Both release artifacts: the APK and the Play bundle (scripts/bundle-release.sh).
+        tasks.matching { it.name == "assemble$cap" || it.name == "bundle$cap" }.configureEach { dependsOn(adapters) }
     }
 }

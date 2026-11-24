@@ -45,4 +45,13 @@ class ReflectiveKeepRulesTest {
         val missing = names.filter { name -> patterns.none { it.matches(name) } }
         assertTrue("no keep rule in proguard-rules.pro for: $missing", missing.isEmpty())
     }
+
+    /** The check runs before both release artifacts, the APK and the Play bundle (#425). */
+    @Test
+    fun theCheckRunsBeforeTheApkAndTheBundle() {
+        val hook = File(module, "build.gradle.kts").readLines().single { "dependsOn(adapters)" in it }
+        for (task in listOf("assemble", "bundle")) {
+            assertTrue("$task is not made to run checkReflectiveAdapters: $hook", "\"$task\$cap\"" in hook)
+        }
+    }
 }
