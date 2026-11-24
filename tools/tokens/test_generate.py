@@ -96,6 +96,17 @@ class RealTokens(unittest.TestCase):
         self.assertIn("const val medium: Int = 200", self.files[g.KOTLIN_OUT])
         self.assertIn("static readonly s4: number = 16;", self.files[g.ARKTS_OUT])
 
+    def test_the_harmony_app_reaches_every_token_through_the_library(self):
+        # #240: the tokens live in harmony/inkdesign; design/Tokens.ets in the app forwards each name.
+        forward = self.files[g.ARKTS_FORWARD]
+        self.assertTrue(str(g.ARKTS_OUT).startswith("harmony/inkdesign/"))
+        self.assertIn("} from 'inkdesign';", forward)
+        for name in ("ThemeColors", "light", "hcDark", "eink", "ThemeId", "themeIds", "themeColors", "Ink",
+                     "Spacing", "Radius", "Size", "TypeSize", "LineHeight", "FontWeights", "Spring", "Motion"):
+            with self.subTest(name=name):
+                self.assertRegex(forward, rf"\n  {name},?\n")
+        self.assertNotIn("#", forward.split("\n", 4)[-1])
+
     def test_touch_target_is_each_platforms_own(self):
         # 44pt on iPad, 48dp on Android, 48vp on HarmonyOS (design/accessibility.md).
         self.assertIn("static let hitTarget: CGFloat = 44", self.files[g.SWIFT_OUT])
