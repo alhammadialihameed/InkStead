@@ -17,6 +17,7 @@ import { charAt, posAt, select, TextPos, TextSelection, wordAt } from './PdfText
 import { FieldBox, PdfViewController } from './PdfViewController';
 import { addLoopPoint, LoopPoint, loopArea } from './ReaderFlow4b';
 import { PenPressure } from '../common/PenPressure';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // The continuous PDF view on one viewport-sized canvas pair (DOC-01, 02, 03, 05, 10, 14, 15):
 // the dry canvas draws the visible pages (bitmap or tile from the core or PDF Kit, margin paper,
@@ -1223,6 +1224,7 @@ struct PdfFormField {
           })
       } else {
         TextInput({ text: this.text })
+          .editMenuOptions(aiTextMenu())
           .width('100%')
           .height('100%')
           .fontSize(this.box.fontSize)

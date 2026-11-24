@@ -33,6 +33,7 @@ import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '
 import { BrandMark } from './FirstRunView';
 import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -278,6 +279,7 @@ export struct ImportSheet {
       Column({ space: Spacing.s4 }) {
         this.banner()
         Search({ value: this.query, placeholder: $r('app.string.imp_search_hint') })
+          .editMenuOptions(aiTextMenu())
           .height(44)
           .borderRadius(12)
           .backgroundColor(this.c().surface)

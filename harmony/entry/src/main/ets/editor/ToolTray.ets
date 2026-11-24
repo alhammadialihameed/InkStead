@@ -35,6 +35,7 @@ import { colorLabel } from '../common/Accessibility';
 import { showsLargeToolbarLabel } from '../common/A11yRules';
 import { AppSettings } from '../common/AppSettings';
 import { drawsTrayObjects, hasTrayObject, TrayObject } from './TrayObject';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -475,6 +476,7 @@ export struct PenBox {
         // saved pen's name to edit, or the kind's name while no saved pen is chosen.
         if (this.activePresetName().length > 0) {
           TextInput({ text: this.activePresetName() })
+            .editMenuOptions(aiTextMenu())
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurface)
             .width(110)

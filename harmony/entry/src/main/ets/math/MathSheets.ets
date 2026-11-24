@@ -35,6 +35,7 @@ import {
   viewX,
   viewY
 } from './MathModel';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // The math sheet (AUD-18) and the graph sheet (AUD-19) of the notebook editor. Formulas are read
 // and shown left to right in every language.
@@ -179,6 +180,7 @@ export struct MathSheet {
         }
 
         TextInput({ text: this.formula, placeholder: $r('app.string.math_type_formula') })
+          .editMenuOptions(aiTextMenu())
           .fontFamily('monospace')
           .fontColor(this.c().onSurface)
           .placeholderColor(this.c().onSurfaceMuted)
@@ -540,6 +542,7 @@ export struct GraphSheet {
                 .height(12)
                 .fill(this.seriesColor(row.index))
               TextInput({ text: this.seriesExpr(row.index), placeholder: $r('app.string.math_series_hint') })
+                .editMenuOptions(aiTextMenu())
                 .fontFamily('monospace')
                 .fontColor(this.c().onSurface)
                 .placeholderColor(this.c().onSurfaceMuted)

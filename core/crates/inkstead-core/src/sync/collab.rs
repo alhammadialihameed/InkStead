@@ -2811,9 +2811,8 @@ fn finish_lan_join(state: LanJoinState, answer: &Value) -> Result<Arc<Library>> 
         ));
     }
     members.set_own_roster(&me, &state.roster);
-    let data_dir = Path::new(&state.app_data_dir)
-        .join("libraries")
-        .join(&cfg.shared.library_id);
+    let data_dir =
+        crate::ids::library_data_dir(Path::new(&state.app_data_dir), &cfg.shared.library_id)?;
     let store = super::store::Store::open(&data_dir)?;
     // The inviting device is tried first, before discovery finds it.
     store.set(

@@ -19,6 +19,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
+import { aiTextMenu } from './AiTextMenu';
 
 /** One choice of a segmented row. */
 class AiChoice {
@@ -407,6 +408,7 @@ export struct AiPanel {
     }
     Row({ space: Spacing.s2 }) {
       TextInput({ text: this.question, placeholder: $r('app.string.ai_ask_question') })
+        .editMenuOptions(aiTextMenu())
         .layoutWeight(1)
         .height(Size.hitTarget)
         .onChange((v: string) => {

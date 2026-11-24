@@ -11,6 +11,7 @@ import {
   addMonths, defaultPlanner, monthsBetween, PLANNER_MAX_MONTHS, PLANNER_PAGE_KINDS, PLANNER_STYLES,
   PLANNER_WEEK_STARTS, plannerPageCount, plannerProblem, togglePageKind
 } from './PlannerModel';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // The planner builder (PAG-22, LRN-15): range, page kinds, week start, Hijri dates and style. The core
 // generates the notebook with computed templates; this sheet only collects the spec.
@@ -38,6 +39,7 @@ export struct PlannerBuilder {
       Scroll() {
         Column({ space: Spacing.s3 }) {
           TextInput({ text: this.spec.title, placeholder: $r('app.string.planner_title') })
+            .editMenuOptions(aiTextMenu())
             .onChange((t: string) => {
               this.spec.title = t;
               this.v++;

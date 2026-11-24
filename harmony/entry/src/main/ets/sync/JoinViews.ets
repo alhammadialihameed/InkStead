@@ -16,6 +16,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { ConfirmCode } from './SyncPanels';
 import { CloudJoinCard } from './TransportViews';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
 // typing its code (SYN-06), through the cloud folder the other device syncs with (SYN-29), or
@@ -40,6 +41,7 @@ export struct SyncField {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: this.value, placeholder: this.placeholder })
+        .editMenuOptions(aiTextMenu())
         .type(this.inputType)
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)
@@ -310,6 +312,7 @@ export struct JoinView {
         .textAlign(TextAlign.End)
         .accessibilityLevel('no')
       TextInput({ text: this.words[index], placeholder: $r('app.string.join_word_label', index + 1) })
+        .editMenuOptions(aiTextMenu())
         .layoutWeight(1)
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)

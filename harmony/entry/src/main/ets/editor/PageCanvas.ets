@@ -76,7 +76,7 @@ import { newFlowLayout, pageSize } from '../canvas/PageFlow';
 import { InkIcon } from '../components/InkIcon';
 import { PageTurn, TurnPoint } from '../canvas/PageTurn';
 import { StickyNote, stickyShownRect } from '../canvas/StickyNote';
-import { PageVideo } from '../canvas/PageVideo';
+import { PagePlayback, PageVideo, VideoPlayer, VideoScreenFrame, videoScreenFrame } from '../canvas/PageVideo';
 import { CatalogFonts } from '../canvas/CatalogFonts';
 import { IconPaths } from '../design/IconPaths';
 import {
@@ -223,6 +223,27 @@ let nextDropId = 0;
  * the pen does; this component turns touches into page points, handles fingers (pan, zoom, the
  * ruler, undo taps) and draws.
  */
+/** The system player of the video playing in place, as PagePlayback asks of it. */
+class SystemVideoPlayer implements VideoPlayer {
+  private controller: VideoController;
+
+  constructor(controller: VideoController) {
+    this.controller = controller;
+  }
+
+  start(): void {
+    this.controller.start();
+  }
+
+  pause(): void {
+    this.controller.pause();
+  }
+
+  seekTo(ms: number): void {
+    this.controller.setCurrentTime(ms / 1000, SeekMode.Accurate);
+  }
+}
+
 @Component
 export struct PageCanvas {
   @StorageProp('inkstead.colorMode') @Watch('onColorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -294,10 +315,13 @@ export struct PageCanvas {
   /** The lasso's shape, mirrored from the settings for the selection bar. */
   @State private lassoRect: boolean = false;
   @State private pasteAt: number[] = [];
-  /** The video playing in place (PAG-27), the ms it starts from (-1: the start) and its player. */
+  /** The video playing in place (PAG-27) and its player. */
   @State private playingVideo: string = '';
-  @State private videoFromMs: number = -1;
   private videoController: VideoController = new VideoController();
+  /** Start, pause on leaving the app and errors of the video playing in place (#468 on Android). */
+  private playback: PagePlayback | undefined = undefined;
+  /** The app went to the background: a playing video pauses. */
+  @StorageProp('inkstead.backgroundAt') @Watch('leftTheApp') backgroundAt: number = 0;
   /** Where a long press on an empty spot opened its menu (page pt); empty when closed. */
   @State private menuAt: number[] = [];
   private longPressTimer: number = -1;
@@ -1440,19 +1464,34 @@ export struct PageCanvas {
       this.stopVideo();
       return;
     }
-    this.videoFromMs = fromMs;
-    if (this.playingVideo === o.id) {
-      this.videoController.setCurrentTime(fromMs / 1000, SeekMode.Accurate);
-      this.videoController.start();
+    if (this.playingVideo === o.id && this.playback !== undefined) {
+      this.playback.playFrom(fromMs);
       return;
     }
+    this.playback = new PagePlayback(new SystemVideoPlayer(this.videoController), fromMs, () => this.videoFailed());
     this.playingVideo = o.id;
   }
 
   private stopVideo(): void {
     this.playingVideo = '';
-    this.videoFromMs = -1;
+    this.playback = undefined;
     this.controller?.canvas.setVideoPlaying(null, 0);
+  }
+
+  /** The video can't play (a damaged or unsupported file): said once, and the frame shows again. */
+  private videoFailed(): void {
+    this.onToast($r('app.string.m12_video_cannot_play'));
+    this.stopVideo();
+  }
+
+  /** The app went to the background: the video playing in place pauses. */
+  private leftTheApp(): void {
+    this.playback?.leave();
+  }
+
+  /** The player over a video frame: its own shape, turned with the page (#476 on Android). */
+  private videoFrameOf(o: CanvasObject): VideoScreenFrame {
+    return videoScreenFrame(objectRect(o), this.turn, this.viewScale, this.ox, this.oy);
   }
 
   /** The video playing in place over its frame: the system's controls; never starts by itself (UI-23). */
@@ -1470,24 +1509,30 @@ export struct PageCanvas {
         src: 'file://' + (this.controller?.canvas.assetPath(PageVideo.of(o)?.src ?? '') ?? ''),
         controller: this.videoController
       })
-        .autoPlay(true)
+        // PagePlayback starts it once it is prepared, from the time asked for.
+        .autoPlay(false)
         .controls(true)
         .objectFit(ImageFit.Contain)
-        .position({ x: this.viewRectOf(objectRect(o)).x, y: this.viewRectOf(objectRect(o)).y })
-        .width(this.viewRectOf(objectRect(o)).width)
-        .height(this.viewRectOf(objectRect(o)).height)
+        .position({ x: this.videoFrameOf(o).x, y: this.videoFrameOf(o).y })
+        .width(this.videoFrameOf(o).width)
+        .height(this.videoFrameOf(o).height)
+        .rotate({ angle: this.videoFrameOf(o).angle })
         .id('videoPlayer')
-        .onPrepared(() => {
-          if (this.videoFromMs >= 0) {
-            this.videoController.setCurrentTime(this.videoFromMs / 1000, SeekMode.Accurate);
-          }
-        })
+        .onPrepared(() => this.playback?.prepared())
+        .onStart(() => this.playback?.started())
         .onUpdate((e: PlaybackInfo) => {
           // Where the video is: ink written meanwhile is tied to that time.
           this.controller?.canvas.setVideoPlaying(this.playingVideo, e.time * 1000);
         })
-        .onPause(() => this.controller?.canvas.setVideoPlaying(null, 0))
-        .onFinish(() => this.controller?.canvas.setVideoPlaying(null, 0))
+        .onPause(() => {
+          this.playback?.paused();
+          this.controller?.canvas.setVideoPlaying(null, 0);
+        })
+        .onFinish(() => {
+          this.playback?.paused();
+          this.controller?.canvas.setVideoPlaying(null, 0);
+        })
+        .onError(() => this.playback?.failed())
     }
   }
 

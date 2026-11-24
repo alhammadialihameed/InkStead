@@ -28,6 +28,7 @@ import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -169,6 +170,7 @@ export struct SearchView {
   build() {
     Column() {
       Search({ value: this.query, placeholder: $r('app.string.search_placeholder_everywhere') })
+        .editMenuOptions(aiTextMenu())
         .height(Size.hitTarget)
         .margin(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
         .backgroundColor(this.c().surfaceSunken)
@@ -569,6 +571,7 @@ export struct QuickSwitcher {
 
       Column() {
         TextInput({ text: this.query, placeholder: $r('app.string.switcher_placeholder') })
+          .editMenuOptions(aiTextMenu())
           .height(Size.hitTarget + 8)
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)

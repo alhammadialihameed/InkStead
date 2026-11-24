@@ -17,6 +17,7 @@ import {
   settingNumber,
   settingString
 } from './KnowledgeSettings';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** One row of the section: a switch, a text field, a number field or a two-way choice. */
 class SettingRow {
@@ -217,6 +218,7 @@ export struct KnowledgeSettingsSection {
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
         TextInput({ text: this.textOf(row, epoch) })
+          .editMenuOptions(aiTextMenu())
           .type(row.kind === 'number' ? InputType.Number : InputType.Normal)
           .fontSize(TypeSize.subhead)
           .backgroundColor(this.c().surfaceSunken)

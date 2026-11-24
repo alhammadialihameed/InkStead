@@ -43,6 +43,10 @@
     {
       "name": "m12_video_too_big",
       "value": "Deze video is groter dan 500 MB. Maak er een koppeling naar."
+    },
+    {
+      "name": "m12_video_cannot_play",
+      "value": "Inkstead kan deze video niet afspelen."
     }
   ]
 }

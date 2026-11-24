@@ -399,7 +399,8 @@ pub fn back_up_closed_library(
                 source,
             }
         })?;
-    let data = PathBuf::from(app_data_dir).join("libraries").join(&info.id);
+    // In a cloud folder anyone who can write to it writes this library.json.
+    let data = crate::ids::library_data_dir(Path::new(app_data_dir), &info.id)?;
     let file = data.join(SETTINGS_FILE);
     let Some(s) = read_stored(&file) else {
         return Ok(None);
@@ -1238,6 +1239,23 @@ mod tests {
             .unwrap()
             .and_utc()
             .timestamp_millis()
+    }
+
+    /// The background backup of a closed library read its id from `library.json`, which in a
+    /// cloud folder anyone with write access to the folder writes, and joined it into a path.
+    #[test]
+    fn a_closed_library_with_an_id_that_is_no_plain_name_is_not_backed_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("lib");
+        std::fs::create_dir_all(root.join(INKSTEAD_DIR)).unwrap();
+        std::fs::write(
+            root.join(INKSTEAD_DIR).join(LIBRARY_FILE),
+            r#"{"id":"../../elsewhere","name":"x","format":1,"created":"2026-11-24T00:00:00Z"}"#,
+        )
+        .unwrap();
+        let app = dir.path().join("app");
+        let result = back_up_closed_library(root.to_str().unwrap(), app.to_str().unwrap(), "");
+        assert!(result.is_err(), "{result:?}");
     }
 
     #[test]

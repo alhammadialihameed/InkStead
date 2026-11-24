@@ -20,6 +20,7 @@ import {
 } from './ScanModel';
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C';
@@ -760,6 +761,7 @@ export struct ScanView {
             this.noteChoice()
           } else {
             TextInput({ text: this.name, placeholder: $r('app.string.sc_name') })
+              .editMenuOptions(aiTextMenu())
               .onChange((v: string) => {
                 this.name = v;
               })
@@ -959,6 +961,7 @@ export struct ScanView {
       Text($r('app.string.sc_file_name')).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface)
         .margin({ top: Spacing.s2 })
       TextInput({ text: this.name, placeholder: $r('app.string.sc_file_name') })
+        .editMenuOptions(aiTextMenu())
         .onChange((v: string) => {
           this.name = v;
         })
@@ -1027,6 +1030,7 @@ export struct ScanView {
         }
         .width('100%')
         TextInput({ text: this.noteQuery, placeholder: $r('app.string.sc_find_note') })
+          .editMenuOptions(aiTextMenu())
           .onChange((v: string) => {
             this.noteQuery = v;
             this.refreshNotes();
