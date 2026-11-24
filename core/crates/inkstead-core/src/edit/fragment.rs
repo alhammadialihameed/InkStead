@@ -107,8 +107,10 @@ pub fn renumber(strokes: Vec<Stroke>, objects: Vec<ObjectJson>) -> (Vec<Stroke>,
 impl PageEditor {
     /// The selection as a fragment (JSON text) for the clipboard.
     pub fn copy(&self, sel: &Selection) -> String {
-        let strokes = self.strokes_of(&sel.strokes);
         let objects = self.objects_of(&sel.objects);
+        // A table's or sticky note's ink is copied with it, so a cut (copy,
+        // then delete, which takes the ink) loses nothing.
+        let strokes = self.with_anchored(self.strokes_of(&sel.strokes), &objects);
         let b = self.selection_bounds(sel).unwrap_or([0.0; 4]);
         let shift = [1.0, 0.0, 0.0, 1.0, -b[0], -b[1]];
         let strokes: Vec<Stroke> = strokes
