@@ -275,7 +275,7 @@ export struct NotebookEditor {
   @State settingsDefaults: PagePaper | null = null;
   @State settingsDirection: string = 'ltr';
   @State settingsLiveMath: boolean = false;
-  @State pageIndex: number = 0;
+  @State @Watch('onZoomPage') pageIndex: number = 0;
   @StorageProp(EDITOR_BUILDS_KEY) debugBuilds: string = '';
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
@@ -409,6 +409,9 @@ export struct NotebookEditor {
   @State stampedIds: string[] = [];
   /** The zoom window's frame on the current page (PEN-26), x, y, width, height in pt; empty when off. */
   @State zoomFrame: number[] = [];
+  /** PEN-26: each page keeps its own frame while the notebook is open. */
+  private zoomFrames: Map<string, number[]> = new Map();
+  private zoomPageId: string = '';
   /** The audio long-press menu: the hit and where to show it (view vp). */
   @State audioMenuHit: AudioHit | undefined = undefined;
   @State audioMenuX: number = 0;
@@ -1347,6 +1350,7 @@ export struct NotebookEditor {
                 replaySettings: this.replay,
                 stampedIds: this.audioActive() ? this.stampedIds : [],
                 zoomFrame: this.zoomFrame,
+                onZoomFrame: (frame: number[]) => this.setZoomFrame(frame),
                 strokeReplayOn: this.replayOn,
                 strokeReplayHidden: this.replayHidden,
                 replayDot: this.replayDot
@@ -1490,6 +1494,10 @@ export struct NotebookEditor {
           .height('100%')
           .onAreaChange((oldArea: Area, newArea: Area) => {
             this.viewW = newArea.width as number;
+            // PEN-26: the zoom window comes back on when the notebook opens with it on.
+            if (this.settings.zoomWindow && this.zoomFrame.length === 0) {
+              this.setZoomWindow(true);
+            }
           })
 
           if (this.transcriptOpen && this.recordings.length > 0 && this.breakpoint !== Breakpoints.SM) {
@@ -4587,6 +4595,8 @@ export struct NotebookEditor {
     this.settings.zoomWindow = on;
     if (!on) {
       this.zoomFrame = [];
+      this.zoomFrames.clear();
+      this.zoomPageId = '';
       this.canvasChanged();
       return;
     }
@@ -4595,8 +4605,33 @@ export struct NotebookEditor {
     const viewScale = areaW / Math.max(1, size[0]);
     const rtl = this.controller?.direction === 'rtl';
     const z = ZoomWindow.start(size[0], size[1], areaW, ZOOM_AREA_HEIGHT, viewScale, this.settings.magnify, rtl);
-    this.zoomFrame = [z.frame.x, z.frame.y, z.frame.width, z.frame.height];
+    this.setZoomFrame([z.frame.x, z.frame.y, z.frame.width, z.frame.height]);
+  }
+
+  /** The frame on the current page, kept for that page. */
+  private setZoomFrame(frame: number[]): void {
+    this.zoomPageId = this.zoomPage();
+    this.zoomFrames.set(this.zoomPageId, frame);
+    this.zoomFrame = frame;
     this.canvasChanged();
+  }
+
+  private zoomPage(): string {
+    const page = this.pages[this.pageIndex];
+    return page !== undefined ? page.id : '';
+  }
+
+  /** Another page: its own frame, or a new one at its top margin. */
+  onZoomPage(): void {
+    if (this.zoomFrame.length !== 4 || this.zoomPage() === this.zoomPageId) {
+      return;
+    }
+    const kept = this.zoomFrames.get(this.zoomPage());
+    if (kept !== undefined) {
+      this.setZoomFrame(kept);
+    } else {
+      this.setZoomWindow(true);
+    }
   }
 
   /** The zoom window docked above the tray: its writing area writes into the frame on the page. */
@@ -4617,8 +4652,7 @@ export struct NotebookEditor {
       penWidth: this.currentWidth(),
       revision: this.canvasRev,
       onZoom: (z: ZoomWindow) => {
-        this.zoomFrame = [z.frame.x, z.frame.y, z.frame.width, z.frame.height];
-        this.canvasChanged();
+        this.setZoomFrame([z.frame.x, z.frame.y, z.frame.width, z.frame.height]);
       },
       // PEN-26: on the last line the app offers a new page.
       onLastLine: () => this.toast($r('app.string.zoom_last_line')),
