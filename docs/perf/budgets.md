@@ -588,6 +588,36 @@ editor's first frame: 0.63 to 0.86 s, the same with and without the warm-up. The
 0.65 to 0.91 s at 10:30, and 0.1 to 0.27 s at 09:52, on the same simulator. That build is the same binary, so something
 in the simulator's or the library's state changed in between. It needs a look on a device.
 
+## The Phase 1 budget list on the iPhone simulator, 24 November 2026
+
+Release build of main `2774e6bf` without coverage counters, iPhone 17 simulator (iOS 26.5), the performance notebook.
+- **Touch input:** argent (real touches).
+- **Opening:** `-perf.openCycle`, so no tool reads the screen during the opens.
+- **1-minute load:** 1.4 to 4.4 unless stated.
+
+| Measurement | Budget | iPhone 17 simulator | Met? |
+|---|---|---|---|
+| Touch to wet ink, median / 95th percentile (handwriting-like strokes) | ≤ 1 frame / ≤ 2 frames | 3.3 to 4.3 ms / 7.1 to 7.7 ms | yes |
+| Dropped frames while writing | < 1 % | none in 10 strokes | yes |
+| Pen-up to dry stroke | ≤ 1 frame | 2 to 3 ms on the main thread; a pen-up that came during the page save waited up to 21 to 30 ms (late frames of 50 to 59 ms), fixed by #586 | yes since #586 |
+| Scrolling, between page changes | 0 hitches longer than 1 frame | 120 frames per 2 s, no hitches (one of 35 ms as the first swipe began) | yes |
+| Go to another page | ≤ 200 ms | 15 to 27 ms | yes |
+| Pinch zoom | 0 hitches longer than 1 frame | none; the page zooms (checked on screen), then one draw of 10 to 12 ms | yes |
+| Back | ≤ 100 ms | 32, 65 and 99 ms | yes |
+| Open a notebook again | ≤ 200 ms | 55 to 59 ms, worst frame 71 to 77 ms | yes |
+| Open a notebook, first after launch | ≤ 400 ms | 73 to 105 ms, worst frame 160 to 218 ms (with the warm-up of #562) | yes |
+| Cold start to a usable library | ≤ 1.5 s on a reference device | first frame 1.19 to 1.38 s, first screen 1.82 to 2.28 s | no, on the simulator |
+
+What is over budget, or was:
+1. **The cold start.** Between the first frame and the first screen there is a late frame of about 640 ms, and the app's main thread is not busy during it. The iPad simulator on iOS 18.2 takes 0.4 to 0.9 s with the same code, so this is probably the iOS 26 simulator's rendering. It needs a real iPhone, and is on the device list.
+2. **Pen-up during a save (fixed, #586).** The page save, 500 ms after the last stroke, held the page editor for about 15 to 19 ms, and a pen-up waited for it. The save now holds the editor for 1.3 ms; the core benchmark `pen_up_on_a_full_page` checks it.
+3. **The warm-up** costs 240 to 282 ms on this simulator. Since #575 it waits until nobody has touched the screen for 2 s. Since #581 it runs once per process, and not with VoiceOver or Switch Control on.
+4. **Background work after the performance notebook is seeded.** The app reads its 50 pages of handwriting for search at about 250 % CPU for about 90 s. This goes to the smart-notes work.
+
+Found while measuring and fixed:
+- **A page turn in split view re-evaluated both editors** (#572). The tabs' save set the split ratio again.
+- **Every VoiceOver read of a page laid out its text boxes again**, about 70 ms per read on the welcome notebook (#573).
+
 ## Changing a budget
 
 A budget changes only with the owner's approval, in its own pull request, with the measurement that shows why.
