@@ -1024,15 +1024,21 @@ export struct MarkdownEditor {
   /** A text button of the bar: 40 high with 11 corners, on the accent container while it applies. */
   @Builder
   textButton(id: string, label: string, hint: Resource, on: boolean) {
-    InkButton({
-      label: label,
-      variant: InkButtonVariant.QUIET,
-      controlId: `fmt-${id}`,
-      onTap: () => this.format(id)
-    })
+    Button(label, { type: ButtonType.Normal, stateEffect: true })
+      .fontSize(id === 'italic' ? TypeSize.headline : TypeSize.callout)
+      .fontWeight(id === 'bold' ? FontWeights.title + 200 : FontWeights.headline)
       .fontStyle(id === 'italic' ? FontStyle.Italic : FontStyle.Normal)
+      .fontFamily(this.barFont(id))
+      .fontColor(on ? this.c().onAccentContainer : this.c().onSurface)
+      .backgroundColor(on ? this.c().accentContainer : Color.Transparent)
+      .borderRadius(11)
+      .height(Size.hitTarget)
+      .padding(edges(6, 6, 0, 0))
       .constraintSize({ minWidth: Size.hitTarget })
+      .accessibilityText(hint)
       .accessibilitySelected(on)
+      .onClick(() => this.format(id))
+      .id(`fmt-${id}`)
   }
 
   /** The reading face for the heading and italic, the code face for the link, else the app's. */
