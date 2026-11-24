@@ -115,6 +115,16 @@ run_commit() {
 # Each start of the runner, for record.py: a result belongs to the last start before it, so classes run
 # again later (--retry-failed) get their own commit and the earlier ones keep theirs.
 printf '{"commit": "%s", "core": %s, "started": %d}\n' "$(run_commit)" "$CORE" "$(date +%s)" >> "$OUT/sessions.jsonl"
+COMMIT=$(run_commit)
+# Whether a class's .done marker ($1) is from this commit: one from another commit (or from before markers
+# had one) means the class runs again, so --retry-failed or a resumed run never keeps an old commit's result.
+done_here() {
+  local rc secs c
+  read -r rc secs c < "$1"
+  [ "${c:-}" = "$COMMIT" ]
+}
+# Results already in the folder go into the evidence first, under the commit they ran on.
+ls "$OUT"/*.done >/dev/null 2>&1 && python3 "$REPO/tools/gate/record.py" "$OUT"
 adb -s "$SERIAL" install -r -t "$APK" > "$OUT/install.log" 2>&1 \
   && adb -s "$SERIAL" install -r -t "$TEST_APK" >> "$OUT/install.log" 2>&1 \
   || { echo "install failed: $OUT/install.log" >&2; exit 4; }
@@ -129,8 +139,11 @@ SECS=0 DONE=0 FAILED=0
 for cls in $LIST; do
   short=${cls##*.}
   if [ -f "$OUT/$short.done" ]; then
-    read -r rc secs < "$OUT/$short.done"
-    if [ $RETRY = 1 ] && [ "$rc" != 0 ]; then
+    read -r rc secs _ < "$OUT/$short.done"
+    if ! done_here "$OUT/$short.done"; then
+      echo "  $short: done earlier on another commit, running it again on $COMMIT"
+      rm -f "$OUT/$short.done" "$OUT/$short.raw" "$OUT"/"$short".retry.* "$OUT/TEST-$short-$DEVICE.xml"
+    elif [ $RETRY = 1 ] && [ "$rc" != 0 ]; then
       # Ran before and failed: its old results go, and it runs again.
       echo "  $short: failed earlier (rc $rc), running it again"
       rm -f "$OUT/$short.done" "$OUT/$short.raw" "$OUT"/"$short".retry.* "$OUT/TEST-$short-$DEVICE.xml"
@@ -154,7 +167,7 @@ for cls in $LIST; do
   # The class's result: the XML of its full run (a retry that passed is listed as flaky, not counted green).
   mv -f "$OUT/$short.xml.d"/TEST-*.xml "$OUT/" 2>/dev/null; rm -rf "$OUT"/*.xml.d
   secs=$(( $(date +%s) - C0 ))
-  echo "$rc $secs" > "$OUT/$short.done"
+  echo "$rc $secs $COMMIT" > "$OUT/$short.done"
   SECS=$((SECS + secs)); DONE=$((DONE + 1)); [ $rc != 0 ] && FAILED=$((FAILED + 1))
   printf '  %-40s %s  %4d s\n' "$short" "$([ $rc = 0 ] && echo ok || echo FAILED)" "$secs"
 done
