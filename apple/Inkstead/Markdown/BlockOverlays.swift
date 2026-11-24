@@ -931,6 +931,8 @@ final class ColumnsOverlayView: BlockOverlayView, UITextViewDelegate {
             editor.backgroundColor = .clear
             editor.delegate = self
             editor.textContainerInset = UIEdgeInsets(top: 4, left: 2, bottom: 4, right: 2)
+            // AUD-22: Writing Tools only while AI is on, in columns too.
+            editor.followAIWritingTools()
             editor.accessibilityLabel = String(format: KL.tr("Column %lld"), editors.count + 1)
             addSubview(editor)
             editors.append(editor)

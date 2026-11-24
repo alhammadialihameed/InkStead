@@ -93,7 +93,7 @@ struct HighlightedTextEditor: UIViewRepresentable {
         view.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 120, right: 16)
         view.text = model.text
         view.accessibilityIdentifier = "textfile.text"
-        view.applyAIWritingTools()
+        view.followAIWritingTools()
         // The file formats are left to right, whatever the app language (UI-08).
         view.semanticContentAttribute = .forceLeftToRight
         context.coordinator.style(view, spans: spans, colors: colors)
