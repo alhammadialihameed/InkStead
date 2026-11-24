@@ -32,4 +32,16 @@ final class ReminderPrivacyTests: XCTestCase {
         XCTAssertEqual(open.categoryIdentifier, ReminderScheduler.category)
         XCTAssertTrue(ReminderPrivacy.writes(appLockOn: false))
     }
+
+    /// Review of #545: a reminder swiped away (the locked category has `.customDismissAction`)
+    /// opened the task later. It does nothing, with the lock on or off.
+    func testASwipedAwayReminderDoesNothing() {
+        XCTAssertEqual(ReminderPrivacy.step(action: UNNotificationDismissActionIdentifier, appLockOn: true), .nothing)
+        XCTAssertEqual(ReminderPrivacy.step(action: UNNotificationDismissActionIdentifier, appLockOn: false), .nothing)
+        // A tap opens it; Done writes only without the lock.
+        XCTAssertEqual(ReminderPrivacy.step(action: UNNotificationDefaultActionIdentifier, appLockOn: true), .open)
+        XCTAssertEqual(ReminderPrivacy.step(action: ReminderScheduler.doneAction, appLockOn: true), .open)
+        XCTAssertEqual(ReminderPrivacy.step(action: ReminderScheduler.doneAction, appLockOn: false), .write)
+    }
 }
+
