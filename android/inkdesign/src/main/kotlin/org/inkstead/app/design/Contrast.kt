@@ -17,6 +17,8 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     outlineStrong = lerp(outlineStrong, onSurface, 0.5f),
     onSurface = onSurface,
     onSurfaceMuted = lerp(onSurfaceMuted, onSurface, 0.5f),
+    // Disabled text and parts stay apart from muted text, a little closer to the main text.
+    onSurfaceDisabled = lerp(onSurfaceDisabled, onSurface, 0.25f),
     accent = accent,
     onAccent = onAccent,
     accentContainer = accentContainer,

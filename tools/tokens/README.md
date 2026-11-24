@@ -5,7 +5,7 @@
 | Platform | File |
 |---|---|
 | iPadOS and iOS | `apple/Inkstead/Design/Tokens.swift` |
-| Android | `android/app/src/main/java/org/inkstead/app/design/Tokens.kt` |
+| Android | `android/inkdesign/src/main/kotlin/org/inkstead/app/design/Tokens.kt` |
 | HarmonyOS | `harmony/entry/src/main/ets/design/Tokens.ets` |
 
 The generated files are committed. Never edit them by hand; change the JSON and run the generator.
