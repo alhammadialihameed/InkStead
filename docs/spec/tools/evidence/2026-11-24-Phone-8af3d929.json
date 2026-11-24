@@ -1,0 +1,17 @@
+{
+ "platform": "android",
+ "device": "Phone",
+ "commit": "8af3d929",
+ "core": true,
+ "tests": [
+  ["NoteMenuTest", "deletePageIsDimmedOnTheOnlyPage", "Passed", 1795500330],
+  ["NoteMenuTest", "eachMoreItemDoesWhatItSays", "Passed", 1795500330],
+  ["NoteMenuTest", "eachPageMenuItemDoesWhatItSays", "Passed", 1795500330],
+  ["NoteMenuTest", "holdingAPageShowsLockPageAndLiveMath", "Passed", 1795500330],
+  ["NoteMenuTest", "onAPhoneThePageMenuIsASheetThatBackCloses", "Passed", 1795500330],
+  ["PencilGrainShaderTest", "aStrokeTooBigForAGrainImageIsFilledPlainly", "Passed", 1795500334],
+  ["PencilGrainShaderTest", "eachCellShowsItsGrain", "Passed", 1795500334],
+  ["PencilGrainShaderTest", "theWetPencilDrawsItsOutlineOncePerFrame", "Passed", 1795500334],
+  ["PencilGrainShaderTest", "theWetPencilShowsEachCellsGrainAcrossBlocks", "Passed", 1795500334]
+ ]
+}

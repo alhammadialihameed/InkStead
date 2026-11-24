@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `65cce06b`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `8af3d929`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -79,7 +79,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 width and opacity | ✅ 2 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T2 tilt | ✅ 1 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
-| T3 same grain | ✅ 10 24 Nov | ✅ 8/12 24 Nov · stub | ✅ 8/12 24 Nov · stub | ✅ 24 Nov · logic/stub | ✅ 3/4 24 Nov · app | ❌ failed 24 Nov · app | ✅ 2 24 Nov · local |
+| T3 same grain | ✅ 10 24 Nov | ✅ 8/12 24 Nov · stub | ✅ 8/12 24 Nov · stub | ✅ 24 Nov · logic/stub | ✅ 3/4 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
 | T4 hover width | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | — (JVM only) | — (JVM only) | — |
 
 ## Highlighter ([highlighter.md](highlighter.md))
@@ -258,11 +258,11 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 groups, fits | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T2 page menu | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
-| T3 each item works | — | ❌ failed 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ❌ failed 24 Nov · app | — |
+| T3 each item works | — | ❌ failed 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T4 targets | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 dimmed | — | ✅ 24 Nov · app/logic | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T6 delete with Undo | ✅ 2 24 Nov | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
-| T7 phone sheet | — | — iPhone only | ✅ 24 Nov · app | — | 🟡 1 skipped 24 Nov · app | ❌ failed 24 Nov · app | — |
+| T7 phone sheet | — | — iPhone only | ✅ 24 Nov · app | — | 🟡 1 skipped 24 Nov · app | ✅ 24 Nov · app | — |
 
 ## Sticky notes ([sticky-notes.md](sticky-notes.md))
 
@@ -342,7 +342,7 @@ the specs name.
 
 **Android phone emulator (`Inkstead_Phone`)**, `connectedDebugAndroidTest` with the native core:
 
-- `NoteMenuTest` (2), `PencilGrainShaderTest` (1), `TouchRulesTest` (1)
+- `TouchRulesTest` (1)
 
 `tools/gate/run-ios.sh ipad|iphone` and `tools/gate/run-android.sh tablet|phone` run exactly these lists on the one
 booted simulator or emulator, resumably, and remake this file (see "How this file is made").
