@@ -661,7 +661,7 @@ mod tpl {
         if buf.get(..3)? != b"tpl" || buf.get(3)? & 1 != 0 {
             return None;
         }
-        let nul = buf[8..].iter().position(|&b| b == 0)? + 8;
+        let nul = buf.get(8..)?.iter().position(|&b| b == 0)? + 8;
         let format = std::str::from_utf8(&buf[8..nul]).ok()?.to_owned();
         let f = format.as_bytes();
         let mut pos = nul + 1;
@@ -1107,4 +1107,24 @@ second line}";
 #[cfg(test)]
 pub(super) fn uuid_before(s: &str) -> Option<String> {
     uuid_minus_one(s)
+}
+
+#[cfg(test)]
+mod tpl_tests {
+    use super::tpl;
+
+    #[test]
+    fn damaged_tpl_never_panics() {
+        let mut valid = b"tpl\0\0\0\0\0A(f)i\0".to_vec();
+        valid.extend_from_slice(&[0; 32]);
+        for input in crate::fuzz::inputs(&valid, 3000) {
+            let _ = tpl::parse(&input);
+        }
+    }
+
+    #[test]
+    fn a_header_too_short_for_its_format_is_refused() {
+        assert!(tpl::parse(b"tpl\0").is_none());
+        assert!(tpl::parse(b"tpl\0abcd").is_none());
+    }
 }

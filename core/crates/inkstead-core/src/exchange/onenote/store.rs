@@ -127,6 +127,10 @@ fn walk(read: &impl Fn(u64, u64) -> Option<Vec<u8>>, root: (u64, u64)) -> bool {
         let mut hops = 0;
         while let Some((stp, cb)) = fragment.take() {
             hops += 1;
+            // A fragment already read (a chain that loops back) ends it.
+            if hops > 1 && (seen.len() >= MAX_LISTS || !seen.insert(stp)) {
+                break;
+            }
             let Some(data) = read(stp, cb) else {
                 break;
             };
@@ -397,6 +401,56 @@ mod tests {
         let mut toc = build::section(false);
         toc[0..16].copy_from_slice(&TOC);
         assert_eq!(inspect(&toc).unwrap().kind, Kind::TableOfContents);
+    }
+
+    #[test]
+    fn damaged_revision_stores_never_panic() {
+        let valid = build::section(true);
+        for input in crate::fuzz::inputs(&valid, 2000) {
+            let _ = inspect(&input);
+        }
+    }
+
+    #[test]
+    fn a_fragment_that_continues_into_itself_is_read_once() {
+        // A root list with 1000 lists below it, each of whose fragments
+        // says it continues in itself.
+        let n = 1000;
+        let mut lists = vec![
+            (1..=n)
+                .map(|i| build::Node {
+                    id: 0x008,
+                    body: vec![7u8; 20],
+                    child: Some(i),
+                })
+                .collect::<Vec<_>>(),
+        ];
+        for _ in 0..n {
+            lists.push(vec![build::Node {
+                id: 0x004,
+                body: vec![7u8; 20],
+                child: None,
+            }]);
+        }
+        let mut bytes = build::store(Kind::Section, &lists);
+        let magic = FRAGMENT_MAGIC.to_le_bytes();
+        let starts: Vec<usize> = (HEADER_SIZE..bytes.len() - 8)
+            .filter(|&i| bytes[i..i + 8] == magic)
+            .collect();
+        for (k, &start) in starts.iter().enumerate().skip(1) {
+            let end = starts.get(k + 1).copied().unwrap_or(bytes.len());
+            let next = end - FRAGMENT_TAIL;
+            bytes[next..next + 8].copy_from_slice(&(start as u64).to_le_bytes());
+            bytes[next + 8..next + 12].copy_from_slice(&((end - start) as u32).to_le_bytes());
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(inspect(&bytes).map(|f| f.encrypted));
+        });
+        let found = rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("the walk did not end");
+        assert_eq!(found, Some(false));
     }
 
     #[test]

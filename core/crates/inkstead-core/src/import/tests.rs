@@ -550,6 +550,11 @@ fn file_names_pick_the_reader() {
 /// width changes, a highlighter stroke on page 2, a picture and a text
 /// box.
 fn notability_note(path: &Path) {
+    notability_note_with(path, "{300, 200}");
+}
+
+/// The test note with its picture at `origin`.
+fn notability_note_with(path: &Path, origin: &str) {
     let mut b = Builder::new();
     let pen: Vec<f32> = vec![100.0, 100.0, 130.0, 90.0, 170.0, 110.0, 200.0, 100.0];
     let marker: Vec<f32> = vec![100.0, 900.0, 300.0, 900.0];
@@ -591,7 +596,7 @@ fn notability_note(path: &Path) {
     let figure = b.dict(vec![("FigureBackgroundObjectKey", bg)]);
     let image = b.dict(vec![
         ("$class", image_class),
-        ("documentOrigin", Value::String("{300, 200}".into())),
+        ("documentOrigin", Value::String(origin.into())),
         ("unscaledContentSize", Value::String("{120, 80}".into())),
         ("figure", figure),
     ]);
@@ -634,6 +639,23 @@ fn notability_note(path: &Path) {
             ("Chem/Recordings/Recording 1.m4a", b"....ftypM4A ".to_vec()),
         ],
     );
+}
+
+#[test]
+fn a_notability_picture_far_below_ends_the_pages() {
+    for origin in ["{300, 1e999}", "{300, 3e38}", "{300, nan}"] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("far.note");
+        notability_note_with(&src, origin);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(read(&src, NotebookFormat::Notability).map(|b| b.pages.len()));
+        });
+        let pages = rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap_or_else(|_| panic!("{origin}: the pages never end"));
+        assert!(pages.is_ok_and(|n| n <= 5000), "{origin}");
+    }
 }
 
 #[test]
