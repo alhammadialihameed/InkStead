@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import {
   CoverPickerTokens,
   FolderLookPickerTokens,
@@ -11,7 +12,7 @@ import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from 
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
-import { InkRadioCard } from '../InkA11y';
+import { InkRadioCard, InkRadioStack, InkSelectedColumn } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { inkIsSet } from '../feedback/InkNotices';
 
@@ -162,9 +163,11 @@ export struct InkNotebookTile {
     }
     .width('100%')
     .enabled(this.available)
+    .focusable(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityGroup(true)
-    .attributeModifier(new InkRadioCard(this.selecting ? this.selected : false))
+    // A button; "selected" only in Select mode.
+    .attributeModifier(new InkSelectedColumn(this.selecting && !this.add ? this.selected : undefined))
     .id(this.controlId)
     .onClick(() => this.onTap())
   }
@@ -262,7 +265,7 @@ export struct InkSwatch {
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityGroup(true)
     .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
-    .attributeModifier(new InkRadioCard(this.selected))
+    .attributeModifier(new InkRadioStack(this.selected))
     .id(this.controlId)
     .onClick(() => this.onChoose())
   }
@@ -331,7 +334,7 @@ export struct InkQuickCaptureTile {
         }
       }
       .alignItems(HorizontalAlign.Start)
-      .margin(this.asRow ? { left: Spacing.s3 } : { top: Spacing.s2 })
+      .margin(this.asRow ? { start: LengthMetrics.vp(Spacing.s3) } : { top: LengthMetrics.vp(Spacing.s2) })
     }
     .padding(Spacing.s3)
     .backgroundColor(this.look().tile)
@@ -471,6 +474,7 @@ export struct InkTemplateTile {
     }
     .width('100%')
     .enabled(this.available)
+    .focusable(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityGroup(true)
     .accessibilityText(inkString(this.getUIContext().getHostContext(), this.name))

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import {
   ListRowTokens,
   SearchResultTokens,
@@ -11,7 +12,7 @@ import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from 
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
-import { InkRadioCard } from '../InkA11y';
+import { InkRadioCard, InkRadioRow, InkSelectedColumn } from '../InkA11y';
 import { InkSwitch } from '../controls/InkSwitch';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { inkIsSet, inkTextAction } from '../feedback/InkNotices';
@@ -77,13 +78,13 @@ export struct InkListRow {
           Text(this.title)
             .fontSize(TypeSize.body)
             .fontColor(this.textColor(this.look().title))
-            .maxLines(2)
+            .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (inkIsSet(this.meta)) {
             Text(this.meta)
               .fontSize(TypeSize.footnote)
               .fontColor(this.textColor(this.look().meta))
-              .maxLines(1)
+              .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
         }
@@ -98,13 +99,15 @@ export struct InkListRow {
       .border(this.selected ? { width: 1.5, color: this.look().selectedEdge } : { width: 0 })
       .borderRadius(Radius.m)
       if (this.divider) {
-        Divider().color(this.look().divider).margin({ left: this.icon.length > 0 ? Spacing.s12 : Spacing.s3 })
+        Divider().color(this.look().divider).margin({ start: LengthMetrics.vp(this.icon.length > 0 ? Spacing.s12 : Spacing.s3) })
       }
     }
     .width('100%')
     .enabled(this.available)
+    .focusable(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityGroup(true)
+    .attributeModifier(new InkSelectedColumn(this.selected))
     .id(this.controlId)
     .onClick(() => this.onTap())
   }
@@ -246,7 +249,7 @@ export struct InkSettingsRow {
       .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
       .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
       if (this.divider) {
-        Divider().color(this.look().divider).margin({ left: Spacing.s4 })
+        Divider().color(this.look().divider).margin({ start: LengthMetrics.vp(Spacing.s4) })
       }
     }
     .width('100%')
@@ -255,7 +258,7 @@ export struct InkSettingsRow {
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityGroup(this.kind !== InkSettingsRowKind.SWITCH)
     .accessibilityText(this.kind === InkSettingsRowKind.SWITCH ? '' : this.spoken())
-    .attributeModifier(new InkRadioCard(this.kind === InkSettingsRowKind.CHOICE && this.on))
+    .attributeModifier(new InkRadioCard(this.on, this.kind === InkSettingsRowKind.CHOICE))
     .id(this.kind === InkSettingsRowKind.SWITCH ? '' : this.controlId)
     .onClick(() => {
       if (!this.available) {
@@ -414,7 +417,7 @@ export struct InkTrashRow {
       Divider().color(this.look().divider)
     }
     .width('100%')
-    .padding({ left: Spacing.s4, right: Spacing.s3, top: Spacing.s2 })
+    .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s3), top: LengthMetrics.vp(Spacing.s2) })
     .backgroundColor(this.look().fill)
     .id(this.controlId)
   }
@@ -530,7 +533,7 @@ export struct InkVersionRow {
     .width('100%')
     .constraintSize({ minHeight: InkTheme.hitTarget(InkTheme.modeFor(this.theme, this.appColorMode)) + Spacing.s4 })
     .accessibilityGroup(true)
-    .attributeModifier(new InkRadioCard(this.chosen))
+    .attributeModifier(new InkRadioRow(this.chosen))
     .id(this.controlId)
     .onClick(() => this.onChoose())
   }
