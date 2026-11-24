@@ -411,6 +411,94 @@ fn locking_never_loses_a_recording_in_an_encrypted_notebook() {
 }
 
 #[test]
+fn a_recording_in_an_encrypted_notebook_survives_a_crash() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let open = || {
+        Library::open_with(
+            dir.path(),
+            inkstead_core::OpenOptions {
+                device_id: None,
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let lib = open();
+    let summary = lib.create_notebook("Biology").unwrap();
+    let id = NotebookId::parse(&summary.id).unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.encrypt_item("Biology.ink").unwrap();
+    let start = lib.start_recording(&id, "Lecture", 64_000, None).unwrap();
+    fs::write(&start.chunk_path, TONE).unwrap();
+    // The app is killed mid-lecture: nothing is stopped or saved.
+    drop(lib);
+
+    let lib = open();
+    lib.unlock_encryption("correct horse battery staple")
+        .unwrap();
+    let repaired = lib.repair_recordings().unwrap();
+    assert_eq!(repaired.len(), 1, "the lecture was lost");
+    assert_eq!(repaired[0].recording.id, start.id);
+    let audio = dir.path().join("Biology.ink/audio");
+    assert!(
+        audio
+            .join(format!("{}.age", repaired[0].recording.file))
+            .is_file()
+    );
+    assert!(!audio.join(&repaired[0].recording.file).exists());
+    // Nothing of it is left in the app's private storage.
+    assert!(lib.repair_recordings().unwrap().is_empty());
+}
+
+#[test]
+fn a_locked_notebook_stays_open_while_it_records() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        inkstead_core::OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let summary = lib.create_notebook("Biology").unwrap();
+    let id = NotebookId::parse(&summary.id).unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.lock_notebook("Biology.ink").unwrap();
+    lib.set_encryption_auto_lock(0).unwrap();
+
+    let start = lib.start_recording(&id, "Lecture", 64_000, None).unwrap();
+    fs::write(&start.chunk_path, TONE).unwrap();
+    // In the background: the grant would end, but the lecture goes on.
+    lib.lock_encryption_if_idle(true).unwrap();
+    let done = lib.stop_recording().unwrap();
+    assert_eq!(done.recording.id, start.id);
+
+    // "Lock now" during a recording ends and keeps it first.
+    lib.grant_notebook("Biology.ink").unwrap();
+    let again = lib.start_recording(&id, "Second", 64_000, None).unwrap();
+    fs::write(&again.chunk_path, TONE).unwrap();
+    lib.lock_notebooks().unwrap();
+    assert!(lib.recording_status().is_none());
+    lib.grant_notebook("Biology.ink").unwrap();
+    let book = lib.open_notebook_shared(&id).unwrap();
+    let ids: Vec<String> = book
+        .lock()
+        .unwrap()
+        .recordings()
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
+    assert_eq!(ids.len(), 2, "{ids:?}");
+}
+
+#[test]
 fn imports_keep_m4a_and_aac_as_they_are() {
     let s = setup();
     let src = tempfile::tempdir().unwrap();

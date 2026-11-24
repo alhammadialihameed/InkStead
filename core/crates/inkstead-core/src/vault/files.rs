@@ -206,12 +206,17 @@ impl Vault {
         Ok(target)
     }
 
+    /// Where [`Self::mirror_dir`] mirrors `dir`, without making or filling it.
+    pub(crate) fn mirror_path(&self, dir: &Path) -> Option<PathBuf> {
+        let root = self.mirror_root()?;
+        let key = blake3::hash(dir.as_os_str().as_encoded_bytes());
+        Some(root.join(&key.to_hex()[..16]))
+    }
+
     /// A folder in the app's private storage that mirrors `dir` decrypted:
     /// for recordings, which the apps read and write by folder.
     pub(crate) fn mirror_dir(&self, dir: &Path) -> Result<PathBuf> {
-        let root = self.mirror_root().ok_or(Error::Locked)?;
-        let key = blake3::hash(dir.as_os_str().as_encoded_bytes());
-        let target = root.join(&key.to_hex()[..16]);
+        let target = self.mirror_path(dir).ok_or(Error::Locked)?;
         fs::create_dir_all(&target).at(&target)?;
         if let Ok(entries) = fs::read_dir(dir) {
             for e in entries.flatten() {
@@ -231,10 +236,35 @@ impl Vault {
         Ok(target)
     }
 
-    /// Removes every decrypted copy.
+    /// Removes every decrypted copy, but not a recording into an encrypted
+    /// notebook that never stopped (its chunks and journal, left by a crash
+    /// or a lock): `repair_recordings` saves it, encrypted, once unlocked.
     pub(crate) fn clear_mirror(&self) {
-        if let Some(root) = self.mirror_root() {
-            let _ = fs::remove_dir_all(root);
+        let Some(root) = self.mirror_root() else {
+            return;
+        };
+        let Ok(dirs) = fs::read_dir(&root) else {
+            return;
+        };
+        for dir in dirs.flatten() {
+            let path = dir.path();
+            if !path.is_dir() {
+                let _ = fs::remove_file(&path);
+                continue;
+            }
+            let mut kept = false;
+            for file in fs::read_dir(&path).into_iter().flatten().flatten() {
+                let name = file.file_name().to_string_lossy().into_owned();
+                if name.ends_with(".aac.part") || name.ends_with(".part.json") {
+                    kept = true;
+                } else {
+                    let _ = fs::remove_file(file.path());
+                }
+            }
+            if !kept {
+                let _ = fs::remove_dir_all(&path);
+            }
         }
+        let _ = fs::remove_dir(&root);
     }
 }

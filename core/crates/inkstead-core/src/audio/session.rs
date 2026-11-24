@@ -692,6 +692,36 @@ impl Library {
         let mut out = Vec::new();
         for (notebook, path, dir) in self.notebook_dirs() {
             let audio = dir.join(DIR);
+            // An encrypted notebook records into the app's private storage;
+            // a recording cut off there (a crash) is saved into the
+            // notebook, encrypted, once the library is unlocked.
+            if let Some(vault) = crate::vault::files::sealed_for(&audio.join("x"))
+                && vault.is_unlocked()
+                && let Some(mirror) = vault.mirror_path(&audio)
+            {
+                for id in ids_with_chunks(&mirror) {
+                    if active.as_deref() == Some(id.as_str()) {
+                        continue;
+                    }
+                    let (recording, dropped) = match repair(&mirror, &notebook, &id) {
+                        Ok(r) => r,
+                        Err(Error::InvalidArgument(_)) => continue,
+                        Err(e) => return Err(e),
+                    };
+                    let from = mirror.join(&recording.file);
+                    let bytes = fs::read(&from).at(&from)?;
+                    fs::create_dir_all(&audio).at(&audio)?;
+                    write_atomic(&audio.join(&recording.file), &bytes)?;
+                    let _ = fs::remove_file(&from);
+                    self.save_recording(&notebook, &recording)?;
+                    out.push(RepairedRecording {
+                        notebook: notebook.clone(),
+                        notebook_path: path.clone(),
+                        recording,
+                        dropped_bytes: dropped,
+                    });
+                }
+            }
             for id in ids_with_chunks(&audio) {
                 if active.as_deref() == Some(id.as_str()) {
                     continue;
