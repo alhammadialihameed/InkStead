@@ -2681,9 +2681,12 @@ export struct PageCanvas {
           }
         }
         this.pointerOf.set(touch.id, pointer);
-        this.landedAt.set(touch.id, p);
+        // The touch model gets points on the glass (vp), not on the page: its move, tap and palm limits
+        // are sizes under the finger at every zoom, as with window points on iPad and dp on Android.
+        this.landedAt.set(touch.id, { x: touch.x, y: touch.y });
         const onObject = this.input?.hasTapTarget(p.x, p.y) === true;
-        const meaning = this.touches.touch(touch.id, pointer, 'down', p.x, p.y, this.radiusPt(touch), now, onObject);
+        const meaning = this.touches.touch(touch.id, pointer, 'down', touch.x, touch.y, this.radiusPt(touch), now,
+          onObject);
         this.touchLanded(event, touch, meaning, isPen);
         break;
       }
@@ -2702,7 +2705,7 @@ export struct PageCanvas {
         if (isMouse) {
           this.secondaryClick = false;
         }
-        const lifted = this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', p.x, p.y,
+        const lifted = this.touches.touch(touch.id, this.pointerOf.get(touch.id) ?? 'finger', 'up', touch.x, touch.y,
           this.radiusPt(touch), now, false);
         this.pointerOf.delete(touch.id);
         this.landedAt.delete(touch.id);
@@ -2813,8 +2816,8 @@ export struct PageCanvas {
     });
     if (this.modifierFinger >= 0) {
       this.fingers.delete(this.modifierFinger);
-      const s = this.toScreen(held[0], held[1]);
-      this.startModifier(s.x, s.y);
+      // The model's points are on the glass already.
+      this.startModifier(held[0], held[1]);
     }
   }
 
@@ -2825,8 +2828,7 @@ export struct PageCanvas {
       if (pointer === undefined) {
         continue;
       }
-      const p = this.toPage(t.x, t.y);
-      const meaning = this.touches.touch(t.id, pointer, 'move', p.x, p.y, this.radiusPt(t), now, false);
+      const meaning = this.touches.touch(t.id, pointer, 'move', t.x, t.y, this.radiusPt(t), now, false);
       if (meaning === 'palm' && t.id === this.modifierFinger) {
         // It moved: the pen goes back to its own behavior, and the finger never scrolls.
         this.input?.dropBehavior();
