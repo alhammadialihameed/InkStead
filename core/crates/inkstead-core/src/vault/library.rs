@@ -444,6 +444,29 @@ impl Library {
     }
 
     /// True for an encrypted note and for an encrypted folder.
+    /// Whether `path` is sealed: an encrypted note, inside an encrypted
+    /// folder, or in a locked notebook (SYN-23, UI-26), or a path that
+    /// can't be read as one. Its content never leaves the device and is
+    /// never kept outside the encryption (the AI index, an external engine,
+    /// a system assistant).
+    pub fn is_sealed(&self, path: &str) -> bool {
+        let Ok(rel) = paths::normalize(path) else {
+            return true;
+        };
+        let locked = self.locked_notebook_paths(false);
+        let mut at = rel.as_str();
+        loop {
+            if self.is_encrypted(at).unwrap_or(true) || locked.iter().any(|l| l == at) {
+                return true;
+            }
+            let parent = paths::parent(at);
+            if parent.is_empty() || parent == at {
+                return false;
+            }
+            at = parent;
+        }
+    }
+
     pub fn is_encrypted(&self, path: &str) -> Result<bool> {
         let rel = paths::normalize(path)?;
         if is_encrypted_path(&rel) {

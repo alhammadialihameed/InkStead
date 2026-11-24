@@ -1069,11 +1069,12 @@ impl AiPlan {
                 path: path.clone(),
                 tag: match why {
                     exclude::Exclusion::Tag(t) => Some(t.clone()),
-                    exclude::Exclusion::Folder(_) => None,
+                    // An encrypted item has neither: it stays on the device by itself.
+                    exclude::Exclusion::Folder(_) | exclude::Exclusion::Encrypted => None,
                 },
                 folder: match why {
                     exclude::Exclusion::Folder(f) => Some(f.clone()),
-                    exclude::Exclusion::Tag(_) => None,
+                    exclude::Exclusion::Tag(_) | exclude::Exclusion::Encrypted => None,
                 },
             })
             .collect()
