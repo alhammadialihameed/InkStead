@@ -220,6 +220,14 @@ impl Recorder {
         }
     }
 
+    /// The notebook of the running recording (not of a write-along).
+    pub(crate) fn recording_notebook(&self) -> Option<NotebookId> {
+        match self.lock().as_ref()? {
+            Live::Recording(s) => Some(s.notebook.clone()),
+            Live::WriteAlong(_) => None,
+        }
+    }
+
     pub(crate) fn active_id(&self) -> Option<String> {
         match self.lock().as_ref()? {
             Live::Recording(s) => Some(s.recording.id.clone()),
@@ -540,6 +548,17 @@ impl Library {
             page,
             (clock_ms(), now_ms()),
         )
+    }
+
+    /// Whether a recording runs into an encrypted notebook: its audio is in
+    /// the app's private storage until it stops, and locking would clear it.
+    pub(crate) fn recording_sealed(&self) -> bool {
+        self.recorder.recording_notebook().is_some_and(|nb| {
+            self.notebook_dir(&nb)
+                .ok()
+                .and_then(|d| crate::vault::files::sealed_for(&d.join(DIR).join("x")))
+                .is_some()
+        })
     }
 
     /// Pauses the recording. Strokes drawn now get no stamp.
