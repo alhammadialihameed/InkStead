@@ -6,7 +6,8 @@
 use std::fs;
 
 use inkstead_core::{
-    Color, InkPoint, Library, Notebook, NotebookId, PageId, StrokeStyle, Tool, edit::svg_path,
+    Color, InkPoint, Library, Notebook, NotebookId, PageId, StrokeStyle, Tool, book::Direction,
+    edit::svg_path,
 };
 
 fn open_book() -> (tempfile::TempDir, Library, Notebook) {
@@ -489,4 +490,56 @@ fn a_rotated_page_exports_with_rotate_and_syncs_as_one_change() {
         .apply_update(&book.encode_since(&before).unwrap())
         .unwrap();
     assert_eq!(other.page_summary(&id).unwrap().rotation, 270);
+}
+
+#[test]
+fn a_page_turned_on_another_device_turns_its_open_editor_and_preview() {
+    let (_dir, lib, book) = open_book();
+    let first = ids(&book)[0].clone();
+    let second = book.insert_page(1, "lined").unwrap().id;
+    let other = lib
+        .open_notebook(&NotebookId::parse(&lib.list_notebooks().unwrap()[0].id).unwrap())
+        .unwrap();
+    let open_there = other.open_editor(&first).unwrap();
+    assert_eq!(open_there.lock().unwrap().rotation(), 0);
+    let before = other.state_vector();
+    book.rotate_pages(&[first.clone(), second.clone()], 1)
+        .unwrap();
+    // The previews are gone on the other device's side (they are its own files there).
+    let preview = |id: &PageId| svg_path(&other.dir().join(format!("{id}.inkj")));
+    fs::remove_file(preview(&first)).unwrap();
+    fs::remove_file(preview(&second)).unwrap();
+
+    other
+        .apply_update(&book.encode_since(&before).unwrap())
+        .unwrap();
+    assert_eq!(
+        open_there.lock().unwrap().rotation(),
+        90,
+        "the open editor takes the turn"
+    );
+    for id in [&first, &second] {
+        let svg = fs::read_to_string(preview(id)).expect("the preview is written again");
+        assert!(svg.contains("viewBox=\"0 0 841.89 595.28\""), "{svg}");
+    }
+}
+
+#[test]
+fn changing_the_direction_keeps_turned_previews_turned() {
+    let (_dir, _lib, book) = open_book();
+    let id = ids(&book)[0].clone();
+    book.rotate_pages(std::slice::from_ref(&id), 1).unwrap();
+    let preview = svg_path(&book.dir().join(format!("{id}.inkj")));
+    assert!(
+        fs::read_to_string(&preview)
+            .unwrap()
+            .contains("viewBox=\"0 0 841.89 595.28\"")
+    );
+    // The lined page is not open: its preview is rewritten for the margin side.
+    book.set_direction(Direction::Rtl).unwrap();
+    let svg = fs::read_to_string(&preview).unwrap();
+    assert!(
+        svg.contains("viewBox=\"0 0 841.89 595.28\""),
+        "the rewritten preview is still turned: {svg}"
+    );
 }

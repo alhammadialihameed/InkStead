@@ -309,6 +309,10 @@ impl Library {
         let done = self.with_book(nb, &path, |book, open| {
             if open {
                 book.apply_logged(data)?;
+            } else {
+                // Loaded from the log with the change in it: pages turned
+                // there get their preview turned too (PAG-28).
+                book.follow_turns(&book.saved_turns())?;
             }
             book.save()?;
             // Pages that arrived before their entry in the notebook.
