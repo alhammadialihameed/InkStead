@@ -34,6 +34,12 @@ final class PhoneGateUITests: XCTestCase {
         XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes")
         notebook.tap()
         let canvas = app.otherElements["editor.canvas"].firstMatch
+        // Under load a tap can land while All notes is still sliding in, and UIKit drops it: the quiet rerun's
+        // "canvas not shown" was still on the list with the notebook in view. Tap again while it is; once the
+        // editor opens, the notebook is gone from the screen and no second tap goes out.
+        for _ in 0..<3 where !canvas.waitForExistence(timeout: 10) {
+            if notebook.exists, notebook.isHittable { notebook.tap() }
+        }
         XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
         XCTAssertTrue(app.buttons["tool.fan"].waitForExistence(timeout: 10), "no pen button")
         return (app, canvas)
