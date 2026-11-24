@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +56,8 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("composer", "Composer", 1) { ComposerGallery() },
     GalleryEntry("dialog", "Dialog", 1) { DialogGallery() },
     GalleryEntry("font-picker", "Font picker", 1) { FontPickerGallery() },
+    GalleryEntry("toolbar", "Toolbar", 2) { ToolbarGallery() },
+    GalleryEntry("tab-bar", "Tab bar", 2) { TabBarGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -370,5 +373,41 @@ private fun FontPickerGallery() {
             moreLabel = "More fonts…",
             onMore = { open = false },
         )
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ToolbarGallery() {
+    var finger by remember { mutableStateOf(false) }
+    var backs by remember { mutableStateOf(0) }
+    InkToolbar(
+        title = "Physics lab",
+        context = "School · Physics",
+        onBack = { backs++ },
+        backLabel = "Navigate up",
+        modifier = Modifier.testTag("toolbar"),
+    ) {
+        InkToolbarToggle(androidx.compose.ui.res.painterResource(InkIcon.Pencil.res), "Draw with finger", finger, { finger = it }, modifier = Modifier.testTag("toolbar-finger"))
+        InkToolbarButton(androidx.compose.ui.res.painterResource(InkIcon.Undo.res), "Undo", {}, modifier = Modifier.testTag("toolbar-undo"))
+        InkToolbarButton(androidx.compose.ui.res.painterResource(InkIcon.Redo.res), "Redo", {}, enabled = false, modifier = Modifier.testTag("toolbar-redo"))
+        InkToolbarButton(androidx.compose.ui.res.painterResource(InkIcon.More.res), "More", {})
+    }
+    Text("Back $backs", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("toolbar-backs"))
+}
+
+@Composable
+private fun TabBarGallery() {
+    var section by remember { mutableStateOf(1) }
+    val icon = androidx.compose.ui.res.painterResource(InkIcon.Notebook.res)
+    val names = listOf("Today", "Notes", "Study", "Tasks", "Voice")
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(320.dp).testTag("tab-bar")) {
+        InkSectionScaffold(
+            sections = names.map { InkSection(it, if (it == "Voice") androidx.compose.ui.res.painterResource(InkIcon.Mic.res) else icon) },
+            selected = section,
+            onSelect = { section = it },
+        ) {
+            Text(names[section], color = LocalInkColors.current.onSurface, modifier = Modifier.padding(16.dp).testTag("tab-bar-content"))
+        }
     }
 }
