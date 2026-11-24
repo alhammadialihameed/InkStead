@@ -186,6 +186,7 @@ struct InkGallerySamples {
   @State segment: number = 0;
   @State tab: number = 0;
   @State retention: number = 90;
+  @State retentionEnd: number = -1;
   @State textSize: number = 3;
   @State perDay: number = 20;
   @State server: string = 'sync.inkstead.org';
@@ -338,9 +339,17 @@ struct InkGallerySamples {
           theme: this.theme,
           onValue: (v: number) => {
             this.retention = Math.round(v);
+          },
+          onValueEnd: (v: number) => {
+            this.retentionEnd = Math.round(v);
           }
         })
           .id(`gallery-slider-${this.theme}`)
+        // What onValue and onValueEnd last gave: the same after a release (the device test reads them).
+        Text(`${this.retention} ${this.retentionEnd}`)
+          .fontSize(TypeSize.caption)
+          .fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurfaceMuted)
+          .id(`gallery-slider-values-${this.theme}`)
         InkSliderRow({
           label: 'Text size',
           value: this.textSize,

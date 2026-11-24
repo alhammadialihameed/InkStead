@@ -197,6 +197,34 @@ export default function inkDesignTest() {
       expect(InkSliderReport.of(SliderChangeMode.End, true).live).assertTrue();
     });
 
+    it('aSliderEndsWithTheValueTheFingerLiftedAt', 0, () => {
+      // Drag to 42 and lift: onValueEnd(42), and the last onValue is 42 too, in light and in e-ink.
+      [false, true].forEach((eink: boolean) => {
+        const live: number[] = [];
+        const ends: number[] = [];
+        const changes: SliderChangeMode[] = [SliderChangeMode.Begin, SliderChangeMode.Moving, SliderChangeMode.Moving,
+          SliderChangeMode.End];
+        const values: number[] = [10, 30, 42, 42];
+        changes.forEach((mode: SliderChangeMode, i: number) => {
+          InkSliderReport.deliver(values[i], mode, eink, (v: number) => {
+            live.push(v);
+          }, (v: number) => {
+            ends.push(v);
+          });
+        });
+        expect(ends.length).assertEqual(1);
+        expect(ends[0]).assertEqual(42);
+        expect(live[live.length - 1]).assertEqual(42);
+        expect(live.length).assertEqual(eink ? 1 : 3);
+      });
+      // A tap on the track ends at once with the tapped value.
+      const tapped: number[] = [];
+      InkSliderReport.deliver(70, SliderChangeMode.Click, false, () => {}, (v: number) => {
+        tapped.push(v);
+      });
+      expect(tapped.join(',')).assertEqual('70');
+    });
+
     it('stepperTakesItsElementTokens', 0, () => {
       themeIds.forEach((id: ThemeId) => {
         const c: ThemeColors = themeColors(id);
