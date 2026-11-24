@@ -140,9 +140,11 @@ final class InkGalleryUITests: XCTestCase {
         let stepper = app.descendants(matching: .any)["gallery.stepper"]
         scrollTo(stepper)
         XCTAssertEqual(stepper.value as? String, "20")
-        stepper.increment()
+        // + is the trailing half of the stepper at the trailing end of the row, − the half before it.
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         XCTAssertEqual(stepper.value as? String, "21")
-        stepper.decrement()
+        let width = stepper.frame.width
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: (width - 66) / width, dy: 0.5)).tap()
         XCTAssertEqual(stepper.value as? String, "20")
     }
 
