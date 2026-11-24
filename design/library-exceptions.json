@@ -1224,10 +1224,10 @@
       "fixed-color": 11
     },
     "harmony/entry/src/main/ets/math/MathSheets.ets": {
-      "raw-control": 16
+      "raw-control": 14
     },
     "harmony/entry/src/main/ets/planner/PlannerBuilder.ets": {
-      "raw-control": 4
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/planner/PlannerCalendar.ets": {
       "fixed-color": 2,
@@ -1238,7 +1238,7 @@
     },
     "harmony/entry/src/main/ets/scan/ScanView.ets": {
       "fixed-color": 7,
-      "raw-control": 17
+      "raw-control": 14
     },
     "harmony/entry/src/main/ets/search/HitInk.ets": {
       "fixed-color": 2
@@ -1258,24 +1258,24 @@
     },
     "harmony/entry/src/main/ets/speech/TranscriptView.ets": {
       "fixed-color": 1,
-      "raw-control": 8
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/speech/VoiceNotesView.ets": {
-      "raw-control": 8
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/study/CardSide.ets": {
       "fixed-color": 3
     },
     "harmony/entry/src/main/ets/study/FlashcardPanel.ets": {
       "fixed-color": 2,
-      "raw-control": 6
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/study/NotebookCards.ets": {
       "fixed-color": 2
     },
     "harmony/entry/src/main/ets/study/OcclusionEditor.ets": {
       "fixed-color": 5,
-      "raw-control": 5
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/study/QuizView.ets": {
       "raw-control": 12,
@@ -1311,13 +1311,13 @@
       "token-opacity": 1
     },
     "harmony/entry/src/main/ets/sync/ChooseSyncView.ets": {
-      "raw-control": 5
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/sync/HandoffBar.ets": {
       "raw-control": 2
     },
     "harmony/entry/src/main/ets/sync/JoinViews.ets": {
-      "raw-control": 6
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/sync/SyncPanels.ets": {
       "fixed-color": 5,
@@ -1337,16 +1337,16 @@
       "raw-control": 4
     },
     "harmony/entry/src/main/ets/tasks/CalendarView.ets": {
-      "raw-control": 5
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/tasks/TaskDatePicker.ets": {
       "raw-control": 4
     },
     "harmony/entry/src/main/ets/tasks/TasksView.ets": {
-      "raw-control": 19
+      "raw-control": 16
     },
     "harmony/entry/src/main/ets/tasks/TodoView.ets": {
-      "raw-control": 4
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/widget/pages/CaptureCard.ets": {
       "fixed-color": 8

@@ -36,7 +36,7 @@ import {
   viewY
 } from './MathModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkSlider, InkSwitch, InkTextField } from 'inkdesign';
 
 // The math sheet (AUD-18) and the graph sheet (AUD-19) of the notebook editor. Formulas are read
 // and shown left to right in every language.
@@ -180,18 +180,18 @@ export struct MathSheet {
             .fontColor(this.c().onSurfaceMuted)
         }
 
-        TextInput({ text: this.formula, placeholder: $r('app.string.math_type_formula') })
-          .editMenuOptions(aiTextMenu())
-          .fontFamily('monospace')
-          .fontColor(this.c().onSurface)
-          .placeholderColor(this.c().onSurfaceMuted)
-          .backgroundColor(this.c().surfaceSunken)
-          .direction(Direction.Ltr)
-          .onChange((value: string) => {
+        InkTextField({
+          value: this.formula,
+          placeholder: $r('app.string.math_type_formula'),
+          ltr: true,
+          mono: true,
+          controlId: 'mathFormula',
+          editMenu: aiTextMenu(),
+          onValue: (value: string) => {
             this.formula = value;
             this.outcome = undefined;
-          })
-          .id('mathFormula')
+          }
+        })
 
         if (this.latex().length > 0) {
           Text(mathDisplay(this.formula.trim()))
@@ -542,15 +542,16 @@ export struct GraphSheet {
                 .width(12)
                 .height(12)
                 .fill(this.seriesColor(row.index))
-              TextInput({ text: this.seriesExpr(row.index), placeholder: $r('app.string.math_series_hint') })
-                .editMenuOptions(aiTextMenu())
-                .fontFamily('monospace')
-                .fontColor(this.c().onSurface)
-                .placeholderColor(this.c().onSurfaceMuted)
-                .backgroundColor(this.c().surfaceSunken)
+              InkTextField({
+                value: this.seriesExpr(row.index),
+                placeholder: $r('app.string.math_series_hint'),
+                ltr: true,
+                mono: true,
+                controlId: `graphSeries-${row.index}`,
+                editMenu: aiTextMenu(),
+                onValue: (value: string) => this.setExpr(row.id, value)
+              })
                 .layoutWeight(1)
-                .onChange((value: string) => this.setExpr(row.id, value))
-                .id(`graphSeries-${row.index}`)
               Button($r('app.string.math_remove_function'))
                 .fontSize(TypeSize.footnote)
                 .fontColor(this.c().onSurfaceMuted)

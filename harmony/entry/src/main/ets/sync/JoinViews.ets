@@ -17,6 +17,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { ConfirmCode } from './SyncPanels';
 import { CloudJoinCard } from './TransportViews';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
 // typing its code (SYN-06), through the cloud folder the other device syncs with (SYN-29), or
@@ -40,18 +41,15 @@ export struct SyncField {
       Text(this.label)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.value, placeholder: this.placeholder })
-        .editMenuOptions(aiTextMenu())
-        .type(this.inputType)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontFamily(this.monospace ? 'monospace' : 'HarmonyOS Sans')
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .onChange((v: string) => this.onValue(v))
-        .id(this.fieldId)
+      InkTextField({
+        value: this.value,
+        placeholder: this.placeholder,
+        inputType: this.inputType,
+        mono: this.monospace,
+        controlId: this.fieldId,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => this.onValue(v)
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -311,19 +309,17 @@ export struct JoinView {
         .width(14)
         .textAlign(TextAlign.End)
         .accessibilityLevel('no')
-      TextInput({ text: this.words[index], placeholder: $r('app.string.join_word_label', index + 1) })
-        .editMenuOptions(aiTextMenu())
-        .layoutWeight(1)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(Color.Transparent)
-        .enterKeyType(EnterKeyType.Next)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.words[index],
+        placeholder: $r('app.string.join_word_label', index + 1),
+        enterKey: EnterKeyType.Next,
+        controlId: `joinWord${index + 1}`,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.words = typeWord(this.words, index, v);
-        })
-        .id(`joinWord${index + 1}`)
+        }
+      })
+        .layoutWeight(1)
     }
     .width('100%')
     .padding({ left: Spacing.s2 })

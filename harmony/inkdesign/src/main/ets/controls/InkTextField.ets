@@ -89,6 +89,8 @@ export struct InkTextField {
   @Prop ltr: boolean = false;
   /** The longest value; 0 for no limit. */
   @Prop maxLength: number = 0;
+  /** The screen reader's name for a field without a visible label, when the placeholder isn't it. */
+  @Prop spoken: ResourceStr = '';
   /** Monospaced, for codes read character by character (a recovery code). */
   @Prop mono: boolean = false;
   /** The text menu (the app's own, with its AI items); the system's by default. */
@@ -215,7 +217,8 @@ export struct InkTextField {
 
   private spokenLabel(): string {
     const ctx = this.getUIContext().getHostContext();
-    const label = inkString(ctx, InkTextField.isSet(this.label) ? this.label : this.placeholder);
+    const label = inkString(ctx, InkTextField.isSet(this.label) ? this.label :
+      InkTextField.isSet(this.spoken) ? this.spoken : this.placeholder);
     return this.optional ? `${label}, ${inkString(ctx, $r('app.string.ink_text_field_optional'))}` : label;
   }
 
