@@ -145,11 +145,18 @@ fun NotebookEditorScreen(
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
+    androidx.compose.runtime.SideEffect { EditorCompositions.screen++ }
+    // An autosave only bumps savedVersions. They live apart from [state], so a save does not
+    // recompose the whole editor; read them from [saved], never from state.savedVersions.
     var state by remember(controller) { mutableStateOf(controller.state) }
+    var saved by remember(controller) { mutableStateOf(controller.state.savedVersions) }
     // TalkBack hears "Saved" after an autosave, at most once a minute (UI-20).
     val view = androidx.compose.ui.platform.LocalView.current
-    val saves = state.savedVersions.values.sum()
-    LaunchedEffect(saves) { if (saves > 0) org.inkstead.app.a11y.Announcer.saved(view) }
+    LaunchedEffect(controller) {
+        androidx.compose.runtime.snapshotFlow { saved.values.sum() }.collect { saves ->
+            if (saves > 0) org.inkstead.app.a11y.Announcer.saved(view)
+        }
+    }
     // ...and the tool that is picked, when it changes (UI-20 item 11).
     val spokenTool = remember(controller) { arrayOfNulls<EditorTool>(1) }
     val announceSettings = LocalAppSettings.current
@@ -284,7 +291,10 @@ fun NotebookEditorScreen(
     }
 
     DisposableEffect(controller) {
-        val listener: (EditorState) -> Unit = { state = it }
+        val listener: (EditorState) -> Unit = { next ->
+            saved = next.savedVersions
+            if (next.copy(savedVersions = state.savedVersions) != state) state = next
+        }
         controller.addStateListener(listener)
         controller.onMessage = { message ->
             // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
@@ -301,6 +311,7 @@ fun NotebookEditorScreen(
             )
         }
         state = controller.state
+        saved = controller.state.savedVersions
         onDispose {
             controller.removeStateListener(listener)
             controller.onMessage = {}
@@ -314,9 +325,11 @@ fun NotebookEditorScreen(
     val panelAtEnd = org.inkstead.app.ui.HandSides.panelAtEnd(hand, rtl)
     val popover = org.inkstead.app.ui.HandSides.popover(hand)
     val tips = appSettings?.tips
-    var strokeCount by remember(controller) { mutableStateOf(controller.scene.strokes().size) }
+    // Changes with every stroke: read it only in derived states and effects, never in this
+    // function's body, or each stroke recomposes the whole editor.
+    var strokeCount by remember(controller) { androidx.compose.runtime.mutableIntStateOf(controller.scene.size) }
     DisposableEffect(controller, tips, appSettings) {
-        val scene: () -> Unit = { strokeCount = controller.scene.strokes().size }
+        val scene: () -> Unit = { strokeCount = controller.scene.size }
         controller.addSceneListener(scene)
         // After the first eraser stroke: a two-finger tap undoes (when that gesture is on).
         controller.onErased = {
@@ -339,27 +352,28 @@ fun NotebookEditorScreen(
             org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
         }
     }
+    val noStrokes by remember(controller) { androidx.compose.runtime.derivedStateOf { strokeCount == 0 } }
     var firstHintShown by remember(controller) { mutableStateOf(false) }
     val firstHint = appSettings != null && appSettings.firstNotebookHint && appSettings.tips.on &&
-        state.pages.size == 1 && strokeCount == 0 && (firstHintShown || controller.scene.strokes().isEmpty())
+        state.pages.size == 1 && noStrokes && (firstHintShown || controller.scene.size == 0)
     LaunchedEffect(firstHint) { if (firstHint) firstHintShown = true }
-    LaunchedEffect(strokeCount) { if (firstHintShown && strokeCount > 0) appSettings?.finishFirstNotebookHint() }
+    LaunchedEffect(noStrokes) { if (firstHintShown && !noStrokes) appSettings?.finishFirstNotebookHint() }
     // Flow 11: the first notebook, left with ink under its first name, says where it went.
-    val strokesNow by androidx.compose.runtime.rememberUpdatedState(strokeCount)
     androidx.compose.runtime.DisposableEffect(controller) {
         onDispose {
             val turning = context.findActivity()?.isChangingConfigurations == true
-            if (!turning) org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+            if (!turning) org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, controller.scene.size)
         }
     }
     // Flow 2: "Write on the page. Tap the active pen again for its settings." as a tip: at most one
     // tip each time the app opens, never again once seen, and none with Show tips off.
-    val hintStrokes = remember(controller) { strokeCount }
+    val hintStrokes = remember(controller) { controller.scene.size }
+    val wroteSinceHint by remember(controller) { androidx.compose.runtime.derivedStateOf { strokeCount != hintStrokes } }
     LaunchedEffect(controller) {
         if (!firstHint && !reading) tips?.offer(org.inkstead.app.ui.TipId.WriteHint)
     }
-    LaunchedEffect(strokeCount, penBoxOpen) {
-        if (tips?.showing == org.inkstead.app.ui.TipId.WriteHint && (penBoxOpen || strokeCount != hintStrokes)) tips.dismiss()
+    LaunchedEffect(wroteSinceHint, penBoxOpen) {
+        if (tips?.showing == org.inkstead.app.ui.TipId.WriteHint && (penBoxOpen || wroteSinceHint)) tips.dismiss()
     }
     val toolCentres = remember { androidx.compose.runtime.mutableStateMapOf<EditorTool, Float>() }
 
@@ -449,7 +463,7 @@ fun NotebookEditorScreen(
     }
     // Back to the library: the first notebook, left with ink, says where it went (flow 11).
     val exit = rememberCanvasExit {
-        org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, strokesNow)
+        org.inkstead.app.ui.FirstNotebook.closed(controller.notebookPath, controller.scene.size)
         onBack()
     }
     LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
@@ -677,6 +691,7 @@ fun NotebookEditorScreen(
             }
             .testTag("notebookEditor"),
     ) {
+        androidx.compose.runtime.SideEffect { EditorCompositions.body++ }
         val compact = WidthClass.of(maxWidth).isCompact
         val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
         Column(Modifier.fillMaxSize()) {
@@ -844,7 +859,8 @@ fun NotebookEditorScreen(
                     AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
                         val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
                         PagesPanel(
-                            state = state,
+                            // The thumbnails reload with each save.
+                            state = state.copy(savedVersions = saved),
                             actions = pageActions,
                             modifier = panelModifier,
                             outline = cv?.let { screen ->
@@ -878,7 +894,7 @@ fun NotebookEditorScreen(
                     AnimatedVisibility(!panelOpen && !bare && !compact && !reading, enter = inkFadeIn(Motion.panel), exit = inkFadeOut(Motion.panel)) {
                         Row {
                             if (panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                            PageStrip(state = state, actions = pageActions, hitCounts = if (findOpen) find.perPage else emptyMap())
+                            PageStrip(state = state.copy(savedVersions = saved), actions = pageActions, hitCounts = if (findOpen) find.perPage else emptyMap())
                             if (!panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         }
                     }
@@ -1291,7 +1307,9 @@ fun NotebookEditorScreen(
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
                         FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
-                        val tapeStrips = remember(cards, state.currentPage.id, state.savedVersions[state.currentPage.id], state.canUndo, state.canRedo) { cards?.tapeStrips ?: 0 }
+                        // Saves are read only with the tape out, so they recompose nothing otherwise.
+                        val tapeVersion = if (state.tool == EditorTool.Tape) saved[state.currentPage.id] else null
+                        val tapeStrips = remember(cards, state.currentPage.id, tapeVersion, state.canUndo, state.canRedo) { cards?.tapeStrips ?: 0 }
                         if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact && tapeStrips > 0) {
                             org.inkstead.app.study.TapeCard(
                                 cards = cards,
@@ -1446,7 +1464,7 @@ fun NotebookEditorScreen(
                         toastAction = null
                     }
                 },
-                state = state,
+                state = state.copy(savedVersions = saved),
                 title = state.notebookTitle,
                 actions = pageActions,
                 overview = OverviewActions(
@@ -1578,6 +1596,7 @@ private fun TitleBar(
     /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
     findOpen: Boolean = false,
 ) {
+    androidx.compose.runtime.SideEffect { EditorCompositions.titleBar++ }
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
     // A phone has no room between the buttons; the title keeps what is left (M9).
@@ -1863,7 +1882,6 @@ private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Compos
     ) { content() }
 }
 
-/** Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook. */
 /**
  * Reads [read] in a composition scope of its own, so a value that changes with every frame while
  * the page scrolls or zooms (its transform, the page number) recomposes only [content], not the
@@ -1873,6 +1891,19 @@ private fun AwayFromHand(side: org.inkstead.app.ui.PopoverSide, content: @Compos
 private fun <T> FollowPage(read: () -> T, content: @Composable (T) -> Unit) {
     content(read())
 }
+
+/**
+ * How many times the editor's scopes have composed: the screen function, the body under its
+ * BoxWithConstraints and the title bar. EditorRecompositionTest checks that a stroke and an
+ * autosave compose none of them (#182).
+ */
+internal object EditorCompositions {
+    @Volatile var screen = 0
+    @Volatile var body = 0
+    @Volatile var titleBar = 0
+}
+
+/** Flow 11: "Write anywhere on the page. It saves as you go." on the first new notebook. */
 
 @Composable
 private fun FirstNotebookHint(modifier: Modifier) {
