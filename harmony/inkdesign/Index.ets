@@ -52,6 +52,17 @@ export { InkToolbar, InkToolbarButton, InkToolbarLook } from './src/main/ets/con
 export { InkTabBarItem, InkTabBarLook } from './src/main/ets/containers/InkTabBar';
 export { InkSidebarLook, InkSidebarRow } from './src/main/ets/containers/InkSidebar';
 export { InkSidePanelHeader, InkSidePanelLook } from './src/main/ets/containers/InkSidePanel';
+export {
+  InkDocumentTab,
+  InkDocumentTabsLook,
+  InkEditBarLook,
+  InkFloatingWindowLook,
+  InkPagePill,
+  InkPagePillLook,
+  InkQuickSwitcherLook,
+  InkSplitDivider,
+  InkSplitViewLook
+} from './src/main/ets/containers/InkWorkspace';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

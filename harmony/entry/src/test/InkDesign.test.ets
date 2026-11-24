@@ -4,6 +4,12 @@ import { describe, expect, it } from '@ohos/hypium';
 import {
   InkButtonLook,
   InkCardLook,
+  InkDocumentTabsLook,
+  InkEditBarLook,
+  InkFloatingWindowLook,
+  InkPagePillLook,
+  InkQuickSwitcherLook,
+  InkSplitViewLook,
   InkFindBarLook,
   InkMenuItemLook,
   InkOverlayLook,
@@ -618,11 +624,45 @@ export default function inkDesignTest() {
       });
     });
 
+    it('workspaceElementsTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const eb = InkEditBarLook.of(c);
+        expect(eb.bar).assertEqual(c.surfaceRaised);          // edit-bar-bar
+        expect(eb.edge).assertEqual(c.outlineStrong);         // edit-bar-edge
+        expect(eb.label).assertEqual(c.onSurface);            // edit-bar-label
+        expect(eb.open).assertEqual(c.accentContainer);       // edit-bar-open
+        const tabs = InkDocumentTabsLook.of(c);
+        expect(tabs.strip).assertEqual(c.surfaceSunken);      // document-tabs-strip
+        expect(tabs.open).assertEqual(c.surfaceRaised);       // document-tabs-open
+        expect(tabs.openEdge).assertEqual(c.outlineStrong);   // document-tabs-open-edge
+        expect(tabs.openLabel).assertEqual(c.onSurface);      // document-tabs-open-label
+        expect(tabs.label).assertEqual(c.onSurfaceMuted);     // document-tabs-label
+        const split = InkSplitViewLook.of(c);
+        expect(split.divider).assertEqual(c.surfaceSunken);   // split-view-divider
+        expect(split.grip).assertEqual(c.outlineStrong);      // split-view-grip
+        expect(split.gripActive).assertEqual(c.accent);       // split-view-grip-active
+        const pip = InkFloatingWindowLook.of(c);
+        expect(pip.fill).assertEqual(c.surfaceRaised);        // floating-window-fill
+        expect(pip.edge).assertEqual(c.outlineStrong);        // floating-window-edge
+        const qs = InkQuickSwitcherLook.of(c);
+        expect(qs.panel).assertEqual(c.surfaceRaised);        // quick-switcher-panel
+        expect(qs.top).assertEqual(c.accentContainer);        // quick-switcher-top
+        expect(qs.topEdge).assertEqual(c.accent);             // quick-switcher-top-edge
+        expect(qs.name).assertEqual(c.onSurface);             // quick-switcher-name
+        const pill = InkPagePillLook.of(c);
+        expect(pill.fill).assertEqual(c.surfaceRaised);       // page-position-pill-fill
+        expect(pill.edge).assertEqual(c.outlineStrong);       // page-position-pill-edge
+        expect(pill.label).assertEqual(c.onSurface);          // page-position-pill-label
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
-        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar', 'toolbar', 'tab-bar', 'sidebar', 'side-panel'].forEach((id: string) => {
+        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar', 'toolbar', 'tab-bar', 'sidebar', 'side-panel',
+        'document-tabs', 'split-view', 'page-position-pill'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

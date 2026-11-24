@@ -36,6 +36,7 @@ import { InkToolbar, InkToolbarButton } from '../containers/InkToolbar';
 import { InkTabBarItem, InkTabBarLook } from '../containers/InkTabBar';
 import { InkSidebarLook, InkSidebarRow } from '../containers/InkSidebar';
 import { InkSidePanelHeader, InkSidePanelLook } from '../containers/InkSidePanel';
+import { InkDocumentTab, InkDocumentTabsLook, InkPagePill, InkSplitDivider } from '../containers/InkWorkspace';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -98,7 +99,10 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('toolbar', 'Toolbar', 2),
     new InkGalleryEntry('tab-bar', 'Tab bar (phones)', 2),
     new InkGalleryEntry('sidebar', 'Sidebar (tablets, a foldable opened)', 2),
-    new InkGalleryEntry('side-panel', 'Side panel', 2)
+    new InkGalleryEntry('side-panel', 'Side panel', 2),
+    new InkGalleryEntry('document-tabs', 'Document tabs (tablets)', 2),
+    new InkGalleryEntry('split-view', 'Split view (tablets, a foldable opened)', 2),
+    new InkGalleryEntry('page-position-pill', 'Page position pill', 2)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -236,6 +240,8 @@ struct InkGallerySamples {
   @State fingerOn: boolean = false;
   @State tabAt: number = 1;
   @State place: string = 'physics';
+  @State openTab: number = 0;
+  @State splitDragging: boolean = false;
   @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
     new InkFilterValue('Very long folder name from last year', 2)];
 
@@ -797,6 +803,38 @@ struct InkGallerySamples {
         .padding(Spacing.s3)
         .backgroundColor(InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).pane)
         .border({ width: { left: 1 }, color: { left: InkSidePanelLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).edge } })
+      } else if (this.entry === 'document-tabs') {
+        Row({ space: Spacing.s1 }) {
+          ForEach(['Physics lab', 'Lecture 4.pdf', 'Reading list'], (name: string, i: number) => {
+            InkDocumentTab({ icon: GALLERY_PEN, label: name, open: i === this.openTab, closeLabel: `Close ${name}`,
+              badge: i === 2 ? GALLERY_SEARCH : '', badgeLabel: 'Beside', theme: this.theme,
+              controlId: `gallery-doc-tab-${i}-${this.theme}`, onOpen: () => {
+                this.openTab = i;
+              } })
+          }, (name: string) => name)
+        }
+        .width('100%')
+        .height(48)
+        .padding({ left: Spacing.s2 })
+        .backgroundColor(InkDocumentTabsLook.of(InkTheme.colors(InkTheme.modeOf(this.theme))).strip)
+      } else if (this.entry === 'split-view') {
+        Row() {
+          Text('Physics lab').layoutWeight(1).fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurface)
+            .textAlign(TextAlign.Center)
+          InkSplitDivider({ dragging: this.splitDragging, label: 'Divider', theme: this.theme })
+            .onTouch((e: TouchEvent) => {
+              this.splitDragging = e.type === TouchType.Down || e.type === TouchType.Move;
+            })
+          Text('Lecture 4.pdf').layoutWeight(1).fontColor(InkTheme.colors(InkTheme.modeOf(this.theme)).onSurface)
+            .textAlign(TextAlign.Center)
+        }
+        .width('100%')
+        .height(120)
+      } else if (this.entry === 'page-position-pill') {
+        Row({ space: Spacing.s3 }) {
+          InkPagePill({ label: '47 / 48', spoken: 'Page 47 of 48', theme: this.theme })
+          InkPagePill({ label: '150 %', spoken: 'Zoom 150 percent', theme: this.theme })
+        }
       }
     }
     .alignItems(HorizontalAlign.Start)

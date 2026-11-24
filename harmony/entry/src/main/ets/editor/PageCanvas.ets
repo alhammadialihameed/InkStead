@@ -134,7 +134,7 @@ import { MathPrefs } from '../math/MathModel';
 import { inkMenu } from '../design/SheetStyle';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PenPressure } from '../common/PenPressure';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkEditBarLook } from 'inkdesign';
 
 interface ScreenPoint {
   x: number;
@@ -784,6 +784,11 @@ export struct PageCanvas {
   // rectangle, then Cut, Copy, Duplicate, Color, Delete and More, each an icon over its name.
   // The count sits over the bar as a dark tag.
 
+  /** Edit bar (group 2): the lasso bar's colors from its element tokens. */
+  private eb(): InkEditBarLook {
+    return InkEditBarLook.of(this.c());
+  }
+
   @Builder
   selectionBar() {
     Column({ space: Spacing.s2 }) {
@@ -793,13 +798,13 @@ export struct PageCanvas {
       if (this.viewW >= 560) {
         Row({ space: 2 }) {
           this.selectionGripAndMode()
-          Divider().vertical(true).height(28).color(this.c().outline).margin({ left: 6, right: 6 })
+          Divider().vertical(true).height(28).color(this.eb().divider).margin({ left: 6, right: 6 })
           this.selectionActions()
         }
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
         .borderRadius(20)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline })
+        .backgroundColor(this.eb().bar)
+        .border({ width: 1, color: this.eb().edge })
         .shadow(ShadowStyle.OUTER_DEFAULT_SM)
       } else {
         Column({ space: 4 }) {
@@ -813,8 +818,8 @@ export struct PageCanvas {
         .width('100%')
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
         .borderRadius(20)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline })
+        .backgroundColor(this.eb().bar)
+        .border({ width: 1, color: this.eb().edge })
         .shadow(ShadowStyle.OUTER_DEFAULT_SM)
       }
     }
@@ -832,7 +837,7 @@ export struct PageCanvas {
     // M9: hold and drag the grip to take the selection to the other side of a split view.
     Text('⠿')
       .fontSize(TypeSize.body)
-      .fontColor(this.c().onSurfaceMuted)
+      .fontColor(this.eb().meta)
       .constraintSize({ minHeight: Size.hitTarget })
       .padding({ start: LengthMetrics.vp(Spacing.s1), end: LengthMetrics.vp(Spacing.s1) })
       .accessibilityText($r('app.string.tabs_drag_selection'))
@@ -847,7 +852,7 @@ export struct PageCanvas {
     }
     .padding(3)
     .borderRadius(10)
-    .backgroundColor(this.c().surfaceSunken)
+    .backgroundColor(this.eb().highlight)
   }
 
   @Builder
@@ -866,11 +871,11 @@ export struct PageCanvas {
       this.onToast($r('app.string.canvas_toast_duplicated'));
     })
     Column({ space: 3 }) {
-      InkIcon({ path: IconPaths.palette, color: this.c().onSurface, iconSize: 21 })
+      InkIcon({ path: IconPaths.palette, color: this.eb().label, iconSize: 21 })
       Text($r('app.string.canvas_color'))
         .fontSize(TypeSize.caption)
         .fontWeight(FontWeights.callout)
-        .fontColor(this.c().onSurface)
+        .fontColor(this.eb().label)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
@@ -886,11 +891,11 @@ export struct PageCanvas {
       this.onToast($r('app.string.canvas_toast_deleted'));
     }, true)
     Column({ space: 3 }) {
-      InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 21 })
+      InkIcon({ path: IconPaths.more, color: this.eb().label, iconSize: 21 })
       Text($r('app.string.more'))
         .fontSize(TypeSize.caption)
         .fontWeight(FontWeights.callout)
-        .fontColor(this.c().onSurface)
+        .fontColor(this.eb().label)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
