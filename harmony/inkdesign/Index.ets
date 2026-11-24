@@ -362,7 +362,6 @@ export {
   InkDeviceIcons,
   InkDeviceKind,
   InkDeviceRow,
-  InkDeviceSync,
   InkJoinRequest,
   InkLabelAction,
   InkLockedTab,

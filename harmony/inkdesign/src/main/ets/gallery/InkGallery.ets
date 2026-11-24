@@ -140,7 +140,6 @@ import {
   InkDeviceDetail,
   InkDeviceKind,
   InkDeviceRow,
-  InkDeviceSync,
   InkJoinRequest,
   InkLabelAction,
   InkLockedTab,
@@ -1946,10 +1945,10 @@ struct InkGallerySamples {
         Column() {
           InkDeviceRow({ kind: InkDeviceKind.TABLET, name: 'MatePad Pro', meta: 'Synced 2 minutes ago',
             thisDevice: 'This device', stateWords: 'Synced', theme: this.theme, controlId: `gallery-device-${this.theme}` })
-          InkDeviceRow({ kind: InkDeviceKind.PHONE, name: 'Pura 70', meta: 'Syncing now', state: InkDeviceSync.SYNCING,
+          InkDeviceRow({ kind: InkDeviceKind.PHONE, name: 'Pura 70', meta: 'Syncing now', state: InkSyncState.SYNCING,
             stateWords: 'Syncing', theme: this.theme })
           InkDeviceRow({ kind: InkDeviceKind.LAPTOP, name: 'MateBook', meta: 'Seen 3 days ago',
-            state: InkDeviceSync.OFFLINE, stateWords: 'Offline', divider: false, theme: this.theme })
+            state: InkSyncState.OFFLINE, stateWords: 'Offline', divider: false, theme: this.theme })
           InkDeviceDetail({ keyName: 'Fingerprint', value: '4F2A 91C0', mono: true, theme: this.theme })
         }
         .width(360)

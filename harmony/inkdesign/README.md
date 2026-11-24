@@ -154,7 +154,7 @@ checked in the local tests against its page).
 
 Every element's colors are in `security/InkSecurityLooks.ets` (one `…Look` per element, from its element tokens,
 each checked in the local tests against its page). The names match Android's `InkSecurityPieces.kt`; the
-device row's state is `InkDeviceSync` here, since `InkSyncState` is group 3's Sync status.
+device row's state is group 3's `InkSyncState`, as on Android (Attention in danger with its icon).
 
 | Element | Code | Ladder step | Check on a device |
 |---|---|---|---|

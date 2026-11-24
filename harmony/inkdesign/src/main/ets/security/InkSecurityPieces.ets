@@ -8,6 +8,7 @@ import { inkString } from '../InkText';
 import { InkSelectedButton } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { InkPalettePoint } from '../tools/InkToolPanels';
+import { InkSyncState, InkSyncStatusLook } from '../feedback/InkStatus';
 import {
   InkAppLockLook,
   InkAuthorColorsLook,
@@ -21,7 +22,7 @@ import {
 } from './InkSecurityLooks';
 
 // Group 9 (security, devices and sharing). The names match Android's InkSecurityPieces.kt; the
-// device row's state is InkDeviceSync here, since InkSyncState is group 3's Sync status.
+// device row's state is group 3's InkSyncState, as on Android.
 
 /** An action in words: its label, whether it works now, and its id for the tests. */
 export class InkLabelAction {
@@ -650,13 +651,6 @@ export enum InkDeviceKind {
   LAPTOP = 'laptop'
 }
 
-/** Where a device stands with sync: an icon and words at the end of its row. */
-export enum InkDeviceSync {
-  SYNCED = 'synced',
-  SYNCING = 'syncing',
-  OFFLINE = 'offline'
-}
-
 /** The device icons (stand-ins until design/icons' tablet, phone and laptop are in IconPaths). */
 export class InkDeviceIcons {
   static of(kind: InkDeviceKind): string {
@@ -669,12 +663,15 @@ export class InkDeviceIcons {
     return 'M 5 4 L 19 4 L 19 20 L 5 20 Z M 11 17 L 13 17';
   }
 
-  /** The state's color. Pure, for the tests. */
-  static stateColor(look: InkDeviceRowLook, state: InkDeviceSync): string {
-    if (state === InkDeviceSync.SYNCING) {
+  /** The state's color (group 3's sync states, as Android): Attention in danger. Pure, for the tests. */
+  static stateColor(look: InkDeviceRowLook, state: InkSyncState): string {
+    if (state === InkSyncState.SYNCING || state === InkSyncState.INDEXING) {
       return look.syncing;
     }
-    return state === InkDeviceSync.OFFLINE ? look.offline : look.synced;
+    if (state === InkSyncState.ATTENTION) {
+      return look.danger;
+    }
+    return state === InkSyncState.OFFLINE ? look.offline : look.synced;
   }
 }
 
@@ -690,7 +687,7 @@ export struct InkDeviceRow {
   @Prop name: string = '';
   @Prop meta: string = '';
   @Prop thisDevice: ResourceStr = '';
-  @Prop state: InkDeviceSync = InkDeviceSync.SYNCED;
+  @Prop state: InkSyncState = InkSyncState.SYNCED;
   @Prop stateWords: string = '';
   @Prop divider: boolean = true;
   @Prop theme: string = '';
@@ -719,8 +716,7 @@ export struct InkDeviceRow {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         Row({ space: 4 }) {
-          InkIcon({ path: this.state === InkDeviceSync.OFFLINE ? InkGlyphs.cloudOff :
-            (this.state === InkDeviceSync.SYNCING ? InkGlyphs.sync : InkGlyphs.check),
+          InkIcon({ path: InkSyncStatusLook.glyph(this.state),
             color: InkDeviceIcons.stateColor(this.look(), this.state), iconSize: 16 })
           Text(this.stateWords).fontSize(TypeSize.footnote).fontColor(this.look().state)
         }
