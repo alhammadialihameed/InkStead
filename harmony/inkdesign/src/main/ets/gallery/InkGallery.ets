@@ -236,6 +236,7 @@ struct InkGallerySamples {
           InkButton({ label: 'Choose folder', variant: InkButtonVariant.SECONDARY, theme: this.theme })
           InkButton({ label: 'Cancel', variant: InkButtonVariant.QUIET, theme: this.theme })
           InkButton({ label: 'Delete forever', variant: InkButtonVariant.DANGER, theme: this.theme })
+          InkButton({ label: 'Remove', variant: InkButtonVariant.QUIET_DANGER, theme: this.theme })
           InkButton({ label: 'More', variant: InkButtonVariant.ICON, icon: $r('sys.media.ohos_ic_public_more'),
             theme: this.theme })
         }
@@ -246,6 +247,7 @@ struct InkGallerySamples {
             theme: this.theme })
           InkButton({ label: 'Cancel', variant: InkButtonVariant.QUIET, available: false, theme: this.theme })
           InkButton({ label: 'Delete forever', variant: InkButtonVariant.DANGER, available: false, theme: this.theme })
+          InkButton({ label: 'Remove', variant: InkButtonVariant.QUIET_DANGER, available: false, theme: this.theme })
           InkButton({ label: 'More', variant: InkButtonVariant.ICON, icon: $r('sys.media.ohos_ic_public_more'),
             available: false, theme: this.theme })
         }

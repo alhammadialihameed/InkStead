@@ -15,7 +15,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
 import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkChoiceCard, InkTextField } from 'inkdesign';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -178,43 +178,25 @@ export struct ChooseSyncView {
     .alignItems(HorizontalAlign.Start)
   }
 
-  /** One choice card; the selected one has the accent ring. */
+  /** One choice card (Choice card): the chosen one has the accent edge and the radio. */
   @Builder
   option(id: string, icon: string, title: Resource, sub: Resource, enabled: boolean) {
-    Row({ space: Spacing.s3 }) {
+    InkChoiceCard({
+      title: title,
+      line: sub,
+      selected: this.method === id,
+      available: enabled,
+      group: 'syncMethod',
+      controlId: `syncMethod-${id}`,
+      onChoose: () => {
+        if (!this.busy) {
+          this.method = id;
+          this.failure = '';
+        }
+      }
+    }) {
       InkIcon({ path: icon, color: enabled ? this.c().accent : this.c().onSurfaceMuted })
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(enabled ? this.c().onSurface : this.c().onSurfaceMuted)
-        Text(sub)
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Radio({ value: id, group: 'syncMethod' })
-        .checked(this.method === id)
-        .enabled(enabled)
-        .radioStyle({ checkedBackgroundColor: this.c().accent })
-        .hitTestBehavior(HitTestMode.None)
     }
-    .width('100%')
-    .constraintSize({ minHeight: Size.hitTarget + 16 })
-    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-    .borderRadius(Radius.l)
-    .backgroundColor(this.method === id ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.method === id ? 2 : 0, color: this.c().accent, radius: Radius.l })
-    .opacity(enabled ? 1 : 0.6)
-    .accessibilityGroup(true)
-    .onClick(() => {
-      if (enabled && !this.busy) {
-        this.method = id;
-        this.failure = '';
-      }
-    })
-    .id(`syncMethod-${id}`)
   }
 
   @Builder

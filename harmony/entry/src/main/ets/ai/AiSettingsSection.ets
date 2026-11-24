@@ -462,14 +462,14 @@ export struct AiSettingsSection {
         .layoutWeight(1)
         .divider({ strokeWidth: 1, color: this.c().outline })
       }
-      Button($r('app.string.ai_clear_log'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().danger)
-        .backgroundColor(Color.Transparent)
-        .enabled(this.log.length > 0)
+      InkButton({
+        label: $r('app.string.ai_clear_log'),
+        variant: InkButtonVariant.QUIET_DANGER,
+        available: this.log.length > 0,
+        controlId: 'aiClearLog',
+        onTap: () => this.confirmClear()
+      })
         .margin(Spacing.s4)
-        .onClick(() => this.confirmClear())
-        .id('aiClearLog')
     }
     .width('100%')
     .height('100%')
