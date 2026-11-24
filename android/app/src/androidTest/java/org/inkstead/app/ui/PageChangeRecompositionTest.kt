@@ -12,6 +12,7 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.EditorCompositions
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,7 @@ class PageChangeRecompositionTest {
 
         assertEquals("the notebook's host was built again for 2 page changes", 0, EditorCompositions.host - host)
         // Today: once per page change (see above); it must not grow.
-        assertEquals("the editor screen ran more than once per page change", true, EditorCompositions.screen - screen <= 2)
+        val screens = EditorCompositions.screen - screen
+        assertTrue("the editor screen ran $screens times for 2 page changes", screens <= 2)
     }
 }
