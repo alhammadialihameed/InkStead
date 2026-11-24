@@ -4,6 +4,7 @@ import { LibraryItem } from 'libinkstead_ohos.so';
 import { NavItem, PHONE_TABS } from '../common/Destinations';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
+import { AppSettings } from '../common/AppSettings';
 import { FrameHeader } from './FrameHeader';
 import { PlaceholderView } from './Overlays';
 import { PlaceContent } from './PlaceContent';
@@ -99,6 +100,7 @@ export struct PhoneFrame {
     }
     .scrollable(false)
     .barMode(BarMode.Fixed)
+    .barHeight(InkTabBarLook.height(AppSettings.fontScale()))
     .barBackgroundColor(InkTabBarLook.of(this.c()).bar)
     .divider({ strokeWidth: 1, color: InkTabBarLook.of(this.c()).divider })
     .onChange((index: number) => {

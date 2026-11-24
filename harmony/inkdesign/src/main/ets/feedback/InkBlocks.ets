@@ -6,6 +6,7 @@ import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { InkGlyphs } from './InkGlyphs';
 import { inkString } from '../InkText';
+import { InkAnnounce } from '../InkAnnounce';
 import { inkIsSet, inkTextAction } from './InkNotices';
 import { InkCheckboxRow } from '../controls/InkCheckbox';
 
@@ -168,11 +169,24 @@ export struct InkReminderCard {
   @Prop source: ResourceStr = '';
   @Prop laterLabel: ResourceStr = $r('app.string.ink_reminder_later');
   @Prop doneLabel: ResourceStr = $r('app.string.ink_reminder_done');
+  /** Said to the screen reader when it appears; false when the screen says it itself. */
+  @Prop announce: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onLater: () => void = () => {};
   onDone: () => void = () => {};
+
+  aboutToAppear(): void {
+    if (this.announce) {
+      const ctx = this.getUIContext().getHostContext();
+      const words: string[] = [inkString(ctx, $r('app.string.ink_reminder')), inkString(ctx, this.when)];
+      if (inkIsSet(this.task)) {
+        words.push(inkString(ctx, this.task));
+      }
+      InkAnnounce.say(ctx, words.join(', '));
+    }
+  }
 
   build() {
     Column({ space: Spacing.s2 }) {

@@ -496,7 +496,8 @@ export struct InkVersionRow {
         }
       }
       .width(16)
-      .height('100%')
+      // As tall as the row, so the line reaches the next version.
+      .alignSelf(ItemAlign.Stretch)
       .padding({ top: Spacing.s3 })
       Column({ space: 2 }) {
         Row({ space: Spacing.s2 }) {

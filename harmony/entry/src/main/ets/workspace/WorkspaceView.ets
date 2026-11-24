@@ -243,6 +243,8 @@ export struct WorkspaceView {
       badgeLabel: this.splitOn() && i === splitIndex(this.workspace) ? $r('app.string.tabs_beside') :
         $r('app.string.tabs_floating'),
       closeLabel: $r('app.string.tabs_close_named', this.label(chip)),
+      // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
+      hint: $r('app.string.a11y_tab_actions'),
       maxWidth: CHIP_MAX_W,
       controlId: `tab-${i}`,
       onOpen: () => this.change(activateTab(this.workspace, i)),
@@ -250,8 +252,6 @@ export struct WorkspaceView {
     })
       .bindContextMenu(this.tabMenu(i), ResponseType.LongPress, inkContextMenu())
       .bindContextMenu(this.tabMenu(i), ResponseType.RightClick, inkContextMenu())
-      // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
-      .accessibilityDescription($r('app.string.a11y_tab_actions'))
   }
 
   @Builder
@@ -308,7 +308,9 @@ export struct WorkspaceView {
       dragging: this.dragRatio >= 0,
       dividerWidth: DIVIDER_W,
       label: $r('app.string.tabs_divider'),
-      controlId: 'tabsDivider'
+      percent: 100 * (this.dragRatio >= 0 ? this.dragRatio : clampRatio(Number(this.workspace.splitRatio))),
+      controlId: 'tabsDivider',
+      onStep: (direction: number) => this.stepDivider(direction)
     })
     .gesture(
       PanGesture({ direction: PanDirection.Horizontal, distance: 1 })
@@ -420,6 +422,13 @@ export struct WorkspaceView {
       this.pip = defaultPipFrame(this.areaW, this.areaH, this.layoutRtl);
     }
     this.change(floatTab(this.workspace, i));
+  }
+
+  /** An arrow key on the divider: 5 % at a time, toward the side the arrow points to on screen. */
+  private stepDivider(direction: number): void {
+    const step = (this.layoutRtl ? 0 - direction : direction) * 0.05;
+    this.dragRatio = clampRatio(clampRatio(Number(this.workspace.splitRatio)) + step);
+    this.endDividerDrag();
   }
 
   private endDividerDrag(): void {
