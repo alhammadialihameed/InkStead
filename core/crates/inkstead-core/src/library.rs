@@ -337,7 +337,7 @@ impl Library {
             ));
         }
         let cache = Arc::new(match &options.app_data_dir {
-            Some(dir) => Cache::open(&dir.join("libraries").join(&info.id))?,
+            Some(dir) => Cache::open(&claim_library_data(dir, &info.id, &root)?)?,
             None => Cache::in_memory()?,
         });
         let cloud = options.cloud_folder.then(|| {
@@ -1019,6 +1019,44 @@ impl Library {
 }
 
 /// True when one path is inside the other.
+/// The file in a library's app data folder that names the library folder it belongs to.
+const ROOT_MARKER: &str = "root";
+
+/// The app data folder of library `id` at `root`, kept for that folder: another folder on this
+/// device whose library has the same id (a copy of the folder, or a shared `library.json`
+/// that names another library's id) is refused while the folder that has it is there, so the
+/// two never share a cache, keys or sync settings. A library that moved (its old folder is
+/// gone, or holds another library now) takes its data with it.
+pub(crate) fn claim_library_data(app_data: &Path, id: &str, root: &Path) -> Result<PathBuf> {
+    let dir = crate::ids::library_data_dir(app_data, id)?;
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let here = canon(root);
+    let marker = dir.join(ROOT_MARKER);
+    if let Ok(text) = fs::read_to_string(&marker) {
+        let other = PathBuf::from(text.trim_end_matches('\n'));
+        if canon(&other) != here && library_id_at(&other).as_deref() == Some(id) {
+            return Err(Error::InvalidArgument(format!(
+                "another library on this device already has this library's id: {}",
+                other.display()
+            )));
+        }
+    }
+    fs::create_dir_all(&dir).at(&dir)?;
+    let text = here.to_string_lossy().into_owned();
+    if fs::read_to_string(&marker).ok().as_deref() != Some(text.as_str()) {
+        crate::util::write_atomic(&marker, text.as_bytes())?;
+    }
+    Ok(dir)
+}
+
+/// The id of the library at `root`, when there is one.
+fn library_id_at(root: &Path) -> Option<String> {
+    let bytes = fs::read(root.join(INKSTEAD_DIR).join(LIBRARY_FILE)).ok()?;
+    serde_json::from_slice::<LibraryInfo>(&bytes)
+        .ok()
+        .map(|i| i.id)
+}
+
 fn paths_overlap(a: &Path, b: &Path) -> bool {
     let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
     let (a, b) = (canon(a), canon(b));
