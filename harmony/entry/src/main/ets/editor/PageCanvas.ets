@@ -4274,8 +4274,11 @@ export struct PageCanvas {
         return;
       }
       const now = Date.now();
-      // Hold to shape: the core says when the drawing stroke has rested long enough (#203).
-      let redraw = input.tick(now, this.drawId >= 0 && this.touches.shapeHoldIn(now) === 0);
+      // Hold to shape: the core says when the drawing stroke has rested long enough (#203). Not
+      // while a held finger changes the stroke (PEN-31): its straight line keeps the 15° snap, as on
+      // Android, even when a busy main thread makes the pen rest.
+      const holdToShape = this.drawId >= 0 && this.modifierFinger < 0 && this.touches.shapeHoldIn(now) === 0;
+      let redraw = input.tick(now, holdToShape);
       if (input.laser.points.length > 0) {
         input.laser.prune(now);
         redraw = true;
