@@ -154,6 +154,36 @@ export {
   InkTrayPenSlot,
   PenTileWidth
 } from './src/main/ets/tools/InkToolTray';
+export {
+  InkAddPageOptionsLook,
+  InkColorPickerLook,
+  InkConnectorLook,
+  InkFingerChipLook,
+  InkFormulaGraphLook,
+  InkGuideLineLook,
+  InkLaserPointerLook,
+  InkLassoSelectionLook,
+  InkLayersPanelLook,
+  InkLinkChipLook,
+  InkLiveMathAnswerLook,
+  InkLockBadgeLook,
+  InkOutlineLook,
+  InkPageStripLook,
+  InkPageThumbnailLook,
+  InkPresenceCursorLook,
+  InkQuickPaletteLook,
+  InkRulerLook,
+  InkShapePickerLook,
+  InkStickerPickerLook,
+  InkStickyNoteLook,
+  InkTableLook,
+  InkTapeStripLook,
+  InkTextBoxLook,
+  InkToolOptionsPanelLook,
+  InkVideoOnPageLook,
+  InkWhiteboardMinimapLook,
+  InkZoomWindowLook
+} from './src/main/ets/tools/InkToolLooks';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
