@@ -22,7 +22,8 @@ internal fun SideOrUnder(modifier: Modifier = Modifier, gap: Dp = 16.dp, content
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val c = control.measure(loose)
         val labelMin = label.minIntrinsicWidth(constraints.maxHeight)
-        val width = constraints.maxWidth
+        // Without a bound (asked for its intrinsic size, as a FlowRow does) it takes its natural width side by side.
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else labelMin + space + c.width
         if (labelMin + space + c.width <= width) {
             val l = label.measure(loose.copy(maxWidth = width - space - c.width))
             val height = maxOf(l.height, c.height)
@@ -32,7 +33,7 @@ internal fun SideOrUnder(modifier: Modifier = Modifier, gap: Dp = 16.dp, content
             }
         } else {
             val l = label.measure(loose)
-            layout(width, l.height + space / 2 + c.height) {
+            layout(width.coerceAtLeast(maxOf(l.width, c.width)), l.height + space / 2 + c.height) {
                 l.placeRelative(0, 0)
                 c.placeRelative(0, l.height + space / 2)
             }
