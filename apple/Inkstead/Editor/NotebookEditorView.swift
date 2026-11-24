@@ -96,6 +96,7 @@ struct NotebookEditorView: View {
     @State private var isFirstNotebook = false
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
+    @Environment(\.isEditorWarmUp) private var isWarmUp
     /// The tab this editor shows, in the workspace (M9).
     @Environment(\.workspacePane) private var pane
 
@@ -232,6 +233,7 @@ struct NotebookEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear {
+            guard !isWarmUp else { return }
             Tips.shared.dismiss()
             leaveFirstNotebook()
             model.library.presenceView(item: nil, page: nil)
@@ -504,6 +506,7 @@ struct NotebookEditorView: View {
         .inkAnimation(Tokens.Motion.crossfade, value: model.hasEdits)
         // Flow 2: the first-use line over the tray, once (Tips, flow 11).
         .task {
+            guard !isWarmUp else { return }
             try? await Task.sleep(for: .milliseconds(600))
             if !model.isReadOnly, !isCompact, placement == .floating, !isFirstNotebook, !model.hasEdits {
                 Tips.shared.show(.penSettings)

@@ -309,12 +309,22 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-demo.perf") {
                 DemoContent.seedPerfNotebook(backend)
             }
+            // Performance runs: the performance notebook opened and closed three times once the
+            // launch's deferred work is done, with no test tool reading the screen (#183).
+            if ProcessInfo.processInfo.arguments.contains("-perf.openCycle") {
+                StartupGate.shared.later("perf: open cycle") { [weak self] in self?.runOpenCycle() }
+            }
             if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
                 DemoContent.seed(backend)
             } else if let sample,
                       let entry = (try? backend.listFolder("", sort: SortSpec()))?.first(where: { $0.fileName == sample }) {
                 // Left behind when this iPad joins another library, unless it was written in.
                 StarterContent.remember(entry)
+            }
+            // #183: the editor built once out of sight, so the first notebook opened opens as fast as
+            // the next ones; not when the launch already brought a notebook back.
+            StartupGate.shared.later("launch: warm editor") { [weak self] in
+                if self?.presented == nil, !ProcessInfo.processInfo.arguments.contains("-perf.noWarmEditor") { EditorWarmUp.run() }
             }
             isLoaded = true
             refreshEncryption()
@@ -497,6 +507,28 @@ final class LibraryStore {
         }
         try? backend.markOpened(entry.path)
         if entry.kind != .folder { RecentActivity.touch(entry.path) }
+    }
+
+    /// `-perf.openCycle` (docs/perf/measuring.md): opens the performance notebook three times, 3 s apart,
+    /// and logs the time from the open to the first frame after it, which the frame counter's late
+    /// frames then break down.
+    private func runOpenCycle() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            guard let entry = (try? backend?.listFolder("", sort: SortSpec()))?
+                .first(where: { $0.kind == .notebook && $0.name == "Performance notebook" }) else { return }
+            for round in 1...3 {
+                let start = ContinuousClock.now
+                open(entry)
+                FrameClock.shared.afterNextFrame {
+                    Perf.log.notice(
+                        "open cycle \(round, privacy: .public): first frame after \(Perf.milliseconds(ContinuousClock.now - start), privacy: .public) ms")
+                }
+                try? await Task.sleep(for: .seconds(3))
+                closePresented()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
     }
 
     /// The open items were brought back at launch, over a library that was never
