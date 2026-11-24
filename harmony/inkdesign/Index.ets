@@ -46,6 +46,7 @@ export { INK_EYE_TINT_KEY, InkOverlay, InkOverlayLook } from './src/main/ets/con
 export { InkCard, InkCardLook } from './src/main/ets/containers/InkCard';
 export { InkSectionHeader, InkSectionHeaderKind, InkSectionHeaderLook } from './src/main/ets/containers/InkSectionHeader';
 export { InkMenuItemLook, InkMenuItemStyle } from './src/main/ets/containers/InkMenuItemStyle';
+export { InkFindBar, InkFindBarLook } from './src/main/ets/containers/InkFindBar';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

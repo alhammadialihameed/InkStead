@@ -95,6 +95,18 @@
     {
       "name": "ink_section_folded",
       "value": "مطوي"
+    },
+    {
+      "name": "ink_find_previous",
+      "value": "التطابق السابق"
+    },
+    {
+      "name": "ink_find_next",
+      "value": "التطابق التالي"
+    },
+    {
+      "name": "ink_find_done",
+      "value": "تم"
     }
   ]
 }

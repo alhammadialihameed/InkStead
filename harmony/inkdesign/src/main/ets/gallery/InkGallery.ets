@@ -31,6 +31,7 @@ import { InkOverlay } from '../containers/InkOverlay';
 import { InkCard } from '../containers/InkCard';
 import { InkSectionHeader, InkSectionHeaderKind } from '../containers/InkSectionHeader';
 import { InkMenuItemStyle } from '../containers/InkMenuItemStyle';
+import { InkFindBar } from '../containers/InkFindBar';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -88,7 +89,8 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('popover', 'Popover', 2),
     new InkGalleryEntry('list-menu', 'List menu', 2),
     new InkGalleryEntry('card', 'Card', 2),
-    new InkGalleryEntry('section-header', 'Section header', 2)
+    new InkGalleryEntry('section-header', 'Section header', 2),
+    new InkGalleryEntry('find-bar', 'Find bar', 2)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -216,6 +218,8 @@ struct InkGallerySamples {
   @State sheetOpen: boolean = false;
   @State popoverOpen: boolean = false;
   @State overdueFolded: boolean = false;
+  @State findQuery: string = 'pendulum';
+  @State findAt: number = 1;
   @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
     new InkFilterValue('Very long folder name from last year', 2)];
 
@@ -699,6 +703,27 @@ struct InkGallerySamples {
         })
         InkSectionHeader({ title: 'Today', count: 5, theme: this.theme })
         InkSectionHeader({ title: 'Sync', kind: InkSectionHeaderKind.SETTINGS, theme: this.theme })
+      } else if (this.entry === 'find-bar') {
+        InkFindBar({
+          query: this.findQuery,
+          placeholder: 'Find in notebook',
+          countText: this.findQuery.length > 0 ? `${this.findAt} of 6` : '',
+          hasMatches: this.findQuery.length > 0,
+          focusFirst: false,
+          theme: this.theme,
+          controlId: `gallery-find-${this.theme}`,
+          onQuery: (q: string) => {
+            this.findQuery = q;
+          },
+          onPrevious: () => {
+            this.findAt = this.findAt > 1 ? this.findAt - 1 : 6;
+          },
+          onNext: () => {
+            this.findAt = this.findAt < 6 ? this.findAt + 1 : 1;
+          }
+        })
+        InkFindBar({ query: 'phyx', placeholder: 'Find in notebook', countText: 'No matches', hasMatches: false,
+          focusFirst: false, theme: this.theme })
       }
     }
     .alignItems(HorizontalAlign.Start)

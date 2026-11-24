@@ -4,6 +4,7 @@ import { describe, expect, it } from '@ohos/hypium';
 import {
   InkButtonLook,
   InkCardLook,
+  InkFindBarLook,
   InkMenuItemLook,
   InkOverlayLook,
   InkSectionHeaderLook,
@@ -565,11 +566,26 @@ export default function inkDesignTest() {
       });
     });
 
+    it('findBarTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkFindBarLook.of(c);
+        expect(look.fill).assertEqual(c.surfaceRaised);        // find-bar-fill
+        expect(look.edge).assertEqual(c.outline);              // find-bar-edge
+        expect(look.field).assertEqual(c.surfaceSunken);       // find-bar-field
+        expect(look.query).assertEqual(c.onSurface);           // find-bar-query
+        expect(look.placeholder).assertEqual(c.onSurfaceMuted); // find-bar-placeholder
+        expect(look.count).assertEqual(c.onSurfaceMuted);      // find-bar-count
+        expect(look.step).assertEqual(c.onSurface);            // find-bar-step
+        expect(look.done).assertEqual(c.accent);               // find-bar-done
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
-        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header'].forEach((id: string) => {
+        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.
