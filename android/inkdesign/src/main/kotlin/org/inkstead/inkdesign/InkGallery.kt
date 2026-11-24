@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.inkdesign
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.toColorScheme
+
+/** One element in the gallery: its id (`design/elements/<id>.json`), name, group, and its states and variants. */
+class GalleryEntry(
+    val id: String,
+    val name: String,
+    val group: Int,
+    val content: @Composable () -> Unit,
+)
+
+/** Every element InkDesign has, in the build order of the element list. */
+val InkGalleryEntries: List<GalleryEntry> = listOf(
+    GalleryEntry("switch", "Switch", 1) { SwitchGallery() },
+    GalleryEntry("button", "Button", 1) { ButtonGallery() },
+    GalleryEntry("checkbox", "Checkbox", 1) { CheckboxGallery() },
+    GalleryEntry("segmented-control", "Segmented control", 1) { SegmentedGallery() },
+    GalleryEntry("tabs", "Tabs", 1) { TabsGallery() },
+    GalleryEntry("slider", "Slider", 1) { SliderGallery() },
+    GalleryEntry("stepper", "Stepper", 1) { StepperGallery() },
+    GalleryEntry("text-field", "Text field", 1) { TextFieldGallery() },
+    GalleryEntry("search-field", "Search field", 1) { SearchFieldGallery() },
+    GalleryEntry("tag-chip", "Tag and filter chip", 1) { TagChipGallery() },
+    GalleryEntry("filter-menu-chip", "Filter menu chip", 1) { FilterMenuChipGallery() },
+    GalleryEntry("choice-card", "Choice card", 1) { ChoiceCardGallery() },
+    GalleryEntry("date-quick-picks", "Date quick picks", 1) { DatePicksGallery() },
+    GalleryEntry("calendar", "Calendar", 1) { CalendarGallery() },
+    GalleryEntry("composer", "Composer", 1) { ComposerGallery() },
+    GalleryEntry("dialog", "Dialog", 1) { DialogGallery() },
+    GalleryEntry("font-picker", "Font picker", 1) { FontPickerGallery() },
+)
+
+/** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
+@Composable
+fun InkTheme(theme: InkTokens.Theme, content: @Composable () -> Unit) {
+    val dark = theme == InkTokens.Theme.DARK || theme == InkTokens.Theme.HC_DARK
+    MaterialTheme(colorScheme = theme.colors.toColorScheme(dark)) {
+        CompositionLocalProvider(LocalInkColors provides theme.colors, content = content)
+    }
+}
+
+/** The gallery: every element in every state, in [theme], on the surface. */
+@Composable
+fun InkGallery(theme: InkTokens.Theme, modifier: Modifier = Modifier, only: String? = null) {
+    InkTheme(theme) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = modifier
+                .fillMaxSize()
+                .background(LocalInkColors.current.surface)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            for (entry in InkGalleryEntries.filter { only == null || it.id == only }) {
+                Column(Modifier.fillMaxWidth().testTag("gallery-${entry.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        entry.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LocalInkColors.current.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    entry.content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchGallery() {
+    var streak by remember { mutableStateOf(false) }
+    var reminders by remember { mutableStateOf(true) }
+    InkSwitchRow(
+        title = "Show streak",
+        hint = "On the Study screen",
+        checked = streak,
+        onCheckedChange = { streak = it },
+        modifier = Modifier.testTag("switch-row-off"),
+    )
+    InkSwitchRow(
+        title = "Reminders",
+        checked = reminders,
+        onCheckedChange = { reminders = it },
+        modifier = Modifier.testTag("switch-row-on"),
+    )
+    InkSwitchRow("Sync over mobile data", checked = false, onCheckedChange = {}, enabled = false, modifier = Modifier.testTag("switch-row-disabled-off"))
+    InkSwitchRow("Back up every day", checked = true, onCheckedChange = {}, enabled = false, modifier = Modifier.testTag("switch-row-disabled-on"))
+}
+
+@Composable
+private fun ButtonGallery() {
+    var pressed by remember { mutableStateOf(0) }
+    InkButtonRow(Modifier.fillMaxWidth().testTag("button-row")) {
+        InkButton("Choose folder", { pressed++ }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("button-secondary"))
+        InkButton("Import PDF", { pressed++ }, modifier = Modifier.testTag("button-primary"))
+    }
+    InkButtonRow(Modifier.fillMaxWidth()) {
+        InkButton("Cancel", {}, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("button-quiet"))
+        InkButton("Delete forever", {}, style = InkButtonStyle.Danger, modifier = Modifier.testTag("button-danger"))
+    }
+    InkButtonRow(Modifier.fillMaxWidth()) {
+        InkButton("Choose folder", {}, style = InkButtonStyle.Secondary, enabled = false, modifier = Modifier.testTag("button-secondary-disabled"))
+        InkButton("Import PDF", {}, enabled = false, modifier = Modifier.testTag("button-primary-disabled"))
+    }
+    androidx.compose.foundation.layout.Row {
+        InkIconButton(InkIcon.More, "More", {}, modifier = Modifier.testTag("button-icon-more"))
+        InkIconButton(InkIcon.Close, "Close", {}, modifier = Modifier.testTag("button-icon-close"))
+        InkIconButton(InkIcon.More, "More", {}, enabled = false, modifier = Modifier.testTag("button-icon-disabled"))
+    }
+    Text("Pressed $pressed times", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("button-pressed"))
+}
+
+@Composable
+private fun CheckboxGallery() {
+    var lines by remember { mutableStateOf(true) }
+    var dots by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(0) }
+    InkCheckboxRow("Lines", checked = lines, onCheckedChange = { lines = it }, modifier = Modifier.testTag("checkbox-row-on"))
+    InkCheckboxRow("Dots", checked = dots, onCheckedChange = { dots = it }, modifier = Modifier.testTag("checkbox-row-off"))
+    InkCheckboxRow("Grid", checked = true, onCheckedChange = {}, enabled = false, modifier = Modifier.testTag("checkbox-row-disabled-on"))
+    InkTaskRow(
+        text = "Hand in the lab report",
+        meta = "Friday, Chemistry",
+        done = report,
+        onDoneChange = { report = it },
+        onOpen = { opened++ },
+        modifier = Modifier.testTag("checkbox-task"),
+    )
+    Text("Opened $opened times", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("checkbox-opened"))
+}
+
+@Composable
+private fun SegmentedGallery() {
+    var panel by remember { mutableStateOf(0) }
+    InkSegmented(listOf("Pages", "Outline", "Bookmarks"), panel, { panel = it }, modifier = Modifier.testTag("segmented-text"))
+    // The icon segments (Grid or List) wait for grid and list in design/icons.
+    InkSegmented(listOf("Short", "Detailed", "Key points", "Action items"), 1, {}, enabled = false, modifier = Modifier.testTag("segmented-disabled"))
+}
+
+@Composable
+private fun TabsGallery() {
+    var tab by remember { mutableStateOf(0) }
+    InkTabs(listOf("Decks", "Statistics"), tab, { tab = it }, modifier = Modifier.testTag("tabs"))
+    InkTabs(listOf("Edit", "Read", "Source"), 0, {}, disabled = setOf(2), modifier = Modifier.testTag("tabs-disabled"))
+}
+
+@Composable
+private fun SliderGallery() {
+    var retention by remember { mutableStateOf(0.90f) }
+    var size by remember { mutableStateOf(2f) }
+    InkSlider(
+        label = "Target retention",
+        value = retention,
+        onValueChange = { retention = it },
+        valueText = "${(retention * 100).toInt()} percent",
+        valueRange = 0.70f..0.97f,
+        hint = "Reviews come more often as it goes up",
+        modifier = Modifier.testTag("slider-continuous"),
+    )
+    InkSlider("Text size", size, { size = it }, valueText = "${size.toInt()}", valueRange = 0f..4f, steps = 3, modifier = Modifier.testTag("slider-stops"))
+    InkSlider("Eye comfort", 0.5f, {}, valueText = "50 percent", enabled = false, modifier = Modifier.testTag("slider-disabled"))
+}
+
+@Composable
+private fun StepperGallery() {
+    var cards by remember { mutableStateOf(20) }
+    var reviews by remember { mutableStateOf(200) }
+    InkStepper("New cards a day", cards, { cards = it }, 0..9999, "Fewer", "More", modifier = Modifier.testTag("stepper"))
+    InkStepper("Maximum reviews", reviews, { reviews = it }, 0..200, "Fewer", "More", step = 10, hint = "In steps of 10", modifier = Modifier.testTag("stepper-max"))
+}
+
+@Composable
+private fun TextFieldGallery() {
+    var address by remember { mutableStateOf("sync.inkstead.org") }
+    var bad by remember { mutableStateOf("sync inkstead") }
+    var password by remember { mutableStateOf("") }
+    var cue by remember { mutableStateOf("") }
+    InkTextField(address, { address = it }, "Server address", hint = "The address of your own sync server", clearLabel = "Clear", modifier = Modifier.testTag("text-field"))
+    InkTextField(bad, { bad = it }, "Server address", error = "Enter an address like sync.example.com, without spaces.", modifier = Modifier.testTag("text-field-error"))
+    InkPasswordField(
+        password, { password = it }, "New password", showLabel = "Show", hideLabel = "Hide",
+        strength = strength(password),
+        strengthText = strength(password).name,
+        modifier = Modifier.testTag("text-field-password"),
+    )
+    InkTextField(cue, { cue = it }, "Cue", placeholder = "What is the capital of Iraq?", lines = 3, modifier = Modifier.testTag("text-field-multiline"))
+    InkTextField("Notes", {}, "Notebook name", enabled = false, modifier = Modifier.testTag("text-field-disabled"))
+}
+
+private fun strength(password: String) = when {
+    password.length > 11 -> InkPasswordStrength.Strong
+    password.length > 7 -> InkPasswordStrength.Fair
+    else -> InkPasswordStrength.Weak
+}
+
+@Composable
+private fun SearchFieldGallery() {
+    var query by remember { mutableStateOf("") }
+    InkSearchField(query, { query = it }, "Search notes and handwriting", "Clear", modifier = Modifier.testTag("search-field"))
+    InkSearchField("oxidation", {}, "Search notes and handwriting", "Clear", modifier = Modifier.testTag("search-field-text"))
+    InkSearchField("", {}, "Search templates", "Clear", enabled = false, modifier = Modifier.testTag("search-field-disabled"))
+}
+
+@Composable
+private fun TagChipGallery() {
+    var homework by remember { mutableStateOf(true) }
+    var exams by remember { mutableStateOf(false) }
+    var removed by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkFilterChip("homework", homework, { homework = it }, modifier = Modifier.testTag("chip-filter-on"))
+        InkFilterChip("exams", exams, { exams = it }, modifier = Modifier.testTag("chip-filter-off"))
+        InkFilterChip("Speaker 1", false, {}, count = "12", modifier = Modifier.testTag("chip-speaker"))
+        InkFilterChip("archive", false, {}, enabled = false, modifier = Modifier.testTag("chip-filter-disabled"))
+        InkTagChip("chemistry", {}, color = LocalInkColors.current.accent, modifier = Modifier.testTag("chip-tag"))
+        if (!removed) {
+            InkTagChip("biology", {}, onRemove = { removed = true }, removeLabel = "Remove biology", modifier = Modifier.testTag("chip-tag-remove"))
+        }
+    }
+}
+
+@Composable
+private fun FilterMenuChipGallery() {
+    val folders = listOf("Biology", "Chemistry", "A folder with a very long name for the middle")
+    var ticked by remember { mutableStateOf(setOf<Int>()) }
+    val shown = when (ticked.size) {
+        0 -> null
+        1 -> "Folder: ${folders[ticked.first()]}"
+        else -> "Folder: ${ticked.size}"
+    }
+    InkFilterMenuChip(
+        name = "Folder",
+        values = folders.mapIndexed { i, f -> InkFilterValue(f, "${3 + i}", i in ticked) },
+        onToggle = { i -> ticked = if (i in ticked) ticked - i else ticked + i },
+        onClear = { ticked = emptySet() },
+        clearLabel = "Clear filter",
+        shown = shown,
+        modifier = Modifier.testTag("filter-menu-chip"),
+    )
+}
+
+@Composable
+private fun ChoiceCardGallery() {
+    var place by remember { mutableStateOf(0) }
+    InkChoiceCards(
+        choices = listOf(
+            InkChoice("On this device", "Your notes stay here. You can sync later.", badge = "Recommended"),
+            InkChoice("In a folder you choose", "For a cloud folder or a USB drive."),
+            InkChoice("Inkstead Sync", "End-to-end encrypted sync between your devices.", pill = "Coming later"),
+        ),
+        selected = place,
+        onSelect = { place = it },
+        modifier = Modifier.testTag("choice-cards"),
+    )
+}
+
+@Composable
+private fun DialogGallery() {
+    var asking by remember { mutableStateOf(0) }
+    var answer by remember { mutableStateOf("none") }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkButton("Delete recording", { asking = 1 }, style = InkButtonStyle.Danger, modifier = Modifier.testTag("dialog-open-destructive"))
+        InkButton("Two ways", { asking = 2 }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("dialog-open-two"))
+    }
+    Text("Answer: $answer", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("dialog-answer"))
+    when (asking) {
+        1 -> InkDialog(
+            title = "Delete this recording?",
+            message = "It goes to the trash for 30 days.",
+            cancelLabel = "Cancel",
+            onCancel = { asking = 0; answer = "cancel" },
+            actions = listOf(InkDialogAction("Delete", { asking = 0; answer = "delete" }, danger = true)),
+            modifier = Modifier.testTag("dialog"),
+        )
+        2 -> InkDialog(
+            title = "Delete this recording?",
+            message = "The timestamps in the note can stay.",
+            cancelLabel = "Cancel",
+            onCancel = { asking = 0; answer = "cancel" },
+            actions = listOf(
+                InkDialogAction("Delete recording and timestamps", { asking = 0; answer = "both" }, danger = true),
+                InkDialogAction("Delete recording, keep timestamps", { asking = 0; answer = "recording" }, danger = true),
+            ),
+            modifier = Modifier.testTag("dialog"),
+        )
+    }
+}
+
+@Composable
+private fun DatePicksGallery() {
+    var pick by remember { mutableStateOf(1) }
+    var opened by remember { mutableStateOf(0) }
+    InkDatePicks(listOf("Today", "Tomorrow", "Next week", "Pick a date…", "No date"), pick, { pick = it }, modifier = Modifier.testTag("date-picks"))
+    InkPickRow("Remind me", "9:00", { opened++ }, modifier = Modifier.testTag("date-row-remind"))
+    InkPickRow("Repeat", "Never", { opened++ }, enabled = false, modifier = Modifier.testTag("date-row-repeat"))
+    Text("Opened $opened times", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("date-opened"))
+}
+
+@Composable
+private fun CalendarGallery() {
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    // November 2026 starts on a Sunday; weeks start on Monday here, so six blanks first.
+    val days = List(6) { null } + (1..30).map { d ->
+        InkDay("$d", "November $d, 2026" + if (d == 20) ", has a note" else "", dot = d == 20 || d == 3, today = d == 24)
+    } + List(6) { null }
+    InkMonthGrid("November 2026", listOf("M", "T", "W", "T", "F", "S", "S"), days, chosen, { chosen = it }, modifier = Modifier.testTag("calendar"))
+}
+
+@Composable
+private fun ComposerGallery() {
+    var ask by remember { mutableStateOf("") }
+    var task by remember { mutableStateOf("") }
+    var sent by remember { mutableStateOf(0) }
+    InkComposer(ask, { ask = it }, "Ask about your notes", "Send", { sent++; ask = "" }, micLabel = "Hold to talk", onMic = {}, modifier = Modifier.testTag("composer-chat"))
+    InkComposer(task, { task = it }, "Add a task", "Add", { sent++; task = "" }, modifier = Modifier.testTag("composer-quick-add"))
+    Text("Sent $sent", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("composer-sent"))
+}
+
+@Composable
+private fun FontPickerGallery() {
+    var open by remember { mutableStateOf(false) }
+    var font by remember { mutableStateOf("Sans") }
+    androidx.compose.foundation.layout.Box {
+        InkButton("Font: $font", { open = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("font-button"))
+        InkFontMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            builtIn = listOf(
+                InkFont("Sans", androidx.compose.ui.text.font.FontFamily.SansSerif),
+                InkFont("Serif", androidx.compose.ui.text.font.FontFamily.Serif),
+                InkFont("Mono", androidx.compose.ui.text.font.FontFamily.Monospace),
+            ),
+            downloaded = listOf(InkFont("Cursive", androidx.compose.ui.text.font.FontFamily.Cursive)),
+            current = font,
+            onChoose = { font = it.name; open = false },
+            moreLabel = "More fonts…",
+            onMore = { open = false },
+        )
+    }
+}
