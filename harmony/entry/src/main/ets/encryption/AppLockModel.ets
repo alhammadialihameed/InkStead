@@ -116,6 +116,20 @@ export function closedTabs(paths: string[], locked: string[], access: (path: str
  */
 export type LockedIntent = 'run' | 'capture' | 'wait';
 
+/**
+ * What Back does while the app lock may be up (UI-26): with the lock up it never reaches the app under
+ * it. From a quick note written while locked it goes to the lock screen; on the lock screen it leaves
+ * the app (the lock stays), as on Android. 'app' means the lock is down and Back goes on as usual.
+ */
+export type LockedBack = 'app' | 'closeCapture' | 'leave';
+
+export function backWhileLocked(appLocked: boolean, capturing: boolean): LockedBack {
+  if (!appLocked) {
+    return 'app';
+  }
+  return capturing ? 'closeCapture' : 'leave';
+}
+
 export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, kind: string): LockedIntent {
   if (!appLocked) {
     return 'run';
