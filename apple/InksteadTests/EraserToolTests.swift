@@ -128,4 +128,32 @@ final class EraserToolTests: XCTestCase {
         model.undo()
         XCTAssertEqual(try strokeIDs(), drawn, "one undo did not bring the page back")
     }
+
+    // MARK: T8 scribble to erase
+
+    /// T8: with Scribble to erase on, a fast narrow zigzag over a line removes it, says so, and one
+    /// undo brings it back; with it off the zigzag is ink.
+    func testAScribbleOverInkErasesItInOneUndo() throws {
+        let saved = CanvasSettings.shared.scribbleToErase
+        defer { CanvasSettings.shared.scribbleToErase = saved }
+        let line = try draw(.ballpoint, from: (100, 300), to: (300, 300))
+        let zigzag = (0...12).map { i in
+            InkSample(x: i.isMultiple(of: 2) ? 150 : 250, y: 300 + Float(i % 3) - 1, pressure: 0.5, altitude: 1.2,
+                      azimuth: 0, tMs: UInt32(i * 40))
+        }
+        CanvasSettings.shared.scribbleToErase = true
+        model.selectTool(.pen(.ballpoint))
+        let change = try XCTUnwrap(model.commitStroke(style: model.activePenStyle, points: zigzag))
+        XCTAssertEqual(change.removed, [line.id], "the scribble did not erase the line")
+        XCTAssertTrue(change.added.isEmpty, "the scribble was kept as ink")
+        XCTAssertEqual(model.toast?.message, CanvasL10n.tr("Scribbled out"))
+        model.undo()
+        XCTAssertEqual(try strokeIDs(), [line.id], "one undo did not bring the line back")
+
+        CanvasSettings.shared.scribbleToErase = false
+        let ink = try XCTUnwrap(model.commitStroke(style: model.activePenStyle, points: zigzag))
+        XCTAssertTrue(ink.removed.isEmpty, "with the setting off a zigzag erased ink")
+        XCTAssertEqual(ink.added.count, 1)
+    }
 }
+

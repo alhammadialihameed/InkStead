@@ -54,7 +54,7 @@ the most-used tools.
 | T5 paper-scale size | | `EraserToolTests.testTheEraserCircleDoublesOnScreenAt200Percent` | `EraserRulesTest.theEraserCircleDoublesOnScreenAt200Percent` (the hover circle) | hovering itself needs a Pencil or pen that hovers, on a device |
 | T6 filters | | `EraserToolTests.testTheHighlightsFilterKeepsTheInkUnderAHighlight` | `CanvasControllerTest.eraseAllHighlightsKeepsInk` | |
 | T7 confirm, one undo | | `EraserToolTests.testClearPageIsOneUndo`, `EraserToolUITests.testClearPageAsksFirstAndIsOneUndo` | `CanvasControllerTest.clearPageTakesEveryStrokeInOneUndo`, `EraserToolTest.clearPageAsksFirstAndIsOneUndo` | |
-| T8 scribble | `smartink::scribbles_and_words` | | `CanvasHelpersTest.checkMarksAndScribblesAreTold` | |
+| T8 scribble | `smartink::scribbles_and_words` | `EraserToolTests.testAScribbleOverInkErasesItInOneUndo` | `CanvasHelpersTest.checkMarksAndScribblesAreTold` |  |
 | T9 eraser end, button | | `PenToolTests.testDoubleTapFollowsTheSystemPreference` (a fake preference) | `PenToolTest.theEraserEndErases`, `theSideButtonHeldErases`, `EraserToolTest.theSideButtonErasesOnlyWhileHeld` (synthetic stylus events) | a real Apple Pencil double tap and an Android pen's eraser end and side button, on a device |
 | T10 big page | `whole_stroke_erasing_on_10000_strokes_fits_in_a_frame` (release: `cargo test --release -p inkstead-core -- --ignored whole_stroke_erasing`) | | | |
 

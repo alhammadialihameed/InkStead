@@ -9,7 +9,8 @@ import InksteadCore
 
 /// The watercolor brush on the iPad and iPhone (PEN-34, docs/spec/tools/watercolor.md): in the pen
 /// box and More tools (T1), the core's layers drawn on the page (T2), wetness and texture kept in
-/// the stroke (T4, T9), and the render within 2 % of the core's reference (T5).
+/// the stroke (T4, T9), the render within 2 % of the core's reference (T5), and e-ink and dark
+/// pages (T7).
 final class WatercolorTests: XCTestCase {
     // MARK: T1 in the pen box
 
@@ -163,4 +164,55 @@ final class WatercolorTests: XCTestCase {
         throw XCTSkip("needs the core")
         #endif
     }
+
+    // MARK: T7 e-ink and dark pages
+
+    /// T7: in e-ink mode the page's paint for a stroke is a flat tint (no rim, bleed, pools or
+    /// paper), drawn evenly; on a dark page the color is lighter. With the core when it is linked,
+    /// else the stub, which follows the same rules.
+    func testEInkIsAFlatTintAndADarkPageLightensThePaint() throws {
+        let temp = FileManager.default.temporaryDirectory
+        let root = temp.appending(path: "watercolor-t7-\(UUID().uuidString)")
+        let data = temp.appending(path: "watercolor-t7-data-\(UUID().uuidString)")
+        defer { [root, data].forEach { try? FileManager.default.removeItem(at: $0) } }
+        #if canImport(InksteadCore)
+        let library: LibraryBackend = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        #else
+        let library: LibraryBackend = StubLibraryBackend()
+        #endif
+        let item = try library.createNotebook(title: "Watercolor T7")
+        let notebook = try library.openNotebook(id: item.id)
+        let info = try XCTUnwrap(try notebook.pages().first)
+        let page = try XCTUnwrap(try notebook.openPage(id: info.id) as? CanvasPageBackend)
+        let pen = InkPenStyle(tool: .watercolor, color: "#2F6FD0FF", width: Float(Units.mm(14)))
+        let points = (0...40).map { i in
+            InkSample(x: 60 + Float(i) * 1.5, y: 60, pressure: 0.5, altitude: 1.2, azimuth: 0, tMs: UInt32(i * 8))
+        }
+        let result = try page.commit(style: pen, points: points, options: InkCommitOptions(scribble: false, mirror: nil, ruler: nil))
+        let id = try XCTUnwrap(result.change.added.first?.id)
+
+        let eInk = try XCTUnwrap(try page.watercolorPaint(id, darkPage: false, eInk: true))
+        XCTAssertEqual(eInk.edgeAlpha, 0, "no rim in e-ink")
+        XCTAssertEqual(eInk.bleedPt, 0, "no bleed in e-ink")
+        XCTAssertEqual(eInk.textureStrength, 0, "no paper in e-ink")
+        XCTAssertTrue(eInk.stamps.isEmpty, "no pools in e-ink")
+        XCTAssertGreaterThan(eInk.bodyAlpha, 0)
+        // Drawn, the tint is even: the edge is no darker than the middle.
+        let alpha = try XCTUnwrap(WatercolorRenderer.coverage(
+            Self.band, paint: eInk, tile: .flat, rect: CGRect(x: 0, y: 0, width: 180, height: 100), width: 180, height: 100
+        ))
+        let middle = alpha[50 * 180 + 90]
+        let nearEdge = alpha[40 * 180 + 90]
+        XCTAssertEqual(Double(nearEdge), Double(middle), accuracy: 0.02, "the e-ink tint has a rim")
+
+        let light = try XCTUnwrap(try page.watercolorPaint(id, darkPage: false, eInk: false))
+        let dark = try XCTUnwrap(try page.watercolorPaint(id, darkPage: true, eInk: false))
+        let l = try XCTUnwrap(InkColor(hex: light.color))
+        let d = try XCTUnwrap(InkColor(hex: dark.color))
+        XCTAssertGreaterThan(d.red + d.green + d.blue, l.red + l.green + l.blue, "a dark page did not lighten the paint")
+        XCTAssertGreaterThan(light.edgeAlpha, 0, "a light page lost its rim")
+    }
 }
+
