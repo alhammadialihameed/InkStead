@@ -142,7 +142,7 @@ class Evidence(unittest.TestCase):
                 '<testsuite name="a.PhoneNewFabTest" timestamp="2026-11-25T03:00:00">'
                 '<testcase classname="a.PhoneNewFabTest" name="t"/></testsuite>')
             out = os.path.join(root, 'evidence.json')
-            env = dict(os.environ, GATE_ROOT=root)
+            env = dict(os.environ, GATE_ROOT=root, GATE_COMMITTED=os.path.join(root, 'none'))
             subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out], check=True, capture_output=True, env=env)
             devices = {r['device'] for r in json.load(open(out))}
             self.assertEqual(devices, {'Tablet'})
@@ -162,7 +162,7 @@ class Evidence(unittest.TestCase):
             other = os.path.join(scratch, 'elsewhere', 'wt-x')
             self._xml(os.path.join(other, 'android', 'build', 'gate-runs', 'Phone'), 'CTest', 'Phone')
             out = os.path.join(home, 'evidence.json')
-            env = dict(os.environ, GATE_ROOT=home, GATE_ROOTS=scratch)
+            env = dict(os.environ, GATE_ROOT=home, GATE_ROOTS=scratch, GATE_COMMITTED=os.path.join(home, 'none'))
             subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out, '--root', other], check=True,
                            capture_output=True, env=env)
             found = {r['cls']: r['worktree'] for r in json.load(open(out))}
@@ -175,20 +175,96 @@ class Evidence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             self._xml(os.path.join(home, 'wt-a', 'android', 'build', 'gate-runs', 'Tablet'), 'ATest', 'Tablet')
             out = os.path.join(home, 'evidence.json')
-            env = dict(os.environ, GATE_ROOT=home, GATE_ROOTS=os.path.join(home, 'wt-a'))
+            env = dict(os.environ, GATE_ROOT=home, GATE_ROOTS=os.path.join(home, 'wt-a'), GATE_COMMITTED=os.path.join(home, 'none'))
             r = subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out, '--root', home], check=True,
                                capture_output=True, env=env, text=True)
             self.assertIn('1 worktree', r.stderr)
 
-    def test_retry_bundles_are_looked_for(self):
-        """run-ios.sh writes a retry's bundle under build/gate-runs/retries/, not under apple/."""
+    def test_retries_do_not_count(self):
+        """run-ios.sh keeps a retry's bundle under build/gate-runs/retries/: a pass there is flaky, not green."""
         with tempfile.TemporaryDirectory() as home:
             for d in ('apple/build/gate-runs/iPhone/A.xcresult', 'build/gate-runs/retries/iPhone/A.retry.t.xcresult'):
                 os.makedirs(os.path.join(home, 'wt-a', d))
             out = os.path.join(home, 'evidence.json')
-            r = subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out], check=True, capture_output=True,
-                               env=dict(os.environ, GATE_ROOT=home), text=True)
-            self.assertIn('2 xcresult bundles', r.stderr)
+            r = subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out, '--committed', os.path.join(home, 'none')],
+                               check=True, capture_output=True, env=dict(os.environ, GATE_ROOT=home), text=True)
+            self.assertIn('1 xcresult bundle', r.stderr)
+
+
+class Committed(unittest.TestCase):
+    """Evidence is committed per run (docs/spec/tools/evidence/), so a regen anywhere keeps everyone's runs."""
+
+    @staticmethod
+    def _run(d, cls, failed=False, stamp='2026-11-25T03:00:00', commit='abc1234'):
+        os.makedirs(d, exist_ok=True)
+        body = '<failure message="no"/>' if failed else ''
+        open(os.path.join(d, f'TEST-{cls}-Phone.xml'), 'w').write(
+            f'<testsuite name="a.{cls}" timestamp="{stamp}"><testcase classname="a.{cls}" name="t">{body}</testcase>'
+            f'<testcase classname="a.{cls}" name="u"/></testsuite>')
+        json.dump({'commit': commit, 'core': True}, open(os.path.join(d, 'run.json'), 'w'))
+
+    def _record(self, run, store):
+        subprocess.run([PY, os.path.join(HERE, 'record.py'), run, '--out', store], check=True, capture_output=True)
+
+    def _evidence(self, home, store):
+        out = os.path.join(home, 'evidence.json')
+        subprocess.run([PY, os.path.join(HERE, 'evidence.py'), out, '--committed', store], check=True,
+                       capture_output=True, env=dict(os.environ, GATE_ROOT=home))
+        return {(r['cls'], r['method']): r for r in json.load(open(out))}
+
+    def test_a_recorded_run_counts_without_its_worktree(self):
+        with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
+            store = os.path.join(home, 'store')
+            self._run(os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone'), 'ATest', failed=True)
+            self._record(os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone'), store)
+            files = os.listdir(store)
+            self.assertEqual(len(files), 1, files)
+            self.assertIn('Phone', files[0])
+            self.assertIn('abc1234', files[0])
+            rec = json.load(open(os.path.join(store, files[0])))
+            self.assertEqual((rec['platform'], rec['device'], rec['commit'], rec['core']), ('android', 'Phone', 'abc1234', True))
+            # The worktree is gone; its run still counts.
+            ev = self._evidence(home, store)
+            self.assertEqual(ev[('ATest', 't')]['result'], 'Failed')
+            self.assertEqual(ev[('ATest', 'u')]['result'], 'Passed')
+            self.assertEqual(ev[('ATest', 't')]['date'], '2026-11-25')
+            self.assertIn('abc1234', ev[('ATest', 't')]['worktree'])
+
+    def test_recording_again_keeps_the_newer_result(self):
+        with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
+            store = os.path.join(home, 'store')
+            run = os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone')
+            self._run(run, 'ATest', failed=True, stamp='2026-11-25T03:00:00')
+            self._record(run, store)
+            self._run(run, 'ATest', failed=False, stamp='2026-11-25T05:00:00')
+            self._record(run, store)
+            self._run(run, 'ATest', failed=True, stamp='2026-11-25T04:00:00')
+            self._record(run, store)
+            self.assertEqual(len(os.listdir(store)), 1)
+            self.assertEqual(self._evidence(home, store)[('ATest', 't')]['result'], 'Passed')
+
+    def test_a_newer_local_run_wins_over_a_committed_one(self):
+        with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
+            store = os.path.join(home, 'store')
+            self._run(os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone'), 'ATest', stamp='2026-11-24T03:00:00')
+            self._record(os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone'), store)
+            self._run(os.path.join(home, 'wt-b', 'android', 'build', 'gate-runs', 'Phone'), 'ATest', failed=True,
+                      stamp='2026-11-26T03:00:00')
+            self.assertEqual(self._evidence(home, store)[('ATest', 't')]['result'], 'Failed')
+
+    def test_the_store_is_small(self):
+        """One line per test, no paths or logs: a run of 300 tests stays a few kilobytes."""
+        with tempfile.TemporaryDirectory() as wt, tempfile.TemporaryDirectory() as home:
+            store = os.path.join(home, 'store')
+            run = os.path.join(wt, 'android', 'build', 'gate-runs', 'Phone')
+            os.makedirs(run)
+            cases = ''.join(f'<testcase classname="a.BigTest" name="t{i}"/>' for i in range(300))
+            open(os.path.join(run, 'TEST-BigTest-Phone.xml'), 'w').write(
+                f'<testsuite name="a.BigTest" timestamp="2026-11-25T03:00:00">{cases}</testsuite>')
+            self._record(run, store)
+            f = os.path.join(store, os.listdir(store)[0])
+            self.assertLess(os.path.getsize(f), 300 * 60)
+            self.assertNotIn(wt, open(f).read())
 
 
 class RunAndroid(unittest.TestCase):
