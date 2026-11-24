@@ -57,6 +57,7 @@ mod slides;
 mod speech;
 mod study;
 mod sync;
+mod system_search;
 mod tasks;
 mod touch;
 mod transport;
@@ -83,6 +84,7 @@ pub use recognize::*;
 pub use selection::*;
 pub use speech::*;
 pub use sync::*;
+pub use system_search::*;
 pub use transport::*;
 pub use workspace::*;
 

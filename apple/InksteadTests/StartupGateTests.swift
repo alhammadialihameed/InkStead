@@ -47,4 +47,6 @@ private final class CountingSearch: SystemSearchBackend {
     }
     func systemSearchItem(_ path: String) -> SystemSearchEntry? { nil }
     func systemSearchPath(_ id: String) -> String? { nil }
+    var systemSearchOn: Bool { true }
+    func setSystemSearchOn(_ on: Bool) throws {}
 }
