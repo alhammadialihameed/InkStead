@@ -5,7 +5,7 @@ import { FontWeights, LineHeight, Radius, Spacing, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkLocale, inkString } from '../InkText';
-import { InkCheckedButton, InkSelectedButton, InkSelectedColumn } from '../InkA11y';
+import { InkCheckedButton, InkSelectedButton, InkSelectedStack } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
 import { InkRect } from '../tools/InkCanvasHelpers';
 import {
@@ -119,7 +119,7 @@ export struct InkFlashcard {
     .width('100%')
     .constraintSize({ minHeight: 200 })
     .alignItems(HorizontalAlign.Start)
-    .padding(Spacing.s5)
+    .padding(Spacing.s6)
     .borderRadius(24)
     .backgroundColor(this.look().face)
     .border({ width: 1, color: this.look().edge })
@@ -181,7 +181,7 @@ export struct InkCardTypeTile {
     .focusable(true)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
     .accessibilityGroup(true)
-    .attributeModifier(new InkSelectedColumn(this.chosen))
+    .attributeModifier(new InkSelectedStack(this.chosen))
     .id(this.controlId)
     .onClick(() => this.onChoose())
   }
@@ -448,11 +448,20 @@ export struct InkStreakPill {
 export class InkTimerText {
   static of(seconds: number): string {
     const s = Math.max(0, Math.floor(seconds));
-    const nf = new Intl.NumberFormat(inkLocale(), { minimumIntegerDigits: 2, useGrouping: false });
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     const rest = s % 60;
-    return h > 0 ? `${nf.format(h)}:${nf.format(m)}:${nf.format(rest)}` : `${nf.format(m)}:${nf.format(rest)}`;
+    return h > 0 ? `${InkTimerText.two(h)}:${InkTimerText.two(m)}:${InkTimerText.two(rest)}` :
+      `${InkTimerText.two(m)}:${InkTimerText.two(rest)}`;
+  }
+
+  /** Two digits in the app's language; plain digits where the language has no number format. */
+  private static two(n: number): string {
+    try {
+      return new Intl.NumberFormat(inkLocale(), { minimumIntegerDigits: 2, useGrouping: false }).format(n);
+    } catch (e) {
+      return n < 10 ? `0${n}` : `${n}`;
+    }
   }
 }
 
