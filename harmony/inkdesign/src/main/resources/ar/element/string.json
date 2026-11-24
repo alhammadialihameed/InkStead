@@ -111,6 +111,30 @@
     {
       "name": "ink_toolbar_back",
       "value": "رجوع"
+    },
+    {
+      "name": "ink_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "ink_tip",
+      "value": "تلميح"
+    },
+    {
+      "name": "ink_tip_got_it",
+      "value": "فهمت"
+    },
+    {
+      "name": "ink_reminder_later",
+      "value": "لاحقًا"
+    },
+    {
+      "name": "ink_reminder_done",
+      "value": "تم"
+    },
+    {
+      "name": "ink_consent_not_now",
+      "value": "ليس الآن"
     }
   ]
 }

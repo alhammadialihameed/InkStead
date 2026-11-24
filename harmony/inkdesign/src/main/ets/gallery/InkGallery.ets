@@ -37,6 +37,18 @@ import { InkTabBarItem, InkTabBarLook } from '../containers/InkTabBar';
 import { InkSidebarLook, InkSidebarRow } from '../containers/InkSidebar';
 import { InkSidePanelHeader, InkSidePanelLook } from '../containers/InkSidePanel';
 import { InkDocumentTab, InkDocumentTabsLook, InkPagePill, InkSplitDivider } from '../containers/InkWorkspace';
+import { InkBanner, InkBannerKind, InkContextBar, InkTip, InkToastView } from '../feedback/InkNotices';
+import {
+  InkBadge,
+  InkBadgeKind,
+  InkNumberedSteps,
+  InkProgress,
+  InkStatTile,
+  InkSyncState,
+  InkSyncStatus
+} from '../feedback/InkStatus';
+import { InkConsentPoint, InkConsentSheet, InkEmptyState, InkReminderCard } from '../feedback/InkBlocks';
+import { InkGlyphs } from '../feedback/InkGlyphs';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -102,7 +114,19 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('side-panel', 'Side panel', 2),
     new InkGalleryEntry('document-tabs', 'Document tabs (tablets)', 2),
     new InkGalleryEntry('split-view', 'Split view (tablets, a foldable opened)', 2),
-    new InkGalleryEntry('page-position-pill', 'Page position pill', 2)
+    new InkGalleryEntry('page-position-pill', 'Page position pill', 2),
+    new InkGalleryEntry('banner', 'Banner', 3),
+    new InkGalleryEntry('toast', 'Toast', 3),
+    new InkGalleryEntry('tip', 'Tip', 3),
+    new InkGalleryEntry('sync-status', 'Sync status', 3),
+    new InkGalleryEntry('progress', 'Progress', 3),
+    new InkGalleryEntry('empty-state', 'Empty state', 3),
+    new InkGalleryEntry('context-bar', 'Context bar', 3),
+    new InkGalleryEntry('badge', 'Badge', 3),
+    new InkGalleryEntry('reminder-card', 'Reminder card', 3),
+    new InkGalleryEntry('stat-tile', 'Stat tile', 3),
+    new InkGalleryEntry('numbered-steps', 'Numbered steps', 3),
+    new InkGalleryEntry('consent-sheet', 'Consent sheet', 3)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -242,6 +266,8 @@ struct InkGallerySamples {
   @State place: string = 'physics';
   @State openTab: number = 0;
   @State splitDragging: boolean = false;
+  @State stepAt: number = 1;
+  @State consentTick: boolean = true;
   @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
     new InkFilterValue('Very long folder name from last year', 2)];
 
@@ -835,6 +861,81 @@ struct InkGallerySamples {
           InkPagePill({ label: '47 / 48', spoken: 'Page 47 of 48', theme: this.theme })
           InkPagePill({ label: '150 %', spoken: 'Zoom 150 percent', theme: this.theme })
         }
+      } else if (this.entry === 'banner') {
+        InkBanner({ kind: InkBannerKind.DANGER, title: 'Couldn’t open Lab 4.pdf', message: 'The file is damaged.',
+          actionLabel: 'Restore', theme: this.theme, controlId: `gallery-banner-${this.theme}` })
+        InkBanner({ kind: InkBannerKind.WARNING, message: 'Sync is paused on mobile data.', actionLabel: 'Settings',
+          theme: this.theme })
+        InkBanner({ kind: InkBannerKind.SUCCESS, message: 'Imported 12 notebooks.', theme: this.theme })
+        InkBanner({ kind: InkBannerKind.QUIET, message: 'A new version of this note is on another device.',
+          actionLabel: 'Show', closable: false, theme: this.theme })
+      } else if (this.entry === 'toast') {
+        InkToastView({ text: 'Moved 3 items to the trash.', actionLabel: 'Undo', theme: this.theme })
+        InkToastView({ text: 'Swipe again to go back', theme: this.theme })
+      } else if (this.entry === 'tip') {
+        InkTip({ text: 'Tap with two fingers to undo.', turnOff: 'Turn off tips', theme: this.theme })
+      } else if (this.entry === 'sync-status') {
+        InkSyncStatus({ state: InkSyncState.SYNCED, label: 'Synced', detail: 'Up to date', theme: this.theme,
+          controlId: `gallery-sync-${this.theme}` })
+        InkSyncStatus({ state: InkSyncState.ATTENTION, label: 'Needs attention', detail: 'Sign in again',
+          theme: this.theme })
+        InkSyncStatus({ state: InkSyncState.INDEXING, label: 'Indexing', detail: '312 of 1,200 pages',
+          percent: 26, theme: this.theme })
+        InkSyncStatus({ state: InkSyncState.OFFLINE, label: 'Offline', theme: this.theme })
+      } else if (this.entry === 'progress') {
+        InkProgress({ label: 'Importing from Goodnotes', detail: '3 of 10', value: 30, actionLabel: 'Cancel',
+          theme: this.theme })
+        InkProgress({ label: 'Downloading the speech model', detail: '120 of 400 MB', value: 30,
+          actionLabel: 'Pause', theme: this.theme })
+        InkProgress({ label: 'Preparing…', theme: this.theme })
+      } else if (this.entry === 'empty-state') {
+        InkEmptyState({ title: 'No notebooks yet', line: 'Start one, or bring in your notes from another app.',
+          mainLabel: 'New notebook', quietLabel: 'Import', theme: this.theme })
+      } else if (this.entry === 'context-bar') {
+        InkContextBar({ icon: InkGlyphs.info, words: 'This looks like a scan. Recognize text?', quietLabel: 'Not now',
+          mainLabel: 'Recognize', theme: this.theme })
+        InkContextBar({ icon: InkGlyphs.info, words: 'Read-only', theme: this.theme })
+      } else if (this.entry === 'badge') {
+        Row({ space: Spacing.s2 }) {
+          InkBadge({ kind: InkBadgeKind.COUNT, text: '3', theme: this.theme })
+          InkBadge({ kind: InkBadgeKind.NEUTRAL, text: 'Pinned', theme: this.theme })
+          InkBadge({ kind: InkBadgeKind.NEW, text: 'New', theme: this.theme })
+          InkBadge({ kind: InkBadgeKind.WARNING, text: 'Leaves this device', icon: InkGlyphs.warning,
+            theme: this.theme })
+        }
+      } else if (this.entry === 'reminder-card') {
+        InkReminderCard({ when: 'Today 16:00', task: 'Hand in the lab report', source: 'Week plan, line 12',
+          theme: this.theme })
+      } else if (this.entry === 'stat-tile') {
+        Row({ space: Spacing.s2 }) {
+          InkStatTile({ number: '12', label: 'Streak', note: 'days', theme: this.theme })
+          InkStatTile({ number: '91 %', label: 'Retention', note: 'target 90 %', theme: this.theme })
+          InkStatTile({ number: '3', label: 'Need a look', warning: true, inSheet: true, theme: this.theme })
+        }
+      } else if (this.entry === 'numbered-steps') {
+        InkNumberedSteps({
+          steps: ['On your other tablet, open Settings › Sync.', 'Point this camera at the code.',
+            'Type the six words if asked.'],
+          current: this.stepAt,
+          theme: this.theme
+        })
+          .onClick(() => {
+            this.stepAt = (this.stepAt + 1) % 4;
+          })
+      } else if (this.entry === 'consent-sheet') {
+        InkConsentSheet({
+          title: 'Record while you write',
+          points: [new InkConsentPoint(InkGlyphs.bell, 'The microphone records until you stop.'),
+            new InkConsentPoint(InkGlyphs.check, 'The recording stays on this device.')],
+          small: 'You can delete it from the note at any time.',
+          tickLabel: 'Also remove the model',
+          ticked: this.consentTick,
+          actionLabel: 'Record',
+          theme: this.theme,
+          onTick: (on: boolean) => {
+            this.consentTick = on;
+          }
+        })
       }
     }
     .alignItems(HorizontalAlign.Start)
