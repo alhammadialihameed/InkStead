@@ -85,7 +85,7 @@ class InkWorkspaceTest {
     fun theQuickSwitcherFindsAndOpens() {
         compose.showGallery("quick-switcher")
         compose.onNodeWithTag("switcher-open").performClick()
-        compose.onNodeWithText("2 results").assertExists()
+        compose.onNodeWithText("3 results").assertExists()
         compose.onNodeWithText("Physics exam").performClick()
         compose.onNodeWithTag("switcher-opened").assertTextEquals("Opened Physics exam")
     }

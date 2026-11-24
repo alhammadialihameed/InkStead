@@ -147,6 +147,10 @@ private fun ButtonGallery() {
         InkButton("Delete forever", {}, style = InkButtonStyle.Danger, modifier = Modifier.testTag("button-danger"))
     }
     InkButtonRow(Modifier.fillMaxWidth()) {
+        InkButton("Remove", {}, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("button-quiet-danger"))
+        InkButton("Remove", {}, style = InkButtonStyle.QuietDanger, enabled = false, modifier = Modifier.testTag("button-quiet-danger-disabled"))
+    }
+    InkButtonRow(Modifier.fillMaxWidth()) {
         InkButton("Choose folder", {}, style = InkButtonStyle.Secondary, enabled = false, modifier = Modifier.testTag("button-secondary-disabled"))
         InkButton("Import PDF", {}, enabled = false, modifier = Modifier.testTag("button-primary-disabled"))
     }

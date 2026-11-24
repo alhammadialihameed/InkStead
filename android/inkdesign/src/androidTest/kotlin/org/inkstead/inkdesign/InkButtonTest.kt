@@ -36,7 +36,7 @@ class InkButtonTest {
     private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
 
     private val tags = listOf(
-        "button-primary", "button-secondary", "button-quiet", "button-danger",
+        "button-primary", "button-secondary", "button-quiet", "button-danger", "button-quiet-danger", "button-quiet-danger-disabled",
         "button-primary-disabled", "button-secondary-disabled",
         "button-icon-more", "button-icon-close", "button-icon-disabled",
     )
@@ -51,6 +51,14 @@ class InkButtonTest {
         // A disabled one says so ("Import PDF, button, disabled") and does nothing.
         compose.onNodeWithTag("button-primary-disabled").assertIsNotEnabled().performClick()
         compose.onNodeWithTag("button-pressed").assertTextEquals("Pressed 1 times")
+    }
+
+    @Test
+    fun aQuietDangerButtonIsReadAsAButton() {
+        compose.showGallery("button")
+        // "Remove, button"; disabled says so.
+        compose.onNodeWithTag("button-quiet-danger").assert(isButton).assertIsEnabled().assertTextEquals("Remove")
+        compose.onNodeWithTag("button-quiet-danger-disabled").assertIsNotEnabled()
     }
 
     @Test
