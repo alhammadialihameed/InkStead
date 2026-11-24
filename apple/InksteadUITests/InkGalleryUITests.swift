@@ -154,12 +154,74 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(field.label, "Server address", "the field reads its label")
         scrollTo(field)
         field.tap()
+        // A tap on the iPad simulator now and then doesn't take focus at once.
+        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
         field.typeText("x")
         XCTAssertEqual(field.value as? String, "sync.inkstead.orgx")
         let clear = app.buttons["Clear text"]
         XCTAssertTrue(clear.waitForExistence(timeout: 2))
         clear.tap()
         XCTAssertEqual(field.value as? String, "", "Clear empties the field")
+    }
+
+    /// Search field: a search field for VoiceOver; typing shows Clear and Cancel; Cancel empties and leaves it.
+    func testTheSearchFieldClearsAndCancels() {
+        let field = app.searchFields["Search templates"].firstMatch.exists
+            ? app.searchFields["Search templates"].firstMatch : app.textFields["Search templates"].firstMatch
+        scrollTo(field)
+        field.tap()
+        field.typeText("lab")
+        XCTAssertTrue(app.buttons["Clear text"].waitForExistence(timeout: 2))
+        // The search field's own Cancel, not the gallery's quiet "Cancel" button.
+        let cancel = app.buttons.matching(NSPredicate(format: "label == 'Cancel' AND identifier == 'gallery.search'")).firstMatch
+        XCTAssertTrue(cancel.exists)
+        cancel.tap()
+        XCTAssertFalse(app.buttons["Clear text"].exists)
+        XCTAssertNotEqual(field.value as? String, "lab")
+    }
+
+    /// Tag chip: a filter toggles and reads selected; × removes the chip and is read as "Remove …".
+    func testChipsToggleAndRemove() {
+        let homework = app.buttons["gallery.chip.homework"].firstMatch
+        scrollTo(homework)
+        XCTAssertTrue(homework.isSelected)
+        homework.tap()
+        XCTAssertFalse(homework.isSelected)
+        XCTAssertGreaterThanOrEqual(homework.frame.height, 44)
+        let remove = app.buttons["Remove chemistry"]
+        XCTAssertTrue(remove.exists)
+        remove.tap()
+        XCTAssertFalse(app.buttons["Remove chemistry"].exists)
+        XCTAssertTrue(app.buttons["Remove biology"].exists)
+    }
+
+    /// Filter menu chip: the menu sets a value, the chip names it and gets its own Clear filter button.
+    func testTheFilterChipSetsAndClears() {
+        let folder = app.buttons["Folder"].firstMatch
+        scrollTo(folder)
+        XCTAssertFalse(app.buttons["Clear filter"].exists)
+        folder.tap()
+        let biology = app.buttons["Biology"].firstMatch
+        XCTAssertTrue(biology.waitForExistence(timeout: 3))
+        biology.tap()
+        let clear = app.buttons["Clear filter"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(clear.frame.height, 44)
+        clear.tap()
+        XCTAssertFalse(app.buttons["Clear filter"].exists)
+    }
+
+    /// Choice card: one chosen, read as selected; a card that isn't available yet can't be chosen.
+    func testChoiceCardsChooseOne() {
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'In a folder'")).firstMatch
+        scrollTo(folder)
+        let device = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'On this device'")).firstMatch
+        XCTAssertTrue(device.isSelected)
+        folder.tap()
+        XCTAssertTrue(folder.isSelected)
+        XCTAssertFalse(device.isSelected)
+        let sync = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inkstead Sync'")).firstMatch
+        XCTAssertFalse(sync.isEnabled)
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
@@ -169,7 +231,7 @@ final class InkGalleryUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement) {
         let gallery = app.scrollViews.firstMatch
         var tries = 0
-        while !element.isHittable && tries < 8 {
+        while !element.isHittable && tries < 20 {
             gallery.swipeUp()
             tries += 1
         }
