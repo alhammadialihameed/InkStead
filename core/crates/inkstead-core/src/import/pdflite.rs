@@ -1517,11 +1517,17 @@ pub(crate) mod tests_support {
         if let Some(a) = annots {
             objs.push(a.to_owned());
         }
+        with_xref(&objs)
+    }
+
+    /// A PDF of `objs` (numbered from 1) with a classic cross-reference table, so it can be
+    /// updated incrementally.
+    pub(crate) fn with_xref(objs: &[impl AsRef<str>]) -> Vec<u8> {
         let mut out = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (i, o) in objs.iter().enumerate() {
             offsets.push(out.len());
-            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+            out.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", i + 1, o.as_ref()).as_bytes());
         }
         let xref = out.len();
         out.extend_from_slice(

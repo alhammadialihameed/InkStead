@@ -1306,12 +1306,11 @@ mod tests {
             kids.join(" ")
         ));
         for (i, (content, form)) in pages.iter().enumerate() {
-            let (page, stream, form_num) = (3 + 3 * i, 4 + 3 * i, 5 + 3 * i);
+            let (stream, form_num) = (4 + 3 * i, 5 + 3 * i);
             objs.push(format!(
                 "<< /Type /Page /Parent 2 0 R /Contents {stream} 0 R \
                  /Resources << /XObject << /F1 {form_num} 0 R >> >> >>"
             ));
-            let _ = page;
             objs.push(format!(
                 "<< /Length {} >>\nstream\n{content}\nendstream",
                 content.len()
@@ -1322,7 +1321,8 @@ mod tests {
                 body.len()
             ));
         }
-        super::super::pdflite::tests_support::scanned(&objs)
+        // With a cross-reference table: recovery writes the cleaned PDF as an incremental update.
+        super::super::pdflite::tests_support::with_xref(&objs)
     }
 
     const INK: &str = "1 0 0 RG 2 w 1 J 100 100 m 120 140 140 140 160 100 c S";
