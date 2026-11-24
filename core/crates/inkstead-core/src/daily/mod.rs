@@ -178,6 +178,17 @@ impl Library {
         if let Ok(item) = self.item(&rel) {
             return Ok(item);
         }
+        // In an encrypted folder the note is `<day>.md.age`, made with the
+        // key.
+        let sealed = self.in_encrypted_folder(&rel);
+        if sealed {
+            if let Ok(item) = self.item(&format!("{rel}{}", crate::vault::ENCRYPTED_EXT)) {
+                return Ok(item);
+            }
+            if !self.encryption_unlocked() {
+                return Err(Error::Locked);
+            }
+        }
         let _guard = self.lock_tree();
         // Another device may have made it already; write what the manifest
         // knows first.
@@ -223,6 +234,11 @@ impl Library {
         note.save()?;
         drop(note);
         self.register_new_with_id(&rel, ItemKind::Note, &id)?;
+        let rel = if sealed {
+            self.seal_arrival_locked(&rel)?
+        } else {
+            rel
+        };
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)

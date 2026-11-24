@@ -900,6 +900,8 @@ impl Library {
             report.merge(self.scan_external_locked()?);
         }
         report.merge(self.apply_tree(touched)?);
+        // Whatever arrived plain in an encrypted folder is encrypted now.
+        report.tree |= self.seal_strays_locked()?;
         self.after_reconcile(&report);
         Ok(report)
     }

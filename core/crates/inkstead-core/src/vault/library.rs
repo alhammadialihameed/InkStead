@@ -1031,6 +1031,51 @@ impl Library {
         Ok(target)
     }
 
+    /// Encrypts what sits plain in an encrypted folder however it got there
+    /// (dropped in by another app, imported, written by sync): its Markdown
+    /// notes and notebooks. Only while unlocked; called with the tree lock
+    /// held. Returns whether anything was encrypted.
+    pub(crate) fn seal_strays_locked(&self) -> Result<bool> {
+        if !self.log().vault().is_unlocked() {
+            return Ok(false);
+        }
+        let folders = self.encrypted_folder_paths();
+        if folders.is_empty() {
+            return Ok(false);
+        }
+        let tree = self.tree();
+        let mut notes = Vec::new();
+        let mut books = Vec::new();
+        for folder in &folders {
+            for (id, p) in tree.within(folder) {
+                if p.ends_with(".md") && tree.entry(id).is_some_and(|e| e.kind == ItemKind::Note) {
+                    notes.push(p.to_owned());
+                }
+            }
+            books.extend(self.notebooks_within(folder, false));
+        }
+        if notes.is_empty() && books.is_empty() {
+            return Ok(false);
+        }
+        for note in notes {
+            self.encrypt_note_locked(&note)?;
+        }
+        for book in books {
+            self.switch_notebook(&book, true)?;
+        }
+        self.reseal_log()?;
+        Ok(true)
+    }
+
+    /// [`Self::seal_strays_locked`] with the tree lock taken.
+    pub(crate) fn seal_strays(&self) -> Result<()> {
+        let _guard = self.lock_tree();
+        if self.seal_strays_locked()? {
+            self.notify(ChangeKind::Tree, None);
+        }
+        Ok(())
+    }
+
     pub(crate) fn encrypt_if_in_folder(&self, rel: &str) -> Result<String> {
         if !self.in_encrypted_folder(rel) || is_encrypted_path(rel) || !rel.ends_with(".md") {
             return Ok(rel.to_owned());
