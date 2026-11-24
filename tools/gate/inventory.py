@@ -107,7 +107,9 @@ for p in glob.glob(os.path.join(android_results, '*.xml')):
     try:
         for tc in ET.parse(p).getroot().iter('testcase'):
             bad = tc.find('failure') is not None or tc.find('error') is not None
-            android_ran[(tc.get('classname').split('.')[-1], tc.get('name'))] = 'Failed' if bad else 'Passed'
+            skipped = tc.find('skipped') is not None
+            android_ran[(tc.get('classname').split('.')[-1], tc.get('name'))] = \
+                'Failed' if bad else ('Skipped' if skipped else 'Passed')
     except ET.ParseError:
         pass
 harmony_ran = {}

@@ -29,9 +29,13 @@ KEEP_AS_IS = set(filter(None, opts.get('--keep', '').split(',')))
 FLAKY = set()
 if opts.get('--flaky') and os.path.exists(opts['--flaky']):
     for line in open(opts['--flaky']):
-        line = line.split('#', 1)[0].strip().replace('/', '.')
-        if line:
-            FLAKY.add(line)
+        line = line.split('  #', 1)[0].strip()
+        if line.startswith('#') or not line:
+            continue
+        # `Class.method`, `Target/Class/method`, `org.pkg.Class.method` or `org.pkg.Class#method`: the last two.
+        parts = [p for p in re.split(r'[./#]', line) if p]
+        if len(parts) >= 2:
+            FLAKY.add(f'{parts[-2]}.{parts[-1]}')
 previous = {}
 if opts.get('--previous') and os.path.exists(opts['--previous']):
     tool = None
@@ -85,7 +89,8 @@ def keep(tool, beh, col, cell):
     was = old[COLS.index(col)]
     if col in KEEP_AS_IS:
         return was
-    if was.startswith('✅') and not cell.startswith('✅'):
+    # A green cell from before stands only where this run has weaker evidence: never over a failure.
+    if was.startswith('✅') and not cell.startswith(('✅', '❌')):
         if '†' in was:
             return was
         return was.replace(' · ', '† · ', 1) if ' · ' in was else was + '†'
@@ -129,6 +134,22 @@ def runs_on(r, device):
     return [f for f in r['apple']['found'] if r['apple'].get('only', {}).get(f'{f[0]}.{f[1]}') != other]
 
 
+def verdict(runs, n, suffix):
+    """The cell for `n` tests of which `runs` (result, date) have a latest run: ❌ when one failed, ✅ only for
+    tests that passed (a skipped test is not green), else 🟡 with the skips."""
+    failed = [x for x in runs if x[0] in ('Failed', 'Error')]
+    passed = [x for x in runs if x[0] == 'Passed']
+    skipped = len(runs) - len(failed) - len(passed)
+    last = fmt_date(max(x[1] for x in runs))
+    if failed:
+        return f'❌ failed {last} · {suffix}'
+    note = f' ({skipped} skipped)' if skipped else ''
+    if passed:
+        mark = '✅' if len(passed) == n else f'✅ {len(passed)}/{n}'
+        return f'{mark} {last}{note} · {suffix}'
+    return f'🟡 {skipped} skipped {last} · {suffix}'
+
+
 def apple_cell(r, device):
     a = r['apple']
     kind = KIND.get((r['spec'], tnum(r['behaviour'])))
@@ -144,10 +165,7 @@ def apple_cell(r, device):
     n = len(mine)
     b = backing(mine)
     if runs:
-        failed = [x for x in runs if x[0] == 'Failed']
-        last = max(x[1] for x in runs)
-        mark = '❌ failed' if failed else ('✅' if len(runs) == n else f'✅ {len(runs)}/{n}')
-        return f'{mark} {fmt_date(last)} · {b}{flaky_mark(r, "apple", device)}'
+        return verdict(runs, n, b) + flaky_mark(r, "apple", device)
     if device == 'iPad' and a['prs']:
         num, date = a['prs'][-1]
         return f'📝 #{num} {fmt_date(date)} · {b}'
@@ -169,11 +187,16 @@ def android_jvm_cell(r):
     jvm = d['jvm']
     if not jvm:
         return '—'
-    bad = [k for k, v in jvm.items() if v != 'Passed']
     b = '/'.join(sorted({SHORT[f[3]] for f in d['found'] if f[2] == 'jvm'}))
+    bad = [k for k, v in jvm.items() if v in ('Failed', 'Error')]
+    passed = [k for k, v in jvm.items() if v == 'Passed']
     if bad:
         return f'❌ {len(bad)} not green'
-    return f'✅ {len(jvm)} {fmt_date(today)} · {b}'
+    if not passed:
+        return f'🟡 {len(jvm)} not run · {b}'
+    rest = len(jvm) - len(passed)
+    mark = '✅' if not rest else f'✅ {len(passed)}/{len(jvm)}'
+    return f'{mark} {fmt_date(today)} · {b}'
 
 
 def android_emu_cell(r, device):
@@ -188,10 +211,7 @@ def android_emu_cell(r, device):
         return '— (JVM only)'
     runs = [v[device] for v in inst.values() if device in v]
     if runs:
-        failed = [x for x in runs if x[0] == 'Failed']
-        last = max(x[1] for x in runs)
-        mark = '❌ failed' if failed else ('✅' if len(runs) == len(inst) else f'✅ {len(runs)}/{len(inst)}')
-        return f'{mark} {fmt_date(last)} · app{flaky_mark(r, "android")}'
+        return verdict(runs, len(inst), 'app') + flaky_mark(r, "android")
     if device == 'Tablet' and d['prs']:
         num, date = d['prs'][-1]
         return f'📝 #{num} {fmt_date(date)} · app'
@@ -207,7 +227,12 @@ def core_cell(r):
     bad = [f for f, v in c['ran'].items() if v == 'FAILED']
     if bad:
         return f'❌ {len(bad)} failed'
-    txt = f'✅ {len(c["found"])} {fmt_date(today)}'
+    # ✅ only for tests the cargo log shows ran; a release-only (ignored) test counts as run.
+    ran = len(ok) + len(ign)
+    n = len(c['found'])
+    if not ran:
+        return f'🟡 {n} not run'
+    txt = f'✅ {n} {fmt_date(today)}' if ran == n else f'✅ {ran}/{n} {fmt_date(today)}'
     if ign:
         txt += f' ({len(ign)} release-only)'
     return txt
@@ -276,11 +301,13 @@ w('| Tool | Behaviours | Core ✅ | iPad ✅ or 📝 | iPhone ✅ | Android JVM 
 w('|---|---|---|---|---|---|---|---|')
 for (tool, spec), rs in tools.items():
     n = len(rs)
-    core = sum(1 for r in rs if keep(tool, r['behaviour'], 'Core', core_cell(r)).startswith('✅'))
-    ipad = sum(1 for r in rs if on_device(r, 'iPad', keep(tool, r['behaviour'], 'iPad', apple_cell(r, 'iPad'))).startswith(('✅', '📝')))
-    iphone = sum(1 for r in rs if on_device(r, 'iPhone', keep(tool, r['behaviour'], 'iPhone', apple_cell(r, 'iPhone'))).startswith('✅'))
-    jvm = sum(1 for r in rs if keep(tool, r['behaviour'], 'Android JVM', android_jvm_cell(r)).startswith('✅'))
-    tab = sum(1 for r in rs if on_device(r, 'Android tablet', keep(tool, r['behaviour'], 'Android tablet', android_emu_cell(r, 'Tablet'))).startswith(('✅', '📝')))
+    def green(cell, also=()):
+        return cell.startswith(('✅',) + tuple(also)) and '📱❌' not in cell
+    core = sum(1 for r in rs if green(keep(tool, r['behaviour'], 'Core', core_cell(r))))
+    ipad = sum(1 for r in rs if green(on_device(r, 'iPad', keep(tool, r['behaviour'], 'iPad', apple_cell(r, 'iPad'))), ('📝',)))
+    iphone = sum(1 for r in rs if green(on_device(r, 'iPhone', keep(tool, r['behaviour'], 'iPhone', apple_cell(r, 'iPhone')))))
+    jvm = sum(1 for r in rs if green(keep(tool, r['behaviour'], 'Android JVM', android_jvm_cell(r))))
+    tab = sum(1 for r in rs if green(on_device(r, 'Android tablet', keep(tool, r['behaviour'], 'Android tablet', android_emu_cell(r, 'Tablet'))), ('📝',)))
     gaps = sum(1 for r in rs if '❌' in apple_cell(r, 'iPad') or '❌' in android_emu_cell(r, 'Tablet'))
     w(f'| [{tool}]({spec}) | {n} | {core} | {ipad} | {iphone} | {jvm} | {tab} | {gaps or ""} |')
 w('')
