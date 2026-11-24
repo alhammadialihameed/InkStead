@@ -93,6 +93,8 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -284,8 +286,7 @@ private fun SyncOff(
             DeviceNameField(name, { name = it }, "syncDeviceName")
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.sync_turn_on), {
                         tried = true
                         val target = url ?: return@Button
                         working = true
@@ -302,11 +303,7 @@ private fun SyncOff(
                             }.onFailure(onFailed)
                             working = false
                         }
-                    },
-                    enabled = !working && server.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("syncTurnOn"),
-                ) { Text(stringResource(R.string.sync_turn_on)) }
+                    }, enabled = !working && server.isNotBlank(), modifier = Modifier.testTag("syncTurnOn"))
                 if (working) {
                     CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
                     Text(
@@ -373,9 +370,7 @@ private fun SyncOn(
                             if (i > 0) HorizontalDivider(color = ink.outline)
                             DeviceListRow(device, now) {
                                 if (!device.thisDevice) {
-                                    TextButton(onClick = { revoke = device }, modifier = Modifier.testTag("revoke-${device.id}")) {
-                                        Text(stringResource(R.string.sync_revoke), color = ink.danger)
-                                    }
+                                    InkButton(stringResource(R.string.sync_revoke), { revoke = device }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("revoke-${device.id}"))
                                 }
                             }
                         }
@@ -644,7 +639,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                             )
                         }
                         Spacer(Modifier.height(Spacing.s3))
-                        OutlinedButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
+                        InkButton(stringResource(R.string.cancel), ::cancel, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("joinCancel"))
                     }
                 }
                 !typing -> {
@@ -677,7 +672,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                                 Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
                                 Spacer(Modifier.height(Spacing.s2))
                                 Text(stringResource(R.string.join_camera_denied), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                                TextButton(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.join_allow_camera), color = androidx.compose.ui.graphics.Color.White) }
+                                InkButton(stringResource(R.string.join_allow_camera), { request.launch(Manifest.permission.CAMERA) }, style = InkButtonStyle.Quiet)
                             }
                         }
                     }
@@ -737,12 +732,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                             modifier = Modifier.fillMaxWidth().testTag("joinServer"),
                         )
                         Spacer(Modifier.height(Spacing.s3))
-                        Button(
-                            onClick = { join(SyncText.joinedWords(words), url) },
-                            enabled = valid.all { it } && url != null,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.testTag("joinPair"),
-                        ) { Text(stringResource(R.string.join_button)) }
+                        InkButton(stringResource(R.string.join_button), { join(SyncText.joinedWords(words), url) }, enabled = valid.all { it } && url != null, modifier = Modifier.testTag("joinPair"))
                     }
                 }
             }
@@ -778,7 +768,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                     Text(stringResource(R.string.join_type_instead))
                 }
             } else if (camera) {
-                TextButton(onClick = { typing = false }) { Text(stringResource(R.string.join_scan_instead)) }
+                InkButton(stringResource(R.string.join_scan_instead), { typing = false }, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -813,9 +803,7 @@ private fun JoinThroughWebDav(onSignedIn: (org.inkstead.app.backup.WebDavCredent
     val ink = LocalInkColors.current
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
-        OutlinedButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth().testTag("joinWebdav")) {
-            Text(stringResource(R.string.join_webdav_button))
-        }
+        InkButton(stringResource(R.string.join_webdav_button), { open = !open }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("joinWebdav"))
         if (open) {
             Text(
                 stringResource(R.string.join_webdav_body),
@@ -911,8 +899,7 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
             )
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = {
+                InkButton(stringResource(R.string.recover_button), {
                         val target = url ?: return@Button
                         working = true
                         scope.launch {
@@ -924,11 +911,7 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
                                 .onFailure(onFailed)
                             working = false
                         }
-                    },
-                    enabled = !working && normalized.isNotEmpty() && url != null,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("recoverButton"),
-                ) { Text(stringResource(R.string.recover_button)) }
+                    }, enabled = !working && normalized.isNotEmpty() && url != null, modifier = Modifier.testTag("recoverButton"))
                 if (working) {
                     CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
                     Text(

@@ -67,6 +67,8 @@ import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 
 /** Export types (DOC-06). */
@@ -103,11 +105,7 @@ internal fun ExportSheet(onDismiss: () -> Unit, onExport: (ExportChoice) -> Unit
             }
             CheckRow(stringResource(R.string.doc_export_save_next), saveNext) { saveNext = it }
             CheckRow(stringResource(R.string.doc_export_share), share) { share = it }
-            Button(
-                onClick = { onExport(ExportChoice(type, saveNext, share)) },
-                enabled = saveNext || share,
-                modifier = Modifier.fillMaxWidth().testTag("exportButton"),
-            ) { Text(stringResource(R.string.doc_export_action)) }
+            InkButton(stringResource(R.string.doc_export_action), { onExport(ExportChoice(type, saveNext, share)) }, enabled = saveNext || share, modifier = Modifier.fillMaxWidth().testTag("exportButton"))
         }
     }
 }
@@ -303,8 +301,8 @@ internal fun GoToPageDialog(pageCount: Int, onDismiss: () -> Unit, onGo: (Int) -
                     .testTag("goToPageField"),
             )
         },
-        confirmButton = { TextButton(enabled = page != null, onClick = { page?.let { onGo(it - 1) } }) { Text(stringResource(R.string.doc_go)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.doc_go), { page?.let { onGo(it - 1) } }, style = InkButtonStyle.Quiet, enabled = page != null) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -338,13 +336,13 @@ internal fun HighlightDialog(
                     modifier = Modifier.fillMaxWidth().testTag("highlightNote"),
                 )
                 Row {
-                    TextButton(onClick = onCopy) { Text(stringResource(R.string.doc_copy)) }
-                    TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = LocalInkColors.current.danger) }
+                    InkButton(stringResource(R.string.doc_copy), onCopy, style = InkButtonStyle.Quiet)
+                    InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.QuietDanger)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(color, note) }) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), { onSave(color, note) }, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -421,7 +419,7 @@ internal fun NotePickerDialog(repository: InkRepository, title: Int = R.string.d
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -431,7 +429,7 @@ internal fun HideMarginInkDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     InkAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(stringResource(R.string.doc_margin_hide_ink)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.doc_continue)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.doc_continue), onConfirm, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

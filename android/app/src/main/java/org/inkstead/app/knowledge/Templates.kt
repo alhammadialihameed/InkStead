@@ -57,6 +57,8 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * Note templates (MD-11): pick one, answer its prompts, then a new note from it or the text
@@ -251,9 +253,9 @@ private fun PromptDialog(prompt: TemplatePrompt, onDismiss: () -> Unit, onAnswer
             }
         },
         confirmButton = {
-            if (prompt.options.isEmpty()) TextButton(onClick = { onAnswer(text) }, modifier = Modifier.testTag("templateAnswerDone")) { Text(stringResource(R.string.done)) }
+            if (prompt.options.isEmpty()) InkButton(stringResource(R.string.done), { onAnswer(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("templateAnswerDone"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

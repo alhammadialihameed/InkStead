@@ -39,6 +39,8 @@ import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.RecognizedWordInfo
 import org.inkstead.app.knowledge.TaskItem
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * "Correct" under "Read as" (flow 9, Main): the words a handwritten task was read as, each to type
@@ -189,10 +191,7 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = !saving && !words.isNullOrEmpty(),
-                modifier = Modifier.testTag("taskCorrectSave"),
-                onClick = {
+            InkButton(stringResource(R.string.kb_correct_save), {
                     val list = words ?: return@TextButton
                     val changes = TaskWords.changes(list, typed.toList())
                     if (changes.isEmpty()) {
@@ -205,9 +204,8 @@ fun TaskCorrectDialog(repository: InkRepository, task: TaskItem, onDone: (Boolea
                         saving = false
                         if (ok) onDone(true) else failed = failure
                     }
-                },
-            ) { Text(stringResource(R.string.kb_correct_save)) }
+                }, style = InkButtonStyle.Quiet, enabled = !saving && !words.isNullOrEmpty(), modifier = Modifier.testTag("taskCorrectSave"))
         },
-        dismissButton = { TextButton(onClick = { onDone(false) }, enabled = !saving) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), { onDone(false) }, style = InkButtonStyle.Quiet, enabled = !saving) },
     )
 }

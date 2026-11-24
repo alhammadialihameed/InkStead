@@ -122,6 +122,8 @@ import org.inkstead.app.ui.guardActivationKeys
 import org.inkstead.app.ui.trackKeyNavigation
 import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.workspace.notebookDropTarget
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(
@@ -1801,7 +1803,7 @@ private fun SelectionBar(count: Int, onDelete: () -> Unit, onDone: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_trash), contentDescription = null, tint = ink.onSurface)
                 Text(stringResource(R.string.delete), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s1))
             }
-            TextButton(onClick = onDone) { Text(stringResource(R.string.done), color = ink.accent) }
+            InkButton(stringResource(R.string.done), onDone, style = InkButtonStyle.Quiet)
         }
     }
 }
@@ -1824,16 +1826,10 @@ internal fun Toast(text: String, action: Pair<String, () -> Unit>? = null, actio
             )
             // Material 3 Snackbar: one text action in the inverse primary color, 48 dp high.
             if (action != null) {
-                TextButton(
-                    onClick = action.second,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary),
-                    modifier = Modifier
+                InkButton(action.first, action.second, style = InkButtonStyle.Quiet, modifier = Modifier
                         .heightIn(min = 48.dp)
                         .padding(end = Spacing.s1)
-                        .testTag(actionTag),
-                ) {
-                    Text(action.first, style = MaterialTheme.typography.labelLarge)
-                }
+                        .testTag(actionTag))
             }
         }
     }

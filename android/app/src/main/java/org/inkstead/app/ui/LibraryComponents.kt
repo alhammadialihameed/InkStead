@@ -97,6 +97,8 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.reader.DocumentThumbnail
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 private val imageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "svg")
 
@@ -611,12 +613,9 @@ fun EmptyState(
             if (primary != null || secondary != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.padding(top = Spacing.s2)) {
                     primary?.let { (label, action) ->
-                        Button(
-                            onClick = action,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        ) { Text(label) }
+                        InkButton(label, action)
                     }
-                    secondary?.let { (label, action) -> TextButton(onClick = action) { Text(label, color = ink.accent) } }
+                    secondary?.let { (label, action) -> InkButton(label, action, style = InkButtonStyle.Quiet) }
                 }
             }
         }
@@ -652,11 +651,9 @@ fun NameDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value.text.trim()) }, enabled = valid, modifier = Modifier.testTag("nameConfirm")) {
-                Text(confirmLabel)
-            }
+            InkButton(confirmLabel, { onConfirm(value.text.trim()) }, style = InkButtonStyle.Quiet, enabled = valid, modifier = Modifier.testTag("nameConfirm"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
@@ -676,11 +673,9 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {
-                Text(confirmLabel, color = if (destructive) LocalInkColors.current.danger else LocalInkColors.current.accent)
-            }
+            InkButton(confirmLabel, onConfirm, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("confirm"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -749,11 +744,9 @@ fun MoveDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onMove(folder) }, enabled = items.any { it.parent != folder }, modifier = Modifier.testTag("moveHere")) {
-                Text(stringResource(R.string.move_here))
-            }
+            InkButton(stringResource(R.string.move_here), { onMove(folder) }, style = InkButtonStyle.Quiet, enabled = items.any { it.parent != folder }, modifier = Modifier.testTag("moveHere"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

@@ -81,6 +81,8 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The date and reminder picker (flow 9, Reminder A1): a popover at the task's line with the month
@@ -255,13 +257,8 @@ private fun PickerCard(
                     }
                 }
             }
-            TextButton(onClick = { model = model.clear() }, modifier = Modifier.testTag("pickerClear")) { Text(stringResource(R.string.kb_clear)) }
-            Button(
-                onClick = { onDone(model.fields(initial)) },
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                shape = RoundedCornerShape(InkTokens.Radius.m),
-                modifier = Modifier.heightIn(min = InkTokens.Size.hitTarget).testTag("pickerDone"),
-            ) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.kb_clear), { model = model.clear() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("pickerClear"))
+            InkButton(stringResource(R.string.done), { onDone(model.fields(initial)) }, modifier = Modifier.heightIn(min = InkTokens.Size.hitTarget).testTag("pickerDone"))
         }
     }
 }

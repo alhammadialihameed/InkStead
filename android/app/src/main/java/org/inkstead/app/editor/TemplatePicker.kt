@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.Templates
+import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkSwitch
 
 /** Display name of a template; unknown names (newer cores) are shown as they are. */
@@ -267,23 +268,13 @@ fun TemplatePicker(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = ink.onSurface),
                             modifier = Modifier.heightIn(min = 52.dp),
                         ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleSmall) }
-                        Button(
-                            onClick = { onConfirm(chosen, position, useForNew) },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.heightIn(min = 52.dp).testTag("templateConfirm"),
-                        ) {
-                            Text(
-                                stringResource(
+                        InkButton(stringResource(
                                     when (mode) {
                                         PaperMode.Add -> R.string.add_page
                                         PaperMode.Change -> R.string.apply
                                         PaperMode.Defaults -> R.string.paper_save
                                     },
-                                ),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
+                                ), { onConfirm(chosen, position, useForNew) }, modifier = Modifier.heightIn(min = 52.dp).testTag("templateConfirm"))
                     }
                 }
             }

@@ -44,6 +44,8 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.library.TrashEntry
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** Loads a list off the main thread whenever the library changes. Null while loading. */
 @Composable
@@ -222,9 +224,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
                 color = ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { confirmEmpty = true }, modifier = Modifier.testTag("emptyTrash")) {
-                Text(stringResource(R.string.empty_trash_action), color = ink.danger)
-            }
+            InkButton(stringResource(R.string.empty_trash_action), { confirmEmpty = true }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("emptyTrash"))
         }
         HorizontalDivider(color = ink.outline)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -296,10 +296,8 @@ private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> U
         }
         Box {
             Row {
-                TextButton(onClick = onRestore, modifier = Modifier.testTag("restore")) { Text(stringResource(R.string.restore), color = ink.accent) }
-                TextButton(onClick = onDelete, modifier = Modifier.testTag("deletePermanently")) {
-                    Text(stringResource(R.string.delete), color = ink.danger)
-                }
+                InkButton(stringResource(R.string.restore), onRestore, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("restore"))
+                InkButton(stringResource(R.string.delete), onDelete, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("deletePermanently"))
             }
         }
     }

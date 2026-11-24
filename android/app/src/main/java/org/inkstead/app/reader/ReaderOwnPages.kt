@@ -65,6 +65,8 @@ import org.inkstead.app.document.DocSize
 import org.inkstead.app.document.OwnOutlineEntry
 import org.inkstead.app.document.ReaderPages
 import org.inkstead.app.ink.Templates
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * Flow 4 parts the core added in PR #137:
@@ -203,12 +205,12 @@ internal fun InsertedPageView(
             title = { Text(stringResource(R.string.reader_delete_inserted_title)) },
             text = { Text(stringResource(R.string.reader_pdf_stays)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.reader_delete_page), {
                     confirm = false
                     session.deleteInsertedPage(id) { onMessage(context.getString(R.string.reader_inserted_deleted)) }
-                }, modifier = Modifier.testTag("insertedDeleteConfirm")) { Text(stringResource(R.string.reader_delete_page), color = ink.danger) }
+                }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("insertedDeleteConfirm"))
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { confirm = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -405,17 +407,13 @@ internal fun OwnOutlineSection(
                 )
             },
             confirmButton = {
-                TextButton(
-                    enabled = draft.isNotBlank(),
-                    onClick = {
+                InkButton(stringResource(R.string.kb_correct_save), {
                         val title = draft.trim()
                         naming = null
                         if (entry == null) onAdd(title) else onUpdate(entry, title, entry.level)
-                    },
-                    modifier = Modifier.testTag("ownOutlineSave"),
-                ) { Text(stringResource(R.string.kb_correct_save)) }
+                    }, style = InkButtonStyle.Quiet, enabled = draft.isNotBlank(), modifier = Modifier.testTag("ownOutlineSave"))
             },
-            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { naming = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }

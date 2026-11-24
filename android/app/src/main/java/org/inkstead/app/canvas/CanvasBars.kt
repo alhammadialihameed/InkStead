@@ -68,6 +68,8 @@ import org.inkstead.app.ink.LineStyle
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.StubCanvasGeometry
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** What the lasso bar's actions need from the screen besides the canvas. */
 class SelectionActions(
@@ -500,9 +502,7 @@ fun EraserFilterBar(canvas: CanvasController, state: CanvasState, onEraseAll: (E
             CvChip(stringResource(R.string.cv_erase_shapes), f.shapes, { canvas.setEraseFilter(f.copy(shapes = !f.shapes)) })
             CvChip(stringResource(R.string.cv_erase_tape), f.tape, { canvas.setEraseFilter(f.copy(tape = !f.tape)) })
             // With no filter it takes everything the eraser may: Clear page (PEN-10).
-            TextButton(onClick = { onEraseAll(f, canvas.countMatching(f)) }, modifier = Modifier.testTag("eraser.eraseAll")) {
-                Text(stringResource(if (f.isActive) R.string.cv_erase_all_kind else R.string.cv_clear_page))
-            }
+            InkButton(stringResource(if (f.isActive) R.string.cv_erase_all_kind else R.string.cv_clear_page), { onEraseAll(f, canvas.countMatching(f)) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("eraser.eraseAll"))
         }
     }
 }
@@ -516,8 +516,8 @@ fun RestyleBar(canvas: CanvasController, amount: Float) {
             Text(stringResource(R.string.cv_restyle_title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
             Slider(value = amount, onValueChange = { canvas.previewRestyle(it) }, valueRange = 0f..1f, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = { canvas.cancelRestyle() }) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { canvas.applyRestyle() }) { Text(stringResource(R.string.cv_apply)) }
+                InkButton(stringResource(R.string.cancel), { canvas.cancelRestyle() }, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.cv_apply), { canvas.applyRestyle() }, style = InkButtonStyle.Quiet)
             }
         }
     }
@@ -536,9 +536,7 @@ fun TapeBar(canvas: CanvasController, state: CanvasState) {
                 for (pattern in PenDefaults.tapePatterns) {
                     CvChip(stringResource(tapePatternLabel(pattern)), pattern == p.tapePattern, { canvas.setPrefs(p.copy(tapePattern = pattern)) })
                 }
-                TextButton(onClick = { if (state.openTape.isEmpty()) canvas.openAllTape() else canvas.closeAllTape() }) {
-                    Text(stringResource(if (state.openTape.isEmpty()) R.string.cv_tape_open_all else R.string.cv_tape_close_all))
-                }
+                InkButton(stringResource(if (state.openTape.isEmpty()) R.string.cv_tape_open_all else R.string.cv_tape_close_all), { if (state.openTape.isEmpty()) canvas.openAllTape() else canvas.closeAllTape() }, style = InkButtonStyle.Quiet)
             }
         }
     }

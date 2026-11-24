@@ -79,6 +79,8 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /**
@@ -576,7 +578,5 @@ private fun PenStatusRow(finger: Boolean, onNoPen: () -> Unit, onUsePen: () -> U
 /** The step's text links (Clear, No pen?, Use a pen, Change): accent text at least the hit target tall. */
 @Composable
 private fun StepLink(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = Size.hitTarget)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.accent)
-    }
+    InkButton(label, onClick, style = InkButtonStyle.Quiet, modifier = modifier.heightIn(min = Size.hitTarget))
 }

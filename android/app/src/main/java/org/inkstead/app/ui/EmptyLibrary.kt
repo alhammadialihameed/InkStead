@@ -65,6 +65,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.GetStarted
 import org.inkstead.app.library.ImportApp
+import org.inkstead.inkdesign.InkButton
 
 /** One quick action of the empty library. */
 private data class QuickAction(@DrawableRes val icon: Int, val label: String, val meta: String, val tone: Tone, val tag: String, val onClick: () -> Unit)
@@ -266,12 +267,7 @@ private fun StepRow(title: String, meta: String, done: Boolean, button: String?,
         if (button != null && onClick != null) {
             val shape = RoundedCornerShape(10.dp)
             if (primary && !done) {
-                Button(
-                    onClick = onClick,
-                    shape = shape,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.heightIn(min = 40.dp).let { if (tag != null) it.testTag(tag) else it },
-                ) { Text(button, fontWeight = FontWeight.SemiBold) }
+                InkButton(button, onClick, modifier = Modifier.heightIn(min = 40.dp).let { if (tag != null) it.testTag(tag) else it })
             } else {
                 OutlinedButton(
                     onClick = onClick,

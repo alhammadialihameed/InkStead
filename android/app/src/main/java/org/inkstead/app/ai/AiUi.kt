@@ -78,6 +78,8 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 
 // The AI panel, the consent sheet and the answer (AUD-16, AUD-17, AUD-20), built from the design
@@ -267,7 +269,7 @@ fun AiBanner(tone: BannerTone, text: String, action: String? = null, onAction: (
         )
         Text(text, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) {
-            TextButton(onClick = onAction) { Text(action, fontWeight = FontWeight.SemiBold, color = ink.onSurface) }
+            InkButton(action, onAction, style = InkButtonStyle.Quiet)
         }
     }
 }
@@ -424,9 +426,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                     }
                 }
             }
-            TextButton(onClick = { showsText = !showsText }, modifier = Modifier.testTag("aiConsentPreview")) {
-                Text(stringResource(R.string.ai_show_text))
-            }
+            InkButton(stringResource(R.string.ai_show_text), { showsText = !showsText }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("aiConsentPreview"))
             if (showsText) {
                 Text(
                     plan.preview,
@@ -439,15 +439,10 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                 Text(stringResource(R.string.ai_no_local), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("aiConsentCancel")) { Text(stringResource(R.string.ai_cancel)) }
+                InkButton(stringResource(R.string.ai_cancel), onCancel, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiConsentCancel"))
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onLocal, enabled = localAvailable) { Text(stringResource(R.string.ai_do_locally)) }
-                Button(
-                    onClick = onSend,
-                    enabled = included.isEmpty() || included.values.any { it },
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("aiConsentSend"),
-                ) { Text(stringResource(R.string.ai_send)) }
+                InkButton(stringResource(R.string.ai_do_locally), onLocal, style = InkButtonStyle.Secondary, enabled = localAvailable)
+                InkButton(stringResource(R.string.ai_send), onSend, enabled = included.isEmpty() || included.values.any { it }, modifier = Modifier.testTag("aiConsentSend"))
             }
         }
     }
@@ -531,7 +526,7 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                 is SummaryStage.Failed -> {
                     AiBanner(BannerTone.Danger, aiFailureText(context, stage.error), stringResource(R.string.ai_try_again)) { scope.launch { state.start() } }
                     if (state.failedExternally && state.service.localAvailable) {
-                        TextButton(onClick = { scope.launch { state.start() } }) { Text(stringResource(R.string.ai_try_locally)) }
+                        InkButton(stringResource(R.string.ai_try_locally), { scope.launch { state.start() } }, style = InkButtonStyle.Quiet)
                     }
                 }
             }
@@ -539,25 +534,24 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
                 val outcome = state.outcome
                 when {
-                    state.stage == SummaryStage.Running -> OutlinedButton(onClick = state::stop, modifier = Modifier.testTag("aiStop")) { Text(stringResource(R.string.ai_stop)) }
+                    state.stage == SummaryStage.Running -> InkButton(stringResource(R.string.ai_stop), state::stop, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiStop"))
                     state.stage == SummaryStage.Done && outcome != null && outcome.parts.isNotEmpty() -> {
-                        OutlinedButton(onClick = {
+                        InkButton(stringResource(R.string.ai_copy), {
                             val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clip.setPrimaryClip(ClipData.newPlainText("summary", outcome.text))
                             message = context.getString(R.string.ai_copied)
-                        }) { Text(stringResource(R.string.ai_copy)) }
+                        }, style = InkButtonStyle.Secondary)
                         Spacer(Modifier.weight(1f))
-                        OutlinedButton(onClick = {
+                        InkButton(stringResource(R.string.ai_insert_new), {
                             scope.launch {
                                 message = runCatching {
                                     val path = state.insertAsNote(context.getString(R.string.ai_summary_of, AiLogic.stem(state.path)))
                                     context.getString(R.string.ai_saved_as, AiLogic.stem(path))
                                 }.getOrElse { aiFailureText(context, it) }
                             }
-                        }) { Text(stringResource(R.string.ai_insert_new)) }
+                        }, style = InkButtonStyle.Secondary)
                         if (state.isMarkdownNote) {
-                            Button(
-                                onClick = {
+                            InkButton(stringResource(R.string.ai_insert), {
                                     val title = context.getString(R.string.ai_summary)
                                     if (insertInEditor != null) {
                                         state.markdown(title)?.let(insertInEditor)
@@ -569,19 +563,12 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                                                 .onFailure { message = aiFailureText(context, it) }
                                         }
                                     }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                                modifier = Modifier.testTag("aiInsert"),
-                            ) { Text(stringResource(R.string.ai_insert)) }
+                                }, modifier = Modifier.testTag("aiInsert"))
                         }
                     }
                     state.stage == SummaryStage.Idle || state.stage == SummaryStage.Done -> {
                         Spacer(Modifier.weight(1f))
-                        Button(
-                            onClick = { scope.launch { state.start() } },
-                            enabled = state.config.engine != EngineKind.Off,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        ) { Text(stringResource(R.string.ai_summarize)) }
+                        InkButton(stringResource(R.string.ai_summarize), { scope.launch { state.start() } }, enabled = state.config.engine != EngineKind.Off)
                     }
                 }
             }
@@ -620,17 +607,14 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.ai_ask), style = MaterialTheme.typography.headlineSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-                TextButton(onClick = state::newChat) { Text(stringResource(R.string.ai_new_chat)) }
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.ai_new_chat), state::newChat, style = InkButtonStyle.Quiet)
+                InkButton(stringResource(R.string.ai_save_as_note), {
                         scope.launch {
                             state.savedPath = runCatching { state.save(context.getString(R.string.ai_not_in_notes)) }
                                 .onFailure { state.error = it }
                                 .getOrNull()
                         }
-                    },
-                    enabled = state.entries.isNotEmpty(),
-                ) { Text(stringResource(R.string.ai_save_as_note)) }
+                    }, style = InkButtonStyle.Quiet, enabled = state.entries.isNotEmpty())
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = Spacing.s2)) {
                 state.scopes.forEachIndexed { i, s ->
@@ -704,14 +688,9 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
                     modifier = Modifier.weight(1f).testTag("aiQuestion"),
                 )
                 if (state.busy) {
-                    OutlinedButton(onClick = state::stop) { Text(stringResource(R.string.ai_stop)) }
+                    InkButton(stringResource(R.string.ai_stop), state::stop, style = InkButtonStyle.Secondary)
                 } else {
-                    Button(
-                        onClick = { scope.launch { state.ask() } },
-                        enabled = state.question.isNotBlank() && state.config.engine != EngineKind.Off,
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.heightIn(min = Size.hitTarget).testTag("aiAskSend"),
-                    ) { Text(stringResource(R.string.ai_ask)) }
+                    InkButton(stringResource(R.string.ai_ask), { scope.launch { state.ask() } }, enabled = state.question.isNotBlank() && state.config.engine != EngineKind.Off, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("aiAskSend"))
                 }
             }
         }
