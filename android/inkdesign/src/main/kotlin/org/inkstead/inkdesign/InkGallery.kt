@@ -62,6 +62,10 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("list-menu", "List menu", 2) { ListMenuGallery() },
     GalleryEntry("card", "Card", 2) { CardGallery() },
     GalleryEntry("section-header", "Section header", 2) { SectionHeaderGallery() },
+    GalleryEntry("side-panel", "Side panel", 2) { SidePanelGallery() },
+    GalleryEntry("popover", "Popover", 2) { PopoverGallery() },
+    GalleryEntry("find-bar", "Find bar", 2) { FindBarGallery() },
+    GalleryEntry("page-position-pill", "Page position pill", 2) { PagePillGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -500,4 +504,63 @@ private fun SectionHeaderGallery() {
     if (open) Text(if (moved) "Moved" else "Hand in the lab report", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(horizontal = 16.dp).testTag("section-rows"))
     InkSectionHeader("Today", count = "3 tasks", modifier = Modifier.testTag("section-today"))
     InkSectionHeader("Sync", small = true, modifier = Modifier.testTag("section-settings"))
+}
+
+@Composable
+private fun SidePanelGallery() {
+    var open by remember { mutableStateOf(true) }
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().height(260.dp)) {
+        Text("Page", color = LocalInkColors.current.onSurface, modifier = Modifier.weight(1f).padding(16.dp))
+        if (open) {
+            InkSidePanel("Pages", onClose = { open = false }, closeLabel = "Close", width = 200.dp, modifier = Modifier.testTag("side-panel")) {
+                Text("Page 42, Pendulum", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(16.dp))
+            }
+        } else {
+            InkButton("Pages", { open = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("side-panel-open"))
+        }
+    }
+}
+
+@Composable
+private fun PopoverGallery() {
+    var open by remember { mutableStateOf(false) }
+    var width by remember { mutableStateOf(1) }
+    androidx.compose.foundation.layout.Box {
+        InkButton("Ballpoint pen", { open = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("popover-open"))
+        if (open) {
+            InkPopover("Ballpoint pen", onDismiss = { open = false }, modifier = Modifier.testTag("popover")) {
+                InkSegmented(listOf("Fine", "Medium", "Bold"), width, { width = it })
+            }
+        }
+    }
+    Text("Width $width", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("popover-width"))
+}
+
+@Composable
+private fun FindBarGallery() {
+    var query by remember { mutableStateOf("pendulum") }
+    var match by remember { mutableStateOf(2) }
+    InkFindBar(
+        query = query,
+        onQueryChange = { query = it },
+        placeholder = "Find in notebook",
+        count = "$match of 6",
+        onPrevious = { match = (match - 1).coerceAtLeast(1) },
+        onNext = { match = (match + 1).coerceAtMost(6) },
+        onClose = {},
+        previousLabel = "Previous match",
+        nextLabel = "Next match",
+        closeLabel = "Close find",
+        modifier = Modifier.testTag("find-bar"),
+    )
+}
+
+@Composable
+private fun PagePillGallery() {
+    var goTo by remember { mutableStateOf(0) }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkPagePill("47 / 48", "Page 47 of 48", onClick = { goTo++ }, modifier = Modifier.testTag("page-pill"))
+        InkPagePill("150 %", "Zoom 150 percent", modifier = Modifier.testTag("zoom-pill"))
+    }
+    Text("Go to $goTo", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("page-pill-goto"))
 }
