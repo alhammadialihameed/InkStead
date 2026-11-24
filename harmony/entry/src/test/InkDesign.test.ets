@@ -3,6 +3,11 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
   InkButtonLook,
+  InkCardLook,
+  InkFindBarLook,
+  InkMenuItemLook,
+  InkOverlayLook,
+  InkSectionHeaderLook,
   InkCalendarLook,
   InkCalendarMath,
   InkChoiceCardLook,
@@ -500,11 +505,87 @@ export default function inkDesignTest() {
       });
     });
 
+    it('overlaysTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const sheet = InkOverlayLook.sheet(c, false, '#00000000');
+        expect(sheet.container).assertEqual(c.surfaceRaised);  // sheet-container
+        expect(sheet.edge).assertEqual(c.outline);              // sheet-edge
+        expect(sheet.content).assertEqual(c.onSurface);         // sheet-title
+        expect(sheet.muted).assertEqual(c.onSurfaceMuted);      // sheet-text
+        expect(sheet.scrim).assertEqual(c.scrim);
+        const menu = InkOverlayLook.menu(c, false, '#00000000');
+        expect(menu.container).assertEqual(c.surfaceRaised);   // list-menu-container
+        expect(menu.edge).assertEqual(c.outline);               // list-menu-edge
+        expect(menu.content).assertEqual(c.onSurface);          // list-menu-label
+        const popover = InkOverlayLook.popover(c, false, '#00000000');
+        expect(popover.container).assertEqual(c.surfaceRaised); // popover-panel
+        expect(popover.edge).assertEqual(c.outline);            // popover-edge
+      });
+      // Under the eye comfort tint the panel blends with it, as the page does.
+      expect(InkOverlayLook.sheet(themeColors('light'), false, '#66FF9429').container).assertEqual('#FFD4A9');
+      expect(InkOverlayLook.sheet(themeColors('eink'), true, '#00000000').flat).assertTrue();
+    });
+
+    it('menuRowsTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        expect(InkMenuItemLook.of(c, false, true).label).assertEqual(c.onSurface);      // list-menu-label
+        expect(InkMenuItemLook.of(c, false, true).count).assertEqual(c.onSurfaceMuted); // list-menu-count
+        expect(InkMenuItemLook.of(c, false, true).tick).assertEqual(c.accent);          // list-menu-tick
+        expect(InkMenuItemLook.of(c, true, true).label).assertEqual(c.danger);          // list-menu-danger
+        expect(InkMenuItemLook.of(c, true, false).label).assertEqual(c.onSurfaceDisabled); // list-menu-disabled
+      });
+    });
+
+    it('cardTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const info = InkCardLook.of(c, false, true);
+        expect(info.fill).assertEqual(c.surfaceRaised);      // card-fill
+        expect(info.edge).assertEqual(c.outline);            // card-edge
+        expect(info.title).assertEqual(c.onSurface);         // card-title
+        expect(info.text).assertEqual(c.onSurfaceMuted);     // card-text
+        expect(info.status).assertEqual(c.success);          // card-status
+        expect(info.action).assertEqual(c.accent);           // card-action
+        expect(InkCardLook.of(c, true, true).edge).assertEqual(c.outlineStrong);      // card-action-edge
+        expect(InkCardLook.of(c, false, false).title).assertEqual(c.onSurfaceDisabled); // card-disabled
+      });
+    });
+
+    it('sectionHeaderTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const group = InkSectionHeaderLook.of(c, false, false);
+        expect(group.title).assertEqual(c.onSurface);        // section-header-title
+        expect(group.count).assertEqual(c.onSurfaceMuted);   // section-header-count
+        expect(group.chevron).assertEqual(c.onSurfaceMuted); // section-header-chevron
+        expect(group.action).assertEqual(c.accent);          // section-header-action
+        expect(InkSectionHeaderLook.of(c, true, false).title).assertEqual(c.danger);         // section-header-overdue
+        expect(InkSectionHeaderLook.of(c, false, true).title).assertEqual(c.onSurfaceMuted); // section-header-small
+      });
+    });
+
+    it('findBarTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkFindBarLook.of(c);
+        expect(look.fill).assertEqual(c.surfaceRaised);        // find-bar-fill
+        expect(look.edge).assertEqual(c.outline);              // find-bar-edge
+        expect(look.field).assertEqual(c.surfaceSunken);       // find-bar-field
+        expect(look.query).assertEqual(c.onSurface);           // find-bar-query
+        expect(look.placeholder).assertEqual(c.onSurfaceMuted); // find-bar-placeholder
+        expect(look.count).assertEqual(c.onSurfaceMuted);      // find-bar-count
+        expect(look.step).assertEqual(c.onSurface);            // find-bar-step
+        expect(look.done).assertEqual(c.accent);               // find-bar-done
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
-        'composer', 'dialog', 'font-picker'].forEach((id: string) => {
+        'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

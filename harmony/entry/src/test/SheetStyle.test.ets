@@ -48,10 +48,12 @@ export default function sheetStyleTest() {
       expect(sheetColors(EINK_COLOR_MODE, '#00000000').scrim).assertEqual(eink.scrim);
     });
 
-    it('onlyEinkDrawsAnEdge', 0, () => {
+    it('everySheetHasItsEdge', 0, () => {
+      // The Sheet element (group 2): a 1 vp edge in sheet-edge (outline) in every theme, e-ink too.
       const s: SheetColors = sheetColors(EINK_COLOR_MODE, '#00000000');
-      expect(s.border).assertEqual(eink.outlineStrong);
-      expect(sheetColors(LIGHT, '#00000000').border).assertUndefined();
+      expect(s.border).assertEqual(eink.outline);
+      expect(sheetColors(LIGHT, '#00000000').border).assertEqual(light.outline);
+      expect(sheetColors(DARK, '#00000000').border).assertEqual(dark.outline);
     });
 
     it('sheetTextMeetsAaInEveryThemeWithAndWithoutTheDefaultTint', 0, () => {

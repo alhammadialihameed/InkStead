@@ -82,7 +82,7 @@ import { GraphSheet, MathSheet } from '../math/MathSheets';
 import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/MathModel';
 import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
-import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FIND_UP, FindMatch, NotebookFindRules } from '../search/NotebookFind';
+import { clockOf, FIND_INK, FIND_INK_AND_AUDIO, FindMatch, NotebookFindRules } from '../search/NotebookFind';
 import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PageStrip, PaperSheet } from './PageOverview';
 import { PageOverviewScreen } from './PageOverviewScreen';
@@ -146,7 +146,7 @@ import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetSt
 import { ListMirror } from './ListMirror';
 import { PageMenuActions } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkFindBar, InkSlider, InkSwitch } from 'inkdesign';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -1696,43 +1696,23 @@ export struct NotebookEditor {
   @Builder
   findBar() {
     Column({ space: Spacing.s1 }) {
-      Row({ space: Spacing.s2 }) {
-        Row({ space: 8 }) {
-          InkIcon({ path: IconPaths.search, color: this.c().onSurfaceMuted, iconSize: 18 })
-          TextInput({ text: this.findQuery, placeholder: $r('app.string.r2_find') })
-            .editMenuOptions(aiTextMenu())
-            .layoutWeight(1)
-            .backgroundColor(Color.Transparent)
-            .padding(0)
-            .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurface)
-            .defaultFocus(true)
-            .enterKeyType(EnterKeyType.Search)
-            .onChange((v: string) => {
-              this.findQuery = v;
-              this.scheduleFind();
-            })
-            .onSubmit(() => this.stepFind(1))
-            .accessibilityText($r('app.string.r2_find'))
-            .id('findField')
-        }
-        .layoutWeight(1)
-        .height(40)
-        .padding({ left: 12, right: 12 })
-        .borderRadius(11)
-        .border({ width: 1.5, color: this.c().accent })
-        .backgroundColor(this.c().surfaceRaised)
-
-        Text(this.findMatches.length > 0 ?
+      InkFindBar({
+        query: this.findQuery,
+        placeholder: $r('app.string.r2_find'),
+        countText: this.findMatches.length > 0 ?
           $r('app.string.r2_find_position', this.findIndex + 1, this.findMatches.length) :
-          (this.findQuery.trim().length > 0 ? $r('app.string.r2_find_none') : ''))
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurfaceMuted)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .id('findPosition')
-        this.barButton(FIND_UP, $r('app.string.r2_find_previous'), 'findPrevious', () => this.stepFind(-1))
-        this.barButton(IconPaths.chevronDown, $r('app.string.r2_find_next'), 'findNext', () => this.stepFind(1))
+          (this.findQuery.trim().length > 0 ? $r('app.string.r2_find_none') : ''),
+        hasMatches: this.findMatches.length > 0,
+        controlId: 'findField',
+        editMenu: aiTextMenu(),
+        onQuery: (v: string) => {
+          this.findQuery = v;
+          this.scheduleFind();
+        },
+        onPrevious: () => this.stepFind(-1),
+        onNext: () => this.stepFind(1),
+        onDone: () => this.closeFind()
+      }) {
         if (this.hasAudio()) {
           Row({ space: 2 }) {
             this.findScopeChip(FIND_INK, $r('app.string.r2_find_ink'))
@@ -1742,14 +1722,7 @@ export struct NotebookEditor {
           .borderRadius(12)
           .backgroundColor(this.c().surfaceSunken)
         }
-        InkButton({
-          label: $r('app.string.r2_find_done'),
-          variant: InkButtonVariant.QUIET,
-          controlId: 'findDone',
-          onTap: () => this.closeFind()
-        })
       }
-      .width('100%')
       if (this.currentFindUnplaced()) {
         Text($r('app.string.r2_find_unplaced'))
           .fontSize(TypeSize.caption)
