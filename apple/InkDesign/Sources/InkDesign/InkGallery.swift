@@ -54,6 +54,9 @@ public struct InkGallery: View {
     @State private var switcherQuery = "phy"
     @State private var switched = "none"
 
+    /// Off in the package's drawing test: an inspector can't be drawn by ImageRenderer.
+    var presentsPanels = true
+
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
         _rightToLeft = State(initialValue: rightToLeft)
@@ -96,6 +99,7 @@ public struct InkGallery: View {
         .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
         .tint(colors.accent)
         .accessibilityIdentifier("gallery")
+        .modifier(InkGalleryPanel(enabled: presentsPanels, isPresented: $panelOpen, panel: sidePanelContent))
     }
 
     private var controls: some View {
@@ -506,13 +510,16 @@ public struct InkGallery: View {
                 .buttonStyle(.inkSecondary)
                 .accessibilityIdentifier("gallery.panel.open")
         }
-        .inkSidePanel(isPresented: $panelOpen) {
-            VStack(alignment: .leading) {
-                Text("Pages").font(.headline).accessibilityAddTraits(.isHeader)
-                Text("Page 42, Pendulum")
-            }
-            .padding(Tokens.Spacing.s4)
+    }
+
+    /// The side panel belongs at the root of a screen, as an inspector does: deep inside the scroll view it changed
+    /// how the whole gallery laid out and scrolled.
+    private var sidePanelContent: some View {
+        VStack(alignment: .leading) {
+            Text("Pages").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Page 42, Pendulum")
         }
+        .padding(Tokens.Spacing.s4)
     }
 
     private var menusAndBars: some View {
@@ -580,3 +587,17 @@ public struct InkGallery: View {
 
 #Preview("Light") { InkGallery() }
 #Preview("Dark, Arabic") { InkGallery(theme: .dark, rightToLeft: true) }
+
+private struct InkGalleryPanel<Panel: View>: ViewModifier {
+    let enabled: Bool
+    @Binding var isPresented: Bool
+    let panel: Panel
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.inkSidePanel(isPresented: $isPresented) { panel }
+        } else {
+            content
+        }
+    }
+}
