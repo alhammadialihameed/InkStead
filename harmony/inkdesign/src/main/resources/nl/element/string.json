@@ -87,6 +87,26 @@
     {
       "name": "ink_font_remove",
       "value": "Verwijder"
+    },
+    {
+      "name": "ink_section_expanded",
+      "value": "uitgevouwen"
+    },
+    {
+      "name": "ink_section_folded",
+      "value": "ingevouwen"
+    },
+    {
+      "name": "ink_find_previous",
+      "value": "Vorige overeenkomst"
+    },
+    {
+      "name": "ink_find_next",
+      "value": "Volgende overeenkomst"
+    },
+    {
+      "name": "ink_find_done",
+      "value": "Klaar"
     }
   ]
 }

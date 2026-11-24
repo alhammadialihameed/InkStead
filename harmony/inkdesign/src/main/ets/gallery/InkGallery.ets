@@ -27,6 +27,11 @@ import {
 import { InkComposer, InkComposerKind, InkRecording } from '../controls/InkComposer';
 import { InkDialog, InkDialogContent } from '../controls/InkDialog';
 import { InkFont, InkFontMenu, InkFontRow, InkFontState } from '../controls/InkFontPicker';
+import { InkOverlay } from '../containers/InkOverlay';
+import { InkCard } from '../containers/InkCard';
+import { InkSectionHeader, InkSectionHeaderKind } from '../containers/InkSectionHeader';
+import { InkMenuItemStyle } from '../containers/InkMenuItemStyle';
+import { InkFindBar } from '../containers/InkFindBar';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -79,7 +84,13 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('calendar', 'Calendar', 1),
     new InkGalleryEntry('composer', 'Composer', 1),
     new InkGalleryEntry('dialog', 'Dialog', 1),
-    new InkGalleryEntry('font-picker', 'Font picker', 1)
+    new InkGalleryEntry('font-picker', 'Font picker', 1),
+    new InkGalleryEntry('sheet', 'Sheet', 2),
+    new InkGalleryEntry('popover', 'Popover', 2),
+    new InkGalleryEntry('list-menu', 'List menu', 2),
+    new InkGalleryEntry('card', 'Card', 2),
+    new InkGalleryEntry('section-header', 'Section header', 2),
+    new InkGalleryEntry('find-bar', 'Find bar', 2)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -204,6 +215,11 @@ struct InkGallerySamples {
   @State line: string = 'Hand in lab report due:tomorrow +biology';
   @State answer: string = '';
   @State font: string = 'Atkinson Hyperlegible';
+  @State sheetOpen: boolean = false;
+  @State popoverOpen: boolean = false;
+  @State overdueFolded: boolean = false;
+  @State findQuery: string = 'pendulum';
+  @State findAt: number = 1;
   @State folders: InkFilterValue[] = [new InkFilterValue('Biology', 12), new InkFilterValue('Chemistry', 4),
     new InkFilterValue('Very long folder name from last year', 2)];
 
@@ -626,6 +642,88 @@ struct InkGallerySamples {
           theme: this.theme })
         InkFontRow({ font: new InkFont('Lora', 'Lora'), details: '260 KB · used in no note',
           state: InkFontState.REMOVABLE, divider: false, theme: this.theme })
+      } else if (this.entry === 'sheet') {
+        // The overlays take the app's theme when they open (the system draws them above the page).
+        InkButton({ label: 'New folder…', variant: InkButtonVariant.SECONDARY, theme: this.theme,
+          onTap: () => {
+            this.sheetOpen = true;
+          } })
+          .id(`gallery-sheet-${this.theme}`)
+          .bindSheet($$this.sheetOpen, this.sheetContent(), InkOverlay.sheet({
+            height: SheetSize.MEDIUM,
+            dragBar: true,
+            onDisappear: () => {
+              this.sheetOpen = false;
+            }
+          }))
+      } else if (this.entry === 'popover') {
+        InkButton({ label: 'Pen settings', variant: InkButtonVariant.SECONDARY, theme: this.theme,
+          onTap: () => {
+            this.popoverOpen = !this.popoverOpen;
+          } })
+          .id(`gallery-popover-${this.theme}`)
+          .bindPopup(this.popoverOpen, {
+            builder: this.popoverContent(),
+            popupColor: InkOverlay.popupColor(),
+            enableArrow: true,
+            mask: false,
+            onStateChange: (e) => {
+              if (!e.isVisible) {
+                this.popoverOpen = false;
+              }
+            }
+          })
+      } else if (this.entry === 'list-menu') {
+        InkButton({ label: 'Sort', variant: InkButtonVariant.SECONDARY, theme: this.theme })
+          .id(`gallery-menu-${this.theme}`)
+          .bindMenu(this.menuContent(), InkOverlay.menu())
+      } else if (this.entry === 'card') {
+        InkCard({ title: 'Synced', line: '4 devices · last change 2 minutes ago', theme: this.theme }) {
+          InkButton({ label: 'Sync now', variant: InkButtonVariant.QUIET, theme: this.theme })
+        }
+        InkCard({ title: 'Import PDF', line: 'Bring in a PDF to read and write on', action: true, theme: this.theme,
+          controlId: `gallery-card-action-${this.theme}`, onTap: () => {
+            this.taps++;
+          } })
+        InkCard({ title: 'Not available yet', line: 'Inkstead Sync', available: false, theme: this.theme })
+      } else if (this.entry === 'section-header') {
+        InkSectionHeader({
+          title: 'Overdue',
+          kind: InkSectionHeaderKind.OVERDUE,
+          count: 2,
+          countText: '2 tasks',
+          foldable: true,
+          folded: this.overdueFolded,
+          actionLabel: 'Move to today',
+          theme: this.theme,
+          controlId: `gallery-section-${this.theme}`,
+          onFold: (f: boolean) => {
+            this.overdueFolded = f;
+          }
+        })
+        InkSectionHeader({ title: 'Today', count: 5, theme: this.theme })
+        InkSectionHeader({ title: 'Sync', kind: InkSectionHeaderKind.SETTINGS, theme: this.theme })
+      } else if (this.entry === 'find-bar') {
+        InkFindBar({
+          query: this.findQuery,
+          placeholder: 'Find in notebook',
+          countText: this.findQuery.length > 0 ? `${this.findAt} of 6` : '',
+          hasMatches: this.findQuery.length > 0,
+          focusFirst: false,
+          theme: this.theme,
+          controlId: `gallery-find-${this.theme}`,
+          onQuery: (q: string) => {
+            this.findQuery = q;
+          },
+          onPrevious: () => {
+            this.findAt = this.findAt > 1 ? this.findAt - 1 : 6;
+          },
+          onNext: () => {
+            this.findAt = this.findAt < 6 ? this.findAt + 1 : 1;
+          }
+        })
+        InkFindBar({ query: 'phyx', placeholder: 'Find in notebook', countText: 'No matches', hasMatches: false,
+          focusFirst: false, theme: this.theme })
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -656,6 +754,54 @@ struct InkGallerySamples {
       this.answer = i < 0 ? 'Cancelled' : `Answer ${i + 1}${which === 2 ? `: ${v}` : ''}`;
     };
     InkDialog.show(this.getUIContext(), content);
+  }
+
+  @Builder
+  sheetContent() {
+    Column({ space: Spacing.s4 }) {
+      Row() {
+        InkButton({ label: 'Cancel', variant: InkButtonVariant.QUIET, onTap: () => {
+          this.sheetOpen = false;
+        } })
+        Text('New folder')
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(InkOverlay.sheetLook().content)
+          .layoutWeight(1)
+          .textAlign(TextAlign.Center)
+        InkButton({ label: 'Done', variant: InkButtonVariant.QUIET, onTap: () => {
+          this.sheetOpen = false;
+        } })
+      }
+      .width('100%')
+      InkTextField({ label: 'Name', value: 'Biology' })
+    }
+    .padding(Spacing.s4)
+  }
+
+  @Builder
+  popoverContent() {
+    Column({ space: Spacing.s2 }) {
+      Text('Ballpoint pen')
+        .fontSize(TypeSize.headline)
+        .fontColor(InkOverlay.sheetLook().content)
+      InkSegmentedControl({ segments: [new InkSegment('Fine'), new InkSegment('Medium'), new InkSegment('Bold')],
+        selected: 1 })
+    }
+    .padding(Spacing.s4)
+    .width(280)
+    .border({ width: 1, color: InkOverlay.popoverEdge(), radius: Radius.l })
+  }
+
+  @Builder
+  menuContent() {
+    Menu() {
+      MenuItem({ content: 'Name' }).attributeModifier(new InkMenuItemStyle())
+      MenuItem({ content: 'Date edited' }).selected(true).selectIcon(true).attributeModifier(new InkMenuItemStyle())
+      MenuItem({ content: 'Size', labelInfo: '12' }).attributeModifier(new InkMenuItemStyle())
+      MenuItem({ content: 'Delete' }).attributeModifier(new InkMenuItemStyle(true))
+      MenuItem({ content: 'Not now' }).attributeModifier(new InkMenuItemStyle(false, false))
+    }
   }
 
   @Builder

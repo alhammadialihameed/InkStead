@@ -41,5 +41,12 @@ export {
 export { InkDialog, InkDialogContent, InkDialogLook } from './src/main/ets/controls/InkDialog';
 export { InkFont, InkFontMenu, InkFontPickerLook, InkFontRow, InkFontState } from './src/main/ets/controls/InkFontPicker';
 
+// Group 2, Containers and navigation.
+export { INK_EYE_TINT_KEY, InkOverlay, InkOverlayLook } from './src/main/ets/containers/InkOverlay';
+export { InkCard, InkCardLook } from './src/main/ets/containers/InkCard';
+export { InkSectionHeader, InkSectionHeaderKind, InkSectionHeaderLook } from './src/main/ets/containers/InkSectionHeader';
+export { InkMenuItemLook, InkMenuItemStyle } from './src/main/ets/containers/InkMenuItemStyle';
+export { InkFindBar, InkFindBarLook } from './src/main/ets/containers/InkFindBar';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
