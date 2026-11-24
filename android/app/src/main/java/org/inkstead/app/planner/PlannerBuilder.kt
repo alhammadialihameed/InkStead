@@ -32,6 +32,8 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.ink.PlannerSpec
 import java.time.LocalDate
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * The planner builder (PAG-22, LRN-15): a year or a 12/18-month period from any month, which page
@@ -89,7 +91,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 Label(R.string.cv_planner_pages)
                 PAGE_KINDS.forEach { kind ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = kind in pages, onCheckedChange = { on -> pages = if (on) pages + kind else (pages - kind).ifEmpty { pages } })
+                        InkCheckbox(checked = kind in pages, onCheckedChange = { on -> pages = if (on) pages + kind else (pages - kind).ifEmpty { pages } })
                         Text(stringResource(pageKindLabel(kind)))
                     }
                 }
@@ -105,7 +107,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.cv_planner_hijri), modifier = Modifier.weight(1f))
-                    Switch(checked = hijri, onCheckedChange = { hijri = it })
+                    InkSwitch(checked = hijri, onCheckedChange = { hijri = it })
                 }
                 Label(R.string.cv_planner_style)
                 Chips {

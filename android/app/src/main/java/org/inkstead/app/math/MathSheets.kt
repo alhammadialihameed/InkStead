@@ -85,6 +85,7 @@ import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Selection
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import org.inkstead.inkdesign.InkSwitch
 
 /** The math settings of this device (AUD-18). The separator follows the app's language. */
 object MathPrefs {
@@ -565,7 +566,7 @@ private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = onChange)
+        InkSwitch(checked = on, onCheckedChange = onChange)
     }
 }
 

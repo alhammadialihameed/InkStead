@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.Templates
+import org.inkstead.inkdesign.InkSwitch
 
 /** Display name of a template; unknown names (newer cores) are shown as they are. */
 @Composable
@@ -436,7 +437,7 @@ private fun PaperOptions(
                     .testTag("useForNewPages"),
             ) {
                 Text(stringResource(R.string.use_for_new_pages), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Switch(checked = useForNew, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+                InkSwitch(checked = useForNew, onCheckedChange = null)
             }
         }
         Text(

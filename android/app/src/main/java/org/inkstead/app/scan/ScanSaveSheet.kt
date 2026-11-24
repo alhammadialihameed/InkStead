@@ -71,6 +71,7 @@ import org.inkstead.app.reader.NotePickerDialog
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.isolate
 import java.util.Locale
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * Save scan (Save A1 to A3): New PDF, Notebook pages or Note attachment, the name and folder (or
@@ -355,10 +356,9 @@ private fun RecognizeCard(form: SaveForm, count: Int, onRecognize: (Boolean) -> 
                 Text(stringResource(R.string.scan_recognize), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
                 Text(stringResource(R.string.scan_recognize_sub), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
-            Switch(
+            InkSwitch(
                 checked = form.recognize,
                 onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
         if (form.recognize) {

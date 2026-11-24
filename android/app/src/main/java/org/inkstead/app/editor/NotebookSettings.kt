@@ -55,6 +55,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.inktools.LiveMathMode
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * Notebook settings (flow 2, More → Notebook settings): the paper new pages get, the reading
@@ -182,7 +183,7 @@ fun NotebookSettingsDialog(
                                     .testTag("notebookLiveMath"),
                             ) {
                                 Text(stringResource(R.string.live_math_every_page), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                                Switch(checked = liveMath, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+                                InkSwitch(checked = liveMath, onCheckedChange = null)
                             }
                         }
                     }

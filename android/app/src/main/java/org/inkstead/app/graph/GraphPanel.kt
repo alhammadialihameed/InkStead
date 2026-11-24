@@ -75,6 +75,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import org.inkstead.inkdesign.InkCheckbox
 
 /**
  * The local graph of a note (MD-22): the note in the middle, what it links to and what links to it
@@ -266,7 +267,7 @@ private fun MenuLabel(text: String) {
 private fun CheckItem(text: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     DropdownMenuItem(
         text = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
+        leadingIcon = { InkCheckbox(checked = checked, onCheckedChange = null) },
         onClick = { onChange(!checked) },
         modifier = Modifier.testTag(tag),
     )

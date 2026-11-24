@@ -66,6 +66,7 @@ import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncTiming
 import org.inkstead.app.library.SyncWays
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * Flow 7, Sync and devices with sync on (design/sync.md, the status board): the status card with
@@ -247,7 +248,7 @@ internal fun OptionSwitchRow(title: String, detail: String, checked: Boolean, ta
             Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent))
+        InkSwitch(checked = checked, onCheckedChange = null)
     }
 }
 

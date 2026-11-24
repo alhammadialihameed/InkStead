@@ -77,6 +77,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import kotlin.coroutines.resume
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * The system's check of the person (UI-26, PAG-25): a strong biometric with the screen lock as
@@ -420,11 +421,10 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, tag: St
             color = if (enabled) ink.onSurface else ink.onSurfaceMuted,
             modifier = Modifier.weight(1f),
         )
-        Switch(
+        InkSwitch(
             checked = checked,
             onCheckedChange = null,
             enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
         )
     }
 }

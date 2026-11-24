@@ -74,6 +74,7 @@ import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.LockScreen
 import java.util.WeakHashMap
+import org.inkstead.inkdesign.InkSwitch
 
 /** One model per repository for the whole process, shared by the screens and auto-lock. */
 object EncryptionModels {
@@ -420,10 +421,9 @@ private fun SetUpSheet(actions: EncryptionActions, fromMenu: Boolean) {
                 .testTag("makeRecoveryCode"),
         ) {
             Text(stringResource(R.string.enc_make_recovery), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            Switch(
+            InkSwitch(
                 checked = recovery,
                 onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
         Text(stringResource(R.string.enc_make_recovery_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
