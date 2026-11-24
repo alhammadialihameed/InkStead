@@ -26,4 +26,14 @@ export class InkGlyphs {
   static readonly back: string = 'M 15 5 L 8 12 L 15 19';
   static readonly newLine: string = 'M 19 5 L 19 13 L 6 13 M 10 9 L 6 13 L 10 17';
   static readonly eyedropper: string = 'M 14 4 L 20 10 M 17 7 L 7 17 L 4.5 19.5 M 7 17 L 5 17 L 5 19';
+  // From design/icons.
+  static readonly play: string = 'M 7.5 4.8 L 7.5 19.2 A 0.8 0.8 0 0 0 8.7 19.9 L 20.1 12.7 A 0.8 0.8 0 0 0 20.1 11.3 L 8.7 4.1 A 0.8 0.8 0 0 0 7.5 4.8 Z';
+  static readonly pause: string = 'M 8.5 5 L 8.5 19 M 15.5 5 L 15.5 19';
+  static readonly stop: string = 'M 7.5 6 L 16.5 6 A 1.5 1.5 0 0 1 18 7.5 L 18 16.5 A 1.5 1.5 0 0 1 16.5 18 L 7.5 18 A 1.5 1.5 0 0 1 6 16.5 L 6 7.5 A 1.5 1.5 0 0 1 7.5 6 Z';
+  static readonly send: string = 'M 12 19.5 L 12 4.5 M 5.5 11 L 12 4.5 L 18.5 11';
+  static readonly skipBack15: string = 'M 4.5 12 A 7.5 7.5 0 1 0 6.7 6.7 M 4.5 3.5 L 4.5 7.2 L 8.2 7.2 M 10 10 L 10 15 M 13 10 L 15.5 10 M 13 10 L 13 12.2 L 14.2 12.2 A 1.4 1.4 0 0 1 14.2 15 L 13 15';
+  static readonly skipForward15: string = 'M 19.5 12 A 7.5 7.5 0 1 1 17.3 6.7 M 19.5 3.5 L 19.5 7.2 L 15.8 7.2 M 9.5 10 L 9.5 15 M 12.5 10 L 15 10 M 12.5 10 L 12.5 12.2 L 13.7 12.2 A 1.4 1.4 0 0 1 13.7 15 L 12.5 15';
+  static readonly tablet: string = 'M 6.5 3.5 L 17.5 3.5 A 1 1 0 0 1 18.5 4.5 L 18.5 19.5 A 1 1 0 0 1 17.5 20.5 L 6.5 20.5 A 1 1 0 0 1 5.5 19.5 L 5.5 4.5 A 1 1 0 0 1 6.5 3.5 Z M 11 17.5 L 13 17.5';
+  static readonly phone: string = 'M 8.5 3.5 L 15.5 3.5 A 1 1 0 0 1 16.5 4.5 L 16.5 19.5 A 1 1 0 0 1 15.5 20.5 L 8.5 20.5 A 1 1 0 0 1 7.5 19.5 L 7.5 4.5 A 1 1 0 0 1 8.5 3.5 Z M 11 17.5 L 13 17.5';
+  static readonly laptop: string = 'M 5.5 6 L 18.5 6 A 1 1 0 0 1 19.5 7 L 19.5 16 L 4.5 16 L 4.5 7 A 1 1 0 0 1 5.5 6 Z M 2.5 18.5 L 21.5 18.5';
 }

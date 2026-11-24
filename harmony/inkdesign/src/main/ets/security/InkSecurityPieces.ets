@@ -651,16 +651,13 @@ export enum InkDeviceKind {
   LAPTOP = 'laptop'
 }
 
-/** The device icons (stand-ins until design/icons' tablet, phone and laptop are in IconPaths). */
+/** The device icons, from design/icons (tablet, phone, laptop). */
 export class InkDeviceIcons {
   static of(kind: InkDeviceKind): string {
     if (kind === InkDeviceKind.PHONE) {
-      return 'M 8 3 L 16 3 L 16 21 L 8 21 Z M 11 18 L 13 18';
+      return InkGlyphs.phone;
     }
-    if (kind === InkDeviceKind.LAPTOP) {
-      return 'M 5 6 L 19 6 L 19 16 L 5 16 Z M 3 19 L 21 19';
-    }
-    return 'M 5 4 L 19 4 L 19 20 L 5 20 Z M 11 17 L 13 17';
+    return kind === InkDeviceKind.LAPTOP ? InkGlyphs.laptop : InkGlyphs.tablet;
   }
 
   /** The state's color (group 3's sync states, as Android): Attention in danger. Pure, for the tests. */
