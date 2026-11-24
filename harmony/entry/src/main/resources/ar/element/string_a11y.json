@@ -143,6 +143,14 @@
     {
       "name": "a11y_tab_actions",
       "value": "اضغط مطولًا للفتح بجانبه أو التعويم أو الإغلاق"
+    },
+    {
+      "name": "a11y_tape_covered",
+      "value": "مغطّى"
+    },
+    {
+      "name": "a11y_tape_revealed",
+      "value": "مكشوف"
     }
   ]
 }

@@ -128,6 +128,16 @@ export interface A11yRect {
 }
 
 /**
+ * A screen reader element over `r` that a finger can reach: at least `min` vp wide and tall around the same middle
+ * (48 vp, the HDS and Material touch target; 44 pt on the iPad).
+ */
+export function reachable(r: A11yRect, min: number): A11yRect {
+  const w = Math.max(r.width, min);
+  const h = Math.max(r.height, min);
+  return { x: r.x - (w - r.width) / 2, y: r.y - (h - r.height) / 2, width: w, height: h };
+}
+
+/**
  * Indexes of `rects` in reading order: by line from the top, then from the leading side. A rect
  * whose top is above the middle of the line's first rect joins that line.
  */

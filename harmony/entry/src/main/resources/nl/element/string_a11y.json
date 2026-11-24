@@ -143,6 +143,14 @@
     {
       "name": "a11y_tab_actions",
       "value": "Lang drukken voor ernaast openen, zwevend en sluiten"
+    },
+    {
+      "name": "a11y_tape_covered",
+      "value": "Bedekt"
+    },
+    {
+      "name": "a11y_tape_revealed",
+      "value": "Zichtbaar"
     }
   ]
 }
