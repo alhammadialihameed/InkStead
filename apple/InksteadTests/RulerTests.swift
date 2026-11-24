@@ -215,4 +215,28 @@ final class RulerTests: XCTestCase {
         XCTAssertEqual(stub.y, turned.y, accuracy: 0.01)
     }
     #endif
+
+    // MARK: T6 paper scale
+
+    /// T6: the length shown along the ruler is at paper scale: 10.0 cm for 10 cm of page, inches
+    /// where the setting says so, the drawing scale applied, and Eastern Arabic digits when chosen.
+    func testTheLengthReadsInCentimetresInchesAndEasternDigits() throws {
+        let settings = CanvasSettings.shared
+        let saved = (settings.rulerImperial, settings.rulerScale, settings.easternDigits)
+        defer { (settings.rulerImperial, settings.rulerScale, settings.easternDigits) = saved }
+        let library = StubLibraryBackend()
+        let item = try library.createNotebook(title: "Ruler length")
+        let model = try NotebookEditorModel(library: library, notebookID: item.id)
+        let tenCm = Units.mm(100)
+        (settings.rulerImperial, settings.rulerScale, settings.easternDigits) = (false, 1, false)
+        XCTAssertEqual(model.lengthLabel(points: tenCm), "10.0 cm")
+        settings.rulerImperial = true
+        XCTAssertEqual(model.lengthLabel(points: 72 * 4), "4.0 in")
+        (settings.rulerImperial, settings.rulerScale) = (false, 2)
+        XCTAssertEqual(model.lengthLabel(points: tenCm), "20.0 cm", "the drawing scale is applied")
+        (settings.rulerScale, settings.easternDigits) = (1, true)
+        XCTAssertEqual(model.lengthLabel(points: tenCm), RulerLabels.digits("10.0", eastern: true) + " cm")
+        XCTAssertNotEqual(model.lengthLabel(points: tenCm), "10.0 cm", "Eastern digits were not used")
+    }
 }
+
