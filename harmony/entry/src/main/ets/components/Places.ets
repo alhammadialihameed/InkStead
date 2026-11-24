@@ -284,12 +284,12 @@ export struct TrashView {
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
             .layoutWeight(1)
-          Button($r('app.string.empty_trash_action'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.confirmEmpty())
-            .id('emptyTrash')
+          InkButton({
+            label: $r('app.string.empty_trash_action'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: 'emptyTrash',
+            onTap: () => this.confirmEmpty()
+          })
         }
         .width('100%')
         .padding(edges(Spacing.s4, Spacing.s2, 0, 0))

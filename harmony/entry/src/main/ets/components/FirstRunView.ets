@@ -10,7 +10,7 @@ import { ChooseSyncView } from '../sync/ChooseSyncView';
 import { SyncPick } from '../sync/SyncChoice';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { canSkip, FirstRunStep, stepCount, stepNumber, WritingHand } from '../common/Onboarding';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkChoiceCard } from 'inkdesign';
 
 /** Where the person wants the notes (UI-15 step 2). */
 export type FirstRunPlace = 'device' | 'folder' | 'pair';
@@ -357,56 +357,50 @@ export struct FirstRunView {
 
   @Builder
   handCard(value: WritingHand, title: Resource) {
-    Row({ space: Spacing.s3 }) {
-      Stack() {
-        Rect()
-          .width(40)
-          .height(48)
-          .radius(6)
-          .fill(this.c().surfaceSunken)
-          .stroke(this.c().outline)
-        Line()
-          .startPoint([value === 'left' ? 6 : 50, 4])
-          .endPoint([value === 'left' ? 24 : 32, 26])
-          .stroke(this.c().accent)
-          .strokeWidth(4)
-          .strokeLineCap(LineCapStyle.Round)
-        Ellipse()
-          .width(20)
-          .height(12)
-          .fill(this.c().outlineStrong)
-          .opacity(0.55)
-          .position({ x: value === 'left' ? 0 : 36, y: 40 })
+    Row() {
+      InkChoiceCard({
+        title: title,
+        selected: this.hand === value,
+        group: 'writingHand',
+        controlId: 'hand-' + value,
+        onChoose: () => {
+          this.hand = value;
+          DeviceSettings.setWritingHand(value);
+        }
+      }) {
+        this.handPicture(value)
       }
-      .width(56)
-      .height(56)
-      .direction(Direction.Ltr)
-      Column({ space: Spacing.s1 }) {
-        Text(title)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.hand === value ? this.c().onAccentContainer : this.c().onSurface)
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Radio({ value: value, group: 'writingHand' })
-        .checked(this.hand === value)
-        .hitTestBehavior(HitTestMode.None)
     }
     .layoutWeight(1)
-    .constraintSize({ minHeight: 88 })
-    .padding({ left: Spacing.s2, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
-    .borderRadius(Radius.l)
-    .border({ width: this.hand === value ? 2 : 1, color: this.hand === value ? this.c().accent : this.c().outline })
-    .backgroundColor(this.hand === value ? this.c().accentContainer : this.c().surfaceRaised)
-    .direction(Direction.Auto)
-    .accessibilityGroup(true)
-    .accessibilitySelected(this.hand === value)
-    .onClick(() => {
-      this.hand = value;
-      DeviceSettings.setWritingHand(value);
-    })
-    .id('hand-' + value)
+  }
+
+  /** A page with a pen held in the left or the right hand; the picture does not mirror in Arabic. */
+  @Builder
+  handPicture(value: WritingHand) {
+    Stack() {
+      Rect()
+        .width(40)
+        .height(48)
+        .radius(6)
+        .fill(this.c().surfaceSunken)
+        .stroke(this.c().outline)
+      Line()
+        .startPoint([value === 'left' ? 6 : 50, 4])
+        .endPoint([value === 'left' ? 24 : 32, 26])
+        .stroke(this.c().accent)
+        .strokeWidth(4)
+        .strokeLineCap(LineCapStyle.Round)
+      Ellipse()
+        .width(20)
+        .height(12)
+        .fill(this.c().outlineStrong)
+        .opacity(0.55)
+        .position({ x: value === 'left' ? 0 : 36, y: 40 })
+    }
+    .width(56)
+    .height(56)
+    .direction(Direction.Ltr)
+    .accessibilityLevel('no')
   }
 
   private stripTouch(e: TouchEvent): void {
