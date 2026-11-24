@@ -30,6 +30,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         // The sample goes to the trash, so the library is empty.
@@ -78,6 +79,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(language: language) + ["-ui.tips.seen", "(undo, lasso)"]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let settings = app.buttons["settings.open"].firstMatch
@@ -159,6 +161,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always"]
         app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch

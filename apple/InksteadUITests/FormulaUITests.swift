@@ -25,6 +25,7 @@ final class FormulaUITests: XCTestCase {
         // The rectangle lasso: XCUITest drags in straight lines.
         app.launchArguments += ["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")

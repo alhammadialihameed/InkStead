@@ -21,6 +21,7 @@ final class PhoneGateUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += arguments
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let library = app.buttons["workspace.library"]
         if library.waitForExistence(timeout: 3) { library.tap() }

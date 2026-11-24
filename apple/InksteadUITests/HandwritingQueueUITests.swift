@@ -16,6 +16,7 @@ final class HandwritingQueueUITests: XCTestCase {
         // "Field notes", two handwritten pages, never opened.
         app.launchArguments += ["-demo.handwriting"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 

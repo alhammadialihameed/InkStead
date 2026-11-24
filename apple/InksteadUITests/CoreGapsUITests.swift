@@ -23,6 +23,7 @@ final class CoreGapsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += extra
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
         return app

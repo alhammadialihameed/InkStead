@@ -16,6 +16,7 @@ final class TasksUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"]
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
 

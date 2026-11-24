@@ -25,6 +25,7 @@ final class NoteMenuUITests: XCTestCase {
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh() + arguments
+        UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
             app.tabBars.buttons["Notes"].tap()

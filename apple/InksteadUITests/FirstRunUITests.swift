@@ -17,6 +17,7 @@ final class FirstRunUITests: XCTestCase {
         let app = XCUIApplication()
         // No hand chosen before (a run before this one may have picked one).
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let start = app.buttons["onboarding.start"].firstMatch
@@ -65,6 +66,7 @@ final class FirstRunUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let start = app.buttons["onboarding.start"].firstMatch
@@ -117,6 +119,7 @@ final class FirstRunUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false) + ["-ui.onboarding.completed", "NO", "-pen.writingHand", ""]
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         let start = app.buttons["onboarding.start"].firstMatch

@@ -24,6 +24,7 @@ final class PhoneUITests: XCTestCase {
         app.launchArguments = ["-demo.seed"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
 
         // Tabs from an earlier run come back over the library.
@@ -89,6 +90,7 @@ final class PhoneUITests: XCTestCase {
     func testTheTrayAndFanFollowThePhoneDesign() {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let library = app.buttons["workspace.library"]
         if library.waitForExistence(timeout: 3) { library.tap() }
@@ -137,6 +139,7 @@ final class PhoneUITests: XCTestCase {
             app.launchArguments += ["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle",
                                     "-UIPreferredContentSizeCategoryName", size]
             app.launchArguments += UITestLaunch.fresh()
+            UITestLaunch.silenceLogs(app)
             app.launch()
             let library = app.buttons["workspace.library"]
             if library.waitForExistence(timeout: 3) { library.tap() }
@@ -175,6 +178,7 @@ final class PhoneUITests: XCTestCase {
     func testTheFanHoldsEachToolWithItsName() {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let library = app.buttons["workspace.library"]
         if library.waitForExistence(timeout: 3) { library.tap() }
@@ -214,6 +218,7 @@ final class PhoneUITests: XCTestCase {
     func testAudioAndAISettingsFollowTheDesign() {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
         app.launch()
         let library = app.buttons["workspace.library"]
         if library.waitForExistence(timeout: 3) { library.tap() }
