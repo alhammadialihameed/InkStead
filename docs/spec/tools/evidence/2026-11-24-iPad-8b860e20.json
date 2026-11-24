@@ -1,0 +1,29 @@
+{
+ "platform": "apple",
+ "device": "iPad",
+ "commit": "8b860e20",
+ "core": null,
+ "tests": [
+  ["AppOnlyScreensUITests", "testEmptyLibraryQuickActions", "Failed", 1795495188],
+  ["AppOnlyScreensUITests", "testQuickModeAndTape", "Failed", 1795495188],
+  ["AppOnlyScreensUITests", "testSettingsPages", "Failed", 1795495188],
+  ["FormulaUITests", "testAFormulaGoesBackToItsHandwriting", "Passed", 1795496545],
+  ["FormulaUITests", "testInsertAsFormulaPlacesAnObject", "Failed", 1795496545],
+  ["FormulaUITests", "testLassoThenMathOpensTheSheetWithTheLatex", "Passed", 1795496545],
+  ["LiveMathUITests", "testAMissingNameCardNamesTheVariable", "Failed", 1795495515],
+  ["LiveMathUITests", "testRewritingAValueShowsTheToastWithTheCount", "Failed", 1795495515],
+  ["LiveMathUITests", "testTappingAnAnswerOpensTheCardWithItsThreeButtons", "Passed", 1795495515],
+  ["NoteMenuUITests", "testAtTheLargestTextSizeEveryRowIsInsideTheWindow", "Passed", 1795496545],
+  ["NoteMenuUITests", "testDeletePageIsDimmedOnTheOnlyPage", "Passed", 1795496545],
+  ["NoteMenuUITests", "testEachMoreItemDoesWhatItSays", "Failed", 1795496545],
+  ["NoteMenuUITests", "testEachPageMenuItemDoesWhatItSays", "Passed", 1795496545],
+  ["NoteMenuUITests", "testThePageMenuIsASheetOnAnIPhone", "Skipped", 1795496545],
+  ["PerfUITests", "testGoingToAnotherPage", "Passed", 1795496545],
+  ["PerfUITests", "testOpeningTheNotebookAndGoingBack", "Passed", 1795496545],
+  ["PerfUITests", "testScrollingTheNotebook", "Failed", 1795496545],
+  ["PerfUITests", "testWritingWithAFinger", "Passed", 1795496545],
+  ["PerfUITests", "testZoomingAPage", "Failed", 1795496545],
+  ["RulerUITests", "testAStrokeAlongTheEdgeIsARuledLine", "Failed", 1795496083],
+  ["RulerUITests", "testOneFingerMovesTheRuler", "Failed", 1795496083]
+ ]
+}
