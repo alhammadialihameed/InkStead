@@ -127,8 +127,11 @@ export struct InkBanner {
             .fontColor(this.look().message)
         }
         if (inkIsSet(this.actionLabel)) {
-          inkTextAction(this.actionLabel, this.actionAvailable ? this.look().action : this.look().disabled,
-            this.actionAvailable, () => this.onAction())
+          Row() {
+            inkTextAction(this.actionLabel, this.actionAvailable ? this.look().action : this.look().disabled,
+              this.actionAvailable, () => this.onAction())
+          }
+          .id(`${this.controlId}Action`)
         }
       }
       .alignItems(HorizontalAlign.Start)
