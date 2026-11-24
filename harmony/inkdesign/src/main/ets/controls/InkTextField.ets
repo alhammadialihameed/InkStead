@@ -87,6 +87,10 @@ export struct InkTextField {
   @Prop enterKey: EnterKeyType = EnterKeyType.Done;
   /** A value written left to right in any language (an address, a key, a code). */
   @Prop ltr: boolean = false;
+  /** The longest value; 0 for no limit. */
+  @Prop maxLength: number = 0;
+  /** Monospaced, for codes read character by character (a recovery code). */
+  @Prop mono: boolean = false;
   /** The text menu (the app's own, with its AI items); the system's by default. */
   editMenu: EditMenuOptions = INK_PLAIN_MENU;
   @Prop available: boolean = true;
@@ -133,6 +137,8 @@ export struct InkTextField {
           .id(this.controlId)
           .defaultFocus(this.focusFirst)
           .editMenuOptions(this.editMenu)
+          .maxLength(this.maxLength > 0 ? this.maxLength : 100000)
+          .attributeModifier(new InkMonoArea(this.mono))
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
       } else {
@@ -166,6 +172,8 @@ export struct InkTextField {
           .id(this.controlId)
           .defaultFocus(this.focusFirst)
           .editMenuOptions(this.editMenu)
+          .maxLength(this.maxLength > 0 ? this.maxLength : 100000)
+          .attributeModifier(new InkMonoInput(this.mono))
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
           .onSubmit(() => this.onDone(this.value))
@@ -239,5 +247,34 @@ export struct InkTextField {
 
   private look(): InkTextFieldLook {
     return InkTextFieldLook.of(this.colors(), this.available);
+  }
+}
+
+/** A monospaced field only when asked; otherwise the system's font. */
+class InkMonoInput implements AttributeModifier<TextInputAttribute> {
+  mono: boolean = false;
+
+  constructor(mono: boolean) {
+    this.mono = mono;
+  }
+
+  applyNormalAttribute(instance: TextInputAttribute): void {
+    if (this.mono) {
+      instance.fontFamily('monospace');
+    }
+  }
+}
+
+class InkMonoArea implements AttributeModifier<TextAreaAttribute> {
+  mono: boolean = false;
+
+  constructor(mono: boolean) {
+    this.mono = mono;
+  }
+
+  applyNormalAttribute(instance: TextAreaAttribute): void {
+    if (this.mono) {
+      instance.fontFamily('monospace');
+    }
   }
 }

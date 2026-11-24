@@ -20,7 +20,7 @@ import {
   strengthLabel
 } from './EncryptionModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 /** The label under the strength bar. */
 export function strengthText(label: StrengthLabel): Resource {
@@ -220,20 +220,17 @@ export struct EncryptionSheet {
       Text($r('app.string.enc_recovery_code'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.recoveryCode, placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX' })
-        .editMenuOptions(aiTextMenu())
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontFamily('monospace')
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.busy)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.recoveryCode,
+        placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX',
+        available: !this.busy,
+        mono: true,
+        controlId: 'encRecoverCode',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.recoveryCode = v;
-        })
-        .id('encRecoverCode')
+        }
+      })
       this.newPasswordFields($r('app.string.enc_new_password'), $r('app.string.enc_repeat_new_password'), 'encRecover')
       this.errorLine()
       this.primary($r('app.string.enc_recover_button'), $r('app.string.enc_unlocking'),
@@ -364,17 +361,14 @@ export struct EncryptionSheet {
       Text(label)
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: value })
-        .editMenuOptions(aiTextMenu())
-        .type(InputType.Password)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .enabled(!this.busy)
-        .onChange((v: string) => onValue(v))
-        .id(fieldId)
+      InkTextField({
+        value: value,
+        kind: InkTextFieldKind.PASSWORD,
+        available: !this.busy,
+        controlId: fieldId,
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => onValue(v)
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)

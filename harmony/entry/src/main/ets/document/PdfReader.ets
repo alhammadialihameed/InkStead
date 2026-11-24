@@ -70,7 +70,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSlider, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -907,15 +907,17 @@ export struct PdfReader {
             this.editColor = color;
           })
         }
-        TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
-          .editMenuOptions(aiTextMenu())
-          .width(280)
-          .height(88)
-          .fontSize(TypeSize.subhead)
-          .onChange((value: string) => {
+        InkTextField({
+          value: this.noteText,
+          placeholder: $r('app.string.doc_note_placeholder'),
+          kind: InkTextFieldKind.MULTI_LINE,
+          controlId: 'docNoteInput',
+          editMenu: aiTextMenu(),
+          onValue: (value: string) => {
             this.noteText = value;
-          })
-          .id('docNoteInput')
+          }
+        })
+          .width(280)
         Row({ space: Spacing.s1 }) {
           this.menuButton($r('app.string.doc_copy'), 'hlCopy', () => this.copyText(this.editing?.quote ?? ''))
           this.menuButton($r('app.string.delete'), 'hlDelete', () => this.deleteHighlight())
@@ -1089,26 +1091,28 @@ export struct PdfReader {
         .fontSize(TypeSize.headline)
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
-      Text($r('app.string.reader_card_front'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      TextArea({ text: this.cardFront, placeholder: $r('app.string.reader_card_question') })
-        .editMenuOptions(aiTextMenu())
-        .height(72)
-        .onChange((value: string) => {
+      InkTextField({
+        label: $r('app.string.reader_card_front'),
+        value: this.cardFront,
+        placeholder: $r('app.string.reader_card_question'),
+        kind: InkTextFieldKind.MULTI_LINE,
+        controlId: 'cardFront',
+        editMenu: aiTextMenu(),
+        onValue: (value: string) => {
           this.cardFront = value;
-        })
-        .id('cardFront')
-      Text($r('app.string.reader_card_back'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      TextArea({ text: this.cardBack, placeholder: $r('app.string.reader_card_answer') })
-        .editMenuOptions(aiTextMenu())
-        .height(96)
-        .onChange((value: string) => {
+        }
+      })
+      InkTextField({
+        label: $r('app.string.reader_card_back'),
+        value: this.cardBack,
+        placeholder: $r('app.string.reader_card_answer'),
+        kind: InkTextFieldKind.MULTI_LINE,
+        controlId: 'cardBack',
+        editMenu: aiTextMenu(),
+        onValue: (value: string) => {
           this.cardBack = value;
-        })
-        .id('cardBack')
+        }
+      })
       Text($r('app.string.reader_card_linked', `${this.title}, p. ${this.cardPage + 1}`))
         .fontSize(TypeSize.caption)
         .fontColor(this.c().onSurfaceMuted)
@@ -1212,15 +1216,18 @@ export struct PdfReader {
   searchPanel() {
     Column({ space: Spacing.s2 }) {
       Row({ space: Spacing.s2 }) {
-        TextInput({ text: this.query, placeholder: $r('app.string.doc_search_placeholder') })
-          .editMenuOptions(aiTextMenu())
-          .layoutWeight(1)
-          .defaultFocus(true)
-          .onChange((value: string) => {
+        InkSearchField({
+          value: this.query,
+          placeholder: $r('app.string.doc_search_placeholder'),
+          focusFirst: true,
+          controlId: 'docSearchInput',
+          editMenu: aiTextMenu(),
+          onQuery: (value: string) => {
             this.query = value;
-          })
-          .onSubmit(() => this.runSearch())
-          .id('docSearchInput')
+          },
+          onSearch: () => this.runSearch()
+        })
+          .layoutWeight(1)
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           InkIcon({ path: IconPaths.close, color: this.c().onSurface })
         }
