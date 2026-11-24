@@ -173,6 +173,10 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     // Mark A1: the selected text and its page, while the flashcard dialog is open.
     var flashcard by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val split = LocalReaderSplit.current
+    // Text from an encrypted folder or a locked notebook is not sent to a web search.
+    val encryption = org.inkstead.app.encryption.LocalEncryption.current
+    val canLookUp = encryption == null ||
+        !org.inkstead.app.encryption.EncryptionText.keepsTextOnDevice(encryption.model.status, item)
     var penBoxOpen by remember { mutableStateOf(false) }
     // Flow 10: More › Recognize text asks the scan bar to start.
     var recognizeAsk by remember { mutableIntStateOf(0) }
@@ -554,6 +558,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     session.search(q)
                                 },
                                 onFlashcard = { q -> flashcard = q to pageNumber },
+                                canLookUp = canLookUp,
                             )
                             ReaderTool.Excerpt -> ExcerptOverlay(
                                 transform = transform,

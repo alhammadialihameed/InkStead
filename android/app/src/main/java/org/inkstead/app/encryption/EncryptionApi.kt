@@ -213,6 +213,16 @@ object EncryptionText {
     fun isEncryptedNote(status: EncryptionStatus, path: String): Boolean =
         path.endsWith(ENCRYPTED_SUFFIX) || path in status.encryptedNotes
 
+    /**
+     * True when text from [item] must not leave the device without asking: the item is encrypted, or it sits in an
+     * encrypted folder or a locked notebook, at any depth. The PDF reader leaves Look up (a web search) out there.
+     */
+    fun keepsTextOnDevice(status: EncryptionStatus, item: LibraryItem): Boolean {
+        if (item.encrypted) return true
+        val above = LibraryPaths.ancestry(item.parent)
+        return above.any { it in status.encryptedFolders || it in status.lockedNotebooks }
+    }
+
     /** The file ending of an encrypted note: `Diary.md.age`. */
     const val ENCRYPTED_SUFFIX = ".md.age"
 }
