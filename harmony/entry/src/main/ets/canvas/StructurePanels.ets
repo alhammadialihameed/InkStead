@@ -54,7 +54,7 @@ export struct SidebarTabs {
       .fontColor(this.selected === id ? this.c().accent : this.c().onSurface)
       .textAlign(TextAlign.Center)
       .layoutWeight(1)
-      .height(32)
+      .constraintSize({ minHeight: 32 })
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.s)

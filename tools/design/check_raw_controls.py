@@ -27,6 +27,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_text_room  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTIONS = Path("design/library-exceptions.json")
 
@@ -210,7 +213,13 @@ def main(argv: list[str] | None = None) -> int:
         print(p, file=sys.stderr)
     total = sum(sum(r.values()) for r in allowed.values())
     print(f"{len(allowed)} screens on the exceptions list, {total} uses left to move", file=sys.stderr)
-    return 1 if problems else 0
+    # The regular check also asks whether text has room at the largest font size and edges mirror (HarmonyOS editor).
+    room = check_text_room.scan(args.root)
+    for p in room:
+        print(p, file=sys.stderr)
+    if room:
+        print(f"{len(room)} texts without room at the largest font size, or edges that don't mirror", file=sys.stderr)
+    return 1 if problems or room else 0
 
 
 if __name__ == "__main__":
