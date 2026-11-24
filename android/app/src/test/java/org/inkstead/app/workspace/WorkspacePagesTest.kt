@@ -39,7 +39,7 @@ class WorkspacePagesTest {
         state.setPage("A.ink", "p8")
 
         assertSame("a page change rebuilt the app around the editor", before, state.workspace)
-        waitUntil("the page is saved") { store.load().tabs.first().page == "p8" }
+        waitUntil("the page is saved") { store.load().tabs.firstOrNull()?.page == "p8" }
     }
 
     @Test
@@ -50,7 +50,7 @@ class WorkspacePagesTest {
         state.setPage("A.ink", "p7")
         state.open(OpenDoc.Notebook("nb2", "B.ink"))
         waitUntil("both tabs are saved") { store.load().tabs.size == 2 }
-        waitUntil("A's page is saved with the new tab") { store.load().tabs.first { it.path == "A.ink" }.page == "p7" }
+        waitUntil("A's page is saved with the new tab") { store.load().tabs.firstOrNull { it.path == "A.ink" }?.page == "p7" }
         // Closing a tab forgets its page.
         state.close("A.ink")
         waitUntil("A is closed") { store.load().tabs.size == 1 }
@@ -85,7 +85,7 @@ class WorkspacePagesTest {
         Thread.sleep(100)
         state.setPage("A.ink", "p8")
         store.release()
-        waitUntil("p8 is saved") { store.load().tabs.first().page == "p8" }
+        waitUntil("p8 is saved") { store.load().tabs.firstOrNull()?.page == "p8" }
         Thread.sleep(50)
         assertSame("a save that came back after another page change replaced the workspace", before, state.workspace)
     }
@@ -96,9 +96,9 @@ class WorkspacePagesTest {
         val state = state(store)
         state.open(OpenDoc.Notebook("nb", "A.ink"))
         state.setPage("A.ink", "p7")
-        waitUntil("p7 is saved") { store.load().tabs.first().page == "p7" }
+        waitUntil("p7 is saved") { store.load().tabs.firstOrNull()?.page == "p7" }
         // A search hit opens the same notebook on another page.
         state.open(OpenDoc.Notebook("nb", "A.ink", "p2"))
-        waitUntil("p2 is saved") { store.load().tabs.first().page == "p2" }
+        waitUntil("p2 is saved") { store.load().tabs.firstOrNull()?.page == "p2" }
     }
 }
