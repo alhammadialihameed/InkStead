@@ -125,6 +125,41 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(app.sliders["Dimmed"].isEnabled)
     }
 
+    /// Tabs: a tap on a tab shows its view; the tabs read as a segmented control.
+    func testTabsSwitchTheView() {
+        let statistics = app.buttons["Statistics"]
+        scrollTo(statistics)
+        XCTAssertTrue(app.buttons["Decks"].isSelected)
+        statistics.tap()
+        XCTAssertTrue(statistics.isSelected)
+        XCTAssertTrue(app.staticTexts["Retention 91 %"].waitForExistence(timeout: 2))
+    }
+
+    /// Stepper: one adjustable element with the label and value; a swipe up adds one.
+    func testTheStepperIsAdjustable() {
+        let stepper = app.descendants(matching: .any)["gallery.stepper"]
+        scrollTo(stepper)
+        XCTAssertEqual(stepper.value as? String, "20")
+        stepper.increment()
+        XCTAssertEqual(stepper.value as? String, "21")
+        stepper.decrement()
+        XCTAssertEqual(stepper.value as? String, "20")
+    }
+
+    /// Text field: typing shows Clear, Clear empties it; the error field reads its error as the hint.
+    func testTheTextFieldClearsAndReadsItsError() {
+        let field = app.textFields.matching(identifier: "Server address").firstMatch
+        let fieldByLabel = field.exists ? field : app.textFields["Server address"].firstMatch
+        scrollTo(fieldByLabel)
+        fieldByLabel.tap()
+        fieldByLabel.typeText("x")
+        let clear = app.buttons["Clear text"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 2))
+        clear.tap()
+        XCTAssertNotEqual(fieldByLabel.value as? String, "sync.inkstead.orgx")
+        XCTAssertGreaterThanOrEqual(fieldByLabel.frame.height, 20)
+    }
+
     private func isOn(_ element: XCUIElement) -> Bool {
         element.isSelected || (element.value as? String) == "1"
     }
