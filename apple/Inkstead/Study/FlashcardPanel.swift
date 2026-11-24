@@ -151,7 +151,7 @@ struct FlashcardPanel: View {
                     Label(draft.bothWays ? SL.tr("Save 2 cards") : SL.tr("Save card"), systemImage: "checkmark")
                         .frame(maxWidth: .infinity, minHeight: 40)
                 }
-                .buttonStyle(.inkProminent)
+                .buttonStyle(.inkPrimary)
                 .disabled(!draft.ready || draft.saving || (draft.answerMode == .write && written.isEmpty))
                 .accessibilityIdentifier("card.save")
             }

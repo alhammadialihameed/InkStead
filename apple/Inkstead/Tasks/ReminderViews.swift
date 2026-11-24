@@ -82,7 +82,7 @@ struct ReminderArrivalBar: View {
                         if ReminderArrival.shared.current == arrival { ReminderArrival.shared.current = nil }
                     }
                 } label: { KLabel("Done", systemImage: "checkmark") }
-                    .buttonStyle(.inkProminent)
+                    .buttonStyle(.inkPrimary)
                     .accessibilityIdentifier("reminder.bar.done")
                 Menu {
                     ForEach(ReminderLater.allCases) { choice in

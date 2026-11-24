@@ -74,7 +74,7 @@ struct InkEmptyState: View {
             Button(action: primary.perform) {
                 Text(primary.title).frame(minHeight: Tokens.Size.hitTarget - 12)
             }
-            .buttonStyle(.inkProminent)
+            .buttonStyle(.inkPrimary)
             .buttonBorderShape(.capsule)
             .accessibilityIdentifier(primary.identifier)
         }
