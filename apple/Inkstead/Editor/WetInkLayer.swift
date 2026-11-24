@@ -34,6 +34,10 @@ final class WetInkLayer: CALayer {
     /// The grain's blocks made so far, and the page rect (pt) they cover.
     private var grainBlocks = Set<GrainBlock>()
     private(set) var grainRect = CGRect.null
+    /// The grain's blocks with their page rect (pt), in the order made, for the zoom window.
+    private(set) var grainTiles: [(rect: CGRect, image: CGImage)] = []
+    /// Counts the strokes begun, so the zoom window knows when its tiles are another stroke's.
+    private(set) var generation = 0
     /// The box (pt) of the stroke so far, for the grain's size limit.
     private var strokeBox = CGRect.null
 
@@ -108,6 +112,7 @@ final class WetInkLayer: CALayer {
     /// (the pencil) through the grain of the stroke with that seed.
     func begin(color: CGColor, transforms: [CGAffineTransform], grainSeed: UInt32? = nil) {
         clear()
+        generation += 1
         fill = color.copy(alpha: 1) ?? color
         opacity = Float(color.alpha)
         self.grainSeed = grainSeed
@@ -123,6 +128,7 @@ final class WetInkLayer: CALayer {
         guard PencilGrain.grainFits(strokeBox) else {
             for copy in copies { copy.dropGrain() }
             grainSeed = nil
+            grainTiles = []
             return
         }
         var grew = false
@@ -132,6 +138,7 @@ final class WetInkLayer: CALayer {
             else { continue }
             grainBlocks.insert(key)
             let frame = PencilGrain.blockRect(x: b.x, y: b.y)
+            grainTiles.append((frame, image))
             for copy in copies {
                 let tile = CALayer()
                 tile.actions = quiet
@@ -213,6 +220,7 @@ final class WetInkLayer: CALayer {
         livePath = nil
         grainSeed = nil
         grainBlocks = []
+        grainTiles = []
         grainRect = .null
         strokeBox = .null
         piecesHidden = false

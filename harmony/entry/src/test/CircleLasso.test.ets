@@ -5,7 +5,7 @@ import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, StrokeStyle, Strok
 import { PageChangeM4, StrokeViewM4 } from '../main/ets/canvas/CanvasApi';
 import { CanvasInput, InkHost } from '../main/ets/canvas/CanvasInput';
 import { CanvasSession } from '../main/ets/canvas/CanvasSession';
-import { CIRCLE_CLOSE_PT, circleAllowedLocal, isLoopLocal } from '../main/ets/canvas/CircleLasso';
+import { CIRCLE_CLOSE_PT, circleAllowedLocal, circleTipDue, isLoopLocal } from '../main/ets/canvas/CircleLasso';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
@@ -165,6 +165,30 @@ export default function circleLassoTest() {
       expect(input.hasSelection()).assertFalse();
       expect(input.circleSelected).assertFalse();
       expect(host.strokes.length).assertEqual(2);
+    });
+
+    // T12: "8 mm across" both ways, as the core: a small round loop or a long flat one is no circle.
+    it('aLoopIsEightMillimetresAcrossBothWays', 0, () => {
+      const mm = 72 / 25.4;
+      const ellipse = (w: number, h: number): number[] => {
+        const out: number[] = [];
+        for (let k = 0; k <= 80; k++) {
+          const a = Math.PI * 2 * k / 80;
+          out.push(100 + w / 2 * Math.cos(a), 100 + h / 2 * Math.sin(a));
+        }
+        return out;
+      };
+      expect(isLoopLocal(ellipse(9 * mm, 9 * mm))).assertTrue();
+      expect(isLoopLocal(ellipse(6 * mm, 6 * mm))).assertFalse();
+      expect(isLoopLocal(ellipse(40 * mm, 5 * mm))).assertFalse();
+    });
+
+    // T15 with Show tips: the tip shows the first three times, and never with tips off.
+    it('theTipFollowsShowTips', 0, () => {
+      expect(circleTipDue(true, 0)).assertTrue();
+      expect(circleTipDue(true, 2)).assertTrue();
+      expect(circleTipDue(true, 3)).assertFalse();
+      expect(circleTipDue(false, 0)).assertFalse();
     });
   });
 }

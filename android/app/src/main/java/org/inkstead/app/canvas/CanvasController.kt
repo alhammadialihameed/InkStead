@@ -141,6 +141,8 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         editor.addStateListener(pageWatch)
         // Switching tools finishes a point-by-point shape at its last point, never discards it (PEN-33 T10).
         editor.addStateListener { s -> if (state.pointShape.isNotEmpty() && s.tool != EditorTool.Shapes) finishPointShape() }
+        // Another page finishes it too, on its own page (T10): before, it was dropped.
+        editor.onLeavingPage = { if (state.pointShape.isNotEmpty()) finishPointShape() }
         // The editor can have its page open already; without this the first page of a planner
         // showed no template art until another page was opened.
         pageWatch(editor.state)
@@ -283,6 +285,8 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
      * Makes the point-by-point shape at its last point ([closed]: joined to its first). One point
      * makes nothing; over 500 points the core thins them and this says so once.
      */
+    private var thinnedSaid = false
+
     fun finishPointShape(closed: Boolean = false) {
         val pts = state.pointShape
         val onPage = state.pointShapePage == pageId
@@ -293,7 +297,11 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         if (editor.refuseLocked()) return
         val shape = runCatching { g.pointShape(state.shapeKind, pts.toFloatArray(), closed) }.getOrNull() ?: return
         guarded { apply(p.addShape(shapeStyle(), shape.fit)) } ?: return
-        if (shape.thinned) notify(CanvasNotice.PointsThinned)
+        // Said once while the notebook is open, as on iOS and HarmonyOS (T10).
+        if (shape.thinned && !thinnedSaid) {
+            thinnedSaid = true
+            notify(CanvasNotice.PointsThinned)
+        }
     }
 
     /**
@@ -1315,6 +1323,13 @@ data class ShapeTarget(
     val handles: List<org.inkstead.app.ink.ShapeHandle>,
     val style: StrokeStyle,
 )
+
+/**
+ * Whether a pen-down takes the selected shape's own handle ([shape] pt away, null when none is in
+ * reach) rather than the selection box's ([box] pt): the nearest wins, so a corner-radius handle next
+ * to the box's corner never hides it (PEN-33 T12).
+ */
+fun shapeHandleWins(shape: Float?, box: Float?): Boolean = shape != null && (box == null || shape <= box)
 
 /**
  * How far a shape stroke moved since it was drawn: its drawn centre line [outline] against the box

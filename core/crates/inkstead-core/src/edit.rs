@@ -170,9 +170,21 @@ pub(crate) struct Entry {
 }
 
 fn shape_json(stroke: &Stroke) -> Option<String> {
-    stroke
-        .shape()
-        .map(|m| serde_json::Value::Object(m.clone()).to_string())
+    stroke.shape().map(|m| {
+        let mut m = m.clone();
+        // The handles sit in the shape's own coordinates; a stroke turned, mirrored or scaled since
+        // would show them in the wrong place, so it gets none (shapes.md T11).
+        if stroke
+            .transform
+            .is_some_and(|t| !crate::shapes::handles::is_translation(&t))
+        {
+            m.insert(
+                crate::shapes::handles::TRANSFORMED.into(),
+                serde_json::Value::Bool(true),
+            );
+        }
+        serde_json::Value::Object(m).to_string()
+    })
 }
 
 impl Entry {

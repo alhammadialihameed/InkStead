@@ -51,7 +51,8 @@ export function isLoopLocal(points: number[]): boolean {
   }
   const diag = Math.hypot(maxX - minX, maxY - minY);
   const gap = Math.hypot(pts[(n - 1) * 2] - pts[0], pts[(n - 1) * 2 + 1] - pts[1]);
-  if (diag < CIRCLE_MIN_SIZE_PT || gap > CIRCLE_CLOSE_PT || gap > diag * 0.5) {
+  // 8 mm across both ways, as the core.
+  if (Math.min(maxX - minX, maxY - minY) < CIRCLE_MIN_SIZE_PT || gap > CIRCLE_CLOSE_PT || gap > diag * 0.5) {
     return false;
   }
   // Turning over segments of at least 2 pt, so jitter at the pen's slow start and end doesn't count.
@@ -71,4 +72,9 @@ export function isLoopLocal(points: number[]): boolean {
     turn += Math.atan2(ax * cy - ay * cx, ax * cx + ay * cy);
   }
   return Math.abs(turn) * 180 / Math.PI >= CIRCLE_MIN_TURN_DEG;
+}
+
+/** Whether the circle-to-lasso tip shows (T15): only with Show tips on, the first CIRCLE_TIPS times. */
+export function circleTipDue(tipsOn: boolean, shown: number): boolean {
+  return tipsOn && shown < CIRCLE_TIPS;
 }

@@ -214,5 +214,14 @@ final class WatercolorTests: XCTestCase {
         XCTAssertGreaterThan(d.red + d.green + d.blue, l.red + l.green + l.blue, "a dark page did not lighten the paint")
         XCTAssertGreaterThan(light.edgeAlpha, 0, "a light page lost its rim")
     }
+
+    /// A pan reuses each stroke's mask: only the zoom is in its cache key, not where the page sits.
+    func testAPanReusesTheMasksAndAZoomMakesNewOnes() {
+        let here = CGAffineTransform(a: 2, b: 0, c: 0, d: -2, tx: 0, ty: 1600)
+        let panned = CGAffineTransform(a: 2, b: 0, c: 0, d: -2, tx: -340, ty: 1210)
+        let zoomed = CGAffineTransform(a: 3, b: 0, c: 0, d: -3, tx: 0, ty: 1600)
+        XCTAssertEqual(WatercolorRenderer.cacheKey("s-1", device: here), WatercolorRenderer.cacheKey("s-1", device: panned))
+        XCTAssertNotEqual(WatercolorRenderer.cacheKey("s-1", device: here), WatercolorRenderer.cacheKey("s-1", device: zoomed))
+    }
 }
 

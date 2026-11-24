@@ -274,6 +274,24 @@ export function watercolorKey(s: StrokeViewM4, density: number, surface: string)
     `${Math.round(b.height * 10)}|${density}|${surface}`;
 }
 
+/**
+ * Keeps `value` under `key` (a watercolorKey) and drops the stroke's other images: a moved, scaled or
+ * recolored stroke gets a new key, and its old image would stay in the cache for good.
+ */
+export function keepOnePerStroke<T>(cache: Map<string, T>, key: string, value: T): void {
+  const prefix = key.substring(0, key.indexOf('|') + 1);
+  const stale: string[] = [];
+  cache.forEach((_: T, k: string) => {
+    if (k !== key && k.startsWith(prefix)) {
+      stale.push(k);
+    }
+  });
+  for (const k of stale) {
+    cache.delete(k);
+  }
+  cache.set(key, value);
+}
+
 /** 'rgba(r,g,b,a)' of a '#RRGGBBAA' color with its own alpha times `alpha`. */
 function rgbaOf(hex: string, alpha: number): string {
   return canvasColor(hex, alpha);
@@ -405,7 +423,7 @@ function drawWatercolor(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: Ren
     if (img === undefined) {
       return false;
     }
-    env.watercolors.set(key, img);
+    keepOnePerStroke(env.watercolors, key, img);
   }
   ctx.drawImage(img.image, img.x, img.y, img.w, img.h);
   return true;

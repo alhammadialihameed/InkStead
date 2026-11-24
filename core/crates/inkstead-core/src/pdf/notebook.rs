@@ -1505,12 +1505,17 @@ impl Ctx<'_> {
                         let seed = grain::grain_seed(&v.id);
                         c.fill_grain(&v.outline, v.bbox, v.style.color.as_str(), v.opacity, seed);
                     } else if v.style.tool == crate::ink::Tool::Watercolor {
-                        let paint = watercolor::paint(
-                            &v.style,
-                            v.id.as_str(),
-                            &v.outline,
-                            watercolor::Surface::default(),
-                        );
+                        // The editor's paint: a scaled stroke paints as wide as it is drawn.
+                        let paint = ed
+                            .watercolor_paint(&v.id, watercolor::Surface::default())
+                            .unwrap_or_else(|| {
+                                watercolor::paint(
+                                    &v.style,
+                                    v.id.as_str(),
+                                    &v.outline,
+                                    watercolor::Surface::default(),
+                                )
+                            });
                         c.watercolor(&v.outline, v.bbox, &paint);
                     } else {
                         c.fill_polygon(&v.outline, v.style.color.as_str(), v.opacity);
@@ -2020,6 +2025,55 @@ pub(crate) mod tests {
         assert!(
             content(&book).matches(" re ").count() > without + 20,
             "the paper's cells"
+        );
+    }
+
+    /// PEN-34 T8: a scaled watercolor stroke exports as wide as it is drawn: its bleed and rim
+    /// scale with it, as on screen (the editor's paint), not at the pen's width.
+    #[test]
+    fn a_scaled_watercolor_stroke_exports_its_scaled_paint() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        let summary = lib.create_notebook("Paint").unwrap();
+        let book = lib
+            .open_notebook(&crate::NotebookId::parse(&summary.id).unwrap())
+            .unwrap();
+        let page = book.pages()[0].id.clone();
+        let bleed = |book: &crate::Notebook| -> f64 {
+            let pdf = book.pdf_bytes(&PdfOptions::default()).unwrap();
+            let c = contents(&pdf)
+                .into_iter()
+                .find(|c| c.contains(" cm"))
+                .unwrap();
+            c.lines()
+                .filter_map(|l| l.strip_suffix(" w 1 j S Q"))
+                .filter_map(|l| l.rsplit(' ').next()?.parse::<f64>().ok())
+                .fold(0.0, f64::max)
+        };
+        let id = {
+            let editor = book.open_editor(&page).unwrap();
+            let mut ed = editor.lock().unwrap();
+            let style =
+                StrokeStyle::for_pen(Tool::Watercolor, Color::rgba(40, 110, 200, 255), 24.0);
+            let id = ed
+                .add_stroke(style, crate::edit::tests::horizontal(200.0))
+                .unwrap()
+                .id;
+            ed.save().unwrap();
+            id
+        };
+        let before = bleed(&book);
+        assert!(before > 0.0);
+        {
+            let editor = book.open_editor(&page).unwrap();
+            let mut ed = editor.lock().unwrap();
+            ed.transform(&[id], &[2.0, 0.0, 0.0, 2.0, 0.0, 0.0]);
+            ed.save().unwrap();
+        }
+        let after = bleed(&book);
+        assert!(
+            (after / before - 2.0).abs() < 0.05,
+            "bleed {before} → {after}"
         );
     }
 
