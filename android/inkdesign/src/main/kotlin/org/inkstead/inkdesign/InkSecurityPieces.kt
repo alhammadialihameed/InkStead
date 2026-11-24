@@ -398,17 +398,8 @@ fun InkDeviceRow(kind: InkDeviceKind, name: String, meta: String, state: InkSync
             .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(name, thisDevice, meta, stateWords).joinToString(", ") },
     ) {
         val iconColor = if (enabled) DeviceRowTokens.icon(ink) else DeviceRowTokens.disabled(ink)
-        Canvas(Modifier.size(28.dp)) {
-            val s = Stroke(1.8.dp.toPx())
-            when (kind) {
-                InkDeviceKind.Tablet -> drawRoundRect(iconColor, Offset(size.width * 0.12f, size.height * 0.08f), Size(size.width * 0.76f, size.height * 0.84f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = s)
-                InkDeviceKind.Phone -> drawRoundRect(iconColor, Offset(size.width * 0.28f, size.height * 0.06f), Size(size.width * 0.44f, size.height * 0.88f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = s)
-                InkDeviceKind.Laptop -> {
-                    drawRoundRect(iconColor, Offset(size.width * 0.16f, size.height * 0.2f), Size(size.width * 0.68f, size.height * 0.48f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = s)
-                    drawLine(iconColor, Offset(size.width * 0.04f, size.height * 0.8f), Offset(size.width * 0.96f, size.height * 0.8f), s.width)
-                }
-            }
-        }
+        val kindIcon = when (kind) { InkDeviceKind.Tablet -> InkIcon.Tablet; InkDeviceKind.Phone -> InkIcon.Phone; InkDeviceKind.Laptop -> InkIcon.Laptop }
+        Icon(painterResource(kindIcon.res), contentDescription = null, tint = iconColor, modifier = Modifier.size(28.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.bodyLarge, color = if (enabled) DeviceRowTokens.name(ink) else DeviceRowTokens.disabled(ink), maxLines = 2, modifier = Modifier.weight(1f, fill = false))
