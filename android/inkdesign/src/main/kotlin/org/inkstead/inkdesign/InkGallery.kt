@@ -4,13 +4,16 @@ package org.inkstead.inkdesign
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -129,6 +133,15 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("recognition", "Recognition result", 8) { RecognitionGallery() },
     GalleryEntry("ask-card", "Ask card", 8) { AskCardGallery() },
     GalleryEntry("note-views", "Note views panel", 8) { NoteViewsGallery() },
+    GalleryEntry("app-lock", "App lock", 9) { AppLockGallery() },
+    GalleryEntry("author-colors", "Author colors (proposal)", 9) { AuthorColorsGallery() },
+    GalleryEntry("camera", "Camera controls", 9) { CameraGallery() },
+    GalleryEntry("crop", "Crop handles", 9) { CropGallery() },
+    GalleryEntry("devices", "Device rows", 9) { DevicesGallery() },
+    GalleryEntry("onboarding", "Onboarding step", 9) { OnboardingGallery() },
+    GalleryEntry("pairing", "QR pairing", 9) { PairingGallery() },
+    GalleryEntry("recovery", "Recovery code", 9) { RecoveryGallery() },
+    GalleryEntry("sharing", "Sharing rows", 9) { SharingGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -1375,4 +1388,131 @@ private fun NoteViewsGallery() {
         }
     }
     GalleryLog("views-log", "Log $log")
+}
+
+@Composable
+private fun AppLockGallery() {
+    var failed by remember { mutableStateOf(false) }
+    var log by remember { mutableStateOf("none") }
+    Box(Modifier.height(420.dp)) {
+        InkAppLock(
+            "Inkstead is locked.",
+            if (failed) "That didn't match. Try again, or use your PIN." else "Your notes stay hidden until you unlock.",
+            InkLabelAction("Unlock") { failed = true },
+            others = listOf(InkLabelAction("Use PIN") { log = "pin" }, InkLabelAction("Quick note") { log = "quick" }),
+            failed = failed,
+            modifier = Modifier.testTag("app-lock"),
+        )
+    }
+    InkLockedTab("Locked notebook")
+    GalleryLog("lock-log", "Log $log")
+}
+
+@Composable
+private fun AuthorColorsGallery() {
+    val colors = inkAuthorColors()
+    val sam = InkAuthor("Sam", "S", colors[0].first, colors[0].second)
+    val noor = InkAuthor("Noor", "N", colors[1].first, colors[1].second)
+    var who by remember { mutableStateOf<InkAuthor?>(null) }
+    var hidden by remember { mutableStateOf(false) }
+    InkAuthorLegend("Authors", listOf(sam, noor), "author", InkLabelAction("Hide") { hidden = true }, modifier = Modifier.testTag("legend"))
+    InkAuthorRun("The period grows with the length of the string.", sam, "Written by Sam.", { who = sam }, modifier = Modifier.testTag("run-sam"))
+    InkAuthorRun("Gravity matters too.", noor, "Written by Noor.", { who = noor })
+    InkAuthorRun("Plain text of nobody known.", null, null, {})
+    who?.let { InkWhoWrote(it, "Written by ${it.name}, 10:42") }
+    GalleryLog("authors-log", "Hidden $hidden")
+}
+
+@Composable
+private fun CameraGallery() {
+    var flash by remember { mutableStateOf(false) }
+    var pages by remember { mutableStateOf(3) }
+    var found by remember { mutableStateOf(true) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkCameraTool("Flash", flash, { flash = it }, modifier = Modifier.testTag("flash")) { c -> Box(Modifier.size(16.dp).background(c, CircleShape)) }
+        InkButton(if (found) "Lose page" else "Find page", { found = !found }, style = InkButtonStyle.Quiet)
+    }
+    Box(Modifier.fillMaxWidth().height(160.dp).background(LocalInkColors.current.surfaceSunken)) {
+        if (found) InkPageOutline(listOf(Offset(0.2f, 0.1f), Offset(0.8f, 0.15f), Offset(0.78f, 0.9f), Offset(0.22f, 0.85f)))
+    }
+    InkCameraBottomBar(
+        if (found) "Page found. Hold still." else "No page found. Turn on the flash or move closer.",
+        InkLabelAction("Take page", enabled = found) { pages++ },
+        warning = !found,
+        count = "$pages",
+        openReview = InkLabelAction("$pages pages, open review") {},
+        save = InkLabelAction("Save") {},
+        modifier = Modifier.testTag("camera-bar"),
+    )
+}
+
+@Composable
+private fun CropGallery() {
+    var corners by remember { mutableStateOf(listOf(Offset(0.1f, 0.1f), Offset(0.9f, 0.1f), Offset(0.9f, 0.9f), Offset(0.1f, 0.9f))) }
+    var ratio by remember { mutableStateOf(0) }
+    Box(Modifier.fillMaxWidth().height(220.dp).testTag("crop-area")) {
+        InkCropCorners(corners, { i, o -> corners = corners.toMutableList().also { it[i] = o } }, listOf("Top left corner", "Top right corner", "Bottom right corner", "Bottom left corner"), listOf("Move up", "Move down", "Move left", "Move right"))
+    }
+    InkCropRatios(listOf("Free", "Square", "4:3", "16:9"), ratio, { ratio = it })
+    InkCropBar("Edges found", InkLabelAction("Done") {}, actions = listOf(InkLabelAction("Find edges") {}, InkLabelAction("Whole photo") {}))
+    GalleryLog("crop-log", "Top left ${(corners[0].y * 100).toInt()}")
+}
+
+@Composable
+private fun DevicesGallery() {
+    var opened by remember { mutableStateOf("none") }
+    InkDeviceRow(InkDeviceKind.Tablet, "Sam's tablet", "Synced just now", InkSyncState.Synced, "Synced", { opened = "tablet" }, thisDevice = "This device", modifier = Modifier.testTag("device-this"))
+    InkDeviceRow(InkDeviceKind.Phone, "iPhone", "Synced 2 minutes ago", InkSyncState.Syncing, "Syncing", { opened = "phone" }, modifier = Modifier.testTag("device-phone"))
+    InkDeviceRow(InkDeviceKind.Laptop, "Mac", "Revoking", InkSyncState.Offline, "Offline", {}, enabled = false, modifier = Modifier.testTag("device-off"))
+    InkDeviceDetail("Fingerprint", "4F2A 9C1E 77B0 3D58", mono = true)
+    GalleryLog("devices-log", "Opened $opened")
+}
+
+@Composable
+private fun OnboardingGallery() {
+    var step by remember { mutableStateOf(1) }
+    Box(Modifier.height(480.dp)) {
+        InkOnboardingStep(
+            "Step ${step + 1} of 3",
+            "Which hand do you write with?",
+            "The tools move to the other side.",
+            3,
+            step,
+            InkLabelAction("Continue") { step = (step + 1).coerceAtMost(2) },
+            back = InkLabelAction("Back") { step = (step - 1).coerceAtLeast(0) },
+            skip = InkLabelAction("Skip") {},
+            modifier = Modifier.testTag("onboarding"),
+        ) { Column { InkPromise("Your notes stay on your devices.") } }
+    }
+}
+
+@Composable
+private fun PairingGallery() {
+    var read by remember { mutableStateOf(false) }
+    InkPairingCode("Pairing code", 0.84f, "Works for 4 minutes", modifier = Modifier.testTag("pairing-code")) { InkCodeStandIn() }
+    InkPairingWords(listOf("harbor", "violet", "candle", "meadow", "copper", "lantern"), { "Word ${it + 1}" })
+    InkPairingDigits("482913", modifier = Modifier.testTag("digits"))
+    InkButton("Read the code", { read = true }, style = InkButtonStyle.Quiet)
+    InkPairingCamera(if (read) "Code read." else "Camera. Point the camera at the code on your other tablet.", read = read, modifier = Modifier.height(200.dp).testTag("pairing-camera"))
+}
+
+@Composable
+private fun RecoveryGallery() {
+    var copied by remember { mutableStateOf(false) }
+    var word by remember { mutableStateOf("") }
+    val words = listOf("harbor", "violet", "candle", "meadow", "copper", "lantern", "river", "pebble", "orchid", "falcon", "maple", "summit")
+    InkRecoveryWords(words, modifier = Modifier.testTag("recovery-words"))
+    InkRecoveryWarning("Anyone with these words can open your library. Keep them somewhere safe, away from your devices.")
+    InkRecoveryActions(listOf(InkLabelAction("Copy") { copied = true }, InkLabelAction("Save as file") {}), InkLabelAction("I saved it") {}, quiet = InkLabelAction("Skip") {}, copied = if (copied) "Copied" else null)
+    InkRecoveryField("Word 9", word, { word = it }, error = if (word.isNotEmpty() && word != "orchid") "Not word 9. Check your copy." else null, modifier = Modifier.testTag("recovery-field"))
+}
+
+@Composable
+private fun SharingGallery() {
+    var role by remember { mutableStateOf(0) }
+    var log by remember { mutableStateOf("none") }
+    InkSharingRow("SV", "Sam de Vries", "sam@example.com", owner = "Owner")
+    InkSharingRow("NA", "Noor Ali", "Joined 2 Nov", roles = listOf("Can edit", "Can view"), role = role, onRole = { role = it }, modifier = Modifier.testTag("sharing-noor"))
+    InkJoinRequest("Mira Kaya is asking to join", "482913", "Let them in only when their screen shows the same code.", InkLabelAction("Let in") { log = "let in" }, InkLabelAction("Decline") { log = "decline" })
+    GalleryLog("sharing-log", "Log $log, role $role")
 }
