@@ -23,24 +23,7 @@ final class PhoneGateUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let library = app.buttons["workspace.library"]
-        if library.waitForExistence(timeout: 3) { library.tap() }
-        app.tabBars.buttons["Notes"].tap()
-        app.buttons["notes.allNotes"].firstMatch.tap()
-        var notebooks = app.buttons.matching(identifier: "library.notebook")
-        if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
-        let notebook = notebooks.firstMatch
-        for _ in 0..<4 where !notebook.waitForExistence(timeout: 5) { app.swipeUp() }
-        XCTAssertTrue(notebook.exists, "no notebook \(titled ?? "") in All notes")
-        notebook.tap()
-        let canvas = app.otherElements["editor.canvas"].firstMatch
-        // Under load a tap can land while All notes is still sliding in, and UIKit drops it: the quiet rerun's
-        // "canvas not shown" was still on the list with the notebook in view. Tap again while it is; once the
-        // editor opens, the notebook is gone from the screen and no second tap goes out.
-        for _ in 0..<3 where !canvas.waitForExistence(timeout: 10) {
-            if notebook.exists, notebook.isHittable { notebook.tap() }
-        }
-        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        let canvas = PhoneLibrary.openNotebook(app, titled: titled)
         XCTAssertTrue(app.buttons["tool.fan"].waitForExistence(timeout: 10), "no pen button")
         return (app, canvas)
     }

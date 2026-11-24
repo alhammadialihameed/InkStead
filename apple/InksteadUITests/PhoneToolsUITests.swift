@@ -20,15 +20,7 @@ final class PhoneToolsUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let library = app.buttons["workspace.library"]
-        if library.waitForExistence(timeout: 3) { library.tap() }
-        app.tabBars.buttons["Notes"].tap()
-        app.buttons["notes.allNotes"].firstMatch.tap()
-        let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
-        let canvas = app.otherElements["editor.canvas"].firstMatch
-        XCTAssertTrue(canvas.waitForExistence(timeout: 30), "canvas not shown")
+        let canvas = PhoneLibrary.openNotebook(app)
         XCTAssertTrue(app.buttons["tool.fan"].waitForExistence(timeout: 10), "no pen button")
         return (app, canvas)
     }

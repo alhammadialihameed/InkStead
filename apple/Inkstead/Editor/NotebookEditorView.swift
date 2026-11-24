@@ -21,6 +21,7 @@ struct NotebookEditorScreen: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        let _ = EditorBodies.ran(.screen)
         Group {
             if let model {
                 NotebookEditorView(model: model, backTitle: origin.map { Text(verbatim: $0) } ?? Text("Back"), onClose: close)
@@ -50,6 +51,9 @@ struct NotebookEditorScreen: View {
                     if !searchBoxes.isEmpty { opened.showSearchBoxes(pageID: startPageID, boxes: searchBoxes) }
                 }
                 model = opened
+                #if DEBUG
+                EditorBodies.lastModel = opened
+                #endif
             } catch {
                 failure = error.userMessage
             }
@@ -116,6 +120,7 @@ struct NotebookEditorView: View {
     private var focused: Bool { FocusMode.shared.isActive }
 
     var body: some View {
+        let _ = EditorBodies.ran(.editor)
         VStack(spacing: 0) {
             if !focused {
             EditorTitleBar(
@@ -1214,6 +1219,7 @@ private struct EditorPageHooks: ViewModifier {
     let pane: WorkspacePaneContext?
 
     func body(content: Content) -> some View {
+        let _ = EditorBodies.ran(.pageHooks)
         content
             .onChange(of: model.currentPage?.id, initial: true) { _, id in
                 if let pane {
