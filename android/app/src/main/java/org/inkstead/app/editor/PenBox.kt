@@ -149,16 +149,14 @@ fun PenBox(
                 Spacer(Modifier.weight(1f))
                 // Deletes the chosen saved pen (flow 2, Pen settings A4).
                 val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
-                IconButton(onClick = { chosen?.let { actions.onDeletePreset(it.id) } }, enabled = chosen != null, modifier = Modifier.testTag("deletePreset")) {
-                    Icon(
-                        painterResource(R.drawable.ic_trash),
-                        contentDescription = stringResource(R.string.delete_preset),
-                        tint = if (chosen != null) ink.onSurface else ink.onSurfaceMuted.copy(alpha = 0.4f),
-                    )
-                }
-                IconButton(onClick = actions.onClose) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
+                org.inkstead.inkdesign.InkToolbarButton(
+                    painterResource(R.drawable.ic_trash),
+                    stringResource(R.string.delete_preset),
+                    { chosen?.let { actions.onDeletePreset(it.id) } },
+                    enabled = chosen != null,
+                    modifier = Modifier.testTag("deletePreset"),
+                )
+                org.inkstead.inkdesign.InkToolbarButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), actions.onClose)
             }
             PresetRow(state, actions)
             HorizontalDivider(color = ink.outline)
@@ -205,8 +203,8 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
                                 shadowElevation = if (lifted) 8f else 0f
                             }
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (on) ink.accentContainer.copy(alpha = 0.3f) else ink.surface)
-                            .then(if (on) Modifier.border(2.dp, ink.accent, RoundedCornerShape(12.dp)) else Modifier)
+                            .background(if (on) org.inkstead.inkdesign.PenBoxTokens.selectedFill(ink) else org.inkstead.inkdesign.PenBoxTokens.tile(ink))
+                            .then(if (on) Modifier.border(2.dp, org.inkstead.inkdesign.PenBoxTokens.selectedEdge(ink), RoundedCornerShape(12.dp)) else Modifier)
                             .pointerInput(preset.id, index, count) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { dragging = preset.id; dragX = 0f },
@@ -247,7 +245,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
             modifier = Modifier
                 .size(width = 52.dp, height = 52.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .border(1.5.dp, ink.outlineStrong.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                .border(1.5.dp, org.inkstead.inkdesign.PenBoxTokens.tileEdge(ink), RoundedCornerShape(12.dp))
                 .clickable(onClick = actions.onSavePreset)
                 .semantics { contentDescription = saveLabel; role = Role.Button },
         ) {
@@ -314,20 +312,14 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
         val opacity = actions.opacity
         val onOpacity = actions.onOpacity
         if (opacity != null && onOpacity != null) {
-            Column(Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically).padding(start = Spacing.s3)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.pen_opacity), style = MaterialTheme.typography.labelLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    Text(stringResource(R.string.nb_percent, Math.round(opacity * 100)), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                }
-                val opacityLabel = stringResource(R.string.pen_opacity)
-                Slider(
-                    value = opacity,
-                    onValueChange = onOpacity,
-                    valueRange = 0.1f..1f,
-                    colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
-                    modifier = Modifier.semantics { contentDescription = opacityLabel }.testTag("opacitySlider"),
-                )
-            }
+            org.inkstead.inkdesign.InkSlider(
+                label = stringResource(R.string.pen_opacity),
+                value = opacity,
+                onValue = onOpacity,
+                valueText = stringResource(R.string.nb_percent, Math.round(opacity * 100)),
+                valueRange = 0.1f..1f,
+                modifier = Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically).padding(start = Spacing.s3).testTag("opacitySlider"),
+            )
         }
     }
     val onFill = actions.onHighlighterFill
@@ -362,17 +354,14 @@ private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: 
         val onGap = actions.onFillGapMm
         if (onGap != null) {
             val label = stringResource(R.string.fill_close_gaps)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                Slider(
-                    value = actions.fillGapMm,
-                    onValueChange = { onGap((it * 2).roundToInt() / 2f) },
-                    valueRange = 0f..5f,
-                    colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
-                    modifier = Modifier.weight(1f).semantics { contentDescription = label }.testTag("fillGapSlider"),
-                )
-                Text(stringResource(R.string.fill_gap_mm, mmText(actions.fillGapMm)), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-            }
+            org.inkstead.inkdesign.InkSlider(
+                label = label,
+                value = actions.fillGapMm,
+                onValue = { onGap((it * 2).roundToInt() / 2f) },
+                valueText = stringResource(R.string.fill_gap_mm, mmText(actions.fillGapMm)),
+                valueRange = 0f..5f,
+                modifier = Modifier.testTag("fillGapSlider"),
+            )
         }
         Text(stringResource(R.string.fill_under_ink), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     } else {
@@ -580,14 +569,12 @@ private fun ColorWheelDialog(current: String, onDismiss: () -> Unit, onPick: (St
 
 @Composable
 private fun WheelSlider(label: Int, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
-    val ink = LocalInkColors.current
-    val name = stringResource(label)
-    Text(name, style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
-    Slider(
+    org.inkstead.inkdesign.InkSlider(
+        label = stringResource(label),
         value = value,
-        onValueChange = onChange,
+        onValue = onChange,
+        // Hue in degrees; saturation and brightness in percent.
+        valueText = if (range.endInclusive > 1f) "${Math.round(value)}°" else stringResource(R.string.nb_percent, Math.round(value * 100)),
         valueRange = range,
-        colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent, inactiveTrackColor = ink.surfaceSunken),
-        modifier = Modifier.semantics { contentDescription = name },
     )
 }
