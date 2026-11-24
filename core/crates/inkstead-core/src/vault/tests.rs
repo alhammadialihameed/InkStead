@@ -823,6 +823,26 @@ fn an_encrypted_notebook_sends_no_presence_and_is_not_shared() {
     assert!(d.lib.check_shareable("Private").is_err());
 }
 
+/// Web search on handwriting selected in an encrypted notebook asks first, as for an encrypted
+/// note (SEL-03): `in_encrypted` walked the folders with `is_encrypted` and missed the notebook.
+#[test]
+fn web_search_from_an_encrypted_notebook_asks_first() {
+    let (d, _, _) = with_notebook();
+    let tools = |path: &str| {
+        d.lib
+            .selection_tools(
+                path,
+                "nucleus",
+                crate::selection::SelectionKind::Handwriting,
+            )
+            .unwrap()
+    };
+    assert!(!tools("Private/Lab.ink").confirm_web);
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    assert!(tools("Private/Lab.ink").confirm_web);
+}
+
 #[test]
 fn a_locked_notebook_does_not_open_and_its_copies_go() {
     let (d, id, src) = with_notebook();
