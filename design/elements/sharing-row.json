@@ -1,0 +1,102 @@
+{
+  "id": "sharing-row",
+  "name": "Sharing row",
+  "group": 9,
+  "order": 6,
+  "purpose": "A person a library, folder or note is shared with: initials, name, email or when they joined, and their role in a chip that opens the roles. The owner's row says Owner. Someone asking to join shows as a card with the code to compare, Let in and Decline. For a device use the Device row.",
+  "surfaces": ["surface-raised", "surface"],
+  "main_state": "rest",
+  "motion_state": "request",
+  "font_size": 17,
+  "parts": {
+    "Avatar": "The person's initials in a circle. Its fill is decoration; the initials carry it. (The M8 proposal #310 moves avatars to the person colors.)",
+    "Name": "The person's name.",
+    "Detail": "Their email, or when they joined.",
+    "Owner": "Owner, in words, instead of a role chip.",
+    "Role chip": "The role (Can edit, Can view) with a chevron, in a 1 pt bordered chip; it opens the roles with a check and what each allows.",
+    "Divider": "Hairline between rows. Decoration.",
+    "Request card": "Someone asking to join: the accent container with a 1.5 pt accent edge, their name and the code to compare.",
+    "Request actions": "Let in (filled) and Decline (bordered).",
+    "Focus ring": "2 pt ring with a 2 pt gap when focused by keyboard."
+  },
+  "tokens": {
+    "sharing-row-avatar-fill": "accent-container",
+    "sharing-row-avatar-label": "on-accent-container",
+    "sharing-row-name": "on-surface",
+    "sharing-row-meta": "on-surface-muted",
+    "sharing-row-owner": "on-surface-muted",
+    "sharing-row-role-label": "on-surface",
+    "sharing-row-role-edge": "outline-strong",
+    "sharing-row-role-hover": "surface-sunken",
+    "sharing-row-divider": "outline",
+    "sharing-row-ask-fill": "accent-container",
+    "sharing-row-ask-edge": "accent",
+    "sharing-row-ask-text": "on-accent-container",
+    "sharing-row-let-in-fill": "accent",
+    "sharing-row-let-in-label": "on-accent",
+    "sharing-row-decline-fill": "surface-raised",
+    "sharing-row-decline-edge": "outline-strong",
+    "sharing-row-decline-label": "on-surface",
+    "sharing-row-disabled": "on-surface-disabled",
+    "sharing-row-focus": "focus-ring"
+  },
+  "states": [
+    {"key": "rest", "label": "Owner and two people", "kind": "rest"},
+    {"key": "hover", "label": "Role chip, hover", "kind": "hover"},
+    {"key": "pressed", "label": "Role chip, pressed", "kind": "pressed"},
+    {"key": "focused", "label": "Role chip, focused", "kind": "focused"},
+    {"key": "disabled", "label": "Offline: roles can't change", "kind": "disabled"},
+    {"key": "request", "label": "Someone asking to join", "kind": "rest"}
+  ],
+  "checks": [
+    {"state": "rest", "part": "Avatar", "token": "sharing-row-avatar-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "rest", "part": "Avatar", "token": "sharing-row-avatar-label", "against": "sharing-row-avatar-fill", "kind": "text"},
+    {"state": "rest", "part": "Name", "token": "sharing-row-name", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Detail", "token": "sharing-row-meta", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Owner", "token": "sharing-row-owner", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Role chip", "token": "sharing-row-role-label", "against": "surfaces", "kind": "text"},
+    {"state": "rest", "part": "Role chip", "token": "sharing-row-role-edge", "against": "surfaces", "kind": "part"},
+    {"state": "rest", "part": "Divider", "token": "sharing-row-divider", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Role chip", "token": "sharing-row-role-hover", "against": "surfaces", "kind": "decoration"},
+    {"state": "hover", "part": "Role chip", "token": "sharing-row-role-label", "against": "sharing-row-role-hover", "kind": "text"},
+    {"state": "hover", "part": "Role chip", "token": "sharing-row-role-edge", "against": "sharing-row-role-hover", "kind": "part"},
+    {"state": "pressed", "part": "Role chip", "token": "sharing-row-role-label", "against": "sharing-row-role-hover", "kind": "text"},
+    {"state": "pressed", "part": "Role chip", "token": "sharing-row-role-edge", "against": "sharing-row-role-hover", "kind": "part"},
+    {"state": "focused", "part": "Focus ring", "token": "sharing-row-focus", "against": "surfaces", "kind": "focus"},
+    {"state": "focused", "part": "Role chip", "token": "sharing-row-role-label", "against": "surfaces", "kind": "text"},
+    {"state": "disabled", "part": "Role chip", "token": "sharing-row-disabled", "against": "surfaces", "kind": "disabled"},
+    {"state": "disabled", "part": "Name", "token": "sharing-row-name", "against": "surfaces", "kind": "text"},
+    {"state": "request", "part": "Request card", "token": "sharing-row-ask-fill", "against": "surfaces", "kind": "decoration"},
+    {"state": "request", "part": "Request card", "token": "sharing-row-ask-edge", "against": "surfaces", "kind": "part"},
+    {"state": "request", "part": "Request card", "token": "sharing-row-ask-text", "against": "sharing-row-ask-fill", "kind": "text"},
+    {"state": "request", "part": "Avatar", "token": "sharing-row-avatar-label", "against": "sharing-row-avatar-fill", "kind": "text"},
+    {"state": "request", "part": "Request actions", "token": "sharing-row-let-in-fill", "against": "sharing-row-ask-fill", "kind": "part"},
+    {"state": "request", "part": "Request actions", "token": "sharing-row-let-in-label", "against": "sharing-row-let-in-fill", "kind": "text"},
+    {"state": "request", "part": "Request actions", "token": "sharing-row-decline-edge", "against": "sharing-row-ask-fill", "kind": "part"},
+    {"state": "request", "part": "Request actions", "token": "sharing-row-decline-label", "against": "sharing-row-decline-fill", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Person with role chip", "use": "People in Share library: the owner first with Owner, then each person with their role. The chip opens the roles as a list with a check and what each allows; Remove from the library asks first. As a reader you see the people without chips."},
+    {"name": "Join request", "use": "Someone asking to join: their name and the six-digit code to compare with their screen, Let in and Decline. Let in adds them to People with the default role; the card collapses and a toast confirms. The same request shows as a banner in the library."}
+  ],
+  "rtl": "The row mirrors: the avatar on the right, the role chip on the left. Emails and the code stay left-to-right. Arabic names show their first letter as initials.",
+  "large_text": "Name and detail wrap; the role chip moves under the name when the row is too narrow. In the request card the buttons stack, Let in on top.",
+  "motion": "The role chip opens the roles with Push inside the sheet. Let in collapses the card (List motion, 300 ms) and the new row slides into People. With reduced motion both crossfade; in e-ink mode they change at once.",
+  "reader": [
+    {"platform": "apple", "says": "“Noor Ali, joined 2 November. Role, Can edit, pop-up button.” Owner: “Sam de Vries, sam@example.com, Owner.” Request: “Mira Kaya is asking to join. Code 4 8 2, 9 1 3. Let them in only when their screen shows the same code.” Disabled: “Role, Can edit, dimmed, pop-up button.”"},
+    {"platform": "android", "says": "“Noor Ali, Joined 2 Nov. Can edit, dropdown menu, double-tap to change.” Disabled adds “disabled”. The request card is a polite live region when it appears."},
+    {"platform": "harmony", "says": "“Noor Ali, Joined 2 Nov. Can edit, button, opens a menu.” Disabled adds “unavailable”."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "own-style", "control": "SwiftUI List rows with our content; the role is a Menu with a Picker inside, labelled by our bordered chip (a ButtonStyle)", "colors": "All parts from the element tokens; the system Menu's own colors for the list of roles.", "behaviour": "Kept from Menu: the pop-up, keyboard and VoiceOver; the check on the current role. Pointer hover on iPad."},
+    {"platform": "android", "step": "own-style", "control": "Material 3 ListItem; the role as an AssistChip that opens a DropdownMenu", "colors": "AssistChipDefaults: labelColor on-surface, trailingIconContentColor on-surface, border outline-strong, disabled colors on-surface-disabled; Let in Button accent with on-accent, Decline OutlinedButton with border outline-strong.", "behaviour": "Native ripple and menu; 48 dp targets. To check on a device with TalkBack (#236)."},
+    {"platform": "harmony", "step": "own-style", "control": "ArkUI List rows; the role as a capsule Button with bindMenu", "colors": "Button backgroundColor transparent with border outline-strong and fontColor on-surface; pressed surface-sunken through stateStyles.", "behaviour": "Press effect, Menu from the system. To check on a device (#236)."}
+  ],
+  "icons": ["chevron-down"],
+  "sources": [
+    "Canvas \"Inkstead screens\", flow 7 Sync: Share library; let in; request declined; Noor Ali's role; Remove a person; Shared library, as a reader; Join-request banner.",
+    "Finished element pages (the catalog): Sharing row.",
+    "M8 proposal \"Show authors and Show in My library\" (#310): avatars move to the person colors once approved.",
+    "Mobbin: Fabric people with Owner and Viewer chips, GoodNotes people with access (from the canvas and the proposal)."
+  ]
+}
