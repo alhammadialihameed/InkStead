@@ -45,6 +45,9 @@ jobs:
       - name: Build the core XCFramework
         run: ./core/scripts/build-apple.sh
 
+      - name: Replay the recorded touches through the iPad and iPhone touch models on the Mac
+        run: ./apple/scripts/touch-replay.sh
+
       - name: Copy the core into apple/Frameworks
         run: ./apple/scripts/link-core.sh
 

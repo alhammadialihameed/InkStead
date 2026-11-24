@@ -666,6 +666,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    // The recorded touches play through the core's touch model on this computer too
+    // (TouchReplayTest): JNA as a jar, with its dispatch library for the desktop.
+    testImplementation(libs.jna)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -768,4 +771,14 @@ androidComponents {
         // Both release artifacts: the APK and the Play bundle (scripts/bundle-release.sh).
         tasks.matching { it.name == "assemble$cap" || it.name == "bundle$cap" }.configureEach { dependsOn(adapters) }
     }
+}
+
+// The unit tests find the core built for this computer (the one the bindings were generated
+// from: core/scripts/gen-bindings.sh, or CARGO_TARGET_DIR), so TouchReplayTest can play the
+// recorded touches through the app's own adapter on the core's touch model.
+tasks.withType<Test>().configureEach {
+    val target = System.getenv("CARGO_TARGET_DIR")?.let { file(it) }
+        ?: rootProject.file("../core/target")
+    systemProperty("jna.library.path", File(target, "debug").absolutePath)
+    systemProperty("inkstead.hostCore", File(target, "debug").absolutePath)
 }

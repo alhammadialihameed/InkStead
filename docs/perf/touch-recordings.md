@@ -42,3 +42,24 @@ name that says what the hand did (`scroll-after-writing.json`), and fill in `abo
 
 `cargo test -p inkstead-core --test touch_recordings -- --nocapture` plays every file and prints the time per touch.
 In release builds the median must stay under 20 µs, since every touch waits for this call.
+
+## The same in every app
+
+A recording passes only when every app gives what the core gives. The core's test
+`the_replays_for_the_apps_are_current` plays each recording the way a page does: after a finger moves, it asks
+whether it is a long press and whether scrolling waits, and after a drawing stroke moves, how long until it becomes
+a shape. It writes the outcome to `tests/fixtures/touch/replayed/<name>.json`, with the settings filled in and the
+touches. For HarmonyOS, which can't read the repository in its tests, it also writes
+`harmony/entry/src/test/TouchReplays.ets`. No recording may become a shape or a long press. After a change to the
+touch rules, or a new recording, rewrite them with
+`TOUCH_REPLAYS=write cargo test -p inkstead-core --test touch_recordings`; the test fails while they are stale.
+
+Each app plays every replay through its own touch models and must give the same meaning for every touch and the same
+answers:
+
+| App | Test | Models |
+|---|---|---|
+| Android | `TouchReplayTest` (`testDebugUnitTest`) | `StubPageTouchModel`; `NativePageTouch` on the core built for this computer (JNA, `core/target/debug` or `CARGO_TARGET_DIR`) |
+| iPad, iPhone | `TouchReplayTests` in the simulator; `apple/scripts/touch-replay.sh` on the Mac without one | `StubPageTouchModel`; `CorePageTouchModel` on the core |
+| HarmonyOS | `TouchReplay.test.ets` (local tests) | `StubTouchModel` (the native module doesn't load in local tests) |
+
