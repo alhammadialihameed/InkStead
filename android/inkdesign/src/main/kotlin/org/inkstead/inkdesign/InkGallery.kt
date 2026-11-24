@@ -66,6 +66,12 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("popover", "Popover", 2) { PopoverGallery() },
     GalleryEntry("find-bar", "Find bar", 2) { FindBarGallery() },
     GalleryEntry("page-position-pill", "Page position pill", 2) { PagePillGallery() },
+    GalleryEntry("sidebar", "Sidebar", 2) { SidebarGallery() },
+    GalleryEntry("edit-bar", "Edit bar", 2) { EditBarGallery() },
+    GalleryEntry("document-tabs", "Document tabs", 2) { DocumentTabsGallery() },
+    GalleryEntry("split-view", "Split view", 2) { SplitViewGallery() },
+    GalleryEntry("floating-window", "Floating window", 2) { FloatingWindowGallery() },
+    GalleryEntry("quick-switcher", "Quick switcher", 2) { QuickSwitcherGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -563,4 +569,104 @@ private fun PagePillGallery() {
         InkPagePill("150 %", "Zoom 150 percent", modifier = Modifier.testTag("zoom-pill"))
     }
     Text("Go to $goTo", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("page-pill-goto"))
+}
+
+@Composable
+private fun SidebarGallery() {
+    var place by remember { mutableStateOf(1) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(260.dp).testTag("sidebar")) {
+        InkSidebar(width = 260.dp) {
+            InkSidebarRow("Recent", place == 0, { place = 0 }, icon = androidx.compose.ui.res.painterResource(InkIcon.Note.res))
+            InkSidebarHeading("Folders")
+            InkSidebarRow("Physics", place == 1, { place = 1 }, icon = androidx.compose.ui.res.painterResource(InkIcon.Folder.res), badge = "24")
+            InkSidebarRow("Chemistry", place == 2, { place = 2 }, icon = androidx.compose.ui.res.painterResource(InkIcon.Folder.res), badge = "9")
+        }
+    }
+}
+
+@Composable
+private fun EditBarGallery() {
+    var color by remember { mutableStateOf(false) }
+    var cut by remember { mutableStateOf(0) }
+    InkEditBar("Selection actions", modifier = Modifier.testTag("edit-bar")) {
+        InkEditBarItem("Cut", { cut++ })
+        InkEditBarItem("Copy", {})
+        InkEditBarItem("Color", { color = !color }, open = color, expandedLabel = "Expanded", collapsedLabel = "Collapsed")
+        InkEditBarItem("Convert to text", {}, enabled = false)
+    }
+    Text("Cut $cut", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("edit-bar-cut"))
+}
+
+@Composable
+private fun DocumentTabsGallery() {
+    var tabs by remember { mutableStateOf(listOf("Physics lab", "Lecture 4.pdf", "Reading list")) }
+    var open by remember { mutableStateOf(1) }
+    InkDocumentTabs(
+        tabs = tabs.map { InkDocumentTab(it, "Close $it") },
+        selected = open,
+        onSelect = { open = it },
+        onClose = { i -> tabs = tabs.filterIndexed { k, _ -> k != i }; open = open.coerceAtMost(tabs.size - 1) },
+        newLabel = "New tab",
+        onNew = { tabs = tabs + "Untitled"; open = tabs.size - 1 },
+        actions = listOf(InkTabAction("Open beside") {}),
+        modifier = Modifier.testTag("document-tabs"),
+    )
+}
+
+@Composable
+private fun SplitViewGallery() {
+    var share by remember { mutableStateOf(0.5f) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(200.dp).testTag("split-view")) {
+        InkSplitView(
+            fraction = share,
+            onFraction = { share = it },
+            dividerLabel = "Divider",
+            percent = { "$it percent" },
+            leading = { Text("Notebook", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(8.dp)) },
+            trailing = { Text("PDF", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(8.dp)) },
+        )
+    }
+}
+
+@Composable
+private fun FloatingWindowGallery() {
+    var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset(16f, 16f)) }
+    var shown by remember { mutableStateOf(true) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(260.dp).testTag("floating-area")) {
+        if (shown) {
+            InkFloatingWindow(
+                title = "Lecture 4.pdf",
+                position = at,
+                onMove = { at = it },
+                dockLabel = "Dock beside",
+                onDock = {},
+                closeLabel = "Close window",
+                onClose = { shown = false },
+                size = androidx.compose.ui.unit.DpSize(240.dp, 180.dp),
+            ) { Text("Page 3", color = LocalInkColors.current.onSurface, modifier = Modifier.padding(8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun QuickSwitcherGallery() {
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("phy") }
+    var opened by remember { mutableStateOf("none") }
+    InkButton("Go to", { open = true }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("switcher-open"))
+    Text("Opened $opened", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("switcher-opened"))
+    if (open) {
+        val all = listOf(InkSwitcherResult("Physics lab", "Physics"), InkSwitcherResult("Physics exam", "Physics"), InkSwitcherResult("Physiology", "Biology"))
+        val results = all.filter { it.name.contains(query, ignoreCase = true) }
+        InkQuickSwitcher(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = "Go to",
+            count = "${results.size} results",
+            results = results,
+            highlighted = 0,
+            onOpen = { opened = results[it].name; open = false },
+            onDismiss = { open = false },
+        )
+    }
 }
