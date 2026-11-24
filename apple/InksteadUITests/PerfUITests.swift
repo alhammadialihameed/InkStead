@@ -41,8 +41,8 @@ final class PerfUITests: XCTestCase {
     @MainActor
     func testScrollingTheNotebook() throws {
         let (app, canvas) = try openPerfNotebook()
-        let top = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
-        let bottom = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+        let top = onWindow(app, canvas, CGVector(dx: 0.5, dy: 0.15))
+        let bottom = onWindow(app, canvas, CGVector(dx: 0.5, dy: 0.85))
         measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
             for _ in 0..<4 { bottom.press(forDuration: 0.02, thenDragTo: top) }
             for _ in 0..<4 { top.press(forDuration: 0.02, thenDragTo: bottom) }
@@ -54,10 +54,12 @@ final class PerfUITests: XCTestCase {
     /// Pinch zoom in and out on a full page.
     @MainActor
     func testZoomingAPage() throws {
-        let (app, canvas) = try openPerfNotebook()
+        let (app, _) = try openPerfNotebook()
+        // On the window, which is found at once (see onWindow); its middle is on the page.
+        let window = app.windows.firstMatch
         measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
-            canvas.pinch(withScale: 2.5, velocity: 2)
-            canvas.pinch(withScale: 0.4, velocity: -2)
+            window.pinch(withScale: 2.5, velocity: 2)
+            window.pinch(withScale: 0.4, velocity: -2)
             stopMeasuring()
         }
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "zooming changed a page")
@@ -114,6 +116,20 @@ final class PerfUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// A point of the canvas as a point of the window, the canvas's frame read once. A coordinate
+    /// on the canvas finds the canvas again for every gesture: XCTest walks the element tree
+    /// fetching each element's type, and logs from inside the app as it does, until the app was
+    /// quarantined for its logging volume and crashed (the gate runs of #490 and #500). The window
+    /// is the first element it meets.
+    @MainActor
+    private func onWindow(_ app: XCUIApplication, _ canvas: XCUIElement, _ offset: CGVector) -> XCUICoordinate {
+        let window = app.windows.firstMatch
+        let w = window.frame
+        let f = canvas.frame
+        return window.coordinate(withNormalizedOffset: CGVector(dx: (f.minX + f.width * offset.dx - w.minX) / w.width,
+                                                               dy: (f.minY + f.height * offset.dy - w.minY) / w.height))
+    }
 
     private func perfNotebook(in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Performance notebook")).firstMatch
