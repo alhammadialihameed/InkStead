@@ -68,6 +68,7 @@ export struct InkTagChip {
   @Prop dot: string = '';
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onTap: () => void = () => {};
   onClear: () => void = () => {};
@@ -108,6 +109,7 @@ export struct InkTagChip {
       .enabled(this.available)
       .accessibilityText(this.spoken())
       .attributeModifier(new InkSelectedButton(this.selectable ? this.selected : undefined))
+      .id(this.controlId)
       .onClick(() => this.onTap())
       .gesture(LongPressGesture({ repeat: false }).onAction(() => this.onHold()))
 

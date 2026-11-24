@@ -989,10 +989,6 @@
       "fixed-color": 2,
       "token-opacity": 2
     },
-    "harmony/entry/src/main/ets/editor/NotebookEditor.ets": {
-      "fixed-color": 7,
-      "raw-control": 7
-    },
     "harmony/entry/src/main/ets/editor/PageCanvas.ets": {
       "fixed-color": 6
     },
