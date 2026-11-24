@@ -275,6 +275,8 @@ struct PhoneToolBar: View {
     @State private var hovered: String?
     @State private var penCentre: CGPoint = .zero
     @State private var barWidth: CGFloat = 0
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// A press on the pen: still a tap, or (after 0.3 s) a hold that opened the fan.
     @State private var pressing = false
     @State private var openedByHold = false
@@ -343,13 +345,20 @@ struct PhoneToolBar: View {
         .sheet(isPresented: $model.showsPenBox) {
             PenBoxView(model: model)
                 .inkThemed()
-                .presentationDetents([.medium, .large])
+                .presentationDetents(sheetDetents)
         }
         .sheet(isPresented: $model.showsMoreTools) {
             MoreToolsView(model: model) { model.showsMoreTools = false }
                 .inkThemed()
-                .presentationDetents([.medium, .large])
+                .presentationDetents(sheetDetents)
         }
+    }
+
+    /// At the accessibility sizes the sheets open full height: the large text needs the room, and
+    /// iOS 26 draws a sheet at the medium detent at about 96 %, which takes 44 pt targets under
+    /// 44 (as #284).
+    private var sheetDetents: Set<PresentationDetent> {
+        typeSize.isAccessibilitySize ? [.large] : [.medium, .large]
     }
 
     private var separator: some View {
@@ -415,16 +424,20 @@ struct PhoneToolBar: View {
     }
 
     /// Where the fan's items sit, in the tray's space: an arc above the pen, moved in so it stays
-    /// on screen.
+    /// on screen, from the leading side to the trailing (in Arabic from the right). The pen's centre
+    /// and a drag are in the same space, so a hold and slide picks what it is over.
     private func positions() -> [CGPoint] {
         let count = fan.count
         guard count > 0 else { return [] }
         let r = Self.radius
-        let centreX = min(max(penCentre.x, r * 0.94 + Self.item / 2), max(barWidth - r * 0.94 - Self.item / 2, penCentre.x))
+        // The arc stays inside the bar on both sides: in Arabic the pen is at the right.
+        let low = r * 0.94 + Self.item / 2, high = barWidth - low
+        let centreX = high >= low ? min(max(penCentre.x, low), high) : barWidth / 2
         return (0..<count).map { i in
             // From 160° on the leading side to 20° on the trailing side.
             let angle = (160.0 - 140.0 * Double(i) / Double(max(count - 1, 1))) * .pi / 180
-            return CGPoint(x: centreX + r * CGFloat(cos(angle)), y: penCentre.y - Self.item / 2 - r * CGFloat(sin(angle)))
+            let leading: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
+            return CGPoint(x: centreX + leading * r * CGFloat(cos(angle)), y: penCentre.y - Self.item / 2 - r * CGFloat(sin(angle)))
         }
     }
 
@@ -440,7 +453,8 @@ struct PhoneToolBar: View {
         return ZStack(alignment: .topLeading) {
             ForEach(Array(zip(fan, spots).enumerated()), id: \.element.0.id) { index, pair in
                 fanItem(pair.0)
-                    .position(pair.1)
+                    // `position` is mirrored right to left; the point is not, so it is mirrored back.
+                    .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - pair.1.x, y: pair.1.y) : pair.1)
                     .transition(.scale(scale: 0.4).combined(with: .opacity)
                         .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
             }
@@ -553,6 +567,8 @@ private struct ToolButton: View {
 
     /// Larger in e-ink mode (M9).
     private var side: CGFloat { max(Tokens.Size.toolButton, DisplaySettings.shared.hitTarget) }
+    /// The width a tool object is tapped in.
+    private static let target = Tokens.Size.hitTarget
 
     @Environment(\.inkColors) private var colors
 
@@ -577,9 +593,13 @@ private struct ToolButton: View {
                 .frame(width: 34, height: 84, alignment: .top)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                 .inkAnimation(Tokens.Motion.select, value: isSelected)
+                // At least 44 pt to tap (HIG: Buttons), the object still 34 wide; the padding
+                // below gives the row its spacing back, so the tray looks as it did.
+                .frame(width: Self.target, height: 84)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, -(Self.target - 34) / 2)
         .padding(.bottom, -Tokens.Spacing.s2)
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value ?? ""))
@@ -895,12 +915,16 @@ private struct EraserOptions: View {
             } label: {
                 Image(systemName: model.eraserFilter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     .font(.title3)
+                    // The tray doesn't grow; held, the symbol shows large (HIG Large content viewer).
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(model.eraserFilter.isActive ? colors.accent : colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!model.hasCanvas)
             .accessibilityLabel(CanvasL10n.tr("What the eraser takes"))
+            .largeToolbarLabel(CanvasL10n.tr("What the eraser takes"))
             .accessibilityIdentifier("eraser.filter")
             ForEach([2.0, 5.0, 12.0], id: \.self) { size in
                 Button {
@@ -914,8 +938,12 @@ private struct EraserOptions: View {
                             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                                 .fill(model.eraserSizeMM == size ? colors.accentContainer : Color.clear)
                         )
+                        // Tapped in 44 pt, laid out in 36: the 8 pt gaps hold the rest.
+                        .frame(width: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.horizontal, -(Tokens.Size.hitTarget - 36) / 2)
                 .accessibilityLabel("Eraser \(Int(size)) mm")
                 .accessibilityAddTraits(model.eraserSizeMM == size ? .isSelected : [])
             }
