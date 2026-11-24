@@ -137,6 +137,7 @@ before `launch: first frame`.
 | Make the performance notebook | `-demo.perf` | `--ez demo.perf true` | `--pb demo.perf true` |
 | Frame and ink latency counters | `-perf.frames` | `--ez perf.frames true` | (trace sections are always on) |
 | Record touches | `-touch.record` | `--ez touch.record true` | `--pb touch.record true` |
+| The core's wet-ink path (#182) | (always) | (always) | `--pb coreWetInk true` or `false`; kept until set again |
 
 All of them are read only in debug builds, except that Apple's launch arguments are read in any build started from
 Xcode.

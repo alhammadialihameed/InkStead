@@ -8,13 +8,15 @@ Usage: render.py <inventory.json> <out.md> <main-commit> <date> [--previous gate
             run has no cargo, JVM or HarmonyOS results): Core, Android JVM, HarmonyOS.
 --runs:     also write the run lists ("Runs still needed") as JSON for tools/gate/run-ios.sh and
             run-android.sh.
---flaky:    tests known to be flaky (one `Class.method` per line, # comments), marked ⚠️ in their cells."""
+--flaky:    tests known to be flaky (one `Class.method` per line, # comments), marked ⚠️ in their cells.
+--devices:  docs/perf/device-checks.md: its Results table's `good` / `not good` rows go into the cells of the
+            gate rules they name, for that device (a 📱 cell becomes ✅ or ❌; a cell with tests gets 📱✅)."""
 import json, os, re, sys
 from collections import OrderedDict
 
 args = sys.argv[1:]
 opts = {}
-for flag in ('--previous', '--keep', '--runs', '--flaky'):
+for flag in ('--previous', '--keep', '--runs', '--flaky', '--devices'):
     if flag in args:
         i = args.index(flag)
         opts[flag] = args[i + 1]
@@ -40,7 +42,40 @@ if opts.get('--previous') and os.path.exists(opts['--previous']):
         elif tool and line.startswith('| ') and not line.startswith(('| Behaviour', '| Tool')):
             cells = [c.strip() for c in line.strip().strip('|').split('|')]
             previous[(tool, cells[0])] = cells
+DEVICE_COL = {'iPad': 'iPad', 'iPhone': 'iPhone', 'Android tablet': 'Android tablet', 'Android phone': 'Android phone',
+              'HarmonyOS': 'HarmonyOS'}
+device_results = {}  # (spec, T, column) -> (result, date)
+if opts.get('--devices') and os.path.exists(opts['--devices']):
+    text = open(opts['--devices']).read()
+    if '## Results' in text:
+        for line in text.split('## Results', 1)[1].splitlines():
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if not line.startswith('| ') or len(cells) < 5 or cells[0] in ('Step',) or cells[0].startswith('---'):
+                continue
+            step, device, gate, result, date = cells[:5]
+            if result.lower() not in ('good', 'not good') or device not in DEVICE_COL:
+                continue
+            for rule in filter(None, (g.strip() for g in gate.split(','))):
+                spec_t = rule.split()
+                if len(spec_t) == 2:
+                    key = (spec_t[0], spec_t[1], DEVICE_COL[device])
+                    old = device_results.get(key)
+                    # The worse result wins when two steps check one rule on one device.
+                    if old is None or (old[0] == 'good' and result.lower() == 'not good') or (old[0] == result.lower() and date > old[1]):
+                        device_results[key] = (result.lower(), date)
 COLS = ['Behaviour', 'Core', 'iPad', 'iPhone', 'Android JVM', 'Android tablet', 'Android phone', 'HarmonyOS']
+
+
+def on_device(r, col, cell):
+    """The device check's result for this rule and device (docs/perf/device-checks.md), if there is one."""
+    res = device_results.get((r['spec'], tnum(r['behaviour']), col))
+    if not res:
+        return cell
+    result, date = res
+    when = fmt_date(date) if re.match(r'\d{4}-\d{2}-\d{2}$', date) else date
+    if cell.startswith('📱'):
+        return f'✅ {when} · device check' if result == 'good' else f'❌ {when} · device check'
+    return f"{cell} · 📱{'✅' if result == 'good' else '❌'} {when}"
 
 
 def keep(tool, beh, col, cell):
@@ -218,7 +253,9 @@ w('  on a line or under a heading that says it passed, outside a "still to run" 
 w('- **🟡 n not run**: the tests exist and compile, but there is no evidence of a run on that platform.')
 w('- **◽ core**: the behaviour is the core\'s; the apps call the core and draw what it returns, so the core test')
 w('  covers it. **🖥 sim** adds a simulator check of how the app shows it.')
-w('- **📱 device**: needs a real Pencil, pen, palm or frame timing on hardware (listed under "Before release").')
+w('- **📱 device**: needs a real Pencil, pen, palm or frame timing on hardware: the steps of')
+w('  [device-checks.md](../../perf/device-checks.md). Its results show here as **✅ date · device check** (or ❌), and')
+w('  as **📱✅ date** after a cell whose tests already ran.')
 w('- **⏳ later**: waits for another phase (new controls after the design system #308–#341, Phase 3 screenshot')
 w('  comparison, Phase 4 collaboration).')
 w('- **❌ gap**: no test where there should be one.')
@@ -240,10 +277,10 @@ w('|---|---|---|---|---|---|---|---|')
 for (tool, spec), rs in tools.items():
     n = len(rs)
     core = sum(1 for r in rs if keep(tool, r['behaviour'], 'Core', core_cell(r)).startswith('✅'))
-    ipad = sum(1 for r in rs if keep(tool, r['behaviour'], 'iPad', apple_cell(r, 'iPad')).startswith(('✅', '📝')))
-    iphone = sum(1 for r in rs if keep(tool, r['behaviour'], 'iPhone', apple_cell(r, 'iPhone')).startswith('✅'))
+    ipad = sum(1 for r in rs if on_device(r, 'iPad', keep(tool, r['behaviour'], 'iPad', apple_cell(r, 'iPad'))).startswith(('✅', '📝')))
+    iphone = sum(1 for r in rs if on_device(r, 'iPhone', keep(tool, r['behaviour'], 'iPhone', apple_cell(r, 'iPhone'))).startswith('✅'))
     jvm = sum(1 for r in rs if keep(tool, r['behaviour'], 'Android JVM', android_jvm_cell(r)).startswith('✅'))
-    tab = sum(1 for r in rs if keep(tool, r['behaviour'], 'Android tablet', android_emu_cell(r, 'Tablet')).startswith(('✅', '📝')))
+    tab = sum(1 for r in rs if on_device(r, 'Android tablet', keep(tool, r['behaviour'], 'Android tablet', android_emu_cell(r, 'Tablet'))).startswith(('✅', '📝')))
     gaps = sum(1 for r in rs if '❌' in apple_cell(r, 'iPad') or '❌' in android_emu_cell(r, 'Tablet'))
     w(f'| [{tool}]({spec}) | {n} | {core} | {ipad} | {iphone} | {jvm} | {tab} | {gaps or ""} |')
 w('')
@@ -254,7 +291,7 @@ for (tool, spec), rs in tools.items():
     w('| Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |')
     w('|---|---|---|---|---|---|---|---|')
     for r in rs:
-        k = lambda col, cell: keep(tool, r['behaviour'], col, cell)
+        k = lambda col, cell: on_device(r, col, keep(tool, r['behaviour'], col, cell))
         w(f"| {r['behaviour']} | {k('Core', core_cell(r))} | {k('iPad', apple_cell(r, 'iPad'))} | "
           f"{k('iPhone', apple_cell(r, 'iPhone'))} | {k('Android JVM', android_jvm_cell(r))} | "
           f"{k('Android tablet', android_emu_cell(r, 'Tablet'))} | {k('Android phone', android_emu_cell(r, 'Phone'))} | "
@@ -356,7 +393,7 @@ w('python3 tools/gate/evidence.py evidence.json')
 w('python3 tools/gate/inventory.py . evidence.json prs.json <cargo-test-log> android/app/build/test-results/testDebugUnitTest '
   'harmony/entry/.test/default/intermediates/test/coverage_data/test_result.txt inventory.json')
 w('python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" '
-  '--previous <the committed gate.md> --runs tools/gate/runs.json --flaky tools/gate/flaky.txt')
+  '--previous <the committed gate.md> --runs tools/gate/runs.json --flaky tools/gate/flaky.txt --devices docs/perf/device-checks.md')
 w('```')
 w('')
 w('`evidence.py` reads the xcresult bundles and Android test results kept under `~/Documents/Inkstead/*` on this Mac')

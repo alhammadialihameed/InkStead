@@ -24,6 +24,7 @@ import { CrashCenter } from '../crash/CrashCenter';
 import { InkMotion } from '../design/Motion';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { PerfTrace } from '../perf/PerfTrace';
+import { CanvasPrefs } from '../canvas/CanvasPrefs';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -36,6 +37,13 @@ export default class EntryAbility extends UIAbility {
     PerfTrace.seedRequested = want.parameters?.['demo.perf'] === true;
     if (want.parameters?.['touch.record'] === true) {
       PerfTrace.recordTo = `${this.context.filesDir}/Touch recordings`;
+    }
+    // #182: the core's wet-ink path on or off for a measurement (`--pb coreWetInk true|false`); it has no
+    // control in the app. Kept, like the setting it stands for, until set again.
+    const coreWetInk = want.parameters?.['coreWetInk'];
+    if (typeof coreWetInk === 'boolean') {
+      CanvasPrefs.load(this.context);
+      CanvasPrefs.set('coreWetInk', coreWetInk);
     }
     // M9: the extra windows know the main one is open (WindowAbility.onDestroy).
     WindowCenter.mainAlive = true;
