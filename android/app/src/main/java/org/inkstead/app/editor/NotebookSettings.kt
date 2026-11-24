@@ -57,6 +57,7 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.inktools.LiveMathMode
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 
 /**
@@ -214,7 +215,7 @@ private fun Radio(label: Int, selected: Boolean, tag: String, onClick: () -> Uni
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag(tag),
     ) {
-        RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = ink.accent))
+        InkRadio(selected = selected, onClick = null)
         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s2))
     }
 }

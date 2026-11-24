@@ -50,6 +50,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
 /**
@@ -121,22 +122,13 @@ fun WebDavSignIn(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = nextcloudMode,
-                onClick = { nextcloudMode = true },
-                enabled = !waiting && !busy,
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                modifier = Modifier.testTag("$tagPrefix-mode-nextcloud"),
-            ) { Text("Nextcloud") }
-            SegmentedButton(
-                selected = !nextcloudMode,
-                onClick = { nextcloudMode = false },
-                enabled = !waiting && !busy,
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                modifier = Modifier.testTag("$tagPrefix-mode-webdav"),
-            ) { Text(stringResource(R.string.wd_other)) }
-        }
+        InkSegmented(
+            options = listOf("Nextcloud", stringResource(R.string.wd_other)),
+            selected = if (nextcloudMode) 0 else 1,
+            onSelect = { nextcloudMode = it == 0 },
+            enabled = !waiting && !busy,
+            tags = listOf("$tagPrefix-mode-nextcloud", "$tagPrefix-mode-webdav"),
+        )
         Spacer(Modifier.height(Spacing.s3))
         if (nextcloudMode) {
             Text(stringResource(R.string.wd_nextcloud_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

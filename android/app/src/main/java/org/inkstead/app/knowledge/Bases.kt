@@ -128,6 +128,7 @@ import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.TipId
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkTextField
 
 /*
@@ -983,7 +984,7 @@ private fun ChoiceDialog(title: String, current: String, options: List<String>, 
                             .heightIn(min = 44.dp)
                             .testTag("baseChoice-$option"),
                     ) {
-                        RadioButton(selected = option.equals(current.trim(), ignoreCase = true), onClick = null)
+                        InkRadio(selected = option.equals(current.trim(), ignoreCase = true), onClick = null)
                         Spacer(Modifier.width(Spacing.s2))
                         Text(isolate(option), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                     }
@@ -1589,7 +1590,7 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { scope = i },
                     ) {
-                        RadioButton(selected = scope == i, onClick = { scope = i })
+                        InkRadio(selected = scope == i, onClick = { scope = i })
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                     }
                 }

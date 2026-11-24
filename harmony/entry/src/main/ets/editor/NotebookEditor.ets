@@ -152,11 +152,15 @@ import {
   InkButton,
   InkButtonVariant,
   InkFindBar,
+  InkFlashcardLook,
   InkSettingsRow,
   InkSettingsRowKind,
   InkSidePanelLook,
   InkSlider,
   InkSwitch,
+  inkPanelShadow,
+  InkTagChip,
+  InkTheme,
   InkTip,
   InkToastView,
   InkToolbarButton,
@@ -1617,12 +1621,16 @@ export struct NotebookEditor {
       }
 
       if (this.audioMenuOpen) {
-        Button()
+        // An invisible anchor for the audio menu at the place that was held.
+        Column()
           .width(1)
           .height(1)
-          .backgroundColor(Color.Transparent)
           .position({ x: this.audioMenuX, y: this.audioMenuY })
-          .bindMenu(this.audioMenu(), inkMenu())
+          .bindMenu(true, this.audioMenu(), inkMenu({
+            onDisappear: () => {
+              this.audioMenuOpen = false;
+            }
+          }))
       }
     }
     .width('100%')
@@ -1688,29 +1696,13 @@ export struct NotebookEditor {
   /** "Lasso picks cards": a pill in the title bar, tinted while the lasso picks cards. */
   @Builder
   lassoPicksButton() {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      Row({ space: 6 }) {
-        InkIcon({
-          path: IconPaths.lasso,
-          color: this.cardPicking ? this.c().onAccentContainer : this.c().onSurface,
-          iconSize: 18
-        })
-        Text($r('app.string.study_lasso_picks'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.cardPicking ? this.c().onAccentContainer : this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-    }
-    .height(40)
-    .padding({ left: 12, right: 12 })
-    .borderRadius(10)
-    .backgroundColor(this.cardPicking ? this.c().accentContainer : Color.Transparent)
-    .accessibilityRole(AccessibilityRoleType.TOGGLER)
-    .accessibilityChecked(this.cardPicking)
-    .onClick(() => this.pickCards(!this.cardPicking))
-    .id('lassoPicksCards')
+    // A chip that is on or off (Tag chip, group 1): read as selected while the lasso picks cards.
+    InkTagChip({
+      label: $r('app.string.study_lasso_picks'),
+      selected: this.cardPicking,
+      controlId: 'lassoPicksCards',
+      onTap: () => this.pickCards(!this.cardPicking)
+    })
   }
 
   /** The find bar under the title bar (flow 5, Main and Search A3), as on Android. */
@@ -1881,33 +1873,19 @@ export struct NotebookEditor {
   /** The Tape pill in the title bar (flow 6, Main): takes the tape out and puts it away again. */
   @Builder
   tapePill() {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      Row({ space: 8 }) {
-        InkIcon({ path: CanvasIcons.tape, color: this.c().onSurface, iconSize: 18 })
-        Text($r('app.string.r2_tape_pill'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-    }
-    .height(40)
-    .padding({ left: 12, right: 12 })
-    .borderRadius(11)
-    .backgroundColor(this.tool === 'tape' ? this.c().warningContainer : Color.Transparent)
-    .accessibilityRole(AccessibilityRoleType.TOGGLER)
-    .accessibilityChecked(this.tool === 'tape')
-    .accessibilityText(this.tool === 'tape' ? $r('app.string.r2_tape_pill_on') : $r('app.string.r2_tape_pill_off'))
-    .onClick(() => {
-      if (this.tool === 'tape') {
-        this.pickTool(this.beforeTape);
-      } else {
-        this.beforeTape = this.tool;
-        this.pickTool('tape');
+    InkTagChip({
+      label: $r('app.string.r2_tape_pill'),
+      selected: this.tool === 'tape',
+      controlId: 'tapePill',
+      onTap: () => {
+        if (this.tool === 'tape') {
+          this.pickTool(this.beforeTape);
+        } else {
+          this.beforeTape = this.tool;
+          this.pickTool('tape');
+        }
       }
     })
-    .id('tapePill')
   }
 
   /**
@@ -1939,24 +1917,12 @@ export struct NotebookEditor {
         .alignItems(HorizontalAlign.Start)
 
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
-          Button() {
-            Row({ space: 7 }) {
-              InkIcon({ path: KIcons.cards, color: this.c().onAccent, iconSize: 16 })
-              Text(plural(getContext(this), $r('app.plural.study_make_occlusion'), strips))
-                .fontSize(TypeSize.subhead)
-                .fontWeight(FontWeights.headline)
-                .fontColor(this.c().onAccent)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-            }
-          }
-          .type(ButtonType.Normal)
-          .height(40)
-          .padding({ left: 14, right: 14 })
-          .borderRadius(11)
-          .backgroundColor(this.c().accent)
-          .onClick(() => this.cardsFromTape())
-          .id('tapeMakeCards')
+          InkButton({
+            label: plural(getContext(this), $r('app.plural.study_make_occlusion'), strips),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'tapeMakeCards',
+            onTap: () => this.cardsFromTape()
+          })
 
           InkButton({
             label: $r('app.string.study_peel_all'),
@@ -1978,7 +1944,7 @@ export struct NotebookEditor {
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: Radius.l })
-    .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
     .markAnchor({ x: AppSettings.isRtl() ? 0 : '100%', y: 0 })
@@ -2015,24 +1981,12 @@ export struct NotebookEditor {
         .alignItems(HorizontalAlign.Start)
 
         Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
-          Button() {
-            Row({ space: 7 }) {
-              InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 16 })
-              Text($r('app.string.cg_study_them_now'))
-                .fontSize(TypeSize.subhead)
-                .fontWeight(FontWeights.headline)
-                .fontColor(this.c().onAccent)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-            }
-          }
-          .type(ButtonType.Normal)
-          .height(Size.hitTarget)
-          .padding({ left: 14, right: 14 })
-          .borderRadius(11)
-          .backgroundColor(this.c().accent)
-          .onClick(() => this.studyTapeCards(made))
-          .id('tapeStudyNow')
+          InkButton({
+            label: $r('app.string.cg_study_them_now'),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'tapeStudyNow',
+            onTap: () => this.studyTapeCards(made)
+          })
 
           InkButton({
             label: $r('app.string.cg_not_now'),
@@ -2054,7 +2008,7 @@ export struct NotebookEditor {
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: Radius.l })
-    .shadow({ radius: 10, color: '#14000000', offsetY: 2 })
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
     // On the trailing edge: the right, or the left in right to left.
     .position({ x: AppSettings.isRtl() ? Spacing.s4 : '100%', y: 0 })
     .markAnchor({ x: AppSettings.isRtl() ? 0 : '100%', y: 0 })
@@ -2138,9 +2092,10 @@ export struct NotebookEditor {
               }
               .width(196)
               .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-              .backgroundColor('#FFFFFF')
-              .border({ width: 1, color: this.c().outline, radius: 14 })
-              .shadow({ radius: 2, color: '#14000000', offsetY: 1 })
+              // A flashcard's face (group 7) with its edge.
+              .backgroundColor(InkFlashcardLook.of(this.c()).face)
+              .border({ width: 1, color: InkFlashcardLook.of(this.c()).edge, radius: 14 })
+              .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 2))
               .accessibilityGroup(true)
               .accessibilityText(getContext(this).resourceManager.getStringByNameSync('cg_card_both'))
             }, (card: MadeHereCard, i: number) => `${cards.madeHere.length - i}`)
@@ -2190,7 +2145,7 @@ export struct NotebookEditor {
       .padding({ start: LengthMetrics.vp(18), end: LengthMetrics.vp(8), top: LengthMetrics.vp(6), bottom: LengthMetrics.vp(6) })
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 1, color: this.c().outline, radius: 24 })
-      .shadow({ radius: 10, color: '#1F000000', offsetY: 2 })
+      .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 10))
       .id('quickPill')
     }
     .width('100%')
@@ -2424,15 +2379,13 @@ export struct NotebookEditor {
         Divider().vertical(true).height(24).color(this.c().outline).margin({ left: Spacing.s1, right: Spacing.s1 })
       }
       if (this.canvasTools && !this.readMode) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.canvas_insert'))
-        .bindMenu(this.insertMenu(), inkMenu())
-        .id('editorInsert')
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.canvas_insert'),
+          controlId: 'editorInsert',
+          hasMenu: true,
+          menu: (): void => this.insertMenu()
+        })
       }
       // Notebook info, then More (flow 2, Writing).
       if (this.breakpoint !== Breakpoints.SM && this.library !== undefined) {
@@ -2443,20 +2396,20 @@ export struct NotebookEditor {
           this.infoSheet = true;
         })
       }
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
+      Column() {
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.more'),
+          controlId: 'editorMore',
+          onTap: () => {
+            if (this.breakpoint === Breakpoints.SM) {
+              this.moreSheet = true;
+            } else {
+              this.moreOpen = !this.moreOpen;
+            }
+          }
+        })
       }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .onClick(() => {
-        if (this.breakpoint === Breakpoints.SM) {
-          this.moreSheet = true;
-        } else {
-          this.moreOpen = !this.moreOpen;
-        }
-      })
       .bindPopup(this.moreOpen, {
         builder: this.morePopup(),
         placement: Placement.BottomRight,
@@ -2477,7 +2430,6 @@ export struct NotebookEditor {
           this.moreSheet = false;
         }
       }))
-      .id('editorMore')
     }
     .width('100%')
     .height(Size.toolbarHeight)
@@ -3730,7 +3682,7 @@ export struct NotebookEditor {
     .borderRadius(30)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 12))
     .transition(TransitionEffect.move(TransitionEdge.BOTTOM).animation({ duration: 300, curve: Curve.EaseOut }))
     .id('replayBar')
   }
@@ -4770,7 +4722,7 @@ export struct NotebookEditor {
     .borderRadius(20)
     .border({ width: 1, color: this.c().outline })
     .backgroundColor(this.c().surfaceRaised)
-    .shadow({ radius: 6, color: '#1F000000', offsetY: 2 })
+    .shadow(inkPanelShadow(InkTheme.isEink(this.colorMode), 6))
     .position({ x: '50%', y: 48 })
     .markAnchor({ x: '50%', y: 0 })
     .hitTestBehavior(HitTestMode.Transparent)

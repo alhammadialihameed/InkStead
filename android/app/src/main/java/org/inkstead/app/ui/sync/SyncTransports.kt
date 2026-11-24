@@ -72,6 +72,7 @@ import org.inkstead.app.sync.OAuthRedirects
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 import org.inkstead.inkdesign.InkTextField
 
@@ -669,7 +670,7 @@ private fun MethodRow(
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) ink.onSurface else ink.onSurfaceMuted)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        InkRadio(selected = selected, onClick = null, enabled = enabled)
     }
 }
 
