@@ -40,10 +40,11 @@ class SvgPreviewCostTest {
         return times.sorted()[2]
     }
 
+    /** Four times the paths may take up to eight times as long; linear is four. */
     private fun assertLinear(name: String, read: (String) -> Unit) {
         val small = medianMs(page(800), read)
-        val large = medianMs(page(1600), read)
-        assertTrue("$name: ${"%.1f".format(small)} ms for 800 paths, ${"%.1f".format(large)} ms for 1600", large < 3 * small + 2)
+        val large = medianMs(page(3200), read)
+        assertTrue("$name: ${"%.1f".format(small)} ms for 800 paths, ${"%.1f".format(large)} ms for 3200", large < 8 * small + 5)
     }
 
     @Test
