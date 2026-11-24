@@ -36,9 +36,9 @@ final class InkGalleryUITests: XCTestCase {
         for id in ["primary", "secondary", "quiet", "quietDanger", "danger", "icon", "disabled"] {
             let button = app.buttons["gallery.button.\(id)"]
             XCTAssertTrue(button.waitForExistence(timeout: 5), id)
-            // Frames come back as 43.99999 now and then on iOS 26.
-            XCTAssertGreaterThanOrEqual(button.frame.height.rounded(), 44, id)
-            XCTAssertGreaterThanOrEqual(button.frame.width.rounded(), 44, id)
+            // Frames come back as 43.99999999999997 on iOS 26 (floating point); a real 43.5 still fails.
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001, id)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.001, id)
         }
         XCTAssertEqual(app.buttons["gallery.button.icon"].label, "More")
         XCTAssertFalse(app.buttons["gallery.button.disabled"].isEnabled)
