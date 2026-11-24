@@ -23,6 +23,7 @@ import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
 import { inkContextMenu, inkMenu } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
 // messages. The sidebar place on tablets and the Voice tab on phones.
@@ -496,6 +497,7 @@ export struct VoiceNotesView {
       if (this.editing.length > 0) {
         Row({ space: Spacing.s2 }) {
           TextInput({ text: this.editText })
+            .editMenuOptions(aiTextMenu())
             .layoutWeight(1)
             .height(Size.hitTarget)
             .onChange((v: string) => {
@@ -554,6 +556,7 @@ export struct VoiceNotesView {
       } else {
         Row({ space: Spacing.s2 }) {
           TextInput({ text: this.input, placeholder: $r('app.string.voice_type_hint') })
+            .editMenuOptions(aiTextMenu())
             .layoutWeight(1)
             .height(Size.hitTarget)
             .enterKeyType(EnterKeyType.Send)

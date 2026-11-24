@@ -11,6 +11,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { CrashCenter } from './CrashCenter';
 import { CRASH_SETTINGS, CrashSettingValue, CrashTarget, promptAnswer, targetValid } from './CrashModel';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 function settingText(s: CrashSettingValue): Resource {
   if (s === 'never') {
@@ -232,6 +233,7 @@ export struct CrashSettingsSection {
             text: this.target.address,
             placeholder: this.target.kind === 'email' ? $r('app.string.crash_email_hint') : $r('app.string.crash_dsn_hint')
           })
+            .editMenuOptions(aiTextMenu())
             .direction(Direction.Ltr)
             .type(this.target.kind === 'email' ? InputType.Email : InputType.URL)
             .onChange((value: string) => {

@@ -5,7 +5,7 @@ import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AiAssistant, AiEngineConfig, AiFeature, AiLocalStatus, InkLibrary } from 'libinkstead_ohos.so';
 import { SafeMode } from '../crash/CrashModel';
-import { aiShows } from './AiSwitches';
+import { aiShows, aiWriterShows } from './AiSwitches';
 import { StartupGate } from '../perf/StartupGate';
 
 // The AI side of the core for this device (AUD-15, AUD-20): the assistant of the open library and
@@ -40,6 +40,22 @@ export function aiOf(lib: InkLibrary | undefined): AiAssistant | undefined {
     }
   }
   return cachedAssistant;
+}
+
+/**
+ * Whether the system's AI writer may show in a text field's menu (AUD-22): AI and Writing Tools on. Without a core
+ * with AI, before the library opened and in safe mode, it stays hidden.
+ */
+export function aiWriterAllowed(): boolean {
+  const ai = cachedAssistant;
+  if (ai === undefined || SafeMode.active) {
+    return false;
+  }
+  try {
+    return aiWriterShows(ai.aiState());
+  } catch (e) {
+    return false;
+  }
 }
 
 function loadModels(ai: AiAssistant): void {

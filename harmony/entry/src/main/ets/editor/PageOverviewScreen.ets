@@ -11,6 +11,7 @@ import { EditorController } from './EditorController';
 import { chosenInOrder } from './EditorFlow2';
 import { DeletedPagesRow } from './PageOverview';
 import { inkSheet } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -332,6 +333,7 @@ export struct PageOverviewScreen {
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
       TextInput({ placeholder: $r('app.string.ov_name'), text: this.newNotebookName })
+        .editMenuOptions(aiTextMenu())
         .onChange((v: string) => {
           this.newNotebookName = v;
         })

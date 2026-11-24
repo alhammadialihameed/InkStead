@@ -13,6 +13,7 @@ import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
 // and speakers, the word spoken now during playback, a tap on a word plays from it, and search.
@@ -105,6 +106,7 @@ export struct TranscriptView {
         this.empty()
       } else {
         TextInput({ text: this.query, placeholder: $r('app.string.transcript_search') })
+          .editMenuOptions(aiTextMenu())
           .height(Size.hitTarget - 8)
           .fontSize(TypeSize.subhead)
           .backgroundColor(this.c().surfaceSunken)
@@ -270,6 +272,7 @@ export struct TranscriptView {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: this.nameValue, placeholder: $r('app.string.transcript_speaker_name') })
+        .editMenuOptions(aiTextMenu())
         .height(Size.hitTarget)
         .fontSize(TypeSize.subhead)
         .backgroundColor(this.c().surface)

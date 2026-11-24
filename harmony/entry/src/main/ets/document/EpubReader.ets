@@ -46,6 +46,7 @@ import {
 } from './EpubBook';
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -711,6 +712,7 @@ export struct EpubReader {
   searchPanel() {
     Column({ space: Spacing.s2 }) {
       TextInput({ text: this.query, placeholder: $r('app.string.epub_search_placeholder') })
+        .editMenuOptions(aiTextMenu())
         .width('100%')
         .defaultFocus(true)
         .onChange((value: string) => {
@@ -797,6 +799,7 @@ export struct EpubReader {
         }
       } else {
         TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
+          .editMenuOptions(aiTextMenu())
           .width(280)
           .height(88)
           .fontSize(TypeSize.subhead)

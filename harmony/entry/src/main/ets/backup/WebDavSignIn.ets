@@ -17,6 +17,7 @@ import {
   NEXTCLOUD_TIMED_OUT
 } from './BackupModel';
 import { NextcloudSignIn } from './NextcloudSignIn';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** Opens a page in the system browser. */
 export function openInBrowser(context: common.UIAbilityContext, url: string): Promise<void> {
@@ -204,6 +205,7 @@ export struct WebDavSignIn {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: value, placeholder: placeholder })
+        .editMenuOptions(aiTextMenu())
         .type(type)
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)

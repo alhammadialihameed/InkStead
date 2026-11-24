@@ -14,6 +14,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
 import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -114,6 +115,7 @@ export struct ChooseSyncView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
         TextInput({ text: this.deviceName })
+          .editMenuOptions(aiTextMenu())
           .height(Size.hitTarget + 4)
           .fontSize(TypeSize.body)
           .fontColor(this.c().onSurface)
@@ -270,6 +272,7 @@ export struct ChooseSyncView {
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: this.server, placeholder: $r('app.string.sync_server_placeholder') })
+        .editMenuOptions(aiTextMenu())
         .type(InputType.URL)
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)

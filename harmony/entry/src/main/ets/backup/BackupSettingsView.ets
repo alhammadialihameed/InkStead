@@ -29,6 +29,7 @@ import {
   PASSWORD_NOT_KEPT
 } from './BackupModel';
 import { inkDialog } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -435,6 +436,7 @@ export struct BackupSettingsView {
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
       TextInput({ text: this.backupPassword, placeholder: $r('app.string.enc_password') })
+        .editMenuOptions(aiTextMenu())
         .type(InputType.Password)
         .height(Size.hitTarget + 4)
         .fontSize(TypeSize.body)

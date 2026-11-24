@@ -4,6 +4,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 /**
  * A generic lock screen: a lock in a circle, a title, a message, a password field and a button,
@@ -80,6 +81,7 @@ export struct LockScreen {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
         TextInput({ text: this.password })
+          .editMenuOptions(aiTextMenu())
           .type(InputType.Password)
           .height(Size.hitTarget + 4)
           .fontSize(TypeSize.body)

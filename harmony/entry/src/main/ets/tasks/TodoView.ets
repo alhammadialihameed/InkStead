@@ -30,6 +30,7 @@ import {
   uncompleteTodo
 } from './TodoTxt';
 import { inkMenu } from '../design/SheetStyle';
+import { aiTextMenu } from '../ai/AiTextMenu';
 
 class GroupChoice {
   id: string;
@@ -309,6 +310,7 @@ export struct TodoView {
       }
       Row({ space: Spacing.s2 }) {
         TextInput({ text: this.input, placeholder: $r('app.string.kn_todo_hint'), controller: this.inputController })
+          .editMenuOptions(aiTextMenu())
           .layoutWeight(1)
           .height(Size.hitTarget)
           .direction(Direction.Ltr)
