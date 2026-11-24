@@ -537,7 +537,7 @@ impl StickerStore {
             if !valid_file(&s.file) {
                 continue;
             }
-            let Ok(mut f) = zip.by_name(&s.file) else {
+            let Ok(f) = zip.by_name(&s.file) else {
                 continue;
             };
             if f.size() > MAX_STICKER {
