@@ -114,7 +114,7 @@
     {"platform": "android", "step": "none", "control": "Our own LazyColumn with reverseLayout; sources as LinkAnnotation in an AnnotatedString.", "colors": "Bubbles as Surface(color, border) from the tokens; the badge an AssistChip-shaped Surface in assistant-messages-badge-fill with assistant-messages-badge content; actions TextButton(contentColor = assistant-messages-action).", "behaviour": "Ours: liveRegion polite on the newest answer, custom actions, ripple, keyboard focus. To be checked on a device with TalkBack (#236)."},
     {"platform": "harmony", "step": "none", "control": "Our own List of messages; sources as Span with onClick.", "colors": "Bubbles as Column with backgroundColor and border from the tokens; the badge a Row in assistant-messages-badge-fill; actions Button(type: Normal) in assistant-messages-action.", "behaviour": "Ours: accessibilityText per message, focusBox assistant-messages-focus. To be checked on a device with ScreenReader (#236)."}
   ],
-  "icons": ["alert"],
+  "icons": ["alert", "play"],
   "sources": [
     "Canvas \"Inkstead screens\": Ask about this notebook, Ask: new chat, An answer from your engine, Ask failed, Voice notes, Voice notes: new conversation, Recording a voice note, Voice note waits for a speech model, Voice note menu (flow 5).",
     "Finished element pages (the catalog): Assistant messages (answers keep an outline-strong edge).",
