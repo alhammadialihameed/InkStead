@@ -137,9 +137,9 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertTrue(pdf.waitForExistence(timeout: 15), "the PDF is not in the library")
         pdf.tap()
         let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
-        if !opened, app.staticTexts["This file is damaged"].exists {
-            // A build without Frameworks/PDFium.xcframework opens every PDF as damaged.
-            XCTFail("the PDF did not open: is PDFium in this build? (apple/scripts/fetch-pdfium.sh, then generate.sh)")
+        if !opened, app.staticTexts["This file can't be opened"].exists {
+            // A build without Frameworks/PDFium.xcframework can't open any PDF.
+            XCTFail("PDFium missing: this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
             return
         }
         XCTAssertTrue(opened, "PDF not opened")
