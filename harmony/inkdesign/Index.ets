@@ -143,6 +143,17 @@ export {
   InkWidthSlider,
   InkWidthSliderLook
 } from './src/main/ets/tools/InkToolControls';
+export {
+  InkPenBoxLabel,
+  InkPenBoxLook,
+  InkPenBoxSetting,
+  InkPenTile,
+  InkToolTray,
+  InkToolTrayLook,
+  InkTrayColorWheel,
+  InkTrayPenSlot,
+  PenTileWidth
+} from './src/main/ets/tools/InkToolTray';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

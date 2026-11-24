@@ -179,6 +179,14 @@
     {
       "name": "ink_mm_spoken",
       "value": "%s millimeters"
+    },
+    {
+      "name": "ink_tray_collapse",
+      "value": "Collapse pen panel"
+    },
+    {
+      "name": "ink_tray_open",
+      "value": "Open pen panel"
     }
   ]
 }

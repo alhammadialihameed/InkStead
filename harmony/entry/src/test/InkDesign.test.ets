@@ -67,12 +67,15 @@ import {
   InkTabsLook,
   InkTagChipLook,
   InkTextFieldLook,
+  InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
+  InkToolTrayLook,
   InkToolButtonLook,
   InkWidthPickerLook,
   InkWidthScale,
   InkWidthSliderLook,
+  PenTileWidth,
   ThemeColors,
   themeColors,
   ThemeId,
@@ -817,6 +820,41 @@ export default function inkDesignTest() {
       });
     });
 
+    it('group5TrayAndPenBoxUseTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const tray = InkToolTrayLook.of(c);
+        expect(tray.fill).assertEqual(c.surfaceRaised);             // tool-tray-fill
+        expect(tray.edge).assertEqual(c.outlineStrong);             // tool-tray-edge
+        expect(tray.barrel).assertEqual(c.page);                    // tool-tray-barrel
+        expect(tray.penEdge).assertEqual(c.outlineStrong);          // tool-tray-pen-edge
+        expect(tray.lasso).assertEqual(c.accent);                   // tool-tray-lasso
+        expect(tray.number).assertEqual(c.onSurface);               // tool-tray-number
+        expect(tray.chosen).assertEqual(c.accent);                  // tool-tray-chosen
+        expect(tray.muted).assertEqual(c.onSurfaceMuted);           // tool-tray-muted
+        expect(tray.selectedFill).assertEqual(c.accentContainer);   // tool-tray-selected-fill
+        expect(tray.selectedEdge).assertEqual(c.accent);            // tool-tray-selected-edge
+        expect(tray.tile).assertEqual(c.surfaceSunken);             // tool-tray-tile
+        expect(tray.disabled).assertEqual(c.onSurfaceDisabled);     // tool-tray-disabled
+        const box = InkPenBoxLook.of(c);
+        expect(box.label).assertEqual(c.onSurfaceMuted);            // pen-box-label
+        expect(box.tile).assertEqual(c.surfaceRaised);              // pen-box-tile
+        expect(box.tileEdge).assertEqual(c.outlineStrong);          // pen-box-tile-edge
+        expect(box.name).assertEqual(c.onSurface);                  // pen-box-name
+        expect(box.selectedFill).assertEqual(c.accentContainer);    // pen-box-selected-fill
+        expect(box.selectedEdge).assertEqual(c.accent);             // pen-box-selected-edge
+        expect(box.selectedText).assertEqual(c.onAccentContainer);  // pen-box-selected-text
+        expect(box.track).assertEqual(c.outlineStrong);             // pen-box-track
+        expect(box.fill).assertEqual(c.accent);                     // pen-box-fill
+        expect(box.disabled).assertEqual(c.onSurfaceDisabled);      // pen-box-disabled
+      });
+      // The chosen pen stands 16 vp higher; a sample stroke stays between 1 and 12 vp, a highlighter's at least 8.
+      expect(InkToolTrayLook.RAISE).assertEqual(16);
+      expect(PenTileWidth.of(0.1, false)).assertEqual(1);
+      expect(PenTileWidth.of(20, false)).assertEqual(12);
+      expect(PenTileWidth.of(1, true)).assertEqual(8);
+    });
+
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -844,7 +882,7 @@ export default function inkDesignTest() {
         'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet',
         'list-row', 'settings-rows', 'notebook-tile', 'cover-picker', 'folder-look-picker', 'search-result', 'trash-row',
         'version-history', 'quick-capture', 'template-tile', 'swatch', 'width-picker', 'width-slider',
-        'tool-button'].forEach((id: string) => {
+        'tool-button', 'tool-tray', 'pen-box'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

@@ -61,6 +61,15 @@ import {
 } from '../lists/InkRows';
 import { InkNotebookTile, InkQuickCaptureTile, InkSwatch, InkTemplateTile } from '../lists/InkTiles';
 import { InkPenSwatch, InkToolButton, InkWidthPicker, InkWidthSlider } from '../tools/InkToolControls';
+import {
+  InkPenBoxLabel,
+  InkPenBoxSetting,
+  InkPenTile,
+  InkToolTray,
+  InkToolTrayLook,
+  InkTrayColorWheel,
+  InkTrayPenSlot
+} from '../tools/InkToolTray';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -152,7 +161,9 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('swatch', 'Swatch', 5),
     new InkGalleryEntry('width-picker', 'Width picker', 5),
     new InkGalleryEntry('width-slider', 'Width slider', 5),
-    new InkGalleryEntry('tool-button', 'Tool button', 5)
+    new InkGalleryEntry('tool-button', 'Tool button', 5),
+    new InkGalleryEntry('tool-tray', 'Tool tray (pen panel)', 5),
+    new InkGalleryEntry('pen-box', 'Pen box', 5)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -298,6 +309,10 @@ struct InkGallerySamples {
   @State widthMm: number = 0.7;
   @State toolAt: number = 0;
   @State fingerDraw: boolean = false;
+  @State trayCollapsed: boolean = false;
+  @State trayPen: number = 0;
+  @State penAt: number = 0;
+  @State wetness: number = 60;
   @State openTab: number = 0;
   @State splitDragging: boolean = false;
   @State stepAt: number = 1;
@@ -1116,6 +1131,53 @@ struct InkGallerySamples {
           InkToolButton({ icon: GALLERY_PEN, label: 'Pen', ink: '#1F5FBF', inkName: 'blue', available: false,
             theme: this.theme })
         }
+      } else if (this.entry === 'tool-tray') {
+        InkToolTray({ collapsed: this.trayCollapsed, collapsedIcon: GALLERY_PEN, draggable: false, theme: this.theme,
+          controlId: `gallery-tray-${this.theme}`, onCollapse: (collapsed: boolean) => {
+            this.trayCollapsed = collapsed;
+          } }) {
+          Row({ space: 2 }) {
+            ForEach(['Ballpoint pen', 'Fountain pen', 'Highlighter'], (name: string, i: number) => {
+              InkTrayPenSlot({ label: name, inkName: i === 2 ? 'yellow' : 'black', selected: this.trayPen === i,
+                widthMm: i === 2 ? '5' : '', theme: this.theme, onTap: () => {
+                  this.trayPen = i;
+                } }) {
+                this.galleryPen(i === 2 ? '#FFE45C' : '#1A1A1A')
+              }
+            }, (name: string) => name)
+            InkPenSwatch({ color: '#1A1A1A', label: 'Black', selected: true, theme: this.theme })
+            InkPenSwatch({ color: '#1F5FBF', label: 'Blue', theme: this.theme })
+            InkTrayColorWheel({ label: 'More colors', theme: this.theme })
+          }
+          .alignItems(VerticalAlign.Bottom)
+        }
+      } else if (this.entry === 'pen-box') {
+        InkPenBoxLabel({ text: 'Ink', theme: this.theme })
+        Row({ space: Spacing.s2 }) {
+          InkPenTile({ name: 'Blue', kind: 'Fountain · 0.7', spoken: 'Blue, fountain pen, 0.7 millimeters',
+            ink: '#1F5FBF', mm: 0.7, selected: this.penAt === 0, theme: this.theme, controlId: `gallery-pen-${this.theme}`,
+            onTap: () => {
+              this.penAt = 0;
+            } })
+            .layoutWeight(1)
+          InkPenTile({ name: 'Notes', kind: 'Ballpoint · 0.5', ink: '#1A1A1A', mm: 0.5, selected: this.penAt === 1,
+            theme: this.theme, onTap: () => {
+              this.penAt = 1;
+            } })
+            .layoutWeight(1)
+          InkPenTile({ name: 'Mark', kind: 'Highlighter · 5', ink: '#FFE45C', mm: 5, highlighter: true,
+            selected: this.penAt === 2, theme: this.theme, onTap: () => {
+              this.penAt = 2;
+            } })
+            .layoutWeight(1)
+          InkPenTile({ add: true, name: 'Save this pen', available: this.penAt !== 0, theme: this.theme })
+            .layoutWeight(1)
+        }
+        InkPenBoxLabel({ text: 'Brushes', theme: this.theme })
+        InkPenBoxSetting({ label: 'Wetness', valueText: `${Math.round(this.wetness)} %`, value: this.wetness,
+          theme: this.theme, onValue: (v: number) => {
+            this.wetness = v;
+          } })
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -1146,6 +1208,25 @@ struct InkGallerySamples {
       this.answer = i < 0 ? 'Cancelled' : `Answer ${i + 1}${which === 2 ? `: ${v}` : ''}`;
     };
     InkDialog.show(this.getUIContext(), content);
+  }
+
+  /** A plain pen for the tray's slots: its barrel, edge and ink tip in the tray's tokens. */
+  @Builder
+  galleryPen(ink: string) {
+    Column() {
+      Column()
+        .width(8)
+        .height(14)
+        .borderRadius({ topLeft: 4, topRight: 4 })
+        .backgroundColor(ink)
+        .border({ width: 1, color: InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT))).penEdge })
+      Column()
+        .width(18)
+        .height(70)
+        .borderRadius({ topLeft: 3, topRight: 3 })
+        .backgroundColor(InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT))).barrel)
+        .border({ width: 1, color: InkToolTrayLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT))).penEdge })
+    }
   }
 
   @Builder
