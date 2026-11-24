@@ -2690,7 +2690,7 @@ impl InviteJoin {
         cfg.shared.space_id = b64_decode(&answer.space)
             .filter(|s| s.len() == 16)
             .ok_or_else(|| Error::Sync("the answer names no library".into()))?;
-        if answer.library.is_empty() {
+        if !crate::ids::is_library_id(&answer.library) {
             return Err(Error::Sync("the answer names no library".into()));
         }
         cfg.shared.library_id = answer.library.clone();
@@ -2790,7 +2790,7 @@ fn finish_lan_join(state: LanJoinState, answer: &Value) -> Result<Arc<Library>> 
         .ok_or_else(bad)?;
     cfg.shared.library_id = answer["library"]
         .as_str()
-        .filter(|l| !l.is_empty())
+        .filter(|l| crate::ids::is_library_id(l))
         .ok_or_else(bad)?
         .to_owned();
     if let Some(name) = answer["name"].as_str().filter(|n| !n.trim().is_empty()) {

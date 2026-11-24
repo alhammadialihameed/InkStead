@@ -61,6 +61,43 @@ fn notebook_id(summary: &inkstead_core::NotebookSummary) -> NotebookId {
 }
 
 #[test]
+fn a_library_id_that_is_not_a_plain_name_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("app-data");
+    for id in [
+        "../escaped",
+        "../../escaped",
+        "/tmp/x",
+        "a/b",
+        "..",
+        "",
+        "x\\y",
+    ] {
+        let root = dir.path().join("Shared");
+        fs::create_dir_all(root.join(".inkstead")).unwrap();
+        fs::write(
+            root.join(".inkstead/library.json"),
+            serde_json::json!({"id": id, "name": "Shared", "format": 1, "created": "2026-01-01T00:00:00Z"})
+                .to_string(),
+        )
+        .unwrap();
+        let opened = Library::open_with(
+            &root,
+            OpenOptions {
+                device_id: None,
+                app_data_dir: Some(data.clone()),
+                ..Default::default()
+            },
+        );
+        assert!(opened.is_err(), "{id:?} was taken");
+        // Nothing was made outside the app data's libraries folder.
+        assert!(!dir.path().join("escaped").exists(), "{id:?}");
+        assert!(!data.join("escaped").exists(), "{id:?}");
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[test]
 fn open_creates_library_files_and_keeps_its_id() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("My notes");
