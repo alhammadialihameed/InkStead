@@ -12,6 +12,7 @@ import { newBaseYaml } from './BasesLogic';
 import { Knowledge } from './KnowledgeCore';
 import { TemplatePicker } from './TemplatePicker';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 /**
  * The library's M6 "+" entries: New checklist (LRN-01), New note from template (MD-11) and New
@@ -82,15 +83,15 @@ export struct KnowledgeNewItem {
       .fontWeight(FontWeights.headline)
       .fontColor(this.c().onSurface)
       .width('100%')
-    TextInput({ text: this.baseName, placeholder: $r('app.string.kn_base_name') })
-      .editMenuOptions(aiTextMenu())
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().surfaceSunken)
-      .borderRadius(Radius.m)
-      .defaultFocus(true)
-      .onChange((v: string) => {
+    InkTextField({
+      value: this.baseName,
+      placeholder: $r('app.string.kn_base_name'),
+      focusFirst: true,
+      editMenu: aiTextMenu(),
+      onValue: (v: string) => {
         this.baseName = v;
-      })
+      }
+    })
     Text($r('app.string.kn_base_scope'))
       .fontSize(TypeSize.footnote)
       .fontColor(this.c().onSurfaceMuted)

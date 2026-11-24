@@ -20,6 +20,7 @@ import { isStatusKey, statusColors } from '../knowledge/Flow3Logic';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
 import { cleanTag, propertyKey } from './PropertyLine';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 /** The Details of the info panel and the note's tags, read from the text and its spans. */
 export class NoteStats {
@@ -251,18 +252,19 @@ export struct NoteInfo {
               .padding(edges(7, 7, 2, 2))
           }, (tag: string) => tag)
           if (this.adding === 2) {
-            TextInput({ text: this.newTag, placeholder: $r('app.string.kn_tag') })
-              .editMenuOptions(aiTextMenu())
-              .width(160)
-              .height(32)
-              .fontSize(TypeSize.subhead)
-              .defaultFocus(true)
-              .onChange((v: string) => {
+            InkTextField({
+              value: this.newTag,
+              placeholder: $r('app.string.kn_tag'),
+              focusFirst: true,
+              controlId: 'infoTagField',
+              editMenu: aiTextMenu(),
+              onValue: (v: string) => {
                 this.newTag = v;
-              })
-              .onSubmit(() => this.submitTag())
+              },
+              onDone: () => this.submitTag()
+            })
+              .width(160)
               .onBlur(() => this.submitTag())
-              .id('infoTagField')
           } else {
             Row({ space: 4 }) {
               InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 14 })
@@ -447,22 +449,28 @@ export struct NoteInfo {
   @Builder
   propertyForm() {
     Column({ space: Spacing.s2 }) {
-      TextInput({ text: this.newKey, placeholder: $r('app.string.f3_prop_name') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newKey,
+        placeholder: $r('app.string.f3_prop_name'),
+        focusFirst: true,
+        controlId: 'infoPropName',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newKey = v;
-        })
-        .id('infoPropName')
-      TextInput({ text: this.newValue, placeholder: $r('app.string.f3_prop_value') })
-        .editMenuOptions(aiTextMenu())
+        }
+      })
         .width('100%')
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.newValue,
+        placeholder: $r('app.string.f3_prop_value'),
+        controlId: 'infoPropValue',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.newValue = v;
-        })
-        .onSubmit(() => this.submitProperty())
-        .id('infoPropValue')
+        },
+        onDone: () => this.submitProperty()
+      })
+        .width('100%')
       Row({ space: Spacing.s2 }) {
         Blank()
         Button($r('app.string.cancel'), { type: ButtonType.Capsule })

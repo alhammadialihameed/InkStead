@@ -47,7 +47,7 @@ import {
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -715,17 +715,19 @@ export struct EpubReader {
   @Builder
   searchPanel() {
     Column({ space: Spacing.s2 }) {
-      TextInput({ text: this.query, placeholder: $r('app.string.epub_search_placeholder') })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((value: string) => {
+      InkSearchField({
+        value: this.query,
+        placeholder: $r('app.string.epub_search_placeholder'),
+        focusFirst: true,
+        controlId: 'epubSearchInput',
+        editMenu: aiTextMenu(),
+        onQuery: (value: string) => {
           this.query = value;
-        })
-        .onSubmit(() => {
+        },
+        onSearch: () => {
           this.hits = this.session?.search(this.query.trim(), 200) ?? [];
-        })
-        .id('epubSearchInput')
+        }
+      })
       if (this.query.length > 0) {
         Text($r('app.plural.doc_matches', this.hits.length, this.hits.length))
           .fontSize(TypeSize.caption)
@@ -802,14 +804,16 @@ export struct EpubReader {
           this.menuButton($r('app.string.cancel'), () => this.dismiss())
         }
       } else {
-        TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
-          .editMenuOptions(aiTextMenu())
-          .width(280)
-          .height(88)
-          .fontSize(TypeSize.subhead)
-          .onChange((value: string) => {
+        InkTextField({
+          value: this.noteText,
+          placeholder: $r('app.string.doc_note_placeholder'),
+          kind: InkTextFieldKind.MULTI_LINE,
+          editMenu: aiTextMenu(),
+          onValue: (value: string) => {
             this.noteText = value;
-          })
+          }
+        })
+          .width(280)
         Row({ space: Spacing.s1 }) {
           this.menuButton($r('app.string.doc_copy'), () => this.copyText(this.editing?.quote ?? ''))
           this.menuButton($r('app.string.delete'), () => this.deleteHighlight())

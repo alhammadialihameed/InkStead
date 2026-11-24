@@ -1082,14 +1082,14 @@
     },
     "harmony/entry/src/main/ets/document/DocSidebar.ets": {
       "fixed-color": 1,
-      "raw-control": 4
+      "raw-control": 3
     },
     "harmony/entry/src/main/ets/document/EpubBook.ets": {
       "fixed-color": 5
     },
     "harmony/entry/src/main/ets/document/EpubReader.ets": {
       "fixed-color": 2,
-      "raw-control": 6
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/document/InsertedInk.ets": {
       "fixed-color": 2
@@ -1103,7 +1103,7 @@
     },
     "harmony/entry/src/main/ets/document/PdfReader.ets": {
       "fixed-color": 5,
-      "raw-control": 20
+      "raw-control": 16
     },
     "harmony/entry/src/main/ets/document/WebPageImport.ets": {
       "raw-control": 1
@@ -1126,14 +1126,14 @@
     },
     "harmony/entry/src/main/ets/editor/PageOverviewScreen.ets": {
       "fixed-color": 1,
-      "raw-control": 2
+      "raw-control": 1
     },
     "harmony/entry/src/main/ets/editor/Paper.ets": {
       "fixed-color": 6
     },
     "harmony/entry/src/main/ets/editor/ToolTray.ets": {
       "fixed-color": 9,
-      "raw-control": 2
+      "raw-control": 1
     },
     "harmony/entry/src/main/ets/editor/TrayObject.ets": {
       "fixed-color": 24
@@ -1145,13 +1145,13 @@
       "raw-control": 3
     },
     "harmony/entry/src/main/ets/encryption/EncryptionSheet.ets": {
-      "raw-control": 6
+      "raw-control": 4
     },
     "harmony/entry/src/main/ets/graph/NoteGraphView.ets": {
       "raw-control": 4
     },
     "harmony/entry/src/main/ets/history/HistoryPanel.ets": {
-      "raw-control": 7
+      "raw-control": 6
     },
     "harmony/entry/src/main/ets/inkblock/InkBlockEditor.ets": {
       "raw-control": 2
@@ -1161,7 +1161,7 @@
     },
     "harmony/entry/src/main/ets/knowledge/BasesView.ets": {
       "fixed-color": 4,
-      "raw-control": 10,
+      "raw-control": 8,
       "token-opacity": 2
     },
     "harmony/entry/src/main/ets/knowledge/Flow3Logic.ets": {
@@ -1171,16 +1171,13 @@
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/knowledge/KnowledgeNewItem.ets": {
-      "raw-control": 3
-    },
-    "harmony/entry/src/main/ets/knowledge/KnowledgeSettingsSection.ets": {
-      "raw-control": 1
+      "raw-control": 2
     },
     "harmony/entry/src/main/ets/knowledge/MonthCalendar.ets": {
       "raw-control": 2
     },
     "harmony/entry/src/main/ets/knowledge/TemplatePicker.ets": {
-      "raw-control": 7
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/knowledge/TodayView.ets": {
       "raw-control": 1
@@ -1215,7 +1212,7 @@
     },
     "harmony/entry/src/main/ets/markdown/NoteInfo.ets": {
       "fixed-color": 1,
-      "raw-control": 8
+      "raw-control": 5
     },
     "harmony/entry/src/main/ets/markdown/PeerCarets.ets": {
       "fixed-color": 1

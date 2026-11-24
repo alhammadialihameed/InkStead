@@ -23,6 +23,7 @@ import {
 } from './HistoryLogic';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkTextField } from 'inkdesign';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -320,13 +321,16 @@ export struct HistoryPanel {
       .padding(edges(Spacing.s6, Spacing.s6, Spacing.s3, Spacing.s3))
       if (this.naming) {
         Row({ space: Spacing.s2 }) {
-          TextInput({ text: this.nameText, placeholder: $r('app.string.history_name') })
-            .editMenuOptions(aiTextMenu())
-            .layoutWeight(1)
-            .onChange((value: string) => {
+          InkTextField({
+            value: this.nameText,
+            placeholder: $r('app.string.history_name'),
+            controlId: 'historyNameField',
+            editMenu: aiTextMenu(),
+            onValue: (value: string) => {
               this.nameText = value;
-            })
-            .id('historyNameField')
+            }
+          })
+            .layoutWeight(1)
           Button($r('app.string.history_save'))
             .onClick(() => this.saveName(v))
           Button($r('app.string.history_cancel'))

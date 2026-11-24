@@ -18,7 +18,7 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -456,15 +456,18 @@ export struct TemplatePicker {
       .fontSize(TypeSize.headline)
       .fontWeight(FontWeights.headline)
       .fontColor(this.c().onSurface)
-    TextInput({ text: this.title, placeholder: $r('app.string.kn_untitled') })
-      .editMenuOptions(aiTextMenu())
-      .width('100%')
-      .defaultFocus(true)
-      .onChange((v: string) => {
+    InkTextField({
+      value: this.title,
+      placeholder: $r('app.string.kn_untitled'),
+      focusFirst: true,
+      controlId: 'templateTitle',
+      editMenu: aiTextMenu(),
+      onValue: (v: string) => {
         this.title = v;
-      })
-      .onSubmit(() => this.confirmTitle())
-      .id('templateTitle')
+      },
+      onDone: () => this.confirmTitle()
+    })
+      .width('100%')
     this.actions($r('app.string.kn_create'), () => this.confirmTitle())
   }
 
@@ -494,15 +497,17 @@ export struct TemplatePicker {
       .layoutWeight(1)
       .width('100%')
     } else {
-      TextInput({ text: this.answer })
-        .editMenuOptions(aiTextMenu())
-        .width('100%')
-        .defaultFocus(true)
-        .onChange((v: string) => {
+      InkTextField({
+        value: this.answer,
+        focusFirst: true,
+        controlId: 'templatePrompt',
+        editMenu: aiTextMenu(),
+        onValue: (v: string) => {
           this.answer = v;
-        })
-        .onSubmit(() => this.answerPrompt(this.answer))
-        .id('templatePrompt')
+        },
+        onDone: () => this.answerPrompt(this.answer)
+      })
+        .width('100%')
       this.actions($r('app.string.kn_continue'), () => this.answerPrompt(this.answer))
     }
   }
