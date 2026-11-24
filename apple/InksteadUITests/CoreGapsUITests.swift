@@ -136,7 +136,13 @@ final class CoreGapsUITests: XCTestCase {
         let pdf = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
         XCTAssertTrue(pdf.waitForExistence(timeout: 15), "the PDF is not in the library")
         pdf.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "PDF not opened")
+        let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
+        if !opened, app.staticTexts["This file is damaged"].exists {
+            // A build without Frameworks/PDFium.xcframework opens every PDF as damaged.
+            XCTFail("the PDF did not open: is PDFium in this build? (apple/scripts/fetch-pdfium.sh, then generate.sh)")
+            return
+        }
+        XCTAssertTrue(opened, "PDF not opened")
         sleep(1)
 
         // Underline: a long press selects a line, then Underline.

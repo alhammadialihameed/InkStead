@@ -54,7 +54,9 @@ struct PDFReaderScreen: View {
                 ContentUnavailableView {
                     Label("This file is damaged", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text(verbatim: failure)
+                    // The core's sentence, not the Swift dump of its error; a long one (a missing
+                    // library's search paths) stops after four lines.
+                    Text(verbatim: failure).lineLimit(4)
                 } actions: {
                     Button(action: onClose) { backTitle }
                 }
@@ -91,7 +93,7 @@ struct PDFReaderScreen: View {
                 start(backend: backend, pdf: pdf)
             }
         case .failure(let error):
-            failure = error.localizedDescription
+            failure = error.userMessage
         }
     }
 
