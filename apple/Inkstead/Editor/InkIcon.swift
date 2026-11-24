@@ -10,6 +10,8 @@ enum InkIcon: String {
     // lock), the others drawn on the same 24 grid with the same stroke.
     case calligraphy, brush, softpaint, tape, ruler, shapes, text, image, lock, watercolor
     case laser, layers, outline, sticker, table, checkbox, link, zoom, space, connector, mirror, tools
+    // Media and devices, from design/icons (#637): the player, Send, and the devices of sync and sharing.
+    case play, pause, stop, send, skipBack, skipForward, tablet, phone, laptop
 
     var pathData: String {
         switch self {
@@ -51,6 +53,15 @@ enum InkIcon: String {
         case .connector: "M4 4h5v5H4z M15 15h5v5h-5z M9 6.5h3.5a2 2 0 0 1 2 2V15 M12.5 13l2 2 2-2"
         case .mirror: "M12 3v18 M9 6.5L4 17.5h5z M15 6.5l5 11h-5z"
         case .tools: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6"
+        case .play: "M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.4-7.2a.8.8 0 0 0 0-1.4L8.7 4.1a.8.8 0 0 0-1.2.7z"
+        case .pause: "M8.5 5v14 M15.5 5v14"
+        case .stop: "M7.5 6h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-9A1.5 1.5 0 0 1 7.5 6z"
+        case .send: "M12 19.5v-15 M5.5 11L12 4.5l6.5 6.5"
+        case .skipBack: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3 M4.5 3.5v3.7h3.7 M10 10v5 M13 10h2.5 M13 10v2.2h1.2a1.4 1.4 0 0 1 0 2.8H13"
+        case .skipForward: "M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 3.5v3.7h-3.7 M9.5 10v5 M12.5 10H15 M12.5 10v2.2h1.2a1.4 1.4 0 0 1 0 2.8h-1.2"
+        case .tablet: "M6.5 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z M11 17.5h2"
+        case .phone: "M8.5 3.5h7a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z M11 17.5h2"
+        case .laptop: "M5.5 6h13a1 1 0 0 1 1 1v9h-15V7a1 1 0 0 1 1-1z M2.5 18.5h19"
         }
     }
 

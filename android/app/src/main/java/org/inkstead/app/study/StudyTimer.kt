@@ -31,6 +31,7 @@ import org.inkstead.app.MainActivity
 import org.inkstead.app.R
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.tasks.Reminders
+import org.inkstead.inkdesign.InkSystemColors
 
 /*
  * The study timer (LRN-09) on Android. The timer itself lives in the core, as times in the synced
@@ -240,6 +241,7 @@ object TimerSignals {
         ensureChannels(context)
         val builder = NotificationCompat.Builder(context, CHANNEL_COUNTDOWN)
             .setSmallIcon(R.drawable.ic_kb_timer)
+            .setColor(InkSystemColors.liveUpdate(InkSystemColors.isDark(context)).accentArgb)
             .setContentTitle(StudyTimer.phaseTitle(context, s.phase))
             .setContentText(if (s.paused) context.getString(R.string.timer_paused) else StudyTimer.subtitle(context, s))
             .setOngoing(true)

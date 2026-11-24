@@ -345,3 +345,78 @@ final class InkFilterAndChoiceTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkPicksDialogFontTests: XCTestCase {
+    func testTheChosenPickHasItsEdgeAndFill() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            for chosen in [false, true] {
+                let look = InkQuickPickLook.of(chosen: chosen, enabled: true, c)
+                let image = try Pixels(InkQuickPickBody(label: Text(verbatim: "Tomorrow"), chosen: chosen), theme: theme)
+                let top = (image.height - InkChipMetrics.height) / 2
+                try image.assert(x: image.width / 2, y: top + 0.5, is: look.edge, "edge, \(theme.rawValue), chosen \(chosen)")
+                try image.assert(x: 7, y: image.height / 2, is: look.fill, "fill, \(theme.rawValue), chosen \(chosen)")
+            }
+            XCTAssertEqual(InkQuickPickLook.of(chosen: true, enabled: true, c).edgeWidth, 1.5)
+        }
+    }
+
+    func testTheDialogUsesItsTokensAndDangerForDestructive() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            XCTAssertEqual(InkAlertLook.label(.destructive, enabled: true, c), DialogTokens.danger(c))
+            XCTAssertEqual(InkAlertLook.label(.cancel, enabled: true, c), DialogTokens.action(c))
+            XCTAssertEqual(InkAlertLook.label(.normal, enabled: false, c), DialogTokens.actionDisabled(c))
+            let card = InkAlertCard(title: Text(verbatim: "Delete?"), message: nil,
+                                    actions: [InkAlertAction(Text(verbatim: "Cancel"), role: .cancel), InkAlertAction(Text(verbatim: "Delete"), role: .destructive)],
+                                    field: nil, dismiss: {})
+                .frame(width: 360, height: 260)
+            let image = try Pixels(card, theme: theme)
+            // The card's padding above the title, found from the top: the first row at the middle that isn't the scrim.
+            var y: CGFloat = 1
+            while y < image.height / 2, image.rgba(x: 180, y: y)[3] < 250 { y += 1 }
+            try image.assert(x: 180, y: y + 6, is: DialogTokens.container(c), "container, \(theme.rawValue)")
+        }
+    }
+
+    func testTheFontRowsUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkFontProgress(progress: 0.25), theme: theme)
+            // A quarter filled from the top: the right side of the ring is progress, the left side track.
+            try image.assert(x: image.width / 2 + 12, y: image.height / 2 - 2, is: FontPickerTokens.progress(c), "progress, \(theme.rawValue)")
+            try image.assert(x: image.width / 2 - 12, y: image.height / 2, is: FontPickerTokens.track(c), "track, \(theme.rawValue)")
+        }
+    }
+}
+
+@MainActor
+final class InkCalendarComposerTests: XCTestCase {
+    func testDaysDrawTodayRingAndChosenFill() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let side = (theme == .eink ? Tokens.Size.hitTargetEink : Tokens.Size.hitTarget) - 6
+            let chosen = try Pixels(InkCalendarDay(weekday: nil, number: Text(verbatim: ""), isFilled: true), theme: theme)
+            try chosen.assert(x: chosen.width / 2, y: (chosen.height - side) / 2 - 3.5 + side / 2, is: CalendarTokens.chosenFill(c), "chosen, \(theme.rawValue)")
+            let today = try Pixels(InkCalendarDay(weekday: nil, number: Text(verbatim: ""), isToday: true), theme: theme)
+            let ringTop = (today.height - side - 7) / 2
+            try today.assert(x: today.width / 2, y: ringTop + 0.75, is: CalendarTokens.todayRing(c), "today ring, \(theme.rawValue)")
+        }
+    }
+
+    func testTheYearHasEveryDay() {
+        XCTAssertEqual(InkStudyYear.days(of: 2026, Calendar(identifier: .gregorian)).count, 365)
+        XCTAssertEqual(InkStudyYear.days(of: 2028, Calendar(identifier: .gregorian)).count, 366)
+    }
+
+    func testTheComposerFieldHasItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkComposer(Text(verbatim: "Ask"), text: .constant(""), sendLabel: Text(verbatim: "Send"),
+                                               dictateLabel: Text(verbatim: "Dictate"), onSend: {}, onDictate: {}).frame(width: 300), theme: theme)
+            try image.assert(x: 150, y: 0.5, is: ComposerTokens.edge(c), "edge, \(theme.rawValue)")
+            try image.assert(x: 150, y: 3, is: ComposerTokens.field(c), "field, \(theme.rawValue)")
+        }
+    }
+}

@@ -106,6 +106,21 @@ private fun DrawScope.waveform(seed: Int, played: Float, playedColor: Color, wav
     }
 }
 
+/**
+ * A waveform (HarmonyOS `InkWaveform`): bars with [share] (0 to 1) of them in the [played] color, the rest in [wave],
+ * and a playhead in [head] when given. Decoration: the time beside it and the seek bar carry it.
+ */
+@Composable
+fun InkWaveform(share: Float, played: Color, wave: Color, modifier: Modifier = Modifier, head: Color? = null, seed: Int = 3, bars: Int = 48) {
+    Canvas(modifier.clearAndSetSemantics {}) {
+        waveform(seed, share, played, wave, bars)
+        if (head != null) {
+            val x = size.width * share.coerceIn(0f, 1f)
+            drawLine(head, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+        }
+    }
+}
+
 /** A timeline with numbered moments: [share] of it recorded or played, flags for [moments]. */
 @Composable
 private fun InkMomentTrack(share: Float, moments: List<InkMoment>, track: Color, done: Color, mark: Color, markNumber: Color, modifier: Modifier = Modifier) {
@@ -195,25 +210,26 @@ fun InkRecordingCard(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (a in listOf(mark, pause)) {
-                    FilledTonalButton(
-                        onClick = a.onClick,
-                        enabled = a.enabled,
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = RecordingBarTokens.button(ink), contentColor = RecordingBarTokens.buttonLabel(ink), disabledContainerColor = RecordingBarTokens.button(ink), disabledContentColor = RecordingBarTokens.disabled(ink)),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(a.label) }
-                }
-                Button(
-                    onClick = stop.onClick,
-                    enabled = stop.enabled,
-                    colors = ButtonDefaults.buttonColors(containerColor = RecordingBarTokens.stop(ink), contentColor = RecordingBarTokens.stopIcon(ink)),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(painterResource(InkIcon.Stop.res), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stop.label, modifier = Modifier.padding(start = 6.dp))
-                }
+                InkRecordingButton(mark.label, mark.onClick, enabled = mark.enabled)
+                InkRecordingButton(pause.label, pause.onClick, enabled = pause.enabled)
+                InkRecordingButton(stop.label, stop.onClick, stop = true, enabled = stop.enabled, icon = InkIcon.Stop)
             }
         }
+    }
+}
+
+/** A tonal button of the recording card (Mark moment, Pause, Resume) or, with [stop], Stop in the stop colors. */
+@Composable
+fun InkRecordingButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, stop: Boolean = false, enabled: Boolean = true, icon: InkIcon? = null) {
+    val ink = LocalInkColors.current
+    val colors = if (stop) {
+        ButtonDefaults.buttonColors(containerColor = RecordingBarTokens.stop(ink), contentColor = RecordingBarTokens.stopIcon(ink), disabledContainerColor = RecordingBarTokens.button(ink), disabledContentColor = RecordingBarTokens.disabled(ink))
+    } else {
+        ButtonDefaults.filledTonalButtonColors(containerColor = RecordingBarTokens.button(ink), contentColor = RecordingBarTokens.buttonLabel(ink), disabledContainerColor = RecordingBarTokens.button(ink), disabledContentColor = RecordingBarTokens.disabled(ink))
+    }
+    FilledTonalButton(onClick = onClick, enabled = enabled, colors = colors, modifier = modifier.heightIn(min = 48.dp)) {
+        if (icon != null) Icon(painterResource(icon.res), contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(label, modifier = Modifier.padding(start = if (icon != null) 6.dp else 0.dp))
     }
 }
 
@@ -266,10 +282,8 @@ fun InkAudioPlayer(
                         if (on) setProgress { onSeek(it.coerceIn(0f, 1f)); true } else disabled()
                     },
             ) {
+                InkWaveform(position, AudioPlayerTokens.played(ink), if (on) AudioPlayerTokens.wave(ink) else AudioPlayerTokens.disabled(ink), Modifier.fillMaxWidth().height(40.dp), head = AudioPlayerTokens.head(ink), seed = seed)
                 Canvas(Modifier.fillMaxWidth().height(40.dp)) {
-                    waveform(seed, position, AudioPlayerTokens.played(ink), if (on) AudioPlayerTokens.wave(ink) else AudioPlayerTokens.disabled(ink))
-                    val x = size.width * position
-                    drawLine(AudioPlayerTokens.head(ink), Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
                     moments.forEach { m -> drawCircle(AudioPlayerTokens.mark(ink), 4.dp.toPx(), Offset(size.width * m.at, 4.dp.toPx())) }
                 }
             }
@@ -401,9 +415,9 @@ fun InkTranscriptPassage(
     }
 }
 
-/** The card while a transcript is made: [text] ("Making the transcript"), [detail] and its [progress]. */
+/** The card while a transcript is made (HarmonyOS `InkTranscribingCard`): [text] ("Making the transcript"), [detail] and its [progress]. */
 @Composable
-fun InkTranscriptCard(text: String, detail: String, progress: Float, modifier: Modifier = Modifier, cancel: InkAssistAction? = null) {
+fun InkTranscribingCard(text: String, detail: String, progress: Float, modifier: Modifier = Modifier, cancel: InkAssistAction? = null) {
     val ink = LocalInkColors.current
     Surface(shape = RoundedCornerShape(16.dp), color = TranscriptTokens.card(ink), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -417,36 +431,36 @@ fun InkTranscriptCard(text: String, detail: String, progress: Float, modifier: M
 
 // Assistant messages (`assistant-messages.json`).
 
-/** Your message (a question or a typed note) on the accent tint; [spoken] is "You: What does the period depend on?". */
-@Composable
-fun InkMessageMine(text: String, spoken: String, modifier: Modifier = Modifier, meta: String? = null) {
-    val ink = LocalInkColors.current
-    Column(horizontalAlignment = Alignment.End, modifier = modifier.fillMaxWidth()) {
-        Surface(shape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp), color = AssistantMessagesTokens.mine(ink), modifier = Modifier.widthIn(max = 520.dp).semantics(mergeDescendants = true) { contentDescription = spoken }) {
-            Text(text, style = MaterialTheme.typography.bodyLarge, color = AssistantMessagesTokens.mineText(ink), modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-        }
-        if (meta != null) Text(meta, style = MaterialTheme.typography.labelSmall, color = AssistantMessagesTokens.meta(ink), modifier = Modifier.padding(top = 2.dp))
-    }
-}
-
 /**
- * An answer: a raised bubble with an edge, its [text], numbered [sources] that open the page or play the moment,
- * [meta] ("Answered on this device"), a [badge] when it left the device, and [actions] (Copy, Insert, Save as note) as
- * buttons and TalkBack custom actions. [newest] makes it a polite live region.
+ * A message (HarmonyOS `InkMessageBubble`). [mine]: your question or typed note on the accent tint at the trailing
+ * side. Otherwise an answer or voice note: a raised bubble with an edge at the leading side, with its numbered
+ * [sources] that open the page or play the moment, [meta] ("Answered on this device"), a [badge] when it left the
+ * device, [actions] (Copy, Insert, Save as note) as buttons and TalkBack custom actions, and [extra] (a voice note's
+ * player). [spoken] is what TalkBack reads ("You: …", "Answer: …"); [newest] makes an answer a polite live region.
  */
 @Composable
-fun InkMessageAnswer(
+fun InkMessageBubble(
     text: String,
     spoken: String,
     modifier: Modifier = Modifier,
+    mine: Boolean = false,
     sources: List<InkSource> = emptyList(),
     meta: String? = null,
     badge: String? = null,
     actions: List<InkAssistAction> = emptyList(),
     newest: Boolean = false,
-    content: (@Composable ColumnScope.() -> Unit)? = null,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    if (mine) {
+        Column(horizontalAlignment = Alignment.End, modifier = modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp), color = AssistantMessagesTokens.mine(ink), modifier = Modifier.widthIn(max = 520.dp).semantics(mergeDescendants = true) { contentDescription = spoken }) {
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = AssistantMessagesTokens.mineText(ink), modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
+            if (meta != null) Text(meta, style = MaterialTheme.typography.labelSmall, color = AssistantMessagesTokens.meta(ink), modifier = Modifier.padding(top = 2.dp))
+        }
+        return
+    }
     Surface(
         shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp),
         color = AssistantMessagesTokens.answer(ink),
@@ -469,31 +483,47 @@ fun InkMessageAnswer(
                     }
                 }
                 Text(text, style = MaterialTheme.typography.bodyLarge, color = AssistantMessagesTokens.text(ink))
-                content?.invoke(this)
+                extra?.invoke(this)
                 if (meta != null) Text(meta, style = MaterialTheme.typography.labelSmall, color = AssistantMessagesTokens.meta(ink))
             }
             if (sources.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    sources.forEach { s -> InkSourceChip(s, AssistantMessagesTokens.source(ink), AssistantMessagesTokens.sourceFill(ink)) }
-                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { sources.forEach { InkSourceNumber(it) } }
             }
             if (actions.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    actions.forEach { a ->
-                        TextButton(onClick = a.onClick, enabled = a.enabled, colors = ButtonDefaults.textButtonColors(contentColor = AssistantMessagesTokens.action(ink), disabledContentColor = AssistantMessagesTokens.disabled(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(a.label) }
-                    }
+                    actions.forEach { a -> InkTextActionButton(a.label, a.onClick, AssistantMessagesTokens.action(ink), AssistantMessagesTokens.disabled(ink), enabled = a.enabled) }
                 }
             }
         }
     }
 }
 
+/** An accent text action under a card or message (HarmonyOS `InkTextActionButton`): Copy, Insert, Continue in Ask, Update. */
+@Composable
+fun InkTextActionButton(label: String, onClick: () -> Unit, color: Color, disabledColor: Color, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TextButton(onClick = onClick, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = color, disabledContentColor = disabledColor), modifier = modifier.heightIn(min = 48.dp)) { Text(label) }
+}
+
+/** A filled action (HarmonyOS `InkPrimaryAction`): Insert into note, Put on page, Copy to notes; off on its disabled fill. */
+@Composable
+fun InkPrimaryAction(label: String, onClick: () -> Unit, fill: Color, labelColor: Color, disabledFill: Color, disabledLabel: Color, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = labelColor, disabledContainerColor = disabledFill, disabledContentColor = disabledLabel), modifier = modifier.heightIn(min = 48.dp)) { Text(label) }
+}
+
+/** A numbered source in an answer or, with [views], in a note view (HarmonyOS `InkSourceNumber`): a link at touch size. */
+@Composable
+fun InkSourceNumber(source: InkSource, modifier: Modifier = Modifier, views: Boolean = false) {
+    val ink = LocalInkColors.current
+    if (views) InkSourceChip(source, NoteViewsPanelTokens.source(ink), NoteViewsPanelTokens.sourceFill(ink), modifier)
+    else InkSourceChip(source, AssistantMessagesTokens.source(ink), AssistantMessagesTokens.sourceFill(ink), modifier)
+}
+
 /** A numbered source: the number in [color] on a [fill] tint, a link, at touch size. */
 @Composable
-private fun InkSourceChip(source: InkSource, color: Color, fill: Color) {
+private fun InkSourceChip(source: InkSource, color: Color, fill: Color, modifier: Modifier = Modifier) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(48.dp).clickable(onClick = source.onOpen).semantics { contentDescription = source.spoken; role = Role.Button },
+        modifier = modifier.size(48.dp).clickable(onClick = source.onOpen).semantics { contentDescription = source.spoken; role = Role.Button },
     ) {
         Box(Modifier.size(24.dp).background(fill, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
             Text(source.number, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.clearAndSetSemantics {})
@@ -505,12 +535,12 @@ private fun InkSourceChip(source: InkSource, color: Color, fill: Color) {
 @Composable
 fun InkVoiceNote(length: String, transcript: String, spoken: String, playLabel: String, onPlay: () -> Unit, modifier: Modifier = Modifier, played: Float = 0f, meta: String? = null, actions: List<InkAssistAction> = emptyList()) {
     val ink = LocalInkColors.current
-    InkMessageAnswer(transcript, spoken, modifier, meta = meta, actions = actions) {
+    InkMessageBubble(transcript, spoken, modifier, meta = meta, actions = actions) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledIconButton(onClick = onPlay, colors = IconButtonDefaults.filledIconButtonColors(containerColor = AssistantMessagesTokens.play(ink), contentColor = AssistantMessagesTokens.playIcon(ink)), modifier = Modifier.size(48.dp).semantics { contentDescription = playLabel }) {
                 Icon(painterResource(InkIcon.Play.res), contentDescription = null, tint = AssistantMessagesTokens.playIcon(ink), modifier = Modifier.size(20.dp))
             }
-            Canvas(Modifier.weight(1f).height(28.dp)) { waveform(7, played, AssistantMessagesTokens.played(ink), AssistantMessagesTokens.wave(ink), 32) }
+            InkWaveform(played, AssistantMessagesTokens.played(ink), AssistantMessagesTokens.wave(ink), Modifier.weight(1f).height(28.dp), seed = 7, bars = 32)
             Text(length, style = MaterialTheme.typography.labelMedium, color = AssistantMessagesTokens.meta(ink))
         }
     }
@@ -723,34 +753,43 @@ fun InkNoteViewsPanel(
                 InkIconButton(InkIcon.Close, close.label, close.onClick)
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(tabs) { i, t ->
-                    val on = i == selected
-                    FilterChip(
-                        selected = on,
-                        onClick = { onSelect(i) },
-                        label = { Text(t) },
-                        colors = FilterChipDefaults.filterChipColors(labelColor = NoteViewsPanelTokens.tab(ink), selectedContainerColor = NoteViewsPanelTokens.tabSelected(ink), selectedLabelColor = NoteViewsPanelTokens.tabSelectedLabel(ink)),
-                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = NoteViewsPanelTokens.rule(ink), selectedBorderColor = NoteViewsPanelTokens.tabMark(ink), selectedBorderWidth = 1.5.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
-                }
+                itemsIndexed(tabs) { i, t -> InkViewTab(t, i == selected, { onSelect(i) }) }
                 if (add != null) item { InkIconButton(InkIcon.Plus, add.label, add.onClick) }
             }
-            if (stale != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().background(NoteViewsPanelTokens.stale(ink), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                ) {
-                    Icon(painterResource(InkIcon.Alert.res), contentDescription = null, tint = NoteViewsPanelTokens.staleIcon(ink), modifier = Modifier.size(18.dp))
-                    Text(stale, style = MaterialTheme.typography.bodyMedium, color = NoteViewsPanelTokens.staleText(ink), modifier = Modifier.weight(1f))
-                    if (update != null) TextButton(onClick = update.onClick, colors = ButtonDefaults.textButtonColors(contentColor = NoteViewsPanelTokens.action(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(update.label) }
-                }
-            }
+            if (stale != null) InkViewStaleNotice(stale, update)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
             Text(meta, style = MaterialTheme.typography.labelSmall, color = NoteViewsPanelTokens.meta(ink))
-            Button(onClick = copy.onClick, enabled = copy.enabled, colors = ButtonDefaults.buttonColors(containerColor = NoteViewsPanelTokens.primary(ink), contentColor = NoteViewsPanelTokens.primaryLabel(ink)), modifier = Modifier.heightIn(min = 48.dp)) { Text(copy.label) }
+            InkPrimaryAction(copy.label, copy.onClick, NoteViewsPanelTokens.primary(ink), NoteViewsPanelTokens.primaryLabel(ink), NoteViewsPanelTokens.chosen(ink), NoteViewsPanelTokens.disabled(ink), enabled = copy.enabled)
         }
+    }
+}
+
+/** A view's tab (HarmonyOS `InkViewTab`): its name; the open view has its fill and accent edge, read as selected. */
+@Composable
+fun InkViewTab(label: String, selected: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    FilterChip(
+        selected = selected,
+        onClick = onOpen,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(labelColor = NoteViewsPanelTokens.tab(ink), selectedContainerColor = NoteViewsPanelTokens.tabSelected(ink), selectedLabelColor = NoteViewsPanelTokens.tabSelectedLabel(ink)),
+        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = NoteViewsPanelTokens.rule(ink), selectedBorderColor = NoteViewsPanelTokens.tabMark(ink), selectedBorderWidth = 1.5.dp),
+        modifier = modifier.heightIn(min = 48.dp),
+    )
+}
+
+/** The notice when the notes changed (HarmonyOS `InkViewStaleNotice`): the warning icon and [text], with [update]. A polite live region. */
+@Composable
+fun InkViewStaleNotice(text: String, update: InkAssistAction?, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().background(NoteViewsPanelTokens.stale(ink), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Icon(painterResource(InkIcon.Alert.res), contentDescription = null, tint = NoteViewsPanelTokens.staleIcon(ink), modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = NoteViewsPanelTokens.staleText(ink), modifier = Modifier.weight(1f))
+        if (update != null) InkTextActionButton(update.label, update.onClick, NoteViewsPanelTokens.action(ink), NoteViewsPanelTokens.disabled(ink))
     }
 }
 
@@ -761,13 +800,13 @@ fun InkKeyPoint(text: String, modifier: Modifier = Modifier, source: InkSource? 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
         Box(Modifier.size(6.dp).background(NoteViewsPanelTokens.text(ink), CircleShape))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = NoteViewsPanelTokens.text(ink), modifier = Modifier.weight(1f).padding(start = 10.dp))
-        if (source != null) InkSourceChip(source, NoteViewsPanelTokens.source(ink), NoteViewsPanelTokens.sourceFill(ink))
+        if (source != null) InkSourceNumber(source, views = true)
     }
 }
 
-/** An action item in a view: a checkbox and Make task. */
+/** An action item in a view (HarmonyOS `InkViewActionItem`): a checkbox and Make task. */
 @Composable
-fun InkActionItem(text: String, done: Boolean, onDone: (Boolean) -> Unit, modifier: Modifier = Modifier, makeTask: InkAssistAction? = null) {
+fun InkViewActionItem(text: String, done: Boolean, onDone: (Boolean) -> Unit, modifier: Modifier = Modifier, makeTask: InkAssistAction? = null) {
     val ink = LocalInkColors.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
         androidx.compose.material3.Checkbox(

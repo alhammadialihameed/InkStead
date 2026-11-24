@@ -150,7 +150,10 @@ public struct InkTextField: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-        } else if kind == .plain, focused, !text.isEmpty {
+        } else if kind == .plain {
+            // Always in place, shown while typing with text: inserting it as the field takes the focus dropped that
+            // focus again on iOS 18 (found on the iPad simulator), and the text no longer shifts when it appears.
+            let shows = focused && !text.isEmpty
             Button {
                 text = ""
             } label: {
@@ -161,6 +164,9 @@ public struct InkTextField: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .opacity(shows ? 1 : 0)
+            .allowsHitTesting(shows)
+            .accessibilityHidden(!shows)
         }
     }
 
