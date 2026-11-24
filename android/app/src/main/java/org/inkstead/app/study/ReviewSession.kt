@@ -120,6 +120,7 @@ import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkCheckbox
 
 /*
  * A review session (LRN-05, flow 6 "Review" A1): the card with its question, a scratch area to
@@ -615,12 +616,12 @@ private fun ReviewTopBar(
                 HorizontalDivider(color = ink.outline)
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_scratch)) },
-                    trailingIcon = { Checkbox(checked = showScratch, onCheckedChange = null) },
+                    trailingIcon = { InkCheckbox(checked = showScratch, onCheckedChange = null) },
                     onClick = { onScratch(!showScratch) },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_intervals)) },
-                    trailingIcon = { Checkbox(checked = showIntervals, onCheckedChange = null) },
+                    trailingIcon = { InkCheckbox(checked = showIntervals, onCheckedChange = null) },
                     onClick = { onIntervals(!showIntervals) },
                 )
             }

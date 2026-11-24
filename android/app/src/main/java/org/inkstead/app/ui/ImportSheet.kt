@@ -142,6 +142,8 @@ import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OneNoteRedirects
 import org.inkstead.app.library.StatKind
 import java.io.File
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1
@@ -1145,7 +1147,7 @@ private fun OptionsStep(flow: ImportFlow, app: ImportApp) {
                     Text(stringResource(option.label), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(option.meta), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
-                Switch(checked = on, onCheckedChange = null)
+                InkSwitch(checked = on, onCheckedChange = null)
             }
         }
     }
@@ -1233,7 +1235,7 @@ private fun AccountStep(flow: ImportFlow) {
                                 .padding(horizontal = 14.dp)
                                 .testTag("importOneNoteBook-${book.id}"),
                         ) {
-                            Checkbox(checked = on, onCheckedChange = null)
+                            InkCheckbox(checked = on, onCheckedChange = null)
                             Column(Modifier.weight(1f)) {
                                 Text(book.name, fontWeight = FontWeight.SemiBold)
                                 Text(

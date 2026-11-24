@@ -46,6 +46,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkSwitch
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.ZoneId
@@ -246,10 +247,9 @@ internal fun StudyDailyCard(settings: AppSettings) {
                     Modifier.weight(1f),
                     detail = stringResource(R.string.study_reminder_detail),
                 )
-                Switch(
+                InkSwitch(
                     checked = reminder != null,
                     onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
                     modifier = Modifier.padding(start = Spacing.s3),
                 )
             }

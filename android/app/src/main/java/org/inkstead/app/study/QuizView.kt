@@ -90,6 +90,8 @@ import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.markdown.shareText
+import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
@@ -247,7 +249,7 @@ fun QuizSetupDialog(
                                     .clickable(role = Role.Checkbox) { settings = settings.copy(kinds = if (on) settings.kinds - kind else settings.kinds + kind) }
                                     .testTag("quizKind:$kind"),
                             ) {
-                                Checkbox(checked = on, onCheckedChange = null)
+                                InkCheckbox(checked = on, onCheckedChange = null)
                                 Spacer(Modifier.size(Spacing.s3))
                                 Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                             }
@@ -298,10 +300,9 @@ private fun SetupSwitch(title: String, body: String?, checked: Boolean, onChange
             Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted) }
         }
-        Switch(
+        InkSwitch(
             checked = checked,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
         )
     }
 }

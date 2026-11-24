@@ -69,6 +69,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Sticker
 import org.inkstead.app.ink.StickerPack
+import org.inkstead.inkdesign.InkCheckbox
 
 /**
  * Typing in a text box or table cell (PAG-15, PAG-16). The field holds the raw Markdown; every
@@ -239,13 +240,13 @@ fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (Export
                     Text(stringResource(R.string.cv_export_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
                     live.forEach { l ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
+                            InkCheckbox(checked = l.id in chosen, onCheckedChange = { on -> chosen = if (on) chosen + l.id else chosen - l.id })
                             Text(l.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = !tape, onCheckedChange = { tape = !it })
+                    InkCheckbox(checked = !tape, onCheckedChange = { tape = !it })
                     Text(stringResource(R.string.cv_export_hide_tape))
                 }
             }

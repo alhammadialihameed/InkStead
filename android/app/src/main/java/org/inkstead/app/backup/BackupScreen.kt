@@ -75,6 +75,7 @@ import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.app.ui.sync.rememberNow
 import java.text.DateFormat
 import java.util.Date
+import org.inkstead.inkdesign.InkSwitch
 
 private enum class BackupPage { Main, Restore }
 
@@ -393,10 +394,9 @@ private fun EncryptSection(model: BackupModel, encryption: EncryptionActions) {
                 color = ink.onSurface,
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3),
             )
-            Switch(
+            InkSwitch(
                 checked = model.settings.encrypt,
                 onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
     }

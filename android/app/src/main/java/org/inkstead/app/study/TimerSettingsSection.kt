@@ -37,6 +37,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.KbChip
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * Settings › Study timer and focus (LRN-09, LRN-10): focus mode with the timer, the end sound,
@@ -112,10 +113,9 @@ private fun Toggle(label: Int, key: String, body: Int? = null, last: Boolean = f
             Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             body?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted) }
         }
-        Switch(
+        InkSwitch(
             checked = value,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
         )
     }
     if (!last) HorizontalDivider(color = ink.outline)

@@ -37,6 +37,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.KnowledgeSettings.Companion as K
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * The M6 settings (MD-11 to MD-22, LRN-01, 02, 11 to 14, ORG-14): one section file, included
@@ -186,10 +187,9 @@ private fun ToggleRow(settings: KnowledgeSettings, row: Row.Toggle) {
     val ink = LocalInkColors.current
     val on = settings.bool(row.key)
     RowFrame(row.label, Modifier.clickable(role = Role.Switch) { settings.set(row.key, !on) }.testTag("setting-${row.key}")) {
-        Switch(
+        InkSwitch(
             checked = on,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = ink.accent),
         )
     }
 }

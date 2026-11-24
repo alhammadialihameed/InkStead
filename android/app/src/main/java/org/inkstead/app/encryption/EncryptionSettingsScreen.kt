@@ -53,6 +53,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkSwitch
 
 /** The value of the Settings row: Off, Locked or Unlocked. */
 fun encryptionValue(status: EncryptionStatus): Int = when {
@@ -218,10 +219,9 @@ private fun SetUpPage(actions: EncryptionActions) {
                     color = ink.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(
+                InkSwitch(
                     checked = status.showLockedTitles,
                     onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
                 )
             }
         }
@@ -302,11 +302,10 @@ private fun BiometricSection(actions: EncryptionActions) {
                 color = if (toggle.enabled || toggle.checked) ink.onSurface else ink.onSurfaceMuted,
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3),
             )
-            Switch(
+            InkSwitch(
                 checked = toggle.checked,
                 onCheckedChange = null,
                 enabled = toggle.enabled,
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
             )
         }
     }

@@ -70,6 +70,7 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OAuthRedirects
 import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * M2b part 2 on the sync screens (flow 7): "Choose how to sync" with sync off, the transports of
@@ -554,10 +555,9 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             },
             tag = "transport-Lan",
         ) {
-            Switch(
+            InkSwitch(
                 checked = repository.lanEnabled,
                 onCheckedChange = { repository.setLanSync(it) },
-                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent),
                 modifier = Modifier.testTag("lanSwitch"),
             )
         }

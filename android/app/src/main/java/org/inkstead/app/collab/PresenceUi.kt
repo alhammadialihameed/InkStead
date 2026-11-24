@@ -59,6 +59,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.ink.ViewTransform
+import org.inkstead.inkdesign.InkCheckbox
 
 /*
  * Presence in the editors (M8, SYN-26, docs/collaboration.md 6.4): who has the note or notebook
@@ -338,7 +339,7 @@ fun CollabBar(service: CollabService?, here: List<Peer>, everyone: List<Peer>, s
                 if (others.isNotEmpty() || state.followTarget != null) HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.collab_show_authors)) },
-                    trailingIcon = { Checkbox(checked = state.showAuthors, onCheckedChange = null) },
+                    trailingIcon = { InkCheckbox(checked = state.showAuthors, onCheckedChange = null) },
                     onClick = {
                         open = false
                         state.chooseShowAuthors(!state.showAuthors)

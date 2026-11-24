@@ -54,6 +54,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkCheckbox
 
 /**
  * The prompt on the next launch (PLT-14): "Inkstead quit unexpectedly last time…" with View,
@@ -96,7 +97,7 @@ fun CrashPromptGate() {
                             .heightIn(min = Size.hitTarget)
                             .testTag("crashAlways"),
                     ) {
-                        Checkbox(checked = always, onCheckedChange = null)
+                        InkCheckbox(checked = always, onCheckedChange = null)
                         Text(stringResource(R.string.crash_always), modifier = Modifier.padding(start = Spacing.s2))
                     }
                 }

@@ -76,6 +76,7 @@ import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
+import org.inkstead.inkdesign.InkSwitch
 
 // Flow 5, recording A3: the capsule in the title bar that opens the recording card, and the
 // audio capsule under the title bar for playback (design/app-frame.md, "Audio capsule").
@@ -726,7 +727,7 @@ private fun OptionSwitch(label: String, checked: Boolean, tag: String, onToggle:
             .testTag(tag),
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent))
+        InkSwitch(checked = checked, onCheckedChange = null)
     }
 }
 

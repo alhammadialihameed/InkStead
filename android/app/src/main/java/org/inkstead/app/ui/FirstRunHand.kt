@@ -79,6 +79,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.inkdesign.InkSwitch
 
 /**
  * The first run's hand and pen step (flow 11, Step 2 of 3): which hand writes, a practice strip
@@ -344,7 +345,7 @@ private fun FingerSwitchRow(on: Boolean, onChange: (Boolean) -> Unit) {
             Text(stringResource(R.string.hand_finger_switch), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
             Text(stringResource(R.string.hand_finger_switch_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        Switch(checked = on, onCheckedChange = null)
+        InkSwitch(checked = on, onCheckedChange = null)
     }
 }
 

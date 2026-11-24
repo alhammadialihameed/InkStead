@@ -88,6 +88,7 @@ import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.formatDate
 import org.inkstead.app.ui.isolate
 import java.io.File
+import org.inkstead.inkdesign.InkSwitch
 
 /*
  * The screens of sharing (M8, SYN-24 and SYN-25, docs/collaboration.md 2 and 3): the list of
@@ -686,7 +687,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
             if (!overLan) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget)) {
                     Text(stringResource(R.string.collab_ask_first), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    Switch(checked = askFirst, onCheckedChange = { askFirst = it }, modifier = Modifier.testTag("inviteAskFirst"))
+                    InkSwitch(checked = askFirst, onCheckedChange = { askFirst = it }, modifier = Modifier.testTag("inviteAskFirst"))
                 }
             }
             Button(
