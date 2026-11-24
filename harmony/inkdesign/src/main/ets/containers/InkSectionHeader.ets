@@ -87,8 +87,7 @@ export struct InkSectionHeader {
       .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
       .accessibilityGroup(true)
       .accessibilityText(this.spoken())
-      .accessibilityDescription(this.foldable ? (this.folded ? $r('app.string.ink_section_folded') :
-        $r('app.string.ink_section_expanded')) : '')
+      .accessibilityDescription(this.foldState())
       .focusable(this.foldable)
       .focusBox(InkTheme.focusBox(this.colors()))
       .onClick(() => {
@@ -124,6 +123,15 @@ export struct InkSectionHeader {
     }
     const counted = InkSectionHeader.isSet(this.countText) ? inkString(ctx, this.countText) : `${this.count}`;
     return `${title}, ${counted}`;
+  }
+
+  /** "expanded" or "collapsed" for a foldable group; nothing otherwise. */
+  private foldState(): string {
+    if (!this.foldable) {
+      return '';
+    }
+    return inkString(this.getUIContext().getHostContext(),
+      this.folded ? $r('app.string.ink_section_folded') : $r('app.string.ink_section_expanded'));
   }
 
   private small(): boolean {
