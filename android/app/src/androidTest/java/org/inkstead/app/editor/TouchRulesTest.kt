@@ -136,6 +136,17 @@ class TouchRulesTest {
         assertTrue("the page did not glide on: $before → $after, finger $finger px", kotlin.math.abs(before.offsetY - after.offsetY) > finger * 1.5f)
     }
 
+    /** Two fingers that move together scroll the page and keep its zoom (#192); see the pinch test below. */
+    @Test
+    fun twoFingersTogetherScrollThePage() {
+        zoomIn()
+        val before = touches.transform()
+        touches.drag(touches.at(0.4f, 0.7f), touches.at(0.4f, 0.4f), points = 2, spread = 160f)
+        val after = touches.transform()
+        assertTrue("two fingers did not scroll: ${before.offsetY} → ${after.offsetY}", after.offsetY < before.offsetY - 50f)
+        assertTrue("two fingers that kept their distance zoomed: ${before.scale} → ${after.scale}", kotlin.math.abs(after.scale / before.scale - 1f) < 0.05f)
+    }
+
     /**
      * Two fingers moving apart zoom in, and together zoom back out (#181), on a phone as on a tablet. On the phone
      * emulator argent's two-finger input gave no page frame (24 November 2026): this is the system's own input.
