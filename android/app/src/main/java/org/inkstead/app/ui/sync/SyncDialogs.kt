@@ -81,6 +81,7 @@ import org.inkstead.app.sync.QrCodes
 import org.inkstead.app.ui.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** A QR code drawn module by module: black on white with a quiet zone, in every theme. */
 @Composable
@@ -228,9 +229,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                         color = ink.onSurface,
                         modifier = Modifier.semantics { heading() },
                     )
-                    IconButton(onClick = ::close, modifier = Modifier.align(Alignment.CenterEnd).testTag("pairClose")) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), ::close, modifier = Modifier.align(Alignment.CenterEnd).testTag("pairClose"), tint = ink.onSurface)
                 }
                 HorizontalDivider(color = ink.outline)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(Spacing.s6)) {

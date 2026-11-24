@@ -43,6 +43,7 @@ import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ViewTransform
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * The whiteboard minimap (PAG-13 step 4): everything on the board and the part on screen. A tap
@@ -107,7 +108,7 @@ fun ZoomWindowPane(
             Text(stringResource(R.string.cv_zoom_window), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
             InkButton(stringResource(R.string.cv_zoom_next), { canvas.setZoomWindow(latest.value.advance()) }, style = InkButtonStyle.Quiet)
             InkButton(stringResource(R.string.cv_zoom_new_line), { canvas.setZoomWindow(latest.value.newLine()) }, style = InkButtonStyle.Quiet)
-            IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
         }
         Box(Modifier.fillMaxWidth().height(220.dp)) {
             AndroidView(

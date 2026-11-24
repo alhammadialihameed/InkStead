@@ -29,6 +29,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkBlockInfo
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * A test screen for handwriting blocks, reached from the editor's More menu in debug builds:
@@ -44,7 +45,7 @@ fun InkBlockScratch(library: InkLibraryHandle, onBack: () -> Unit) {
     Surface(color = ink.surface, modifier = Modifier.fillMaxSize().testTag("inkBlockScratch")) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back)) }
+                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack)
                 Text(stringResource(R.string.cv_inkblock_scratch), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
             }
             Text(stringResource(R.string.cv_inkblock_scratch_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)

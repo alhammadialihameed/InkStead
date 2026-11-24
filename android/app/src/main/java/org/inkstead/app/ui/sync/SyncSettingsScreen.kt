@@ -95,6 +95,7 @@ import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -159,9 +160,7 @@ fun SyncSettingsScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = ::back, modifier = Modifier.testTag("syncBack")) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("syncBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = ink.surface,

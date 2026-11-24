@@ -82,6 +82,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** Version history of a note. */
 @Composable
@@ -140,9 +141,7 @@ fun VersionHistoryDialog(
                         modifier = Modifier.fillMaxWidth().padding(start = Spacing.s2, end = Spacing.s2, top = Spacing.s2),
                     ) {
                         if (!wide && current != null) {
-                            IconButton(onClick = { selected = null }, modifier = Modifier.testTag("historyBack")) {
-                                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back), tint = ink.onSurface)
-                            }
+                            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), { selected = null }, modifier = Modifier.testTag("historyBack"), tint = ink.onSurface)
                         }
                         Text(
                             stringResource(R.string.history_title),
@@ -150,9 +149,7 @@ fun VersionHistoryDialog(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).padding(horizontal = Spacing.s3),
                         )
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("historyClose")) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("historyClose"), tint = ink.onSurface)
                     }
                     HorizontalDivider(color = ink.outline)
                     when {
@@ -388,9 +385,7 @@ private fun Preview(
                 modifier = Modifier.testTag("historyShowChanges"),
             )
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("historyMore")) {
-                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true }, modifier = Modifier.testTag("historyMore"), tint = ink.onSurface)
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.history_name_version)) },

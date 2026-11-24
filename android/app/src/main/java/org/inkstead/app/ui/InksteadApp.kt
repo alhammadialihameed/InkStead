@@ -113,6 +113,7 @@ import org.inkstead.app.ui.sync.PairingRequestDialog
 import org.inkstead.app.ui.sync.SyncPage
 import org.inkstead.app.ui.sync.SyncSettingsScreen
 import org.inkstead.app.ui.sync.rememberNow
+import org.inkstead.inkdesign.InkIconButton
 
 /** Whether this process already logged its cold start. */
 internal object StartupTrace {
@@ -1461,13 +1462,9 @@ private fun FrameTopBar(
         },
         actions = {
             if (onSearch != null) {
-                IconButton(onClick = onSearch) {
-                    Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search))
-                }
+                InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch)
             }
-            IconButton(onClick = onQuickOpen, modifier = Modifier.testTag("quickOpen")) {
-                Icon(painterResource(R.drawable.ic_quick_open), contentDescription = stringResource(R.string.quick_open))
-            }
+            InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ink.surface,

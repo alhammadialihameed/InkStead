@@ -87,6 +87,7 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 /** The math settings of this device (AUD-18). The separator follows the app's language. */
@@ -488,9 +489,7 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
                             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
                             modifier = Modifier.weight(1f).testTag("graphSeries-$i"),
                         )
-                        IconButton(onClick = { fields = fields.copy(series = fields.series.filterIndexed { j, _ -> j != i }) }) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.math_remove_function))
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.math_remove_function), { fields = fields.copy(series = fields.series.filterIndexed { j, _ -> j != i }) })
                     }
                     val error = small?.curves?.getOrNull(i)?.error
                     if (error != null && s.expr.isNotBlank()) Text(error, style = MaterialTheme.typography.bodySmall, color = ink.danger)

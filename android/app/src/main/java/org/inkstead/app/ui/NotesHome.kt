@@ -60,6 +60,7 @@ import org.inkstead.app.library.SyncText
 import org.inkstead.app.ui.sync.syncIcon
 import org.inkstead.app.ui.sync.syncTint
 import org.inkstead.app.ui.sync.syncTitle
+import org.inkstead.inkdesign.InkIconButton
 
 /** What the FAB menu of the Notes home makes (#255, Android design `aHome`, decision P3 A). */
 enum class HomeNew { Notebook, Note, Whiteboard, Recording, Scan, More }
@@ -181,9 +182,7 @@ private fun HomeSearchBar(onSearch: () -> Unit, onOpenSettings: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = Spacing.s4),
         )
-        IconButton(onClick = onOpenSettings, modifier = Modifier.padding(end = Spacing.s1).testTag("homeSettings")) {
-            Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings), tint = ink.onSurface)
-        }
+        InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onOpenSettings, modifier = Modifier.padding(end = Spacing.s1).testTag("homeSettings"), tint = ink.onSurface)
     }
 }
 

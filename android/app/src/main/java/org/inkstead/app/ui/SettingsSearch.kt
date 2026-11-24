@@ -42,6 +42,7 @@ import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkIconButton
 
 /** Where a search result leads: a group of Settings (flow 8), whose name shows above the result. */
 enum class SettingsTarget(val group: SettingsGroup) {
@@ -264,9 +265,7 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, modifier = Modifier.size(20.dp)) },
         trailingIcon = if (query.isEmpty()) null else {
             {
-                IconButton(onClick = { onQuery("") }) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.cancel))
-                }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.cancel), { onQuery("") })
             }
         },
         singleLine = true,

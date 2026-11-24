@@ -44,6 +44,7 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * "Your library is ready" (flow 11): under the library's notebooks after the first run made a new
@@ -94,9 +95,7 @@ fun LibraryReadyCard(
                             ) { Buttons(sample, onOpenSample, onNewNotebook) }
                         }
                     }
-                    IconButton(onClick = onHide, modifier = Modifier.padding(start = Spacing.s2).testTag("libraryReadyHide")) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ready_hide), tint = ink.onSurfaceMuted)
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ready_hide), onHide, modifier = Modifier.padding(start = Spacing.s2).testTag("libraryReadyHide"), tint = ink.onSurfaceMuted)
                 }
             }
         }

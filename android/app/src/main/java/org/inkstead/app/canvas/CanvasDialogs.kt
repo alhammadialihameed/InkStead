@@ -72,6 +72,7 @@ import org.inkstead.app.ink.StickerPack
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * Typing in a text box or table cell (PAG-15, PAG-16). The field holds the raw Markdown; every
@@ -272,7 +273,7 @@ fun StickersSheet(canvas: CanvasController, lang: String, onPick: (StickerPack, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cv_stickers), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
                 InkButton(stringResource(R.string.cv_import_pack), onImportPack, style = InkButtonStyle.Quiet)
-                IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close)) }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 packs.forEach { p -> CvChip(p.name, p.id == pack?.id, { pack = p }) }

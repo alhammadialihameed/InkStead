@@ -124,6 +124,7 @@ import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.workspace.notebookDropTarget
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(
@@ -2052,9 +2053,7 @@ private fun TipBubble(
                             Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = fg)
                             Text(line, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 2.dp))
                         }
-                        IconButton(onClick = onGotIt, modifier = Modifier.size(40.dp).testTag("tipClose")) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.tip_dismiss), tint = muted, modifier = Modifier.size(16.dp))
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.tip_dismiss), onGotIt, modifier = Modifier.size(40.dp).testTag("tipClose"), tint = muted, iconModifier = Modifier.size(16.dp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Spacing.s2)) {
                         androidx.compose.material3.Button(

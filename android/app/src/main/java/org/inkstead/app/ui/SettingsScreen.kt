@@ -76,6 +76,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.LocalInkOpen
 import org.inkstead.app.workspace.findActivity
 import org.inkstead.app.document.DarkPages
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * Settings (UI-03, flow 8): the fourteen groups in a list with the search field, and the open
@@ -145,12 +146,7 @@ fun SettingsScreen(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.background(ink.surfaceSunken, CircleShape).testTag("settingsClose"),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.background(ink.surfaceSunken, CircleShape).testTag("settingsClose"), tint = ink.onSurface)
                     }
                     key(group) { GroupPage(group, settings, coreVersion, links, jump) { jump = null } }
                 }
@@ -162,9 +158,7 @@ fun SettingsScreen(
                     TopAppBar(
                         title = { Text(stringResource(shown?.title ?: R.string.settings), style = MaterialTheme.typography.titleLarge) },
                         navigationIcon = {
-                            IconButton(onClick = { if (shown != null) open = null else onBack() }) {
-                                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                            }
+                            InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), { if (shown != null) open = null else onBack() })
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = ink.surface,

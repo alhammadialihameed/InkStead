@@ -145,6 +145,7 @@ import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSwitch
 
 /*
@@ -825,9 +826,7 @@ private fun SheetHeader(flow: ImportFlow) {
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp).semantics { heading() },
         )
         run {
-            IconButton(onClick = { flow.close() }, modifier = Modifier.align(Alignment.CenterEnd).testTag("importClose")) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurfaceMuted)
-            }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), { flow.close() }, modifier = Modifier.align(Alignment.CenterEnd).testTag("importClose"), tint = ink.onSurfaceMuted)
         }
     }
     HorizontalDivider(color = ink.outline)
@@ -1556,18 +1555,13 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                 )
                 Text(subtitle(context, outcome), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
             }
-            IconButton(
-                onClick = { flow.close() },
-                modifier = Modifier
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), { flow.close() }, modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(14.dp)
                     .size(44.dp)
                     .background(ink.surfaceRaised, CircleShape)
                     .border(1.dp, ink.surfaceSunken, CircleShape)
-                    .testTag("reportClose"),
-            ) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-            }
+                    .testTag("reportClose"), tint = ink.onSurface)
         }
         HorizontalDivider(color = ink.surfaceSunken)
         Column(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = 18.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {

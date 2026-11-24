@@ -54,6 +54,7 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ViewTransform
 import org.inkstead.app.study.studying
+import org.inkstead.inkdesign.InkIconButton
 
 /** Notebook info (flow 2, Writing): what the app knows about the notebook, beside the page. */
 @Composable
@@ -68,9 +69,7 @@ fun NotebookInfoPanel(facts: NotebookFacts, paper: String, onClose: () -> Unit, 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton(onClick = onClose, modifier = Modifier.testTag("notebookInfoClose")) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("notebookInfoClose"), tint = ink.onSurface)
             }
             InfoSection(R.string.info_properties) {
                 InfoRow(R.string.info_folder, facts.folder ?: stringResource(R.string.all_notes))

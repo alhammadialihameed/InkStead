@@ -97,6 +97,7 @@ import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.ui.TouchGate
 import org.inkstead.app.ui.iconFor
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * The workspace of one window: the [Workspace] as Compose state, what each tab shows, and
@@ -404,9 +405,7 @@ private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Un
             .height(48.dp)
             .testTag("wsStrip"),
     ) {
-        IconButton(onClick = { state.shown = false }, modifier = Modifier.testTag("wsLibrary")) {
-            Icon(painterResource(R.drawable.ic_grid), contentDescription = stringResource(R.string.ws_library), tint = ink.onSurface)
-        }
+        InkIconButton(painterResource(R.drawable.ic_grid), stringResource(R.string.ws_library), { state.shown = false }, modifier = Modifier.testTag("wsLibrary"), tint = ink.onSurface)
         LazyRow(state = list, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             itemsIndexed(w.tabs, key = { _, t -> t.path }) { i, tab ->
                 TabChip(
@@ -426,16 +425,10 @@ private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Un
             }
         }
         if (!compact && w.split != null) {
-            IconButton(onClick = { state.update(state.workspace.swap()) }, modifier = Modifier.testTag("wsSwap")) {
-                Icon(painterResource(R.drawable.ic_kb_repeat), contentDescription = stringResource(R.string.ws_swap), tint = ink.onSurface)
-            }
-            IconButton(onClick = { state.update(state.workspace.closeSplit()) }, modifier = Modifier.testTag("wsCloseSplit")) {
-                Icon(painterResource(R.drawable.ic_kb_columns), contentDescription = stringResource(R.string.ws_close_split), tint = ink.onSurface)
-            }
+            InkIconButton(painterResource(R.drawable.ic_kb_repeat), stringResource(R.string.ws_swap), { state.update(state.workspace.swap()) }, modifier = Modifier.testTag("wsSwap"), tint = ink.onSurface)
+            InkIconButton(painterResource(R.drawable.ic_kb_columns), stringResource(R.string.ws_close_split), { state.update(state.workspace.closeSplit()) }, modifier = Modifier.testTag("wsCloseSplit"), tint = ink.onSurface)
         }
-        IconButton(onClick = onNewTab, modifier = Modifier.testTag("wsNewTab")) {
-            Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.ws_new_tab), tint = ink.onSurface)
-        }
+        InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.ws_new_tab), onNewTab, modifier = Modifier.testTag("wsNewTab"), tint = ink.onSurface)
     }
 }
 
@@ -496,9 +489,7 @@ private fun TabChip(
             )
             if (beside) Icon(painterResource(R.drawable.ic_kb_columns), contentDescription = stringResource(R.string.ws_beside), tint = ink.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
             if (floating) Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.ws_floating), tint = ink.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
-            IconButton(onClick = onClose, modifier = Modifier.size(32.dp).testTag("wsCloseTab")) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ws_close_tab), tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
-            }
+            InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_tab), onClose, modifier = Modifier.size(32.dp).testTag("wsCloseTab"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(16.dp))
         }
         InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (!compact && canSplit && !beside) {
@@ -567,12 +558,8 @@ private fun PipWindow(title: String, onFront: () -> Unit, onClose: () -> Unit, c
                             .testTag("wsPipTitle"),
                     ) {
                         Text(title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        IconButton(onClick = onFront, modifier = Modifier.size(36.dp).testTag("wsPipFront")) {
-                            Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.ws_bring_front), tint = ink.onSurface, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = onClose, modifier = Modifier.size(36.dp).testTag("wsPipClose")) {
-                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ws_close_window), tint = ink.onSurface, modifier = Modifier.size(18.dp))
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.ws_bring_front), onFront, modifier = Modifier.size(36.dp).testTag("wsPipFront"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
+                        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_window), onClose, modifier = Modifier.size(36.dp).testTag("wsPipClose"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
                     }
                     content(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.safeDrawing))
                 }

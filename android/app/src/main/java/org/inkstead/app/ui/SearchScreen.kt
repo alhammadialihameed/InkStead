@@ -99,6 +99,7 @@ import org.inkstead.app.search.SearchTab
 import org.inkstead.app.search.SourceHit
 import org.inkstead.app.search.SourceResults
 import org.inkstead.app.search.placedOnPages
+import org.inkstead.inkdesign.InkIconButton
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -205,9 +206,7 @@ fun SearchScreen(
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { query = "" }) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.clear_search))
-                    }
+                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.clear_search), { query = "" })
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

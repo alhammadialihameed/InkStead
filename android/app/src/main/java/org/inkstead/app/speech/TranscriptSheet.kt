@@ -101,6 +101,7 @@ import org.inkstead.app.ui.SettingsRequests
 import java.io.File
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
 
 /**
  * The transcript of a notebook's recording (AUD-08 to AUD-11, flow 5): a 420 dp panel beside the
@@ -283,9 +284,7 @@ private fun ColumnScope.TranscriptBody(
         }
         if (t != null) {
             Box {
-                IconButton(onClick = { exportMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.transcript_export), tint = ink.onSurface)
-                }
+                InkIconButton(painterResource(R.drawable.ic_share), stringResource(R.string.transcript_export), { exportMenu = true }, tint = ink.onSurface)
                 InkDropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
                     TranscriptFormat.entries.forEach { f ->
                         DropdownMenuItem(text = { Text(formatLabel(f)) }, onClick = {
@@ -317,9 +316,7 @@ private fun ColumnScope.TranscriptBody(
                 }
             }
         }
-        IconButton(onClick = onDismiss, modifier = Modifier.testTag("closeTranscript")) {
-            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.transcript_close), tint = ink.onSurface)
-        }
+        InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.transcript_close), onDismiss, modifier = Modifier.testTag("closeTranscript"), tint = ink.onSurface)
     }
     HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
 

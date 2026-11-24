@@ -57,6 +57,7 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.ui.sync.SyncStatusCard
+import org.inkstead.inkdesign.InkIconButton
 
 /** Places in the sidebar, in the order of design/app-frame.md. */
 enum class SidebarDestination(@StringRes val label: Int, @DrawableRes val icon: Int, val place: Place) {
@@ -430,12 +431,6 @@ private fun SidebarFooter(repository: InkRepository, onOpenSettings: () -> Unit,
             .padding(start = Spacing.s2, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1),
     ) {
         SyncStatusCard(repository, onOpenSyncSettings = onOpenSync, onAddDevice = onAddDevice, modifier = Modifier.weight(1f))
-        IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("sidebarSettings")) {
-            Icon(
-                painterResource(R.drawable.ic_settings),
-                contentDescription = stringResource(R.string.settings),
-                tint = ink.onSurface,
-            )
-        }
+        InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onOpenSettings, modifier = Modifier.testTag("sidebarSettings"), tint = ink.onSurface)
     }
 }
