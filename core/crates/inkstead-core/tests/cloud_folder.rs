@@ -204,6 +204,72 @@ fn an_open_note_does_not_write_over_an_outside_edit_that_is_settling() {
     assert!(text.contains("typed in Inkstead"), "{text}");
 }
 
+/// Every file under `dir` (skipping the decrypted copies in `unlocked/`)
+/// whose bytes hold `word`.
+fn holding(dir: &Path, word: &str) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if e.file_name() != "unlocked" {
+                    stack.push(p);
+                }
+            } else if fs::read(&p)
+                .unwrap()
+                .windows(word.len())
+                .any(|w| w == word.as_bytes())
+            {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_device_that_receives_the_encryption_keeps_no_plain_copy() {
+    let (fa, fb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let a = open(fa.path(), da.path(), A, 0);
+    a.create_folder("", "Private").unwrap();
+    let diary = a.create_note("Private", "Diary").unwrap().path;
+    let note = a.open_note(&diary).unwrap();
+    note.set_text("# Diary\n\nSaffron lighthouse.\n");
+    note.save().unwrap();
+    drop(note);
+    provider(fa.path(), fb.path(), &|_| true);
+    let b = open(fb.path(), db.path(), B, 0);
+    assert_eq!(
+        b.open_note(&diary).unwrap().text(),
+        "# Diary\n\nSaffron lighthouse.\n"
+    );
+
+    // A encrypts the folder; the provider brings it to B and removes the
+    // plain file there.
+    a.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    a.encrypt_item("Private").unwrap();
+    assert!(holding(fa.path(), "Saffron lighthouse").is_empty());
+    provider(fa.path(), fb.path(), &|_| true);
+    // The provider also removes what A removed: the plain note, and A's
+    // log segments that the encryption rewrote.
+    fs::remove_file(fb.path().join(&diary)).unwrap();
+    let a_log = format!(".inkstead/crdt/{A}");
+    for e in fs::read_dir(fb.path().join(&a_log)).unwrap().flatten() {
+        if !fa.path().join(&a_log).join(e.file_name()).exists() {
+            fs::remove_file(e.path()).unwrap();
+        }
+    }
+    b.rescan().unwrap();
+    assert!(b.item("Private/Diary.md.age").is_ok());
+    let left = holding(db.path(), "Saffron lighthouse");
+    assert!(left.is_empty(), "B keeps it readable in {left:?}");
+    let left = holding(fb.path(), "Saffron lighthouse");
+    assert!(left.is_empty(), "B's library folder: {left:?}");
+}
+
 #[test]
 fn files_not_on_the_device_are_kept() {
     let folder = tempfile::tempdir().unwrap();

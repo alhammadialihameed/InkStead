@@ -940,6 +940,9 @@ impl Library {
     /// Does on disk what the manifest says.
     pub(crate) fn apply_tree(&self, touched: &HashSet<String>) -> Result<Report> {
         let mut report = Report::default();
+        // An item became encrypted (here or on another device): what the
+        // cache and the index held of it is scrubbed at the end.
+        let mut sealed = false;
         let mut tree = self.tree();
         let records: HashMap<ItemId, ItemRecord> = self
             .cache
@@ -1059,7 +1062,13 @@ impl Library {
                     let from = paths::fs_path(self.root(), &path);
                     if fs::symlink_metadata(&from).is_err() {
                         // Gone meanwhile; written again below next time.
+                        // What the cache kept of its files (a note's text,
+                        // the merge base) goes with it.
                         self.cache.remove_item(id.as_str())?;
+                        self.cache.remove_files_within(&path)?;
+                        if crate::vault::is_encrypted_path(&desired) {
+                            sealed = true;
+                        }
                         cur.remove(&id);
                         continue;
                     }
@@ -1068,6 +1077,11 @@ impl Library {
                     self.move_on_disk(&path, &desired)?;
                     self.cache.move_items(&path, &desired)?;
                     self.cache.move_files(&path, &desired)?;
+                    if !crate::vault::is_encrypted_path(&path)
+                        && crate::vault::is_encrypted_path(&desired)
+                    {
+                        sealed = true;
+                    }
                     for (p, trashed) in cur.values_mut() {
                         if !*trashed && let Some(n) = paths::rebase(p, &path, &desired) {
                             *p = n;
@@ -1185,6 +1199,12 @@ impl Library {
                 }
             }
             self.commit_manifest()?;
+        }
+        if sealed {
+            // Deleted rows stay readable in the write-ahead log until a
+            // checkpoint.
+            self.index_scrub();
+            self.cache.scrub()?;
         }
         Ok(report)
     }
