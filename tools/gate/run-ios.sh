@@ -10,6 +10,8 @@
 #   --no-regen  leave docs/spec/tools/gate.md alone (run tools/gate/regen.sh later)
 #   --no-build  reuse the last build-for-testing (apple/build/DerivedDataGate)
 #
+# - At the end, tools/gate/record.py writes the run's results to docs/spec/tools/evidence/ (commit that file):
+#   the gate is remade from the committed runs, not from build folders that only this Mac has.
 # - One test class per xcodebuild run, each with its own result bundle under apple/build/gate-runs/<device>/.
 #   A class that finished keeps a .done file, so a run that stops halfway goes on where it stopped.
 # - A failed test is run once more on its own; one that passes then is listed in flaky-found.txt.
@@ -93,6 +95,15 @@ wait_for_load() {  # $1: the most the 1-minute load may be
 RETRIES=$REPO/build/gate-runs/retries/$DEVICE
 [ $FRESH = 1 ] && rm -rf "$OUT" "$RETRIES"
 mkdir -p "$OUT" "$RETRIES"
+# The commit this run is made with ("+" when the worktree has changes), for record.py.
+run_commit() {
+  local c; c=$(git -C "$REPO" rev-parse --short=8 HEAD)
+  git -C "$REPO" diff --quiet HEAD -- 2>/dev/null || c="$c+"
+  echo "$c"
+}
+# Written when the run starts; a run that goes on where it stopped keeps it.
+[ -f "$OUT/run.json" ] || printf '{"commit": "%s", "core": %s}\n' "$(run_commit)" \
+  "$(ls "$REPO"/apple/Frameworks/*.xcframework >/dev/null 2>&1 && echo true || echo false)" > "$OUT/run.json"
 T0=$(date +%s)
 
 # --- build once -----------------------------------------------------------------------------------
@@ -177,4 +188,7 @@ done
 echo "  total, with the build: $(( ($(date +%s) - T0) / 60 )) min"
 [ -f "$OUT/flaky-found.txt" ] && { echo "flaky (passed on a retry), see $OUT/flaky-found.txt:"; sed 's/^/  /' "$OUT/flaky-found.txt"; }
 
+# The run's evidence goes in the repo (docs/spec/tools/evidence/), so it counts wherever the gate is remade.
+python3 "$REPO/tools/gate/record.py" "$OUT"
+echo "commit docs/spec/tools/evidence/ with the run"
 [ $REGEN = 1 ] && "$REPO/tools/gate/regen.sh"
