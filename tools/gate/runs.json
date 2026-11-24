@@ -15,8 +15,7 @@
  },
  "Tablet": [
   "org.inkstead.app.editor.NoteMenuTest",
-  "org.inkstead.app.editor.PenToolTest",
-  "org.inkstead.app.editor.PencilGrainShaderTest"
+  "org.inkstead.app.editor.PenToolTest"
  ],
  "Phone": [
   "org.inkstead.app.editor.TouchRulesTest"

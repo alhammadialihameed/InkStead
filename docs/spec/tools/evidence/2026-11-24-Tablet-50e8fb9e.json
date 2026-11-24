@@ -1,0 +1,10 @@
+{
+ "platform": "android",
+ "device": "Tablet",
+ "commit": "50e8fb9e",
+ "core": null,
+ "tests": [
+  ["WatercolorRenderTest", "aMediumStrokeOnPaperMatchesTheCore", "Passed", 1795485812],
+  ["WatercolorRenderTest", "dryAndWetStrokesWithoutPaperMatchTheCore", "Passed", 1795485812]
+ ]
+}
