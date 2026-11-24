@@ -2,6 +2,22 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
+  InkBadgeKind,
+  InkBadgeLook,
+  InkBannerKind,
+  InkBannerLook,
+  InkConsentSheetLook,
+  InkContextBarLook,
+  InkEmptyStateLook,
+  InkProgressLook,
+  InkReminderCardLook,
+  InkStatTileLook,
+  InkStepState,
+  InkStepsLook,
+  InkSyncState,
+  InkSyncStatusLook,
+  InkTipLook,
+  InkToastLook,
   InkButtonLook,
   InkCardLook,
   InkDocumentTabsLook,
@@ -657,12 +673,64 @@ export default function inkDesignTest() {
       });
     });
 
+    it('feedbackElementsTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        expect(InkBannerLook.of(c, InkBannerKind.DANGER).container).assertEqual(c.dangerContainer); // banner-danger-container
+        expect(InkBannerLook.of(c, InkBannerKind.DANGER).icon).assertEqual(c.danger);       // banner-danger-icon
+        expect(InkBannerLook.of(c, InkBannerKind.WARNING).icon).assertEqual(c.warning);     // banner-warning-icon
+        expect(InkBannerLook.of(c, InkBannerKind.SUCCESS).container).assertEqual(c.successContainer);
+        expect(InkBannerLook.of(c, InkBannerKind.QUIET).action).assertEqual(c.accent);      // banner-quiet-action
+        expect(InkBannerLook.of(c, InkBannerKind.DANGER).message).assertEqual(c.onSurface); // banner-message
+        const toast = InkToastLook.of(c);
+        expect(toast.container).assertEqual(c.onSurface);    // toast-container (inverse)
+        expect(toast.text).assertEqual(c.surface);           // toast-text
+        const tip = InkTipLook.of(c);
+        expect(tip.container).assertEqual(c.surfaceRaised);  // tip-container
+        expect(tip.edge).assertEqual(c.outlineStrong);       // tip-edge
+        expect(tip.label).assertEqual(c.accent);             // tip-label
+        expect(InkSyncStatusLook.of(c, InkSyncState.SYNCED).icon).assertEqual(c.success);     // sync-status-synced-icon
+        expect(InkSyncStatusLook.of(c, InkSyncState.ATTENTION).icon).assertEqual(c.warning);  // sync-status-attention-icon
+        expect(InkSyncStatusLook.of(c, InkSyncState.OFFLINE).icon).assertEqual(c.onSurfaceMuted);
+        expect(InkSyncStatusLook.of(c, InkSyncState.INDEXING).bar).assertEqual(c.accent);     // sync-status-bar
+        const progress = InkProgressLook.of(c);
+        expect(progress.track).assertEqual(c.surfaceSunken); // progress-track
+        expect(progress.fill).assertEqual(c.accent);         // progress-fill
+        const empty = InkEmptyStateLook.of(c);
+        expect(empty.dots).assertEqual(c.templateLine);      // empty-state-dots
+        expect(empty.primaryFill).assertEqual(c.accent);     // empty-state-primary-fill
+        const bar = InkContextBarLook.of(c);
+        expect(bar.fill).assertEqual(c.accentContainer);     // context-bar-fill
+        expect(bar.edge).assertEqual(c.accent);              // context-bar-edge
+        expect(bar.words).assertEqual(c.onAccentContainer);  // context-bar-words
+        expect(InkBadgeLook.of(c, InkBadgeKind.COUNT).fill).assertEqual(c.accent);          // badge-count-fill
+        expect(InkBadgeLook.of(c, InkBadgeKind.WARNING).text).assertEqual(c.warning);       // badge-warning-text
+        expect(InkBadgeLook.of(c, InkBadgeKind.NEUTRAL).fill).assertEqual(c.surfaceSunken); // badge-neutral-fill
+        const reminder = InkReminderCardLook.of(c);
+        expect(reminder.bell).assertEqual(c.accent);         // reminder-card-bell
+        expect(reminder.doneFill).assertEqual(c.accent);     // reminder-card-done-fill
+        expect(reminder.laterText).assertEqual(c.accent);    // reminder-card-later-text
+        expect(InkStatTileLook.of(c, false, false).fill).assertEqual(c.surfaceRaised);  // stat-tile-fill
+        expect(InkStatTileLook.of(c, true, false).fill).assertEqual(c.surfaceSunken);   // stat-tile-fill-in-sheet
+        expect(InkStatTileLook.of(c, false, true).number).assertEqual(c.warning);       // stat-tile-warning
+        expect(InkStepsLook.of(c, InkStepState.CURRENT).edge).assertEqual(c.accent);    // numbered-steps-current-edge
+        expect(InkStepsLook.of(c, InkStepState.DONE).fill).assertEqual(c.accent);       // numbered-steps-done-fill
+        expect(InkStepsLook.of(c, InkStepState.TODO).edge).assertEqual(c.outlineStrong); // numbered-steps-todo-edge
+        expect(InkStepsLook.of(c, InkStepState.DONE).text).assertEqual(c.onSurfaceMuted); // numbered-steps-text-done
+        const consent = InkConsentSheetLook.of(c);
+        expect(consent.container).assertEqual(c.surfaceRaised); // consent-sheet-container
+        expect(consent.dangerFill).assertEqual(c.danger);       // consent-sheet-danger-fill
+        expect(consent.pointIcon).assertEqual(c.accent);        // consent-sheet-point-icon
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
         'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar', 'toolbar', 'tab-bar', 'sidebar', 'side-panel',
-        'document-tabs', 'split-view', 'page-position-pill'].forEach((id: string) => {
+        'document-tabs', 'split-view', 'page-position-pill', 'banner', 'toast', 'tip', 'sync-status', 'progress',
+        'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
       // Group 1, Controls: all 17 elements.

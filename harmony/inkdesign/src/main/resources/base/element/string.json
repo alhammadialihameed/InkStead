@@ -111,6 +111,50 @@
     {
       "name": "ink_toolbar_back",
       "value": "Back"
+    },
+    {
+      "name": "ink_close",
+      "value": "Close"
+    },
+    {
+      "name": "ink_tip",
+      "value": "Tip"
+    },
+    {
+      "name": "ink_tip_got_it",
+      "value": "Got it"
+    },
+    {
+      "name": "ink_reminder_later",
+      "value": "Later"
+    },
+    {
+      "name": "ink_reminder_done",
+      "value": "Done"
+    },
+    {
+      "name": "ink_consent_not_now",
+      "value": "Not now"
+    },
+    {
+      "name": "ink_step",
+      "value": "Step %d of %d"
+    },
+    {
+      "name": "ink_step_current",
+      "value": "current"
+    },
+    {
+      "name": "ink_step_done",
+      "value": "done"
+    },
+    {
+      "name": "ink_sync",
+      "value": "Sync"
+    },
+    {
+      "name": "ink_reminder",
+      "value": "Reminder"
     }
   ]
 }

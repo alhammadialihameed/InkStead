@@ -64,5 +64,44 @@ export {
   InkSplitViewLook
 } from './src/main/ets/containers/InkWorkspace';
 
+// Group 3, Feedback and status.
+export { InkGlyphs } from './src/main/ets/feedback/InkGlyphs';
+export {
+  InkBanner,
+  InkBannerKind,
+  InkBannerLook,
+  InkContextBar,
+  InkContextBarLook,
+  InkTip,
+  InkTipLook,
+  InkToast,
+  InkToastLook,
+  InkToastView
+} from './src/main/ets/feedback/InkNotices';
+export {
+  InkBadge,
+  InkBadgeKind,
+  InkBadgeLook,
+  InkNumberedSteps,
+  InkProgress,
+  InkProgressLook,
+  InkStatTile,
+  InkStatTileLook,
+  InkStepState,
+  InkStepsLook,
+  InkSyncState,
+  InkSyncStatus,
+  InkSyncStatusLook
+} from './src/main/ets/feedback/InkStatus';
+export {
+  InkConsentPoint,
+  InkConsentSheet,
+  InkConsentSheetLook,
+  InkEmptyState,
+  InkEmptyStateLook,
+  InkReminderCard,
+  InkReminderCardLook
+} from './src/main/ets/feedback/InkBlocks';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
