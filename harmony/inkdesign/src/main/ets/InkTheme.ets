@@ -23,6 +23,9 @@ export class InkTheme {
   static readonly HC_LIGHT: number = 102;
   static readonly HC_DARK: number = 103;
 
+  /** How long a control waits for its screen to take a tap before it shows the screen's value again (ms). */
+  static readonly RESYNC_MS: number = 150;
+
   /** The theme ids an element's `theme` takes; '' follows the app. Same names as design/tokens. */
   static readonly IDS: string[] = ['light', 'dark', 'paper', 'hc-light', 'hc-dark', 'eink'];
 

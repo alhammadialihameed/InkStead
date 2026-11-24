@@ -41,7 +41,9 @@ export class InkCheckboxLook {
  */
 @Component
 export struct InkCheckbox {
-  @Prop isOn: boolean = false;
+  @Prop @Watch('follow') isOn: boolean = false;
+  /** What the control shows: follows `isOn`, and goes back to it when the screen doesn't take a tap. */
+  @State shown: boolean = false;
   /** false: shown and read out as unavailable. */
   @Prop available: boolean = true;
   @Prop label: ResourceStr = '';
@@ -53,7 +55,7 @@ export struct InkCheckbox {
 
   build() {
     Checkbox()
-      .select(this.isOn)
+      .select(this.shown)
       .shape(CheckBoxShape.ROUNDED_SQUARE)
       .selectedColor(this.look().box)
       .unselectedColor(this.look().edge)
@@ -65,10 +67,26 @@ export struct InkCheckbox {
       // The box's touch target, not its drawing, is at least the target size.
       .responseRegion({ x: -Spacing.s3, y: -Spacing.s3, width: '150%', height: '150%' })
       .onChange((isOn: boolean) => {
+        if (isOn === this.shown) {
+          return;
+        }
+        this.shown = isOn;
         if (isOn !== this.isOn) {
           this.onToggle(isOn);
         }
+        // The screen decides: once it has drawn again, show what it holds (it may say no, or ask first).
+        setTimeout(() => this.follow(), InkTheme.RESYNC_MS);
       })
+  }
+
+  aboutToAppear(): void {
+    this.shown = this.isOn;
+  }
+
+  private follow(): void {
+    if (this.shown !== this.isOn) {
+      this.shown = this.isOn;
+    }
   }
 
   private colors(): ThemeColors {

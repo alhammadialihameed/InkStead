@@ -44,7 +44,9 @@ export class InkSwitchLook {
  */
 @Component
 export struct InkSwitch {
-  @Prop isOn: boolean = false;
+  @Prop @Watch('follow') isOn: boolean = false;
+  /** What the control shows: follows `isOn`, and goes back to it when the screen doesn't take a tap. */
+  @State shown: boolean = false;
   /** false: shown and read out as unavailable. */
   @Prop available: boolean = true;
   @Prop label: ResourceStr = '';
@@ -57,20 +59,36 @@ export struct InkSwitch {
   onToggle: (isOn: boolean) => void = () => {};
 
   build() {
-    Toggle({ type: ToggleType.Switch, isOn: this.isOn })
+    Toggle({ type: ToggleType.Switch, isOn: this.shown })
       // The track colors of both sides, so the native slide crossfades to the right one.
       .selectedColor(this.lookWhen(true).track)
-      .switchStyle({ unselectedColor: this.lookWhen(false).track, pointColor: this.lookWhen(this.isOn).knob })
+      .switchStyle({ unselectedColor: this.lookWhen(false).track, pointColor: this.lookWhen(this.shown).knob })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
       .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .accessibilityDescription(inkString(this.getUIContext().getHostContext(), this.hint))
       .onChange((isOn: boolean) => {
+        if (isOn === this.shown) {
+          return;
+        }
+        this.shown = isOn;
         if (isOn !== this.isOn) {
           this.onToggle(isOn);
         }
+        // The screen decides: once it has drawn again, show what it holds (it may say no, or ask first).
+        setTimeout(() => this.follow(), InkTheme.RESYNC_MS);
       })
+  }
+
+  aboutToAppear(): void {
+    this.shown = this.isOn;
+  }
+
+  private follow(): void {
+    if (this.shown !== this.isOn) {
+      this.shown = this.isOn;
+    }
   }
 
   private colors(): ThemeColors {
