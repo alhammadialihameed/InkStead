@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
@@ -52,7 +53,8 @@ fun VideoOverlay(screen: CanvasScreenState) {
     val video = PageVideo.of(o) ?: return
     val path = remember(id, video.src) { canvas.videoFile(video) } ?: return
     val from = screen.state.playFromMs
-    val r = screen.transform.toScreenRect(InkRect(o.x, o.y, o.w, o.h))
+    // On a turned page the player keeps the video's shape and turns with the page (PAG-28).
+    val (r, turn) = screen.transform.toScreenFrame(InkRect(o.x, o.y, o.w, o.h))
     val density = LocalDensity.current
     var player by remember(id) { mutableStateOf<PageVideoPlayer?>(null) }
     // Clipped to the page area: a frame scrolled under the editor's bars must not cover them.
@@ -78,6 +80,7 @@ fun VideoOverlay(screen: CanvasScreenState) {
             modifier = Modifier
                 .absoluteOffset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
                 .size(with(density) { r.width.toDp() }, with(density) { r.height.toDp() })
+                .graphicsLayer { rotationZ = turn.toFloat() }
                 .testTag("videoPlayer"),
         )
         }
