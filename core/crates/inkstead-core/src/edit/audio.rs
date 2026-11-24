@@ -194,7 +194,7 @@ impl PageEditor {
 
     /// The stamped item at a finger tap (AUD-02): within 12 pt, the
     /// closest, on a tie the earliest. Playback starts `lead_ms` before
-    /// its time. Hidden layers do not count.
+    /// its time. Hidden layers and a folded note's ink do not count.
     pub fn audio_hit(&mut self, x: f64, y: f64, lead_ms: u64) -> Option<AudioHit> {
         if self.audio_index.is_none() {
             let mut items: Vec<HitItem> = Vec::new();
@@ -202,7 +202,9 @@ impl PageEditor {
                 let Some(stamp) = e.stroke.audio() else {
                     continue;
                 };
-                if !self.visible_layer(&e.stroke.layer) {
+                // Hidden layers, and a folded sticky note's ink, which is not
+                // on the page while it is folded (PAG-26).
+                if e.hidden || !self.visible_layer(&e.stroke.layer) {
                     continue;
                 }
                 items.push(HitItem {
