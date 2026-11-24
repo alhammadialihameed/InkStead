@@ -238,55 +238,97 @@ class GrainAtlas(val seed: Int, private val maxSide: Int = MAX_SIDE) {
  */
 class WetPencilGrain(val seed: Int) {
     private val atlas = GrainAtlas(seed)
+    /** Guards [atlas] and [covered]; the render thread never takes it, so it never waits on grain work. */
+    private val atlasLock = Any()
+    private var covered = 0
     private var bitmap: android.graphics.Bitmap? = null
-    private var shader: android.graphics.BitmapShader? = null
-    private var plain = false
-    private val bounds = android.graphics.RectF()
-    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.FILL
-        // Crisp cells, as the kept pencil draws them.
-        isFilterBitmap = false
+    @Volatile private var shader: android.graphics.BitmapShader? = null
+    @Volatile private var plain = false
+    private val paint by lazy {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+            // Crisp cells, as the kept pencil draws them.
+            isFilterBitmap = false
+        }
     }
 
     /** The blocks made so far. */
-    val blockCount: Int @Synchronized get() = atlas.blocksMade
+    val blockCount: Int get() = synchronized(atlasLock) { atlas.blocksMade }
 
-    @Synchronized
+    /**
+     * Makes the grain the newest samples reach, on the UI thread before the frame goes to the render
+     * thread: the box of [points] from the last one covered on, each widened by the most the pencil can
+     * draw there. [kept] is how many of [points] are real (the rest a predicted tail, covered again next
+     * frame); [from] covers from an earlier sample on (a straightened tail).
+     */
+    fun prepare(points: List<InkPoint>, kept: Int, width: Float, from: Int = -1) {
+        if (coverSamples(points, kept, width, from) == GrainAtlas.Change.NEW_BLOCKS) upload()
+    }
+
+    /** The atlas part of [prepare], without the bitmap. */
+    internal fun coverSamples(points: List<InkPoint>, kept: Int, width: Float, from: Int = -1): GrainAtlas.Change = synchronized(atlasLock) {
+        if (plain || points.isEmpty()) return GrainAtlas.Change.NONE
+        val first = (if (from >= 0) minOf(from, covered - 1) else covered - 1).coerceIn(0, points.size - 1)
+        val box = newPartBox(points, first, width)
+        covered = kept.coerceIn(0, points.size)
+        val change = atlas.cover(box[0], box[1], box[2], box[3])
+        if (change == GrainAtlas.Change.TOO_BIG) plain = true
+        change
+    }
+
     fun draw(canvas: android.graphics.Canvas, path: android.graphics.Path, argb: Int) {
-        @Suppress("DEPRECATION")
-        path.computeBounds(bounds, true)
-        paint.color = argb
-        if (!plain) {
-            when (atlas.cover(bounds.left, bounds.top, bounds.right, bounds.bottom)) {
-                GrainAtlas.Change.NONE -> {}
-                GrainAtlas.Change.NEW_BLOCKS -> upload()
-                GrainAtlas.Change.TOO_BIG -> plain = true
-            }
-        }
-        paint.shader = if (plain) null else shader
-        canvas.drawPath(path, paint)
-        paint.shader = null
+        val p = paint
+        p.color = argb
+        p.shader = if (plain) null else shader
+        canvas.drawPath(path, p)
+        p.shader = null
     }
 
     /** The atlas's cells into the bitmap, a new one when it grew. */
     private fun upload() {
         val n = PencilGrainBlocks.CELLS
-        val w = atlas.cols * n
-        val h = atlas.rows * n
-        var b = bitmap
-        if (b == null || b.width != w || b.height != h) {
-            b?.recycle()
-            b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ALPHA_8)
-            bitmap = b
-            val cell = PencilGrain.CELL_PT.toFloat()
-            shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
-                // A bitmap pixel is a cell: scaled to 0.5 pt and put at the first block's corner.
-                setLocalMatrix(android.graphics.Matrix().apply {
-                    setScale(cell, cell)
-                    postTranslate(atlas.bx0 * PencilGrainBlocks.PT.toFloat(), atlas.by0 * PencilGrainBlocks.PT.toFloat())
-                })
+        synchronized(atlasLock) {
+            val w = atlas.cols * n
+            val h = atlas.rows * n
+            var b = bitmap
+            if (b == null || b.width != w || b.height != h) {
+                // A new bitmap, not a recycled one: the render thread may still be drawing the old.
+                b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ALPHA_8)
+                b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(atlas.alphas))
+                bitmap = b
+                val cell = PencilGrain.CELL_PT.toFloat()
+                shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
+                    // A bitmap pixel is a cell: scaled to 0.5 pt and put at the first block's corner.
+                    setLocalMatrix(android.graphics.Matrix().apply {
+                        setScale(cell, cell)
+                        postTranslate(atlas.bx0 * PencilGrainBlocks.PT.toFloat(), atlas.by0 * PencilGrainBlocks.PT.toFloat())
+                    })
+                }
+            } else {
+                // Same size: the cells already drawn keep their values, only new blocks fill in.
+                b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(atlas.alphas))
             }
         }
-        b.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(atlas.alphas))
+    }
+
+    companion object {
+        /**
+         * The box ([x0], [y0], [x1], [y1]) pt of [points] from [from] on, each widened by the most the
+         * pencil draws around it: half the width, at full pressure (1.1×) and tilt (up to 4×), and a
+         * point for the outline's smoothing.
+         */
+        fun newPartBox(points: List<InkPoint>, from: Int, width: Float): FloatArray {
+            var x0 = Float.POSITIVE_INFINITY
+            var y0 = Float.POSITIVE_INFINITY
+            var x1 = Float.NEGATIVE_INFINITY
+            var y1 = Float.NEGATIVE_INFINITY
+            for (i in from.coerceAtLeast(0) until points.size) {
+                val p = points[i]
+                val r = width / 2f * 1.1f * PencilTilt.widthFactor(p.altitude) + 1f
+                x0 = minOf(x0, p.x - r); y0 = minOf(y0, p.y - r)
+                x1 = maxOf(x1, p.x + r); y1 = maxOf(y1, p.y + r)
+            }
+            return floatArrayOf(x0, y0, x1, y1)
+        }
     }
 }

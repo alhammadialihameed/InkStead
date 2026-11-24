@@ -297,7 +297,7 @@ class InkSurfaceView(
     private var fillPath: Path? = null
     /** The id the pen's stroke gets when committed, made at pen-down (pencil T3). */
     private var penStrokeId: String? = null
-    /** The wet pencil's grain, from [penStrokeId]; null for the other pens. */
+    /** The wet pencil's grain, from [penStrokeId]; null for the other pens and once the wet layer goes. */
     private var wetGrain: org.inkstead.app.ink.WetPencilGrain? = null
 
     /**
@@ -639,6 +639,7 @@ class InkSurfaceView(
     /** Moves the wet layer into the dry one in a single step (pen-up). */
     private fun commitWet() {
         lastWet = null
+        wetGrain = null
         val r = frontRenderer
         if (r == null || !r.isValid()) {
             drawFallback()
@@ -653,6 +654,7 @@ class InkSurfaceView(
 
     private fun clearWet() {
         lastWet = null
+        wetGrain = null
         val r = frontRenderer
         if (r != null && r.isValid()) r.cancel() else drawFallback()
     }
@@ -1980,6 +1982,8 @@ class InkSurfaceView(
                 val withTail = if (settings.penSeen && !penIsFinger && straightFrom < 0) shaped + input.predict() else shaped
                 val outline = c.liveOutline(withTail)
                 val style = c.state.penStyle
+                // The grain the new part reaches, made here and not on the render thread (pencil T3).
+                wetGrain?.prepare(withTail, shaped.size, style.width, from = straightFrom)
                 val argb = InkColor.toArgb(style.color)
                 val alpha = (((argb ushr 24) and 0xFF) * PenDefaults.opacity(style.tool)).toInt()
                 val cc = canvasController
