@@ -984,6 +984,34 @@ mod tests {
     }
 
     #[test]
+    fn a_folded_notes_ink_plays_no_recording_at_a_tap() {
+        let (_dir, mut ed) = editor();
+        let n = ed
+            .add_object(r#"{"type":"sticky","x":100,"y":100}"#)
+            .unwrap();
+        let ink = note_ink(&mut ed, 120.0, 150.0);
+        // The ink was written while recording.
+        let mut s = ed.stroke(&ink).unwrap().clone();
+        let before = s.clone();
+        s.set_audio(Some(&crate::audio::Stamp {
+            rec: "r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E".into(),
+            at: 5_000,
+        }));
+        ed.commit(vec![before], vec![s]);
+        assert!(
+            ed.audio_hit(130.0, 150.0, 0).is_some(),
+            "the open note's ink plays"
+        );
+        // Folded, the ink is not on the page: a tap there plays nothing.
+        ed.update_object(&n.id, r#"{"folded": true}"#).unwrap();
+        assert!(ed.entries[&ink].hidden);
+        assert!(ed.audio_hit(130.0, 150.0, 0).is_none());
+        // Open again, it plays again.
+        ed.update_object(&n.id, r#"{"folded": false}"#).unwrap();
+        assert!(ed.audio_hit(130.0, 150.0, 0).is_some());
+    }
+
+    #[test]
     fn the_notes_ink_moves_scales_and_turns_with_it() {
         let (_dir, mut ed) = editor();
         let n = ed
