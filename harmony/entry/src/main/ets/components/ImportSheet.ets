@@ -34,7 +34,7 @@ import { BrandMark } from './FirstRunView';
 import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox, InkSwitch } from 'inkdesign';
+import { InkCheckbox, InkSearchField, InkSwitch } from 'inkdesign';
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -279,19 +279,16 @@ export struct ImportSheet {
     Scroll() {
       Column({ space: Spacing.s4 }) {
         this.banner()
-        Search({ value: this.query, placeholder: $r('app.string.imp_search_hint') })
-          .editMenuOptions(aiTextMenu())
-          .height(44)
-          .borderRadius(12)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .placeholderColor(this.c().onSurfaceMuted)
-          .fontColor(this.c().onSurface)
-          .onChange((value: string) => {
+        InkSearchField({
+          value: this.query,
+          placeholder: $r('app.string.imp_search_hint'),
+          label: $r('app.string.imp_search_label'),
+          controlId: 'importSearch',
+          editMenu: aiTextMenu(),
+          onQuery: (value: string) => {
             this.query = value;
-          })
-          .accessibilityText($r('app.string.imp_search_label'))
-          .id('importSearch')
+          }
+        })
         if (this.groups().length === 0) {
           Text($r('app.string.imp_no_match'))
             .fontSize(TypeSize.subhead)

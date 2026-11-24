@@ -60,7 +60,7 @@ import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkSearchField, InkSlider, InkSwitch } from 'inkdesign';
 
 function readAppVersion(): string {
   try {
@@ -464,19 +464,16 @@ export struct SettingsView {
   /** The search field, then the results or the groups. */
   @Builder
   listPage() {
-    Search({ value: this.query, placeholder: $r('app.string.settings_search') })
-      .editMenuOptions(aiTextMenu())
-      .width('100%')
-      .height(40)
-      .margin({ top: Spacing.s3 })
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.query.length > 0 ? this.c().accent : this.c().outline, radius: 11 })
-      .placeholderColor(this.c().onSurfaceMuted)
-      .fontColor(this.c().onSurface)
-      .onChange((value: string) => {
+    InkSearchField({
+      value: this.query,
+      placeholder: $r('app.string.settings_search'),
+      controlId: 'settingsSearch',
+      editMenu: aiTextMenu(),
+      onQuery: (value: string) => {
         this.query = value;
-      })
-      .id('settingsSearch')
+      }
+    })
+      .margin({ top: Spacing.s3 })
     if (this.query.trim().length > 0) {
       this.results()
     } else {
