@@ -26,12 +26,12 @@ final class AudioUITests: XCTestCase {
         }
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always"]
+        // The system's alert is in the simulator's own language: Allow is its last button.
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
-            for label in ["Allow", "OK"] where alert.buttons[label].exists {
-                alert.buttons[label].tap()
-                return true
-            }
-            return false
+            let buttons = alert.buttons
+            guard buttons.count > 0 else { return false }
+            buttons.element(boundBy: buttons.count - 1).tap()
+            return true
         }
         // UI-15: past the first run, in a new library with only the sample.
         app.launchArguments += UITestLaunch.fresh()
