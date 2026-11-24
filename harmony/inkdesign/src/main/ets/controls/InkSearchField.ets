@@ -51,6 +51,8 @@ export struct InkSearchField {
   @Prop action: string = '';
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  /** The id of the control inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onQuery: (query: string) => void = () => {};
   onSearch: (query: string) => void = () => {};
@@ -71,6 +73,7 @@ export struct InkSearchField {
       .caretStyle({ color: this.look().caret })
       .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
       .enabled(this.available)
+      .id(this.controlId)
       .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.placeholder))
       .onChange((q: string) => this.onQuery(q))

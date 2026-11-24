@@ -51,6 +51,8 @@ export struct InkSwitch {
   @Prop hint: ResourceStr = '';
   /** '' follows the app's theme; the gallery passes one of InkTheme.IDS. */
   @Prop theme: string = '';
+  /** The id of the control inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onToggle: (isOn: boolean) => void = () => {};
 
@@ -61,6 +63,7 @@ export struct InkSwitch {
       .switchStyle({ unselectedColor: this.lookWhen(false).track, pointColor: this.lookWhen(this.isOn).knob })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
+      .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .accessibilityDescription(inkString(this.getUIContext().getHostContext(), this.hint))
       .onChange((isOn: boolean) => {
@@ -92,6 +95,7 @@ export struct InkSwitchRow {
   /** false: shown and read out as unavailable. */
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onToggle: (isOn: boolean) => void = () => {};
 
@@ -118,6 +122,7 @@ export struct InkSwitchRow {
       // The switch keeps its size, centered on the first line of the title.
       Row() {
         InkSwitch({
+          controlId: this.controlId,
           isOn: this.isOn,
           available: this.available,
           label: this.title,

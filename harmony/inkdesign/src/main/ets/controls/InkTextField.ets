@@ -77,6 +77,8 @@ export struct InkTextField {
   @Prop clearable: boolean = true;
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  /** The id of the control inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onValue: (value: string) => void = () => {};
   onDone: (value: string) => void = () => {};
@@ -112,6 +114,7 @@ export struct InkTextField {
             color: { bottom: this.hasError() ? this.look().error : this.look().edge } })
           .constraintSize({ maxHeight: LineHeight.body * 6 + Spacing.s4 })
           .enabled(this.available)
+          .id(this.controlId)
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
       } else {
@@ -139,6 +142,7 @@ export struct InkTextField {
           })
           .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
           .enabled(this.available)
+          .id(this.controlId)
           .accessibilityText(this.spokenLabel())
           .onChange((v: string) => this.onValue(v))
           .onSubmit(() => this.onDone(this.value))

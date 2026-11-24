@@ -23,6 +23,70 @@
     {
       "name": "ink_filter_clear",
       "value": "Filter wissen"
+    },
+    {
+      "name": "ink_calendar_previous",
+      "value": "Vorige maand"
+    },
+    {
+      "name": "ink_calendar_next",
+      "value": "Volgende maand"
+    },
+    {
+      "name": "ink_calendar_has_item",
+      "value": "heeft een notitie"
+    },
+    {
+      "name": "ink_composer_send",
+      "value": "Verstuur"
+    },
+    {
+      "name": "ink_composer_dictate",
+      "value": "Dicteer"
+    },
+    {
+      "name": "ink_composer_hold",
+      "value": "Houd vast om op te nemen"
+    },
+    {
+      "name": "ink_composer_recording",
+      "value": "Opname"
+    },
+    {
+      "name": "ink_composer_slide_lock",
+      "value": "Schuif omhoog om vast te zetten"
+    },
+    {
+      "name": "ink_composer_release_cancel",
+      "value": "Laat hier los om te annuleren"
+    },
+    {
+      "name": "ink_composer_lock",
+      "value": "Vastzetten"
+    },
+    {
+      "name": "ink_composer_cancel",
+      "value": "Annuleer"
+    },
+    {
+      "name": "ink_composer_add",
+      "value": "Voeg toe"
+    },
+    {
+      "name": "ink_font_more",
+      "value": "Meer lettertypen…"
+    },
+    {
+      "name": "ink_font_get",
+      "value": "Download"
+    },
+    {
+      "name": "ink_font_here",
+      "value": "In deze bibliotheek"
+    },
+    {
+      "name": "ink_font_remove",
+      "value": "Verwijder"
     }
   ]
 }

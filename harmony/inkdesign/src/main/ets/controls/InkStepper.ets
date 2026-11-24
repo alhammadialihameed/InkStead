@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { intl } from '@kit.LocalizationKit';
 import { FontWeights, LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
-import { inkString } from '../InkText';
+import { inkString, inkLocale } from '../InkText';
 
 /** The colors of a Stepper (design/elements/stepper.json). Pure, for the tests. */
 export class InkStepperLook {
@@ -162,7 +161,7 @@ export struct InkStepper {
   }
 
   private shownValue(): string {
-    return new intl.NumberFormat().format(this.value);
+    return new Intl.NumberFormat(inkLocale()).format(this.value);
   }
 
   private mode(): number {

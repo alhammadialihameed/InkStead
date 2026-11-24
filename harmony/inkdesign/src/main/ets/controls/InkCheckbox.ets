@@ -46,6 +46,8 @@ export struct InkCheckbox {
   @Prop available: boolean = true;
   @Prop label: ResourceStr = '';
   @Prop theme: string = '';
+  /** The id of the control inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onToggle: (isOn: boolean) => void = () => {};
 
@@ -58,6 +60,7 @@ export struct InkCheckbox {
       .mark({ strokeColor: this.look().check })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
+      .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       // The box's touch target, not its drawing, is at least the target size.
       .responseRegion({ x: -Spacing.s3, y: -Spacing.s3, width: '150%', height: '150%' })
@@ -93,6 +96,7 @@ export struct InkCheckboxRow {
   @Prop available: boolean = true;
   @Prop task: boolean = false;
   @Prop theme: string = '';
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onToggle: (isOn: boolean) => void = () => {};
   /** A task's text: opens the task. */
@@ -104,6 +108,7 @@ export struct InkCheckboxRow {
     Row({ space: Spacing.s3 }) {
       Row() {
         InkCheckbox({
+          controlId: this.controlId,
           isOn: this.isOn,
           available: this.available,
           label: this.label,

@@ -23,6 +23,70 @@
     {
       "name": "ink_filter_clear",
       "value": "مسح عامل التصفية"
+    },
+    {
+      "name": "ink_calendar_previous",
+      "value": "الشهر السابق"
+    },
+    {
+      "name": "ink_calendar_next",
+      "value": "الشهر التالي"
+    },
+    {
+      "name": "ink_calendar_has_item",
+      "value": "فيه ملاحظة"
+    },
+    {
+      "name": "ink_composer_send",
+      "value": "إرسال"
+    },
+    {
+      "name": "ink_composer_dictate",
+      "value": "إملاء"
+    },
+    {
+      "name": "ink_composer_hold",
+      "value": "اضغط مطولًا للتسجيل"
+    },
+    {
+      "name": "ink_composer_recording",
+      "value": "تسجيل"
+    },
+    {
+      "name": "ink_composer_slide_lock",
+      "value": "اسحب لأعلى للقفل"
+    },
+    {
+      "name": "ink_composer_release_cancel",
+      "value": "اترك هنا للإلغاء"
+    },
+    {
+      "name": "ink_composer_lock",
+      "value": "قفل"
+    },
+    {
+      "name": "ink_composer_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "ink_composer_add",
+      "value": "إضافة"
+    },
+    {
+      "name": "ink_font_more",
+      "value": "خطوط أخرى…"
+    },
+    {
+      "name": "ink_font_get",
+      "value": "تنزيل"
+    },
+    {
+      "name": "ink_font_here",
+      "value": "في هذه المكتبة"
+    },
+    {
+      "name": "ink_font_remove",
+      "value": "إزالة"
     }
   ]
 }

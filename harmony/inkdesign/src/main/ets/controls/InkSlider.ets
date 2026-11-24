@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { intl } from '@kit.LocalizationKit';
 import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
-import { inkString } from '../InkText';
+import { inkString, inkLocale } from '../InkText';
 
 /** The colors of a Slider (design/elements/slider.json). Pure, for the tests. */
 export class InkSliderLook {
@@ -53,6 +52,8 @@ export struct InkSlider {
   @Prop label: ResourceStr = '';
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  /** The id of the control inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onValue: (value: number) => void = () => {};
 
@@ -67,6 +68,7 @@ export struct InkSlider {
       .width('100%')
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
+      .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onChange((value: number, mode: SliderChangeMode) => {
         const lifted = mode === SliderChangeMode.End || mode === SliderChangeMode.Click;
@@ -102,6 +104,7 @@ export struct InkSliderRow {
   @Prop stops: boolean = false;
   @Prop available: boolean = true;
   @Prop theme: string = '';
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onValue: (value: number) => void = () => {};
 
@@ -122,6 +125,7 @@ export struct InkSliderRow {
           .accessibilityLevel('no')
       }
       InkSlider({
+          controlId: this.controlId,
         value: this.value,
         min: this.min,
         max: this.max,
@@ -148,7 +152,7 @@ export struct InkSliderRow {
     if (typeof this.valueText !== 'string' || this.valueText.length > 0) {
       return this.valueText;
     }
-    return new intl.NumberFormat().format(this.value);
+    return new Intl.NumberFormat(inkLocale()).format(this.value);
   }
 
   private look(): InkSliderLook {

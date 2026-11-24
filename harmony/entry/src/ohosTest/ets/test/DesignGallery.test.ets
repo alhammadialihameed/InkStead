@@ -11,7 +11,8 @@ import { Component, Driver, ON } from '@kit.TestKit';
 import { find, SHOWS_WITHIN, startApp } from './GateSupport';
 
 const ELEMENTS: string[] = ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
-  'text-field', 'search-field', 'tag-chip', 'filter-menu-chip'];
+  'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar', 'composer',
+  'dialog', 'font-picker'];
 const THEMES: string[] = ['light', 'dark', 'paper', 'hc-light', 'hc-dark', 'eink'];
 
 async function inGallery(driver: Driver, id: string): Promise<Component> {
@@ -110,6 +111,24 @@ export default function designGalleryTest() {
       await driver.pressBack();
       const set = await driver.findComponent(ON.within(ON.id('gallery-filter-chip-light')).text('Folder: Biology'));
       expect(set !== null && set !== undefined).assertTrue();
+    });
+
+    it('aChoiceCardIsChosenWhole', 0, async () => {
+      const second = await inGallery(driver, 'gallery-choice-card-2-light');
+      await second.click();
+      await driver.delayMs(300);
+      const radio = await driver.findComponent(ON.within(ON.id('gallery-choice-card-2-light')).type('Radio'));
+      expect(await radio.isChecked()).assertTrue();
+    });
+
+    it('aDialogAsksAndCancelChangesNothing', 0, async () => {
+      const open = await inGallery(driver, 'gallery-dialog-light');
+      await open.click();
+      const del = await driver.waitForComponent(ON.text('Delete'), SHOWS_WITHIN);
+      expect(del !== null && del !== undefined).assertTrue();
+      await driver.pressBack();
+      await driver.delayMs(500);
+      expect(await (await find(driver, 'gallery-dialog-answer-light')).getText()).assertEqual('Cancelled');
     });
 
     it('theWidthFollowsTheDevice', 0, async () => {

@@ -82,6 +82,8 @@ export struct InkButton {
   /** Icons with a direction (back, forward) mirror in Arabic; More and Close don't. */
   @Prop mirrors: boolean = false;
   @Prop theme: string = '';
+  /** The id of the control inside, for tests (a custom component's own id is not the control's). */
+  @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onTap: () => void = () => {};
 
@@ -100,6 +102,7 @@ export struct InkButton {
       .backgroundColor(InkButtonLook.TRANSPARENT)
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
+      .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onClick(() => this.onTap())
     } else {
@@ -127,6 +130,7 @@ export struct InkButton {
       .border(this.hasEdge() ? { width: 1, color: this.look().edge } : { width: 0 })
       .enabled(this.available)
       .focusBox(InkTheme.focusBox(this.colors()))
+      .id(this.controlId)
       .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
       .onClick(() => this.onTap())
     }

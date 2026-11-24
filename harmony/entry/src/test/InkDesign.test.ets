@@ -3,6 +3,15 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
   InkButtonLook,
+  InkCalendarLook,
+  InkCalendarMath,
+  InkChoiceCardLook,
+  InkComposerLook,
+  InkComposerSlide,
+  InkDatePicksLook,
+  InkDay,
+  InkDialogLook,
+  InkFontPickerLook,
   InkButtonVariant,
   InkCheckboxLook,
   InkDesign,
@@ -291,12 +300,168 @@ export default function inkDesignTest() {
       expect(cut.indexOf('…') > 0).assertTrue();
     });
 
+    it('choiceCardTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkChoiceCardLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // choice-card-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // choice-card-edge
+        expect(rest.edgeWidth).assertEqual(1);
+        expect(rest.mark).assertEqual(c.outlineStrong);       // choice-card-mark
+        expect(rest.title).assertEqual(c.onSurface);          // choice-card-title
+        expect(rest.text).assertEqual(c.onSurfaceMuted);      // choice-card-text
+        const on = InkChoiceCardLook.of(c, true, true);
+        expect(on.fill).assertEqual(c.accentContainer);       // choice-card-selected-fill
+        expect(on.edge).assertEqual(c.accent);                // choice-card-selected-edge
+        expect(on.edgeWidth).assertEqual(2);
+        expect(on.mark).assertEqual(c.accent);                // choice-card-selected-mark
+        expect(on.markCheck).assertEqual(c.onAccent);         // choice-card-mark-check
+        expect(on.title).assertEqual(c.onAccentContainer);    // choice-card-selected-title
+        expect(on.badgeFill).assertEqual(c.accent);           // choice-card-badge-fill
+        expect(on.badgeLabel).assertEqual(c.onAccent);        // choice-card-badge-label
+        // Not available yet: the words stay readable, only the edge and the mark are disabled.
+        const notYet = InkChoiceCardLook.of(c, false, false);
+        expect(notYet.title).assertEqual(c.onSurface);
+        expect(notYet.edge).assertEqual(c.onSurfaceDisabled); // choice-card-disabled
+        expect(notYet.mark).assertEqual(c.onSurfaceDisabled);
+        expect(notYet.pillFill).assertEqual(c.surfaceSunken); // choice-card-pill-fill
+        expect(notYet.pillLabel).assertEqual(c.onSurfaceMuted); // choice-card-pill-label
+      });
+    });
+
+    it('dateQuickPicksTakeTheirElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const rest = InkDatePicksLook.of(c, false, true);
+        expect(rest.fill).assertEqual(c.surfaceRaised);       // date-quick-picks-chip-fill
+        expect(rest.edge).assertEqual(c.outlineStrong);       // date-quick-picks-chip-edge
+        expect(rest.label).assertEqual(c.onSurface);          // date-quick-picks-chip-label
+        expect(rest.rowLabel).assertEqual(c.onSurface);       // date-quick-picks-row-label
+        expect(rest.rowIcon).assertEqual(c.onSurfaceMuted);   // date-quick-picks-row-icon
+        expect(rest.rowValue).assertEqual(c.onSurfaceMuted);  // date-quick-picks-row-value
+        expect(rest.divider).assertEqual(c.outline);          // date-quick-picks-divider
+        const chosen = InkDatePicksLook.of(c, true, true);
+        expect(chosen.fill).assertEqual(c.accentContainer);   // date-quick-picks-chosen-fill
+        expect(chosen.edge).assertEqual(c.accent);            // date-quick-picks-chosen-edge
+        expect(chosen.edgeWidth).assertEqual(1.5);
+        expect(chosen.label).assertEqual(c.onAccentContainer); // date-quick-picks-chosen-label
+        expect(InkDatePicksLook.of(c, false, false).label).assertEqual(c.onSurfaceDisabled);
+      });
+    });
+
+    it('calendarTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkCalendarLook.of(c);
+        expect(look.title).assertEqual(c.onSurface);          // calendar-title
+        expect(look.nav).assertEqual(c.accent);               // calendar-nav
+        expect(look.weekday).assertEqual(c.onSurfaceMuted);   // calendar-weekday
+        expect(look.day).assertEqual(c.onSurface);            // calendar-day
+        expect(look.todayRing).assertEqual(c.accent);         // calendar-today-ring
+        expect(look.todayLabel).assertEqual(c.accent);        // calendar-today-label
+        expect(look.chosenFill).assertEqual(c.accent);        // calendar-chosen-fill
+        expect(look.chosenLabel).assertEqual(c.onAccent);     // calendar-chosen-label
+        expect(look.dot).assertEqual(c.onSurfaceMuted);       // calendar-dot
+        expect(look.dotChosen).assertEqual(c.onAccent);       // calendar-dot-chosen
+        expect(look.entryEdge).assertEqual(c.accent);         // calendar-entry-edge
+        expect(look.line).assertEqual(c.outline);             // calendar-line
+        expect(look.study).assertEqual(c.accent);             // calendar-study
+        expect(look.empty).assertEqual(c.surfaceSunken);      // calendar-empty
+      });
+    });
+
+    it('aMonthIsSixWeeksFromTheRegionsFirstDay', 0, () => {
+      // November 2026 starts on a Sunday.
+      const monday: InkDay[] = InkCalendarMath.monthCells(2026, 10, 1);
+      expect(monday.length).assertEqual(42);
+      expect(monday[0].ymd).assertEqual('2026-10-26');
+      expect(monday[0].inMonth).assertFalse();
+      expect(monday[6].ymd).assertEqual('2026-11-01');
+      expect(monday[6].inMonth).assertTrue();
+      const sunday: InkDay[] = InkCalendarMath.monthCells(2026, 10, 0);
+      expect(sunday[0].ymd).assertEqual('2026-11-01');
+      // Saturday first (much of the Arab world).
+      expect(InkCalendarMath.monthCells(2026, 10, 6)[0].ymd).assertEqual('2026-10-31');
+      const week: InkDay[] = InkCalendarMath.weekOf('2026-11-24', 1);
+      expect(week[0].ymd).assertEqual('2026-11-23');
+      expect(week[6].ymd).assertEqual('2026-11-29');
+      const year: InkDay[] = InkCalendarMath.yearOf('2026-11-24', 1);
+      expect(year.length % 7 === 0 || year[year.length - 1].ymd === '2026-11-24').assertTrue();
+      expect(year[year.length - 1].ymd).assertEqual('2026-11-24');
+    });
+
+    it('composerTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkComposerLook.of(c, true);
+        expect(look.field).assertEqual(c.surfaceRaised);      // composer-field
+        expect(look.edge).assertEqual(c.outlineStrong);       // composer-edge
+        expect(look.placeholder).assertEqual(c.onSurfaceMuted); // composer-placeholder
+        expect(look.value).assertEqual(c.onSurface);          // composer-value
+        expect(look.mic).assertEqual(c.onSurface);            // composer-mic
+        expect(look.sendFill).assertEqual(c.accent);          // composer-send-fill
+        expect(look.sendIcon).assertEqual(c.onAccent);        // composer-send-icon
+        expect(look.recordFill).assertEqual(c.accent);        // composer-record-fill
+        expect(look.recordDot).assertEqual(c.danger);         // composer-record-dot
+        expect(look.lockOn).assertEqual(c.accent);            // composer-lock-on
+        expect(look.cancel).assertEqual(c.danger);            // composer-cancel
+        expect(look.add).assertEqual(c.accent);               // composer-add
+        expect(InkComposerLook.of(c, false).value).assertEqual(c.onSurfaceDisabled); // composer-disabled
+      });
+    });
+
+    it('theVoiceMicrophoneLocksUpAndCancelsTowardTheStart', 0, () => {
+      expect(InkComposerSlide.result(0, -70, false)).assertEqual('lock');
+      expect(InkComposerSlide.result(-90, 0, false)).assertEqual('cancel');
+      expect(InkComposerSlide.result(90, 0, false)).assertEqual('');
+      // Arabic: the start is on the right.
+      expect(InkComposerSlide.result(90, 0, true)).assertEqual('cancel');
+      expect(InkComposerSlide.result(-90, 0, true)).assertEqual('');
+      expect(InkComposerLook.time(7)).assertEqual('0:07');
+      expect(InkComposerLook.time(75)).assertEqual('1:15');
+    });
+
+    it('dialogTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkDialogLook.of(c);
+        expect(look.container).assertEqual(c.surfaceRaised);  // dialog-container
+        expect(look.edge).assertEqual(c.outline);             // dialog-edge
+        expect(look.title).assertEqual(c.onSurface);          // dialog-title
+        expect(look.message).assertEqual(c.onSurfaceMuted);   // dialog-message
+        expect(look.action).assertEqual(c.accent);            // dialog-action
+        expect(look.danger).assertEqual(c.danger);            // dialog-danger
+        expect(look.disabled).assertEqual(c.onSurfaceDisabled); // dialog-action-disabled
+        expect(look.scrim).assertEqual(c.scrim);
+      });
+    });
+
+    it('fontPickerTakesItsElementTokens', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const look = InkFontPickerLook.of(c);
+        expect(look.name).assertEqual(c.onSurface);           // font-picker-name
+        expect(look.preview).assertEqual(c.onSurface);        // font-picker-preview
+        expect(look.meta).assertEqual(c.onSurfaceMuted);      // font-picker-meta
+        expect(look.check).assertEqual(c.accent);             // font-picker-check
+        expect(look.more).assertEqual(c.accent);              // font-picker-more
+        expect(look.get).assertEqual(c.accent);               // font-picker-get
+        expect(look.progress).assertEqual(c.accent);          // font-picker-progress
+        expect(look.track).assertEqual(c.surfaceSunken);      // font-picker-track
+        expect(look.remove).assertEqual(c.danger);            // font-picker-remove
+        expect(look.divider).assertEqual(c.outline);          // font-picker-divider
+      });
+    });
+
     it('everyElementIsInTheGallery', 0, () => {
       const ids: string[] = InkGalleryCatalog.ENTRIES.map((e) => e.id);
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
-        'text-field', 'search-field', 'tag-chip', 'filter-menu-chip'].forEach((id: string) => {
+        'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
+        'composer', 'dialog', 'font-picker'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 1, Controls: all 17 elements.
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 1).length).assertEqual(17);
       expect(InkGalleryCatalog.THEME_NAMES.length).assertEqual(InkTheme.IDS.length);
       // A phone and a foldable's outer screen, a foldable's inner screen, a tablet.
       expect(InkGalleryCatalog.DEVICES.map((d) => d.id).join(',')).assertEqual('phone,foldable,tablet');

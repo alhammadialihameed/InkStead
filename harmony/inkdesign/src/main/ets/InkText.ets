@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
+import { i18n } from '@kit.LocalizationKit';
 
 /**
  * The text of a string or a string resource, for the screen reader's label and description, which
@@ -18,4 +19,18 @@ export function inkString(context: common.Context | undefined, text: ResourceStr
   } catch (e) {
     return '';
   }
+}
+
+/** The app's language (Settings may set one apart from the system's), for dates, numbers and direction. */
+export function inkLocale(): string {
+  try {
+    return i18n.System.getAppPreferredLanguage();
+  } catch (e) {
+    return 'en';
+  }
+}
+
+/** Whether the app's language runs right to left. */
+export function inkIsRtl(): boolean {
+  return i18n.isRTL(inkLocale());
 }

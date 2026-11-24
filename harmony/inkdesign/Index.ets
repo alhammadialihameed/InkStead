@@ -18,6 +18,27 @@ export { InkTextField, InkTextFieldKind, InkTextFieldLook } from './src/main/ets
 export { InkSearchField, InkSearchFieldLook } from './src/main/ets/controls/InkSearchField';
 export { InkNewChip, InkTagChip, InkTagChipLook } from './src/main/ets/controls/InkTagChip';
 export { InkFilterMenuChip, InkFilterMenuChipLook, InkFilterValue } from './src/main/ets/controls/InkFilterMenuChip';
+export { InkChoiceCard, InkChoiceCardLook } from './src/main/ets/controls/InkChoiceCard';
+export { InkDatePicksLook, InkDateQuickPicks, InkDateRow } from './src/main/ets/controls/InkDateQuickPicks';
+export {
+  InkCalendarEntry,
+  InkCalendarLook,
+  InkCalendarMath,
+  InkCalendarMonth,
+  InkDay,
+  InkStudyYear,
+  InkWeekColumns,
+  InkWeekStrip
+} from './src/main/ets/controls/InkCalendar';
+export {
+  InkComposer,
+  InkComposerKind,
+  InkComposerLook,
+  InkComposerSlide,
+  InkRecording
+} from './src/main/ets/controls/InkComposer';
+export { InkDialog, InkDialogContent, InkDialogLook } from './src/main/ets/controls/InkDialog';
+export { InkFont, InkFontMenu, InkFontPickerLook, InkFontRow, InkFontState } from './src/main/ets/controls/InkFontPicker';
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
