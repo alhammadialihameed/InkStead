@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The element tokens for HarmonyOS: `design/elements/*.json` -> InkDesign's ElementTokens.ets.
+"""The element tokens for HarmonyOS: `design/elements/*.json` -> the inkdesign library's ElementTokens.ets.
 
 Each element gets a class `<Name>Tokens` with one static function per element token, which reads the shared theme
-color it points to from a theme's `ThemeColors`. An element in InkDesign colors itself only through its own class,
-so it shows exactly the colors its page was checked with (#237), in all six themes. The same shape as Apple's
+color it points to from the current theme's `ThemeColors`. An element in inkdesign colors itself only through its own
+class, so it shows exactly the colors its page was checked with (#237), in all six themes. The same shape as
 `tools/elements/swift.py` and Android's `tools/elements/kotlin.py`.
 
 Element tokens that point to the fixed ink and highlight colors (not theme colors) are left out for now; the canvas
@@ -28,13 +28,22 @@ import generate as g  # noqa: E402
 
 OUT = Path("harmony/inkdesign/src/main/ets/ElementTokens.ets")
 
-# Static members a class already has (Function.name and the like): a token named after one gets "Color" after it.
+
+# Reserved words of ArkTS and JavaScript: a token named after one gets "Color" after its name, rather than relying on
+# a keyword as a method name (`import` becomes `importColor`).
+RESERVED = {
+    "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum",
+    "export", "extends", "false", "finally", "for", "function", "if", "import", "in", "instanceof", "new", "null",
+    "return", "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "as",
+    "implements", "interface", "let", "package", "private", "protected", "public", "static", "yield", "type", "of",
+}
+# The static members every class already has as a constructor function: ArkTS refuses a static of the same name.
 BUILT_IN = {"name", "length", "prototype", "caller", "arguments", "call", "apply", "bind", "toString"}
 
 
 def name_of(token: str) -> str:
     name = g.camel(token)
-    return name + "Color" if name in BUILT_IN else name
+    return f"{name}Color" if name in RESERVED | BUILT_IN else name
 
 
 def pascal(element_id: str) -> str:
@@ -58,8 +67,7 @@ def arkts(root: Path) -> str:
         if not tokens:
             continue
         prefix = element["id"] + "-"
-        out += ["", f"/** {element['name']} (group {element['group']}). */",
-                f"export class {pascal(element['id'])}Tokens {{"]
+        out += ["", f"/** {element['name']} (group {element['group']}). */", f"export class {pascal(element['id'])}Tokens {{"]
         for key, shared in tokens:
             name = key[len(prefix):] if key.startswith(prefix) else key
             out.append(f"  static {name_of(name)}(c: ThemeColors): string {{")
@@ -83,8 +91,7 @@ def main() -> int:
         print(f"{OUT} is up to date")
         return 0
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    path.write_text(text, encoding="utf-8")
     print(f"wrote {OUT}")
     return 0
 

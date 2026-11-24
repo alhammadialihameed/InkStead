@@ -37,7 +37,7 @@ export class AddPageOptionsTokens {
   static tileLine(c: ThemeColors): string {
     return c.templateLine;
   }
-  static import(c: ThemeColors): string {
+  static importColor(c: ThemeColors): string {
     return c.accent;
   }
   static button(c: ThemeColors): string {
@@ -740,7 +740,7 @@ export class CardTokens {
   static buttonLabel(c: ThemeColors): string {
     return c.onAccent;
   }
-  static new(c: ThemeColors): string {
+  static newColor(c: ThemeColors): string {
     return c.accent;
   }
   static learning(c: ThemeColors): string {
@@ -1289,7 +1289,7 @@ export class DeckTileTokens {
   static meta(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
-  static new(c: ThemeColors): string {
+  static newColor(c: ThemeColors): string {
     return c.accent;
   }
   static learning(c: ThemeColors): string {
@@ -2291,7 +2291,7 @@ export class KanbanBoardTokens {
   static dropNote(c: ThemeColors): string {
     return c.onSurfaceMuted;
   }
-  static new(c: ThemeColors): string {
+  static newColor(c: ThemeColors): string {
     return c.accent;
   }
   static dot(c: ThemeColors): string {
@@ -3026,7 +3026,7 @@ export class NotebookTileTokens {
   static newFill(c: ThemeColors): string {
     return c.accent;
   }
-  static new(c: ThemeColors): string {
+  static newColor(c: ThemeColors): string {
     return c.onAccent;
   }
   static card(c: ThemeColors): string {
@@ -4998,7 +4998,7 @@ export class StudyTimerTokens {
   static progress(c: ThemeColors): string {
     return c.accent;
   }
-  static break(c: ThemeColors): string {
+  static breakColor(c: ThemeColors): string {
     return c.success;
   }
   static time(c: ThemeColors): string {
@@ -5886,7 +5886,7 @@ export class TrashRowTokens {
   static restore(c: ThemeColors): string {
     return c.accent;
   }
-  static delete(c: ThemeColors): string {
+  static deleteColor(c: ThemeColors): string {
     return c.danger;
   }
   static swipeRestore(c: ThemeColors): string {

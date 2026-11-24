@@ -4,7 +4,7 @@
 
 | Platform | File |
 |---|---|
-| iPadOS and iOS | `apple/Inkstead/Design/Tokens.swift` |
+| iPadOS and iOS | `apple/InkDesign/Sources/InkDesign/Tokens.swift` (the app gets it through `Design/InkDesignExports.swift`) |
 | Android | `android/app/src/main/java/org/inkstead/app/design/Tokens.kt` |
 | HarmonyOS | `harmony/inkdesign/src/main/ets/Tokens.ets`, in the design system's library; the app's `harmony/entry/src/main/ets/design/Tokens.ets` forwards every name |
 
