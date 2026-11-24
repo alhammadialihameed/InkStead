@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use super::webnote::{Fetched, PageFetcher, absolute, host_of, readable};
+use super::webnote::{Fetched, PageFetcher, absolute, check_web_url, host_of, readable};
 use crate::error::Result;
 use crate::library::Library;
 
@@ -274,4 +274,124 @@ fn pictures_are_on_by_default() {
     assert!(lib.web_pictures());
     lib.set_web_pictures(false).unwrap();
     assert!(!lib.web_pictures());
+}
+
+/// DOC-16: a web note reaches only the public internet. A local address
+/// (this device, the local network, a cloud's metadata address) is refused
+/// before anything is asked for: as the page, as a picture on it, or as the
+/// `source:` of a synced note being refreshed.
+#[test]
+fn check_web_url_refuses_local_addresses() {
+    for ok in [
+        "https://www.example.org/a",
+        "http://news.example/x",
+        "http://8.8.8.8/",
+        "https://[2606:4700::1111]/",
+    ] {
+        assert!(check_web_url(ok).is_ok(), "{ok}");
+    }
+    for local in [
+        "http://127.0.0.1/",
+        "http://localhost:8080/admin",
+        "http://router.lan/",
+        "http://printer.local/",
+        "http://intranet/",
+        "http://10.0.0.1/",
+        "http://172.16.4.2/",
+        "http://192.168.1.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://100.64.0.1/",
+        "http://0.0.0.0/",
+        "http://2130706433/",
+        "http://[::1]/",
+        "http://[fd00::1]/",
+        "http://[fe80::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "file:///etc/passwd",
+        "data:text/html,<p>hi</p>",
+        "ftp://files.example/x",
+    ] {
+        assert!(check_web_url(local).is_err(), "{local}");
+    }
+}
+
+#[test]
+fn only_public_addresses_are_fetched() {
+    let (_dir, lib) = library();
+    let page = |img: &str| {
+        format!(
+            "<html><head><title>Cells</title></head><body><article><h1>Cells</h1><p>{}</p>\
+             <img src=\"{img}\" alt=\"x\"></article></body></html>",
+            "Cells are the smallest units of life and they hold DNA in a nucleus. ".repeat(6)
+        )
+    };
+    let local = Saved::new(&[("http://192.168.1.1/", b"<p>router</p>", "text/html")]);
+    assert!(
+        lib.save_web_note("http://192.168.1.1/", "", true, &local)
+            .is_err()
+    );
+    assert!(
+        local.asked.lock().unwrap().is_empty(),
+        "a local page was asked for"
+    );
+
+    let html = page("http://10.0.0.7/cgi-bin/x.png");
+    let web = Saved::new(&[
+        ("https://cells.example/a", html.as_bytes(), "text/html"),
+        ("http://10.0.0.7/cgi-bin/x.png", PNG, "image/png"),
+    ]);
+    let note = lib
+        .save_web_note("https://cells.example/a", "", true, &web)
+        .unwrap();
+    assert_eq!((note.pictures, note.missing_pictures), (0, 1));
+    assert_eq!(
+        *web.asked.lock().unwrap(),
+        vec!["https://cells.example/a".to_owned()]
+    );
+
+    // A note whose source was changed to a local address (it synced, or was imported).
+    let item = lib.create_note("", "Router").unwrap();
+    lib.edit_text(&item.path, |_| {
+        Some("---\nsource: \"http://169.254.169.254/\"\n---\n# Router\n".into())
+    })
+    .unwrap();
+    let meta = Saved::new(&[("http://169.254.169.254/", b"<p>secret</p>", "text/html")]);
+    assert!(lib.refresh_web_note(&item.path, true, &meta).is_err());
+    assert!(
+        meta.asked.lock().unwrap().is_empty(),
+        "the metadata address was asked for"
+    );
+}
+
+/// A page can't fill the disk with pictures: at most MAX_PICTURES are saved.
+#[test]
+fn a_page_saves_a_bounded_number_of_pictures() {
+    let (_dir, lib) = library();
+    let n = 75;
+    let imgs: String = (0..n)
+        .map(|i| format!("<img src=\"https://cdn.example/p{i}.png\" alt=\"p{i}\">"))
+        .collect();
+    let html = format!(
+        "<html><head><title>Many</title></head><body><article><h1>Many</h1><p>{}</p>{imgs}</article></body></html>",
+        "Cells are the smallest units of life and they hold DNA in a nucleus. ".repeat(6)
+    );
+    let urls: Vec<String> = (0..n)
+        .map(|i| format!("https://cdn.example/p{i}.png"))
+        .collect();
+    let bodies: Vec<Vec<u8>> = (0..n)
+        .map(|i| format!("\u{89}PNG picture {i}").into_bytes())
+        .collect();
+    let mut pages: Vec<(&str, &[u8], &str)> =
+        vec![("https://many.example/", html.as_bytes(), "text/html")];
+    for (u, b) in urls.iter().zip(&bodies) {
+        pages.push((u.as_str(), b.as_slice(), "image/png"));
+    }
+    let web = Saved::new(&pages);
+    let note = lib
+        .save_web_note("https://many.example/", "", true, &web)
+        .unwrap();
+    // MAX_PICTURES (60), written out so this test also runs against code without it.
+    assert_eq!(note.pictures, 60);
+    assert_eq!(note.missing_pictures as usize, n - 60);
+    assert!(web.asked.lock().unwrap().len() <= 61);
 }
