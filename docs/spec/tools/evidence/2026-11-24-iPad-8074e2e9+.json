@@ -1,0 +1,17 @@
+{
+ "platform": "apple",
+ "device": "iPad",
+ "commit": "8074e2e9+",
+ "core": true,
+ "tests": [
+  ["AppOnlyScreensUITests", "testEmptyLibraryQuickActions", "Passed", 1795504925],
+  ["AppOnlyScreensUITests", "testQuickModeAndTape", "Failed", 1795504925],
+  ["AppOnlyScreensUITests", "testSettingsPages", "Passed", 1795504925],
+  ["FormulaUITests", "testAFormulaGoesBackToItsHandwriting", "Passed", 1795505072],
+  ["FormulaUITests", "testInsertAsFormulaPlacesAnObject", "Failed", 1795505072],
+  ["FormulaUITests", "testLassoThenMathOpensTheSheetWithTheLatex", "Passed", 1795505072],
+  ["LiveMathUITests", "testAMissingNameCardNamesTheVariable", "Passed", 1795505189],
+  ["LiveMathUITests", "testRewritingAValueShowsTheToastWithTheCount", "Failed", 1795505189],
+  ["LiveMathUITests", "testTappingAnAnswerOpensTheCardWithItsThreeButtons", "Passed", 1795505189]
+ ]
+}

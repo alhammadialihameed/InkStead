@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `505f7cac`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `eaf93243`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -38,19 +38,19 @@ rows and on the phone's own UI tests.
 
 | Tool | Behaviours | Core ✅ | iPad ✅ or 📝 | iPhone ✅ | Android JVM ✅ | Android tablet ✅ or 📝 | Gaps |
 |---|---|---|---|---|---|---|---|
-| [Pen](pen.md) | 9 | 5 | 9 | 9 | 3 | 4 |  |
+| [Pen](pen.md) | 9 | 5 | 9 | 8 | 3 | 4 |  |
 | [Pencil](pencil.md) | 4 | 3 | 3 | 3 | 3 | 2 |  |
 | [Highlighter](highlighter.md) | 7 | 6 | 6 | 6 | 2 | 5 |  |
 | [Eraser](eraser.md) | 10 | 4 | 7 | 8 | 5 | 4 |  |
 | [Lasso (incl. circle to lasso)](lasso.md) | 15 | 8 | 14 | 14 | 13 | 2 |  |
-| [Shapes (incl. new shapes)](shapes.md) | 15 | 14 | 11 | 10 | 9 | 4 |  |
+| [Shapes (incl. new shapes)](shapes.md) | 15 | 14 | 11 | 11 | 9 | 4 |  |
 | [Ruler](ruler.md) | 7 | 3 | 7 | 7 | 6 | 2 |  |
 | [Laser](laser.md) | 7 | 0 | 5 | 5 | 5 | 0 |  |
 | [Tape](tape.md) | 8 | 3 | 6 | 7 | 6 | 1 | 1 |
 | [Text box](text.md) | 8 | 3 | 7 | 7 | 3 | 6 |  |
-| [Table](table.md) | 9 | 6 | 4 | 3 | 4 | 3 |  |
+| [Table](table.md) | 9 | 6 | 4 | 4 | 4 | 3 |  |
 | [Formula](formula.md) | 7 | 5 | 5 | 6 | 5 | 4 | 1 |
-| [Live math](live-math.md) | 9 | 8 | 4 | 4 | 2 | 5 | 1 |
+| [Live math](live-math.md) | 9 | 8 | 5 | 4 | 2 | 5 |  |
 | [Held finger](held-finger.md) | 8 | 6 | 5 | 5 | 6 | 3 |  |
 | [Note menu](note-menu.md) | 7 | 1 | 6 | 7 | 1 | 6 |  |
 | [Sticky notes](sticky-notes.md) | 8 | 8 | 4 | 4 | 4 | 0 |  |
@@ -71,7 +71,7 @@ rows and on the phone's own UI tests.
 | T6 hover | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | — (JVM only) | — (JVM only) | — |
 | T7 hold to shape | ✅ 2 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 2 24 Nov · local |
 | T8 tray images | — | ✅ 24 Nov · stub | ✅ 24 Nov · app/stub | — | 🟡 1 skipped 24 Nov · app | ✅ 24 Nov · app | — |
-| T9 undo, redo | ✅ 1 24 Nov | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
+| T9 undo, redo | ✅ 1 24 Nov | ✅ 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
 
 ## Pencil ([pencil.md](pencil.md))
 
@@ -79,7 +79,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 width and opacity | ✅ 2 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
 | T2 tilt | ✅ 1 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
-| T3 same grain | ✅ 10 24 Nov | ✅ 9/12 24 Nov · stub | ✅ 9/12 24 Nov · stub | ✅ 24 Nov · logic/stub | ✅ 3/4 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
+| T3 same grain | ✅ 10 24 Nov | ✅ 9/12 24 Nov · stub | ✅ 9/12 24 Nov · stub | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
 | T4 hover width | — | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · logic | — (JVM only) | — (JVM only) | — |
 
 ## Highlighter ([highlighter.md](highlighter.md))
@@ -135,7 +135,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 hold to shape | ✅ 2 24 Nov | ✅ 24 Nov · logic/stub | ✅ 24 Nov · logic/stub | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
 | T2 the five | ✅ 2 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
-| T3 never by accident | ✅ 3 24 Nov | ✅ 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
+| T3 never by accident | ✅ 3 24 Nov | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
 | T4 snapping | ✅ 2 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
 | T5 shape tool | ✅ 1 24 Nov | ✅ 24 Nov · app/stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
 | T6 styling | ✅ 2 24 Nov | ✅ 24 Nov · stub | ✅ 24 Nov · stub | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | ✅ 1 24 Nov · local |
@@ -205,7 +205,7 @@ rows and on the phone's own UI tests.
 |---|---|---|---|---|---|---|---|
 | T1 insert | — | ⏳ later | ⏳ later | ✅ 24 Nov · stub | — (JVM only) | — (JVM only) | — |
 | T2 finger edits | ✅ 1 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 2 24 Nov · local |
-| T3 scroll from a table | ✅ 1 24 Nov | ✅ 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
+| T3 scroll from a table | ✅ 1 24 Nov | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
 | T4 keyboard | ✅ 1 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 structure | ✅ 1 24 Nov | ⏳ later | ⏳ later | — | ⏳ later | ⏳ later | — |
 | T6 ink in a cell | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -232,7 +232,7 @@ rows and on the phone's own UI tests.
 | T1 switch | ✅ 1 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
 | T2 answer appears | ✅ 3 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T3 variables | ✅ 4 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
-| T4 recompute | ✅ 3 24 Nov | ❌ failed 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T4 recompute | ✅ 3 24 Nov | ✅ 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 trace card | — | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T6 errors | ✅ 6 24 Nov | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T7 over other ink | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -329,16 +329,16 @@ the specs name.
 **iPad simulator (iPad Air 11-inch)**, `xcodebuild test -scheme Inkstead` with the core linked:
 
 - `InksteadTests`: 
-- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1), `LiveMathUITests` (1)
+- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1)
 
 **iPhone simulator**, `xcodebuild test -scheme Inkstead` with the core linked:
 
 - `InksteadTests`: 
-- `InksteadUITests`: `PhoneGateUITests` (4)
+- `InksteadUITests`: `PhoneGateUITests` (3)
 
 **Android tablet emulator (`Inkstead_Tablet`)**, `connectedDebugAndroidTest` with the native core:
 
-- `NoteMenuTest` (1), `PenToolTest` (1), `PencilGrainShaderTest` (1)
+- `NoteMenuTest` (1), `PenToolTest` (1)
 
 **Android phone emulator (`Inkstead_Phone`)**, `connectedDebugAndroidTest` with the native core:
 
@@ -364,7 +364,6 @@ booted simulator or emulator, resumably, and remake this file (see "How this fil
 
 - Tape T1 covers: iPad
 - Formula T4 edit and act: iPad
-- Live math T4 recompute: iPad
 
 ## How this file is made
 

@@ -106,6 +106,16 @@ run_commit() {
 printf '{"commit": "%s", "core": %s, "started": %d}\n' "$(run_commit)" \
   "$(ls "$REPO"/apple/Frameworks/*.xcframework >/dev/null 2>&1 && echo true || echo false)" "$(date +%s)" \
   >> "$OUT/sessions.jsonl"
+COMMIT=$(run_commit)
+# Whether a class's .done marker ($1) is from this commit: one from another commit (or from before markers
+# had one) means the class runs again, so --retry-failed or a resumed run never keeps an old commit's result.
+done_here() {
+  local rc secs c
+  read -r rc secs c < "$1"
+  [ "${c:-}" = "$COMMIT" ]
+}
+# Results already in the folder go into the evidence first, under the commit they ran on.
+ls "$OUT"/*.done >/dev/null 2>&1 && python3 "$REPO/tools/gate/record.py" "$OUT"
 T0=$(date +%s)
 
 # --- build once -----------------------------------------------------------------------------------
@@ -151,8 +161,11 @@ for item in $LIST; do
   target=${item%%/*}
   name=${item//\//.}
   if [ -f "$OUT/$name.done" ]; then
-    read -r rc secs < "$OUT/$name.done"
-    if [ $RETRY = 1 ] && [ "$rc" != 0 ]; then
+    read -r rc secs _ < "$OUT/$name.done"
+    if ! done_here "$OUT/$name.done"; then
+      echo "  $item: done earlier on another commit, running it again on $COMMIT"
+      rm -rf "$OUT/$name.done" "$OUT/$name.log" "$OUT/$name.xcresult" "$RETRIES/$name".retry.*
+    elif [ $RETRY = 1 ] && [ "$rc" != 0 ]; then
       # Ran before and failed: its old results go, and it runs again.
       echo "  $item: failed earlier (rc $rc), running it again"
       rm -rf "$OUT/$name.done" "$OUT/$name.log" "$OUT/$name.xcresult" "$RETRIES/$name".retry.*
@@ -176,7 +189,7 @@ for item in $LIST; do
     done
   fi
   secs=$(( $(date +%s) - C0 ))
-  echo "$rc $secs" > "$OUT/$name.done"
+  echo "$rc $secs $COMMIT" > "$OUT/$name.done"
   eval "SECS_$target=\$(( SECS_$target + secs ))"
   DONE=$((DONE + 1)); [ $rc != 0 ] && FAILED=$((FAILED + 1))
   printf '  %-48s %s  %4d s\n' "$item" "$([ $rc = 0 ] && echo ok || echo FAILED)" "$secs"

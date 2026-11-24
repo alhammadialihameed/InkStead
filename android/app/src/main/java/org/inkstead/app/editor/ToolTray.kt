@@ -127,14 +127,11 @@ fun ToolTray(
             ) {
                 trayTools(tools, state.tool).forEach { tool ->
                     val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(width = 86.dp, height = 44.dp)) {
-                        ToolButton(
-                            tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
-                            modifier = Modifier
-                                .requiredSize(width = 34.dp, height = 78.dp)
-                                .rotate(if (side == ToolbarPlacement.Left) 90f else -90f),
-                        )
-                    }
+                    // The tool lies on its side; the whole 86 × 48 dp slot takes the tap (M3 touch target).
+                    ToolButton(
+                        tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
+                        side = side,
+                    )
                 }
                 moreTools?.invoke()
                 Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
@@ -258,34 +255,61 @@ fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier, mode: String? = null) {
+private fun ToolButton(
+    tool: EditorTool,
+    selected: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    mode: String? = null,
+    side: ToolbarPlacement? = null,
+) {
     val rise by animateDpAsState(
         targetValue = if (selected) 2.dp else 16.dp,
         animationSpec = Motion.select.spec(),
         label = "toolRise",
     )
     val label = stringResource(tool.label)
+    val touch = Modifier
+        .clickable(onClick = onClick)
+        .semantics {
+            contentDescription = label
+            role = Role.Button
+            this.selected = selected
+            if (tool == EditorTool.Eraser && mode != null) stateDescription = mode
+        }
+        .testTag("tool-${tool.name}")
     org.inkstead.app.a11y.LargeToolbarLabel(label) {
-        Box(
-            modifier = modifier
-                .width(34.dp)
-                .height(78.dp)
-                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                .clickable(onClick = onClick)
-                .semantics {
-                    contentDescription = label
-                    role = Role.Button
-                    this.selected = selected
-                    if (tool == EditorTool.Eraser && mode != null) stateDescription = mode
+        if (side != null) {
+            // In the upright tray beside the page the pen lies on its side, its tip toward the page; the slot
+            // around it takes the tap.
+            Box(contentAlignment = Alignment.Center, modifier = modifier.size(width = 86.dp, height = 48.dp).then(touch)) {
+                Box(
+                    Modifier
+                        .requiredSize(width = 34.dp, height = 78.dp)
+                        .rotate(if (side == ToolbarPlacement.Left) 90f else -90f)
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                ) {
+                    Canvas(Modifier.offset(y = rise).size(width = 34.dp, height = 100.dp)) {
+                        scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+                    }
                 }
-                .testTag("tool-${tool.name}"),
-        ) {
-            Canvas(
-                Modifier
-                    .offset(y = rise)
-                    .size(width = 34.dp, height = 100.dp),
+            }
+        } else {
+            Box(
+                modifier = modifier
+                    .width(34.dp)
+                    .height(78.dp)
+                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    .then(touch),
             ) {
-                scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+                Canvas(
+                    Modifier
+                        .offset(y = rise)
+                        .size(width = 34.dp, height = 100.dp),
+                ) {
+                    scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color) }
+                }
             }
         }
     }

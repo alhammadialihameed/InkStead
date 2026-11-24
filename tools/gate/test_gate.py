@@ -293,6 +293,28 @@ class Committed(unittest.TestCase):
             self.assertNotIn(wt, open(f).read())
 
 
+class DoneMarkers(unittest.TestCase):
+    """A class marked done by a run on another commit runs again (run-ios.sh and run-android.sh)."""
+
+    def _done_here(self, script, marker, commit):
+        fn = subprocess.run(['sed', '-n', '/^done_here()/,/^}/p', os.path.join(HERE, script)],
+                            capture_output=True, text=True).stdout
+        self.assertIn('done_here', fn, script)
+        return subprocess.run(['bash', '-c', f'set -uo pipefail\nCOMMIT={commit}\n{fn}\ndone_here "$1"', 'x', marker]
+                              ).returncode == 0
+
+    def test_a_marker_counts_only_on_its_own_commit(self):
+        for script in ('run-ios.sh', 'run-android.sh'):
+            with tempfile.TemporaryDirectory() as d:
+                m = os.path.join(d, 'A.done')
+                open(m, 'w').write('0 12 abc12345\n')
+                self.assertTrue(self._done_here(script, m, 'abc12345'), script)
+                self.assertFalse(self._done_here(script, m, 'def67890'), script)
+                # A marker from before markers had a commit: run again.
+                open(m, 'w').write('0 12\n')
+                self.assertFalse(self._done_here(script, m, 'abc12345'), script)
+
+
 class RunAndroid(unittest.TestCase):
     """run-android.sh's check that the APK carries the native core."""
 
