@@ -169,8 +169,8 @@ public struct InkSidebarRow: View {
             }
         }
         .frame(minHeight: Tokens.Size.hitTarget)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // The row's own List(selection:) or Button reads it as one element with its selected trait; an element of
+        // its own here kept that trait from the button.
     }
 }
 
