@@ -383,5 +383,13 @@ export {
   InkWhoWrote
 } from './src/main/ets/security/InkSecurityPieces';
 
+// Group 10: System surfaces.
+export {
+  InkControlCenterControlLook,
+  InkLiveActivityLook,
+  InkWidgetLook
+} from './src/main/ets/system/InkSystemLooks';
+export { InkLiveViewPreview, InkWidgetPreview } from './src/main/ets/system/InkSystemPieces';
+
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';

@@ -152,6 +152,9 @@ import {
   InkDeviceIcons,
   InkDeviceSync,
   inkAuthorColors,
+  InkWidgetLook,
+  InkLiveActivityLook,
+  InkControlCenterControlLook,
   InkPenBoxLook,
   InkPenSwatchLook,
   InkTheme,
@@ -2174,6 +2177,51 @@ export default function inkDesignTest() {
       });
     });
 
+    it('group10LooksFollowTheirElementPages', 0, () => {
+      themeIds.forEach((id: ThemeId) => {
+        const c: ThemeColors = themeColors(id);
+        const widget = InkWidgetLook.of(c);
+        expect(widget.fill).assertEqual(c.surfaceRaised); // widget-fill
+        expect(widget.title).assertEqual(c.onSurface); // widget-title
+        expect(widget.icon).assertEqual(c.accent); // widget-icon
+        expect(widget.text).assertEqual(c.onSurface); // widget-text
+        expect(widget.meta).assertEqual(c.onSurfaceMuted); // widget-meta
+        expect(widget.taskMark).assertEqual(c.outlineStrong); // widget-task-mark
+        expect(widget.overdue).assertEqual(c.danger); // widget-overdue
+        expect(widget.button).assertEqual(c.accent); // widget-button
+        expect(widget.buttonLabel).assertEqual(c.onAccent); // widget-button-label
+        expect(widget.button2).assertEqual(c.surfaceSunken); // widget-button-2
+        expect(widget.button2Edge).assertEqual(c.outlineStrong); // widget-button-2-edge
+        expect(widget.button2Label).assertEqual(c.onSurface); // widget-button-2-label
+        expect(widget.accessory).assertEqual(c.surfaceSunken); // widget-accessory
+        expect(widget.accessoryContent).assertEqual(c.onSurface); // widget-accessory-content
+        expect(widget.focus).assertEqual(c.focusRing); // widget-focus
+        const liveActivity = InkLiveActivityLook.of(c);
+        expect(liveActivity.fill).assertEqual(c.surfaceRaised); // live-activity-fill
+        expect(liveActivity.icon).assertEqual(c.accent); // live-activity-icon
+        expect(liveActivity.title).assertEqual(c.onSurface); // live-activity-title
+        expect(liveActivity.text).assertEqual(c.onSurfaceMuted); // live-activity-text
+        expect(liveActivity.time).assertEqual(c.onSurface); // live-activity-time
+        expect(liveActivity.recording).assertEqual(c.danger); // live-activity-recording
+        expect(liveActivity.track).assertEqual(c.surfaceSunken); // live-activity-track
+        expect(liveActivity.progress).assertEqual(c.accent); // live-activity-progress
+        expect(liveActivity.button).assertEqual(c.surfaceSunken); // live-activity-button
+        expect(liveActivity.buttonEdge).assertEqual(c.outlineStrong); // live-activity-button-edge
+        expect(liveActivity.buttonLabel).assertEqual(c.onSurface); // live-activity-button-label
+        expect(liveActivity.action).assertEqual(c.accent); // live-activity-action
+        expect(liveActivity.focus).assertEqual(c.focusRing); // live-activity-focus
+        expect(liveActivity.island).assertEqual(c.onSurface); // live-activity-island
+        expect(liveActivity.islandText).assertEqual(c.surface); // live-activity-island-text
+        const controlCenterControl = InkControlCenterControlLook.of(c);
+        expect(controlCenterControl.tile).assertEqual(c.surfaceRaised); // control-center-control-tile
+        expect(controlCenterControl.symbol).assertEqual(c.accent); // control-center-control-symbol
+        expect(controlCenterControl.title).assertEqual(c.onSurface); // control-center-control-title
+        expect(controlCenterControl.subtitle).assertEqual(c.onSurfaceMuted); // control-center-control-subtitle
+        expect(controlCenterControl.active).assertEqual(c.accent); // control-center-control-active
+        expect(controlCenterControl.activeLabel).assertEqual(c.onAccent); // control-center-control-active-label
+        expect(controlCenterControl.focus).assertEqual(c.focusRing); // control-center-control-focus
+      });
+    });
     it('widthSliderScaleGivesEachDecadeRoom', 0, () => {
       expect(Math.round(InkWidthScale.position(0.2))).assertEqual(0);
       expect(Math.round(InkWidthScale.position(2))).assertEqual(50);
@@ -2197,7 +2245,7 @@ export default function inkDesignTest() {
       ['switch', 'button', 'checkbox', 'segmented-control', 'tabs', 'slider', 'stepper',
         'text-field', 'search-field', 'tag-chip', 'filter-menu-chip', 'choice-card', 'date-quick-picks', 'calendar',
         'composer', 'dialog', 'font-picker', 'sheet', 'popover', 'list-menu', 'card', 'section-header', 'find-bar', 'toolbar', 'tab-bar', 'sidebar', 'side-panel',
-        'document-tabs', 'split-view', 'page-position-pill', 'banner', 'toast', 'tip', 'sync-status', 'progress',
+        'edit-bar', 'document-tabs', 'floating-window', 'quick-switcher', 'split-view', 'page-position-pill', 'banner', 'toast', 'tip', 'sync-status', 'progress',
         'empty-state', 'context-bar', 'badge', 'reminder-card', 'stat-tile', 'numbered-steps', 'consent-sheet',
         'list-row', 'settings-rows', 'notebook-tile', 'cover-picker', 'folder-look-picker', 'search-result', 'trash-row',
         'version-history', 'quick-capture', 'template-tile', 'swatch', 'width-picker', 'width-slider',
@@ -2210,9 +2258,14 @@ export default function inkDesignTest() {
         'presenter-bar', 'pdf-selection-menu', 'highlight-colors', 'extra-margin', 'excerpt', 'pdf-form-field', 'epub-reader-settings', 'look-up-card',
         'flashcard', 'review-buttons', 'study-statistics', 'streak', 'study-timer', 'deck-tile', 'quiz', 'card-mark', 'writing-pad', 'task-row',
         'recording-bar', 'audio-player', 'transcript', 'assistant-messages', 'recognition-result', 'ask-card', 'note-views-panel',
-        'camera-controls', 'crop-handles', 'qr-pairing', 'recovery-code', 'device-row', 'sharing-row', 'author-colors', 'app-lock', 'onboarding-step'].forEach((id: string) => {
+        'camera-controls', 'crop-handles', 'qr-pairing', 'recovery-code', 'device-row', 'sharing-row', 'author-colors', 'app-lock', 'onboarding-step', 'widget', 'live-activity',
+        'control-center-control'].forEach((id: string) => {
         expect(ids.indexOf(id) >= 0).assertTrue();
       });
+      // Group 10, System surfaces: all 3 elements (Control Center control is a note: HarmonyOS has none).
+      expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 10).length).assertEqual(3);
+      // All 134 element pages are in the gallery.
+      expect(InkGalleryCatalog.ENTRIES.length).assertEqual(134);
       // Group 9, Security, devices and sharing: all 9 elements.
       expect(InkGalleryCatalog.ENTRIES.filter((e) => e.group === 9).length).assertEqual(9);
       // Group 8, Recording and assistant: all 7 elements.

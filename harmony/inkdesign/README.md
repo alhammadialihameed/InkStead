@@ -167,3 +167,13 @@ device row's state is `InkDeviceSync` here, since `InkSyncState` is group 3's Sy
 | Author colors (a proposal until #310) | `InkAuthorRun`, `InkAuthorLegend`, `InkAuthorAvatar`, `InkWhoWrote`, `inkAuthorColors` | none | "… Written by Noor." |
 | App lock | `InkAppLock`, `InkLockShield`, `InkLockedTab` | none (over User Authentication Kit) | Privacy mode hides the recent-tasks picture |
 | Onboarding step | `InkOnboardingStep`, `InkStepDots`, `InkPromise` | none | "Step 2 of 3. …" |
+
+## Group 10, System surfaces
+
+| Element | Code | Ladder step | Check on a device |
+|---|---|---|---|
+| Widget | `InkWidgetLook`, `InkWidgetPreview` (gallery); the app's service widget (`widget/pages/CaptureCard`) takes the widget tokens as color resources, light and dark | native (ArkTS service widget) | The card in dark mode; "Write, button" |
+| Live Activity | `InkLiveActivityLook`, `InkLiveViewPreview` (gallery) | native (Live View Kit, or an ongoing notification) | Whether Live View Kit lets Inkstead in |
+| Control Center control | `InkControlCenterControlLook` only | none: HarmonyOS Control Panel has no place for apps | The lock screen's note entry |
+
+The gallery now holds all 134 element pages; the local test checks the count.
