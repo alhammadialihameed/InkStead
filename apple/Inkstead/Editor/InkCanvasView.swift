@@ -1041,7 +1041,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var delegate: InkCanvasDelegate? { canvas?.delegate }
 
     /// The page point at the view's top left: zero on paper, minus the extent on a whiteboard.
-    private(set) var origin: CGPoint = .zero
+    private(set) var origin: CGPoint = .zero { didSet { objectAXElements = nil } }
 
     // Layers, bottom to top. All but the content layer live in page points.
     private let contentLayer = CALayer()
@@ -1138,14 +1138,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     var authorColors: [String: UInt32] = [:] {
         didSet { if oldValue != authorColors { renderAll() } }
     }
-    private var objects: [String: InkObject] = [:]
+    private var objects: [String: InkObject] = [:] { didSet { objectAXElements = nil } }
     private var sequence: [String: Int] = [:]
     private var nextSequence = 0
     private var layers: [InkLayer] = []
     private var art: InkTemplateArt?
     private var rtl = false
-    private(set) var renderContext = CanvasRenderContext()
-    private var hiddenIDs: Set<String> = []
+    private(set) var renderContext = CanvasRenderContext() { didSet { objectAXElements = nil } }
+    private var hiddenIDs: Set<String> = [] { didSet { objectAXElements = nil } }
     private(set) var events: [PlannerEventChip] = []
     // M5 replay (AUD-03): items hidden or faded at the playback time, and the
     // ids of stamped ink that gets a dotted underline.
@@ -1728,6 +1728,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
     }
 
+    /// The text boxes', images' and other objects' elements, made again only when the objects, the
+    /// hidden ones, the origin, the render context, the size or the reading direction change: each
+    /// read laid every text box out again with Core Text (about 70 ms on the welcome notebook), and
+    /// VoiceOver, Voice Control and the UI tests read them often.
+    private var objectAXElements: (bounds: CGRect, rtl: Bool, elements: [UIAccessibilityElement])?
+
     /// The page, then its text boxes and images in reading order, each its
     /// own element with its text or alt text.
     override var accessibilityElements: [Any]? {
@@ -1735,6 +1741,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             summaryElement.accessibilityFrameInContainerSpace = bounds
             summaryElement.accessibilityCustomActions = pageActions()
             let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            // The text box or table cell being edited is reachable too.
+            let editing: [Any] = textEditor.map { [$0] } ?? []
+            return [summaryElement] + rulerElement() + tapeElements() + liveMathElements() + editing + objectElements(rtl: rtl)
+        }
+        set {}
+    }
+
+    private func objectElements(rtl: Bool) -> [UIAccessibilityElement] {
+        if let cached = objectAXElements, cached.bounds == bounds, cached.rtl == rtl { return cached.elements }
+        let elements = Perf.measure("accessibility: page objects") { () -> [UIAccessibilityElement] in
             let items = objects.values.filter { !hiddenIDs.contains($0.id) }.compactMap { object -> (CGRect, PageObjectDescription)? in
                 if let video = PageVideo(object) {
                     // "Video, 12:14, <title>" (PAG-27).
@@ -1750,9 +1766,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 return (itemBounds(of: object).offsetBy(dx: -origin.x, dy: -origin.y), description)
             }
             let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
-            // The text box or table cell being edited is reachable too.
-            let editing: [Any] = textEditor.map { [$0] } ?? []
-            return [summaryElement] + rulerElement() + tapeElements() + liveMathElements() + editing + ordered.map { frame, description in
+            return ordered.map { frame, description in
                 let element = UIAccessibilityElement(accessibilityContainer: self)
                 element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
                 element.accessibilityLabel = description.label
@@ -1760,7 +1774,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 return element
             }
         }
-        set {}
+        objectAXElements = (bounds, rtl, elements)
+        return elements
     }
 
     /// Each tape strip as a button: "Tape, covered", and activating it reveals or covers it
