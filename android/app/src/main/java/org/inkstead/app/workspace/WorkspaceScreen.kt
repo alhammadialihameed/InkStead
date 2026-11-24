@@ -115,6 +115,13 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
 
     /** The screen each tab opens, by path; restored tabs get theirs when they are first shown. */
     private val docs = mutableStateMapOf<String, OpenDoc>()
+
+    /**
+     * The page each open notebook or PDF shows now, by path. Saved with the tabs, so a tab opens there again, but kept
+     * out of [workspace]: scrolling changes the page again and again, and [workspace] is state the app around the
+     * editor reads (the tabs, the document host), which a page change would rebuild each time.
+     */
+    private val pages = HashMap<String, String?>()
     private val saving = Mutex()
 
     fun docOf(path: String): OpenDoc? = docs[path]
@@ -129,11 +136,27 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
         if (next.isEmpty) shown = false
         val paths = next.tabs.mapTo(HashSet()) { it.path }
         docs.keys.filter { it !in paths }.forEach { docs.remove(it) }
+        pages.keys.filter { it !in paths }.forEach { pages.remove(it) }
         if (!persistent) return
+        save(next)
+    }
+
+    /** The page the tab of [path] shows now, saved so the tab opens there again; [workspace] stays as it is. */
+    fun setPage(path: String, page: String?) {
+        if (workspace.indexOf(path) < 0 || (pages.containsKey(path) && pages[path] == page)) return
+        pages[path] = page
+        if (persistent) save(workspace)
+    }
+
+    /** [w] with the pages the tabs show now. */
+    private fun withPages(w: Workspace): Workspace = pages.entries.fold(w) { acc, (path, page) -> acc.withPage(path, page) }
+
+    private fun save(next: Workspace) {
         scope.launch {
             saving.withLock {
-                val saved = withContext(Dispatchers.IO) { runCatching { store().save(next) }.getOrNull() } ?: return@withLock
-                if (workspace == next && saved != next) workspace = saved
+                val saved = withContext(Dispatchers.IO) { runCatching { store().save(withPages(next)) }.getOrNull() } ?: return@withLock
+                // What the core changed besides the pages comes back (a page is only a place to open at).
+                if (workspace == next && saved != withPages(next)) workspace = saved
             }
         }
     }
@@ -187,6 +210,7 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
         opened.activeTab?.let { tab -> next = next.activate(next.indexOf(tab.path)) }
         docs.clear()
         docs.putAll(keep)
+        pages.clear()
         workspace = saved
         update(next)
         shown = (show || shown) && !next.isEmpty
@@ -195,6 +219,7 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
     /** Another library opened: its own tabs, behind its library. */
     fun reload() {
         docs.clear()
+        pages.clear()
         workspace = Workspace()
         shown = false
         if (persistent) scope.launch { restore(show = false) }

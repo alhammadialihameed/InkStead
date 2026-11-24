@@ -951,7 +951,7 @@ private fun AppFrameBody(
                     DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
                         workspace.shown = false
                         go(Place.Tag(tag))
-                    }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
+                    }, onPage = { path, page -> workspace.setPage(path, page) }, onDocument = { workspace.open(it) })
                 }
             }
             }
@@ -1265,6 +1265,7 @@ private fun NotebookHost(
         runCatching { repository.openEditor(doc.id, doc.pageId) }.getOrNull()
             .also { org.inkstead.app.perf.PerfFrames.end("open editor") }
     }
+    androidx.compose.runtime.SideEffect { org.inkstead.app.editor.EditorCompositions.host++ }
     LaunchedEffect(controller) { org.inkstead.app.perf.PerfFrames.endAtNextFrame("open notebook") }
     DisposableEffect(controller) {
         val listener: (String?) -> Unit = { controller?.remoteChanged() }

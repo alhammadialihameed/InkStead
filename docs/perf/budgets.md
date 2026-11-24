@@ -523,6 +523,23 @@ What this says:
    emulator, where the tablet had room to spare (152 and 50 ms). The phone emulator draws with the same Mac GPU at a
    higher pixel density; only a phone can say whether these hold.
 
+**The same day, a second window: what a page change costs (phone emulator).** A trace of the scroll showed the app's
+own composables (the tabs, the document host) running while the page scrolled. Every page change wrote the page into
+the tab's saved place, which was Compose state the whole app reads; it is now kept apart (`WorkspaceState`, as the
+iPad's `followedPages` already is; HarmonyOS only tells the core). On the phone emulator, three runs each, alternating:
+
+| Build | Page layer, median interval | p90 | Go to another page |
+|---|---|---|---|
+| main `3328a697` | 41 to 56 ms | 80 to 147 ms | 94 to 293 ms |
+| With the change | 38 to 46 ms | 75 to 141 ms | 157 to 233 ms |
+
+Within the spread: the larger part of a page change is the editor screen itself, which runs again once per page
+change because it reads the editor's state as one value (`PageChangeRecompositionTest`: two page changes, two
+compositions, with and without the change). Narrowing that belongs to the editor's rebuild in Phases 3 and 4. Two
+more things from this window: pinch zoom does not work on the phone (the system's own two-finger input, in a test,
+leaves the scale as it is), a bug of the app, not of argent's input; and the title's page number for the screen reader
+was right after all (argent's `describe` had shown an old tree).
+
 ## The first notebook opened after a launch, warmed up (#183), iPad simulator, 24 November 2026
 
 The first notebook opened after a launch took about 200 ms more than the next ones.
