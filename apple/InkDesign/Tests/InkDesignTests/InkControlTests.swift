@@ -269,3 +269,36 @@ final class InkTabsStepperTextFieldTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkSearchAndChipTests: XCTestCase {
+    func testEveryChipStateDrawsItsTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            for (selected, enabled) in [(false, true), (true, true), (false, false), (true, false)] {
+                let look = InkChipLook.of(selected: selected, enabled: enabled, theme.colors)
+                let image = try Pixels(InkChipBody(label: Text(verbatim: "homework"), selected: selected, enabledOverride: enabled, focusedOverride: false), theme: theme)
+                let state = "\(theme.rawValue), \(selected ? "selected" : "rest")\(enabled ? "" : ", disabled")"
+                // The chip is drawn 32 pt high in the middle of its 44 pt target.
+                let top = (image.height - InkChipMetrics.height) / 2
+                try image.assert(x: image.width / 2, y: top + 0.5, is: look.edge, "edge, \(state)")
+                try image.assert(x: 7, y: image.height / 2, is: look.fill, "fill, \(state)")
+                try image.assertClear(x: image.width / 2, y: 1, "outside the chip, \(state)")
+            }
+            XCTAssertEqual(InkChipLook.of(selected: true, enabled: true, theme.colors).edgeWidth, 1.5)
+            XCTAssertEqual(InkChipLook.of(selected: true, enabled: true, theme.colors).check, TagChipTokens.check(theme.colors))
+        }
+    }
+
+    func testTheSearchBoxIsSunkenWithItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            for enabled in [true, false] {
+                let look = InkSearchLook.of(enabled: enabled, theme.colors)
+                let image = try Pixels(InkSearchBox(look: look) { Text(verbatim: "") }.frame(width: 240), theme: theme)
+                try image.assert(x: 120, y: 0.5, is: look.edge, "edge, \(theme.rawValue), enabled \(enabled)")
+                try image.assert(x: 120, y: image.height / 2, is: SearchFieldTokens.fill(theme.colors), "fill, \(theme.rawValue)")
+            }
+            XCTAssertEqual(InkSearchLook.of(enabled: true, theme.colors).placeholder, SearchFieldTokens.placeholder(theme.colors))
+            XCTAssertEqual(InkSearchLook.of(enabled: false, theme.colors).edge, SearchFieldTokens.disabled(theme.colors))
+        }
+    }
+}

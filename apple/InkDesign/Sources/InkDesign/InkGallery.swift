@@ -22,6 +22,10 @@ public struct InkGallery: View {
     @State private var badServer = "sync example"
     @State private var password = ""
     @State private var cue = ""
+    @State private var query = ""
+    @State private var homework = true
+    @State private var exams = false
+    @State private var tags = ["chemistry", "biology"]
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -41,6 +45,8 @@ public struct InkGallery: View {
                 section("Tabs") { tabsSection }
                 section("Stepper") { steppers }
                 section("Text field") { textFields }
+                section("Search field") { searchFields }
+                section("Tag chip") { chips }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -232,6 +238,43 @@ public struct InkGallery: View {
             InkTextField(Text("Dimmed"), text: .constant("read only"))
                 .disabled(true)
                 .accessibilityIdentifier("gallery.textField.disabled")
+        }
+    }
+
+    private var searchFields: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkSearchField(Text("Search templates"), text: $query, cancelLabel: Text("Cancel"), shortcut: true)
+                .accessibilityIdentifier("gallery.search")
+            InkSearchField(Text("Dimmed"), text: .constant(""), cancelLabel: Text("Cancel"))
+                .disabled(true)
+                .accessibilityIdentifier("gallery.search.disabled")
+        }
+    }
+
+    private var chips: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Toggle("Homework", isOn: $homework).toggleStyle(.inkChip).accessibilityIdentifier("gallery.chip.homework")
+                Toggle("Exams", isOn: $exams).toggleStyle(.inkChip).accessibilityIdentifier("gallery.chip.exams")
+                Button("chemistry") {}.buttonStyle(.inkTag).accessibilityIdentifier("gallery.chip.tag")
+                InkNewLabel(Text("New"))
+            }
+            HStack(spacing: Tokens.Spacing.s2) {
+                ForEach(tags, id: \.self) { tag in
+                    InkRemovableChip(Text(verbatim: tag), removeLabel: Text("Remove \(tag)")) { tags.removeAll { $0 == tag } }
+                }
+            }
+            .accessibilityIdentifier("gallery.chip.removable")
+            Toggle("Dimmed", isOn: .constant(true)).toggleStyle(.inkChip).disabled(true)
+                .accessibilityIdentifier("gallery.chip.disabled")
+            stateRow {
+                state("rest") { InkChipBody(label: Text("homework"), selected: false) }
+                state("pressed") { InkChipBody(label: Text("homework"), selected: false, pressed: true) }
+                state("selected") { InkChipBody(label: Text("homework"), selected: true) }
+                state("focused") { InkChipBody(label: Text("homework"), selected: false, focusedOverride: true) }
+                state("disabled") { InkChipBody(label: Text("homework"), selected: false, enabledOverride: false) }
+                state("selected-disabled") { InkChipBody(label: Text("homework"), selected: true, enabledOverride: false) }
+            }
         }
     }
 

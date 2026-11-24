@@ -162,6 +162,36 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "", "Clear empties the field")
     }
 
+    /// Search field: a search field for VoiceOver; typing shows Clear and Cancel; Cancel empties and leaves it.
+    func testTheSearchFieldClearsAndCancels() {
+        let field = app.searchFields["Search templates"].firstMatch.exists
+            ? app.searchFields["Search templates"].firstMatch : app.textFields["Search templates"].firstMatch
+        scrollTo(field)
+        field.tap()
+        field.typeText("lab")
+        XCTAssertTrue(app.buttons["Clear text"].waitForExistence(timeout: 2))
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.exists)
+        cancel.tap()
+        XCTAssertFalse(app.buttons["Clear text"].exists)
+        XCTAssertNotEqual(field.value as? String, "lab")
+    }
+
+    /// Tag chip: a filter toggles and reads selected; × removes the chip and is read as "Remove …".
+    func testChipsToggleAndRemove() {
+        let homework = app.buttons["gallery.chip.homework"]
+        scrollTo(homework)
+        XCTAssertTrue(homework.isSelected)
+        homework.tap()
+        XCTAssertFalse(homework.isSelected)
+        XCTAssertGreaterThanOrEqual(homework.frame.height, 44)
+        let remove = app.buttons["Remove chemistry"]
+        XCTAssertTrue(remove.exists)
+        remove.tap()
+        XCTAssertFalse(app.buttons["Remove chemistry"].exists)
+        XCTAssertTrue(app.buttons["Remove biology"].exists)
+    }
+
     private func isOn(_ element: XCUIElement) -> Bool {
         element.isSelected || (element.value as? String) == "1"
     }
