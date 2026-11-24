@@ -150,7 +150,6 @@ import {
   InkAppLockLook,
   InkOnboardingStepLook,
   InkDeviceIcons,
-  InkDeviceSync,
   inkAuthorColors,
   InkWidgetLook,
   InkLiveActivityLook,
@@ -2172,8 +2171,9 @@ export default function inkDesignTest() {
         expect(pairs[0].wash).assertEqual(c.successContainer);
         expect(pairs[1].line).assertEqual(c.warning);
         const device = InkDeviceRowLook.of(c);
-        expect(InkDeviceIcons.stateColor(device, InkDeviceSync.SYNCED)).assertEqual(device.synced);
-        expect(InkDeviceIcons.stateColor(device, InkDeviceSync.OFFLINE)).assertEqual(device.offline);
+        expect(InkDeviceIcons.stateColor(device, InkSyncState.SYNCED)).assertEqual(device.synced);
+        expect(InkDeviceIcons.stateColor(device, InkSyncState.OFFLINE)).assertEqual(device.offline);
+        expect(InkDeviceIcons.stateColor(device, InkSyncState.ATTENTION)).assertEqual(c.danger);   // device-row-danger
       });
     });
 
