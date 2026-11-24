@@ -9,9 +9,10 @@ elsewhere and are not read: a pass on a retry is flaky, not green.
 
 Writes docs/spec/tools/evidence/<date>-<device>-<commit>.json: the platform, device, commit and whether the
 real core was in the app, then one line per test: class, method, result and when it ran. Recording the same
-run again (a class rerun) keeps each test's newest result. The commit and the core come from run.json in the
-run folder (the runners write it); for an older run, from --commit or the worktree's commit when the run began
-(its reflog), and the core is then unknown (null)."""
+run again (a class rerun) keeps each test's newest result. Each result gets the commit and core of the runner
+start it belongs to (sessions.jsonl in the run folder, one line per start), so a --retry-failed in an older
+folder keeps the old results under their own commit. A result from before any known start gets --commit or
+the worktree's commit at that time (its reflog), and an unknown core (null)."""
 import argparse, datetime, glob, json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -71,23 +72,47 @@ def write(path, meta, tests):
         f.write(' "tests": [\n  ' + ',\n  '.join(lines) + '\n ]\n}\n')
 
 
+def sessions(folder):
+    """The runner's starts in this folder, oldest first: (started, commit, core). sessions.jsonl has one line
+    per start; run.json (written once by earlier runners) counts as a start before everything."""
+    out = []
+    path = os.path.join(folder, 'sessions.jsonl')
+    if os.path.exists(path):
+        for line in open(path):
+            if line.strip():
+                s = json.loads(line)
+                out.append((s.get('started', 0), s['commit'], s.get('core')))
+    legacy = os.path.join(folder, 'run.json')
+    if os.path.exists(legacy):
+        r = json.load(open(legacy))
+        out.append((0, r['commit'], r.get('core')))
+    return sorted(out)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     a.add_argument('folder')
     a.add_argument('--out', default=DEFAULT_OUT)
-    a.add_argument('--commit')
+    a.add_argument('--commit', help='the commit of results from before the first session the folder knows')
     args = a.parse_args()
     folder = os.path.abspath(args.folder)
-    run = {}
-    if os.path.exists(os.path.join(folder, 'run.json')):
-        run = json.load(open(os.path.join(folder, 'run.json')))
-    core = run.get('core')
+    known = sessions(folder)
     os.makedirs(args.out, exist_ok=True)
-    written = 0
+
+    def made_with(ts):
+        """(commit, core) of the session a result at `ts` belongs to: the last one started before it. A folder
+        reused by --retry-failed keeps the old results under the commit they ran on."""
+        before = [s for s in known if s[0] <= ts]
+        if before:
+            return before[-1][1], before[-1][2]
+        return args.commit or head(folder, at=ts), None
+
+    groups = {}
     for (platform, device), found in collect(folder).items():
-        if not found:
-            continue
-        commit = run.get('commit') or args.commit or head(folder, at=min(f[3] for f in found))
+        for c, m, r, ts in found:
+            commit, core = made_with(ts)
+            groups.setdefault((platform, device, commit, core), []).append((c, m, r, ts))
+    for (platform, device, commit, core), found in groups.items():
         day = datetime.datetime.fromtimestamp(min(f[3] for f in found)).strftime('%Y-%m-%d')
         path = os.path.join(args.out, f'{day}-{device}-{commit}.json')
         tests = {}
@@ -98,9 +123,8 @@ def main():
             if (c, m) not in tests or ts >= tests[(c, m)][1]:
                 tests[(c, m)] = (r, ts)
         write(path, dict(platform=platform, device=device, commit=commit, core=core), tests)
-        written += 1
         print(f'{len(tests)} tests -> {os.path.relpath(path)}', file=sys.stderr)
-    if not written:
+    if not groups:
         print(f'no results in {folder}', file=sys.stderr)
 
 

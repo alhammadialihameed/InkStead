@@ -112,8 +112,9 @@ run_commit() {
   git -C "$REPO" diff --quiet HEAD -- 2>/dev/null || c="$c+"
   echo "$c"
 }
-# Written when the run starts; a run that goes on where it stopped keeps it.
-[ -f "$OUT/run.json" ] || printf '{"commit": "%s", "core": %s}\n' "$(run_commit)" "$CORE" > "$OUT/run.json"
+# Each start of the runner, for record.py: a result belongs to the last start before it, so classes run
+# again later (--retry-failed) get their own commit and the earlier ones keep theirs.
+printf '{"commit": "%s", "core": %s, "started": %d}\n' "$(run_commit)" "$CORE" "$(date +%s)" >> "$OUT/sessions.jsonl"
 adb -s "$SERIAL" install -r -t "$APK" > "$OUT/install.log" 2>&1 \
   && adb -s "$SERIAL" install -r -t "$TEST_APK" >> "$OUT/install.log" 2>&1 \
   || { echo "install failed: $OUT/install.log" >&2; exit 4; }
