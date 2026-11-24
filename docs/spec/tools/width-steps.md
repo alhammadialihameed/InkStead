@@ -14,7 +14,7 @@ each pen, thin to thick, with the pen's default width in the middle, drawn as th
 | Calligraphy | 1 mm | 2 mm | 4 mm |
 | Soft paint | 2 mm | 4 mm | 8 mm |
 | Brush | 0.8 mm | 1.5 mm | 3 mm |
-| Masking tape | 5 mm | 8 mm | 15 mm |
+| Masking tape | 5 mm | 8 mm | 12 mm |
 | Watercolor | 8 mm | 14 mm | 20 mm |
 
 The eraser keeps its own three sizes (2, 5 and 12 mm, PEN-10). The middle step is each pen's default

@@ -55,7 +55,7 @@ object PenDefaults {
         PenTool.Calligraphy -> listOf(1f, 2f, 4f)
         PenTool.SoftPaint -> listOf(2f, 4f, 8f)
         PenTool.Brush -> listOf(0.8f, 1.5f, 3f)
-        PenTool.Tape -> listOf(5f, 8f, 15f)
+        PenTool.Tape -> listOf(5f, 8f, 12f)
         // A broad brush (PEN-34): 14 mm on the design.
         PenTool.Watercolor -> listOf(8f, 14f, 20f)
     }.map { mm(it) }
