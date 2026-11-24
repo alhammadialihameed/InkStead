@@ -59,7 +59,7 @@ answers:
 
 | App | Test | Models |
 |---|---|---|
-| Android | `TouchReplayTest` (`testDebugUnitTest`) | `StubPageTouchModel`; `NativePageTouch` on the core built for this computer (JNA, `core/target/debug` or `CARGO_TARGET_DIR`) |
+| Android | `TouchReplayTest` (`testDebugUnitTest`); `TouchReplayOnCoreTest` (`testDebugTouchReplayOnCore`, run after it, the only JVM test that loads the core) | `StubPageTouchModel`; `NativePageTouch` on the core built for this computer (JNA, `core/target/debug` or `CARGO_TARGET_DIR`) |
 | iPad, iPhone | `TouchReplayTests` in the simulator; `apple/scripts/touch-replay.sh` on the Mac without one | `StubPageTouchModel`; `CorePageTouchModel` on the core |
 | HarmonyOS | `TouchReplay.test.ets` (local tests) | `StubTouchModel` (the native module doesn't load in local tests) |
 

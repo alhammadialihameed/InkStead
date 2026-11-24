@@ -2,6 +2,10 @@
 
 import CoreGraphics
 import Foundation
+#if !TOUCH_REPLAY_ON_MAC
+// In the test target; scripts/touch-replay.sh compiles this file with the app's touch sources.
+@testable import Inkstead
+#endif
 
 /// The touches recorded on devices (Phase 0, docs/perf/touch-recordings.md)
 /// and what the core gives for each, as the core's tests keep them in

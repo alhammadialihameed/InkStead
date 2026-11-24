@@ -24,7 +24,7 @@ cp "$work/bind/InksteadFFI.modulemap" "$work/mod/module.modulemap"
 xcrun swiftc -emit-module -emit-library -parse-as-library -module-name InksteadCore \
   -I "$work/mod" "$work/bind/InksteadCore.swift" -L "$target/debug" -linkstead_ffi \
   -emit-module-path "$work/mod/InksteadCore.swiftmodule" -o "$work/libInksteadCore.dylib"
-xcrun swiftc -I "$work/mod" -L "$work" -lInksteadCore -L "$target/debug" -linkstead_ffi \
+xcrun swiftc -D TOUCH_REPLAY_ON_MAC -I "$work/mod" -L "$work" -lInksteadCore -L "$target/debug" -linkstead_ffi \
   -Xlinker -rpath -Xlinker "$work" -Xlinker -rpath -Xlinker "$target/debug" \
   "$apple/Inkstead/Core/TouchModelTypes.swift" "$apple/Inkstead/Core/CoreAdapter+Touch.swift" \
   "$apple/InksteadTests/TouchReplay.swift" "$apple/scripts/touch-replay/Shims.swift" \

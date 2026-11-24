@@ -18,7 +18,7 @@ import java.io.File
  */
 class TouchReplayTest {
     /** The replays, from the core's fixtures (Gradle runs the tests in android/app). */
-    private fun replays(): List<File> {
+    internal fun replays(): List<File> {
         val dir = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, "core/crates/inkstead-core/tests/fixtures/touch/replayed") }
             .first { it.isDirectory }
@@ -44,7 +44,7 @@ class TouchReplayTest {
     }
 
     /** Plays one replay through [model]; returns the differences from the core, by touch. */
-    private fun differences(model: PageTouchModel, replay: JSONObject): List<String> {
+    internal fun differences(model: PageTouchModel, replay: JSONObject): List<String> {
         val settings = replay.getJSONObject("settings")
         model.setRules(rules(settings))
         model.setWhiteboard(settings.getBoolean("whiteboard"))
@@ -76,28 +76,6 @@ class TouchReplayTest {
             }
         }
         return out
-    }
-
-    /**
-     * The adapter the app uses (NativePageTouch on the core's touch model, through the bindings),
-     * found by name as the app finds it. Without the core's bindings in this build there is none.
-     */
-    private fun nativeFactory(): PageTouchFactory? = runCatching {
-        Class.forName(PageTouches.NATIVE_CLASS).getField("INSTANCE").get(null) as PageTouchFactory
-    }.getOrNull()
-
-    @Test
-    fun everyRecordedTouchMeansWhatItMeansInTheCoreThroughTheAppsAdapter() {
-        val factory = nativeFactory()
-        org.junit.Assume.assumeTrue("this build has no core bindings", factory != null)
-        val host = System.getProperty("inkstead.hostCore")
-        val failures = replays().flatMap { f ->
-            val model = runCatching { factory!!.newModel(null) }.getOrElse {
-                throw AssertionError("the core for this computer did not load from $host: $it", it)
-            }
-            differences(model, JSONObject(f.readText())).take(3).map { "${f.nameWithoutExtension}: $it" }
-        }
-        assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
     /** The stub, which builds without the core use, follows the same rules. */
