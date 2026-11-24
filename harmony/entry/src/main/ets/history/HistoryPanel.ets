@@ -23,7 +23,7 @@ import {
 } from './HistoryLogic';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -139,13 +139,14 @@ export struct HistoryPanel {
     Column() {
       if (!this.wide && this.current() !== undefined) {
         Row() {
-          Button($r('app.string.back'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.back'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'historyBack',
+            onTap: () => {
               this.selected = '';
-            })
-            .id('historyBack')
+            }
+          })
         }
         .width('100%')
       }
@@ -300,22 +301,22 @@ export struct HistoryPanel {
           this.loadPreview();
         })
         .id('historyShowChanges')
-        Button($r('app.string.history_name_version'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget - 8)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.history_name_version'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'historyName',
+          onTap: () => {
             this.nameText = v.name ?? '';
             this.naming = true;
-          })
-          .id('historyName')
-        Button($r('app.string.history_restore_version'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .height(Size.hitTarget - 8)
-          .enabled(!this.isNewest(v) || v.reason === 'before-change')
-          .onClick(() => this.confirmRestore(v))
-          .id('historyRestore')
+          }
+        })
+        InkButton({
+          label: $r('app.string.history_restore_version'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.isNewest(v) || v.reason === 'before-change',
+          controlId: 'historyRestore',
+          onTap: () => this.confirmRestore(v)
+        })
       }
       .width('100%')
       .padding(edges(Spacing.s6, Spacing.s6, Spacing.s3, Spacing.s3))
@@ -331,14 +332,18 @@ export struct HistoryPanel {
             }
           })
             .layoutWeight(1)
-          Button($r('app.string.history_save'))
-            .onClick(() => this.saveName(v))
-          Button($r('app.string.history_cancel'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.history_save'),
+            variant: InkButtonVariant.PRIMARY,
+            onTap: () => this.saveName(v)
+          })
+          InkButton({
+            label: $r('app.string.history_cancel'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => {
               this.naming = false;
-            })
+            }
+          })
         }
         .width('100%')
         .padding(edges(Spacing.s6, Spacing.s6, 0, Spacing.s3))

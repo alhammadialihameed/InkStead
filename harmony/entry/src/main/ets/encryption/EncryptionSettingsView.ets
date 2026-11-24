@@ -13,7 +13,7 @@ import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
 import { Announcer } from '../common/Accessibility';
 import { inkDialog } from '../design/SheetStyle';
-import { InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
 
 /** "Lock after" choice labels. */
 export function autoLockLabel(minutes: number): Resource {
@@ -381,28 +381,26 @@ export struct EncryptionSettingsView {
 
   @Builder
   primary(label: Resource, buttonId: string, action: () => void) {
-    Button(label)
-      .fontColor(this.c().onAccent)
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .backgroundColor(this.c().accent)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      fill: true,
+      controlId: buttonId,
+      onTap: () => action()
+    })
       .width('100%')
-      .height(Size.hitTarget + 4)
-      .onClick(() => action())
-      .id(buttonId)
   }
 
   @Builder
   secondary(label: Resource, buttonId: string, action: () => void) {
-    Button(label)
-      .fontColor(this.c().accent)
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .backgroundColor(this.c().accentContainer)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      fill: true,
+      controlId: buttonId,
+      onTap: () => action()
+    })
       .width('100%')
-      .height(Size.hitTarget + 4)
-      .onClick(() => action())
-      .id(buttonId)
   }
 
   private setBiometrics(on: boolean): void {

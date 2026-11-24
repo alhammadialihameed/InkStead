@@ -9,6 +9,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { InkBlockEditor } from './InkBlockEditor';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** The note the scratch blocks belong to; their files go to `_ink/` next to it. */
 const SCRATCH_NOTE = 'Handwriting block test.md';
@@ -48,9 +49,12 @@ export struct InkBlockScratch {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button($r('app.string.ink_block_add'))
-          .id('inkBlockAdd')
-          .onClick(() => this.add())
+        InkButton({
+          label: $r('app.string.ink_block_add'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'inkBlockAdd',
+          onTap: () => this.add()
+        })
       }
       .width('100%')
       .height(Size.toolbarHeight)

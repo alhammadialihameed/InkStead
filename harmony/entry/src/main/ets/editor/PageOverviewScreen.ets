@@ -22,7 +22,7 @@ import {
 } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { pageItemKey } from './PageItemKey';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -433,16 +433,20 @@ export struct PageOverviewScreen {
           this.newNotebookName = v;
         }
       })
-      Button($r('app.string.ov_move'))
-        .width('100%')
-        .constraintSize({ minHeight: Size.hitTarget })
-        .onClick(() => {
+      InkButton({
+        label: $r('app.string.ov_move'),
+        variant: InkButtonVariant.PRIMARY,
+        fill: true,
+        controlId: 'overviewNewNotebookMove',
+        onTap: () => {
           this.askNewNotebook = false;
           this.onMoveToNew(chosenInOrder(this.pages, this.chosen), this.newNotebookName);
           this.chosen = [];
           this.selecting = false;
-        })
-        .id('overviewNewNotebookMove')
+        }
+      })
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
     }
     .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s6 })
   }

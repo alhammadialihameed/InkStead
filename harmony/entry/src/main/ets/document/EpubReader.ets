@@ -47,7 +47,7 @@ import {
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -605,27 +605,25 @@ export struct EpubReader {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button('A')
-          .fontSize(TypeSize.footnote)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .accessibilityText($r('app.string.epub_smaller_text'))
-          .onClick(() => this.change((s: ReaderSettings) => {
+        InkButton({
+          label: 'A',
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.change((s: ReaderSettings) => {
             s.fontScale = clampFontScale(s.fontScale - 0.1);
-          }))
+          })
+        })
         Text(`${Math.round(this.settings.fontScale * 100)} %`)
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
           .width(56)
           .textAlign(TextAlign.Center)
-        Button('A')
-          .fontSize(TypeSize.title)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceSunken)
-          .accessibilityText($r('app.string.epub_larger_text'))
-          .onClick(() => this.change((s: ReaderSettings) => {
+        InkButton({
+          label: 'A',
+          variant: InkButtonVariant.SECONDARY,
+          onTap: () => this.change((s: ReaderSettings) => {
             s.fontScale = clampFontScale(s.fontScale + 0.1);
-          }))
+          })
+        })
       }
       .width('100%')
 
@@ -831,12 +829,11 @@ export struct EpubReader {
 
   @Builder
   menuButton(label: Resource, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .onClick(action)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      onTap: action
+    })
   }
 
   // Serving the book (onInterceptRequest)

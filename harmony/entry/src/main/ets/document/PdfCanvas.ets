@@ -18,6 +18,7 @@ import { FieldBox, PdfViewController } from './PdfViewController';
 import { addLoopPoint, LoopPoint, loopArea } from './ReaderFlow4b';
 import { PenPressure } from '../common/PenPressure';
 import { aiTextMenu } from '../ai/AiTextMenu';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 // The continuous PDF view on one viewport-sized canvas pair (DOC-01, 02, 03, 05, 10, 14, 15):
 // the dry canvas draws the visible pages (bitmap or tile from the core or PDF Kit, margin paper,
@@ -177,10 +178,11 @@ export struct PdfCanvas {
             .fontColor(this.c().danger)
             .backgroundColor(Color.Transparent)
             .onClick(() => this.deleteLassoSelection())
-          Button($r('app.string.done'))
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.clearLasso())
+          InkButton({
+            label: $r('app.string.done'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.clearLasso()
+          })
         }
         .borderRadius(999)
         .backgroundColor(this.c().surfaceRaised)

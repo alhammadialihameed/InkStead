@@ -70,7 +70,7 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkSearchField, InkSlider, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSlider, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -936,19 +936,17 @@ export struct PdfReader {
 
   @Builder
   shapeChoice(label: Resource, loop: boolean) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.excerptLoop === loop ? this.c().accent : this.c().onSurface)
-      .backgroundColor(this.excerptLoop === loop ? this.c().surfaceRaised : Color.Transparent)
-      .borderRadius(Radius.s)
-      .height(Size.hitTarget)
-      .accessibilitySelected(this.excerptLoop === loop)
-      .id(loop ? 'exLoop' : 'exRectangle')
-      .onClick(() => {
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: loop ? 'exLoop' : 'exRectangle',
+      onTap: () => {
         this.excerptLoop = loop;
         this.view.excerptLoop = loop;
         this.view.redraw();
-      })
+      }
+    })
+      .accessibilitySelected(this.excerptLoop === loop)
   }
 
   // Margin A4: the excerpts "Add to collection" keeps, each with its page.
@@ -1015,16 +1013,14 @@ export struct PdfReader {
 
   @Builder
   viewChoice(label: Resource, grid: boolean) {
-    Button(label)
-      .fontSize(TypeSize.footnote)
-      .fontColor(this.collectionGrid === grid ? this.c().accent : this.c().onSurface)
-      .backgroundColor(this.collectionGrid === grid ? this.c().surfaceRaised : Color.Transparent)
-      .borderRadius(Radius.s)
-      .height(Size.hitTarget)
-      .accessibilitySelected(this.collectionGrid === grid)
-      .onClick(() => {
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      onTap: () => {
         this.collectionGrid = grid;
-      })
+      }
+    })
+      .accessibilitySelected(this.collectionGrid === grid)
   }
 
   @Builder
@@ -1118,18 +1114,20 @@ export struct PdfReader {
         .fontColor(this.c().onSurfaceMuted)
       Row({ space: Spacing.s2 }) {
         Blank()
-        Button($r('app.string.cancel'))
-          .fontColor(this.c().onSurface)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.cancel'),
+          variant: InkButtonVariant.QUIET,
+          onTap: () => {
             this.cardSheet = false;
-          })
-        Button($r('app.string.reader_add_card'))
-          .enabled(this.cardFront.trim().length > 0 && this.cardBack.trim().length > 0)
-          .backgroundColor(this.c().accent)
-          .fontColor(this.c().onAccent)
-          .id('cardAdd')
-          .onClick(() => this.addFlashcard())
+          }
+        })
+        InkButton({
+          label: $r('app.string.reader_add_card'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.cardFront.trim().length > 0 && this.cardBack.trim().length > 0,
+          controlId: 'cardAdd',
+          onTap: () => this.addFlashcard()
+        })
       }
       .width('100%')
     }
@@ -1391,11 +1389,12 @@ export struct PdfReader {
           .backgroundColor(Color.Transparent)
           .onClick(() => this.applyMargin(true))
         Blank()
-        Button($r('app.string.doc_apply'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .onClick(() => this.applyMargin(false))
-          .id('docMarginApply')
+        InkButton({
+          label: $r('app.string.doc_apply'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'docMarginApply',
+          onTap: () => this.applyMargin(false)
+        })
       }
       .width('100%')
     }
@@ -1418,12 +1417,13 @@ export struct PdfReader {
         .fontColor(this.c().onSurfaceMuted)
       Row() {
         Blank()
-        Button(this.exporting ? $r('app.string.doc_exporting') : $r('app.string.doc_export_action'))
-          .fontColor(this.c().onAccent)
-          .backgroundColor(this.c().accent)
-          .enabled(!this.exporting)
-          .onClick(() => this.runExport())
-          .id('docExportRun')
+        InkButton({
+          label: this.exporting ? $r('app.string.doc_exporting') : $r('app.string.doc_export_action'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.exporting,
+          controlId: 'docExportRun',
+          onTap: () => this.runExport()
+        })
       }
       .width('100%')
     }
@@ -1684,26 +1684,21 @@ export struct PdfReader {
   insertedPage() {
     Column({ space: Spacing.s3 }) {
       Row({ space: Spacing.s2 }) {
-        Button($r('app.string.canvas_back_to_page', Math.max(0, insertedAfter(this.readingOrder, this.insertedShown)) + 1),
-          { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(Radius.m)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .onClick(() => {
+        InkButton({
+          label: $r('app.string.canvas_back_to_page', Math.max(0, insertedAfter(this.readingOrder, this.insertedShown)) + 1),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'insertedBack',
+          onTap: () => {
             this.insertedShown = '';
-          })
-          .id('insertedBack')
+          }
+        })
         Blank()
-        Button($r('app.string.reader_delete_page'), { type: ButtonType.Normal })
-          .height(Size.hitTarget)
-          .borderRadius(Radius.m)
-          .fontColor(this.c().danger)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .onClick(() => this.confirmDeleteInserted())
-          .id('insertedDelete')
+        InkButton({
+          label: $r('app.string.reader_delete_page'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'insertedDelete',
+          onTap: () => this.confirmDeleteInserted()
+        })
       }
       .width('100%')
       Column() {
