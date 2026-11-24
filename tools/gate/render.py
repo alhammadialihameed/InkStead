@@ -1,21 +1,43 @@
 #!/usr/bin/env python3
 """Renders docs/spec/tools/gate.md from inventory.json (see inventory.py).
-Usage: render.py <inventory.json> <out.md> <main-commit> <date>"""
-import json, re, sys
+Usage: render.py <inventory.json> <out.md> <main-commit> <date> [--previous gate.md] [--keep COL,COL]
+                 [--runs runs.json] [--flaky flaky.txt]
+--previous: an earlier gate.md. Its green cells stand where this run has only weaker evidence (their
+            records were cleaned up since; marked †).
+--keep:     columns taken from --previous as they are, for a run that did not measure them (a device
+            run has no cargo, JVM or HarmonyOS results): Core, Android JVM, HarmonyOS.
+--runs:     also write the run lists ("Runs still needed") as JSON for tools/gate/run-ios.sh and
+            run-android.sh.
+--flaky:    tests known to be flaky (one `Class.method` per line, # comments), marked ⚠️ in their cells."""
+import json, os, re, sys
 from collections import OrderedDict
 
-inv = json.load(open(sys.argv[1]))
-out_path, commit, today = sys.argv[2], sys.argv[3], sys.argv[4]
-# An earlier gate.md: its green cells stand where this run has only weaker evidence (their records were
-# cleaned up since). Marked with †.
+args = sys.argv[1:]
+opts = {}
+for flag in ('--previous', '--keep', '--runs', '--flaky'):
+    if flag in args:
+        i = args.index(flag)
+        opts[flag] = args[i + 1]
+        del args[i:i + 2]
+inv = json.load(open(args[0]))
+out_path, commit, today = args[1], args[2], args[3]
+if len(args) > 4:  # the old fifth argument
+    opts.setdefault('--previous', args[4])
+KEEP_AS_IS = set(filter(None, opts.get('--keep', '').split(',')))
+FLAKY = set()
+if opts.get('--flaky') and os.path.exists(opts['--flaky']):
+    for line in open(opts['--flaky']):
+        line = line.split('#', 1)[0].strip().replace('/', '.')
+        if line:
+            FLAKY.add(line)
 previous = {}
-if len(sys.argv) > 5:
+if opts.get('--previous') and os.path.exists(opts['--previous']):
     tool = None
-    for line in open(sys.argv[5]):
+    for line in open(opts['--previous']):
         m = re.match(r'^## (.+?) \(\[', line)
         if m:
             tool = m.group(1)
-        elif tool and line.startswith('| T'):
+        elif tool and line.startswith('| ') and not line.startswith(('| Behaviour', '| Tool')):
             cells = [c.strip() for c in line.strip().strip('|').split('|')]
             previous[(tool, cells[0])] = cells
 COLS = ['Behaviour', 'Core', 'iPad', 'iPhone', 'Android JVM', 'Android tablet', 'Android phone', 'HarmonyOS']
@@ -26,7 +48,11 @@ def keep(tool, beh, col, cell):
     if not old or len(old) != len(COLS):
         return cell
     was = old[COLS.index(col)]
+    if col in KEEP_AS_IS:
+        return was
     if was.startswith('✅') and not cell.startswith('✅'):
+        if '†' in was:
+            return was
         return was.replace(' · ', '† · ', 1) if ' · ' in was else was + '†'
     return cell
 
@@ -86,11 +112,21 @@ def apple_cell(r, device):
         failed = [x for x in runs if x[0] == 'Failed']
         last = max(x[1] for x in runs)
         mark = '❌ failed' if failed else ('✅' if len(runs) == n else f'✅ {len(runs)}/{n}')
-        return f'{mark} {fmt_date(last)} · {b}'
+        return f'{mark} {fmt_date(last)} · {b}{flaky_mark(r, "apple", device)}'
     if device == 'iPad' and a['prs']:
         num, date = a['prs'][-1]
         return f'📝 #{num} {fmt_date(date)} · {b}'
     return f'🟡 {n} not run · {b}'
+
+
+def flaky_mark(r, platform, device=None):
+    names = set()
+    if platform == 'apple':
+        names = {f'{f[0]}.{f[1]}' for f in (runs_on(r, device) if device else r['apple']['found'])}
+    else:
+        names = {f'{f[0]}.{f[1]}' for f in r['android']['found'] if f[2] == 'instrumented'}
+    hit = names & FLAKY
+    return f' ⚠️ {len(hit)} flaky' if hit else ''
 
 
 def android_jvm_cell(r):
@@ -120,7 +156,7 @@ def android_emu_cell(r, device):
         failed = [x for x in runs if x[0] == 'Failed']
         last = max(x[1] for x in runs)
         mark = '❌ failed' if failed else ('✅' if len(runs) == len(inst) else f'✅ {len(runs)}/{len(inst)}')
-        return f'{mark} {fmt_date(last)} · app'
+        return f'{mark} {fmt_date(last)} · app{flaky_mark(r, "android")}'
     if device == 'Tablet' and d['prs']:
         num, date = d['prs'][-1]
         return f'📝 #{num} {fmt_date(date)} · app'
@@ -177,8 +213,8 @@ w('- **✅ date**: the latest run of every test in the cell was green on that da
 w('  tests in the cell have a green run and the rest none.')
 w('- **✅† date**: green in this audit\'s first read on 24 Nov; the run\'s record was cleaned up from this Mac since')
 w('  (old simulator results, 01:22 that night), so it is kept from that read.')
-w('- **📝 #PR date**: no run kept on this Mac; the merged PR says the test ran (its description names it). Treat it as')
-w('  weaker evidence than ✅.')
+w('- **📝 #PR date**: no run kept on this Mac; the merged PR\'s description says the test ran: it names the test')
+w('  on a line or under a heading that says it passed, outside a "still to run" list. Weaker evidence than ✅.')
 w('- **🟡 n not run**: the tests exist and compile, but there is no evidence of a run on that platform.')
 w('- **◽ core**: the behaviour is the core\'s; the apps call the core and draw what it returns, so the core test')
 w('  covers it. **🖥 sim** adds a simulator check of how the app shows it.')
@@ -203,10 +239,10 @@ w('| Tool | Behaviours | Core ✅ | iPad ✅ or 📝 | iPhone ✅ | Android JVM 
 w('|---|---|---|---|---|---|---|---|')
 for (tool, spec), rs in tools.items():
     n = len(rs)
-    core = sum(1 for r in rs if core_cell(r).startswith('✅'))
+    core = sum(1 for r in rs if keep(tool, r['behaviour'], 'Core', core_cell(r)).startswith('✅'))
     ipad = sum(1 for r in rs if keep(tool, r['behaviour'], 'iPad', apple_cell(r, 'iPad')).startswith(('✅', '📝')))
     iphone = sum(1 for r in rs if keep(tool, r['behaviour'], 'iPhone', apple_cell(r, 'iPhone')).startswith('✅'))
-    jvm = sum(1 for r in rs if android_jvm_cell(r).startswith('✅'))
+    jvm = sum(1 for r in rs if keep(tool, r['behaviour'], 'Android JVM', android_jvm_cell(r)).startswith('✅'))
     tab = sum(1 for r in rs if keep(tool, r['behaviour'], 'Android tablet', android_emu_cell(r, 'Tablet')).startswith(('✅', '📝')))
     gaps = sum(1 for r in rs if '❌' in apple_cell(r, 'iPad') or '❌' in android_emu_cell(r, 'Tablet'))
     w(f'| [{tool}]({spec}) | {n} | {core} | {ipad} | {iphone} | {jvm} | {tab} | {gaps or ""} |')
@@ -219,14 +255,16 @@ for (tool, spec), rs in tools.items():
     w('|---|---|---|---|---|---|---|---|')
     for r in rs:
         k = lambda col, cell: keep(tool, r['behaviour'], col, cell)
-        w(f"| {r['behaviour']} | {core_cell(r)} | {k('iPad', apple_cell(r, 'iPad'))} | {k('iPhone', apple_cell(r, 'iPhone'))} | "
-          f"{android_jvm_cell(r)} | {k('Android tablet', android_emu_cell(r, 'Tablet'))} | "
-          f"{k('Android phone', android_emu_cell(r, 'Phone'))} | {harmony_cell(r)} |")
+        w(f"| {r['behaviour']} | {k('Core', core_cell(r))} | {k('iPad', apple_cell(r, 'iPad'))} | "
+          f"{k('iPhone', apple_cell(r, 'iPhone'))} | {k('Android JVM', android_jvm_cell(r))} | "
+          f"{k('Android tablet', android_emu_cell(r, 'Tablet'))} | {k('Android phone', android_emu_cell(r, 'Phone'))} | "
+          f"{k('HarmonyOS', harmony_cell(r))} |")
     w('')
 
 # runs still needed
 apple_classes = {'iPad': OrderedDict(), 'iPhone': OrderedDict()}
 android_classes = {'Tablet': OrderedDict(), 'Phone': OrderedDict()}
+android_fqn = {}
 for r in inv:
     for (c, m, kind, b) in r['apple']['found']:
         for dev in ('iPad', 'iPhone'):
@@ -242,6 +280,7 @@ for r in inv:
             ran = r['android']['instrumented'].get(f'{c}.{m}', {}).get(dev)
             if not ran or ran[0] != 'Passed':
                 android_classes[dev].setdefault(c, set()).add(m)
+                android_fqn[c] = r['android'].get('fqn', {}).get(c, c)
 w('## Runs still needed')
 w('')
 w('Simulator and emulator runs that would turn the 🟡 and 📝 cells green. Run whole classes; the counts are the tests')
@@ -261,6 +300,17 @@ for dev, label in (('Tablet', 'Android tablet emulator (`Inkstead_Tablet`)'), ('
     w('')
     w('- ' + ', '.join(f'`{c}` ({len(ms)})' for c, ms in sorted(android_classes[dev].items())))
     w('')
+w('`tools/gate/run-ios.sh ipad|iphone` and `tools/gate/run-android.sh tablet|phone` run exactly these lists on the one')
+w('booted simulator or emulator, resumably, and remake this file (see "How this file is made").')
+w('')
+if opts.get('--runs'):
+    runs = {dev: {'InksteadTests': sorted(c for (c, k) in apple_classes[dev] if k == 'unit'),
+                  'InksteadUITests': sorted(c for (c, k) in apple_classes[dev] if k == 'ui')}
+            for dev in ('iPad', 'iPhone')}
+    runs.update({dev: sorted(android_fqn[c] for c in android_classes[dev]) for dev in ('Tablet', 'Phone')})
+    with open(opts['--runs'], 'w') as f:
+        json.dump(runs, f, indent=1)
+        f.write('\n')
 w('**On a device** (the 📱 cells, with what each needs):')
 w('')
 for r in inv:
@@ -284,19 +334,34 @@ if not gaps:
 w('')
 w('## How this file is made')
 w('')
-w('Re-run after test runs or spec changes (from the repo root; the JSON files are scratch):')
+w('**After a device run** the runner scripts do it themselves. In a device window, with only that simulator or emulator')
+w('running (the scripts refuse otherwise):')
+w('')
+w('```bash')
+w('tools/gate/run-ios.sh ipad        # or iphone; --plan shows the list, --no-build reuses the last build')
+w('tools/gate/run-android.sh tablet  # or phone')
+w('```')
+w('')
+w('Each runs one test class at a time from `tools/gate/runs.json` (the lists above), keeps each finished class, so a')
+w('run that stops halfway goes on where it stopped (`--fresh` starts over), retries a failed test once and lists those')
+w('that pass then in `flaky-found.txt` (confirmed ones go in `tools/gate/flaky.txt`, marked ⚠️ here), prints the time')
+w('per class and list, and ends with `tools/gate/regen.sh`. That remakes this file from the new runs and keeps the')
+w('Core, Android JVM and HarmonyOS columns as they were. Commit `docs/spec/tools/gate.md` and `tools/gate/runs.json`.')
+w('')
+w('**After test or spec changes**, the whole file (from the repo root; the JSON files are scratch):')
 w('')
 w('```bash')
 w('gh pr list --state merged --limit 400 --json number,title,body,mergedAt > prs.json')
 w('python3 tools/gate/evidence.py evidence.json')
 w('python3 tools/gate/inventory.py . evidence.json prs.json <cargo-test-log> android/app/build/test-results/testDebugUnitTest '
   'harmony/entry/.test/default/intermediates/test/coverage_data/test_result.txt inventory.json')
-w('python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" [previous-gate.md]')
+w('python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" '
+  '--previous <the committed gate.md> --runs tools/gate/runs.json --flaky tools/gate/flaky.txt')
 w('```')
 w('')
-w('`evidence.py` reads the xcresult bundles and Android connected-test results kept under `~/Documents/Inkstead/*` on')
-w('this Mac (30 days); `inventory.py` reads each spec\'s Tests table, finds every named test in the code, and joins the')
-w('runs; `render.py` writes this file. The `KIND` table in `render.py` says which rows wait for a device or a later')
-w('phase.')
+w('`evidence.py` reads the xcresult bundles and Android test results kept under `~/Documents/Inkstead/*` on this Mac')
+w('(30 days) and adds them to its JSON, never dropping one; `inventory.py` reads each spec\'s Tests table, finds every')
+w('named test in the code, and joins the runs; `render.py` writes this file. The `KIND` table in `render.py` says which')
+w('rows wait for a device or a later phase.')
 open(out_path, 'w').write('\n'.join(L) + '\n')
 print('wrote', out_path, len(L), 'lines')
