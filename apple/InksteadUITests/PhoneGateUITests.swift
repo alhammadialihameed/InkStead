@@ -128,9 +128,13 @@ final class PhoneGateUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
         let width = end.screenPoint.x - start.screenPoint.x
         XCTAssertEqual(editor.frame.width, width, accuracy: width * 0.15, "the box is not as wide as the drag")
-        editor.typeText("A line long enough to wrap in a box this wide on a phone")
+        editor.typeText("A line")
+        let oneLine = editor.frame.height
+        // At a phone's page scale the text is small: the first iPhone run's 56 letters fitted on one line of a
+        // box 60 % of the screen wide. Twice that is sure to wrap; a wrap is measured against one line.
+        editor.typeText(" long enough to wrap in a box this wide on a phone, even at the small scale of a phone's page")
         XCTAssertEqual(editor.frame.width, width, accuracy: width * 0.15, "the box grew wider")
-        XCTAssertGreaterThan(editor.frame.height, 40, "the text did not wrap")
+        XCTAssertGreaterThan(editor.frame.height, oneLine * 1.5, "the text did not wrap (one line is \(oneLine) pt)")
     }
 
     // MARK: Shapes T3, T8
@@ -139,12 +143,19 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     func testAScrollThatPausesNeverBecomesAShapeOnAPhone() {
         let (app, canvas) = open(["-pen.fingerDrawing", "never"])
+        let page = canvas.label
         let before = strokes(canvas)
         let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
         let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
-        XCTAssertEqual(strokes(canvas), before, "the scroll made a stroke or a shape")
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
+        // On a phone the scroll brings the next page into focus, and "editor.canvas" then describes that page
+        // (the first iPhone run read page 2's 4 strokes against page 1's 7). Count on the page it started on.
+        if canvas.label != page {
+            end.press(forDuration: 0.05, thenDragTo: start)
+            XCTAssertTrue(wait { canvas.label == page }, "did not get back to \(page): \(canvas.label)")
+        }
+        XCTAssertEqual(strokes(canvas), before, "the scroll made a stroke or a shape")
     }
 
     /// Shapes T8: the lasso's More › Convert to shapes turns a rough line into a clean shape.
@@ -210,7 +221,9 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     func testADragThatStartsOnATableScrollsAndOpensNoCellOnAPhone() {
         let (app, canvas) = open(["-pen.fingerDrawing", "never"])
-        let spot = CGVector(dx: 0.2, dy: 0.55)
+        // Empty paper below the sample's list on a phone (0.55 is its last handwritten line, which a long press
+        // selects, as it should), as in testALongPressOnEmptyPaperInsertsThereOnAPhone.
+        let spot = CGVector(dx: 0.2, dy: 0.62)
         canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
