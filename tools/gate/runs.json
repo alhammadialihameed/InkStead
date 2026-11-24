@@ -3,8 +3,7 @@
   "InksteadTests": [],
   "InksteadUITests": [
    "AppOnlyScreensUITests",
-   "FormulaUITests",
-   "LiveMathUITests"
+   "FormulaUITests"
   ]
  },
  "iPhone": {

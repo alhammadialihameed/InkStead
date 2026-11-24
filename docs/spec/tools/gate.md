@@ -5,7 +5,7 @@ lists, per tool behaviour of [the tool specs](README.md), which test proves it o
 against, and the latest green run there is evidence of. HarmonyOS is listed but is not part of this gate (see
 [README.md](README.md): its screens need a device); its column shows the local ArkTS tests.
 
-Audited on 24 Nov 2026 against main `2eae4838`. The tables come from `tools/gate/` (see the end of this
+Audited on 24 Nov 2026 against main `eaf93243`. The tables come from `tools/gate/` (see the end of this
 file): it reads the test tables of the specs, finds each named test in the code, and looks up its runs.
 
 ## How to read a cell
@@ -50,7 +50,7 @@ rows and on the phone's own UI tests.
 | [Text box](text.md) | 8 | 3 | 7 | 7 | 3 | 6 |  |
 | [Table](table.md) | 9 | 6 | 4 | 4 | 4 | 3 |  |
 | [Formula](formula.md) | 7 | 5 | 5 | 6 | 5 | 4 | 1 |
-| [Live math](live-math.md) | 9 | 8 | 4 | 4 | 2 | 5 | 1 |
+| [Live math](live-math.md) | 9 | 8 | 5 | 4 | 2 | 5 |  |
 | [Held finger](held-finger.md) | 8 | 6 | 5 | 5 | 6 | 3 |  |
 | [Note menu](note-menu.md) | 7 | 1 | 6 | 7 | 1 | 6 |  |
 | [Sticky notes](sticky-notes.md) | 8 | 8 | 4 | 4 | 4 | 0 |  |
@@ -232,7 +232,7 @@ rows and on the phone's own UI tests.
 | T1 switch | ✅ 1 24 Nov | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · stub | ✅ 24 Nov · app | ✅ 24 Nov · app | ✅ 1 24 Nov · local |
 | T2 answer appears | ✅ 3 24 Nov | ✅ 24 Nov · logic | ✅ 24 Nov · logic | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T3 variables | ✅ 4 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
-| T4 recompute | ✅ 3 24 Nov | ❌ failed 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
+| T4 recompute | ✅ 3 24 Nov | ✅ 24 Nov · app | ❌ failed 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T5 trace card | — | ✅ 24 Nov · app/logic | ✅ 24 Nov · logic | ✅ 24 Nov · logic/stub | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T6 errors | ✅ 6 24 Nov | ✅ 24 Nov · app | ✅ 24 Nov · app | — | ✅ 24 Nov · app | ✅ 24 Nov · app | — |
 | T7 over other ink | ✅ 3 24 Nov | ◽ core | ◽ core | — | ◽ core | ◽ core | — |
@@ -329,7 +329,7 @@ the specs name.
 **iPad simulator (iPad Air 11-inch)**, `xcodebuild test -scheme Inkstead` with the core linked:
 
 - `InksteadTests`: 
-- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1), `LiveMathUITests` (1)
+- `InksteadUITests`: `AppOnlyScreensUITests` (1), `FormulaUITests` (1)
 
 **iPhone simulator**, `xcodebuild test -scheme Inkstead` with the core linked:
 
@@ -364,7 +364,6 @@ booted simulator or emulator, resumably, and remake this file (see "How this fil
 
 - Tape T1 covers: iPad
 - Formula T4 edit and act: iPad
-- Live math T4 recompute: iPad
 
 ## How this file is made
 
