@@ -330,13 +330,12 @@ export struct TransportsSection {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (this.view.uses(o.provider)) {
-        Button($r('app.string.cloud_disconnect'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().danger)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .onClick(() => this.confirmDisconnect(o))
-          .id(`cloudDisconnect-${o.provider}`)
+        InkButton({
+          label: $r('app.string.cloud_disconnect'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          controlId: `cloudDisconnect-${o.provider}`,
+          onTap: () => this.confirmDisconnect(o)
+        })
       } else {
         InkButton({
           label: $r('app.string.cloud_add', o.name),
@@ -382,13 +381,12 @@ export struct TransportsSection {
       .layoutWeight(1)
       if (this.view.uses('webdav')) {
         Column() {
-          Button($r('app.string.cloud_disconnect'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => this.confirmDisconnect(webdavOption()))
-            .id('cloudDisconnect-webdav')
+          InkButton({
+            label: $r('app.string.cloud_disconnect'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: 'cloudDisconnect-webdav',
+            onTap: () => this.confirmDisconnect(webdavOption())
+          })
           InkButton({
             label: $r('app.string.sync_webdav_sign_in_again'),
             variant: InkButtonVariant.QUIET,

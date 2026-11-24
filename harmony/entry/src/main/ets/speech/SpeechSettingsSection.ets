@@ -326,10 +326,11 @@ export struct SpeechSettingsSection {
           onTap: () => this.lib?.stopSpeechModelDownload(m.id)
         })
       } else if (m.installed) {
-        Button($r('app.string.speech_delete'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().danger)
-          .onClick(() => this.remove(m))
+        InkButton({
+          label: $r('app.string.speech_delete'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.remove(m)
+        })
       } else {
         InkButton({
           label: $r('app.string.speech_download'),
@@ -370,10 +371,11 @@ export struct SpeechSettingsSection {
           onTap: () => this.lib?.stopSpeechModelDownload(m.id)
         })
       } else if (m.installed) {
-        Button($r('app.string.speech_delete'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().danger)
-          .onClick(() => this.removeSpeaker(m))
+        InkButton({
+          label: $r('app.string.speech_delete'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.removeSpeaker(m)
+        })
       } else {
         InkButton({
           label: $r('app.string.speech_download'),
@@ -414,10 +416,11 @@ export struct SpeechSettingsSection {
           onTap: () => this.lib?.stopSpeechModelDownload(m.id)
         })
       } else if (m.installed) {
-        Button($r('app.string.speech_delete'))
-          .backgroundColor(Color.Transparent)
-          .fontColor(this.c().danger)
-          .onClick(() => this.removeMath(m))
+        InkButton({
+          label: $r('app.string.speech_delete'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          onTap: () => this.removeMath(m)
+        })
       } else {
         InkButton({
           label: $r('app.string.speech_download'),

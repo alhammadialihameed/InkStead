@@ -536,12 +536,12 @@ export struct VoiceNotesView {
             .layoutWeight(1)
             .accessibilityLevel('no')
           if (this.locked) {
-            Button($r('app.string.cancel'))
-              .height(Size.hitTarget)
-              .backgroundColor(Color.Transparent)
-              .fontColor(this.c().danger)
-              .onClick(() => this.cancelRecording())
-              .id('voiceCancel')
+            InkButton({
+              label: $r('app.string.cancel'),
+              variant: InkButtonVariant.QUIET_DANGER,
+              controlId: 'voiceCancel',
+              onTap: () => this.cancelRecording()
+            })
           } else {
             Text($r('app.string.voice_slide_cancel'))
               .fontSize(TypeSize.footnote)

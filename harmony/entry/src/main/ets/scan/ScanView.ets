@@ -1121,14 +1121,15 @@ export struct ScanView {
               this.discardOpen = false;
             }
           })
-          Button($r('app.string.sc_discard'))
-            .fontColor(this.c().danger)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => {
+          InkButton({
+            label: $r('app.string.sc_discard'),
+            variant: InkButtonVariant.QUIET_DANGER,
+            controlId: 'scanDiscardConfirm',
+            onTap: () => {
               this.discardOpen = false;
               this.onClose();
-            })
-            .id('scanDiscardConfirm')
+            }
+          })
         }
         .width('100%')
       }

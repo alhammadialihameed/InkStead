@@ -460,13 +460,12 @@ export struct SyncSettingsView {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (!d.thisDevice) {
-        Button($r('app.string.device_revoke'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().danger)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .onClick(() => this.confirmRevoke(d))
-          .id(`revoke-${d.id}`)
+        InkButton({
+          label: $r('app.string.device_revoke'),
+          variant: InkButtonVariant.QUIET_DANGER,
+          controlId: `revoke-${d.id}`,
+          onTap: () => this.confirmRevoke(d)
+        })
       }
     }
     .width('100%')
