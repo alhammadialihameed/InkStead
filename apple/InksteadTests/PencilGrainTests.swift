@@ -153,7 +153,7 @@ final class PencilGrainTests: XCTestCase {
         XCTAssertEqual(layer.grainTiles.map(\.rect).reduce(CGRect.null) { $0.union($1) }, layer.grainRect)
         // In the window, a block sits where its page rect is, magnified.
         let t = CGAffineTransform(scaleX: 3, y: 3).translatedBy(x: -40, y: -5)
-        XCTAssertEqual(ZoomWindow.tileFrame(CGRect(x: 64, y: 0, width: 64, height: 64), transform: t), CGRect(x: 72, y: -15, width: 192, height: 192))
+        XCTAssertEqual(ZoomWindowView.tileFrame(CGRect(x: 64, y: 0, width: 64, height: 64), transform: t), CGRect(x: 72, y: -15, width: 192, height: 192))
         layer.begin(color: UIColor.black.cgColor, transforms: [.identity])
         XCTAssertNotEqual(layer.generation, first)
         layer.add(piece: band(10, 150, 10))

@@ -3769,9 +3769,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// The stroke in progress, for the zoom window: the wet pencil with its grain's blocks (pencil T3),
     /// tagged with the stroke they belong to.
     var wetPath: (path: CGPath?, color: CGColor?, grain: [(rect: CGRect, image: CGImage)], stroke: Int) {
-        fillStroke != nil
-            ? (wetLayer.path, wetLayer.fillColor, [], wetInk.generation)
-            : (wetInk.path, wetInk.color, wetInk.grainTiles, wetInk.generation)
+        if fillStroke != nil {
+            let none: [(rect: CGRect, image: CGImage)] = []
+            return (wetLayer.path, wetLayer.fillColor, none, wetInk.generation)
+        }
+        return (wetInk.path, wetInk.color, wetInk.grainTiles, wetInk.generation)
     }
 
     // MARK: Lasso and selection
