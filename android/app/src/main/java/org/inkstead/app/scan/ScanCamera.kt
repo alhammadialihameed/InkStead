@@ -87,6 +87,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.sync.hasCameraPermission
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 private val Rail = Color(0xFF0E1415)
 
@@ -407,15 +409,10 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                 )
                 if (!noCamera) {
                     Text(stringResource(R.string.scan_denied_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
-                    Button(
-                        onClick = {
+                    InkButton(stringResource(R.string.scan_open_settings), {
                             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanOpenSettings"),
-                    ) { Text(stringResource(R.string.scan_open_settings), fontWeight = FontWeight.SemiBold) }
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanOpenSettings"))
                 }
                 OutlinedButton(
                     onClick = onImport,
@@ -423,9 +420,7 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
                     border = BorderStroke(1.dp, ink.outline),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanImportInstead"),
                 ) { Text(stringResource(R.string.scan_import_instead), color = ink.onSurface) }
-                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose")) {
-                    Text(stringResource(R.string.scan_not_now), color = ink.onSurface)
-                }
+                InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 48.dp).testTag("scanDeniedClose"))
             }
         }
     }

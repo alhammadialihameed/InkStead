@@ -90,6 +90,8 @@ import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.markdown.shareText
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkSwitch
 
@@ -173,7 +175,7 @@ fun QuizSetupDialog(
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2)) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.study_cancel)) }
+                    InkButton(stringResource(R.string.study_cancel), onDismiss, style = InkButtonStyle.Quiet)
                     Text(
                         stringResource(R.string.study_quiz),
                         style = MaterialTheme.typography.titleMedium,
@@ -181,9 +183,7 @@ fun QuizSetupDialog(
                         modifier = Modifier.weight(1f).semantics { heading() },
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    TextButton(onClick = ::start, enabled = settings.kinds.isNotEmpty(), modifier = Modifier.testTag("quizStart")) {
-                        Text(stringResource(R.string.study_quiz_start), fontWeight = FontWeight.SemiBold)
-                    }
+                    InkButton(stringResource(R.string.study_quiz_start), ::start, style = InkButtonStyle.Quiet, enabled = settings.kinds.isNotEmpty(), modifier = Modifier.testTag("quizStart"))
                 }
                 HorizontalDivider(color = ink.outline)
                 Column(
@@ -235,8 +235,8 @@ fun QuizSetupDialog(
                             color = ink.onSurface,
                             modifier = Modifier.weight(1f).testTag("quizCount"),
                         )
-                        OutlinedButton(onClick = { settings = settings.copy(count = (settings.count - 1).coerceAtLeast(3)) }, enabled = settings.count > 3) { Text("−") }
-                        OutlinedButton(onClick = { settings = settings.copy(count = (settings.count + 1).coerceAtMost(50)) }, enabled = settings.count < 50) { Text("+") }
+                        InkButton("−", { settings = settings.copy(count = (settings.count - 1).coerceAtLeast(3)) }, style = InkButtonStyle.Secondary, enabled = settings.count > 3)
+                        InkButton("+", { settings = settings.copy(count = (settings.count + 1).coerceAtMost(50)) }, style = InkButtonStyle.Secondary, enabled = settings.count < 50)
                     }
                     Column {
                         for ((kind, label) in quizKinds) {
@@ -504,8 +504,8 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
             onDismissRequest = { stopping = false },
             title = { Text(stringResource(R.string.study_quiz_stop_title)) },
             text = { Text(stringResource(R.string.study_quiz_stop_body)) },
-            confirmButton = { TextButton(onClick = onClose, modifier = Modifier.testTag("quizStop")) { Text(stringResource(R.string.study_quiz_stop)) } },
-            dismissButton = { TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.study_quiz_keep_going)) } },
+            confirmButton = { InkButton(stringResource(R.string.study_quiz_stop), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("quizStop")) },
+            dismissButton = { InkButton(stringResource(R.string.study_quiz_keep_going), { stopping = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -687,11 +687,7 @@ private fun QuestionFooter(q: QuizQuestionInfo, model: QuizModel, onNext: () -> 
 @Composable
 private fun WideButton(text: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
-    ) { Text(text) }
+    InkButton(text, onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag))
 }
 
 /** A question to the user with a no and a yes, as "Almost right: count it?". */
@@ -706,12 +702,8 @@ private fun VerdictRow(text: String, no: String, yes: String, onVerdict: (Boolea
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onVerdict(false) }, modifier = Modifier.testTag("quizVerdictNo")) { Text(no) }
-        Button(
-            onClick = { onVerdict(true) },
-            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-            modifier = Modifier.testTag("quizVerdictYes"),
-        ) { Text(yes) }
+        InkButton(no, { onVerdict(false) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("quizVerdictNo"))
+        InkButton(yes, { onVerdict(true) }, modifier = Modifier.testTag("quizVerdictYes"))
     }
 }
 
@@ -786,11 +778,7 @@ private fun QuizResults(model: QuizModel, repository: InkRepository, notePath: S
                     Text(stringResource(R.string.study_quiz_export))
                 }
                 Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = onDone,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 100.dp).testTag("quizDone"),
-                ) { Text(stringResource(R.string.study_done)) }
+                InkButton(stringResource(R.string.study_done), onDone, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 100.dp).testTag("quizDone"))
             }
             exportFailed?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger) }
         }

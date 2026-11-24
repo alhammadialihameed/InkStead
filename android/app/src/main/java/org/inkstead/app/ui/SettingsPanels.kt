@@ -84,6 +84,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.PenPressure
 import org.inkstead.app.ink.PressureCurveChoice
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * The controls of the settings groups in flow 8: switches, segmented choices, menus, the theme
@@ -246,15 +248,12 @@ internal fun RestoreDefaultsLink(group: SettingsGroup, onRestore: () -> Unit) {
             title = { Text(stringResource(R.string.settings_restore_ask, name)) },
             text = { Text(stringResource(R.string.settings_restore_ask_body, name)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                InkButton(stringResource(R.string.settings_restore_button), {
                         asking = false
                         onRestore()
-                    },
-                    modifier = Modifier.testTag("settingsRestoreConfirm"),
-                ) { Text(stringResource(R.string.settings_restore_button)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("settingsRestoreConfirm"))
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { asking = false }, style = InkButtonStyle.Quiet) },
         )
     }
     Row(
@@ -407,10 +406,8 @@ internal fun PenTestDialog(onDismiss: () -> Unit) {
                         color = ink.onSurface,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    TextButton(onClick = { segments.clear(); pressure = null; tilt = null }, modifier = Modifier.testTag("penTestClear")) {
-                        Text(stringResource(R.string.pen_test_clear))
-                    }
-                    TextButton(onClick = onDismiss, modifier = Modifier.testTag("penTestDone")) { Text(stringResource(R.string.done)) }
+                    InkButton(stringResource(R.string.pen_test_clear), { segments.clear(); pressure = null; tilt = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("penTestClear"))
+                    InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("penTestDone"))
                 }
                 Text(stringResource(R.string.pen_test_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 val area = stringResource(R.string.pen_test_area)
@@ -511,7 +508,7 @@ internal fun ShortcutsDialog(onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
     InkAlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("shortcutsDone")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("shortcutsDone")) },
         title = { Text(stringResource(R.string.settings_keyboard_shortcuts)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("shortcuts")) {
@@ -578,7 +575,7 @@ internal fun LicensesDialog(parties: List<ThirdParty>, crates: List<ThirdParty>,
     val ink = LocalInkColors.current
     InkAlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("licensesDone")) { Text(stringResource(R.string.done)) } },
+        confirmButton = { InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("licensesDone")) },
         title = { Text(stringResource(R.string.about_licenses)) },
         text = {
             androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 520.dp).testTag("licenses")) {
@@ -648,9 +645,7 @@ internal fun licensesCount(n: Int): String = pluralStringResource(R.plurals.lice
 /** An outlined button at the end of a row, as "Switch library…" and "Preview lock screen". */
 @Composable
 internal fun RowButton(label: String, onClick: () -> Unit, tag: String) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(tag)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.onSurface)
-    }
+    InkButton(label, onClick, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = Size.hitTarget).testTag(tag))
 }
 
 /** The card title of a pressure curve. */

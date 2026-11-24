@@ -32,6 +32,8 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.ink.PlannerSpec
 import java.time.LocalDate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkSwitch
 
@@ -130,8 +132,8 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(spec()) }) { Text(stringResource(R.string.cv_planner_create)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.cv_planner_create), { onCreate(spec()) }, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

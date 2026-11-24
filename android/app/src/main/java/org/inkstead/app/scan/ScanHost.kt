@@ -54,6 +54,8 @@ import org.inkstead.app.workspace.findActivity
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * Scanning (flow 10) over the whole app: [content] can start a scan through [LocalScan], and the
@@ -402,13 +404,13 @@ fun ScanHost(
                     title = { Text(pluralStringResource(R.plurals.scan_discard_title, count, count)) },
                     text = { Text(stringResource(R.string.scan_discard_body)) },
                     confirmButton = {
-                        TextButton(onClick = {
+                        InkButton(stringResource(R.string.scan_discard), {
                             f.discardOpen = false
                             end()
-                        }, modifier = Modifier.testTag("scanDiscardConfirm")) { Text(stringResource(R.string.scan_discard), color = LocalInkColors.current.danger) }
+                        }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("scanDiscardConfirm"))
                     },
                     dismissButton = {
-                        TextButton(onClick = { f.discardOpen = false }) { Text(stringResource(R.string.scan_keep)) }
+                        InkButton(stringResource(R.string.scan_keep), { f.discardOpen = false }, style = InkButtonStyle.Quiet)
                     },
                 )
             }

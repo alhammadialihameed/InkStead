@@ -48,6 +48,8 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * Signing in to a WebDAV server (SYN-19), for backups and for folder sync: Nextcloud through
@@ -148,9 +150,7 @@ fun WebDavSignIn(
                         modifier = Modifier.padding(start = Spacing.s2).weight(1f).testTag("$tagPrefix-waiting"),
                     )
                 }
-                TextButton(onClick = { job?.cancel(); flow.cancel() }, modifier = Modifier.testTag("$tagPrefix-cancel")) {
-                    Text(stringResource(R.string.cancel))
-                }
+                InkButton(stringResource(R.string.cancel), { job?.cancel(); flow.cancel() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("$tagPrefix-cancel"))
             } else {
                 OutlinedTextField(
                     value = server,
@@ -163,12 +163,7 @@ fun WebDavSignIn(
                     modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-server"),
                 )
                 Spacer(Modifier.height(Spacing.s3))
-                Button(
-                    onClick = ::startNextcloud,
-                    enabled = NextcloudSignIn.canStart(server) && !busy && !starting,
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("$tagPrefix-nextcloud"),
-                ) { Text(stringResource(R.string.wd_nextcloud_sign_in)) }
+                InkButton(stringResource(R.string.wd_nextcloud_sign_in), ::startNextcloud, enabled = NextcloudSignIn.canStart(server) && !busy && !starting, modifier = Modifier.testTag("$tagPrefix-nextcloud"))
             }
         } else {
             OutlinedTextField(
@@ -203,12 +198,7 @@ fun WebDavSignIn(
             Spacer(Modifier.height(Spacing.s2))
             Text(stringResource(R.string.backup_password_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
-            Button(
-                onClick = ::confirm,
-                enabled = BackupText.canConnect(url, user, password) && !busy,
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("$tagPrefix-connect"),
-            ) { Text(confirmLabel) }
+            InkButton(confirmLabel, ::confirm, enabled = BackupText.canConnect(url, user, password) && !busy, modifier = Modifier.testTag("$tagPrefix-connect"))
         }
         if (busy || starting) {
             Spacer(Modifier.height(Spacing.s2))

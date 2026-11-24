@@ -75,6 +75,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.KbChip
 import org.inkstead.app.knowledge.KbIconButton
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /*
@@ -249,9 +251,7 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
         HorizontalDivider(color = ink.outline)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.padding(Spacing.s4)) {
             // Cancel keeps its own width, so Save has room for longer labels.
-            OutlinedButton(onClick = { close() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(if (draft.quick) R.string.study_done else R.string.study_cancel))
-            }
+            InkButton(stringResource(if (draft.quick) R.string.study_done else R.string.study_cancel), { close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp))
             Button(
                 onClick = ::save,
                 enabled = draft.ready(!written.isEmpty) && !draft.saving,
@@ -364,22 +364,15 @@ fun OcclusionEditorDialog(cards: NotebookCards, scope: CoroutineScope, onToast: 
                 .testTag("occlusionEditor"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { cards.occlusion = null }) { Text(stringResource(R.string.study_cancel)) }
+                InkButton(stringResource(R.string.study_cancel), { cards.occlusion = null }, style = InkButtonStyle.Quiet)
                 Text(stringResource(R.string.study_occlusion_card), style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2))
-                Button(
-                    onClick = {
+                InkButton(pluralStringResource(R.plurals.study_save_n, draft.shapes.size, draft.shapes.size), {
                         scope.launch {
                             cards.saveOcclusion()
                                 .onSuccess { n -> onToast(resources.getQuantityString(R.plurals.study_occlusion_saved, n, n)) }
                                 .onFailure { onToast("$failed: ${it.message}") }
                         }
-                    },
-                    enabled = draft.shapes.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("occlusionSave"),
-                ) {
-                    Text(pluralStringResource(R.plurals.study_save_n, draft.shapes.size, draft.shapes.size))
-                }
+                    }, enabled = draft.shapes.isNotEmpty(), modifier = Modifier.testTag("occlusionSave"))
             }
             Text(stringResource(R.string.study_occlusion_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Box(Modifier.weight(1f).fillMaxWidth().background(ink.page)) {

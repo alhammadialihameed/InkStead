@@ -38,6 +38,8 @@ import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /** A group of the note's More: its rows, each a composable that emits zero or more rows. */
@@ -99,7 +101,7 @@ fun NoteMoreMenu(open: Boolean, compact: Boolean, wide: Boolean, onDismiss: () -
             Column(Modifier.fillMaxWidth().testTag("moreSheet")) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4)) {
                     Text(stringResource(R.string.more), style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss, modifier = Modifier.testTag("moreDone")) { Text(stringResource(R.string.done), color = ink.accent) }
+                    InkButton(stringResource(R.string.done), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("moreDone"))
                 }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(Spacing.s3),

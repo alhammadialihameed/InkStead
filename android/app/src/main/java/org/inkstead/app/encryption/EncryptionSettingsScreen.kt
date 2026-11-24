@@ -53,6 +53,8 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitch
 
 /** The value of the Settings row: Off, Locked or Unlocked. */
@@ -123,11 +125,7 @@ private fun NotSetUpPage(actions: EncryptionActions) {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.enc_settings_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s4))
-            Button(
-                onClick = { actions.model.startSetUp() },
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.testTag("encryptionChoosePassword"),
-            ) { Text(stringResource(R.string.enc_setup_title)) }
+            InkButton(stringResource(R.string.enc_setup_title), { actions.model.startSetUp() }, modifier = Modifier.testTag("encryptionChoosePassword"))
         }
     }
 }
@@ -161,21 +159,12 @@ private fun SetUpPage(actions: EncryptionActions) {
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3).testTag("encryptionStatus"),
             )
             if (status.unlocked) {
-                OutlinedButton(
-                    onClick = {
+                InkButton(stringResource(R.string.enc_lock_now), {
                         actions.launch { lockNow() }
                         org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_encryption_locked))
-                    },
-                    modifier = Modifier.testTag("encryptionLockNow"),
-                ) {
-                    Text(stringResource(R.string.enc_lock_now))
-                }
+                    }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("encryptionLockNow"))
             } else {
-                Button(
-                    onClick = { model.startUnlock() },
-                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                    modifier = Modifier.testTag("encryptionUnlockButton"),
-                ) { Text(stringResource(R.string.enc_unlock)) }
+                InkButton(stringResource(R.string.enc_unlock), { model.startUnlock() }, modifier = Modifier.testTag("encryptionUnlockButton"))
             }
         }
     }

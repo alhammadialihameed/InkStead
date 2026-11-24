@@ -99,6 +99,8 @@ import org.inkstead.app.ink.PageChange
 import org.inkstead.app.ink.Selection
 import org.inkstead.app.ui.SettingsRequests
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * The transcript of a notebook's recording (AUD-08 to AUD-11, flow 5): a 420 dp panel beside the
@@ -660,7 +662,7 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
                 color = ink.onAccentContainer,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            TextButton(onClick = { onStop(job) }, modifier = Modifier.padding(top = 2.dp)) { Text(stringResource(R.string.transcript_stop), color = ink.danger) }
+            InkButton(stringResource(R.string.transcript_stop), { onStop(job) }, style = InkButtonStyle.QuietDanger, modifier = Modifier.padding(top = 2.dp))
         }
         job?.state == SpeechJobState.WaitingModel -> WaitingForModel(card)
         job?.state == SpeechJobState.NoSpeech -> Text(stringResource(R.string.transcript_no_speech), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = 18.dp, vertical = Spacing.s3))
@@ -670,11 +672,11 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink.danger,
             )
-            TextButton(onClick = { onTranscribe(true) }) { Text(stringResource(R.string.voice_transcribe_again)) }
+            InkButton(stringResource(R.string.voice_transcribe_again), { onTranscribe(true) }, style = InkButtonStyle.Quiet)
         }
         transcript == null -> Column(Modifier.padding(horizontal = 18.dp, vertical = Spacing.s2)) {
             Text(stringResource(R.string.transcript_none), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-            TextButton(onClick = { onTranscribe(false) }, modifier = Modifier.testTag("transcribe")) { Text(stringResource(R.string.transcript_transcribe)) }
+            InkButton(stringResource(R.string.transcript_transcribe), { onTranscribe(false) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("transcribe"))
         }
         transcript != null && transcript.filtered > 0 -> Text(
             pluralStringResource(R.plurals.transcript_filtered, transcript.filtered, transcript.filtered),
@@ -700,12 +702,7 @@ fun WaitingForModel(modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.voice_waiting_title), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
             Text(stringResource(R.string.voice_waiting_body), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
-            Button(
-                onClick = { SettingsRequests.open() },
-                shape = RoundedCornerShape(11.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                modifier = Modifier.padding(top = 6.dp).heightIn(min = 40.dp).testTag("transcriptOpenSettings"),
-            ) { Text(stringResource(R.string.speech_open_settings)) }
+            InkButton(stringResource(R.string.speech_open_settings), { SettingsRequests.open() }, modifier = Modifier.padding(top = 6.dp).heightIn(min = 40.dp).testTag("transcriptOpenSettings"))
         }
     }
 }
@@ -742,11 +739,9 @@ private fun NameSpeakerDialog(speaker: TranscriptSpeaker, parts: Int, onDismiss:
             }
         },
         confirmButton = {
-            TextButton(onClick = { value.trim().takeIf { it.isNotEmpty() }?.let(onSave) ?: onDismiss() }, modifier = Modifier.testTag("renameSpeaker")) {
-                Text(pluralStringResource(R.plurals.transcript_rename_all, parts, parts))
-            }
+            InkButton(pluralStringResource(R.plurals.transcript_rename_all, parts, parts), { value.trim().takeIf { it.isNotEmpty() }?.let(onSave) ?: onDismiss() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("renameSpeaker"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -757,8 +752,8 @@ private fun EditDialog(title: String, initial: String, onDismiss: () -> Unit, on
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value = value, onValueChange = { value = it }, modifier = Modifier.fillMaxWidth()) },
-        confirmButton = { TextButton(onClick = { onSave(value) }) { Text(stringResource(R.string.voice_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(stringResource(R.string.voice_save), { onSave(value) }, style = InkButtonStyle.Quiet) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 

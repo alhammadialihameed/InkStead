@@ -51,6 +51,8 @@ import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ViewTransform
 import java.io.File
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** A time link tapped in a note (AUD-02): the notebook it opens plays from there. */
 object PendingPlayback {
@@ -418,41 +420,41 @@ fun BoxScope.AudioOverlays(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_notice_title)) },
             text = { Text(stringResource(R.string.audio_notice_text)) },
-            confirmButton = { TextButton(onClick = { dialog = null; start() }, modifier = Modifier.testTag("noticeStart")) { Text(stringResource(R.string.audio_start_recording)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { InkButton(stringResource(R.string.audio_start_recording), { dialog = null; start() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("noticeStart")) },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         AudioDialog.MicDenied -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_mic_denied_title)) },
             text = { Text(stringResource(R.string.audio_mic_denied_text)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.audio_open_settings), {
                     dialog = null
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     }
-                }) { Text(stringResource(R.string.audio_open_settings)) }
+                }, style = InkButtonStyle.Quiet)
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         is AudioDialog.OtherRecording -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_other_title)) },
             text = { Text(stringResource(R.string.audio_other_text, d.title)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.audio_stop_and_record), {
                     dialog = null
                     AudioRecorder.stop { proceed() }
-                }) { Text(stringResource(R.string.audio_stop_and_record)) }
+                }, style = InkButtonStyle.Quiet)
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         is AudioDialog.LowStorage -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_low_storage_title)) },
             text = { Text(stringResource(R.string.audio_low_storage_text, d.freeMb)) },
-            confirmButton = { TextButton(onClick = { dialog = null; start() }) { Text(stringResource(R.string.audio_record_anyway)) } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { InkButton(stringResource(R.string.audio_record_anyway), { dialog = null; start() }, style = InkButtonStyle.Quiet) },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet) },
         )
         is AudioDialog.NameMark -> TextDialog(
             title = stringResource(R.string.audio_name_mark),
@@ -474,13 +476,9 @@ fun BoxScope.AudioOverlays(
             text = { Text(stringResource(R.string.audio_delete_text)) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { dialog = null; audio.delete(d.rec, removeTimestamps = false) }, modifier = Modifier.testTag("deleteKeepStamps")) {
-                        Text(stringResource(R.string.audio_delete_keep), color = ink.danger)
-                    }
-                    TextButton(onClick = { dialog = null; audio.delete(d.rec, removeTimestamps = true) }, modifier = Modifier.testTag("deleteWithStamps")) {
-                        Text(stringResource(R.string.audio_delete_with), color = ink.danger)
-                    }
-                    TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) }
+                    InkButton(stringResource(R.string.audio_delete_keep), { dialog = null; audio.delete(d.rec, removeTimestamps = false) }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("deleteKeepStamps"))
+                    InkButton(stringResource(R.string.audio_delete_with), { dialog = null; audio.delete(d.rec, removeTimestamps = true) }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("deleteWithStamps"))
+                    InkButton(stringResource(R.string.cancel), { dialog = null }, style = InkButtonStyle.Quiet)
                 }
             },
         )
@@ -494,7 +492,7 @@ private fun TextDialog(title: String, initial: String, confirm: String, onDismis
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("audioTextField")) },
-        confirmButton = { TextButton(onClick = { onConfirm(text) }, modifier = Modifier.testTag("audioTextConfirm")) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(confirm, { onConfirm(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("audioTextConfirm")) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

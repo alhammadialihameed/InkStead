@@ -40,6 +40,9 @@ enum class InkButtonStyle {
 
     /** Delete forever, Erase, Sign out; always after a Dialog that asks first. */
     Danger,
+
+    /** A destructive action among quiet ones (Remove, Delete this recording): red text, no fill. */
+    QuietDanger,
 }
 
 /**
@@ -87,12 +90,12 @@ fun InkButton(
             ),
             modifier = shaped,
         ) { label() }
-        InkButtonStyle.Quiet -> TextButton(
+        InkButtonStyle.Quiet, InkButtonStyle.QuietDanger -> TextButton(
             onClick = onClick,
             enabled = enabled,
             interactionSource = interactions,
             colors = ButtonDefaults.textButtonColors(
-                contentColor = ButtonTokens.quietLabel(ink),
+                contentColor = if (style == InkButtonStyle.QuietDanger) ButtonTokens.quietDangerLabel(ink) else ButtonTokens.quietLabel(ink),
                 disabledContentColor = ButtonTokens.disabledLabel(ink),
             ),
             modifier = shaped,

@@ -70,6 +70,8 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorState
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /** What the overview's selection bar does with the chosen pages (ids in page order). */
 class OverviewActions(
@@ -286,14 +288,14 @@ internal fun PageOverview(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    InkButton(stringResource(R.string.ov_move), {
                         askNewNotebook = false
                         moveNew(chosen, name)
                         selected = emptySet()
                         selecting = false
-                    }, modifier = Modifier.testTag("overviewNewNotebookMove")) { Text(stringResource(R.string.ov_move)) }
+                    }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("overviewNewNotebookMove"))
                 },
-                dismissButton = { TextButton(onClick = { askNewNotebook = false }) { Text(stringResource(R.string.cancel)) } },
+                dismissButton = { InkButton(stringResource(R.string.cancel), { askNewNotebook = false }, style = InkButtonStyle.Quiet) },
             )
         }
         val restore = actions.onRestore
@@ -330,9 +332,7 @@ private fun Header(
         ) {
             Box(Modifier.widthIn(min = 96.dp)) {
                 if (selecting) {
-                    TextButton(onClick = onSelectAll, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelectAll")) {
-                        Text(stringResource(if (allSelected) R.string.ov_select_none else R.string.ov_select_all))
-                    }
+                    InkButton(stringResource(if (allSelected) R.string.ov_select_none else R.string.ov_select_all), onSelectAll, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelectAll"))
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
@@ -348,13 +348,9 @@ private fun Header(
             }
             Row(Modifier.widthIn(min = 96.dp), horizontalArrangement = Arrangement.End) {
                 if (!selecting) {
-                    TextButton(onClick = onSelect, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelect")) {
-                        Text(stringResource(R.string.ov_select))
-                    }
+                    InkButton(stringResource(R.string.ov_select), onSelect, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewSelect"))
                 }
-                TextButton(onClick = onDone, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewDone")) {
-                    Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold)
-                }
+                InkButton(stringResource(R.string.done), onDone, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("overviewDone"))
             }
         }
     }

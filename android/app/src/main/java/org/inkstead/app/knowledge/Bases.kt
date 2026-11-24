@@ -126,6 +126,8 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.TipId
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /*
  * Bases (MD-19): a `.base` file or a `base` block as a table, kanban, list or cards. The core
@@ -1011,9 +1013,9 @@ private fun ChoiceDialog(title: String, current: String, options: List<String>, 
             }
         },
         confirmButton = {
-            TextButton(enabled = typed.isNotBlank(), onClick = { onPick(typed.trim()) }, modifier = Modifier.testTag("promptConfirm")) { Text(stringResource(R.string.done)) }
+            InkButton(stringResource(R.string.done), { onPick(typed.trim()) }, style = InkButtonStyle.Quiet, enabled = typed.isNotBlank(), modifier = Modifier.testTag("promptConfirm"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1582,8 +1584,8 @@ fun TextPromptDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, modifier = Modifier.testTag("promptConfirm")) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(confirm, { onConfirm(text.trim()) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("promptConfirm")) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1636,19 +1638,15 @@ fun NewBaseDialog(folder: String, onDismiss: () -> Unit, onCreate: (String, Stri
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = LibraryPaths.cleanName(name) != null && (scope != 2 || tag.isNotBlank()),
-                onClick = {
+            InkButton(stringResource(R.string.create), {
                     val s = when (scope) {
                         1 -> "folder:$folder"
                         2 -> "tag:${tag.trim()}"
                         else -> ""
                     }
-                    onCreate(LibraryPaths.cleanName(name) ?: return@TextButton, s)
-                },
-                modifier = Modifier.testTag("baseCreate"),
-            ) { Text(stringResource(R.string.create)) }
+                    onCreate(LibraryPaths.cleanName(name) ?: return@InkButton, s)
+                }, style = InkButtonStyle.Quiet, enabled = LibraryPaths.cleanName(name) != null && (scope != 2 || tag.isNotBlank()), modifier = Modifier.testTag("baseCreate"))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }

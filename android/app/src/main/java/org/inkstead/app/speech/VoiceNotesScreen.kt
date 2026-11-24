@@ -122,6 +122,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
 
 /**
  * Voice notes (AUD-07): the conversations of `Voice notes/` as a chat of voice, text and photo
@@ -362,16 +364,16 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
             title = { Text(stringResource(R.string.voice_delete_title)) },
             text = { Text(stringResource(R.string.voice_delete_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                InkButton(stringResource(R.string.voice_delete), {
                     deleting = null
                     if (VoicePlayer.state.value?.messageId == m.id) VoicePlayer.stop()
                     scope.launch {
                         state.io { deleteVoiceMessage(state.current, m.id) }
                         state.load()
                     }
-                }) { Text(stringResource(R.string.voice_delete), color = ink.danger) }
+                }, style = InkButtonStyle.QuietDanger)
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { InkButton(stringResource(R.string.cancel), { deleting = null }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -898,7 +900,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
             onDismissRequest = { askMic = false },
             title = { Text(stringResource(R.string.audio_mic_denied_title)) },
             text = { Text(stringResource(R.string.voice_mic_denied)) },
-            confirmButton = { TextButton(onClick = { askMic = false }) { Text(stringResource(R.string.done)) } },
+            confirmButton = { InkButton(stringResource(R.string.done), { askMic = false }, style = InkButtonStyle.Quiet) },
         )
     }
 }
@@ -1078,8 +1080,8 @@ private fun TextDialog(title: String, hint: String?, initial: String, confirm: S
                 OutlinedTextField(value = value, onValueChange = { value = it }, modifier = Modifier.fillMaxWidth().testTag("voiceDialogText"))
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(value.trim()) }, enabled = value.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { InkButton(confirm, { onConfirm(value.trim()) }, style = InkButtonStyle.Quiet, enabled = value.isNotBlank()) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
 
@@ -1111,7 +1113,7 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.voice_new_note_name)) }, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = { move(null) }, enabled = title.isNotBlank()) { Text(stringResource(R.string.voice_move_new_note)) }
+                InkButton(stringResource(R.string.voice_move_new_note), { move(null) }, style = InkButtonStyle.Quiet, enabled = title.isNotBlank())
                 if (notes.isNotEmpty()) {
                     Text(stringResource(R.string.voice_recent_notes), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
                     notes.take(8).forEach { n ->
@@ -1127,6 +1129,6 @@ private fun MoveDialog(state: VoiceNotesState, message: VoiceMessage, onDismiss:
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
