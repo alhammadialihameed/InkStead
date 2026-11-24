@@ -455,10 +455,7 @@ fn a_folder_encrypted_on_its_own_stays_encrypted_when_its_parent_is_decrypted() 
     assert_eq!(status.encrypted_folders, ["Private/Inner"]);
     // The inner folder keeps its encryption: on disk and while locked.
     assert!(lib.item("Private/Inner/Diary.md.age").is_ok());
-    assert!(
-        lib.item(&format!("{outer}")).is_ok(),
-        "the outer note is plain again"
-    );
+    assert!(lib.item(&outer).is_ok(), "the outer note is plain again");
     lib.lock_encryption().unwrap();
     assert!(!readable_anywhere(d.root(), SECRET));
     assert!(matches!(
