@@ -45,6 +45,14 @@ public struct InkGallery: View {
     @State private var paper = "white"
     @State private var sheetOpen = false
     @State private var panelOpen = false
+    @State private var menuOpen = false
+    @State private var sortBy = "edited"
+    @State private var colorOpen = false
+    @State private var findQuery = "pendulum"
+    @State private var match = 2
+    @State private var goTo = 0
+    @State private var switcherQuery = "phy"
+    @State private var switched = "none"
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -76,6 +84,8 @@ public struct InkGallery: View {
                 section("Card") { cards }
                 section("Section header") { sectionHeaders }
                 section("Popover, Sheet, Side panel") { presented }
+                section("List menu, Edit bar") { menusAndBars }
+                section("Find bar, Page pill, Quick switcher") { finding }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -502,6 +512,47 @@ public struct InkGallery: View {
                 Text("Page 42, Pendulum")
             }
             .padding(Tokens.Spacing.s4)
+        }
+    }
+
+    private var menusAndBars: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Button("Sort") { menuOpen = true }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.menu.open")
+                .inkMenu(isPresented: $menuOpen) {
+                    InkMenuSection(Text("Sort by")) {
+                        InkMenuItem(Text("Name"), mark: .tick(sortBy == "name")) { sortBy = "name" }
+                        InkMenuItem(Text("Date edited"), mark: .tick(sortBy == "edited")) { sortBy = "edited" }
+                    }
+                    InkMenuSection(separated: true) {
+                        InkMenuItem(Text("Delete"), systemImage: "trash", destructive: true) {}
+                    }
+                }
+            Text("Sorted by \(sortBy)").font(.caption).accessibilityIdentifier("gallery.menu.sorted")
+            InkEditBar(Text("Selection actions")) {
+                InkEditBarItem(Text("Cut"), systemImage: "scissors") {}
+                InkEditBarItem(Text("Copy"), systemImage: "doc.on.doc") {}
+                InkEditBarItem(Text("Color"), systemImage: "paintpalette", isOpen: colorOpen) { colorOpen.toggle() }
+            }
+            .accessibilityIdentifier("gallery.editBar")
+        }
+    }
+
+    private var finding: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkFindBar(Text("Find in notebook"), query: $findQuery, count: Text("\(match) of 6"), canStep: true,
+                       previousLabel: Text("Previous match"), nextLabel: Text("Next match"), doneLabel: Text("Done"),
+                       onPrevious: { match = max(1, match - 1) }, onNext: { match = min(6, match + 1) }, onDone: {})
+                .accessibilityIdentifier("gallery.find")
+            InkPagePill(page: 47, of: 48, zoom: Text(verbatim: "150 %"), label: Text("Page 47 of 48")) { goTo += 1 }
+                .accessibilityIdentifier("gallery.pill")
+            Text("Go to opened \(goTo)").font(.caption).accessibilityIdentifier("gallery.pill.opened")
+            InkQuickSwitcher(Text("Go to"), query: $switcherQuery, results: [
+                InkSwitcherResult(id: "1", name: "Physics lab", place: "Physics", systemImage: "book.closed", shortcut: "⌘1"),
+                InkSwitcherResult(id: "2", name: "Physics notes", place: "Physics", systemImage: "doc.text", shortcut: "⌘2"),
+            ], noMatch: Text("No notebook or note by that name")) { switched = $0.name }
+            Text("Switched to \(switched)").font(.caption).accessibilityIdentifier("gallery.switcher.opened")
         }
     }
 

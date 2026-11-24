@@ -320,6 +320,30 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Page 42, Pendulum"].waitForExistence(timeout: 3))
     }
 
+    /// List menu chooses and closes; the find bar steps through matches; the pill opens Go to; the switcher opens.
+    func testMenuFindPillAndSwitcher() {
+        let sort = app.buttons["gallery.menu.open"].firstMatch
+        scrollTo(sort)
+        sort.tap()
+        let name = app.buttons["Name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        name.tap()
+        XCTAssertEqual(app.staticTexts["gallery.menu.sorted"].label, "Sorted by name")
+        let next = app.buttons["Next match"].firstMatch
+        scrollTo(next)
+        next.tap()
+        XCTAssertTrue(app.staticTexts["3 of 6"].exists)
+        let pill = app.buttons["Page 47 of 48"].firstMatch
+        scrollTo(pill)
+        pill.tap()
+        XCTAssertEqual(app.staticTexts["gallery.pill.opened"].label, "Go to opened 1")
+        let physics = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Physics lab'")).firstMatch
+        scrollTo(physics)
+        XCTAssertTrue(physics.isSelected)
+        physics.tap()
+        XCTAssertEqual(app.staticTexts["gallery.switcher.opened"].label, "Switched to Physics lab")
+    }
+
     /// Taps a field in its middle (its XCUITest frame spans the label and hint too; the middle is the box) and gives
     /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
     /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.

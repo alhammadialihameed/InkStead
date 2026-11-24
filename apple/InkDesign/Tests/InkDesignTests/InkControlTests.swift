@@ -451,3 +451,27 @@ final class InkContainerTests: XCTestCase {
         XCTAssertTrue(inkNeedsEdge(Tokens.eink))
     }
 }
+
+@MainActor
+final class InkBarsTests: XCTestCase {
+    func testTheMenuPanelAndThePillUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let menu = try Pixels(InkMenuPanel { Color.clear.frame(height: 40) }, theme: theme)
+            try menu.assert(x: menu.width / 2, y: 0.5, is: ListMenuTokens.edge(c), "menu edge, \(theme.rawValue)")
+            try menu.assert(x: menu.width / 2, y: menu.height / 2, is: ListMenuTokens.container(c), "menu, \(theme.rawValue)")
+            let pill = try Pixels(InkPagePill(page: 1, of: 2, label: Text(verbatim: "")) {}, theme: theme)
+            let top = (pill.height - 32) / 2
+            try pill.assert(x: pill.width / 2, y: top + 0.5, is: PagePositionPillTokens.edge(c), "pill edge, \(theme.rawValue)")
+            try pill.assert(x: 6, y: pill.height / 2, is: PagePositionPillTokens.fill(c), "pill fill, \(theme.rawValue)")
+        }
+    }
+
+    func testTheOpenEditBarItemIsMarked() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkEditBarItem(Text(verbatim: "Color"), systemImage: "circle", isOpen: true) {}, theme: theme)
+            try image.assert(x: image.width / 2, y: 0.75, is: EditBarTokens.openEdge(c), "open edge, \(theme.rawValue)")
+        }
+    }
+}
