@@ -71,6 +71,11 @@ pub trait LogHooks: Send + Sync {
     fn local_update(&self, doc_id: &str, update: &[u8]);
     /// The core wrote `bytes` to `path` (an absolute path in the library).
     fn file_written(&self, path: &Path, bytes: &[u8]);
+    /// Whether the core may write `path` now: not while a change made to
+    /// it outside Inkstead waits to be read in (cloud folder mode).
+    fn may_write(&self, _path: &Path) -> bool {
+        true
+    }
 }
 
 /// One record read from a segment.
@@ -369,6 +374,11 @@ impl CrdtLog {
 
     pub(crate) fn hooks(&self) -> Option<&Arc<dyn LogHooks>> {
         self.hooks.get()
+    }
+
+    /// Whether a note's file may be written now (see [`LogHooks::may_write`]).
+    pub(crate) fn may_write(&self, path: &Path) -> bool {
+        self.hooks.get().is_none_or(|h| h.may_write(path))
     }
 
     /// Tells the hooks that the core wrote a file.
