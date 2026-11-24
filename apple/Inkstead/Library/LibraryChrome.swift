@@ -22,6 +22,8 @@ private struct LibraryChrome: ViewModifier {
     @State private var restoredWorkspace = false
     /// Open notebook (design/motion.md): the tiles the open items grow out of.
     @Namespace private var openNamespace
+    /// The open items cover the library: VoiceOver and Full Keyboard Access must not reach it (#261).
+    @State private var libraryCovered = false
 
     private var showsWorkspace: Binding<Bool> {
         Binding(
@@ -115,6 +117,12 @@ private struct LibraryChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Hidden in UIKit, not taken out of the tree: Back and the zoom back to the tile need the
+            // library's views, and SwiftUI's accessibilityHidden leaves the UIKit elements under it.
+            .background(HidesWindowFromAccessibility(hidden: libraryCovered))
+            .onChange(of: showsWorkspace.wrappedValue) { _, shown in
+                if !shown { libraryCovered = false }
+            }
             .environment(\.inkOpenNamespace, openNamespace)
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
             .studyTimerOverlay()
@@ -156,6 +164,7 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
                     .inkOpenDestination(openTilePath, in: openNamespace, fromTile: !store.presentedAtLaunch)
+                    .onAppear { libraryCovered = true }
             }
             .onChange(of: store.presented) { _, item in
                 guard let item, item.id != workspace.active?.item.id else { return }
@@ -256,5 +265,29 @@ private struct LibraryChrome: ViewModifier {
 extension View {
     func libraryChrome(_ store: LibraryStore) -> some View {
         modifier(LibraryChrome(store: store))
+    }
+}
+
+/// While `hidden`, the window's own content (here the library) is left out of the accessibility tree, and the
+/// full-screen cover presented over it is modal for VoiceOver. Only this window: each M9 window has its own
+/// library and tabs.
+private struct HidesWindowFromAccessibility: UIViewRepresentable {
+    let hidden: Bool
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let hidden = hidden
+        // The view joins its window after the first update; the cover's controller exists once presented.
+        DispatchQueue.main.async {
+            guard let root = view.window?.rootViewController else { return }
+            root.view.accessibilityElementsHidden = hidden
+            root.presentedViewController?.view.accessibilityViewIsModal = hidden
+        }
     }
 }
