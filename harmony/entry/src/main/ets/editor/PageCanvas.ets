@@ -835,7 +835,7 @@ export struct PageCanvas {
     Text('⠿')
       .fontSize(TypeSize.body)
       .fontColor(this.c().onSurfaceMuted)
-      .height(Size.hitTarget)
+      .constraintSize({ minHeight: Size.hitTarget })
       .padding({ start: LengthMetrics.vp(Spacing.s1), end: LengthMetrics.vp(Spacing.s1) })
       .accessibilityText($r('app.string.tabs_drag_selection'))
       .id('selectionDrag')

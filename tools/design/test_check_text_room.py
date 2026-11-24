@@ -18,6 +18,27 @@ class TextRoom(unittest.TestCase):
         self.assertEqual(rules("Text(label)\n  .constraintSize({ minHeight: 32 })\n"), [])
         self.assertEqual(rules("Text(label)\n  .width('100%')\nRow()\n  .height(32)\n"), [])
 
+    def test_a_text_call_over_several_lines(self):
+        # The attributes come after the call's closing bracket, not on the line after Text(.
+        self.assertEqual(rules("Text(getContext(this).resourceManager.getStringSync($r('app.string.page').id,\n"
+                               "  i + 1))\n  .fontSize(13)\n  .height(32)\n"), ["fixed-text-size"])
+        self.assertEqual(rules("Text(\n  label\n)\n  .maxLines(1)\n"), ["bare-max-lines"])
+        self.assertEqual(rules("Text(\n  label\n)\n  .constraintSize({ minHeight: 32 })\n"), [])
+
+    def test_a_size_from_a_token_is_fixed_too(self):
+        self.assertEqual(rules("Text(label)\n  .height(Size.hitTarget)\n"), ["fixed-text-size"])
+        self.assertEqual(rules("Text(label)\n  .width(Spacing.s10)\n"), ["fixed-text-size"])
+        self.assertEqual(rules("Text(label)\n  .height(ROW_HEIGHT)\n"), ["fixed-text-size"])
+        # Percentages and the layout's own numbers are not.
+        self.assertEqual(rules("Text(label)\n  .width('100%')\n  .height(this.rowHeight())\n"), [])
+
+    def test_a_comment_inside_the_attributes(self):
+        self.assertEqual(rules("Text(label)\n  .fontSize(13)\n  // keeps one line\n  .height(32)\n"), ["fixed-text-size"])
+
+    def test_a_hidden_text_is_not_read(self):
+        # A debug text the tests read: invisible, not for the screen reader, so its size doesn't matter.
+        self.assertEqual(rules("Text(this.debugBuilds)\n  .opacity(0)\n  .width(1)\n  .height(1)\n"), [])
+
     def test_max_lines_needs_an_ellipsis(self):
         self.assertEqual(rules("Text(a)\n  .maxLines(1)\n"), ["bare-max-lines"])
         self.assertEqual(rules("Text(a)\n  .maxLines(1)\n  .textOverflow({ overflow: TextOverflow.Ellipsis })\n"), [])

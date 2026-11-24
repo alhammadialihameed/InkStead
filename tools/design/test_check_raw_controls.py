@@ -96,6 +96,15 @@ class TheList(unittest.TestCase):
         self.assertEqual(len(doc["files"]), 2)
         self.assertEqual(check.main(["--root", str(self.root)]), 0)
 
+    def test_main_also_checks_that_text_has_room(self):
+        check.main(["--root", str(self.root), "--baseline"])
+        tray = self.root / "harmony/entry/src/main/ets/editor/ToolTray.ets"
+        tray.parent.mkdir(parents=True, exist_ok=True)
+        tray.write_text("Text(label)\n  .height(32)\n", encoding="utf-8")
+        self.assertEqual(check.main(["--root", str(self.root)]), 1)
+        tray.write_text("Text(label)\n  .constraintSize({ minHeight: 32 })\n", encoding="utf-8")
+        self.assertEqual(check.main(["--root", str(self.root)]), 0)
+
 
 class TheRepository(unittest.TestCase):
     def test_main_keeps_to_its_list(self):
