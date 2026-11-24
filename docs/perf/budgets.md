@@ -516,9 +516,10 @@ The first notebook opened after a launch took about 200 ms more than the next on
 - **The launch is unchanged.** The warm-up runs after the deferred work, well after the library is usable.
 - **Its one long frame comes while nothing moves.** That frame is about 150 ms, around 3 s after the launch.
 
-**Not from this change.** In these runs, about 0.6 s went from the programmatic open to the editor's first frame:
-0.63 to 0.86 s, the same with and without the warm-up. An hour earlier on the same simulator it was 0.1 to 0.27 s. This
-needs a look on a device: the open's zoom, or the simulator's state.
+**Not from this change, and not in the code.** In these runs, about 0.6 s went from the programmatic open to the
+editor's first frame: 0.63 to 0.86 s, the same with and without the warm-up. The build of main without the change gave
+0.65 to 0.91 s at 10:30, and 0.1 to 0.27 s at 09:52, on the same simulator. That build is the same binary, so something
+in the simulator's or the library's state changed in between. It needs a look on a device.
 
 ## Changing a budget
 
