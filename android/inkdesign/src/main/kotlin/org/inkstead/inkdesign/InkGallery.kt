@@ -39,6 +39,9 @@ class GalleryEntry(
 val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("switch", "Switch", 1) { SwitchGallery() },
     GalleryEntry("button", "Button", 1) { ButtonGallery() },
+    GalleryEntry("checkbox", "Checkbox", 1) { CheckboxGallery() },
+    GalleryEntry("segmented-control", "Segmented control", 1) { SegmentedGallery() },
+    GalleryEntry("tabs", "Tabs", 1) { TabsGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -119,4 +122,39 @@ private fun ButtonGallery() {
         InkIconButton(InkIcon.More, "More", {}, enabled = false, modifier = Modifier.testTag("button-icon-disabled"))
     }
     Text("Pressed $pressed times", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("button-pressed"))
+}
+
+@Composable
+private fun CheckboxGallery() {
+    var lines by remember { mutableStateOf(true) }
+    var dots by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(0) }
+    InkCheckboxRow("Lines", checked = lines, onCheckedChange = { lines = it }, modifier = Modifier.testTag("checkbox-row-on"))
+    InkCheckboxRow("Dots", checked = dots, onCheckedChange = { dots = it }, modifier = Modifier.testTag("checkbox-row-off"))
+    InkCheckboxRow("Grid", checked = true, onCheckedChange = {}, enabled = false, modifier = Modifier.testTag("checkbox-row-disabled-on"))
+    InkTaskRow(
+        text = "Hand in the lab report",
+        meta = "Friday, Chemistry",
+        done = report,
+        onDoneChange = { report = it },
+        onOpen = { opened++ },
+        modifier = Modifier.testTag("checkbox-task"),
+    )
+    Text("Opened $opened times", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("checkbox-opened"))
+}
+
+@Composable
+private fun SegmentedGallery() {
+    var panel by remember { mutableStateOf(0) }
+    InkSegmented(listOf("Pages", "Outline", "Bookmarks"), panel, { panel = it }, modifier = Modifier.testTag("segmented-text"))
+    // The icon segments (Grid or List) wait for grid and list in design/icons.
+    InkSegmented(listOf("Short", "Detailed", "Key points", "Action items"), 1, {}, enabled = false, modifier = Modifier.testTag("segmented-disabled"))
+}
+
+@Composable
+private fun TabsGallery() {
+    var tab by remember { mutableStateOf(0) }
+    InkTabs(listOf("Decks", "Statistics"), tab, { tab = it }, modifier = Modifier.testTag("tabs"))
+    InkTabs(listOf("Edit", "Read", "Source"), 0, {}, disabled = setOf(2), modifier = Modifier.testTag("tabs-disabled"))
 }
