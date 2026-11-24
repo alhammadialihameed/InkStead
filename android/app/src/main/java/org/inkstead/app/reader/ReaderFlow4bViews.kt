@@ -83,6 +83,7 @@ import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * The handle on the page's edge (Margin A2): pulling it makes room for notes, the width following
@@ -451,22 +452,8 @@ internal fun FlashcardDialog(back: String, source: String, onDismiss: () -> Unit
         title = { Text(stringResource(R.string.reader_make_flashcard)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                OutlinedTextField(
-                    value = front,
-                    onValueChange = { front = it },
-                    label = { Text(stringResource(R.string.reader_card_front)) },
-                    placeholder = { Text(stringResource(R.string.reader_card_question)) },
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth().testTag("flashcardFront"),
-                )
-                OutlinedTextField(
-                    value = answer,
-                    onValueChange = { answer = it },
-                    label = { Text(stringResource(R.string.reader_card_back)) },
-                    placeholder = { Text(stringResource(R.string.study_answer)) },
-                    maxLines = 8,
-                    modifier = Modifier.fillMaxWidth().testTag("flashcardBack"),
-                )
+                InkTextField(front, { front = it }, stringResource(R.string.reader_card_front), modifier = Modifier.fillMaxWidth().testTag("flashcardFront"), placeholder = stringResource(R.string.reader_card_question), lines = 2, maxLines = 4)
+                InkTextField(answer, { answer = it }, stringResource(R.string.reader_card_back), modifier = Modifier.fillMaxWidth().testTag("flashcardBack"), placeholder = stringResource(R.string.study_answer), lines = 2, maxLines = 8)
                 Text(stringResource(R.string.reader_card_linked, source), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
         },

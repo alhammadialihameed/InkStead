@@ -842,15 +842,7 @@ private val JOIN_CAMERA_BACKGROUND = androidx.compose.ui.graphics.Color(0xFF1E24
 /** The name other devices show for this one, as in the Turn on sync form. */
 @Composable
 private fun DeviceNameField(value: String, onValueChange: (String) -> Unit, tag: String) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.sync_device_name)) },
-        supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    )
+    InkTextField(value, onValueChange, stringResource(R.string.sync_device_name), modifier = Modifier.fillMaxWidth().testTag(tag), hint = stringResource(R.string.sync_device_name_hint), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
 }
 
 /** "I lost my other devices" (SYN-08): the recovery code and the server. */

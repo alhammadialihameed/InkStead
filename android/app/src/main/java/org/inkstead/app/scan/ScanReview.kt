@@ -414,9 +414,7 @@ private fun CropBar(onWhole: () -> Unit, onCancel: () -> Unit, onDone: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
         modifier = Modifier.fillMaxWidth().background(ink.surface).padding(horizontal = Spacing.s6, vertical = Spacing.s3).testTag("scanCropBar"),
     ) {
-        OutlinedButton(onClick = onWhole, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ink.outline), modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropWhole")) {
-            Text(stringResource(R.string.scan_whole_photo), color = ink.onSurface)
-        }
+        InkButton(stringResource(R.string.scan_whole_photo), onWhole, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropWhole"))
         Spacer(Modifier.weight(1f))
         InkButton(stringResource(R.string.scan_crop_cancel), onCancel, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropCancel"))
         InkButton(stringResource(R.string.scan_crop_done), onDone, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropDone"))

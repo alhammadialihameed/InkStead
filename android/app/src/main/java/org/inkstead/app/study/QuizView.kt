@@ -94,6 +94,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /*
  * Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
@@ -197,10 +198,7 @@ fun QuizSetupDialog(
                             is QuizSource.Deck -> if (s.deck.isEmpty()) allDecks else StudyFormat.deckTitle(s.deck)
                             is QuizSource.File -> s.title
                         }
-                        OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth().testTag("quizSource")) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
+                        InkButton(label, { picking = true }, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("quizSource"))
                         InkDropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                             DropdownMenuItem(text = { Text(allDecks) }, onClick = {
                                 source = QuizSource.Deck("")
@@ -540,17 +538,7 @@ private fun QuestionBody(q: QuizQuestionInfo, model: QuizModel, repository: InkR
                 ScratchPad(model.writing, ink = ink.onSurface, line = ink.outline, height = 200.dp)
             }
         }
-        else -> OutlinedTextField(
-            value = model.typed,
-            onValueChange = { model.typed = it },
-            label = { Text(stringResource(R.string.study_quiz_your_answer)) },
-            enabled = model.checked == null,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, color = ink.onSurface, textDirection = TextDirection.Content),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { model.check() }),
-            modifier = Modifier.fillMaxWidth().testTag("quizAnswer"),
-        )
+        else -> InkTextField(model.typed, { model.typed = it }, stringResource(R.string.study_quiz_your_answer), modifier = Modifier.fillMaxWidth().testTag("quizAnswer"), enabled = model.checked == null, textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, color = ink.onSurface, textDirection = TextDirection.Content), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { model.check() }))
     }
 }
 

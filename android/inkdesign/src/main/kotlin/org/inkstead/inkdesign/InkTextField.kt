@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -68,21 +70,30 @@ fun InkTextField(
     lines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** False where the field shows only a placeholder (a search in a panel): [label] is then read, not shown. */
+    showLabel: Boolean = true,
+    /** The words' style where the field holds code, a formula or a heading; the type scale otherwise. */
+    textStyle: TextStyle? = null,
+    minLines: Int = 1,
+    /** At most this many lines before it scrolls; unlimited when [lines] is more than 1 and this is null. */
+    maxLines: Int? = null,
 ) {
     val ink = LocalInkColors.current
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
+    val shownPlaceholder = placeholder ?: if (showLabel) null else label
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
+        label = if (showLabel) ({ Text(label) }) else null,
+        placeholder = shownPlaceholder?.let { { Text(it) } },
         supportingText = supporting(hint, error),
         isError = error != null,
         enabled = enabled,
-        singleLine = lines == 1,
-        minLines = 1,
-        maxLines = if (lines == 1) 1 else Int.MAX_VALUE,
+        singleLine = lines == 1 && maxLines == null,
+        minLines = minLines,
+        maxLines = maxLines ?: if (lines == 1) 1 else Int.MAX_VALUE,
+        textStyle = textStyle ?: LocalTextStyle.current,
         trailingIcon = if (clearLabel != null && value.isNotEmpty() && focused && enabled) {
             {
                 IconButton(onClick = { onValueChange("") }, modifier = Modifier.semantics { contentDescription = clearLabel }) {
@@ -99,7 +110,10 @@ fun InkTextField(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .semantics { if (error != null) error(error) },
+            .semantics {
+                if (error != null) error(error)
+                if (!showLabel) contentDescription = label
+            },
     )
 }
 

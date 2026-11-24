@@ -81,6 +81,7 @@ import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkTextField
 
 // The AI panel, the consent sheet and the answer (AUD-16, AUD-17, AUD-20), built from the design
 // system's Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button with the tokens.
@@ -680,13 +681,7 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                 modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s3),
             ) {
-                OutlinedTextField(
-                    value = state.question,
-                    onValueChange = { state.question = it },
-                    placeholder = { Text(stringResource(R.string.ai_ask_question)) },
-                    maxLines = 4,
-                    modifier = Modifier.weight(1f).testTag("aiQuestion"),
-                )
+                InkTextField(state.question, { state.question = it }, stringResource(R.string.ai_ask_question), modifier = Modifier.weight(1f).testTag("aiQuestion"), lines = 2, showLabel = false, maxLines = 4)
                 if (state.busy) {
                     InkButton(stringResource(R.string.ai_stop), state::stop, style = InkButtonStyle.Secondary)
                 } else {
