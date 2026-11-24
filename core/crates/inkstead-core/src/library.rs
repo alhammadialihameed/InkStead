@@ -1050,6 +1050,14 @@ fn read_or_create_info(root: &Path, hidden: &Path) -> Result<LibraryInfo> {
                     version: info.format,
                 });
             }
+            // The id names this library's folder in the app data; a file
+            // from a shared folder must not point it anywhere else.
+            if !crate::ids::is_library_id(&info.id) {
+                return Err(Error::InvalidArgument(format!(
+                    "{} names a library id that can't be used",
+                    path.display()
+                )));
+            }
             Ok(info)
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {

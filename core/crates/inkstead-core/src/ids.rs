@@ -156,9 +156,39 @@ pub fn new_library_id() -> String {
     Ulid::generate().to_string()
 }
 
+/// Whether `id` can be a library id. It names a folder under
+/// `<app-data>/libraries/`, and it comes from outside (a `library.json` in
+/// a shared or cloud folder, a join answer), so it must be a plain name:
+/// letters, digits, `-` and `_`, at most 64 of them.
+pub fn is_library_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn library_ids_are_plain_names() {
+        assert!(is_library_id(&new_library_id()));
+        assert!(is_library_id("lib-1"));
+        for bad in [
+            "",
+            "..",
+            "../x",
+            "a/b",
+            "a\\b",
+            "/x",
+            "x y",
+            &"x".repeat(65),
+        ] {
+            assert!(!is_library_id(bad), "{bad:?}");
+        }
+    }
 
     #[test]
     fn generated_ids_have_prefix_and_ulid() {
