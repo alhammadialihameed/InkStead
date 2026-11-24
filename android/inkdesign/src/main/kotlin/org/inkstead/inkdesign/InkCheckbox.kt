@@ -116,10 +116,14 @@ fun InkTaskRow(
     modifier: Modifier = Modifier,
     meta: String? = null,
     enabled: Boolean = true,
+    /** Task row (group 7, `task-row.json`): "Overdue, yesterday", shown in the overdue color before the meta. */
+    overdue: String? = null,
+    /** Task row: the priority ("priority A"). */
+    priority: String? = null,
 ) {
     val ink = LocalInkColors.current
     val style = MaterialTheme.typography.bodyLarge
-    val spoken = listOfNotNull(text, meta).joinToString(", ")
+    val spoken = listOfNotNull(text, overdue, meta, priority).joinToString(", ")
     Row(
         verticalAlignment = Alignment.Top,
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -149,8 +153,12 @@ fun InkTaskRow(
                     else -> CheckboxTokens.label(ink)
                 },
             )
-            if (meta != null) {
-                Text(meta, style = MaterialTheme.typography.bodyMedium, color = if (enabled) CheckboxTokens.meta(ink) else CheckboxTokens.labelDisabled(ink))
+            if (meta != null || overdue != null || priority != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (overdue != null) Text(overdue, style = MaterialTheme.typography.bodyMedium, color = if (enabled) TaskRowTokens.overdue(ink) else CheckboxTokens.labelDisabled(ink))
+                    if (meta != null) Text(meta, style = MaterialTheme.typography.bodyMedium, color = if (enabled) CheckboxTokens.meta(ink) else CheckboxTokens.labelDisabled(ink))
+                    if (priority != null) Text(priority, style = MaterialTheme.typography.bodyMedium, color = if (enabled) TaskRowTokens.priority(ink) else CheckboxTokens.labelDisabled(ink))
+                }
             }
         }
     }

@@ -5,6 +5,7 @@ package org.inkstead.inkdesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,14 +22,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import org.inkstead.app.design.InkTokens
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.toColorScheme
-import kotlin.math.roundToInt
 
 /** One element in the gallery: its id (`design/elements/<id>.json`), name, group, and its states and variants. */
 class GalleryEntry(
@@ -114,6 +117,11 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("format-bar", "Format bar", 6) { FormatBarGallery() },
     GalleryEntry("link-suggestions", "Link suggestions, backlinks and note info", 6) { LinksGallery() },
     GalleryEntry("reading", "Reading pieces", 6) { ReadingGallery() },
+    GalleryEntry("flashcards", "Flashcard, card type and card mark", 7) { FlashcardGallery() },
+    GalleryEntry("review", "Review buttons, quiz and score", 7) { ReviewGallery() },
+    GalleryEntry("decks", "Deck tiles, streak and statistics", 7) { DecksGallery() },
+    GalleryEntry("study-timer", "Study timer", 7) { TimerGallery() },
+    GalleryEntry("study-tasks", "Task row and writing pad", 7) { StudyTasksGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -1097,4 +1105,88 @@ private fun ReadingGallery() {
     InkSelectionMenu("Selection actions", listOf(InkSelectionAction("Copy", { opened = "copy" }), InkSelectionAction("Look up", {})), colors = inkHighlighterSwatches(LocalInkColors.current, listOf("Yellow", "Green", "Pink", "Blue")), modifier = Modifier.testTag("selection-menu"))
     InkLookUpCard("pendulum", "noun", "A weight hung from a fixed point so that it can swing freely.", listOf(InkLookUpAction("Search the web") { opened = "web" }))
     Text("Opened $opened", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("reading-opened"))
+}
+
+@Composable
+private fun FlashcardGallery() {
+    var side by remember { mutableStateOf("Question") }
+    var type by remember { mutableStateOf(0) }
+    var marked by remember { mutableStateOf(0) }
+    InkSessionSegments(3, 7, "Card 4 of 7", modifier = Modifier.testTag("session-segments"))
+    InkFlashcard(side, "Card 4 of 7. $side: What does a pendulum's period depend on?", { side = if (side == "Question") "Answer" else "Question" }, modifier = Modifier.testTag("flashcard")) {
+        Text(if (side == "Question") "What does a pendulum's period depend on?" else "Its length and gravity.", color = LocalInkColors.current.onSurface)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Basic" to "Front and back", "Cloze" to "Hide words", "Type in" to "Write the answer").forEachIndexed { i, (t, l) ->
+            InkCardTypeTile(t, l, chosen = type == i, onChoose = { type = i }, modifier = Modifier.weight(1f))
+        }
+    }
+    InkCardMark("Flashcard, Physics, due tomorrow", { marked++ }, modifier = Modifier.testTag("card-mark"))
+    Text("Marks $marked", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("card-mark-opened"))
+}
+
+@Composable
+private fun ReviewGallery() {
+    var graded by remember { mutableStateOf("none") }
+    var picked by remember { mutableStateOf<String?>(null) }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("Again" to "1 minute", "Hard" to "6 minutes", "Good" to "1 day", "Easy" to "4 days").forEach { (g, iv) ->
+            InkReviewButton(g, iv, "$g, again in $iv", { graded = g }, modifier = Modifier.weight(1f), main = g == "Good")
+        }
+    }
+    Text("Graded $graded", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("review-graded"))
+    listOf("A" to "The length of the string", "B" to "The mass of the bob").forEach { (k, t) ->
+        val state = when {
+            picked == null -> InkQuizState.Open
+            k == "A" -> InkQuizState.Right
+            k == picked -> InkQuizState.Wrong
+            else -> InkQuizState.Open
+        }
+        InkQuizOption(k, t, state, { picked = k }, modifier = Modifier.testTag("quiz-$k"))
+    }
+    if (picked == "B") {
+        Text("Wrong. The right answer is A, the length of the string.", color = LocalInkColors.current.onSurface, modifier = Modifier.testTag("quiz-result").semantics { liveRegion = LiveRegionMode.Polite })
+    }
+    InkQuizScore("8 / 10", 0.8f, "Score, 8 of 10")
+}
+
+@Composable
+private fun DecksGallery() {
+    var studied by remember { mutableStateOf("none") }
+    InkDeckTile("Physics", "48 cards", "12 new", "5 learning", "17 due", "Physics, 48 cards, 12 new, 5 learning, 17 due", { studied = "Physics" }, modifier = Modifier.testTag("deck-tile"))
+    Text("Studying $studied", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("deck-studied"))
+    InkStreak("12 days in a row", "Goal: 20 cards a day", listOf("M" to true, "T" to true, "W" to true, "T" to false, "F" to false, "S" to false, "S" to false), today = 3, modifier = Modifier.testTag("streak"))
+    InkStreakPill("12 days")
+    val days = listOf(InkStatsDay(30, 4), InkStatsDay(26, 6), InkStatsDay(34, 3), InkStatsDay(28, 5), InkStatsDay(40, 2), InkStatsDay(12, 1), InkStatsDay(10, 1))
+    InkStatsCard("Reviews a day", "212 this week, 86 percent right", days, today = 3, dayWords = { i -> "Day ${i + 1}, ${days[i].right} right, ${days[i].again} again" }, modifier = Modifier.testTag("stats"))
+}
+
+@Composable
+private fun TimerGallery() {
+    var preset by remember { mutableStateOf(0) }
+    var opened by remember { mutableStateOf(0) }
+    InkStudyTimer("18:00", "Block 2 of 4", 0.28f, "Study timer, 18 minutes left, block 2 of 4", { opened++ }, modifier = Modifier.testTag("study-timer"))
+    Text("Opened $opened", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("timer-opened"))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("25 / 5", "50 / 10").forEachIndexed { i, t -> InkTimerPreset(t, chosen = preset == i, onChoose = { preset = i }, modifier = Modifier.testTag("preset-$i")) }
+    }
+    InkStudyTimer("4:00", "Break", 0.6f, "Study timer, break, 4 minutes left", {}, onBreak = true, announce = "Break")
+}
+
+@Composable
+private fun StudyTasksGallery() {
+    var done by remember { mutableStateOf(false) }
+    var cleared by remember { mutableStateOf(0) }
+    InkTaskRow(
+        text = "Hand in the lab report",
+        done = done,
+        onDoneChange = { done = it },
+        onOpen = {},
+        meta = "Friday 21 November",
+        overdue = "Overdue, yesterday",
+        priority = "priority A",
+        modifier = Modifier.testTag("study-task"),
+    )
+    InkWritingPad("Scratch area, not saved", "Clear", { cleared++ }, modifier = Modifier.testTag("writing-pad"))
+    Text("Cleared $cleared", color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.testTag("pad-cleared"))
 }
