@@ -10,7 +10,9 @@ import { plural } from '../study/StudyText';
 import { EditorController } from './EditorController';
 import { chosenInOrder } from './EditorFlow2';
 import { DeletedPagesRow } from './PageOverview';
-import { inkSheet } from '../design/SheetStyle';
+import { inkContextMenu, inkSheet } from '../design/SheetStyle';
+import { PageMenuSheet, PageMenuPopup } from './PageMenu';
+import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 
 /**
@@ -29,6 +31,15 @@ export struct PageOverviewScreen {
   /** Six to a row on a tablet, three on a phone. */
   @Prop columns: number = 3;
   @Prop canExport: boolean = false;
+  /** Holding a page opens the page menu (note-menu T2), as a bottom sheet on a phone (T7). */
+  @Prop phone: boolean = false;
+  @Prop canvasTools: boolean = false;
+  @Prop hasLiveMath: boolean = false;
+  @Prop liveMathMode: string = 'off';
+  @Prop pageLocked: boolean = false;
+  menuActions: PageMenuActions = new PageMenuActions();
+  @State menuShown: boolean = false;
+  @State menuIndex: number = -1;
   @State selecting: boolean = false;
   @State chosen: string[] = [];
   onOpen: (index: number) => void = () => {
@@ -105,6 +116,13 @@ export struct PageOverviewScreen {
     .width('100%')
     .height('100%')
     .id('overview')
+    .bindSheet($$this.menuShown, this.menuSheet(), inkSheet({
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      onDisappear: () => {
+        this.menuShown = false;
+      }
+    }))
   }
 
   @Builder
@@ -177,6 +195,49 @@ export struct PageOverviewScreen {
       .id(id)
   }
 
+  /** The page menu beside a held page (note-menu T2). */
+  @Builder
+  pageMenu(p: PageSummary, i: number) {
+    PageMenuPopup(this.menuEntries(p, i), p.id, i, this.menuActions, this.c().danger)
+  }
+
+  /** The page menu as a bottom sheet on a phone (T7). */
+  @Builder
+  menuSheet() {
+    if (this.menuIndex >= 0 && this.menuIndex < this.pages.length) {
+      PageMenuSheet({
+        entries: this.menuEntries(this.pages[this.menuIndex], this.menuIndex),
+        pageId: this.pages[this.menuIndex].id,
+        index: this.menuIndex,
+        actions: this.menuActions,
+        onDone: () => {
+          this.menuShown = false;
+        }
+      })
+    }
+  }
+
+  /** A page held on a phone, not while choosing pages: its menu as a sheet. */
+  private holdPage(i: number): void {
+    if (this.phone && !this.selecting) {
+      this.menuIndex = i;
+      this.menuShown = true;
+    }
+  }
+
+  private menuEntries(p: PageSummary, i: number): PageMenuEntry[] {
+    const s = new PageMenuState();
+    s.index = i;
+    s.pageCount = this.pages.length;
+    s.currentIndex = this.currentIndex;
+    s.bookmarked = p.bookmarked;
+    s.canvasTools = this.canvasTools;
+    s.hasLiveMath = this.hasLiveMath;
+    s.liveMathMode = this.liveMathMode;
+    s.pageLocked = this.pageLocked;
+    return pageMenuEntries(s);
+  }
+
   @Builder
   tile(p: PageSummary, i: number) {
     Column({ space: Spacing.s1 }) {
@@ -234,6 +295,11 @@ export struct PageOverviewScreen {
         this.onOpen(i);
       }
     })
+    // Holding a page opens its menu: beside it on a tablet, as a sheet on a phone (note-menu T2, T7). While
+    // choosing pages a hold does nothing more than a tap.
+    .bindContextMenu(this.pageMenu(p, i), this.phone || this.selecting ? ResponseType.RightClick :
+      ResponseType.LongPress, inkContextMenu())
+    .parallelGesture(LongPressGesture().onAction(() => this.holdPage(i)))
     .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.canvas_page_number').id, i + 1))
     .accessibilityChecked(this.selecting && this.isChosen(p.id))
     .accessibilitySelected(!this.selecting && i === this.currentIndex)

@@ -15,6 +15,8 @@ import { PagePaper } from 'libinkstead_ohos.so';
 import { arkColor, DARK_LINE, ENDLESS, isDarkPaper, normalizedPaperColor, PAPER_COLOR_NAMES, PAPER_SIZES,
   paperColorHex, paperColorName } from './Paper';
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
+import { PageMenuSheet, PageMenuPopup } from './PageMenu';
+import { PageMenuActions, PageMenuEntry, pageMenuEntries, PageMenuState } from './PageMenuItems';
 
 /** A cell of the pages grid: a heading over its group, or a page. */
 interface OverviewCell {
@@ -57,6 +59,10 @@ export struct PageOverview {
   @Prop hasLiveMath: boolean = false;
   @Prop liveMathMode: string = 'off';
   @Prop pageLocked: boolean = false;
+  /** A phone: holding a page opens its menu as a bottom sheet (note-menu T7). */
+  @Prop phone: boolean = false;
+  @State menuShown: boolean = false;
+  @State menuIndex: number = -1;
   /** A page setting for the page at an index: lock, read, linkedFrom, tapeShow, tapeHide, liveMath:<mode>. */
   onPageSetting: (index: number, what: string) => void = () => {
   };
@@ -171,6 +177,13 @@ export struct PageOverview {
     .width('100%')
     .height('100%')
     .backgroundColor(this.c().surface)
+    .bindSheet($$this.menuShown, this.menuSheet(), inkSheet({
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      onDisappear: () => {
+        this.menuShown = false;
+      }
+    }))
   }
 
   @Builder
@@ -230,65 +243,66 @@ export struct PageOverview {
         .fontColor(i === this.currentIndex ? this.c().accent : this.c().onSurfaceMuted)
     }
     .onClick(() => this.onOpen(i))
-    .bindContextMenu(this.pageMenu(p, i), ResponseType.LongPress, inkContextMenu())
+    // Holding a page opens its menu: beside it on a tablet, as a sheet on a phone (note-menu T2, T7). A right
+    // click with a mouse opens the menu beside it on a phone too.
+    .bindContextMenu(this.pageMenu(p, i), this.phone ? ResponseType.RightClick : ResponseType.LongPress,
+      inkContextMenu())
+    .parallelGesture(LongPressGesture().onAction(() => this.holdPage(i)))
     .accessibilityText(`${i + 1}`)
   }
 
-  /** The page menu (flow 2 `e2-page-menu`, flow 12 `f12-toggle`), Delete page last. */
+  /** The page menu beside a held page (flow 2 `e2-page-menu`, flow 12 `f12-toggle`; note-menu T2). */
   @Builder
   pageMenu(p: PageSummary, i: number) {
-    Menu() {
-      MenuItem({ content: $r('app.string.duplicate_page') })
-        .onClick(() => this.onDuplicate(p.id))
-      MenuItem({ content: $r('app.string.more_change_paper') })
-        .onClick(() => this.onChangePaper(p.id))
-      if (i > 0) {
-        MenuItem({ content: $r('app.string.move_earlier') })
-          .onClick(() => this.onMove(i, i - 1))
-      }
-      if (i < this.pages.length - 1) {
-        MenuItem({ content: $r('app.string.move_later') })
-          .onClick(() => this.onMove(i, i + 1))
-      }
-      MenuItem({ content: p.bookmarked ? $r('app.string.remove_bookmark') : $r('app.string.bookmark_page') })
-        .onClick(() => this.onBookmark(p.id, !p.bookmarked))
-      if (this.canvasTools) {
-        // These act on the open page, so a held page opens first.
-        MenuItem({ content: $r('app.string.canvas_lock_page') })
-          .selected(i === this.currentIndex && this.pageLocked)
-          .selectIcon(true)
-          .onClick(() => this.onPageSetting(i, 'lock'))
-          .id('pageMenuLock')
-        MenuItem({ content: $r('app.string.link_linked_from') })
-          .onClick(() => this.onPageSetting(i, 'linkedFrom'))
-        MenuItem({ content: $r('app.string.canvas_read_mode') })
-          .onClick(() => this.onPageSetting(i, 'read'))
-        MenuItem({ content: $r('app.string.tape_show_all') })
-          .onClick(() => this.onPageSetting(i, 'tapeShow'))
-        MenuItem({ content: $r('app.string.tape_hide_all') })
-          .onClick(() => this.onPageSetting(i, 'tapeHide'))
-        if (this.hasLiveMath) {
-          // M10: Off, This page, Notebook (flow 12, switch A2).
-          MenuItemGroup({ header: $r('app.string.live_math') }) {
-            this.liveMathItem($r('app.string.live_math_off'), 'off', i)
-            this.liveMathItem($r('app.string.live_math_page'), 'page', i)
-            this.liveMathItem($r('app.string.live_math_notebook'), 'notebook', i)
-          }
+    PageMenuPopup(this.menuEntries(p, i), p.id, i, this.menuActions(), this.c().danger)
+  }
+
+  /** The page menu as a bottom sheet on a phone (T7). */
+  @Builder
+  menuSheet() {
+    if (this.menuIndex >= 0 && this.menuIndex < this.pages.length) {
+      PageMenuSheet({
+        entries: this.menuEntries(this.pages[this.menuIndex], this.menuIndex),
+        pageId: this.pages[this.menuIndex].id,
+        index: this.menuIndex,
+        actions: this.menuActions(),
+        onDone: () => {
+          this.menuShown = false;
         }
-      }
-      MenuItem({ content: $r('app.string.delete_page') })
-        .contentFontColor(this.c().danger)
-        .onClick(() => this.onDelete(p.id))
-        .id('pageMenuDelete')
+      })
     }
   }
 
-  @Builder
-  liveMathItem(label: Resource, mode: string, i: number) {
-    MenuItem({ content: label })
-      .selected(i === this.currentIndex && this.liveMathMode === mode)
-      .selectIcon(true)
-      .onClick(() => this.onPageSetting(i, `liveMath:${mode}`))
+  /** A page held on a phone: its menu as a sheet. On a tablet the context menu shows instead. */
+  private holdPage(i: number): void {
+    if (this.phone) {
+      this.menuIndex = i;
+      this.menuShown = true;
+    }
+  }
+
+  private menuEntries(p: PageSummary, i: number): PageMenuEntry[] {
+    const s = new PageMenuState();
+    s.index = i;
+    s.pageCount = this.pages.length;
+    s.currentIndex = this.currentIndex;
+    s.bookmarked = p.bookmarked;
+    s.canvasTools = this.canvasTools;
+    s.hasLiveMath = this.hasLiveMath;
+    s.liveMathMode = this.liveMathMode;
+    s.pageLocked = this.pageLocked;
+    return pageMenuEntries(s);
+  }
+
+  private menuActions(): PageMenuActions {
+    const a = new PageMenuActions();
+    a.duplicate = (id: string) => this.onDuplicate(id);
+    a.changePaper = (id: string) => this.onChangePaper(id);
+    a.move = (from: number, to: number) => this.onMove(from, to);
+    a.bookmark = (id: string, on: boolean) => this.onBookmark(id, on);
+    a.setting = (i: number, what: string) => this.onPageSetting(i, what);
+    a.remove = (id: string) => this.onDelete(id);
+    return a;
   }
 
   @Builder
@@ -382,6 +396,12 @@ export struct PageStrip {
   @Prop @Watch('scrollToCurrent') currentIndex: number = 0;
   /** Flow 5: how many find matches each page has, in page order; empty when find is closed. */
   @Prop hitCounts: number[] = [];
+  /** Holding a page opens the page menu (note-menu T2); the strip is only there beside a tablet's page. */
+  @Prop canvasTools: boolean = false;
+  @Prop hasLiveMath: boolean = false;
+  @Prop liveMathMode: string = 'off';
+  @Prop pageLocked: boolean = false;
+  menuActions: PageMenuActions = new PageMenuActions();
   private scroller: Scroller = new Scroller();
   onOpen: (index: number) => void = () => {
   };
@@ -423,6 +443,7 @@ export struct PageStrip {
           }
           .width('100%')
           .onClick(() => this.onOpen(i))
+          .bindContextMenu(this.pageMenu(p, i), ResponseType.LongPress, inkContextMenu())
           .accessibilityText((this.hitCounts[i] ?? 0) > 0 ?
             getContext(this).resourceManager.getStringSync($r('app.string.r2_find_page_hits').id, i + 1, this.hitCounts[i]) :
             `${i + 1}`)
@@ -451,6 +472,25 @@ export struct PageStrip {
     .height('100%')
     .backgroundColor(this.c().surface)
     .id('pageStrip')
+  }
+
+  /** The page menu beside a held page (note-menu T2). */
+  @Builder
+  pageMenu(p: PageSummary, i: number) {
+    PageMenuPopup(this.menuEntries(p, i), p.id, i, this.menuActions, this.c().danger)
+  }
+
+  private menuEntries(p: PageSummary, i: number): PageMenuEntry[] {
+    const s = new PageMenuState();
+    s.index = i;
+    s.pageCount = this.pages.length;
+    s.currentIndex = this.currentIndex;
+    s.bookmarked = p.bookmarked;
+    s.canvasTools = this.canvasTools;
+    s.hasLiveMath = this.hasLiveMath;
+    s.liveMathMode = this.liveMathMode;
+    s.pageLocked = this.pageLocked;
+    return pageMenuEntries(s);
   }
 
   @Builder
