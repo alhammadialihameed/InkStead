@@ -11,7 +11,8 @@
 /// the welcome and the settings.
 enum UITestLaunch {
     static func fresh(language: String = "en", firstRunDone: Bool = true, keepCrashes: Bool = false, tips: Bool = false) -> [String] {
-        var arguments = ["-library.reset", "-library.readyCard", "NO", "-ui.tips", tips ? "YES" : "NO",
+        // `-ui.quietLogs`: no log line or signpost per frame or per measured call (Perf.quiet).
+        var arguments = ["-ui.quietLogs", "-library.reset", "-library.readyCard", "NO", "-ui.tips", tips ? "YES" : "NO",
                          "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
         if !keepCrashes {
             arguments.append("-crash.reset")
