@@ -102,6 +102,7 @@ public struct InkGallery: View {
             }
             HStack(spacing: Tokens.Spacing.s2) {
                 Button("Delete forever") {}.buttonStyle(.inkDanger).accessibilityIdentifier("gallery.button.danger")
+                Button("Remove", role: .destructive) {}.buttonStyle(.inkQuietDanger).accessibilityIdentifier("gallery.button.quietDanger")
                 Button("More", systemImage: "ellipsis") {}.buttonStyle(.inkIcon).accessibilityIdentifier("gallery.button.icon")
                 Button("Import PDF") {}.buttonStyle(.inkPrimary).disabled(true).accessibilityIdentifier("gallery.button.disabled")
             }
