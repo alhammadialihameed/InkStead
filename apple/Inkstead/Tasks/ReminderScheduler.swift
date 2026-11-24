@@ -15,6 +15,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ReminderScheduler()
 
     static let category = "inkstead.task"
+    /// A task reminder while the app lock is on: no buttons (ReminderPrivacy).
+    static let lockedCategory = "inkstead.task.locked"
     static let doneAction = "inkstead.task.done"
     static let laterAction = "inkstead.task.later"
     static let refreshTask = "org.inkstead.app.reminders"
@@ -56,7 +58,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         }
         let category = UNNotificationCategory(identifier: Self.category, actions: [done] + later, intentIdentifiers: [],
                                               options: [.customDismissAction])
-        center.setNotificationCategories([category])
+        let locked = UNNotificationCategory(identifier: Self.lockedCategory, actions: [], intentIdentifiers: [],
+                                            options: [.customDismissAction])
+        center.setNotificationCategories([category, locked])
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
             guard let refresh = task as? BGAppRefreshTask else { task.setTaskCompleted(success: false); return }
             Task { @MainActor in
@@ -86,8 +90,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: Scheduling
 
-    /// Replaces the pending task notifications with the next 60.
-    func reschedule(library: LibraryBackend?) async {
+    /// Replaces the pending task notifications with the next 60. `replacing`: every pending one is
+    /// made again, also those already waiting (the app lock changed what they show).
+    func reschedule(library: LibraryBackend?, replacing: Bool = false) async {
         guard let library, let knowledge = library.knowledge else { return }
         let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
         let settings = KnowledgeSettings.shared
@@ -106,8 +111,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         requests += summaryRequests(knowledge)
         let wanted = Set(requests.map(\.identifier))
         if !requests.isEmpty, !(await requestPermission()) { return }
-        center.removePendingNotificationRequests(withIdentifiers: pending.filter { !wanted.contains($0) })
-        let existing = Set(pending)
+        center.removePendingNotificationRequests(withIdentifiers: replacing ? pending : pending.filter { !wanted.contains($0) })
+        let existing = replacing ? Set<String>() : Set(pending)
         for request in requests.prefix(Self.limit + 4) where !existing.contains(request.identifier) {
             try? await center.add(request)
         }
@@ -125,6 +130,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         content.userInfo = ["taskID": reminder.taskID, "path": reminder.path, "line": reminder.line,
                             "fireAtMs": reminder.fireAtMs]
         if KnowledgeSettings.shared.timeSensitive { content.interruptionLevel = .timeSensitive }
+        ReminderPrivacy.apply(to: content, appLockOn: AppLockController.shared.value.on)
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.fireAt)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         return UNNotificationRequest(identifier: Self.prefix + reminder.id, content: content, trigger: trigger)
@@ -163,6 +169,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
                 content.body = TaskDates.time(day.date + " " + start) + (item.place.map { " · " + $0 } ?? "")
                 content.sound = .default
                 content.userInfo = ["path": settings.calendarPath, "line": day.line]
+                ReminderPrivacy.apply(to: content, appLockOn: AppLockController.shared.value.on)
                 let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
                 result.append(UNNotificationRequest(identifier: Self.prefix + "cal-\(day.date)-\(index)-\(start)", content: content,
                                                     trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
@@ -182,6 +189,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             content.title = view.name
             content.body = KL.tr("\(due) tasks for today")
             content.userInfo = ["savedView": view.id]
+            ReminderPrivacy.apply(to: content, appLockOn: AppLockController.shared.value.on)
             let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
             return UNNotificationRequest(identifier: Self.prefix + "summary-" + view.id, content: content, trigger: trigger)
         }
@@ -258,6 +266,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     func respond(action: String, taskID: String?, path: String?, line: Int, fireAtMs: Int64? = nil) {
         let library = libraryProvider()
+        // Done or Later of a notification shown before the app lock was turned on writes nothing
+        // while it is on: the task opens, behind the lock screen, as a tap does.
+        if !ReminderPrivacy.writes(appLockOn: AppLockController.shared.value.on), action != UNNotificationDefaultActionIdentifier {
+            if let path { openRequest = OpenRequest(path: path, line: line, taskID: taskID, fireAtMs: fireAtMs) }
+            return
+        }
         switch action {
         case Self.doneAction:
             // Done checks the task in its file, or ticks its box on the page.
@@ -286,3 +300,22 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         Task { await reschedule(library: library) }
     }
 }
+
+/// What a reminder shows and offers while the app lock is on (UI-26, security review): no task
+/// text where the lock screen shows it, and no Done or Later that writes without unlocking; a tap
+/// opens the task after the unlock. The same as Android and HarmonyOS.
+enum ReminderPrivacy {
+    static func apply(to content: UNMutableNotificationContent, appLockOn: Bool) {
+        guard appLockOn else { return }
+        content.title = KL.tr("Reminder")
+        content.subtitle = ""
+        content.body = ""
+        if content.categoryIdentifier == ReminderScheduler.category {
+            content.categoryIdentifier = ReminderScheduler.lockedCategory
+        }
+    }
+
+    /// Whether a notification's buttons may write (check off, move a task).
+    static func writes(appLockOn: Bool) -> Bool { !appLockOn }
+}
+
