@@ -67,8 +67,7 @@ class TheList(unittest.TestCase):
 
     def test_the_generated_token_files_are_the_color_source(self):
         root = self.root
-        for path in ("apple/Inkstead/Design/Tokens.swift",
-                     "android/app/src/main/java/org/inkstead/app/design/Tokens.kt",
+        for path in ("android/app/src/main/java/org/inkstead/app/design/Tokens.kt",
                      "harmony/entry/src/main/ets/design/Tokens.ets"):
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_text('let x = Color(red: 1, green: 0, blue: 0)\nColor(0xFF112233)\n$r("app.color.x")\n', encoding="utf-8")

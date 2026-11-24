@@ -3,40 +3,40 @@
 
 import SwiftUI
 
-enum Tokens {
+public enum Tokens {
     /// Semantic colors for one theme. Every theme has the same fields.
-    struct Color: Sendable {
-        let surface: SwiftUI.Color
-        let surfaceRaised: SwiftUI.Color
-        let surfaceSunken: SwiftUI.Color
-        let outline: SwiftUI.Color
-        let outlineStrong: SwiftUI.Color
-        let onSurface: SwiftUI.Color
-        let onSurfaceMuted: SwiftUI.Color
-        let onSurfaceDisabled: SwiftUI.Color
-        let accent: SwiftUI.Color
-        let onAccent: SwiftUI.Color
-        let accentContainer: SwiftUI.Color
-        let onAccentContainer: SwiftUI.Color
-        let danger: SwiftUI.Color
-        let onDanger: SwiftUI.Color
-        let dangerContainer: SwiftUI.Color
-        let warning: SwiftUI.Color
-        let warningContainer: SwiftUI.Color
-        let success: SwiftUI.Color
-        let successContainer: SwiftUI.Color
-        let focusRing: SwiftUI.Color
-        let page: SwiftUI.Color
-        let pageTinted: SwiftUI.Color
-        let templateLine: SwiftUI.Color
-        let templateLineTinted: SwiftUI.Color
-        let pageEdgeTinted: SwiftUI.Color
-        let inkDisplayCap: SwiftUI.Color
-        let lasso: SwiftUI.Color
-        let scrim: SwiftUI.Color
+    public struct Color: Sendable {
+        public let surface: SwiftUI.Color
+        public let surfaceRaised: SwiftUI.Color
+        public let surfaceSunken: SwiftUI.Color
+        public let outline: SwiftUI.Color
+        public let outlineStrong: SwiftUI.Color
+        public let onSurface: SwiftUI.Color
+        public let onSurfaceMuted: SwiftUI.Color
+        public let onSurfaceDisabled: SwiftUI.Color
+        public let accent: SwiftUI.Color
+        public let onAccent: SwiftUI.Color
+        public let accentContainer: SwiftUI.Color
+        public let onAccentContainer: SwiftUI.Color
+        public let danger: SwiftUI.Color
+        public let onDanger: SwiftUI.Color
+        public let dangerContainer: SwiftUI.Color
+        public let warning: SwiftUI.Color
+        public let warningContainer: SwiftUI.Color
+        public let success: SwiftUI.Color
+        public let successContainer: SwiftUI.Color
+        public let focusRing: SwiftUI.Color
+        public let page: SwiftUI.Color
+        public let pageTinted: SwiftUI.Color
+        public let templateLine: SwiftUI.Color
+        public let templateLineTinted: SwiftUI.Color
+        public let pageEdgeTinted: SwiftUI.Color
+        public let inkDisplayCap: SwiftUI.Color
+        public let lasso: SwiftUI.Color
+        public let scrim: SwiftUI.Color
     }
 
-    static let light = Color(
+    public static let light = Color(
         surface: SwiftUI.Color(hex: 0xF6F8F8),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xE9EEEE),
@@ -67,7 +67,7 @@ enum Tokens {
         scrim: SwiftUI.Color(hex: 0x0A1416, opacity: 0.4)
     )
 
-    static let dark = Color(
+    public static let dark = Color(
         surface: SwiftUI.Color(hex: 0x121718),
         surfaceRaised: SwiftUI.Color(hex: 0x1B2223),
         surfaceSunken: SwiftUI.Color(hex: 0x0B0F10),
@@ -98,7 +98,7 @@ enum Tokens {
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
     )
 
-    static let paper = Color(
+    public static let paper = Color(
         surface: SwiftUI.Color(hex: 0xF5F0E6),
         surfaceRaised: SwiftUI.Color(hex: 0xFBF8F1),
         surfaceSunken: SwiftUI.Color(hex: 0xEBE4D5),
@@ -129,7 +129,7 @@ enum Tokens {
         scrim: SwiftUI.Color(hex: 0x28231A, opacity: 0.4)
     )
 
-    static let hcLight = Color(
+    public static let hcLight = Color(
         surface: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xEEEEEE),
@@ -160,7 +160,7 @@ enum Tokens {
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.6)
     )
 
-    static let hcDark = Color(
+    public static let hcDark = Color(
         surface: SwiftUI.Color(hex: 0x000000),
         surfaceRaised: SwiftUI.Color(hex: 0x0E0E0E),
         surfaceSunken: SwiftUI.Color(hex: 0x000000),
@@ -191,7 +191,7 @@ enum Tokens {
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.8)
     )
 
-    static let eink = Color(
+    public static let eink = Color(
         surface: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xD0D0D0),
@@ -222,7 +222,7 @@ enum Tokens {
         scrim: SwiftUI.Color(hex: 0x000000, opacity: 0.5)
     )
 
-    enum Theme: String, CaseIterable, Sendable {
+    public enum Theme: String, CaseIterable, Sendable {
         case light
         case dark
         case paper
@@ -230,7 +230,7 @@ enum Tokens {
         case hcDark = "hc-dark"
         case eink
 
-        var colors: Tokens.Color {
+        public var colors: Tokens.Color {
             switch self {
             case .light: Tokens.light
             case .dark: Tokens.dark
@@ -243,158 +243,158 @@ enum Tokens {
     }
 
     /// Default pen and highlighter colors. The same in every theme.
-    enum Ink {
-        static let inkBlack = SwiftUI.Color(hex: 0x1A1A1A)
-        static let inkGray = SwiftUI.Color(hex: 0x6B6B6B)
-        static let inkBlue = SwiftUI.Color(hex: 0x1F5FBF)
-        static let inkLightBlue = SwiftUI.Color(hex: 0x3FA7E0)
-        static let inkRed = SwiftUI.Color(hex: 0xD62828)
-        static let inkPink = SwiftUI.Color(hex: 0xE0559B)
-        static let inkGreen = SwiftUI.Color(hex: 0x2A9D4B)
-        static let inkOlive = SwiftUI.Color(hex: 0x7A8B2E)
-        static let inkOrange = SwiftUI.Color(hex: 0xF07F1A)
-        static let inkBrown = SwiftUI.Color(hex: 0x8A5A2B)
-        static let inkPurple = SwiftUI.Color(hex: 0x7B3FB8)
-        static let inkWhite = SwiftUI.Color(hex: 0xFFFFFF)
-        static let hlYellow = SwiftUI.Color(hex: 0xFFE14D)
-        static let hlGreen = SwiftUI.Color(hex: 0x9BE67A)
-        static let hlPink = SwiftUI.Color(hex: 0xFF9CCB)
-        static let hlBlue = SwiftUI.Color(hex: 0x8CCBFF)
+    public enum Ink {
+        public static let inkBlack = SwiftUI.Color(hex: 0x1A1A1A)
+        public static let inkGray = SwiftUI.Color(hex: 0x6B6B6B)
+        public static let inkBlue = SwiftUI.Color(hex: 0x1F5FBF)
+        public static let inkLightBlue = SwiftUI.Color(hex: 0x3FA7E0)
+        public static let inkRed = SwiftUI.Color(hex: 0xD62828)
+        public static let inkPink = SwiftUI.Color(hex: 0xE0559B)
+        public static let inkGreen = SwiftUI.Color(hex: 0x2A9D4B)
+        public static let inkOlive = SwiftUI.Color(hex: 0x7A8B2E)
+        public static let inkOrange = SwiftUI.Color(hex: 0xF07F1A)
+        public static let inkBrown = SwiftUI.Color(hex: 0x8A5A2B)
+        public static let inkPurple = SwiftUI.Color(hex: 0x7B3FB8)
+        public static let inkWhite = SwiftUI.Color(hex: 0xFFFFFF)
+        public static let hlYellow = SwiftUI.Color(hex: 0xFFE14D)
+        public static let hlGreen = SwiftUI.Color(hex: 0x9BE67A)
+        public static let hlPink = SwiftUI.Color(hex: 0xFF9CCB)
+        public static let hlBlue = SwiftUI.Color(hex: 0x8CCBFF)
     }
 
     /// Spacing in points, on a 4pt grid: s1 is 4, s6 is 24.
-    enum Spacing {
-        static let s1: CGFloat = 4
-        static let s2: CGFloat = 8
-        static let s3: CGFloat = 12
-        static let s4: CGFloat = 16
-        static let s6: CGFloat = 24
-        static let s8: CGFloat = 32
-        static let s12: CGFloat = 48
+    public enum Spacing {
+        public static let s1: CGFloat = 4
+        public static let s2: CGFloat = 8
+        public static let s3: CGFloat = 12
+        public static let s4: CGFloat = 16
+        public static let s6: CGFloat = 24
+        public static let s8: CGFloat = 32
+        public static let s12: CGFloat = 48
     }
 
-    enum Radius {
-        static let s: CGFloat = 6
-        static let m: CGFloat = 10
-        static let l: CGFloat = 16
-        static let xl: CGFloat = 24
-        static let full: CGFloat = 999
+    public enum Radius {
+        public static let s: CGFloat = 6
+        public static let m: CGFloat = 10
+        public static let l: CGFloat = 16
+        public static let xl: CGFloat = 24
+        public static let full: CGFloat = 999
     }
 
-    enum Size {
-        static let hitTarget: CGFloat = 44
-        static let hitTargetEink: CGFloat = 56
-        static let toolButton: CGFloat = 44
-        static let toolbarHeight: CGFloat = 56
-        static let tabHeight: CGFloat = 40
-        static let swatch: CGFloat = 28
-        static let sidebarWidth: CGFloat = 264
-        static let focusWidth: CGFloat = 2
+    public enum Size {
+        public static let hitTarget: CGFloat = 44
+        public static let hitTargetEink: CGFloat = 56
+        public static let toolButton: CGFloat = 44
+        public static let toolbarHeight: CGFloat = 56
+        public static let tabHeight: CGFloat = 40
+        public static let swatch: CGFloat = 28
+        public static let sidebarWidth: CGFloat = 264
+        public static let focusWidth: CGFloat = 2
     }
 
     /// Font sizes in points.
-    enum TypeSize {
-        static let largeTitle: CGFloat = 34
-        static let title: CGFloat = 22
-        static let headline: CGFloat = 17
-        static let body: CGFloat = 17
-        static let callout: CGFloat = 16
-        static let subhead: CGFloat = 15
-        static let footnote: CGFloat = 13
-        static let caption: CGFloat = 12
-        static let mdH1: CGFloat = 30
-        static let mdH2: CGFloat = 24
-        static let mdH3: CGFloat = 20
-        static let mdBody: CGFloat = 18
-        static let mdQuote: CGFloat = 18
-        static let arBody: CGFloat = 18
-        static let arHeading: CGFloat = 26
-        static let code: CGFloat = 15
+    public enum TypeSize {
+        public static let largeTitle: CGFloat = 34
+        public static let title: CGFloat = 22
+        public static let headline: CGFloat = 17
+        public static let body: CGFloat = 17
+        public static let callout: CGFloat = 16
+        public static let subhead: CGFloat = 15
+        public static let footnote: CGFloat = 13
+        public static let caption: CGFloat = 12
+        public static let mdH1: CGFloat = 30
+        public static let mdH2: CGFloat = 24
+        public static let mdH3: CGFloat = 20
+        public static let mdBody: CGFloat = 18
+        public static let mdQuote: CGFloat = 18
+        public static let arBody: CGFloat = 18
+        public static let arHeading: CGFloat = 26
+        public static let code: CGFloat = 15
     }
 
     /// Line heights in points, to pair with TypeSize.
-    enum LineHeight {
-        static let largeTitle: CGFloat = 41
-        static let title: CGFloat = 28
-        static let headline: CGFloat = 22
-        static let body: CGFloat = 22
-        static let callout: CGFloat = 21
-        static let subhead: CGFloat = 20
-        static let footnote: CGFloat = 18
-        static let caption: CGFloat = 16
-        static let mdH1: CGFloat = 38
-        static let mdH2: CGFloat = 32
-        static let mdH3: CGFloat = 28
-        static let mdBody: CGFloat = 29
-        static let mdQuote: CGFloat = 29
-        static let arBody: CGFloat = 36
-        static let arHeading: CGFloat = 44
-        static let code: CGFloat = 22
+    public enum LineHeight {
+        public static let largeTitle: CGFloat = 41
+        public static let title: CGFloat = 28
+        public static let headline: CGFloat = 22
+        public static let body: CGFloat = 22
+        public static let callout: CGFloat = 21
+        public static let subhead: CGFloat = 20
+        public static let footnote: CGFloat = 18
+        public static let caption: CGFloat = 16
+        public static let mdH1: CGFloat = 38
+        public static let mdH2: CGFloat = 32
+        public static let mdH3: CGFloat = 28
+        public static let mdBody: CGFloat = 29
+        public static let mdQuote: CGFloat = 29
+        public static let arBody: CGFloat = 36
+        public static let arHeading: CGFloat = 44
+        public static let code: CGFloat = 22
     }
 
-    enum FontWeight {
-        static let largeTitle: Font.Weight = .bold
-        static let title: Font.Weight = .semibold
-        static let headline: Font.Weight = .semibold
-        static let body: Font.Weight = .regular
-        static let callout: Font.Weight = .medium
-        static let subhead: Font.Weight = .regular
-        static let footnote: Font.Weight = .regular
-        static let caption: Font.Weight = .medium
-        static let mdH1: Font.Weight = .semibold
-        static let mdH2: Font.Weight = .semibold
-        static let mdH3: Font.Weight = .semibold
-        static let mdBody: Font.Weight = .regular
-        static let mdQuote: Font.Weight = .regular
-        static let arBody: Font.Weight = .regular
-        static let arHeading: Font.Weight = .semibold
-        static let code: Font.Weight = .regular
+    public enum FontWeight {
+        public static let largeTitle: Font.Weight = .bold
+        public static let title: Font.Weight = .semibold
+        public static let headline: Font.Weight = .semibold
+        public static let body: Font.Weight = .regular
+        public static let callout: Font.Weight = .medium
+        public static let subhead: Font.Weight = .regular
+        public static let footnote: Font.Weight = .regular
+        public static let caption: Font.Weight = .medium
+        public static let mdH1: Font.Weight = .semibold
+        public static let mdH2: Font.Weight = .semibold
+        public static let mdH3: Font.Weight = .semibold
+        public static let mdBody: Font.Weight = .regular
+        public static let mdQuote: Font.Weight = .regular
+        public static let arBody: Font.Weight = .regular
+        public static let arHeading: Font.Weight = .semibold
+        public static let code: Font.Weight = .regular
     }
 
-    enum Motion {
+    public enum Motion {
         /// Durations in seconds.
-        static let short: TimeInterval = 0.12
-        static let medium: TimeInterval = 0.2
-        static let long: TimeInterval = 0.3
-        static let extraLong: TimeInterval = 0.4
-        static let stagger: TimeInterval = 0.03
-        static let toastHold: TimeInterval = 4.0
-        static let reduced: TimeInterval = 0.0
+        public static let short: TimeInterval = 0.12
+        public static let medium: TimeInterval = 0.2
+        public static let long: TimeInterval = 0.3
+        public static let extraLong: TimeInterval = 0.4
+        public static let stagger: TimeInterval = 0.03
+        public static let toastHold: TimeInterval = 4.0
+        public static let reduced: TimeInterval = 0.0
 
-        struct Curve: Sendable {
-            let x1: Double, y1: Double, x2: Double, y2: Double
+        public struct Curve: Sendable {
+            public let x1: Double, y1: Double, x2: Double, y2: Double
 
-            func animation(duration: TimeInterval) -> Animation {
+            public func animation(duration: TimeInterval) -> Animation {
                 .timingCurve(x1, y1, x2, y2, duration: duration)
             }
         }
 
-        static let easeOut = Curve(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0)
-        static let easeInOut = Curve(x1: 0.4, y1: 0.0, x2: 0.2, y2: 1.0)
-        static let easeEmphasized = Curve(x1: 0.3, y1: 0.0, x2: 0.0, y2: 1.0)
-        static let easeIn = Curve(x1: 0.3, y1: 0.0, x2: 1.0, y2: 1.0)
+        public static let easeOut = Curve(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0)
+        public static let easeInOut = Curve(x1: 0.4, y1: 0.0, x2: 0.2, y2: 1.0)
+        public static let easeEmphasized = Curve(x1: 0.3, y1: 0.0, x2: 0.0, y2: 1.0)
+        public static let easeIn = Curve(x1: 0.3, y1: 0.0, x2: 1.0, y2: 1.0)
 
-        struct Spring: Sendable {
-            let response: Double, dampingFraction: Double
+        public struct Spring: Sendable {
+            public let response: Double, dampingFraction: Double
 
-            var animation: Animation {
+            public var animation: Animation {
                 .spring(response: response, dampingFraction: dampingFraction)
             }
         }
 
-        static let springSnappy = Spring(response: 0.3, dampingFraction: 0.85)
-        static let springSmooth = Spring(response: 0.45, dampingFraction: 1.0)
-        static let springBouncy = Spring(response: 0.4, dampingFraction: 0.7)
+        public static let springSnappy = Spring(response: 0.3, dampingFraction: 0.85)
+        public static let springSmooth = Spring(response: 0.45, dampingFraction: 1.0)
+        public static let springBouncy = Spring(response: 0.4, dampingFraction: 0.7)
 
-        static let scaleEnter: CGFloat = 0.94
+        public static let scaleEnter: CGFloat = 0.94
 
         /// A named animation from design/motion.md: a timing curve or a spring.
-        enum Named: Sendable {
+        public enum Named: Sendable {
             case tween(duration: TimeInterval, curve: Curve, exit: Curve)
             case spring(Spring)
 
             /// For things arriving or changing.
-            var animation: Animation {
+            public var animation: Animation {
                 switch self {
                 case .tween(let duration, let curve, _): curve.animation(duration: duration)
                 case .spring(let spring): spring.animation
@@ -402,7 +402,7 @@ enum Tokens {
             }
 
             /// For things leaving for good.
-            var exitAnimation: Animation {
+            public var exitAnimation: Animation {
                 switch self {
                 case .tween(let duration, _, let exit): exit.animation(duration: duration)
                 case .spring(let spring): spring.animation
@@ -410,32 +410,32 @@ enum Tokens {
             }
         }
 
-        static let select = Named.spring(springSnappy)
-        static let inkChange = Named.tween(duration: short, curve: easeOut, exit: easeOut)
-        static let crossfade = Named.tween(duration: short, curve: easeOut, exit: easeOut)
-        static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
-        static let disclosure = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
-        static let bar = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
-        static let toast = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
-        static let syncStatus = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
-        static let panel = Named.spring(springSmooth)
-        static let sheet = Named.spring(springSmooth)
-        static let pageTurn = Named.tween(duration: long, curve: easeOut, exit: easeOut)
-        static let scroll = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
-        static let rollingCount = Named.spring(springSnappy)
-        static let reminder = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
-        static let openNotebook = Named.tween(duration: extraLong, curve: easeEmphasized, exit: easeEmphasized)
-        static let themeSwitch = Named.tween(duration: extraLong, curve: easeInOut, exit: easeInOut)
-        static let swipeAction = Named.spring(springSnappy)
-        static let stickyNote = Named.spring(springBouncy)
-        static let streak = Named.spring(springBouncy)
-        static let recentShelf = Named.spring(springSmooth)
+        public static let select = Named.spring(springSnappy)
+        public static let inkChange = Named.tween(duration: short, curve: easeOut, exit: easeOut)
+        public static let crossfade = Named.tween(duration: short, curve: easeOut, exit: easeOut)
+        public static let popover = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        public static let disclosure = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
+        public static let bar = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        public static let toast = Named.tween(duration: medium, curve: easeOut, exit: easeIn)
+        public static let syncStatus = Named.tween(duration: medium, curve: easeOut, exit: easeOut)
+        public static let panel = Named.spring(springSmooth)
+        public static let sheet = Named.spring(springSmooth)
+        public static let pageTurn = Named.tween(duration: long, curve: easeOut, exit: easeOut)
+        public static let scroll = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
+        public static let rollingCount = Named.spring(springSnappy)
+        public static let reminder = Named.tween(duration: long, curve: easeInOut, exit: easeInOut)
+        public static let openNotebook = Named.tween(duration: extraLong, curve: easeEmphasized, exit: easeEmphasized)
+        public static let themeSwitch = Named.tween(duration: extraLong, curve: easeInOut, exit: easeInOut)
+        public static let swipeAction = Named.spring(springSnappy)
+        public static let stickyNote = Named.spring(springBouncy)
+        public static let streak = Named.spring(springBouncy)
+        public static let recentShelf = Named.spring(springSmooth)
     }
 }
 
 extension SwiftUI.Color {
     /// A color from a 0xRRGGBB value in the sRGB color space.
-    init(hex: UInt32, opacity: Double = 1) {
+    public init(hex: UInt32, opacity: Double = 1) {
         self.init(
             .sRGB,
             red: Double((hex >> 16) & 0xFF) / 255,
