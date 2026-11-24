@@ -2,7 +2,9 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { strokeStartsAt } from '../main/ets/canvas/PageEdge';
-import { Affine, InkNotebook, InkPage, InkPoint, PageSummary, PenTool, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import { Affine, FillStroke, InkNotebook, InkPage, InkPoint, PageSummary, PenTool, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import { FILL } from '../main/ets/editor/InkTools';
+import { crossPageShift, pageDropDirection } from '../main/ets/canvas/SelectionMath';
 import {
   CanvasObject,
   emptySelection,
@@ -76,6 +78,24 @@ class TestHost implements InkHost {
 
   transform(ids: string[], m: Affine): string[] {
     return this.page.transform(ids, m).added.map((s: StrokeView) => s.id);
+  }
+}
+
+/** A fill that paints (the stub's can't, PEN-32 needs the core): what the input handed it. */
+class PaintingFill implements FillStroke {
+  points: number = 0;
+
+  addPoints(points: InkPoint[]): number[] {
+    this.points += points.length;
+    return [0, 0, 40, 0, 40, 40, 0, 40];
+  }
+
+  outline(): number[] {
+    return [0, 0, 40, 0, 40, 40, 0, 40];
+  }
+
+  canPaint(): boolean {
+    return true;
   }
 }
 
@@ -378,6 +398,79 @@ export default function canvasInputTest() {
       };
       expect(width('fountain', 1) / width('fountain', 0.1) > 1.8).assertTrue();
       expect(width('ballpoint', 1) / width('ballpoint', 0.1) < 1.35).assertTrue();
+    });
+
+    it('theHighlighterFillsTwoWays', 0, () => {
+      // Highlighter T4 (PEN-32): "Fill within lines" in the panel, or a held finger, makes the
+      // stroke a fill: it goes to the core as one fill object, and no highlighter stroke is kept.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      input.tool = 'highlighter';
+      let fills: PaintingFill[] = [];
+      let kept = 0;
+      input.startFillAt = (x: number, y: number) => {
+        const f = new PaintingFill();
+        fills.push(f);
+        return f;
+      };
+      input.keepFill = (f: FillStroke) => {
+        kept++;
+      };
+      input.fillMode = true;
+      draw(input, lineCoords(100, 100, 200, 140, 10), 1000);
+      expect(kept).assertEqual(1);
+      expect(fills[0].points).assertEqual(10);
+      expect(host.strokes.length).assertEqual(0);
+      // With the panel switch off, a held finger turns the stroke into a fill partway.
+      input.fillMode = false;
+      input.down(pt(100, 300, 0), 2000);
+      input.move(pt(120, 300, 10), 2010);
+      input.applyBehavior(FILL);
+      input.move(pt(140, 310, 20), 2020);
+      input.up(2030);
+      expect(kept).assertEqual(2);
+      expect(fills.length).assertEqual(2);
+      expect(host.strokes.length).assertEqual(0);
+      // Without either, the highlighter draws a stroke.
+      draw(input, lineCoords(100, 500, 200, 500, 6), 3000);
+      expect(kept).assertEqual(2);
+      expect(host.strokes.length).assertEqual(1);
+    });
+
+    it('clearingThePageTakesEveryStrokeInOneUndo', 0, () => {
+      // Eraser T7: "Erase all" on the page is one step; one undo brings it all back.
+      const host = new TestHost(false);
+      const input = new CanvasInput(host, new ToolSettings());
+      draw(input, lineCoords(100, 100, 200, 100, 6), 1000);
+      draw(input, lineCoords(100, 200, 200, 200, 6), 2000);
+      draw(input, lineCoords(100, 300, 200, 300, 6), 3000);
+      expect(host.page.strokes().length).assertEqual(3);
+      host.canvas.eraseAll(noFilter());
+      expect(host.page.strokes().length).assertEqual(0);
+      host.page.undo();
+      expect(host.page.strokes().length).assertEqual(3);
+    });
+
+    it('aSelectionDraggedPastThePageEdgeGoesToTheNextPage', 0, () => {
+      // Lasso T4 (PEN-13): more than half of the box past the bottom edge moves it to the next page,
+      // at the same x and from that page's top; less stays.
+      expect(pageDropDirection({ x: 0, y: 800, width: 50, height: 100 }, 842)).assertEqual(1);
+      expect(pageDropDirection({ x: 0, y: 700, width: 50, height: 100 }, 842)).assertEqual(0);
+      expect(pageDropDirection({ x: 0, y: -80, width: 50, height: 100 }, 842)).assertEqual(-1);
+      expect(crossPageShift(1, 842).ty).assertEqual(-842);
+      expect(crossPageShift(-1, 842).ty).assertEqual(842);
+      const host = new TestHost(false);
+      const next = host.book.addPage(1, 'blank');
+      const input = new CanvasInput(host, new ToolSettings());
+      input.pageH = host.summary.height;
+      input.neighborPage = (direction: number) => direction > 0 ? next.id : '';
+      draw(input, lineCoords(100, 700, 160, 700, 8), 1000);
+      input.tool = 'lasso';
+      draw(input, [80, 680, 200, 680, 200, 730, 80, 730, 80, 680], 2000);
+      expect(input.selection.strokes.length).assertEqual(1);
+      draw(input, lineCoords(120, 700, 120, 900, 8), 3000);
+      expect(host.page.strokes().length).assertEqual(0);
+      expect(host.book.openPage(next.id).strokes().length).assertEqual(1);
     });
 
     it('aLaserLoopStaysOpenAndLeavesNothing', 0, () => {

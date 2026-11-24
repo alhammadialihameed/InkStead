@@ -14,6 +14,17 @@ export default function darkPagesTest() {
       expect(pagePaint(light, false, true).tinted).assertFalse();
     });
 
+    it('aHighlightIsDimmedOnADarkPageOnly', 0, () => {
+      // Highlighter T3: on a tinted (dark) page the highlight keeps its color and is dimmed; on a
+      // light page it is drawn as it is.
+      const alpha = (css: string): number => Number(css.substring(css.lastIndexOf(',') + 1, css.length - 1));
+      const onLight = inkDisplayColor('#FFE066FF', 0.35, 'highlighter', pagePaint(light, false, true), light);
+      const onDark = inkDisplayColor('#FFE066FF', 0.35, 'highlighter', pagePaint(dark, true, true), dark);
+      expect(Math.abs(alpha(onLight) - 0.35) < 0.002).assertTrue();
+      expect(alpha(onDark) < alpha(onLight) * 0.7).assertTrue();
+      expect(onDark.startsWith('rgba(255,224,102,')).assertTrue();
+    });
+
     it('flipsNeutralInk', 0, () => {
       const paint: PagePaint = pagePaint(dark, true, true);
       const black = rgbaToHex(inkDisplayColor('#1A1A1AFF', 1, 'ballpoint', paint, dark));
