@@ -20,7 +20,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { aiOf, AiKeys } from './AiDevice';
 import { AiFailure, failureOf, isExternal, isMostlyRtl, passageName, stem } from './AiModel';
 import { aiTextMenu } from './AiTextMenu';
-import { InkCheckbox, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkTextField } from 'inkdesign';
 
 /** One choice of a segmented row. */
 class AiChoice {
@@ -142,17 +142,17 @@ export struct AiPanel {
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
         if (this.mode === 'ask') {
-          Button($r('app.string.ai_new_chat'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.newChat())
-          Button($r('app.string.ai_save_as_note'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .enabled(this.entries.length > 0)
-            .onClick(() => this.saveChat())
+          InkButton({
+            label: $r('app.string.ai_new_chat'),
+            variant: InkButtonVariant.QUIET,
+            onTap: () => this.newChat()
+          })
+          InkButton({
+            label: $r('app.string.ai_save_as_note'),
+            variant: InkButtonVariant.QUIET,
+            available: this.entries.length > 0,
+            onTap: () => this.saveChat()
+          })
         }
       }
       .width('100%')
@@ -262,28 +262,24 @@ export struct AiPanel {
 
   @Builder
   primaryButton(label: Resource, enabled: boolean, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontColor(this.c().onAccent)
-      .backgroundColor(this.c().accent)
-      .height(Size.hitTarget)
-      .enabled(enabled)
-      .opacity(enabled ? 1 : 0.5)
-      .onClick(action)
-      .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      available: enabled,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
   secondaryButton(label: Resource, enabled: boolean, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontColor(this.c().onSurface)
-      .backgroundColor(this.c().surfaceSunken)
-      .height(Size.hitTarget)
-      .enabled(enabled)
-      .opacity(enabled ? 1 : 0.5)
-      .onClick(action)
-      .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      available: enabled,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder

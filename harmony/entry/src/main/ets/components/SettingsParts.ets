@@ -12,6 +12,7 @@ import { util } from '@kit.ArkTS';
 import { relativeTime } from '../sync/SyncText';
 import { InkIcon } from './InkIcon';
 import { PenPressure } from '../common/PenPressure';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /*
  * Parts of the settings groups of flow 8: the theme cards, the pen test page, the shortcuts and
@@ -159,12 +160,12 @@ export struct PenTestPage {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurfaceMuted)
           .layoutWeight(1)
-        Button($r('app.string.pen_test_clear'))
-          .fontColor(this.c().accent)
-          .backgroundColor(Color.Transparent)
-          .height(Size.hitTarget)
-          .onClick(() => this.clear())
-          .id('penTestClear')
+        InkButton({
+          label: $r('app.string.pen_test_clear'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'penTestClear',
+          onTap: () => this.clear()
+        })
       }
       .width('100%')
       Stack() {

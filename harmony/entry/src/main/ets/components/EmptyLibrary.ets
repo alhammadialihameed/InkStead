@@ -6,6 +6,7 @@ import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /** One quick action of the empty library. */
 class QuickAction {
@@ -238,16 +239,11 @@ export struct EmptyLibrary {
       .accessibilityGroup(true)
       .accessibilityDescription(done ? $r('app.string.lib_step_done') : $r('app.string.lib_step_open'))
       if (action.length > 0) {
-        Button(this.actionLabel(action))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(action === 'import' ? this.c().onAccent : this.c().onSurface)
-          .backgroundColor(action === 'import' ? this.c().accent : this.c().surfaceRaised)
-          .border(action === 'import' ? { width: 0 } : { width: 1, color: this.c().outline })
-          .borderRadius(10)
-          .height(40)
-          .padding({ left: Spacing.s4, right: Spacing.s4 })
-          .onClick(() => {
+        InkButton({
+          label: this.actionLabel(action),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: `start-${action}`,
+          onTap: () => {
             if (action === 'import') {
               this.onImport();
             } else if (action === 'write') {
@@ -255,8 +251,8 @@ export struct EmptyLibrary {
             } else {
               this.onSetUpSync();
             }
-          })
-          .id(`start-${action}`)
+          }
+        })
       }
     }
     .width('100%')

@@ -34,7 +34,7 @@ import { BrandMark } from './FirstRunView';
 import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox, InkSearchField, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkSearchField, InkSwitch } from 'inkdesign';
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -635,14 +635,12 @@ export struct ImportSheet {
                   .maxLines(2)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .layoutWeight(1)
-                Button($r('app.string.imp_change'))
-                  .fontSize(TypeSize.subhead)
-                  .fontWeight(FontWeights.headline)
-                  .fontColor(this.c().onAccentContainer)
-                  .backgroundColor(Color.Transparent)
-                  .height(Size.hitTarget)
-                  .onClick(() => this.choose())
-                  .id('importChange')
+                InkButton({
+                  label: $r('app.string.imp_change'),
+                  variant: InkButtonVariant.QUIET,
+                  controlId: 'importChange',
+                  onTap: () => this.choose()
+                })
               }
               .width('100%')
               .padding({ left: 14, right: Spacing.s1, top: Spacing.s1, bottom: Spacing.s1 })
@@ -670,17 +668,15 @@ export struct ImportSheet {
             this.optionsStep()
           }
 
-          Button($r('app.string.imp_start'))
+          InkButton({
+            label: $r('app.string.imp_start'),
+            variant: InkButtonVariant.PRIMARY,
+            available: this.canStart(),
+            fill: true,
+            controlId: 'importStart',
+            onTap: () => this.run()
+          })
             .width('100%')
-            .height(52)
-            .borderRadius(14)
-            .fontSize(TypeSize.headline)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.canStart() ? this.c().onAccent : this.c().onSurfaceMuted)
-            .backgroundColor(this.canStart() ? this.c().accent : this.c().outline)
-            .enabled(this.canStart())
-            .onClick(() => this.run())
-            .id('importStart')
         }
         .padding({ left: Spacing.s6, right: Spacing.s6, top: 20, bottom: Spacing.s6 })
       }
@@ -778,17 +774,15 @@ export struct ImportSheet {
           .id('importOneNoteError')
       }
       if (this.oneNoteHandle === '') {
-        Button($r('app.string.import_onenote_sign_in'))
+        InkButton({
+          label: $r('app.string.import_onenote_sign_in'),
+          variant: InkButtonVariant.PRIMARY,
+          available: oneNoteConfigured() && !this.signingIn,
+          fill: true,
+          controlId: 'importOneNoteSignIn',
+          onTap: () => this.signIn()
+        })
           .width('100%')
-          .height(52)
-          .borderRadius(14)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(oneNoteConfigured() ? this.c().onAccent : this.c().onSurfaceMuted)
-          .backgroundColor(oneNoteConfigured() ? this.c().accent : this.c().outline)
-          .enabled(oneNoteConfigured() && !this.signingIn)
-          .onClick(() => this.signIn())
-          .id('importOneNoteSignIn')
         if (!oneNoteConfigured()) {
           Text($r('app.string.import_not_configured'))
             .fontSize(TypeSize.footnote)
@@ -1131,18 +1125,14 @@ export struct ImportSheet {
           .flexGrow(1)
           .flexBasis(200)
           .margin({ right: 14, bottom: Spacing.s2 })
-        Button($r('app.string.imp_background'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .borderRadius(12)
+        InkButton({
+          label: $r('app.string.imp_background'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'importBackground',
+          onTap: () => this.close()
+        })
           .constraintSize({ minHeight: 48 })
-          .padding({ left: 20, right: 20 })
           .margin({ bottom: Spacing.s2 })
-          .onClick(() => this.close())
-          .id('importBackground')
       }
       .width('100%')
     }
@@ -1387,25 +1377,22 @@ export struct ImportSheet {
           }
 
           Row({ space: Spacing.s3 }) {
-            Button($r('app.string.ex_report_save'))
+            InkButton({
+              label: $r('app.string.ex_report_save'),
+              variant: InkButtonVariant.SECONDARY,
+              fill: true,
+              controlId: 'reportSave',
+              onTap: () => this.saveReport(o)
+            })
               .layoutWeight(1)
-              .height(50)
-              .borderRadius(12)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onSurface)
-              .backgroundColor(this.c().surfaceRaised)
-              .border({ width: 1, color: this.c().outline })
-              .onClick(() => this.saveReport(o))
-              .id('reportSave')
-            Button($r('app.string.ex_report_show'))
+            InkButton({
+              label: $r('app.string.ex_report_show'),
+              variant: InkButtonVariant.PRIMARY,
+              fill: true,
+              controlId: 'reportShow',
+              onTap: () => this.onShow(o)
+            })
               .layoutWeight(1)
-              .height(50)
-              .borderRadius(12)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onAccent)
-              .backgroundColor(this.c().accent)
-              .onClick(() => this.onShow(o))
-              .id('reportShow')
           }
           .width('100%')
         }
@@ -1456,22 +1443,18 @@ export struct ImportSheet {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (row.open !== '' || row.unlock !== '') {
-        Button(row.open !== '' ? $r('app.string.import_finding_open') : $r('app.string.import_finding_unlock'))
-          .fontSize(TypeSize.footnote)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline })
-          .borderRadius(10)
-          .height(Size.hitTarget)
-          .onClick(() => {
+        InkButton({
+          label: row.open !== '' ? $r('app.string.import_finding_open') : $r('app.string.import_finding_unlock'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: row.open !== '' ? 'findingOpen' : 'findingUnlock',
+          onTap: () => {
             if (row.open !== '') {
               this.onOpenPath(row.open);
             } else {
               this.showUnlock(row.unlock);
             }
-          })
-          .id(row.open !== '' ? 'findingOpen' : 'findingUnlock')
+          }
+        })
       }
     }
     .alignItems(VerticalAlign.Top)

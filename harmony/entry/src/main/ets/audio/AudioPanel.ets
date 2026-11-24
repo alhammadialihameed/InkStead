@@ -11,7 +11,7 @@ import { recordingAudioPath } from '../speech/SpeechModel';
 import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
 import { inkMenu } from '../design/SheetStyle';
-import { InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSlider, InkSwitch } from 'inkdesign';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
 // the selected one, the player with back/forward 15 s, the speed step, the timeline, the marks,
@@ -193,15 +193,11 @@ export struct AudioPanel {
         this.roundButton(this.playing ? IconPaths.pause : IconPaths.play,
           this.playing ? $r('app.string.audio_pause') : $r('app.string.audio_play'), 'toggle', () => this.onTogglePlay())
         this.skipButton(IconPaths.skipForward, $r('app.string.aud_forward_s', this.skipMs / 1000), this.skipMs, 'fwd15')
-        Button(speedLabel(this.speed))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .height(Size.hitTarget)
-          .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .id('speedButton')
+        InkButton({
+          label: speedLabel(this.speed),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'speedButton'
+        })
           .bindMenu(this.speedMenu(), inkMenu())
       }
       .width('100%')
@@ -256,14 +252,11 @@ export struct AudioPanel {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button(replayLabel(this.replay.mode))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurface)
-          .backgroundColor(this.c().surface)
-          .border({ width: 1, color: this.c().outline })
-          .height(36)
-          .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .id('replayMode')
+        InkButton({
+          label: replayLabel(this.replay.mode),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'replayMode'
+        })
           .bindMenu(this.replayMenu(), inkMenu())
       }
       .width('100%')
@@ -345,14 +338,12 @@ export struct AudioPanel {
 
   @Builder
   textButton(label: Resource, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.c().accent)
-      .backgroundColor(Color.Transparent)
-      .height(Size.hitTarget)
-      .id(id)
-      .onClick(action)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.QUIET,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder

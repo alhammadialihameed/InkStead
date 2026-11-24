@@ -11,6 +11,7 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { SpeechKeys } from '../speech/SpeechCenter';
 import { deviceRamMb } from '../speech/SpeechSettingsSection';
 import { failureOf } from './AiModel';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 /**
  * The local models (AUD-15): answer models and the embedding model for search by meaning, from
@@ -51,12 +52,12 @@ export struct LocalModelsGroup {
       Column() {
         if (this.models.length === 0) {
           this.note($r('app.string.ai_local_no_list'))
-          Button($r('app.string.ai_local_refresh'))
-            .type(ButtonType.Normal)
-            .backgroundColor(Color.Transparent)
-            .fontColor(this.c().accent)
-            .onClick(() => this.reload(true))
-            .id('aiLocalRefresh')
+          InkButton({
+            label: $r('app.string.ai_local_refresh'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'aiLocalRefresh',
+            onTap: () => this.reload(true)
+          })
         }
         ForEach(this.models, (m: AiLocalModel) => {
           this.row(m)

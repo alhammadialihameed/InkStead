@@ -10,7 +10,7 @@ import { ChooseSyncView } from '../sync/ChooseSyncView';
 import { SyncPick } from '../sync/SyncChoice';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { canSkip, FirstRunStep, stepCount, stepNumber, WritingHand } from '../common/Onboarding';
-import { InkChoiceCard } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkChoiceCard } from 'inkdesign';
 
 /** Where the person wants the notes (UI-15 step 2). */
 export type FirstRunPlace = 'device' | 'folder' | 'pair';
@@ -111,20 +111,18 @@ export struct FirstRunView {
           .id('onboardingStep')
         if (canSkip(this.step)) {
           // Flow 7: the sync step says "Not now", as in the prototype.
-          Button(this.step === 'sync' ? $r('app.string.onb_not_now') : $r('app.string.onb_skip'))
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-            .fontColor(this.c().accent)
-            .backgroundColor(Color.Transparent)
-            .height(Size.hitTarget)
-            .onClick(() => {
+          InkButton({
+            label: this.step === 'sync' ? $r('app.string.onb_not_now') : $r('app.string.onb_skip'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'onboardingSkip',
+            onTap: () => {
               if (this.step === 'hand') {
                 this.afterHand();
               } else {
                 this.onFinish('library');
               }
-            })
-            .id('onboardingSkip')
+            }
+          })
         }
       }
       .width('100%')
@@ -274,17 +272,16 @@ export struct FirstRunView {
         } else {
           Row() {
             Blank()
-            Button($r('app.string.hand_clear'))
-              .fontSize(TypeSize.callout)
-              .fontColor(this.c().accent)
-              .backgroundColor(Color.Transparent)
-              .height(Size.hitTarget)
-              .onClick(() => {
+            InkButton({
+              label: $r('app.string.hand_clear'),
+              variant: InkButtonVariant.QUIET,
+              controlId: 'practiceClear',
+              onTap: () => {
                 this.strokes = [];
                 this.stripEmpty = true;
                 this.redrawStrip();
-              })
-              .id('practiceClear')
+              }
+            })
           }
           .width('100%')
         }
@@ -325,13 +322,11 @@ export struct FirstRunView {
       .fontColor(this.c().onSurface)
       .layoutWeight(1)
       .margin({ left: Spacing.s2, right: Spacing.s2 })
-      Button(this.finger ? $r('app.string.hand_use_pen') : $r('app.string.hand_no_pen'))
-        .fontSize(TypeSize.callout)
-        .fontWeight(FontWeights.callout)
-        .fontColor(this.c().accent)
-        .backgroundColor(Color.Transparent)
-        .height(Size.hitTarget)
-        .onClick(() => {
+      InkButton({
+        label: this.finger ? $r('app.string.hand_use_pen') : $r('app.string.hand_no_pen'),
+        variant: InkButtonVariant.QUIET,
+        controlId: this.finger ? 'handUsePen' : 'handNoPen',
+        onTap: () => {
           if (this.finger) {
             DeviceSettings.setFingerDrawing(this.fingerBefore === 'never' ? 'never' : 'auto');
             this.finger = false;
@@ -340,8 +335,8 @@ export struct FirstRunView {
             DeviceSettings.setFingerDrawing('always');
             this.finger = true;
           }
-        })
-        .id(this.finger ? 'handUsePen' : 'handNoPen')
+        }
+      })
     }
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + 4 })
@@ -349,16 +344,15 @@ export struct FirstRunView {
     .borderRadius(Radius.m)
     .backgroundColor(this.c().surfaceRaised)
     .id('penStatus')
-    Button($r('app.string.onb_continue'))
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.hand.length > 0 ? this.c().onAccent : this.c().onSurfaceMuted)
-      .backgroundColor(this.hand.length > 0 ? this.c().accent : this.c().surfaceSunken)
+    InkButton({
+      label: $r('app.string.onb_continue'),
+      variant: InkButtonVariant.PRIMARY,
+      available: this.hand.length > 0,
+      fill: true,
+      controlId: 'handContinue',
+      onTap: () => this.afterHand()
+    })
       .width('100%')
-      .height(Size.hitTarget + 4)
-      .enabled(this.hand.length > 0)
-      .onClick(() => this.afterHand())
-      .id('handContinue')
   }
 
   @Builder
@@ -517,15 +511,14 @@ export struct FirstRunView {
 
   @Builder
   primary(label: ResourceStr, id: string, action: () => void) {
-    Button(label)
-      .fontSize(TypeSize.callout)
-      .fontWeight(FontWeights.callout)
-      .fontColor(this.c().onAccent)
-      .backgroundColor(this.c().accent)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      fill: true,
+      controlId: id,
+      onTap: action
+    })
       .width('100%')
-      .height(Size.hitTarget + 4)
-      .onClick(action)
-      .id(id)
   }
 
   private c(): ThemeColors {

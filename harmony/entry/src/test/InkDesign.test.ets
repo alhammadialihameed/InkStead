@@ -102,9 +102,13 @@ export default function inkDesignTest() {
         expect(danger.fill).assertEqual(c.danger);
         expect(danger.label).assertEqual(c.onDanger);
         expect(InkButtonLook.of(c, InkButtonVariant.ICON, true).label).assertEqual(c.onSurface);
+        // Quiet danger (owner's decision): button-quiet-danger-label, no fill.
+        const quietDanger = InkButtonLook.of(c, InkButtonVariant.QUIET_DANGER, true);
+        expect(quietDanger.label).assertEqual(c.danger);
+        expect(quietDanger.fill).assertEqual(InkButtonLook.TRANSPARENT);
         // Disabled: button-disabled-fill, -edge and -label, never opacity on a token.
         const variants: InkButtonVariant[] = [InkButtonVariant.PRIMARY, InkButtonVariant.SECONDARY,
-          InkButtonVariant.QUIET, InkButtonVariant.DANGER, InkButtonVariant.ICON];
+          InkButtonVariant.QUIET, InkButtonVariant.DANGER, InkButtonVariant.QUIET_DANGER, InkButtonVariant.ICON];
         variants.forEach((v: InkButtonVariant) => {
           const look = InkButtonLook.of(c, v, false);
           expect(look.label).assertEqual(c.onSurfaceDisabled);

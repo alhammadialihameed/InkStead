@@ -54,6 +54,7 @@ import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant } from 'inkdesign';
 
 const UNDO_MS = 10000;
 const RECENT_STRIP = 8;
@@ -1210,13 +1211,11 @@ export struct LibraryView {
 
   @Builder
   swipeDelete(item: LibraryItem) {
-    Button($r('app.string.delete'))
-      .fontColor(this.c().onDanger)
-      .backgroundColor(this.c().danger)
-      .type(ButtonType.Normal)
-      .height('100%')
-      .padding(edges(Spacing.s6, Spacing.s6, 0, 0))
-      .onClick(() => this.moveToTrash(item))
+    InkButton({
+      label: $r('app.string.delete'),
+      variant: InkButtonVariant.DANGER,
+      onTap: () => this.moveToTrash(item)
+    })
   }
 
   @Builder
