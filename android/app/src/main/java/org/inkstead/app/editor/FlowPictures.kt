@@ -93,6 +93,7 @@ class FlowPictures(private val loadSvg: (String) -> String, private val onReady:
                 canvas.translate(-image.viewX, -image.viewY)
                 for (shape in image.shapes) {
                     val path = runCatching { PathParser().parsePathString(shape.pathData).toPath().asAndroidPath() }.getOrNull() ?: continue
+                    shape.transform?.let { path.transform(it.toMatrix()) }
                     shape.fill?.let { fill.color = it; canvas.drawPath(path, fill) }
                     shape.stroke?.let {
                         stroke.color = it
