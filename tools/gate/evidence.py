@@ -9,6 +9,10 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'evidence.json'
 DAYS = 30
 now = datetime.datetime.now().timestamp()
 latest = {}
+# Keep what an earlier run found: a bundle may be cleaned up later, its result still counts.
+if os.path.exists(OUT):
+    for r in json.load(open(OUT)):
+        latest[f"{r['platform']}|{r['device']}|{r['cls']}|{r['method']}"] = r
 
 
 def note(platform, device, cls, method, result, ts, wt, core):

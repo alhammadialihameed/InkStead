@@ -6,6 +6,29 @@ from collections import OrderedDict
 
 inv = json.load(open(sys.argv[1]))
 out_path, commit, today = sys.argv[2], sys.argv[3], sys.argv[4]
+# An earlier gate.md: its green cells stand where this run has only weaker evidence (their records were
+# cleaned up since). Marked with †.
+previous = {}
+if len(sys.argv) > 5:
+    tool = None
+    for line in open(sys.argv[5]):
+        m = re.match(r'^## (.+?) \(\[', line)
+        if m:
+            tool = m.group(1)
+        elif tool and line.startswith('| T'):
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            previous[(tool, cells[0])] = cells
+COLS = ['Behaviour', 'Core', 'iPad', 'iPhone', 'Android JVM', 'Android tablet', 'Android phone', 'HarmonyOS']
+
+
+def keep(tool, beh, col, cell):
+    old = previous.get((tool, beh))
+    if not old or len(old) != len(COLS):
+        return cell
+    was = old[COLS.index(col)]
+    if was.startswith('✅') and not cell.startswith('✅'):
+        return was.replace(' · ', '† · ', 1) if ' · ' in was else was + '†'
+    return cell
 
 # Rows whose app columns hold no test, by what they need. Everything else without an app test and
 # with core tests is "core": the apps call the core for it and draw what it returns.
@@ -142,6 +165,8 @@ w('## How to read a cell')
 w('')
 w('- **✅ date**: the latest run of every test in the cell was green on that date. `✅ 2/3` means some of the')
 w('  tests in the cell have a green run and the rest none.')
+w('- **✅† date**: green in this audit\'s first read on 24 Nov; the run\'s record was cleaned up from this Mac since')
+w('  (old simulator results, 01:22 that night), so it is kept from that read.')
 w('- **📝 #PR date**: no run kept on this Mac; the merged PR says the test ran (its description names it). Treat it as')
 w('  weaker evidence than ✅.')
 w('- **🟡 n not run**: the tests exist and compile, but there is no evidence of a run on that platform.')
@@ -161,15 +186,15 @@ w('')
 # summary
 w('## Summary')
 w('')
-w('| Tool | Behaviours | Core green | iPad: ran green | iPhone: ran green | Android JVM green | Android tablet: ran | Gaps |')
+w('| Tool | Behaviours | Core ✅ | iPad ✅ or 📝 | iPhone ✅ | Android JVM ✅ | Android tablet ✅ or 📝 | Gaps |')
 w('|---|---|---|---|---|---|---|---|')
 for (tool, spec), rs in tools.items():
     n = len(rs)
     core = sum(1 for r in rs if core_cell(r).startswith('✅'))
-    ipad = sum(1 for r in rs if apple_cell(r, 'iPad').startswith(('✅', '📝')))
-    iphone = sum(1 for r in rs if apple_cell(r, 'iPhone').startswith('✅'))
+    ipad = sum(1 for r in rs if keep(tool, r['behaviour'], 'iPad', apple_cell(r, 'iPad')).startswith(('✅', '📝')))
+    iphone = sum(1 for r in rs if keep(tool, r['behaviour'], 'iPhone', apple_cell(r, 'iPhone')).startswith('✅'))
     jvm = sum(1 for r in rs if android_jvm_cell(r).startswith('✅'))
-    tab = sum(1 for r in rs if android_emu_cell(r, 'Tablet').startswith(('✅', '📝')))
+    tab = sum(1 for r in rs if keep(tool, r['behaviour'], 'Android tablet', android_emu_cell(r, 'Tablet')).startswith(('✅', '📝')))
     gaps = sum(1 for r in rs if '❌' in apple_cell(r, 'iPad') or '❌' in android_emu_cell(r, 'Tablet'))
     w(f'| [{tool}]({spec}) | {n} | {core} | {ipad} | {iphone} | {jvm} | {tab} | {gaps or ""} |')
 w('')
@@ -180,8 +205,10 @@ for (tool, spec), rs in tools.items():
     w('| Behaviour | Core | iPad | iPhone | Android JVM | Android tablet | Android phone | HarmonyOS |')
     w('|---|---|---|---|---|---|---|---|')
     for r in rs:
-        w(f"| {r['behaviour']} | {core_cell(r)} | {apple_cell(r, 'iPad')} | {apple_cell(r, 'iPhone')} | "
-          f"{android_jvm_cell(r)} | {android_emu_cell(r, 'Tablet')} | {android_emu_cell(r, 'Phone')} | {harmony_cell(r)} |")
+        k = lambda col, cell: keep(tool, r['behaviour'], col, cell)
+        w(f"| {r['behaviour']} | {core_cell(r)} | {k('iPad', apple_cell(r, 'iPad'))} | {k('iPhone', apple_cell(r, 'iPhone'))} | "
+          f"{android_jvm_cell(r)} | {k('Android tablet', android_emu_cell(r, 'Tablet'))} | "
+          f"{k('Android phone', android_emu_cell(r, 'Phone'))} | {harmony_cell(r)} |")
     w('')
 
 # runs still needed
@@ -230,11 +257,15 @@ for r in inv:
 w('')
 w('**Still a gap after this audit** (the ❌ cells):')
 w('')
+gaps = 0
 for r in inv:
     cells = {'iPad': apple_cell(r, 'iPad'), 'Android': android_emu_cell(r, 'Tablet')}
     bad = [k for k, v in cells.items() if '❌' in v]
     if bad:
+        gaps += 1
         w(f"- {r['tool']} {r['behaviour']}: {', '.join(bad)}")
+if not gaps:
+    w('None: every behaviour has a test on iPad and Android, or is the core\'s, a device check or a later phase.')
 w('')
 w('## How this file is made')
 w('')
@@ -245,7 +276,7 @@ w('gh pr list --state merged --limit 400 --json number,title,body,mergedAt > prs
 w('python3 tools/gate/evidence.py evidence.json')
 w('python3 tools/gate/inventory.py . evidence.json prs.json <cargo-test-log> android/app/build/test-results/testDebugUnitTest '
   'harmony/entry/.test/default/intermediates/test/coverage_data/test_result.txt inventory.json')
-w('python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)"')
+w('python3 tools/gate/render.py inventory.json docs/spec/tools/gate.md "$(git rev-parse --short HEAD)" "$(date +%F)" [previous-gate.md]')
 w('```')
 w('')
 w('`evidence.py` reads the xcresult bundles and Android connected-test results kept under `~/Documents/Inkstead/*` on')
