@@ -139,6 +139,23 @@ class MoreShapesTest {
         assertFalse(canvas.pointKindPicked)
     }
 
+    /** T10 across pages: another page finishes the shape in hand on its own page; it never goes away. */
+    @Test
+    fun anotherPageFinishesTheShapeOnItsOwnPage() {
+        editor.selectTool(EditorTool.Shapes)
+        canvas.setShapeKind("polyline")
+        val polylines = { shapes().count { Json.obj(it.shape!!)["type"] == "polyline" } }
+        tap(100f, 100f)
+        tap(200f, 160f)
+        tap(300f, 100f)
+        editor.addPage("blank")
+        assertTrue(canvas.state.pointShape.isEmpty())
+        assertEquals(1, editor.state.currentIndex)
+        assertEquals("not on the new page", 0, polylines())
+        editor.goToPage(0)
+        assertEquals(1, polylines())
+    }
+
     @Test
     fun overFiveHundredPointsAreThinnedAndSaidOnce() {
         editor.selectTool(EditorTool.Shapes)
@@ -149,6 +166,11 @@ class MoreShapesTest {
         assertEquals(CanvasNotice.PointsThinned, canvas.state.notice)
         val m = Json.obj(shapes().last().shape!!)
         assertEquals(StubCanvasGeometry.MAX_SHAPE_POINTS, (m["points"] as List<*>).size)
+        // Once: a second thinned shape says nothing.
+        canvas.noticeShown()
+        for (i in 0 until 520) canvas.pointTap(40f + 30f * (i % 20), 600f + 40f * (i / 20), false)
+        canvas.finishPointShape()
+        assertNull(canvas.state.notice)
     }
 
     @Test

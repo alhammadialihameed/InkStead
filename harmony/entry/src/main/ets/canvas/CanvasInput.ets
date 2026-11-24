@@ -350,6 +350,7 @@ export class CanvasInput {
   private pointKind: string = '';
   private pointStyle: PenStyle | undefined = undefined;
   private pointPageId: string = '';
+  private thinnedSaid: boolean = false;
   private lastPointTapAt: number = -1;
   /** Where the pen is while it is down for the next point; empty otherwise. */
   pointPen: number[] = [];
@@ -372,6 +373,8 @@ export class CanvasInput {
   constructor(host: InkHost, settings: ToolSettings) {
     this.host = host;
     this.settings = settings;
+    // Another page finishes a point-by-point shape on its own page, never drops it (T10).
+    host.canvas.onLeavingPage = () => this.finishPointShape(false);
   }
 
   get session(): CanvasSession {
@@ -1602,7 +1605,9 @@ export class CanvasInput {
       return;
     }
     s.addShape(style, shape.fit);
-    if (shape.thinned) {
+    // Said once while the canvas is open, as on iOS and Android (T10).
+    if (shape.thinned && !this.thinnedSaid) {
+      this.thinnedSaid = true;
       this.onToast('pointsThinned', '');
     }
   }

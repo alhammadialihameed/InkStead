@@ -634,6 +634,8 @@ final class NotebookEditorModel {
         // Another page ends a replay of this one, and stops a video playing on it (PAG-27).
         if strokeReplay != nil { stopStrokeReplay() }
         if videoPlayback != nil { stopVideo() }
+        // A shape made point by point is finished at its last point, on its own page (shapes T10).
+        if !pointShapePoints.isEmpty { finishPointShape() }
         canvas?.endTextEditing()
         Perf.measure("page: save") { saveNow() }
         // Leaving an endless page trims it back to its ink.

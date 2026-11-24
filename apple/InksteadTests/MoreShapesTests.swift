@@ -126,6 +126,22 @@ final class MoreShapesTests: XCTestCase {
         XCTAssertFalse(model.canvasDrawsPointShape)
     }
 
+    /// T10 across pages: turning the page finishes the shape in hand on its own page, at its last
+    /// point; it never lands on the next page nor goes away.
+    func testAnotherPageFinishesTheShapeOnItsOwnPage() throws {
+        model.selectTool(.shape)
+        model.shapeKind = .polyline
+        for p in [CGPoint(x: 100, y: 100), CGPoint(x: 220, y: 120), CGPoint(x: 300, y: 200)] {
+            _ = model.canvasPointShapeTap(at: p, doubleTap: false)
+        }
+        model.addPage(template: "blank")
+        XCTAssertTrue(model.canvasPointShapePoints.isEmpty)
+        XCTAssertTrue(try strokes().isEmpty, "the new page has nothing")
+        model.go(to: 0)
+        let shape = try XCTUnwrap(try strokes().first?.shape)
+        XCTAssertTrue(shape.contains("polyline"), shape)
+    }
+
     func testVeryManyPointsAreThinnedAndSaidOnce() throws {
         var points: [Float] = []
         for k in 0..<700 {
