@@ -12,6 +12,8 @@ import org.inkstead.app.design.InkTokens
 object AddPageOptionsTokens {
     fun label(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun text(c: InkTokens.Colors): Color = c.onSurface
+    fun paperWhite(c: InkTokens.Colors): Color = InkTokens.Ink.inkWhite
+    fun paperDark(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun ring(c: InkTokens.Colors): Color = c.accent
     fun track(c: InkTokens.Colors): Color = c.surfaceSunken
@@ -352,9 +354,27 @@ object ColorPickerTokens {
     fun tabEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun ring(c: InkTokens.Colors): Color = c.outlineStrong
     fun chosen(c: InkTokens.Colors): Color = c.accent
+    fun marker(c: InkTokens.Colors): Color = InkTokens.Ink.inkWhite
+    fun markerEdge(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
+    fun inkBlack(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun inkGray(c: InkTokens.Colors): Color = InkTokens.Ink.inkGray
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun inkLightBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkLightBlue
+    fun inkRed(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun inkPink(c: InkTokens.Colors): Color = InkTokens.Ink.inkPink
+    fun inkGreen(c: InkTokens.Colors): Color = InkTokens.Ink.inkGreen
+    fun inkOlive(c: InkTokens.Colors): Color = InkTokens.Ink.inkOlive
+    fun inkOrange(c: InkTokens.Colors): Color = InkTokens.Ink.inkOrange
+    fun inkBrown(c: InkTokens.Colors): Color = InkTokens.Ink.inkBrown
+    fun inkPurple(c: InkTokens.Colors): Color = InkTokens.Ink.inkPurple
+    fun inkWhite(c: InkTokens.Colors): Color = InkTokens.Ink.inkWhite
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
+    fun hlGreen(c: InkTokens.Colors): Color = InkTokens.Ink.hlGreen
+    fun hlPink(c: InkTokens.Colors): Color = InkTokens.Ink.hlPink
+    fun hlBlue(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
 }
 
 /** Composer (group 1). */
@@ -383,6 +403,9 @@ object ComposerTokens {
 
 /** Connector (group 5). */
 object ConnectorTokens {
+    fun shape(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun line(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun label(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun labelPlate(c: InkTokens.Colors): Color = c.page
     fun pointFill(c: InkTokens.Colors): Color = c.page
     fun point(c: InkTokens.Colors): Color = c.lasso
@@ -856,6 +879,12 @@ object FormulaGraphTokens {
     fun thumbEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun focus(c: InkTokens.Colors): Color = c.focusRing
     fun grid(c: InkTokens.Colors): Color = c.templateLine
+    fun axis(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun curve1(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun curve2(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun tip(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun tipText(c: InkTokens.Colors): Color = InkTokens.Ink.inkWhite
+    fun formula(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun handle(c: InkTokens.Colors): Color = c.lasso
     fun handleRing(c: InkTokens.Colors): Color = c.page
 }
@@ -904,7 +933,9 @@ object KanbanBoardTokens {
 
 /** Laser pointer (group 5). */
 object LaserPointerTokens {
+    fun dot(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
     fun halo(c: InkTokens.Colors): Color = c.page
+    fun trail(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
 }
 
 /** Lasso selection (group 5). */
@@ -949,6 +980,7 @@ object LinkChipTokens {
     fun pressedText(c: InkTokens.Colors): Color = c.page
     fun pill(c: InkTokens.Colors): Color = c.lasso
     fun pillText(c: InkTokens.Colors): Color = c.page
+    fun ink(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun focus(c: InkTokens.Colors): Color = c.lasso
 }
 
@@ -1039,6 +1071,7 @@ object LiveActivityTokens {
 
 /** Live math answer (group 5). */
 object LiveMathAnswerTokens {
+    fun nameMark(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
     fun answer(c: InkTokens.Colors): Color = c.lasso
     fun ring(c: InkTokens.Colors): Color = c.lasso
     fun pageFocus(c: InkTokens.Colors): Color = c.lasso
@@ -1090,6 +1123,7 @@ object LockBadgeTokens {
     fun plate(c: InkTokens.Colors): Color = c.surfaceRaised
     fun icon(c: InkTokens.Colors): Color = c.onSurface
     fun word(c: InkTokens.Colors): Color = c.onSurface
+    fun cover(c: InkTokens.Colors): Color = InkTokens.Ink.inkPurple
 }
 
 /** Look up card (group 6). */
@@ -1290,11 +1324,13 @@ object PageStripTokens {
 object PageThumbnailTokens {
     fun page(c: InkTokens.Colors): Color = c.page
     fun line(c: InkTokens.Colors): Color = c.templateLine
+    fun ink(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun number(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun title(c: InkTokens.Colors): Color = c.onSurface
     fun ring(c: InkTokens.Colors): Color = c.accent
     fun numberCurrent(c: InkTokens.Colors): Color = c.accent
+    fun ribbon(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
     fun checkFill(c: InkTokens.Colors): Color = c.accent
     fun check(c: InkTokens.Colors): Color = c.onAccent
     fun chevron(c: InkTokens.Colors): Color = c.onSurfaceMuted
@@ -1336,6 +1372,12 @@ object PenBoxTokens {
     fun selectedFill(c: InkTokens.Colors): Color = c.accentContainer
     fun selectedEdge(c: InkTokens.Colors): Color = c.accent
     fun selectedText(c: InkTokens.Colors): Color = c.onAccentContainer
+    fun inkBlack(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun inkLightBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkLightBlue
+    fun inkRed(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun inkGray(c: InkTokens.Colors): Color = InkTokens.Ink.inkGray
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
     fun add(c: InkTokens.Colors): Color = c.onSurface
     fun track(c: InkTokens.Colors): Color = c.outlineStrong
     fun fill(c: InkTokens.Colors): Color = c.accent
@@ -1361,6 +1403,8 @@ object PopoverTokens {
 
 /** Presence cursor (group 5). */
 object PresenceCursorTokens {
+    fun pointer1(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun pointer2(c: InkTokens.Colors): Color = InkTokens.Ink.inkPurple
     fun pointerEdge(c: InkTokens.Colors): Color = c.page
     fun tag(c: InkTokens.Colors): Color = c.lasso
     fun name(c: InkTokens.Colors): Color = c.page
@@ -1449,6 +1493,12 @@ object QuickPaletteTokens {
     fun item(c: InkTokens.Colors): Color = c.surfaceRaised
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun icon(c: InkTokens.Colors): Color = c.onSurface
+    fun inkBlack(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun inkRed(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun inkGreen(c: InkTokens.Colors): Color = InkTokens.Ink.inkGreen
+    fun inkGray(c: InkTokens.Colors): Color = InkTokens.Ink.inkGray
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
     fun inkEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun current(c: InkTokens.Colors): Color = c.accentContainer
     fun currentRing(c: InkTokens.Colors): Color = c.accent
@@ -1899,6 +1949,12 @@ object StickerPickerTokens {
     fun tabLabel(c: InkTokens.Colors): Color = c.onSurface
     fun tile(c: InkTokens.Colors): Color = c.surfaceSunken
     fun tileEdge(c: InkTokens.Colors): Color = c.outlineStrong
+    fun artYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
+    fun artGreen(c: InkTokens.Colors): Color = InkTokens.Ink.hlGreen
+    fun artPink(c: InkTokens.Colors): Color = InkTokens.Ink.hlPink
+    fun artBlue(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
+    fun artRed(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun artLine(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun frame(c: InkTokens.Colors): Color = c.lasso
     fun handle(c: InkTokens.Colors): Color = c.page
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -1907,6 +1963,12 @@ object StickerPickerTokens {
 
 /** Sticky note (group 5). */
 object StickyNoteTokens {
+    fun paperYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
+    fun paperGreen(c: InkTokens.Colors): Color = InkTokens.Ink.hlGreen
+    fun paperPink(c: InkTokens.Colors): Color = InkTokens.Ink.hlPink
+    fun paperBlue(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
+    fun text(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun fold(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun handle(c: InkTokens.Colors): Color = c.lasso
     fun handleRing(c: InkTokens.Colors): Color = c.page
     fun focus(c: InkTokens.Colors): Color = c.lasso
@@ -1970,6 +2032,15 @@ object StudyTimerTokens {
 
 /** Swatch (group 5). */
 object SwatchTokens {
+    fun inkBlack(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun inkRed(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun inkGreen(c: InkTokens.Colors): Color = InkTokens.Ink.inkGreen
+    fun inkWhite(c: InkTokens.Colors): Color = InkTokens.Ink.inkWhite
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
+    fun hlGreen(c: InkTokens.Colors): Color = InkTokens.Ink.hlGreen
+    fun hlPink(c: InkTokens.Colors): Color = InkTokens.Ink.hlPink
+    fun hlBlue(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
     fun ring(c: InkTokens.Colors): Color = c.outlineStrong
     fun selected(c: InkTokens.Colors): Color = c.accent
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
@@ -2053,6 +2124,8 @@ object TableViewTokens {
 
 /** Table (group 5). */
 object TableTokens {
+    fun line(c: InkTokens.Colors): Color = InkTokens.Ink.inkGray
+    fun text(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun selected(c: InkTokens.Colors): Color = c.lasso
     fun cursor(c: InkTokens.Colors): Color = c.lasso
     fun add(c: InkTokens.Colors): Color = c.lasso
@@ -2095,6 +2168,7 @@ object TagChipTokens {
 
 /** Tape strip (group 5). */
 object TapeStripTokens {
+    fun fill(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
     fun numberPlate(c: InkTokens.Colors): Color = c.lasso
     fun number(c: InkTokens.Colors): Color = c.page
     fun peeledEdge(c: InkTokens.Colors): Color = c.lasso
@@ -2143,9 +2217,11 @@ object TemplateTileTokens {
 
 /** Text box (group 5). */
 object TextBoxTokens {
+    fun text(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun frame(c: InkTokens.Colors): Color = c.lasso
     fun handle(c: InkTokens.Colors): Color = c.page
     fun cursor(c: InkTokens.Colors): Color = c.lasso
+    fun checkbox(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun offer(c: InkTokens.Colors): Color = c.lasso
     fun offerLabel(c: InkTokens.Colors): Color = c.page
     fun focus(c: InkTokens.Colors): Color = c.lasso
@@ -2196,6 +2272,8 @@ object ToastTokens {
 /** Tool button (group 5). */
 object ToolButtonTokens {
     fun icon(c: InkTokens.Colors): Color = c.onSurface
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
     fun inkEdge(c: InkTokens.Colors): Color = c.outlineStrong
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun selectedFill(c: InkTokens.Colors): Color = c.accentContainer
@@ -2218,6 +2296,12 @@ object ToolOptionsPanelTokens {
     fun check(c: InkTokens.Colors): Color = c.accent
     fun ring(c: InkTokens.Colors): Color = c.outlineStrong
     fun chosen(c: InkTokens.Colors): Color = c.accent
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
+    fun hlGreen(c: InkTokens.Colors): Color = InkTokens.Ink.hlGreen
+    fun hlPink(c: InkTokens.Colors): Color = InkTokens.Ink.hlPink
+    fun hlBlue(c: InkTokens.Colors): Color = InkTokens.Ink.hlBlue
+    fun inkBlack(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
     fun danger(c: InkTokens.Colors): Color = c.danger
     fun highlight(c: InkTokens.Colors): Color = c.surfaceSunken
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
@@ -2230,6 +2314,17 @@ object ToolTrayTokens {
     fun edge(c: InkTokens.Colors): Color = c.outlineStrong
     fun barrel(c: InkTokens.Colors): Color = c.page
     fun penEdge(c: InkTokens.Colors): Color = c.outlineStrong
+    fun inkBlack(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
+    fun inkBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
+    fun inkRed(c: InkTokens.Colors): Color = InkTokens.Ink.inkRed
+    fun inkGray(c: InkTokens.Colors): Color = InkTokens.Ink.inkGray
+    fun inkGreen(c: InkTokens.Colors): Color = InkTokens.Ink.inkGreen
+    fun inkOrange(c: InkTokens.Colors): Color = InkTokens.Ink.inkOrange
+    fun inkPurple(c: InkTokens.Colors): Color = InkTokens.Ink.inkPurple
+    fun inkLightBlue(c: InkTokens.Colors): Color = InkTokens.Ink.inkLightBlue
+    fun hlYellow(c: InkTokens.Colors): Color = InkTokens.Ink.hlYellow
+    fun hlGreen(c: InkTokens.Colors): Color = InkTokens.Ink.hlGreen
+    fun hlPink(c: InkTokens.Colors): Color = InkTokens.Ink.hlPink
     fun lasso(c: InkTokens.Colors): Color = c.accent
     fun plate(c: InkTokens.Colors): Color = c.surfaceRaised
     fun number(c: InkTokens.Colors): Color = c.onSurface
@@ -2369,6 +2464,7 @@ object WhiteboardMinimapTokens {
     fun content(c: InkTokens.Colors): Color = c.onSurfaceMuted
     fun frame(c: InkTokens.Colors): Color = c.accent
     fun zoom(c: InkTokens.Colors): Color = c.onSurfaceMuted
+    fun ink(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlack
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.lasso
 }
@@ -2420,6 +2516,7 @@ object WidthSliderTokens {
     fun halo(c: InkTokens.Colors): Color = c.surfaceRaised
     fun preview(c: InkTokens.Colors): Color = c.page
     fun previewEdge(c: InkTokens.Colors): Color = c.outline
+    fun stroke(c: InkTokens.Colors): Color = InkTokens.Ink.inkBlue
     fun disabled(c: InkTokens.Colors): Color = c.onSurfaceDisabled
     fun focus(c: InkTokens.Colors): Color = c.focusRing
 }

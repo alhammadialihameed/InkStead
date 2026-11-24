@@ -94,6 +94,13 @@ val InkGalleryEntries: List<GalleryEntry> = listOf(
     GalleryEntry("version-history", "Version history", 4) { VersionHistoryGallery() },
     GalleryEntry("quick-capture", "Quick capture", 4) { QuickCaptureGallery() },
     GalleryEntry("template-tile", "Template tile", 4) { TemplateTileGallery() },
+    GalleryEntry("swatch", "Swatch", 5) { SwatchGallery() },
+    GalleryEntry("width-picker", "Width picker", 5) { WidthPickerGallery() },
+    GalleryEntry("width-slider", "Width slider", 5) { WidthSliderGallery() },
+    GalleryEntry("tool-tray", "Tool tray and Tool button", 5) { ToolTrayGallery() },
+    GalleryEntry("pen-box", "Pen box", 5) { PenBoxGallery() },
+    GalleryEntry("color-picker", "Color picker", 5) { ColorPickerGallery() },
+    GalleryEntry("tool-options-panel", "Tool options panel", 5) { ToolOptionsGallery() },
 )
 
 /** One of the six token themes, as Material 3 and the ink colors, for the gallery and the element tests. */
@@ -885,4 +892,60 @@ private fun QuickCaptureGallery() {
 private fun TemplateTileGallery() {
     var chosen by remember { mutableStateOf(1) }
     InkTemplateTiles(listOf("Blank", "Lined", "Dotted"), chosen, { chosen = it }, modifier = Modifier.testTag("templates"))
+}
+
+@Composable
+private fun SwatchGallery() {
+    val ink = LocalInkColors.current
+    var pen by remember { mutableStateOf(1) }
+    var hl by remember { mutableStateOf(0) }
+    InkSwatches(inkPenSwatches(ink, listOf("Black", "Blue", "Red", "Green", "White")), pen, { pen = it }, modifier = Modifier.testTag("swatches-pen"))
+    InkSwatches(inkHighlighterSwatches(ink, listOf("Yellow", "Green", "Pink", "Blue")), hl, { hl = it }, highlighter = true, modifier = Modifier.testTag("swatches-hl"))
+}
+
+@Composable
+private fun WidthPickerGallery() {
+    var w by remember { mutableStateOf(1) }
+    InkWidthPicker(listOf("0.3 millimeters", "0.5 millimeters", "1 millimeter"), listOf(4.dp, 7.dp, 12.dp), w, { w = it }, modifier = Modifier.testTag("widths"))
+}
+
+@Composable
+private fun WidthSliderGallery() {
+    var mm by remember { mutableStateOf(0.7f) }
+    InkWidthSlider("Width", mm, { mm = it }, "%.1f mm".format(mm), "%.1f millimeters".format(mm), LocalInkColors.current.onSurface, modifier = Modifier.testTag("width-slider"))
+}
+
+@Composable
+private fun ToolTrayGallery() {
+    var tool by remember { mutableStateOf(0) }
+    InkToolTray("Tools", modifier = Modifier.testTag("tray")) {
+        InkToolButton(androidx.compose.ui.res.painterResource(InkIcon.Pen.res), "Pen, blue", tool == 0, { tool = 0 }, color = org.inkstead.app.design.InkTokens.Ink.inkBlue)
+        InkToolButton(androidx.compose.ui.res.painterResource(InkIcon.Eraser.res), "Eraser", tool == 1, { tool = 1 })
+        InkToolButton(androidx.compose.ui.res.painterResource(InkIcon.Lasso.res), "Lasso", tool == 2, { tool = 2 })
+    }
+}
+
+@Composable
+private fun PenBoxGallery() {
+    var pen by remember { mutableStateOf(0) }
+    InkPenBox("Ink", listOf(InkPen("Blue", "fountain pen", "0.7 millimeters", org.inkstead.app.design.InkTokens.Ink.inkBlue), InkPen("Black", "ballpoint pen", "0.5 millimeters", org.inkstead.app.design.InkTokens.Ink.inkBlack)), pen, { pen = it }, actions = listOf(InkTabAction("Edit pen") {}), modifier = Modifier.testTag("pen-box"))
+}
+
+@Composable
+private fun ColorPickerGallery() {
+    val ink = LocalInkColors.current
+    var color by remember { mutableStateOf(1) }
+    var opacity by remember { mutableStateOf(1f) }
+    var dropper by remember { mutableStateOf(0) }
+    InkColorPicker(inkPenSwatches(ink, listOf("Black", "Blue", "Red", "Green", "White")), color, { color = it }, opacity, { opacity = it }, "Opacity", "${(opacity * 100).roundToInt()} percent", "Eyedropper", { dropper++ }, modifier = Modifier.testTag("color-picker"))
+    Text("Eyedropper $dropper", color = ink.onSurfaceMuted, modifier = Modifier.testTag("color-dropper"))
+}
+
+@Composable
+private fun ToolOptionsGallery() {
+    var whole by remember { mutableStateOf(0) }
+    InkToolOptions("Eraser options", modifier = Modifier.testTag("tool-options")) {
+        InkSettingsChoices(listOf("Whole stroke", "Part of a stroke"), whole, { whole = it })
+        InkButton("Clear page", {}, style = InkButtonStyle.QuietDanger)
+    }
 }
