@@ -97,6 +97,43 @@ fn a_library_id_that_is_not_a_plain_name_is_refused() {
     }
 }
 
+/// A second folder whose library has the id of one already on this device (a copy of the
+/// folder, or a shared `library.json` naming another library's id) is refused while the first is
+/// there: the two would share one cache, keys and sync settings. A library that moved takes its
+/// data with it.
+#[test]
+fn a_library_id_in_use_by_another_folder_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("app");
+    let with_data = || OpenOptions {
+        device_id: None,
+        app_data_dir: Some(data.clone()),
+        ..Default::default()
+    };
+    let first = dir.path().join("Notes");
+    let lib = Library::open_with(&first, with_data()).unwrap();
+    let id = lib.id().to_owned();
+    drop(lib);
+    // A copy of its library.json in another folder.
+    let second = dir.path().join("Copy");
+    fs::create_dir_all(second.join(".inkstead")).unwrap();
+    fs::copy(
+        first.join(".inkstead/library.json"),
+        second.join(".inkstead/library.json"),
+    )
+    .unwrap();
+    let refused = Library::open_with(&second, with_data());
+    assert!(
+        refused.is_err(),
+        "the second folder took the first one's id"
+    );
+    // The first opens as before.
+    assert_eq!(Library::open_with(&first, with_data()).unwrap().id(), id);
+    // Moved: the first folder is gone, and the library opens where it is now.
+    fs::remove_dir_all(&first).unwrap();
+    assert_eq!(Library::open_with(&second, with_data()).unwrap().id(), id);
+}
+
 #[test]
 fn open_creates_library_files_and_keeps_its_id() {
     let dir = tempfile::tempdir().unwrap();

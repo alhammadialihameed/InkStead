@@ -4,7 +4,7 @@ import UIKit
 import XCTest
 
 /// Live math on the iPad page (docs/spec/tools/live-math.md). `-demo.liveMath` seeds a notebook
-/// whose first page has live math on and three handwritten lines: `x = 7`, `m = x + 4 =` and
+/// whose first page has live math on and three handwritten lines: `A = 7`, `m = A + 4 =` and
 /// `n + 1 =`. Each answer is a VoiceOver button (`livemath.answer`, "Answer 11"). When the
 /// simulator reads no math on the page the tests skip: reading handwriting is a device check.
 final class LiveMathUITests: XCTestCase {
@@ -56,7 +56,7 @@ final class LiveMathUITests: XCTestCase {
     func testTappingAnAnswerOpensTheCardWithItsThreeButtons() throws {
         let app = try openLiveMath()
         let eleven = answer(app, "11")
-        XCTAssertTrue(eleven.waitForExistence(timeout: 10), "no 11 after m = x + 4 =: \(labels(answers(app)))")
+        XCTAssertTrue(eleven.waitForExistence(timeout: 10), "no 11 after m = A + 4 =: \(labels(answers(app)))")
         eleven.tap()
         let card = app.descendants(matching: .any)["livemath.card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "no card under the answer")
@@ -87,8 +87,8 @@ final class LiveMathUITests: XCTestCase {
         XCTAssertFalse(app.buttons["livemath.keep"].firstMatch.exists, "an error card has no Keep as ink")
     }
 
-    /// T4: a new `x = 11` under `x = 7` (the lowest declaration wins) changes x: the answer of
-    /// `m = x + 4 =` becomes 15 and a toast says what changed and how many answers.
+    /// T4: a new `A = 11` under `A = 7` (the lowest declaration wins) changes A: the answer of
+    /// `m = A + 4 =` becomes 15 and a toast says what changed and how many answers.
     @MainActor
     func testRewritingAValueShowsTheToastWithTheCount() throws {
         let app = try openLiveMath()
@@ -98,16 +98,17 @@ final class LiveMathUITests: XCTestCase {
             let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
             from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
         }
-        // "x = 11" in straight strokes on empty paper below the three lines. The x is half as tall as the 11,
-        // as a written lowercase x is: as tall as the digits it was read as a capital X, a new name.
-        line(0.10, 0.53, 0.135, 0.56)
-        line(0.135, 0.53, 0.10, 0.56)
+        // "A = 11" in straight strokes on empty paper below the three lines: an A in three strokes, which
+        // the reader takes for nothing else (an x drawn here was read as X or ×, a new name).
+        line(0.10, 0.56, 0.13, 0.50)
+        line(0.13, 0.50, 0.16, 0.56)
+        line(0.115, 0.535, 0.145, 0.535)
         line(0.20, 0.52, 0.26, 0.52)
         line(0.20, 0.545, 0.26, 0.545)
         line(0.31, 0.50, 0.31, 0.56)
         line(0.35, 0.50, 0.35, 0.56)
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "x changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast; answers: \(labels(answers(app)))")
-        XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = x + 4 = is not 15: \(labels(answers(app)))")
+        XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")
     }
 }

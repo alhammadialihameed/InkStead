@@ -129,17 +129,9 @@ impl Library {
     /// Whether the item at `path`, or a folder above it, is encrypted.
     pub fn in_encrypted(&self, path: &str) -> Result<bool> {
         let rel = paths::normalize(path)?;
-        let mut at = rel.as_str();
-        loop {
-            if self.is_encrypted(at)? {
-                return Ok(true);
-            }
-            let parent = paths::parent(at);
-            if parent.is_empty() || parent == at {
-                return Ok(false);
-            }
-            at = parent;
-        }
+        // Sealed, not only encrypted: an encrypted notebook (`X.ink`) and a locked one count,
+        // which `is_encrypted` up the folders did not see.
+        Ok(self.is_sealed(&rel))
     }
 
     /// The selection tools for text selected in the item at `path`.

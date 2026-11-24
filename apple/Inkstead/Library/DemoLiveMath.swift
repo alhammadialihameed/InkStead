@@ -27,7 +27,8 @@ extension DemoContent {
 
     /// The lines of the live math page, in page points from the top.
     /// The lines are set in a bold system font, and the page is read by the system's text reader, so the
-    /// letters are ones it can't take for a digit: a "q" read as "9+1=" gave 10 instead of "?" on an iPad.
-    static let liveMathLines: [(String, CGFloat)] = [("x = 7", 120), ("m = x + 4 =", 200), ("n + 1 =", 280)]
+    /// letters are ones it reads one way only: a "q" was read as 9 ("9+1=", so 10 and not "?") and an "x"
+    /// as X or ×, a name other than x. An A is an A, also when a test draws it in three strokes.
+    static let liveMathLines: [(String, CGFloat)] = [("A = 7", 120), ("m = A + 4 =", 200), ("n + 1 =", 280)]
 }
 #endif

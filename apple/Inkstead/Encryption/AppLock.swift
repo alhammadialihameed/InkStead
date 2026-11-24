@@ -72,7 +72,6 @@ final class AppLockController {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
     }
     /// What waited for the lock to go: a capture without "Quick capture while locked".
-    @ObservationIgnored var afterUnlock: (() -> Void)?
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var isChecking = false
     @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
@@ -107,8 +106,11 @@ final class AppLockController {
         value = AppLockRules.parse(AppLockRules.json(next))
         defaults.set(AppLockRules.json(value), forKey: AppLockRules.key)
         updateWindows()
-        // The Today widget follows the lock.
+        // The Today widget follows the lock, and so do the reminders waiting to ring (their text
+        // and buttons).
         store?.changed()
+        let reminders = ReminderScheduler.shared
+        Task { await reminders.reschedule(library: reminders.libraryProvider(), replacing: true) }
     }
 
     // MARK: Coming and going
@@ -156,9 +158,8 @@ final class AppLockController {
         isLocked = false
         capture = nil
         updateWindows()
-        let next = afterUnlock
-        afterUnlock = nil
-        next?()
+        // What waited for the unlock, in turn (kept on disk while it waited).
+        WaitingRequests.shared.handOn()
     }
 
     /// Whether a quick capture may show its note now.

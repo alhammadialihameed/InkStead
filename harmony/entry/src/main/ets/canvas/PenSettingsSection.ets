@@ -192,7 +192,7 @@ export struct PenSettingsSection {
           .fontSize(TypeSize.subhead)
           .fontColor(this.unit() === o.id ? this.c().onAccentContainer : this.c().onSurface)
           .textAlign(TextAlign.Center)
-          .width(56)
+          .constraintSize({ minWidth: 56 })
           .height(Size.hitTarget - 8)
           .borderRadius(Radius.m)
           .backgroundColor(this.unit() === o.id ? this.c().accentContainer : this.c().surfaceSunken)

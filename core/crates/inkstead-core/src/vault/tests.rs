@@ -646,6 +646,27 @@ fn an_unlocked_device_reseals_its_own_log_when_a_note_is_encrypted_elsewhere() {
 }
 
 #[test]
+fn an_encrypted_note_in_the_trash_stays_sealed_in_the_log() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    let entry = d.lib.trash_item(&item.path).unwrap();
+    // Locking and unlocking reseals and compacts the log.
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    d.lib.log().compact(&Default::default()).unwrap();
+    assert!(
+        !readable_anywhere(d.root(), SECRET),
+        "the note in the trash came out of its seal"
+    );
+    // Back from the trash, it is whole.
+    let back = d.lib.restore_trash(&entry.id).unwrap();
+    assert!(d.lib.open_note(&back.path).unwrap().text().contains(SECRET));
+    assert!(!readable_anywhere(d.root(), SECRET));
+}
+
+#[test]
 fn another_device_gets_the_note_sealed_and_needs_the_password() {
     let a = with_note();
     let b = Device::new();
@@ -845,6 +866,26 @@ fn an_encrypted_notebook_sends_no_presence_and_is_not_shared() {
     assert!(d.lib.presence_is_private("Private/Lab.ink"));
     assert!(d.lib.check_shareable("Private/Lab.ink").is_err());
     assert!(d.lib.check_shareable("Private").is_err());
+}
+
+/// Web search on handwriting selected in an encrypted notebook asks first, as for an encrypted
+/// note (SEL-03): `in_encrypted` walked the folders with `is_encrypted` and missed the notebook.
+#[test]
+fn web_search_from_an_encrypted_notebook_asks_first() {
+    let (d, _, _) = with_notebook();
+    let tools = |path: &str| {
+        d.lib
+            .selection_tools(
+                path,
+                "nucleus",
+                crate::selection::SelectionKind::Handwriting,
+            )
+            .unwrap()
+    };
+    assert!(!tools("Private/Lab.ink").confirm_web);
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    assert!(tools("Private/Lab.ink").confirm_web);
 }
 
 #[test]

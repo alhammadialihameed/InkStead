@@ -64,6 +64,23 @@ import java.util.concurrent.TimeUnit
  * tablet was off, come as one "N missed reminders" summary (Notify A2). Tapping a reminder opens
  * the task, with the reminder's bar over it (Notify A4, [ArrivedReminder]).
  */
+/**
+ * What a reminder shows and offers while the app lock is on (UI-26): no task text where the lock
+ * screen shows it (a public version without it), and no Done or Later that writes without
+ * unlocking; tapping it opens the task after the unlock, as on HarmonyOS.
+ */
+object ReminderPrivacy {
+    data class Policy(val hidesText: Boolean, val actions: Boolean)
+
+    fun of(appLockOn: Boolean): Policy = Policy(hidesText = appLockOn, actions = !appLockOn)
+
+    /** Whether the app lock is on: the setting, read without the app's screens. */
+    fun appLockOn(context: Context): Boolean = org.inkstead.app.encryption.AppLockBridge.rules.parse(
+        context.applicationContext.getSharedPreferences("inkstead-privacy", Context.MODE_PRIVATE)
+            .getString(org.inkstead.app.encryption.AppLockSettings.KEY, null),
+    ).on
+}
+
 object Reminders {
     const val CHANNEL = "inkstead.reminders"
     const val MAX_SCHEDULED = 500
@@ -268,10 +285,13 @@ object Reminders {
         val id = intent.getStringExtra(EXTRA_ID) ?: return
         markShown(context, id)
         val code = requestCode(id)
-        val notification = base(context, code, intent)
-            .addAction(R.drawable.ic_check, context.getString(R.string.kb_task_done), actionPending(context, code, ACTION_DONE, intent))
-            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_later), actionPending(context, code, ACTION_LATER, intent))
-            .build()
+        val builder = base(context, code, intent)
+        if (ReminderPrivacy.of(ReminderPrivacy.appLockOn(context)).actions) {
+            builder
+                .addAction(R.drawable.ic_check, context.getString(R.string.kb_task_done), actionPending(context, code, ACTION_DONE, intent))
+                .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_later), actionPending(context, code, ACTION_LATER, intent))
+        }
+        val notification = builder.build()
         runCatching { NotificationManagerCompat.from(context).notify(code, notification) }
     }
 
@@ -284,6 +304,18 @@ object Reminders {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openPending(context, code, intent))
+            .private(context)
+
+    /** While the app lock is on, the lock screen shows "Reminder" only. */
+    private fun NotificationCompat.Builder.private(context: Context): NotificationCompat.Builder {
+        if (!ReminderPrivacy.of(ReminderPrivacy.appLockOn(context)).hidesText) return this
+        val public = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_kb_bell)
+            .setContentTitle(context.getString(R.string.applock_reminder_public))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .build()
+        return setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
+    }
 
     /** Later (Notify A1): the same notification, now with its three choices, without ringing again. */
     private fun showLater(context: Context, intent: Intent) {
@@ -343,7 +375,12 @@ object Reminders {
             .setAutoCancel(true)
             .setContentIntent(tasks)
             .addAction(R.drawable.ic_tasks, context.getString(R.string.kb_open_tasks), tasks)
-            .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_all_later_hour), allLater)
+            .apply {
+                if (ReminderPrivacy.of(ReminderPrivacy.appLockOn(context)).actions) {
+                    addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_all_later_hour), allLater)
+                }
+            }
+            .private(context)
             .build()
         runCatching { manager.notify(SUMMARY_ID, summary) }
     }
@@ -408,6 +445,9 @@ object Reminders {
 
     /** Done, Later and its choices, and "All later" from the notifications. */
     suspend fun act(context: Context, intent: Intent) {
+        // A Done or Later of a notification shown before the app lock was turned on writes
+        // nothing while it is on: the notification stays, and tapping it opens the task.
+        if (!ReminderPrivacy.of(ReminderPrivacy.appLockOn(context)).actions) return
         val manager = NotificationManagerCompat.from(context)
         when (intent.action) {
             ACTION_LATER -> showLater(context, intent)
