@@ -646,11 +646,20 @@ impl Library {
                 rel
             }
             ItemKind::Folder => {
+                // A folder inside that was encrypted on its own keeps its
+                // encryption, as a locked notebook keeps its lock: it is
+                // removed on its own.
+                let nested: Vec<String> = self
+                    .encrypted_folder_paths()
+                    .into_iter()
+                    .filter(|f| *f != rel && paths::is_within(f, &rel))
+                    .collect();
+                let kept = |p: &str| nested.iter().any(|f| paths::is_within(p, f));
                 let notes: Vec<String> = self
                     .tree()
                     .within(&rel)
                     .into_iter()
-                    .filter(|(_, p)| is_encrypted_path(p))
+                    .filter(|(_, p)| is_encrypted_path(p) && !kept(p))
                     .map(|(_, p)| p.to_owned())
                     .collect();
                 for note in notes {
@@ -662,7 +671,7 @@ impl Library {
                     let locked = self
                         .notebook_id_at(&book)
                         .is_some_and(|nb| self.log().vault().is_locked_book(&nb));
-                    if !locked {
+                    if !locked && !kept(&book) {
                         self.switch_notebook(&book, false)?;
                     }
                 }
