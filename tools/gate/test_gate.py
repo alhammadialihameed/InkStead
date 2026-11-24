@@ -317,7 +317,7 @@ class Committed(unittest.TestCase):
 
 
 class DoneMarkers(unittest.TestCase):
-    """A class marked done by a run on another commit runs again (run-ios.sh and run-android.sh)."""
+    """A class marked done by a run on another commit runs again (run-ios.sh, run-android.sh, run-harmony.sh)."""
 
     def _done_here(self, script, marker, commit):
         fn = subprocess.run(['sed', '-n', '/^done_here()/,/^}/p', os.path.join(HERE, script)],
@@ -327,7 +327,7 @@ class DoneMarkers(unittest.TestCase):
                               ).returncode == 0
 
     def test_a_marker_counts_only_on_its_own_commit(self):
-        for script in ('run-ios.sh', 'run-android.sh'):
+        for script in ('run-ios.sh', 'run-android.sh', 'run-harmony.sh'):
             with tempfile.TemporaryDirectory() as d:
                 m = os.path.join(d, 'A.done')
                 open(m, 'w').write('0 12 abc12345\n')
@@ -336,6 +336,64 @@ class DoneMarkers(unittest.TestCase):
                 # A marker from before markers had a commit: run again.
                 open(m, 'w').write('0 12\n')
                 self.assertFalse(self._done_here(script, m, 'abc12345'), script)
+
+
+class RunCommit(unittest.TestCase):
+    """The commit a run is made with: regen's own files don't count as a change, and a different change is a
+    different commit (run-ios.sh, run-android.sh and run-harmony.sh)."""
+
+    def _repo(self, d):
+        def git(*a):
+            subprocess.run(['git', '-C', d, *a], check=True, capture_output=True)
+        git('init', '-q')
+        git('config', 'user.email', 'gate@example.invalid')
+        git('config', 'user.name', 'Gate')
+        os.makedirs(os.path.join(d, 'docs/spec/tools/evidence'))
+        os.makedirs(os.path.join(d, 'app'))
+        for f, t in (('docs/spec/tools/gate.md', 'gate\n'), ('tools-runs.txt', ''), ('app/Pen.kt', 'pen\n')):
+            os.makedirs(os.path.dirname(os.path.join(d, f)) or d, exist_ok=True)
+            open(os.path.join(d, f), 'w').write(t)
+        os.makedirs(os.path.join(d, 'tools/gate'))
+        open(os.path.join(d, 'tools/gate/runs.json'), 'w').write('{}\n')
+        git('add', '-A')
+        git('commit', '-q', '-m', 'start')
+        return subprocess.run(['git', '-C', d, 'rev-parse', '--short=8', 'HEAD'], capture_output=True, text=True).stdout.strip()
+
+    def _commit(self, script, repo):
+        fn = subprocess.run(['sed', '-n', '/^run_commit()/,/^}/p', os.path.join(HERE, script)],
+                            capture_output=True, text=True).stdout
+        self.assertIn('run_commit', fn, script)
+        # The scripts reach the helper through $GATE (tools/gate of the repo they run from).
+        return subprocess.run(['bash', '-c', f'set -uo pipefail\nREPO={repo}\nGATE={HERE}\n{fn}\nrun_commit'],
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_regen_does_not_make_every_class_run_again(self):
+        for script in ('run-ios.sh', 'run-android.sh', 'run-harmony.sh'):
+            with tempfile.TemporaryDirectory() as d:
+                head = self._repo(d)
+                self.assertEqual(self._commit(script, d), head, script)
+                # regen.sh and record.py write these after a run: still the same commit.
+                open(os.path.join(d, 'docs/spec/tools/gate.md'), 'w').write('gate, remade\n')
+                open(os.path.join(d, 'tools/gate/runs.json'), 'w').write('{"x": 1}\n')
+                open(os.path.join(d, 'docs/spec/tools/evidence/2026-11-24-Pixel-abc.json'), 'w').write('{}\n')
+                self.assertEqual(self._commit(script, d), head, script)
+
+    def test_a_different_change_is_a_different_commit(self):
+        for script in ('run-ios.sh', 'run-android.sh', 'run-harmony.sh'):
+            with tempfile.TemporaryDirectory() as d:
+                head = self._repo(d)
+                open(os.path.join(d, 'app/Pen.kt'), 'w').write('pen, one way\n')
+                one = self._commit(script, d)
+                self.assertTrue(one.startswith(head + '+'), (script, one))
+                self.assertEqual(self._commit(script, d), one, script)
+                open(os.path.join(d, 'app/Pen.kt'), 'w').write('pen, another way\n')
+                other = self._commit(script, d)
+                self.assertTrue(other.startswith(head + '+'), (script, other))
+                self.assertNotEqual(one, other, script)
+                # A new file that isn't committed yet is a change too.
+                open(os.path.join(d, 'app/Pen.kt'), 'w').write('pen\n')
+                open(os.path.join(d, 'app/Brush.kt'), 'w').write('brush\n')
+                self.assertTrue(self._commit(script, d).startswith(head + '+'), script)
 
 
 class RunAndroid(unittest.TestCase):

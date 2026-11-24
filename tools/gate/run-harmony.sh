@@ -122,10 +122,8 @@ if [ ! -f "$HAP" ] || [ ! -f "$TEST_HAP" ]; then
 fi
 CORE=true
 hap_has_core "$HAP" || { CORE=false; echo "warning: the HAP has no libinkstead_ohos.so; the app runs on the stub core (harmony/scripts/build-core.sh)" >&2; }
-run_commit() {  # the commit this run is made with ("+" when the worktree has changes), for record.py
-  local c; c=$(git -C "$REPO" rev-parse --short=8 HEAD)
-  git -C "$REPO" diff --quiet HEAD -- 2>/dev/null || c="$c+"
-  echo "$c"
+run_commit() {  # HEAD, or HEAD+<hash of the changes>; the gate's own files don't count (run_commit.py)
+  python3 "${GATE:-$REPO/tools/gate}/run_commit.py" "$REPO"
 }
 printf '{"commit": "%s", "core": %s, "started": %d}\n' "$(run_commit)" "$CORE" "$(date +%s)" >> "$OUT/sessions.jsonl"
 COMMIT=$(run_commit)
