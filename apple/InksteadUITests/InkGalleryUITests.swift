@@ -159,8 +159,7 @@ final class InkGalleryUITests: XCTestCase {
         let clear = app.buttons["Clear text"]
         XCTAssertTrue(clear.waitForExistence(timeout: 2))
         clear.tap()
-        // Empty: the field shows its placeholder.
-        XCTAssertEqual(field.value as? String, "sync.example.com")
+        XCTAssertEqual(field.value as? String, "", "Clear empties the field")
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {

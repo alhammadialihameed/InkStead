@@ -90,6 +90,9 @@ public struct InkTextField: View {
                     trailing(look)
                 }
             }
+            // A tap anywhere in the box starts typing, not only on the line of text.
+            .contentShape(Rectangle())
+            .onTapGesture { if isEnabled { focused = true } }
             .animation(motion.change(Tokens.Motion.crossfade), value: focused)
             .animation(motion.change(Tokens.Motion.crossfade), value: error != nil)
             if let strength, kind == .password {
