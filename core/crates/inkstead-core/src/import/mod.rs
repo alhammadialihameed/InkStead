@@ -176,7 +176,10 @@ impl Library {
             Error::InvalidArgument(format!("{name:?} is not a Goodnotes or Notability file"))
         })?;
         let book = read(path, format)?;
-        write::write(self, book, parent, format)
+        let result = write::write(self, book, parent, format)?;
+        // Into an encrypted folder: encrypted like the folder's own.
+        self.seal_strays()?;
+        Ok(result)
     }
 
     /// [`Library::import_notebook`] with the import sheet's options: with

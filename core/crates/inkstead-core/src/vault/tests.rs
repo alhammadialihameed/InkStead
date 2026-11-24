@@ -547,6 +547,48 @@ fn nothing_inside_an_encrypted_folder_is_decrypted_on_its_own() {
 }
 
 #[test]
+fn notes_that_reach_an_encrypted_folder_any_other_way_are_encrypted() {
+    let d = Device::new();
+    let lib = &d.lib;
+    lib.create_folder("", "Private").unwrap();
+    lib.set_up_encryption(PASSWORD, false).unwrap();
+    lib.encrypt_item("Private").unwrap();
+
+    // Dropped into the folder by another app, then found by a scan.
+    std::fs::write(
+        d.root().join("Private/Dropped.md"),
+        format!("# Dropped\n\n{SECRET} one\n"),
+    )
+    .unwrap();
+    lib.rescan().unwrap();
+    // An Evernote export imported into it.
+    let enex = d._data.path().join("Notes.enex");
+    std::fs::write(
+        &enex,
+        format!(
+            "<?xml version=\"1.0\"?><en-export><note><title>Imported</title><content><![CDATA[<en-note><div>{SECRET} two</div></en-note>]]></content></note></en-export>"
+        ),
+    )
+    .unwrap();
+    lib.import_app_export(&enex, "Private").unwrap();
+    std::fs::remove_file(&enex).unwrap();
+    // The daily note, kept in it.
+    lib.set_setting("daily.folder", "Private").unwrap();
+    let daily = lib.daily_note("2026-11-24").unwrap();
+    assert!(daily.path.ends_with(".md.age"), "{}", daily.path);
+    // Asked again, the same note: not a second one.
+    assert_eq!(lib.daily_note("2026-11-24").unwrap().path, daily.path);
+
+    lib.lock_encryption().unwrap();
+    assert!(!readable_anywhere(d.root(), SECRET));
+    let plain: Vec<_> = files(&d.root().join("Private"))
+        .into_iter()
+        .filter(|p| p.to_string_lossy().ends_with(".md"))
+        .collect();
+    assert!(plain.is_empty(), "{plain:?}");
+}
+
+#[test]
 fn renaming_an_encrypted_note_keeps_it_encrypted() {
     let d = with_note();
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
