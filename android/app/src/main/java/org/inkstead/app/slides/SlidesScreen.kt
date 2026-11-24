@@ -128,11 +128,11 @@ internal suspend fun loadDeck(context: Context, repository: InkRepository, path:
     return deck.copy(slides = slides)
 }
 
-/** A slide in a WebView with JavaScript and the network off; files only for the fonts. */
-@SuppressLint("SetJavaScriptEnabled")
 /** Slides show on a dark stage, whatever the app's theme: their chrome takes the dark color set. */
 private val SlidesDark = InkTokens.Theme.DARK.colors
 
+/** A slide in a WebView with JavaScript and the network off; files only for the fonts. */
+@SuppressLint("SetJavaScriptEnabled")
 internal fun slideWebView(context: Context): WebView = WebView(context).apply {
     // Fill the given size. With the default WRAP_CONTENT height (an AndroidView) the WebView lays
     // the page out with a 0 px tall viewport, so `100vh` is 0 and the slide shows blank.
