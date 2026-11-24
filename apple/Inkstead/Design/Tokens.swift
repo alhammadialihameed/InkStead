@@ -13,6 +13,7 @@ enum Tokens {
         let outlineStrong: SwiftUI.Color
         let onSurface: SwiftUI.Color
         let onSurfaceMuted: SwiftUI.Color
+        let onSurfaceDisabled: SwiftUI.Color
         let accent: SwiftUI.Color
         let onAccent: SwiftUI.Color
         let accentContainer: SwiftUI.Color
@@ -43,6 +44,7 @@ enum Tokens {
         outlineStrong: SwiftUI.Color(hex: 0x6F8284),
         onSurface: SwiftUI.Color(hex: 0x152022),
         onSurfaceMuted: SwiftUI.Color(hex: 0x4B5B5D),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x70878A),
         accent: SwiftUI.Color(hex: 0x00687A),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xD2EDF1),
@@ -73,6 +75,7 @@ enum Tokens {
         outlineStrong: SwiftUI.Color(hex: 0x7B8E90),
         onSurface: SwiftUI.Color(hex: 0xE5EDED),
         onSurfaceMuted: SwiftUI.Color(hex: 0xA3B2B3),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x5F7173),
         accent: SwiftUI.Color(hex: 0x5CC8D6),
         onAccent: SwiftUI.Color(hex: 0x00262D),
         accentContainer: SwiftUI.Color(hex: 0x123F47),
@@ -103,6 +106,7 @@ enum Tokens {
         outlineStrong: SwiftUI.Color(hex: 0x857A64),
         onSurface: SwiftUI.Color(hex: 0x28231A),
         onSurfaceMuted: SwiftUI.Color(hex: 0x5B5344),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x897D67),
         accent: SwiftUI.Color(hex: 0x005F6F),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xD5E7E2),
@@ -133,6 +137,7 @@ enum Tokens {
         outlineStrong: SwiftUI.Color(hex: 0x000000),
         onSurface: SwiftUI.Color(hex: 0x000000),
         onSurfaceMuted: SwiftUI.Color(hex: 0x2E2E2E),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x696969),
         accent: SwiftUI.Color(hex: 0x004753),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xC9EAEF),
@@ -163,6 +168,7 @@ enum Tokens {
         outlineStrong: SwiftUI.Color(hex: 0xFFFFFF),
         onSurface: SwiftUI.Color(hex: 0xFFFFFF),
         onSurfaceMuted: SwiftUI.Color(hex: 0xD9D9D9),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x7D7D7D),
         accent: SwiftUI.Color(hex: 0x8FE3EE),
         onAccent: SwiftUI.Color(hex: 0x000000),
         accentContainer: SwiftUI.Color(hex: 0x003A43),
@@ -193,6 +199,7 @@ enum Tokens {
         outlineStrong: SwiftUI.Color(hex: 0x000000),
         onSurface: SwiftUI.Color(hex: 0x000000),
         onSurfaceMuted: SwiftUI.Color(hex: 0x000000),
+        onSurfaceDisabled: SwiftUI.Color(hex: 0x575757),
         accent: SwiftUI.Color(hex: 0x000000),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xD0D0D0),

@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { FontWeights, LineHeight, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { InkTheme } from '../InkTheme';
+import { inkString } from '../InkText';
+
+/**
+ * The colors of a Switch in one state (design/elements/switch.json, its element tokens). Pure, so
+ * the local tests check every theme and state.
+ */
+export class InkSwitchLook {
+  /** switch-track-on, -off, -disabled-on or -disabled. */
+  track: string = '';
+  /** The edge of the off track (switch-edge-off, -disabled). The native switch can't draw it. */
+  edge: string = '';
+  knob: string = '';
+  label: string = '';
+  hint: string = '';
+
+  static of(c: ThemeColors, isOn: boolean, enabled: boolean): InkSwitchLook {
+    const look = new InkSwitchLook();
+    if (enabled) {
+      look.track = isOn ? c.accent : c.surfaceSunken;
+      look.edge = c.outlineStrong;
+      look.knob = isOn ? c.onAccent : c.outlineStrong;
+      look.label = c.onSurface;
+      look.hint = c.onSurfaceMuted;
+    } else {
+      look.track = isOn ? c.onSurfaceDisabled : c.surfaceSunken;
+      look.edge = c.onSurfaceDisabled;
+      look.knob = isOn ? c.surfaceRaised : c.onSurfaceDisabled;
+      look.label = c.onSurfaceDisabled;
+      look.hint = c.onSurfaceDisabled;
+    }
+    return look;
+  }
+}
+
+/**
+ * Switch (group 1, element 1): turns one setting on or off at once. HarmonyOS ladder step: native,
+ * the ArkUI Toggle in its switch shape with our colors; press effect, haptic and the screen
+ * reader's switch role are the system's. `label` and `hint` are what the screen reader says
+ * ("Show streak, On the Study screen, switch, off"); in a row use InkSwitchRow, which shows them.
+ */
+@Component
+export struct InkSwitch {
+  @Prop isOn: boolean = false;
+  /** false: shown and read out as unavailable. */
+  @Prop available: boolean = true;
+  @Prop label: ResourceStr = '';
+  @Prop hint: ResourceStr = '';
+  /** '' follows the app's theme; the gallery passes one of InkTheme.IDS. */
+  @Prop theme: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onToggle: (isOn: boolean) => void = () => {};
+
+  build() {
+    Toggle({ type: ToggleType.Switch, isOn: this.isOn })
+      // The track colors of both sides, so the native slide crossfades to the right one.
+      .selectedColor(this.lookWhen(true).track)
+      .switchStyle({ unselectedColor: this.lookWhen(false).track, pointColor: this.lookWhen(this.isOn).knob })
+      .enabled(this.available)
+      .focusBox(InkTheme.focusBox(this.colors()))
+      .accessibilityText(inkString(getContext(this), this.label))
+      .accessibilityDescription(inkString(getContext(this), this.hint))
+      .onChange((isOn: boolean) => {
+        if (isOn !== this.isOn) {
+          this.onToggle(isOn);
+        }
+      })
+  }
+
+  private colors(): ThemeColors {
+    return InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode));
+  }
+
+  private lookWhen(isOn: boolean): InkSwitchLook {
+    return InkSwitchLook.of(this.colors(), isOn, this.available);
+  }
+}
+
+/**
+ * The Switch in a settings row (its first variant): title and optional hint, the switch at the
+ * trailing end, the whole row the tap target. The row grows with the text; the switch keeps its
+ * size and stays on the first line. The screen reader stops once, on the switch.
+ */
+@Component
+export struct InkSwitchRow {
+  @Prop title: ResourceStr = '';
+  @Prop hint: ResourceStr = '';
+  @Prop isOn: boolean = false;
+  /** false: shown and read out as unavailable. */
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onToggle: (isOn: boolean) => void = () => {};
+
+  build() {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: Spacing.s1 / 2 }) {
+        Text(this.title)
+          .fontSize(TypeSize.body)
+          .lineHeight(LineHeight.body)
+          .fontWeight(FontWeights.body)
+          .fontColor(this.look().label)
+          .accessibilityLevel('no')
+        if (this.hasHint()) {
+          Text(this.hint)
+            .fontSize(TypeSize.subhead)
+            .lineHeight(LineHeight.subhead)
+            .fontColor(this.look().hint)
+            .accessibilityLevel('no')
+        }
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+
+      // The switch keeps its size, centered on the first line of the title.
+      Row() {
+        InkSwitch({
+          isOn: this.isOn,
+          available: this.available,
+          label: this.title,
+          hint: this.hint,
+          theme: this.theme,
+          onToggle: (isOn: boolean) => this.onToggle(isOn)
+        })
+      }
+      .height(LineHeight.body)
+      .alignItems(VerticalAlign.Center)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) })
+    .padding({ top: Spacing.s3, bottom: Spacing.s3 })
+    .alignItems(VerticalAlign.Top)
+    .accessibilityLevel('no')
+    .onClick(() => {
+      if (this.available) {
+        this.onToggle(!this.isOn);
+      }
+    })
+  }
+
+  private hasHint(): boolean {
+    return typeof this.hint !== 'string' || this.hint.length > 0;
+  }
+
+  private mode(): number {
+    return InkTheme.modeFor(this.theme, this.appColorMode);
+  }
+
+  private look(): InkSwitchLook {
+    return InkSwitchLook.of(InkTheme.colors(this.mode()), this.isOn, this.available);
+  }
+}

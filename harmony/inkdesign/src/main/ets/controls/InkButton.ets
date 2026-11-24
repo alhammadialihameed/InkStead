@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { FontWeights, Spacing, ThemeColors, TypeSize } from '../Tokens';
+import { InkTheme } from '../InkTheme';
+import { inkString } from '../InkText';
+
+/** The Button's variants (design/elements/button.json). */
+export enum InkButtonVariant {
+  /** The one main action of a screen or sheet. At most one per view. */
+  PRIMARY = 'primary',
+  /** Other actions next to a primary one. */
+  SECONDARY = 'secondary',
+  /** Cancel, Done, the text buttons in sheet headers and bars. */
+  QUIET = 'quiet',
+  /** Delete forever, Erase, Sign out; always after a Dialog that asks first. */
+  DANGER = 'danger',
+  /** A known action without a label (More, Close); the label is still read out. */
+  ICON = 'icon'
+}
+
+/** The colors of a Button in one variant and state. Pure, for the local tests. */
+export class InkButtonLook {
+  fill: string = '';
+  /** The 1 vp edge; '' for none. */
+  edge: string = '';
+  label: string = '';
+
+  static of(c: ThemeColors, variant: InkButtonVariant, enabled: boolean): InkButtonLook {
+    const look = new InkButtonLook();
+    look.fill = InkButtonLook.TRANSPARENT;
+    if (!enabled) {
+      look.label = c.onSurfaceDisabled;
+      if (variant === InkButtonVariant.PRIMARY || variant === InkButtonVariant.DANGER) {
+        look.fill = c.surfaceSunken;
+      } else if (variant === InkButtonVariant.SECONDARY) {
+        look.fill = c.surfaceSunken;
+        look.edge = c.onSurfaceDisabled;
+      }
+      return look;
+    }
+    switch (variant) {
+      case InkButtonVariant.PRIMARY:
+        look.fill = c.accent;
+        look.label = c.onAccent;
+        break;
+      case InkButtonVariant.SECONDARY:
+        look.fill = c.surfaceRaised;
+        look.edge = c.outlineStrong;
+        look.label = c.onSurface;
+        break;
+      case InkButtonVariant.QUIET:
+        look.label = c.accent;
+        break;
+      case InkButtonVariant.DANGER:
+        look.fill = c.danger;
+        look.label = c.onDanger;
+        break;
+      default:
+        look.label = c.onSurface;
+        break;
+    }
+    return look;
+  }
+
+  static readonly TRANSPARENT: string = '#00000000';
+}
+
+/**
+ * Button (group 1, element 2). HarmonyOS ladder step: native, the ArkUI capsule Button with the
+ * element's colors; the press effect and the button role are the system's. The label grows with the
+ * text size and never truncates; the height never drops under the touch target. The icon variant
+ * shows only `icon` and gives `label` to the screen reader.
+ */
+@Component
+export struct InkButton {
+  @Prop label: ResourceStr = '';
+  @Prop variant: InkButtonVariant = InkButtonVariant.PRIMARY;
+  /** For the icon variant (or a leading icon on the others). */
+  @Prop icon: ResourceStr = '';
+  /** false: shown and read out as unavailable. */
+  @Prop available: boolean = true;
+  /** Icons with a direction (back, forward) mirror in Arabic; More and Close don't. */
+  @Prop mirrors: boolean = false;
+  @Prop theme: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onTap: () => void = () => {};
+
+  build() {
+    if (this.variant === InkButtonVariant.ICON) {
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        Image(this.icon)
+          .width(this.iconSize())
+          .height(this.iconSize())
+          .fillColor(this.look().label)
+          .matchTextDirection(this.mirrors)
+          .accessibilityLevel('no')
+      }
+      .width(InkTheme.hitTarget(this.mode()))
+      .height(InkTheme.hitTarget(this.mode()))
+      .backgroundColor(InkButtonLook.TRANSPARENT)
+      .enabled(this.available)
+      .focusBox(InkTheme.focusBox(this.colors()))
+      .accessibilityText(inkString(getContext(this), this.label))
+      .onClick(() => this.onTap())
+    } else {
+      Button({ type: ButtonType.Capsule, stateEffect: true }) {
+        Row({ space: Spacing.s2 }) {
+          if (this.hasIcon()) {
+            Image(this.icon)
+              .width(this.iconSize())
+              .height(this.iconSize())
+              .fillColor(this.look().label)
+              .matchTextDirection(this.mirrors)
+              .accessibilityLevel('no')
+          }
+          Text(this.label)
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.look().label)
+            .textAlign(TextAlign.Center)
+        }
+        .padding({ left: this.sidePadding(), right: this.sidePadding(), top: Spacing.s2, bottom: Spacing.s2 })
+      }
+      .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()), minWidth: InkTheme.hitTarget(this.mode()) })
+      .height('auto')
+      .backgroundColor(this.look().fill)
+      .border(this.hasEdge() ? { width: 1, color: this.look().edge } : { width: 0 })
+      .enabled(this.available)
+      .focusBox(InkTheme.focusBox(this.colors()))
+      .accessibilityText(inkString(getContext(this), this.label))
+      .onClick(() => this.onTap())
+    }
+  }
+
+  private hasIcon(): boolean {
+    return typeof this.icon !== 'string' || this.icon.length > 0;
+  }
+
+  private hasEdge(): boolean {
+    return this.look().edge.length > 0;
+  }
+
+  private iconSize(): number {
+    return 24;
+  }
+
+  /** Quiet buttons sit in headers and bars and need less room. */
+  private sidePadding(): number {
+    return this.variant === InkButtonVariant.QUIET ? Spacing.s2 : Spacing.s4;
+  }
+
+  private mode(): number {
+    return InkTheme.modeFor(this.theme, this.appColorMode);
+  }
+
+  private colors(): ThemeColors {
+    return InkTheme.colors(this.mode());
+  }
+
+  private look(): InkButtonLook {
+    return InkButtonLook.of(this.colors(), this.variant, this.available);
+  }
+}

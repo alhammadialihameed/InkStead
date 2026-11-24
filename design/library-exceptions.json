@@ -64,7 +64,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/design/Tokens.kt": {
-      "fixed-color": 178
+      "fixed-color": 184
     },
     "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
       "raw-control": 10
@@ -546,7 +546,7 @@
       "raw-control": 2
     },
     "apple/Inkstead/Design/Tokens.swift": {
-      "fixed-color": 178
+      "fixed-color": 184
     },
     "apple/Inkstead/Documents/DocumentImport.swift": {
       "raw-control": 5
@@ -1108,9 +1108,6 @@
     },
     "harmony/entry/src/main/ets/design/SheetStyle.ets": {
       "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/design/Tokens.ets": {
-      "fixed-color": 178
     },
     "harmony/entry/src/main/ets/document/DocExport.ets": {
       "fixed-color": 2

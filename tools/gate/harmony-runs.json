@@ -1,4 +1,4 @@
 {
-  "Tablet": ["PenWriting", "ScrollGlide", "Pinch", "PageMenu", "Tape", "LiveMath", "ScreenReaderLabels", "AppLock", "PageChangeBuilds"],
-  "Phone": ["PenWriting", "ScrollGlide", "Pinch", "PageMenu", "LiveMath", "ScreenReaderLabels", "AppLock", "PageChangeBuilds"]
+  "Tablet": ["PenWriting", "ScrollGlide", "Pinch", "PageMenu", "Tape", "LiveMath", "ScreenReaderLabels", "AppLock", "PageChangeBuilds", "DesignGallery"],
+  "Phone": ["PenWriting", "ScrollGlide", "Pinch", "PageMenu", "LiveMath", "ScreenReaderLabels", "AppLock", "PageChangeBuilds", "DesignGallery"]
 }
