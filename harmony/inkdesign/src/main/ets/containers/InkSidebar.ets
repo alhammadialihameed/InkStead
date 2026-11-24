@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import { SidebarTokens } from '../ElementTokens';
 import { Radius, Spacing, ThemeColors, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
 import { inkString } from '../InkText';
-import { InkSelectedButton } from '../InkA11y';
+import { InkSelectedRow } from '../InkA11y';
 
 /** The colors of the Sidebar (design/elements/sidebar.json). Pure, for the tests. */
 export class InkSidebarLook {
@@ -55,6 +56,8 @@ export struct InkSidebarRow {
   @Prop small: boolean = false;
   /** The Search row at the top: on the sunken search fill while it isn't chosen. */
   @Prop field: boolean = false;
+  /** False when `leading` holds its own control (a folder's disclosure), so the screen reader reaches it. */
+  @Prop grouped: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
@@ -85,7 +88,7 @@ export struct InkSidebarRow {
     }
     .width('100%')
     .constraintSize({ minHeight: InkTheme.hitTarget(this.mode()) - (this.small ? Spacing.s2 : 0) })
-    .padding({ left: Spacing.s3 + this.indent * Spacing.s4, right: Spacing.s3 })
+    .padding({ start: LengthMetrics.vp(Spacing.s3 + this.indent * Spacing.s4), end: LengthMetrics.vp(Spacing.s3) })
     .borderRadius(Radius.m)
     .backgroundColor(this.selected ? this.look().selected : this.field ? this.look().search : '#00000000')
     // The chosen row's 1.5 vp accent edge all round: the selection mark (the fill is decoration).
@@ -93,8 +96,9 @@ export struct InkSidebarRow {
     .enabled(this.available)
     .focusable(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
-    .accessibilityGroup(true)
+    .accessibilityGroup(this.grouped)
     .accessibilityText(this.spoken())
+    .attributeModifier(new InkSelectedRow(this.selected))
     .id(this.controlId)
     .onClick(() => this.onTap())
   }

@@ -5,7 +5,6 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
 import { InkMenuItemStyle, InkToolbar, InkToolbarButton } from 'inkdesign';
-import { inkMenu } from '../design/SheetStyle';
 
 /**
  * Title bar of a library screen (Toolbar, group 2). Trailing: the quick switcher, and on phones search, a menu
@@ -49,8 +48,13 @@ export struct FrameHeader {
           controlId: 'openSearch',
           onTap: () => this.onSelect('search')
         })
-        InkToolbarButton({ icon: IconPaths.more, label: $r('app.string.more'), controlId: 'placesMenu' })
-          .bindMenu(this.placesMenu(), inkMenu())
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.more'),
+          controlId: 'placesMenu',
+          hasMenu: true,
+          menu: (): void => this.placesMenu()
+        })
         InkToolbarButton({
           icon: IconPaths.settings,
           label: $r('app.string.settings'),
