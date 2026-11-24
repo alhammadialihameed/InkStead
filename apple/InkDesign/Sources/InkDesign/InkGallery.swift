@@ -595,6 +595,7 @@ public struct InkGallery: View {
                 }
             }
             .accessibilityIdentifier("gallery.sidebar")
+            Text(verbatim: "Sidebar: \(sidebarPick)").font(.caption).accessibilityIdentifier("gallery.sidebar.pick")
         }
     }
 

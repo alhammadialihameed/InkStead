@@ -364,7 +364,9 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(finger.value as? String, "on")
         let chemistry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chemistry'")).firstMatch
         chemistry.tap()
-        XCTAssertTrue(chemistry.isSelected)
+        // In the app the sidebar is a List(selection:), whose rows the system reads as selected; here the row is a
+        // plain Button, so the test checks the choice itself.
+        XCTAssertEqual(app.staticTexts["gallery.sidebar.pick"].label, "Sidebar: chemistry")
         let lab = app.buttons["Lab"].firstMatch
         scrollTo(lab)
         lab.tap()
