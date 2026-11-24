@@ -136,6 +136,22 @@ class TouchRulesTest {
         assertTrue("the page did not glide on: $before → $after, finger $finger px", kotlin.math.abs(before.offsetY - after.offsetY) > finger * 1.5f)
     }
 
+    /**
+     * Two fingers moving apart zoom in, and together zoom back out (#181), on a phone as on a tablet. On the phone
+     * emulator argent's two-finger input gave no page frame (24 November 2026): this is the system's own input.
+     */
+    @Test
+    fun twoFingersApartZoomInAndTogetherZoomOut() {
+        val width = touches.transform().scale
+        val middle = touches.at(0.5f, 0.45f)
+        touches.pinch(middle, from = 200f, to = 640f)
+        val zoomed = touches.transform().scale
+        assertTrue("two fingers apart did not zoom in: $width → $zoomed", zoomed > width * 1.5f)
+        touches.pinch(middle, from = 640f, to = 220f)
+        val back = touches.transform().scale
+        assertTrue("two fingers together did not zoom out: $zoomed → $back", back < zoomed / 1.5f)
+    }
+
     @Test
     fun aDoubleTapSwitchesBetweenPageWidthAndThePreviousZoom() {
         val width = touches.transform().scale

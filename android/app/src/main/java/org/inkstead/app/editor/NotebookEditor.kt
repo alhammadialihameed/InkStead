@@ -1899,6 +1899,8 @@ private fun <T> FollowPage(read: () -> T, content: @Composable (T) -> Unit) {
  * autosave compose none of them (#182).
  */
 internal object EditorCompositions {
+    /** The notebook's host in the app (the tab around the editor). */
+    @Volatile var host = 0
     @Volatile var screen = 0
     @Volatile var body = 0
     @Volatile var titleBar = 0
