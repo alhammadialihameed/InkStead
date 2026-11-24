@@ -1,0 +1,81 @@
+{
+  "id": "numbered-steps",
+  "name": "Numbered steps",
+  "group": 3,
+  "order": 11,
+  "purpose": "Two to five short steps in order, each with its number, for something done partly outside Inkstead: joining a library from another tablet, getting notes out of another app. When Inkstead can see a step happen, it ticks: the step turns into a check and the next one becomes the current one. The steps themselves can't be tapped; the buttons of the sheet they sit in can. For a job Inkstead does alone, use Progress.",
+  "not_interactive": true,
+  "surfaces": ["surface-raised", "surface"],
+  "main_state": "middle",
+  "motion_state": "middle",
+  "font_size": 17,
+  "touch_target": "None: the steps can't be tapped; the sheet's buttons are the targets.",
+  "parts": {
+    "Number": "The step's number in a ring, for a step still to come.",
+    "Ring": "The ring around a step still to come, at 3:1.",
+    "Current mark": "The accent ring and number of the step to do now, with “Now” over its words: the selection mark.",
+    "Done mark": "An accent circle with a check, for a step that has happened.",
+    "Words": "What to do, in one sentence; the current step in semibold, done steps step back.",
+    "Line": "The line that joins the steps; accent below a step that is done. Decoration."
+  },
+  "tokens": {
+    "numbered-steps-todo-edge": "outline-strong",
+    "numbered-steps-todo-number": "on-surface-muted",
+    "numbered-steps-current-edge": "accent",
+    "numbered-steps-current-number": "accent",
+    "numbered-steps-done-fill": "accent",
+    "numbered-steps-done-check": "on-accent",
+    "numbered-steps-text": "on-surface",
+    "numbered-steps-text-done": "on-surface-muted",
+    "numbered-steps-line": "outline",
+    "numbered-steps-line-done": "accent"
+  },
+  "states": [
+    {"key": "start", "label": "First step now", "kind": "rest"},
+    {"key": "middle", "label": "Step 1 done, step 2 now", "kind": "selected"},
+    {"key": "done", "label": "All done", "kind": "selected"}
+  ],
+  "checks": [
+    {"state": "start", "part": "Current mark", "token": "numbered-steps-current-edge", "against": "surfaces", "kind": "part"},
+    {"state": "start", "part": "Current mark", "token": "numbered-steps-current-number", "against": "surfaces", "kind": "text"},
+    {"state": "start", "part": "Ring", "token": "numbered-steps-todo-edge", "against": "surfaces", "kind": "part"},
+    {"state": "start", "part": "Number", "token": "numbered-steps-todo-number", "against": "surfaces", "kind": "text"},
+    {"state": "start", "part": "Words", "token": "numbered-steps-text", "against": "surfaces", "kind": "text"},
+    {"state": "start", "part": "Line", "token": "numbered-steps-line", "against": "surfaces", "kind": "decoration"},
+    {"state": "middle", "part": "Done mark", "token": "numbered-steps-done-fill", "against": "surfaces", "kind": "part"},
+    {"state": "middle", "part": "Done mark", "token": "numbered-steps-done-check", "against": "numbered-steps-done-fill", "kind": "part"},
+    {"state": "middle", "part": "Words", "token": "numbered-steps-text-done", "against": "surfaces", "kind": "text"},
+    {"state": "middle", "part": "Line", "token": "numbered-steps-line-done", "against": "surfaces", "kind": "decoration"},
+    {"state": "middle", "part": "Current mark", "token": "numbered-steps-current-edge", "against": "surfaces", "kind": "part"},
+    {"state": "middle", "part": "Current mark", "token": "numbered-steps-current-number", "against": "surfaces", "kind": "text"},
+    {"state": "middle", "part": "Words", "token": "numbered-steps-text", "against": "surfaces", "kind": "text"},
+    {"state": "middle", "part": "Ring", "token": "numbered-steps-todo-edge", "against": "surfaces", "kind": "part"},
+    {"state": "middle", "part": "Number", "token": "numbered-steps-todo-number", "against": "surfaces", "kind": "text"},
+    {"state": "done", "part": "Done mark", "token": "numbered-steps-done-fill", "against": "surfaces", "kind": "part"},
+    {"state": "done", "part": "Done mark", "token": "numbered-steps-done-check", "against": "numbered-steps-done-fill", "kind": "part"},
+    {"state": "done", "part": "Words", "token": "numbered-steps-text-done", "against": "surfaces", "kind": "text"}
+  ],
+  "variants": [
+    {"name": "Steps that tick", "use": "Joining a library and adding a device: three steps beside the camera or the code; each ticks when Inkstead sees it happen, and the request takes their place when the other device answers (flow 7)."},
+    {"name": "Instructions", "use": "Getting notes out of Goodnotes, Notability and other apps: numbered steps only, nothing ticks, in the same words as How to export; the sheet's buttons follow (flow 1)."}
+  ],
+  "rtl": "The numbers and the line sit at the right in Arabic and the words run to the left of them. The numbers use the Arabic-Indic digits when the app's language is Arabic. The check is not mirrored.",
+  "large_text": "The words wrap under themselves, never under the number; the circle grows with the text up to 1.5 times its size and stays on the first line. The steps scroll with the sheet.",
+  "motion": "When a step happens, its ring fills with accent and the check draws in over duration-medium (300 ms); the line below it turns accent and the next step's ring and words come forward. Haptic: the platform's success tick when the last step ticks. Reduced motion: the step crossfades to done, no drawing. E-ink: at once.",
+  "reader": [
+    {"platform": "apple", "says": "A list: “1. On your other tablet, open Sync and devices and choose Add a device. Done.” “2. Point this camera at the code. Current step.” When a step ticks: an announcement, “Step 1 done.”"},
+    {"platform": "android", "says": "A list of three: “Step 1 of 3, done, On your other tablet…” “Step 2 of 3, current, Point this camera at the code.” A polite live region says when a step ticks."},
+    {"platform": "harmony", "says": "“Step 1 of 3, done, On your other tablet…” “Step 2 of 3, current, Point this camera at the code.” Ticking is announced (to be checked on a device)."}
+  ],
+  "platforms": [
+    {"platform": "apple", "step": "none", "control": "InkSteps: our own SwiftUI view (a VStack of HStacks with a Circle and Text); iOS has no step list", "colors": "Ring outline-strong with the number on-surface-muted, current ring and number accent, done circle accent with an on-accent check, words on-surface, done words on-surface-muted, line outline (accent when done).", "behaviour": "Each step one accessibility element with its state in the value; .accessibilityAddTraits(.isSelected) on the current one; UIAccessibility announcement when a step ticks; Dynamic Type; Reduce Motion."},
+    {"platform": "android", "step": "none", "control": "Our own composable (Material 3 has no stepper): a Column of Rows with a Box for the circle and Text", "colors": "As on iPad and iPhone, from the same tokens.", "behaviour": "collectionInfo and collectionItemInfo for “Step 2 of 3”; stateDescription Done or Current; liveRegion Polite on the list."},
+    {"platform": "harmony", "step": "none", "control": "Our own List with ListItems (a Stack for the circle and a Text)", "colors": "As on iPad and iPhone, from the same tokens.", "behaviour": "accessibilityText per step with its number and state; announcing a tick is to be checked on a device."}
+  ],
+  "icons": ["check"],
+  "sources": [
+    "Canvas \"Inkstead screens\": Add a device and Join: scan the code (flow 7, three steps that tick as they happen); Import: get your notes out of Goodnotes and the other apps (flow 1).",
+    "Element list for 1.0 (#234): steps that tick as they happen; Import how-to (M8), Add a device (M2b).",
+    "Apple HIG (no step list; onboarding lists); Material 3 (no stepper); HarmonyOS Design Stepper."
+  ]
+}
