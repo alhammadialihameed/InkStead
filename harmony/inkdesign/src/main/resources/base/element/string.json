@@ -187,6 +187,18 @@
     {
       "name": "ink_tray_open",
       "value": "Open pen panel"
+    },
+    {
+      "name": "ink_quick_palette",
+      "value": "Quick palette"
+    },
+    {
+      "name": "ink_locked",
+      "value": "Locked"
+    },
+    {
+      "name": "ink_zoom_area",
+      "value": "Zoom window, writing area"
     }
   ]
 }

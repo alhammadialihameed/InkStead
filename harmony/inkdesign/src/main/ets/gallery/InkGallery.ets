@@ -70,6 +70,46 @@ import {
   InkTrayColorWheel,
   InkTrayPenSlot
 } from '../tools/InkToolTray';
+import {
+  InkOptionsDangerRow,
+  InkOptionsRow,
+  InkPaletteItem,
+  InkPanelChoice,
+  InkPanelIconButton,
+  InkPanelLabel,
+  InkPanelTile,
+  InkQuickPalette,
+  InkToolPanel,
+  InkToolPanelKind
+} from '../tools/InkToolPanels';
+import {
+  InkAddPageTile,
+  InkLayerRow,
+  InkLockBadge,
+  InkOutlineRow,
+  InkPageThumb,
+  InkPaperSwatch,
+  InkZoomWindow
+} from '../tools/InkPagePieces';
+import { InkCanvasDraw, InkRect } from '../tools/InkCanvasHelpers';
+import {
+  InkConnectorLook,
+  InkFingerChipLook,
+  InkFormulaGraphLook,
+  InkGuideLineLook,
+  InkLaserPointerLook,
+  InkLassoSelectionLook,
+  InkLinkChipLook,
+  InkLiveMathAnswerLook,
+  InkPresenceCursorLook,
+  InkRulerLook,
+  InkStickyNoteLook,
+  InkTableLook,
+  InkTapeStripLook,
+  InkTextBoxLook,
+  InkVideoOnPageLook,
+  InkWhiteboardMinimapLook
+} from '../tools/InkToolLooks';
 
 /** One element in the gallery: its id in design/elements and its name there. */
 export class InkGalleryEntry {
@@ -163,7 +203,35 @@ export class InkGalleryCatalog {
     new InkGalleryEntry('width-slider', 'Width slider', 5),
     new InkGalleryEntry('tool-button', 'Tool button', 5),
     new InkGalleryEntry('tool-tray', 'Tool tray (pen panel)', 5),
-    new InkGalleryEntry('pen-box', 'Pen box', 5)
+    new InkGalleryEntry('pen-box', 'Pen box', 5),
+    new InkGalleryEntry('color-picker', 'Color picker', 5),
+    new InkGalleryEntry('quick-palette', 'Quick palette', 5),
+    new InkGalleryEntry('tool-options-panel', 'Tool options panel', 5),
+    new InkGalleryEntry('shape-picker', 'Shape picker', 5),
+    new InkGalleryEntry('layers-panel', 'Layers panel', 5),
+    new InkGalleryEntry('add-page-options', 'Add page options', 5),
+    new InkGalleryEntry('sticker-picker', 'Sticker picker', 5),
+    new InkGalleryEntry('lock-badge', 'Lock badge', 5),
+    new InkGalleryEntry('page-strip', 'Page strip', 5),
+    new InkGalleryEntry('page-thumbnail', 'Page thumbnail', 5),
+    new InkGalleryEntry('outline', 'Outline', 5),
+    new InkGalleryEntry('zoom-window', 'Zoom window', 5),
+    new InkGalleryEntry('lasso-selection', 'Lasso selection', 5),
+    new InkGalleryEntry('ruler', 'Ruler', 5),
+    new InkGalleryEntry('guide-line', 'Guide line', 5),
+    new InkGalleryEntry('laser-pointer', 'Laser pointer', 5),
+    new InkGalleryEntry('finger-chip', 'Finger chip', 5),
+    new InkGalleryEntry('text-box', 'Text box', 5),
+    new InkGalleryEntry('table', 'Table', 5),
+    new InkGalleryEntry('link-chip', 'Link chip', 5),
+    new InkGalleryEntry('whiteboard-minimap', 'Whiteboard minimap', 5),
+    new InkGalleryEntry('connector', 'Connector', 5),
+    new InkGalleryEntry('tape-strip', 'Tape strip', 5),
+    new InkGalleryEntry('presence-cursor', 'Presence cursor', 5),
+    new InkGalleryEntry('sticky-note', 'Sticky note', 5),
+    new InkGalleryEntry('video-on-page', 'Video on the page', 5),
+    new InkGalleryEntry('live-math-answer', 'Live math answer', 5),
+    new InkGalleryEntry('formula-graph', 'Formula and graph', 5)
   ];
 
   static readonly DEVICES: InkGalleryDevice[] = [
@@ -265,6 +333,14 @@ const GALLERY_SEARCH: string = 'M 10 4 A 6 6 0 1 1 10 16 A 6 6 0 1 1 10 4 M 15 1
 /** Pen colors from the stored palette (the same in every theme), and their names. */
 const GALLERY_INKS: string[] = ['#1A1A1A', '#1F5FBF', '#D62828', '#FFFFFF'];
 const GALLERY_INK_NAMES: string[] = ['Black', 'Blue', 'Red', 'White'];
+const GALLERY_PALETTE: InkPaletteItem[] = [
+  new InkPaletteItem('blue', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Blue fountain pen', '#1F5FBF', true),
+  new InkPaletteItem('red', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Red ballpoint', '#D62828'),
+  new InkPaletteItem('yellow', 'M 4 20 L 8 19 L 19 8 L 16 5 L 5 16 Z', 'Yellow highlighter', '#FFE45C'),
+  new InkPaletteItem('eraser', 'M 4 16 L 12 8 L 18 14 L 12 20 Z', 'Eraser'),
+  new InkPaletteItem('lasso', 'M 6 12 C 6 6 18 6 18 12 C 18 18 6 18 6 12', 'Lasso'),
+  new InkPaletteItem('undo', 'M 9 7 L 4 12 L 9 17 M 4 12 L 15 12', 'Undo', '', false, false)
+];
 
 /** An element's states from its element page, in one theme. */
 @Component
@@ -313,6 +389,16 @@ struct InkGallerySamples {
   @State trayPen: number = 0;
   @State penAt: number = 0;
   @State wetness: number = 60;
+  @State colorTab: number = 0;
+  @State dropper: boolean = false;
+  @State eraseAt: number = 0;
+  @State eraseHighlighter: boolean = true;
+  @State shapeAt: number = 0;
+  @State stickerTab: number = 0;
+  @State layerAt: number = 0;
+  @State layerShown: boolean = false;
+  @State paperAt: number = 0;
+  @State pageAt: number = 48;
   @State openTab: number = 0;
   @State splitDragging: boolean = false;
   @State stepAt: number = 1;
@@ -1178,6 +1264,153 @@ struct InkGallerySamples {
           theme: this.theme, onValue: (v: number) => {
             this.wetness = v;
           } })
+      } else if (this.entry === 'color-picker') {
+        InkToolPanel({ kind: InkToolPanelKind.COLOR_PICKER, title: 'Color · Ballpoint pen', theme: this.theme,
+          controlId: `gallery-color-${this.theme}` }) {
+          Column({ space: Spacing.s3 }) {
+            Row() {
+              InkPanelChoice({ kind: InkToolPanelKind.COLOR_PICKER, labels: ['Palette', 'Spectrum', 'Sliders'],
+                selected: this.colorTab, theme: this.theme, onSelect: (i: number) => {
+                  this.colorTab = i;
+                } })
+                .layoutWeight(1)
+              InkPanelIconButton({ kind: InkToolPanelKind.COLOR_PICKER, icon: InkGlyphs.eyedropper, label: 'Eyedropper',
+                on: this.dropper, theme: this.theme, onTap: () => {
+                  this.dropper = !this.dropper;
+                } })
+            }
+            Row() {
+              ForEach(GALLERY_INKS, (ink: string, i: number) => {
+                InkPenSwatch({ color: ink, label: GALLERY_INK_NAMES[i], selected: this.inkAt === i, theme: this.theme,
+                  onChoose: () => {
+                    this.inkAt = i;
+                  } })
+              }, (ink: string) => ink)
+            }
+            InkPanelLabel({ kind: InkToolPanelKind.COLOR_PICKER, text: 'Recent', theme: this.theme })
+          }
+        }
+      } else if (this.entry === 'quick-palette') {
+        Stack() {
+          InkQuickPalette({ items: GALLERY_PALETTE, tipX: 150, tipY: 130, areaWidth: 300, areaHeight: 260, radius: 90,
+            theme: this.theme, controlId: `gallery-palette-${this.theme}` })
+        }
+        .width(300)
+        .height(260)
+      } else if (this.entry === 'tool-options-panel') {
+        Column() {
+        InkToolPanel({ kind: InkToolPanelKind.TOOL_OPTIONS, title: 'Eraser', theme: this.theme,
+          controlId: `gallery-options-${this.theme}` }) {
+          Column({ space: Spacing.s2 }) {
+            InkPanelChoice({ labels: ['Whole stroke', 'Part'], selected: this.eraseAt, theme: this.theme,
+              onSelect: (i: number) => {
+                this.eraseAt = i;
+              } })
+            InkPanelLabel({ text: 'Size', theme: this.theme })
+            InkPanelChoice({ labels: ['Small', 'Medium', 'Large'], dots: true, selected: 1, theme: this.theme })
+            InkPanelLabel({ text: 'Erases', theme: this.theme })
+            InkOptionsRow({ icon: GALLERY_PEN, label: 'Pen ink', on: true, theme: this.theme })
+            InkOptionsRow({ icon: GALLERY_PEN, label: 'Highlighter', on: this.eraseHighlighter, theme: this.theme,
+              controlId: `gallery-option-${this.theme}`, onToggle: () => {
+                this.eraseHighlighter = !this.eraseHighlighter;
+              } })
+            InkOptionsDangerRow({ label: 'Clear page', theme: this.theme })
+            InkOptionsDangerRow({ label: 'Clear page', available: false, theme: this.theme })
+          }
+        }
+        }
+        .width(320)
+      } else if (this.entry === 'shape-picker') {
+        InkToolPanel({ kind: InkToolPanelKind.SHAPE_PICKER, theme: this.theme }) {
+          Row() {
+            ForEach(['Line', 'Arrow', 'Rectangle', 'Circle'], (name: string, i: number) => {
+              InkPanelTile({ icon: GALLERY_PEN, label: name, selected: this.shapeAt === i, theme: this.theme,
+                controlId: i === 0 ? `gallery-shape-${this.theme}` : '', onTap: () => {
+                  this.shapeAt = i;
+                } })
+            }, (name: string) => name)
+            InkPanelTile({ icon: GALLERY_PEN, label: 'Arrow ends', available: false, theme: this.theme })
+          }
+        }
+      } else if (this.entry === 'sticker-picker') {
+        InkPanelChoice({ kind: InkToolPanelKind.STICKER_PICKER, labels: ['Study', 'Arrows', 'Shapes', 'Mine'],
+          selected: this.stickerTab, theme: this.theme, onSelect: (i: number) => {
+            this.stickerTab = i;
+          } })
+        Row() {
+          InkPanelTile({ kind: InkToolPanelKind.STICKER_PICKER, label: 'Star', theme: this.theme,
+            controlId: `gallery-sticker-${this.theme}` }) {
+            Path().commands('M 22 4 L 27 17 L 41 17 L 30 26 L 34 40 L 22 31 L 10 40 L 14 26 L 3 17 L 17 17 Z')
+              .fill('#FFE45C').stroke('#1A1A1A').strokeWidth(1.5).width(30).height(30)
+          }
+          InkPanelTile({ kind: InkToolPanelKind.STICKER_PICKER, label: 'Check', theme: this.theme }) {
+            Path().commands('M 6 22 L 16 32 L 38 10').stroke('#2A9D4B').strokeWidth(5).fill('#00000000')
+              .width(30).height(30)
+          }
+        }
+      } else if (this.entry === 'layers-panel') {
+        Column({ space: 2 }) {
+          InkLayerRow({ name: 'Ink', spoken: 'Ink, selected, layer 2 of 3', current: this.layerAt === 0,
+            showLabel: 'Show', lockLabel: 'Lock', moreLabel: 'Layer menu', theme: this.theme,
+            controlId: `gallery-layer-${this.theme}`, onChoose: () => {
+              this.layerAt = 0;
+            } })
+          InkLayerRow({ name: 'Sketch', current: this.layerAt === 1, shown: this.layerShown, showLabel: 'Show',
+            lockLabel: 'Lock', moreLabel: 'Layer menu', theme: this.theme, onChoose: () => {
+              this.layerAt = 1;
+            }, onShow: (shown: boolean) => {
+              this.layerShown = shown;
+            } })
+          InkLayerRow({ name: 'Background', locked: true, showLabel: 'Show', lockLabel: 'Lock', moreLabel: 'Layer menu',
+            lifted: true, theme: this.theme })
+        }
+        .width(320)
+      } else if (this.entry === 'add-page-options') {
+        Row() {
+          ForEach(['#FFFFFF', '#F6EFDC', '#1A1A1A'], (paper: string, i: number) => {
+            InkPaperSwatch({ paper: paper, label: ['White', 'Cream', 'Dark'][i], selected: this.paperAt === i,
+              theme: this.theme, controlId: i === 0 ? `gallery-paper-${this.theme}` : '', onChoose: () => {
+                this.paperAt = i;
+              } })
+          }, (paper: string) => paper)
+        }
+      } else if (this.entry === 'lock-badge') {
+        Stack({ alignContent: Alignment.BottomStart }) {
+          Column().width(96).height(128).borderRadius(Radius.m).backgroundColor('#7B3FB8')
+          InkLockBadge({ theme: this.theme }).margin(Spacing.s2)
+        }
+      } else if (this.entry === 'page-strip' || this.entry === 'page-thumbnail') {
+        Row({ space: Spacing.s2 }) {
+          ForEach([46, 47, 48], (n: number) => {
+            InkPageThumb({ pageNumber: `${n}`, spoken: `Page ${n}`, current: this.pageAt === n,
+              bookmarked: n === 47, notes: n === 46, matches: this.entry === 'page-strip' && n === 48 ? 3 : 0,
+              strip: this.entry === 'page-strip', theme: this.theme,
+              controlId: n === 47 ? `gallery-${this.entry}-${this.theme}` : '', onTap: () => {
+                this.pageAt = n;
+              } })
+          }, (n: number) => `${n}`)
+          if (this.entry === 'page-strip') {
+            InkAddPageTile({ label: 'Add page', theme: this.theme })
+          } else {
+            InkPageThumb({ pageNumber: '49', chosen: true, theme: this.theme })
+          }
+        }
+      } else if (this.entry === 'outline') {
+        Column({ space: 2 }) {
+          InkOutlineRow({ words: 'Lab 3: springs', page: 'p. 41', spoken: 'Lab 3: springs, page 41, open', open: true,
+            theme: this.theme, controlId: `gallery-outline-${this.theme}` })
+          InkOutlineRow({ words: 'Setup', page: 'p. 41', level: 2, current: true, spoken: 'Setup, page 41, selected',
+            theme: this.theme })
+          InkOutlineRow({ words: 'Lab 4: waves', page: 'p. 52', open: false, spoken: 'Lab 4: waves, page 52, collapsed',
+            theme: this.theme })
+        }
+        .width(320)
+      } else if (this.entry === 'zoom-window') {
+        InkZoomWindow({ backLabel: 'Move back', newLineLabel: 'New line', canGoBack: false, areaHeight: 120,
+          theme: this.theme, controlId: `gallery-zoom-${this.theme}` })
+          .width(360)
+      } else if (['lasso-selection', 'ruler', 'guide-line', 'laser-pointer', 'finger-chip', 'text-box', 'table', 'link-chip', 'whiteboard-minimap', 'connector', 'tape-strip', 'presence-cursor', 'sticky-note', 'video-on-page', 'live-math-answer', 'formula-graph'].indexOf(this.entry) >= 0) {
+        GalleryCanvas({ which: this.entry, theme: this.theme })
       }
     }
     .alignItems(HorizontalAlign.Start)
@@ -1287,5 +1520,87 @@ struct InkGallerySamples {
     .width('100%')
     .height('100%')
     .justifyContent(FlexAlign.Center)
+  }
+}
+
+/** One of the things the canvas draws, drawn by its helper on a small page, for the gallery. */
+@Component
+struct GalleryCanvas {
+  @Prop which: string = '';
+  @Prop theme: string = '';
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+
+  build() {
+    Canvas(this.ctx)
+      .width(320)
+      .height(160)
+      .backgroundColor(InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT)).page)
+      .borderRadius(Radius.m)
+      .onReady(() => this.draw())
+  }
+
+  private draw(): void {
+    const c: ThemeColors = InkTheme.colors(InkTheme.modeFor(this.theme, InkTheme.LIGHT));
+    const mode = InkTheme.modeFor(this.theme, InkTheme.LIGHT);
+    const k = vp2px(1);
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, vp2px(320), vp2px(160));
+    const box = new InkRect(40 * k, 40 * k, 200 * k, 80 * k);
+    switch (this.which) {
+      case 'lasso-selection':
+        InkCanvasDraw.lasso(ctx, InkLassoSelectionLook.of(c), box, '3 strokes', false, k);
+        break;
+      case 'ruler':
+        InkCanvasDraw.ruler(ctx, InkRulerLook.of(c), 30 * k, 60 * k, 260 * k, 0, 10 * k, '0°', k);
+        break;
+      case 'guide-line':
+        InkCanvasDraw.guideLine(ctx, InkGuideLineLook.of(c), 20 * k, 80 * k, 300 * k, 80 * k, 'Horizontal', k);
+        break;
+      case 'laser-pointer':
+        InkCanvasDraw.laser(ctx, InkLaserPointerLook.of(c), '#D62828',
+          [40 * k, 100 * k, 120 * k, 60 * k, 200 * k, 90 * k, 280 * k, 50 * k], k, mode);
+        break;
+      case 'finger-chip':
+        InkCanvasDraw.fingerChip(ctx, InkFingerChipLook.of(c), 'Finger draws', 160 * k, 80 * k, k);
+        break;
+      case 'text-box':
+        InkCanvasDraw.textBox(ctx, InkTextBoxLook.of(c), box, true, 60 * k, 60 * k, 20 * k, k);
+        break;
+      case 'table':
+        InkCanvasDraw.table(ctx, InkTableLook.of(c), box, new InkRect(130 * k, 126 * k, 20 * k, 20 * k),
+          new InkRect(246 * k, 70 * k, 20 * k, 20 * k), k);
+        break;
+      case 'link-chip':
+        InkCanvasDraw.linkChip(ctx, InkLinkChipLook.of(c), 'Lab 3, page 41', 160 * k, 80 * k, false, k);
+        break;
+      case 'whiteboard-minimap':
+        InkCanvasDraw.minimap(ctx, InkWhiteboardMinimapLook.of(c), new InkRect(100 * k, 30 * k, 120 * k, 100 * k),
+          [120 * k, 60 * k, 140 * k, 70 * k, 180 * k, 90 * k, 200 * k, 110 * k], new InkRect(130 * k, 55 * k, 50 * k, 40 * k), k);
+        break;
+      case 'connector':
+        InkCanvasDraw.haloLine(ctx, [60 * k, 110 * k, 260 * k, 50 * k], c.onSurface, c.page, 2 * k, []);
+        InkCanvasDraw.connector(ctx, InkConnectorLook.of(c), [60 * k, 110 * k, 260 * k, 50 * k], 1, 'causes',
+          160 * k, 70 * k, k);
+        break;
+      case 'tape-strip':
+        InkCanvasDraw.tape(ctx, InkTapeStripLook.of(c), box, '', '1', false, k);
+        break;
+      case 'presence-cursor':
+        InkCanvasDraw.presenceCursor(ctx, InkPresenceCursorLook.of(c), '#3FA7E0', 'Sam', 120 * k, 50 * k, k);
+        break;
+      case 'sticky-note':
+        InkCanvasDraw.stickyHandle(ctx, InkStickyNoteLook.of(c), 160 * k, 80 * k, true, k);
+        break;
+      case 'video-on-page':
+        InkCanvasDraw.videoBar(ctx, InkVideoOnPageLook.of(c), box, '1:24', 0.4, k);
+        break;
+      case 'live-math-answer':
+        InkCanvasDraw.mathAnswer(ctx, InkLiveMathAnswerLook.of(c), '= 5', 120 * k, 90 * k, 28 * k, true, k);
+        break;
+      default:
+        InkCanvasDraw.graphGrid(ctx, InkFormulaGraphLook.of(c), box, 20 * k, 140 * k, 80 * k, k);
+        break;
+    }
   }
 }

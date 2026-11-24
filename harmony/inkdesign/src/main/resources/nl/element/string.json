@@ -187,6 +187,18 @@
     {
       "name": "ink_tray_open",
       "value": "Pennenpaneel openen"
+    },
+    {
+      "name": "ink_quick_palette",
+      "value": "Snelpalet"
+    },
+    {
+      "name": "ink_locked",
+      "value": "Vergrendeld"
+    },
+    {
+      "name": "ink_zoom_area",
+      "value": "Zoomvenster, schrijfvlak"
     }
   ]
 }
