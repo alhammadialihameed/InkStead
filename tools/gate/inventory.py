@@ -31,7 +31,45 @@ core_fns = set()
 for p in glob.glob(os.path.join(repo, 'core/crates/**/*.rs'), recursive=True):
     core_fns.update(re.findall(r'\bfn\s+([a-z_][a-z0-9_]*)', read(p)))
 
-apple = {}  # class -> dict(kind, backing, methods:set, file)
+PAD_SKIP = re.compile(r'XCTSkipUnless\([^)]*(?:== \.pad|isPad)|idiom == \.pad else \{ throw XCTSkip|XCTSkipIf\([^)]*!= \.pad', re.I)
+PHONE_SKIP = re.compile(r'XCTSkipIf\([^)]*(?:!= \.phone|isPad\b)|XCTSkipUnless\([^)]*== \.phone|idiom == \.phone else \{ throw XCTSkip', re.I)
+
+
+def device_only(src):
+    """{test method: 'pad' | 'phone'} for tests that skip on the other device, directly or through a helper
+    they call (`editor()` with `XCTSkipUnless(... == .pad)` makes every test that calls it iPad-only)."""
+    funcs = [(m.group(1), m.start()) for m in re.finditer(r'func\s+(\w+)\s*\(', src)]
+    bodies = {}
+    for i, (name, start) in enumerate(funcs):
+        end = funcs[i + 1][1] if i + 1 < len(funcs) else len(src)
+        bodies[name] = src[start:end]
+    only = {}
+    for name, body in bodies.items():
+        if PAD_SKIP.search(body):
+            only[name] = 'pad'
+        elif PHONE_SKIP.search(body):
+            only[name] = 'phone'
+    changed = True
+    while changed:  # a helper's skip reaches every function that calls it
+        changed = False
+        for name, body in bodies.items():
+            if name in only:
+                continue
+            for helper, side in list(only.items()):
+                if not helper.startswith('test') and re.search(r'\b' + helper + r'\s*\(', body.split('{', 1)[-1]):
+                    only[name] = side
+                    changed = True
+                    break
+    # A skip in setUp holds for every test in the class.
+    for name in ('setUp', 'setUpWithError'):
+        if name in only:
+            for t in bodies:
+                if t.startswith('test'):
+                    only.setdefault(t, only[name])
+    return {k: v for k, v in only.items() if k.startswith('test')}
+
+
+apple = {}  # class -> dict(kind, backing, methods:set, file, only)
 for kind, d in [('unit', 'apple/InksteadTests'), ('ui', 'apple/InksteadUITests')]:
     for p in glob.glob(os.path.join(repo, d, '**/*.swift'), recursive=True):
         s = read(p)
@@ -39,7 +77,8 @@ for kind, d in [('unit', 'apple/InksteadTests'), ('ui', 'apple/InksteadUITests')
             'stub' if re.search(r'\bStub[A-Z]\w*', s) else ('core' if 'canImport(InksteadCore)' in s else 'logic'))
         for m in re.finditer(r'class\s+(\w+)\s*:\s*XCTestCase', s):
             apple[m.group(1)] = dict(kind=kind, backing=backing, file=os.path.relpath(p, repo),
-                                     methods=set(re.findall(r'func\s+(test\w+)\s*\(', s)))
+                                     methods=set(re.findall(r'func\s+(test\w+)\s*\(', s)),
+                                     only=device_only(s) if kind == 'ui' else {})
 
 android = {}
 for kind, d in [('jvm', 'android/app/src/test'), ('instrumented', 'android/app/src/androidTest')]:
@@ -231,6 +270,7 @@ for tool, spec in TOOLS:
             core=dict(found=core_f, missing=core_m, ran={f: core_ran.get(f, 'not run') for f in core_f},
                       cell=r.get('Core', '')),
             apple=dict(found=[(c, m, apple[c]['kind'], apple[c]['backing']) for c, m in ap_f], missing=ap_m,
+                       only={f'{c}.{m}': apple[c]['only'][m] for c, m in ap_f if m in apple[c]['only']},
                        runs={d: dict(result=v['result'], date=v['date'], cls=v['cls'], method=v['method'])
                              for d, v in apple_runs.items()},
                        per_test={f'{c}.{m}': {d: (v['result'], v['date']) for d, v in evidence.get(('apple', c, m), {}).items()}

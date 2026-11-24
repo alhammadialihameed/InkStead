@@ -62,6 +62,12 @@ def backing(found):
     return '/'.join(kinds)
 
 
+def runs_on(r, device):
+    """The row's Apple tests that run on `device`: a UI test that skips on it does not count."""
+    other = 'phone' if device == 'iPad' else 'pad'
+    return [f for f in r['apple']['found'] if r['apple'].get('only', {}).get(f'{f[0]}.{f[1]}') != other]
+
+
 def apple_cell(r, device):
     a = r['apple']
     kind = KIND.get((r['spec'], tnum(r['behaviour'])))
@@ -69,9 +75,13 @@ def apple_cell(r, device):
         if kind:
             return KIND_TEXT[kind]
         return '◽ core' if r['core']['found'] else '❌ gap'
-    runs = [v[device] for v in a['per_test'].values() if device in v]
-    n = len(a['found'])
-    b = backing(a['found'])
+    mine = runs_on(r, device)
+    if not mine:
+        return '— iPad only' if device == 'iPhone' else '— iPhone only'
+    names = {f'{f[0]}.{f[1]}' for f in mine}
+    runs = [v[device] for k, v in a['per_test'].items() if k in names and device in v]
+    n = len(mine)
+    b = backing(mine)
     if runs:
         failed = [x for x in runs if x[0] == 'Failed']
         last = max(x[1] for x in runs)
@@ -181,6 +191,9 @@ w('What a test runs against: **core**: the Rust core, `cargo test`; **app**: the
 w('Android instrumented test), with the core linked; **stub**: an app unit test on the in-memory stub core;')
 w('**core** in an Apple column: an app unit test that calls the linked core; **logic**: app code alone; **JVM**:')
 w('an Android unit test on the stub. iPad and iPhone run the same Apple suites; a run on one is no run on the other.')
+w('A UI test that skips itself on one device (most editor UI tests are iPad-only, `XCTSkipUnless(... == .pad)`) does not')
+w('count there: **— iPad only** means the row has only such tests, so on the iPhone it rests on the unit tests of other')
+w('rows and on the phone\'s own UI tests.')
 w('')
 
 # summary
@@ -217,6 +230,8 @@ android_classes = {'Tablet': OrderedDict(), 'Phone': OrderedDict()}
 for r in inv:
     for (c, m, kind, b) in r['apple']['found']:
         for dev in ('iPad', 'iPhone'):
+            if r['apple'].get('only', {}).get(f'{c}.{m}') == ('phone' if dev == 'iPad' else 'pad'):
+                continue  # skips on this device
             ran = r['apple']['per_test'].get(f'{c}.{m}', {}).get(dev)
             if not ran or ran[0] != 'Passed':
                 apple_classes[dev].setdefault((c, kind), set()).add(m)
