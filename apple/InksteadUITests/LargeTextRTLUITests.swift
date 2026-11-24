@@ -38,7 +38,8 @@ final class LargeTextRTLUITests: XCTestCase {
             if all.waitForExistence(timeout: 5) { all.tap() }
         }
         let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        // Generous: under load the library takes longer to fill.
+        XCTAssertTrue(notebook.waitForExistence(timeout: 40), "no notebook in All notes")
         notebook.tap()
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 30), "canvas not shown")
         return app

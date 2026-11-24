@@ -21,6 +21,8 @@ struct PenBoxView: View {
     private var style: InkStyle { model.styles[pen] ?? model.activeStyleValue }
     /// The saved pen's name while it is edited.
     @State private var name = ""
+    /// The system color well's own size: 36 pt on iOS 18, 28 on iOS 26.
+    @State private var wellSize: CGFloat = 36
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -360,9 +362,11 @@ struct PenBoxView: View {
                 Text("Color wheel")
             }
             .labelsHidden()
-            // The system's well is 36 pt and is tapped only there: drawn at 44 so it is tapped in
-            // 44 (HIG: Buttons).
-            .scaleEffect(Tokens.Size.hitTarget / 36)
+            .fixedSize()
+            // The system's well is tapped only on itself (36 pt on iOS 18, 28 on iOS 26): drawn at
+            // 44 so it is tapped in 44 (HIG: Buttons).
+            .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { wellSize = max($0, 1) }
+            .scaleEffect(Tokens.Size.hitTarget / wellSize)
             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             .accessibilityIdentifier("penBox.wheel")
         }
