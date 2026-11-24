@@ -196,6 +196,35 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove biology"].exists)
     }
 
+    /// Filter menu chip: the menu sets a value, the chip names it and gets its own Clear filter button.
+    func testTheFilterChipSetsAndClears() {
+        let folder = app.buttons["Folder"].firstMatch
+        scrollTo(folder)
+        XCTAssertFalse(app.buttons["Clear filter"].exists)
+        folder.tap()
+        let biology = app.buttons["Biology"].firstMatch
+        XCTAssertTrue(biology.waitForExistence(timeout: 3))
+        biology.tap()
+        let clear = app.buttons["Clear filter"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(clear.frame.height, 44)
+        clear.tap()
+        XCTAssertFalse(app.buttons["Clear filter"].exists)
+    }
+
+    /// Choice card: one chosen, read as selected; a card that isn't available yet can't be chosen.
+    func testChoiceCardsChooseOne() {
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'In a folder'")).firstMatch
+        scrollTo(folder)
+        let device = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'On this device'")).firstMatch
+        XCTAssertTrue(device.isSelected)
+        folder.tap()
+        XCTAssertTrue(folder.isSelected)
+        XCTAssertFalse(device.isSelected)
+        let sync = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inkstead Sync'")).firstMatch
+        XCTAssertFalse(sync.isEnabled)
+    }
+
     private func isOn(_ element: XCUIElement) -> Bool {
         element.isSelected || (element.value as? String) == "1"
     }

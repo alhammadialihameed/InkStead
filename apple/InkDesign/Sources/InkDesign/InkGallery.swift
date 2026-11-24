@@ -26,6 +26,8 @@ public struct InkGallery: View {
     @State private var homework = true
     @State private var exams = false
     @State private var tags = ["chemistry", "biology"]
+    @State private var folder: String?
+    @State private var place = "device"
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -47,6 +49,8 @@ public struct InkGallery: View {
                 section("Text field") { textFields }
                 section("Search field") { searchFields }
                 section("Tag chip") { chips }
+                section("Filter menu chip") { filterChips }
+                section("Choice card") { choiceCards }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -274,6 +278,43 @@ public struct InkGallery: View {
                 state("focused") { InkChipBody(label: Text("homework"), selected: false, focusedOverride: true) }
                 state("disabled") { InkChipBody(label: Text("homework"), selected: false, enabledOverride: false) }
                 state("selected-disabled") { InkChipBody(label: Text("homework"), selected: true, enabledOverride: false) }
+            }
+        }
+    }
+
+    private var filterChips: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                InkFilterMenuChip(Text("Folder"), value: folder.map { Text(verbatim: $0) }, clearLabel: Text("Clear filter"), onClear: { folder = nil }) {
+                    ForEach(["Biology", "Chemistry", "A folder with a very long name indeed"], id: \.self) { name in
+                        Button(name) { folder = name }
+                    }
+                }
+                .accessibilityIdentifier("gallery.filter.folder")
+                InkFilterMenuChip(Text("Kind"), value: nil, clearLabel: Text("Clear filter"), onClear: {}) {
+                    Button("Notebooks") {}
+                }
+                if folder != nil { InkFilterCount(Text(verbatim: "3 of 12")) }
+            }
+            InkFilterMenuChip(Text("Tag"), value: nil, clearLabel: Text("Clear filter"), onClear: {}) { Button("homework") {} }
+                .disabled(true)
+                .accessibilityIdentifier("gallery.filter.disabled")
+        }
+    }
+
+    private var choiceCards: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkChoiceCards(selection: $place, choices: [
+                InkChoice("device", Text("On this device"), line: Text("Your notes stay here. You can sync later."), badge: Text("Recommended")),
+                InkChoice("folder", Text("In a folder"), line: Text("Pick a folder in Files, such as iCloud Drive.")),
+                InkChoice("sync", Text("Inkstead Sync"), line: Text("Across your devices, end to end encrypted."), notYet: Text("Not available yet")),
+            ])
+            .accessibilityIdentifier("gallery.choice")
+            stateRow {
+                state("rest") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false).frame(width: 180) }
+                state("selected") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: true).frame(width: 180) }
+                state("focused") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false, focused: true).frame(width: 180) }
+                state("disabled") { InkChoiceCardBody(choice: InkChoice(0, Text("Left hand")), chosen: false, enabledOverride: false).frame(width: 180) }
             }
         }
     }
