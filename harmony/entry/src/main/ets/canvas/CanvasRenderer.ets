@@ -572,7 +572,7 @@ function drawFill(ctx: CanvasRenderingContext2D, o: CanvasObject, json: Json): v
     }
   }
   path.closePath();
-  const color = jStr(json, 'color', '#FFD633').substring(0, 7);
+  const color = jStr(json, 'color', '#FFD633').substring(0, 7); // ink-content: a sticky note's default yellow, part of the page
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, jNum(json, 'opacity', 0.6)));
   ctx.fillStyle = color;

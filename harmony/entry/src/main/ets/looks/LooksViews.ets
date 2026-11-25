@@ -6,7 +6,7 @@ import { LibraryItem } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Radius, ThemeColors } from '../design/Tokens';
+import { Ink, Radius, ThemeColors } from '../design/Tokens';
 import { builtinCovers, notebookCoverPicture } from './LooksBridge';
 import {
   builtinCoverColor,
@@ -14,7 +14,7 @@ import {
   COVER_TILE_PX,
   coverKey,
   folderColorHex,
-  ON_COLOR,
+  onSwatch,
   smallIconTint
 } from './LooksModel';
 import { inkPanelShadow } from 'inkdesign';
@@ -185,7 +185,7 @@ export struct FolderArt {
         if (symbolResource(this.symbol) !== undefined) {
           SymbolGlyph(symbolResource(this.symbol))
             .fontSize(this.artSize * 0.4)
-            .fontColor([ON_COLOR])
+            .fontColor([onSwatch(this.tint() ?? this.c().outlineStrong)])
             .margin({ top: this.artSize * 0.1 })
         }
       }
@@ -212,7 +212,7 @@ export struct ItemGlyph {
   @Prop item: LibraryItem = {
     path: '', name: '', kind: 'note', parent: '', modifiedMs: 0, createdMs: 0, size: 0, childCount: 0
   };
-  @Prop fallback: string = '#000000';
+  @Prop fallback: string = Ink.inkBlack;
   @Prop glyphSize: number = 24;
 
   build() {

@@ -35,7 +35,7 @@ export class BlockPictureData {
   title: string = '';
   /** Callout: icon path and '#RRGGBB'. */
   icon: string = '';
-  color: string = '#027AFF';
+  color: string = '#027AFF'; // ink-content: a callout's default color, part of the note's Markdown
   /** -1 folded, 0 not foldable, 1 open. */
   fold: number = 0;
   lines: PictureLine[] = [];

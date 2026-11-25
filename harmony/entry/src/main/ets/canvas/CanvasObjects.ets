@@ -90,7 +90,7 @@ export function textStyleOf(o: Json): TextBoxStyle {
   if (typeof border === 'string') {
     style.border = border as string;
   } else if (border !== undefined && border !== null && typeof border === 'object') {
-    style.border = jStr(border as Json, 'color', '#6F8284FF');
+    style.border = jStr(border as Json, 'color', '#6F8284FF'); // ink-content: a shape's default border, stored with the page
   }
   style.align = jStr(s, 'align', style.align);
   style.dir = jStr(s, 'dir', style.dir);
@@ -307,7 +307,7 @@ export function pictureOf(o: Json): PictureModel {
   if (typeof border === 'string') {
     p.border = border as string;
   } else if (border !== undefined && border !== null && typeof border === 'object') {
-    p.border = jStr(border as Json, 'color', '#6F8284FF');
+    p.border = jStr(border as Json, 'color', '#6F8284FF'); // ink-content: a shape's default border, stored with the page
   }
   return p;
 }

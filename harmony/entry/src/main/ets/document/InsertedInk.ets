@@ -49,7 +49,7 @@ export struct InsertedInk {
     Canvas(this.ctx)
       .width('100%')
       .aspectRatio(Math.min(3, Math.max(0.3, this.pageWidth / Math.max(1, this.pageHeight))))
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: the white paper behind ink inserted into a PDF
       .onReady(() => this.draw())
       .onAreaChange(() => this.draw())
       .onTouch((event: TouchEvent) => this.touch(event))

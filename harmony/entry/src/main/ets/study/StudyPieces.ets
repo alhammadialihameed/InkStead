@@ -75,7 +75,7 @@ export struct RatingBar {
         } else {
           ForEach(this.counts, (n: number, i: number) => {
             if (n > 0) {
-              Column().layoutWeight(n).height('100%').backgroundColor(StudyColors.rating(i + 1))
+              Column().layoutWeight(n).height('100%').backgroundColor(StudyColors.of(this.c()).rating(i + 1))
             }
           }, (n: number, i: number) => `${i}:${n}`)
         }
@@ -88,7 +88,7 @@ export struct RatingBar {
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach([1, 2, 3, 4], (r: number) => {
           Row({ space: 4 }) {
-            Column().width(8).height(8).backgroundColor(StudyColors.rating(r)).borderRadius(2)
+            Column().width(8).height(8).backgroundColor(StudyColors.of(this.c()).rating(r)).borderRadius(2)
             Text(`${str(getContext(this), ratingName(r, false))} ${this.counts[r - 1] ?? 0}`)
               .fontSize(TypeSize.caption)
               .fontColor(this.c().onSurfaceMuted)
@@ -432,9 +432,9 @@ export struct CountLegend {
 
   build() {
     Row({ space: Spacing.s3 }) {
-      ForEach([new LegendItem(StudyColors.NEW, $r('app.string.study_new')),
-        new LegendItem(StudyColors.LEARNING, $r('app.string.study_learning')),
-        new LegendItem(StudyColors.DUE, $r('app.string.study_due'))], (l: LegendItem) => {
+      ForEach([new LegendItem(StudyColors.of(this.c()).newColor, $r('app.string.study_new')),
+        new LegendItem(StudyColors.of(this.c()).learning, $r('app.string.study_learning')),
+        new LegendItem(StudyColors.of(this.c()).due, $r('app.string.study_due'))], (l: LegendItem) => {
         Row({ space: 4 }) {
           Circle().width(7).height(7).fill(l.color)
           Text(l.name).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
@@ -507,12 +507,12 @@ export struct DeckTile {
           Text(`${this.deck.due}`)
             .fontSize(TypeSize.caption)
             .fontWeight(FontWeights.headline)
-            .fontColor(Color.White)
+            .fontColor(this.c().surface)
             .textAlign(TextAlign.Center)
             .constraintSize({ minWidth: 26 })
             .height(22)
             .padding(edges(7, 7, 0, 0))
-            .backgroundColor(StudyColors.DUE)
+            .backgroundColor(StudyColors.of(this.c()).due)
             .borderRadius(Radius.full)
             .margin({ top: 26, right: 10 })
         }
@@ -537,14 +537,14 @@ export struct DeckTile {
           .layoutWeight(1)
         if (waitingIn(this.deck) === 0) {
           Row({ space: 4 }) {
-            InkIcon({ path: KIcons.check, color: StudyColors.DUE, iconSize: 14 })
-            Text($r('app.string.study_deck_done')).fontSize(TypeSize.caption).fontColor(StudyColors.DUE)
+            InkIcon({ path: KIcons.check, color: StudyColors.of(this.c()).due, iconSize: 14 })
+            Text($r('app.string.study_deck_done')).fontSize(TypeSize.caption).fontColor(StudyColors.of(this.c()).due)
           }
         } else {
           Row({ space: 10 }) {
-            this.count(this.deck.new, StudyColors.NEW)
-            this.count(this.deck.learning, StudyColors.LEARNING)
-            this.count(this.deck.due, StudyColors.DUE)
+            this.count(this.deck.new, StudyColors.of(this.c()).newColor)
+            this.count(this.deck.learning, StudyColors.of(this.c()).learning)
+            this.count(this.deck.due, StudyColors.of(this.c()).due)
           }
           .accessibilityText($r('app.string.study_counts', this.deck.new, this.deck.learning, this.deck.due))
           .accessibilityGroup(true)

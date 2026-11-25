@@ -140,6 +140,7 @@ export function cachedRenderResult(value: string): RenderResult {
 
 /** Mermaid "base" theme variables from the app's colors (MD-14 step 4), as JSON. */
 export class MermaidTheme {
+  // ink-content-begin: a Mermaid diagram's theme, rendered into the note as a picture
   background: string = '#FFFFFF';
   primaryColor: string = '#FFFFFF';
   primaryTextColor: string = '#1B1B1B';
@@ -147,6 +148,7 @@ export class MermaidTheme {
   lineColor: string = '#5F6B6D';
   secondaryColor: string = '#F2F4F4';
   tertiaryColor: string = '#E6ECEC';
+  // ink-content-end
   fontFamily: string = 'HarmonyOS Sans, sans-serif';
   fontSize: string = '15px';
 }
@@ -276,7 +278,7 @@ export function renderMime(path: string): string {
  * requests to anything else are blocked by the Web component (see RenderHost.ets).
  */
 export function fallbackRenderPage(dark: boolean): string {
-  const bg = dark ? '#1B1F20' : '#FFFFFF';
+  const bg = dark ? '#1B1F20' : '#FFFFFF'; // ink-content: a Mermaid diagram's theme, rendered into the note as a picture
   return '<!doctype html><html><head><meta charset="utf-8">' +
     '<link rel="stylesheet" href="vendor/katex/katex.min.css">' +
     '<script src="vendor/katex/katex.min.js"></script>' +
