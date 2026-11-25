@@ -1,11 +1,6 @@
 {
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
-    "android/app/src/main/java/org/inkstead/app/audio/AudioUi.kt": {
-      "fixed-color": 1,
-      "raw-control": 5,
-      "token-opacity": 8
-    },
     "android/app/src/main/java/org/inkstead/app/audio/EditorAudio.kt": {
       "raw-control": 1
     },
@@ -119,8 +114,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/reader/EpubReaderScreen.kt": {
-      "fixed-color": 8,
-      "token-opacity": 4
+      "fixed-color": 8
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfOverlays.kt": {
       "fixed-color": 5,
@@ -180,10 +174,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/study/NotebookCards.kt": {
       "fixed-color": 3
-    },
-    "android/app/src/main/java/org/inkstead/app/study/NotebookStudyBar.kt": {
-      "fixed-color": 7,
-      "token-opacity": 6
     },
     "android/app/src/main/java/org/inkstead/app/study/QuizView.kt": {
       "token-opacity": 1

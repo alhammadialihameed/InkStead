@@ -10,10 +10,40 @@ final class InkGalleryUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery"]
+        let sections = Self.sections[name.components(separatedBy: " ").last?.trimmingCharacters(in: CharacterSet(charactersIn: "]")) ?? ""]
+        // Each test opens only its own sections, so its elements are on a short page (the whole gallery is about
+        // twelve iPhone pages, and scrolling that far made the tests flaky).
+        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery"] + (sections.map { [$0] } ?? [])
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["gallery"].waitForExistence(timeout: 10))
     }
+
+    /// The gallery sections each test needs, by the sections' titles; a test not listed sees the whole gallery.
+    private static let sections: [String: String] = [
+        "testTheSwitchFlipsAndReadsAsASwitch": "Switch",
+        "testEveryButtonIsAButtonOfAtLeast44Points": "Button",
+        "testLargeTextGrowsAndStacks": "Switch|Button",
+        "testTheCheckboxAndTheChoiceRowToggle": "Checkbox",
+        "testTheSegmentedControlChoosesOne": "Segmented control",
+        "testTheSliderHandsOnTheFinalValue": "Slider",
+        "testTabsSwitchTheView": "Tabs",
+        "testTheStepperIsAdjustable": "Stepper",
+        "testTheTextFieldClearsAndReadsItsError": "Text field",
+        "testTheSearchFieldClearsAndCancels": "Search field",
+        "testChipsToggleAndRemove": "Tag chip",
+        "testTheFilterChipSetsAndClears": "Filter menu chip",
+        "testChoiceCardsChooseOne": "Choice card",
+        "testQuickPicksChooseOne": "Date quick picks",
+        "testTheDialogCancelsAndDeletes": "Dialog",
+        "testTheFontMenuChoosesAndOpensMore": "Font picker",
+        "testTheWeekStripOpensADay": "Calendar",
+        "testTheComposerTurnsTheMicrophoneIntoSend": "Composer",
+        "testCardButtonAndFoldingHeader": "Card|Section header",
+        "testPopoverSheetAndSidePanel": "Popover, Sheet",
+        "testMenuFindPillAndSwitcher": "List menu, Edit bar|Find bar, Page pill, Quick switcher",
+        "testToolbarSidebarTabsAndWindow": "Toolbar|Split view, Document tabs, Floating window",
+        "testRightToLeftMirrors": "Button",
+    ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
     func testTheSwitchFlipsAndReadsAsASwitch() {
@@ -103,12 +133,14 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Segmented control: a tap chooses a segment, exactly one is selected, the icon segments read their names.
     func testTheSegmentedControlChoosesOne() {
-        let outline = app.buttons["Outline"]
+        // Within the control: "Pages" is also a button further down the gallery.
+        let control = app.otherElements["gallery.segmented.text"].firstMatch
+        let outline = control.buttons["Outline"]
         scrollTo(outline)
-        XCTAssertTrue(app.buttons["Pages"].isSelected)
+        XCTAssertTrue(control.buttons["Pages"].isSelected)
         outline.tap()
         XCTAssertTrue(outline.isSelected)
-        XCTAssertFalse(app.buttons["Pages"].isSelected)
+        XCTAssertFalse(control.buttons["Pages"].isSelected)
         XCTAssertTrue(app.buttons["List"].exists)
         XCTAssertGreaterThanOrEqual(outline.frame.height, 40)
     }
@@ -117,6 +149,12 @@ final class InkGalleryUITests: XCTestCase {
     func testTheSliderHandsOnTheFinalValue() {
         let slider = app.sliders["Target retention"]
         scrollTo(slider)
+        // Away from the bottom edge, where a drag can start the system's gestures instead.
+        if slider.frame.midY > app.windows.firstMatch.frame.height * 0.6 {
+            let gallery = app.scrollViews.firstMatch
+            gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.4)))
+        }
         XCTAssertEqual(slider.value as? String, "90 %")
         slider.adjust(toNormalizedSliderPosition: 0.9)
         let value = (slider.value as? String) ?? ""
@@ -225,12 +263,14 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Date quick picks: one chosen, read as selected with its place; a row that can't be used is dimmed.
     func testQuickPicksChooseOne() {
-        let today = app.buttons["Today"].firstMatch
+        // Within the picks: "Today" is also a section header further down.
+        let picks = app.otherElements["gallery.picks"].firstMatch
+        let today = picks.buttons["Today"]
         scrollTo(today)
-        XCTAssertTrue(app.buttons["Tomorrow"].firstMatch.isSelected)
+        XCTAssertTrue(picks.buttons["Tomorrow"].isSelected)
         today.tap()
         XCTAssertTrue(today.isSelected)
-        XCTAssertFalse(app.buttons["Tomorrow"].firstMatch.isSelected)
+        XCTAssertFalse(picks.buttons["Tomorrow"].isSelected)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeat'")).firstMatch.isEnabled)
     }
 
@@ -287,12 +327,105 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.composer.sent"].label, "Sent 1")
     }
 
+    /// Card: the quick action card is one button; Section header: folds its group and says expanded or collapsed.
+    func testCardButtonAndFoldingHeader() {
+        let card = app.buttons["gallery.card.action"].firstMatch
+        scrollTo(card)
+        card.tap()
+        XCTAssertEqual(app.staticTexts["gallery.card.imported"].label, "Imported 1")
+        let header = app.buttons["gallery.header.overdue"].firstMatch
+        scrollTo(header)
+        XCTAssertTrue(app.staticTexts["gallery.header.row"].exists)
+        header.tap()
+        XCTAssertFalse(app.staticTexts["gallery.header.row"].exists)
+    }
+
+    /// Popover and Sheet open with their content and close again (Side panel: InkPanelsGalleryUITests).
+    func testPopoverSheetAndSidePanel() {
+        let paper = app.buttons["gallery.popover.open"].firstMatch
+        scrollTo(paper)
+        paper.tap()
+        let cream = app.buttons["Cream"].firstMatch
+        XCTAssertTrue(cream.waitForExistence(timeout: 3))
+        cream.tap()
+        XCTAssertTrue(cream.isSelected)
+        // Outside the popover: the system's dismiss region where it has one, else beside it.
+        let outside = app.otherElements["PopoverDismissRegion"].firstMatch
+        if outside.exists { outside.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap() }
+        // A tap during the popover's closing is eaten: wait until it has gone.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cream)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 3), .completed, "the popover did not close")
+        let sheet = app.buttons["gallery.sheet.open"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 3))
+        sheet.tap()
+        XCTAssertTrue(app.staticTexts["Name and color"].waitForExistence(timeout: 3))
+        // The sheet's own Cancel, not the gallery's quiet "Cancel" button behind it.
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["Name and color"].waitForExistence(timeout: 2))
+    }
+
+    /// List menu chooses and closes; the find bar steps through matches; the pill opens Go to; the switcher opens.
+    func testMenuFindPillAndSwitcher() {
+        let sort = app.buttons["gallery.menu.open"].firstMatch
+        scrollTo(sort)
+        sort.tap()
+        let name = app.buttons["Name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        name.tap()
+        XCTAssertEqual(app.staticTexts["gallery.menu.sorted"].label, "Sorted by name")
+        let next = app.buttons["Next match"].firstMatch
+        scrollTo(next)
+        next.tap()
+        // The count is the find field's value for VoiceOver.
+        let counted = app.descendants(matching: .any).matching(NSPredicate(format: "label == '3 of 6' OR value == '3 of 6'"))
+        XCTAssertGreaterThan(counted.count, 0)
+        let pill = app.buttons["Page 47 of 48"].firstMatch
+        scrollTo(pill)
+        pill.tap()
+        XCTAssertEqual(app.staticTexts["gallery.pill.opened"].label, "Go to opened 1")
+        let physics = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Physics lab'")).firstMatch
+        scrollTo(physics)
+        XCTAssertTrue(physics.isSelected)
+        physics.tap()
+        XCTAssertEqual(app.staticTexts["gallery.switcher.opened"].label, "Switched to Physics lab")
+    }
+
+    /// Toolbar toggle, document tabs (select and close) and the floating window's Dock (Sidebar: InkPanelsGalleryUITests).
+    func testToolbarSidebarTabsAndWindow() {
+        // The toggle trait makes it a toggle for XCUITest, not a button.
+        let finger = app.descendants(matching: .any)["gallery.toolbar.finger"].firstMatch
+        scrollTo(finger)
+        finger.tap()
+        XCTAssertEqual(finger.value as? String, "on")
+        let lab = app.buttons["Lab"].firstMatch
+        scrollTo(lab)
+        lab.tap()
+        XCTAssertTrue(lab.isSelected)
+        app.buttons["Close Notes"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Close Notes"].exists)
+        let dock = app.buttons["Dock beside"].firstMatch
+        scrollTo(dock)
+        dock.tap()
+        XCTAssertEqual(app.staticTexts["gallery.window.docked"].label, "Docked 1")
+    }
+
     /// Taps a field in its middle (its XCUITest frame spans the label and hint too; the middle is the box) and gives
     /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
     /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.
     private func focus(_ field: XCUIElement) {
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        _ = app.keyboards.firstMatch.waitForExistence(timeout: 1)
+        // Into the top half first: the keyboard that comes up covers the bottom half.
+        if field.frame.midY > app.windows.firstMatch.frame.height * 0.45 {
+            let gallery = app.scrollViews.firstMatch
+            gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.35)))
+        }
+        field.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 1),
+           !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) {
+            // On the iPad simulator the field's own hit point can miss the box: tap its middle.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 1)
+        }
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
@@ -302,8 +435,11 @@ final class InkGalleryUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement) {
         let gallery = app.scrollViews.firstMatch
         var tries = 0
-        while !element.isHittable && tries < 20 {
-            gallery.swipeUp()
+        while !element.isHittable && tries < 40 {
+            // Along the leading edge, not through the middle: near the end the floating window sits in the middle of
+            // the screen and a swipe there moves the window, not the gallery.
+            gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.3)))
             tries += 1
         }
         XCTAssertTrue(element.isHittable)
@@ -316,5 +452,33 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertGreaterThan(primary.frame.minX, secondary.frame.minX)
         app.switches["gallery.rtl"].tap()
         XCTAssertLessThan(primary.frame.minX, secondary.frame.minX)
+    }
+}
+
+/// The Side panel and the Sidebar, on their own gallery page (`-design.gallery panels`), as they sit at a screen's root.
+final class InkPanelsGalleryUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery", "panels"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["gallery.panels"].waitForExistence(timeout: 10))
+    }
+
+    /// Sidebar: a List row chooses, and the system reads the chosen row as selected.
+    func testTheSidebarChoosesARow() {
+        let chemistry = app.cells.containing(NSPredicate(format: "label CONTAINS 'Chemistry'")).firstMatch
+        let row = chemistry.exists ? chemistry : app.staticTexts["Chemistry"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sidebar.pick"].label, "Sidebar: chemistry")
+    }
+
+    /// Side panel: opens with its content beside the page (iPad) or as a sheet (iPhone).
+    func testTheSidePanelOpens() {
+        app.buttons["gallery.panel.open"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Page 42, Pendulum"].waitForExistence(timeout: 3))
     }
 }
