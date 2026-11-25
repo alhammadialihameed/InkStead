@@ -1,11 +1,6 @@
 {
   "about": "Screens not moved to the code library yet (#240). The list may only shrink and must be empty before the beta. Checked by tools/design/check_raw_controls.py.",
   "files": {
-    "android/app/src/main/java/org/inkstead/app/audio/AudioUi.kt": {
-      "fixed-color": 1,
-      "raw-control": 5,
-      "token-opacity": 8
-    },
     "android/app/src/main/java/org/inkstead/app/audio/EditorAudio.kt": {
       "raw-control": 1
     },
