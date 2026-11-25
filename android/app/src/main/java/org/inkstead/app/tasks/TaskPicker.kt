@@ -2,6 +2,7 @@
 
 package org.inkstead.app.tasks
 
+import org.inkstead.inkdesign.CalendarTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -518,7 +519,7 @@ private fun PickerGrid(month: YearMonth, firstDay: DayOfWeek, locale: Locale, se
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = when {
                                         on -> ink.onAccent
-                                        past -> ink.onSurfaceMuted.copy(alpha = 0.55f)
+                                        past -> CalendarTokens.disabled(ink)
                                         else -> ink.onSurface
                                     },
                                 )

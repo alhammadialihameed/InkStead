@@ -30,7 +30,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -285,11 +284,10 @@ internal fun GoToPageDialog(pageCount: Int, onDismiss: () -> Unit, onGo: (Int) -
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.doc_go_to_page)) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.filter(Char::isDigit).take(6) },
-                singleLine = true,
-                label = { Text(stringResource(R.string.doc_page_range, pageCount)) },
+            InkTextField(
+                text,
+                { text = it.filter(Char::isDigit).take(6) },
+                stringResource(R.string.doc_page_range, pageCount),
                 // Enter (or the keyboard's Go key) goes to the page; both halves of the key
                 // press stay in the dialog, so nothing reaches the reader behind it (C7).
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),

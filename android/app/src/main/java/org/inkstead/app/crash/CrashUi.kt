@@ -2,6 +2,7 @@
 
 package org.inkstead.app.crash
 
+import org.inkstead.inkdesign.InkTextField
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -247,19 +247,15 @@ fun CrashSettingsSection() {
             if (endpoint.kind != CrashEndpoint.Kind.Inkstead) {
                 val next = endpoint.copy(address = address)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    OutlinedTextField(
-                        value = address,
-                        onValueChange = {
+                    InkTextField(
+                        address,
+                        {
                             address = it
                             val e = endpoint.copy(address = it)
                             if (e.valid) CrashCenter.setEndpoint(context, e)
                         },
-                        singleLine = true,
-                        isError = !next.valid,
-                        supportingText = if (!next.valid) ({ Text(stringResource(R.string.crash_invalid)) }) else null,
-                        label = {
-                            Text(stringResource(if (endpoint.kind == CrashEndpoint.Kind.Email) R.string.crash_email_hint else R.string.crash_dsn_hint))
-                        },
+                        stringResource(if (endpoint.kind == CrashEndpoint.Kind.Email) R.string.crash_email_hint else R.string.crash_dsn_hint),
+                        error = if (!next.valid) stringResource(R.string.crash_invalid) else null,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("crashAddress"),
                     )
                 }

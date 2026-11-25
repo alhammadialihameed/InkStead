@@ -2,6 +2,14 @@
 
 package org.inkstead.inkdesign
 
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -88,6 +96,22 @@ class InkValueControlsTest {
         val error = bad.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Error) { "" }
         assertEquals("Enter an address like sync.example.com, without spaces.", error)
         compose.onNodeWithTag("text-field-disabled").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aRenameFieldOpensWithItsNameSelected() {
+        var value by mutableStateOf(TextFieldValue("Lab notes", TextRange(0, 9)))
+        compose.setContent {
+            InkTheme(org.inkstead.app.design.InkTokens.Theme.LIGHT) {
+                InkTextField(value, { value = it }, "Name", modifier = Modifier.testTag("rename"))
+            }
+        }
+        val node = compose.onNodeWithTag("rename")
+        node.assertTextContains("Lab notes")
+        val selection = node.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+        assertEquals(TextRange(0, 9), selection)
+        node.performTextReplacement("Lab 4")
+        assertEquals("Lab 4", value.text)
     }
 
     @Test

@@ -44,8 +44,12 @@ each element is `design/elements/*.json`; the code library is `android/inkdesign
   system's is the one people know. Buttons that used to spin while working now say so instead (Saving…, Joining…).
 - **The replay timeline** stays a bare seek bar inside the replay bar, between the times: InkSlider is a labelled
   slider with its value above it, which doesn't fit one row.
-- **The rename field** in the library keeps Material's field for now: it opens with the whole name selected, and
-  InkTextField takes text only, not a selection (a TextFieldValue overload would close it).
+- **The study star** is a Material toggle with its amber fill: InkToolbarToggle draws the accent container, not a
+  colored icon.
+- **The library's sort and path buttons** stay Material text buttons for now: the sort label carries its chevron
+  after the words and the path's last crumb is a heading; InkButton has neither yet.
+- **Dense rows**: the sidebar's 32 dp expand arrow and the text size slider between its two A icons stay as they are.
+- **Page paper**: PDF and rendered pages keep white paper and black ink, as the file draws them.
 
 ## For later (feature gaps, not Phase 3)
 
