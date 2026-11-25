@@ -162,4 +162,6 @@
     <string name="ai_local_no_runtime">لا يشغّل هذا الإصدار النماذج المحلية بعد. يمكنك تنزيلها الآن، وستُستخدم عندما يصبح التطبيق قادرًا على تشغيلها.</string>
     <string name="ai_local_footer">تعمل النماذج على هذا الجهاز ودون اتصال. يحتوي هذا الجهاز على %1$s من الذاكرة.</string>
     <string name="ai_local_wifi_needed">اتصل بشبكة Wi-Fi لتنزيل نموذج، أو أوقف «تنزيل النماذج عبر Wi-Fi فقط» في إعدادات الكلام.</string>
+    <!-- Test connection while it runs. -->
+    <string name="ai_test_checking">جارٍ التحقق…</string>
 </resources>

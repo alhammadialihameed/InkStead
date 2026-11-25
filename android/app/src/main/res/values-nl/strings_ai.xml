@@ -162,4 +162,6 @@
     <string name="ai_local_no_runtime">Deze versie draait nog geen lokale modellen. Je kunt ze al downloaden; ze worden gebruikt zodra de app ze kan draaien.</string>
     <string name="ai_local_footer">Modellen draaien op dit apparaat en werken offline. Dit apparaat heeft %1$s geheugen.</string>
     <string name="ai_local_wifi_needed">Maak verbinding met wifi om een model te downloaden, of zet ‘Modellen alleen via wifi downloaden’ onder Spraak uit.</string>
+    <!-- Test connection while it runs. -->
+    <string name="ai_test_checking">Controleren…</string>
 </resources>
