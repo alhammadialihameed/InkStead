@@ -25,14 +25,17 @@ each element is `design/elements/*.json`; the code library is `android/inkdesign
   Tasks filters on InkFilterMenuChip ("Priority: High, +1") and named week arrows; the AI test reading "Checking…"
   and this file. With it: 326 / 2307. Next: build it in the next build turn (Gradle `--max-workers=2`, nice 19, one
   emulator), run the app and InkDesign device suites, open its PR and merge.
-- After that: the next screens by uses (ImportSheet, ScanReview, PdfOverlays, NotebookEditor, PresenceUi,
-  InkToolsLayer, the sync screens).
+- **Also not built yet:** branch `android/raw-controls-13` (from main): scan review on crop-handles.json in the dark
+  set, PDF overlays on pdf-form-field.json, import's spine and warning tint. With it alone: 329 / 2326.
+- After that: the next screens by uses (NotebookEditor, PresenceUi, InkToolsLayer, the sync screens).
 
 ## Left on purpose
 
 - **Page content colors**: the ePub reader's four reading theme swatches show the page's own CSS colors; the camera
   and slides take the dark set because they always sit on a dark picture or stage.
 - **The study star** stays amber when set, as on HarmonyOS.
+- **The Inkstead mark** in the import sheet keeps its brand colors (design/logo/inkstead-mark.svg), and the OneNote
+  sign-in button stays a Material button while InkButton has no progress state.
 
 ## For later (feature gaps, not Phase 3)
 
