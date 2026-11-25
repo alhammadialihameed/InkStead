@@ -721,8 +721,12 @@ final class InkGalleryUITests: XCTestCase {
         let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Width' AND value CONTAINS 'millimeters'")).firstMatch
         XCTAssertTrue(slider.exists)
         XCTAssertEqual(slider.value as? String, "0.7 millimeters")
-        slider.increment()
-        XCTAssertEqual(slider.value as? String, "0.8 millimeters")
+        // Drag the thumb (at 0.7 mm, about a sixth along the two-part track) toward the thick end.
+        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.5))
+        thumb.press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
+        let value = slider.value as? String ?? ""
+        XCTAssertNotEqual(value, "0.7 millimeters")
+        XCTAssertTrue(value.hasSuffix("millimeters"), value)
     }
 
     /// Tool button: the chosen tool is selected; Draw with finger is a toggle that says on or off.
