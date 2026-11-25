@@ -43,6 +43,12 @@ final class InkGalleryUITests: XCTestCase {
         "testMenuFindPillAndSwitcher": "List menu, Edit bar|Find bar, Page pill, Quick switcher",
         "testToolbarSidebarTabsAndWindow": "Toolbar|Split view, Document tabs, Floating window",
         "testRightToLeftMirrors": "Button",
+        "testBadgesAreWords": "Badge",
+        "testTheBannerActsAndCloses": "Banner",
+        "testTheToastOffersUndoAndLeaves": "Toast",
+        "testProgressReadsItsPercentAndCancels": "Progress",
+        "testStatTilesReadLabelThenNumber": "Stat tile",
+        "testNumberedStepsReadTheirState": "Numbered steps",
     ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
@@ -452,6 +458,72 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertGreaterThan(primary.frame.minX, secondary.frame.minX)
         app.switches["gallery.rtl"].tap()
         XCTAssertLessThan(primary.frame.minX, secondary.frame.minX)
+    }
+
+    // MARK: Group 3, Feedback
+
+    /// Badge: words or a number, never a colour alone.
+    func testBadgesAreWords() {
+        let any = app.descendants(matching: .any)
+        XCTAssertEqual(any["gallery.badge.count"].firstMatch.label, "12")
+        XCTAssertEqual(any["gallery.badge.new"].firstMatch.label, "New")
+        XCTAssertTrue(any["gallery.badge.warning"].firstMatch.label.contains("Leaves this device"))
+    }
+
+    /// Banner: its action runs, and Close takes it away.
+    func testTheBannerActsAndCloses() {
+        let banner = app.descendants(matching: .any)["gallery.banner.danger"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Couldn’t open Lab 4.pdf"].exists)
+        app.buttons["Restore"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.banner.restored"].label, "Restored 1")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["gallery.banner.again"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Couldn’t open Lab 4.pdf"].exists)
+    }
+
+    /// Toast: it appears with Undo, Undo runs and the toast leaves.
+    func testTheToastOffersUndoAndLeaves() {
+        app.buttons["gallery.toast.show"].firstMatch.tap()
+        let toast = app.staticTexts["Moved 3 items to the trash."]
+        XCTAssertTrue(toast.waitForExistence(timeout: 3))
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.toast.undone"].label, "Undone 1")
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 3))
+    }
+
+    /// Progress: a progress indicator with its percent, which grows; Cancel stops it.
+    func testProgressReadsItsPercentAndCancels() {
+        let bar = app.progressIndicators["Importing from Goodnotes"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 3))
+        XCTAssertTrue((bar.value as? String)?.contains("30") == true, "\(String(describing: bar.value))")
+        XCTAssertTrue(app.staticTexts["12 of 40 notebooks"].exists)
+        app.buttons["gallery.progress.next"].firstMatch.tap()
+        XCTAssertTrue((bar.value as? String)?.contains("40") == true, "\(String(describing: bar.value))")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.progress.state"].label, "Cancelled")
+    }
+
+    /// Stat tile: one element, label first, then the number.
+    func testStatTilesReadLabelThenNumber() {
+        let streak = app.descendants(matching: .any)["gallery.stat.streak"].firstMatch
+        XCTAssertEqual(streak.label, "Streak")
+        XCTAssertEqual(streak.value as? String, "12 days")
+        app.buttons["gallery.stat.more"].firstMatch.tap()
+        XCTAssertEqual(streak.value as? String, "13 days")
+    }
+
+    /// Numbered steps: each step reads its number and words, then "Current step" or "Done".
+    func testNumberedStepsReadTheirState() {
+        func step(_ number: Int) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(number). ")).firstMatch
+        }
+        XCTAssertEqual(step(1).value as? String, "Done")
+        XCTAssertEqual(step(2).label, "2. Point this camera at the code")
+        XCTAssertEqual(step(2).value as? String, "Current step")
+        app.buttons["gallery.steps.next"].firstMatch.tap()
+        XCTAssertEqual(step(2).value as? String, "Done")
+        XCTAssertEqual(step(3).value as? String, "Current step")
     }
 }
 
