@@ -13,6 +13,7 @@ import pinchTest from './Pinch.test';
 import screenReaderLabelsTest from './ScreenReaderLabels.test';
 import scrollGlideTest from './ScrollGlide.test';
 import tapeTest from './Tape.test';
+import windowLayoutTest from './WindowLayout.test';
 
 export default function testsuite() {
   penWritingTest();
@@ -25,4 +26,5 @@ export default function testsuite() {
   appLockTest();
   pageChangeBuildsTest();
   designGalleryTest();
+  windowLayoutTest();
 }
