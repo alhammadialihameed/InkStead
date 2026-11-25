@@ -916,7 +916,7 @@
       "fixed-color": 3
     },
     "harmony/entry/src/main/ets/document/PdfCanvas.ets": {
-      "fixed-color": 5,
+      "fixed-color": 3,
       "raw-control": 3
     },
     "harmony/entry/src/main/ets/document/PdfReader.ets": {
