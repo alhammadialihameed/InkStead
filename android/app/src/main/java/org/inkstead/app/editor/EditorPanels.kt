@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.inkdesign.ToastTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,19 +126,21 @@ fun WriteHintPill(onDone: () -> Unit, modifier: Modifier = Modifier) {
         delay(4200)
         onDone()
     }
+    // A toast (toast.json): the inverted surface, its words and mark in the surface color.
+    val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF152022))
+            .background(ToastTokens.container(ink))
             .clickable(onClick = onDone)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
             .testTag("writeHint"),
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF7FD0DC)))
-        Text(stringResource(R.string.tip_write_hint), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFF6F8F8))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(ToastTokens.action(ink)))
+        Text(stringResource(R.string.tip_write_hint), style = MaterialTheme.typography.bodyMedium, color = ToastTokens.text(ink))
     }
 }
 

@@ -17,6 +17,7 @@
     <string name="collab_your_name">Your name</string>
     <string name="collab_your_name_hint">Others see this name next to your cursor and pen.</string>
     <string name="collab_join">Join</string>
+    <string name="collab_joining">Joining…</string>
     <string name="collab_not_invite">This is not an invite link.</string>
     <string name="collab_join_named">Join %1$s?</string>
     <string name="collab_waiting">Waiting for someone in %1$s to let you in</string>
@@ -64,6 +65,7 @@
     <string name="collab_share_item_title">Share %1$s with people</string>
     <string name="collab_share_item_text">It becomes a shared library of its own, on the same sync server. The original goes to the trash of this library.</string>
     <string name="collab_share_item_action">Share</string>
+    <string name="collab_sharing">Sharing…</string>
     <string name="collab_people_here">People in this note</string>
     <!-- Follow, author colors and mounts. -->
     <string name="collab_follow_menu">People here</string>

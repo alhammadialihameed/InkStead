@@ -2,6 +2,8 @@
 
 package org.inkstead.app.reader
 
+import org.inkstead.app.design.InkTokens
+import org.inkstead.inkdesign.SearchResultTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -202,7 +204,7 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (on) ink.accentContainer.copy(alpha = 0.5f) else Color.Transparent)
+                                .background(if (on) SearchResultTokens.matchFill(ink) else Color.Transparent)
                                 .clickable { show(i) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -216,7 +218,7 @@ internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -
                             Text(
                                 row.snippet,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
-                                color = ink.onSurface.copy(alpha = 0.86f),
+                                color = SearchResultTokens.snippet(ink),
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -260,7 +262,7 @@ private fun ScopeChip(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 /** Search highlight: the match in bold on the highlighter's yellow, as in library search. */
-private val matchStyle = SpanStyle(fontWeight = FontWeight.SemiBold, background = Color(0xFFFFF0A8), color = Color(0xFF152022))
+private val matchStyle = SpanStyle(fontWeight = FontWeight.SemiBold, background = InkTokens.Ink.hlYellow, color = InkTokens.Ink.inkBlack)
 
 private fun hitText(snippet: String): AnnotatedString = buildAnnotatedString {
     for (part in Snippets.parts(snippet)) {

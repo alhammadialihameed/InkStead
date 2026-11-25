@@ -105,6 +105,17 @@ public struct InkGallery: View {
                 section("Progress") { InkGalleryProgress() }
                 section("Stat tile") { InkGalleryStats() }
                 section("Numbered steps") { InkGallerySteps() }
+                section("Context bar") { InkGalleryContextBars() }
+                section("Empty state") { InkGalleryEmptyStates() }
+                section("Reminder card") { InkGalleryReminders() }
+                section("Sync status") { InkGallerySyncStatus() }
+                section("Tip") { InkGalleryTips() }
+                section("Consent sheet") { InkGalleryConsent() }
+                section("List row") { InkGalleryListRows() }
+                section("Settings rows") { InkGallerySettingsRows() }
+                section("Notebook tile") { InkGalleryTiles() }
+                section("Cover picker") { InkGalleryCoverPicker() }
+                section("Folder look picker") { InkGalleryFolderLook() }
             }
             .padding(Tokens.Spacing.s4)
         }

@@ -2,6 +2,9 @@
 
 package org.inkstead.app.markdown
 
+import org.inkstead.inkdesign.LinkSuggestionsTokens
+import org.inkstead.inkdesign.InkToolbarToggle
+import org.inkstead.inkdesign.InkToolbarButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -34,8 +37,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -1225,21 +1226,11 @@ private fun NoteTitleBar(
 }
 
 @Composable
-private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
+private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, onClick: () -> Unit) {
+    val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
     org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = if (pressed) ink.accentContainer else Color.Transparent,
-                contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
-                disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
-            ),
-            modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
-        ) {
-            Icon(painterResource(icon), contentDescription = stringResource(label))
-        }
+        if (pressed != null) InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled)
+        else InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled)
     }
 }
 
@@ -1284,7 +1275,7 @@ private fun LinkSuggestions(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(rowShape)
-                            .background(if (index == 0) ink.accentContainer.copy(alpha = 0.55f) else Color.Transparent, rowShape)
+                            .background(if (index == 0) LinkSuggestionsTokens.readyFill(ink) else Color.Transparent, rowShape)
                             .clickable(role = Role.Button) { onPick(item) }
                             .heightIn(min = 44.dp)
                             .padding(horizontal = 10.dp),
@@ -1347,7 +1338,7 @@ private fun LinkSuggestions(
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = ink.onSurface,
                             modifier = Modifier
-                                .background(ink.surfaceSunken.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                .background(LinkSuggestionsTokens.hover(ink), RoundedCornerShape(8.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }

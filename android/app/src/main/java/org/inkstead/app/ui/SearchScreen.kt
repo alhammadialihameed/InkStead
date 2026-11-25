@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.inkdesign.SearchResultTokens
+import org.inkstead.inkdesign.InkFilterChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,8 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -407,16 +407,7 @@ private fun KindChips(query: String, onQuery: (String) -> Unit) {
             "notebook" to R.string.filter_notebooks,
             "file" to R.string.filter_files,
         ).forEach { (kind, label) ->
-            FilterChip(
-                selected = current == kind,
-                onClick = { onQuery(SearchSyntax.toggleKind(query, kind)) },
-                label = { Text(stringResource(label)) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = ink.accentContainer,
-                    selectedLabelColor = ink.onAccentContainer,
-                ),
-                modifier = Modifier.testTag("chip-$kind"),
-            )
+            InkFilterChip(stringResource(label), current == kind, { onQuery(SearchSyntax.toggleKind(query, kind)) }, modifier = Modifier.testTag("chip-$kind"))
         }
     }
 }
@@ -432,8 +423,8 @@ private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .background(ink.surfaceRaised, shape)
-            .border(1.dp, ink.outline.copy(alpha = 0.7f), shape)
+            .background(SearchResultTokens.card(ink), shape)
+            .border(1.dp, SearchResultTokens.cardEdge(ink), shape)
             .padding(Spacing.s3),
     ) {
         Row(
@@ -445,8 +436,8 @@ private fun GroupCard(group: SearchGroup, expanded: Boolean, onMore: () -> Unit,
                 .padding(bottom = Spacing.s1)
                 .testTag("hit-${group.title}"),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp).background(ink.accentContainer.copy(alpha = 0.5f), RoundedCornerShape(Radius.m))) {
-                Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp).background(SearchResultTokens.matchFill(ink), RoundedCornerShape(Radius.m))) {
+                Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = SearchResultTokens.match(ink), modifier = Modifier.size(18.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(group.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
