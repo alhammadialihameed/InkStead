@@ -25,6 +25,8 @@ export class IconPaths {
   static readonly undo: string = 'M 9 6.5 L 4.5 11 L 9 15.5 M 5 11 L 14.5 11 C 17.261 11 19.5 13.239 19.5 16 C 19.5 18.761 17.261 21 14.5 21 L 12 21';
   static readonly redo: string = 'M 15 6.5 L 19.5 11 L 15 15.5 M 19 11 L 9.5 11 C 6.739 11 4.5 13.239 4.5 16 C 4.5 18.761 6.739 21 9.5 21 L 12 21';
   static readonly chevronDown: string = 'M 6 9.5 L 12 15.5 L 18 9.5';
+  /** Hide the player: chevron down turned over. */
+  static readonly chevronUp: string = 'M 6 14.5 L 12 8.5 L 18 14.5';
   // The SVG draws dots with a 2.5 stroke; short dashes give the same look at 1.75.
   static readonly more: string = 'M 5.5 12 L 6.5 12 M 11.5 12 L 12.5 12 M 17.5 12 L 18.5 12';
   static readonly close: string = 'M 6 6 L 18 18 M 18 6 L 6 18';
