@@ -7,17 +7,6 @@
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasBars.kt": {
       "raw-control": 1
     },
-    "android/app/src/main/java/org/inkstead/app/canvas/CanvasDialogs.kt": {
-      "fixed-color": 1,
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/canvas/CanvasSidebar.kt": {
-      "raw-control": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/canvas/CanvasViews.kt": {
-      "token-opacity": 2
-    },
     "android/app/src/main/java/org/inkstead/app/crash/CrashUi.kt": {
       "raw-control": 1
     },
@@ -34,22 +23,11 @@
     "android/app/src/main/java/org/inkstead/app/editor/CanvasPainter.kt": {
       "fixed-color": 1
     },
-    "android/app/src/main/java/org/inkstead/app/editor/EditorPanels.kt": {
-      "fixed-color": 3
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/NotebookFind.kt": {
-      "fixed-color": 2
-    },
     "android/app/src/main/java/org/inkstead/app/editor/PenBox.kt": {
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/StrokeReplay.kt": {
-      "fixed-color": 1,
       "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/TemplatePicker.kt": {
-      "raw-control": 1,
-      "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/graph/GraphPanel.kt": {
       "token-opacity": 1
@@ -117,10 +95,6 @@
     "android/app/src/main/java/org/inkstead/app/study/CardMarks.kt": {
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/study/FlashcardPanel.kt": {
-      "fixed-color": 2,
-      "token-opacity": 1
-    },
     "android/app/src/main/java/org/inkstead/app/study/NotebookCards.kt": {
       "fixed-color": 3
     },
@@ -159,9 +133,7 @@
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryComponents.kt": {
-      "fixed-color": 1,
-      "raw-control": 1,
-      "token-opacity": 1
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryReadyCard.kt": {
       "raw-control": 1,
@@ -169,10 +141,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt": {
       "raw-control": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/SearchScreen.kt": {
-      "raw-control": 1,
-      "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsMore.kt": {
       "raw-control": 1

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.study
 
+import org.inkstead.inkdesign.FlashcardTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
@@ -169,7 +170,7 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                     CardDraft.AnswerMode.Write -> {
                         val shape = RoundedCornerShape(Radius.m)
                         Box(Modifier.fillMaxWidth().background(ink.page, shape).border(1.dp, ink.outline, shape)) {
-                            ScratchPad(written, ink = Color(0xFF1A1A1A), line = Color.Transparent, height = 140.dp)
+                            ScratchPad(written, ink = FlashcardTokens.ink(ink), line = Color.Transparent, height = 140.dp)
                         }
                     }
                 }
@@ -434,7 +435,7 @@ private fun OcclusionCanvas(draft: OcclusionDraft, onShape: (OcclusionShape) -> 
         for (shape in draft.shapes) {
             val topLeft = Offset(frame.left + (shape.x * frame.width).toFloat(), frame.top + (shape.y * frame.height).toFloat())
             val sz = Size((shape.width * frame.width).toFloat(), (shape.height * frame.height).toFloat())
-            drawRect(Color.Gray.copy(alpha = 0.75f), topLeft, sz)
+            drawRect(FlashcardTokens.label(ink), topLeft, sz, alpha = 0.75f)
             drawRect(ink.accent, topLeft, sz, style = Stroke(1.5.dp.toPx()))
         }
         drag?.let { r ->
