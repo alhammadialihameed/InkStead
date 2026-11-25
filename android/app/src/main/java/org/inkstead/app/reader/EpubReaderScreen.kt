@@ -536,13 +536,13 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                     Text(
                         stringResource(R.string.reader_controls_hint),
                         style = MaterialTheme.typography.labelMedium,
-                        color = ink.onSurface.copy(alpha = 0.8f),
+                        color = ink.onSurfaceMuted,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = 64.dp)
                             .clip(RoundedCornerShape(50))
                             .background(ink.surface)
-                            .border(1.dp, ink.onSurface.copy(alpha = 0.15f), RoundedCornerShape(50))
+                            .border(1.dp, ink.outline, RoundedCornerShape(50))
                             .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                             .testTag("epubControlsHint"),
                     )
@@ -577,7 +577,7 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
         }
         // ePub A3: the contents drawer over the page, from the leading side.
         panel?.let { p ->
-            Box(Modifier.fillMaxSize().background(ink.scrim.copy(alpha = 0.22f)).clickable(interactionSource = null, indication = null) { panel = null })
+            Box(Modifier.fillMaxSize().background(ink.scrim).clickable(interactionSource = null, indication = null) { panel = null })
             EpubDrawer(
                 book = book,
                 panel = p,
@@ -1098,7 +1098,7 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (on) ink.accentContainer.copy(alpha = 0.45f) else ink.surfaceRaised)
+                            .background(if (on) ink.accentContainer else ink.surfaceRaised)
                             .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(12.dp))
                             .clickable { onChange(settings.copy(font = f)) }
                             .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on; contentDescription = name }

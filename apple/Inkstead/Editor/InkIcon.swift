@@ -13,6 +13,9 @@ enum InkIcon: String {
     // Media and devices, from design/icons (#637): the player, Send, and the devices of sync and sharing.
     case play, pause, stop, send, skipBack, skipForward, tablet, phone, laptop
 
+    /// Filled as well as stroked, as its design file is.
+    var isFilled: Bool { self == .play }
+
     var pathData: String {
         switch self {
         case .pen: "M17.5 3.6a2.1 2.1 0 0 1 3 3L9 18.1l-4 1 1-4z M15.4 5.7l3 3"
@@ -99,10 +102,13 @@ struct InkIconView: View {
     var size: CGFloat = 22
 
     var body: some View {
-        IconShape(cgPath: SVGPath.parse(icon.pathData))
+        let shape = IconShape(cgPath: SVGPath.parse(icon.pathData))
+        shape
             .stroke(style: StrokeStyle(
                 lineWidth: icon.lineWidth * size / 24, lineCap: .round, lineJoin: .round
             ))
+            // The filled icons of design/icons (play: Ali's choice, #650) fill the same path as well.
+            .background { if icon.isFilled { shape.fill() } }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

@@ -39,10 +39,35 @@ public struct InkGallery: View {
     @State private var sent = 0
     @State private var line = ""
     @State private var added = 0
+    @State private var imported = 0
+    @State private var overdueOpen = true
+    @State private var popoverOpen = false
+    @State private var paper = "white"
+    @State private var sheetOpen = false
+    @State private var menuOpen = false
+    @State private var sortBy = "edited"
+    @State private var colorOpen = false
+    @State private var findQuery = "pendulum"
+    @State private var match = 2
+    @State private var goTo = 0
+    @State private var switcherQuery = "phy"
+    @State private var switched = "none"
+    @State private var fingerDraws = false
+    @State private var split = 0.5
+    @State private var openTab: String? = "lecture"
+    @State private var tabsOpen = ["notes", "lecture", "lab"]
+    @State private var windowOffset = CGSize.zero
+    @State private var windowSize = CGSize(width: 280, height: 200)
+    @State private var docked = 0
 
-    public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
+    /// The sections shown, by title, or every section when nil (`-design.gallery "Slider|Stepper"`): a test opens only
+    /// its own, short page instead of scrolling a long one.
+    private let only: Set<String>?
+
+    public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false, only: Set<String>? = nil) {
         _theme = State(initialValue: theme)
         _rightToLeft = State(initialValue: rightToLeft)
+        self.only = only
     }
 
     public var body: some View {
@@ -67,6 +92,13 @@ public struct InkGallery: View {
                 section("Font picker") { fonts }
                 section("Calendar") { calendars }
                 section("Composer") { composers }
+                section("Card") { cards }
+                section("Section header") { sectionHeaders }
+                section("Popover, Sheet") { presented }
+                section("List menu, Edit bar") { menusAndBars }
+                section("Find bar, Page pill, Quick switcher") { finding }
+                section("Toolbar") { toolbarAndSidebar }
+                section("Split view, Document tabs, Floating window") { workspace }
             }
             .padding(Tokens.Spacing.s4)
         }
@@ -92,10 +124,13 @@ public struct InkGallery: View {
         }
     }
 
+    @ViewBuilder
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            content()
+        if only?.contains(title) ?? true {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                content()
+            }
         }
     }
 
@@ -420,6 +455,153 @@ public struct InkGallery: View {
         }
     }
 
+    private var cards: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            GroupBox {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text("4 devices, last change 2 minutes ago")
+                    InkInfoRow(Text("Pages"), value: Text(verbatim: "42"))
+                }
+            } label: {
+                Label("Synced", systemImage: "checkmark.icloud")
+            }
+            .groupBoxStyle(.inkCard)
+            .accessibilityIdentifier("gallery.card.status")
+            Button { imported += 1 } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Import PDF").font(.headline)
+                    Text("From Files or another app").font(.subheadline)
+                }
+            }
+            .buttonStyle(.inkCardButton)
+            .accessibilityIdentifier("gallery.card.action")
+            Text("Imported \(imported)").font(.caption).accessibilityIdentifier("gallery.card.imported")
+        }
+    }
+
+    private var sectionHeaders: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSectionHeader(Text("Overdue"), count: Text(verbatim: "2"), isOverdue: true, isExpanded: $overdueOpen,
+                             actionLabel: Text("Move to today"), action: {})
+                .accessibilityIdentifier("gallery.header.overdue")
+            if overdueOpen {
+                Text("Hand in the lab report").accessibilityIdentifier("gallery.header.row")
+            }
+            InkSectionHeader(Text("Today"))
+            InkSettingsGroupHeader(Text("Sync"))
+        }
+    }
+
+    private var presented: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            Button("Paper") { popoverOpen = true }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.popover.open")
+                .inkPopover(isPresented: $popoverOpen) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        ForEach(["white", "cream", "gray"], id: \.self) { name in
+                            InkPopoverOption(isSelected: paper == name, action: { paper = name }) {
+                                Text(verbatim: name.capitalized).font(.caption)
+                            }
+                        }
+                    }
+                }
+            Button("New folder") { sheetOpen = true }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.sheet.open")
+                .inkSheet(isPresented: $sheetOpen, detents: [.medium, .large]) {
+                    NavigationStack {
+                        Text("Name and color")
+                            .navigationTitle(Text("New folder"))
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { sheetOpen = false } }
+                            }
+                    }
+                }
+        }
+    }
+
+    private var menusAndBars: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Button("Sort") { menuOpen = true }
+                .buttonStyle(.inkSecondary)
+                .accessibilityIdentifier("gallery.menu.open")
+                .inkMenu(isPresented: $menuOpen) {
+                    InkMenuSection(Text("Sort by")) {
+                        InkMenuItem(Text("Name"), mark: .tick(sortBy == "name")) { sortBy = "name" }
+                        InkMenuItem(Text("Date edited"), mark: .tick(sortBy == "edited")) { sortBy = "edited" }
+                    }
+                    InkMenuSection(separated: true) {
+                        InkMenuItem(Text("Delete"), systemImage: "trash", destructive: true) {}
+                    }
+                }
+            Text("Sorted by \(sortBy)").font(.caption).accessibilityIdentifier("gallery.menu.sorted")
+            InkEditBar(Text("Selection actions")) {
+                InkEditBarItem(Text("Cut"), systemImage: "scissors") {}
+                InkEditBarItem(Text("Copy"), systemImage: "doc.on.doc") {}
+                InkEditBarItem(Text("Color"), systemImage: "paintpalette", isOpen: colorOpen) { colorOpen.toggle() }
+            }
+            .accessibilityIdentifier("gallery.editBar")
+        }
+    }
+
+    private var finding: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkFindBar(Text("Find in notebook"), query: $findQuery, count: Text("\(match) of 6"), canStep: true,
+                       previousLabel: Text("Previous match"), nextLabel: Text("Next match"), doneLabel: Text("Done"),
+                       onPrevious: { match = max(1, match - 1) }, onNext: { match = min(6, match + 1) }, onDone: {},
+                       focusOnAppear: false)
+                .accessibilityIdentifier("gallery.find")
+            InkPagePill(page: 47, of: 48, zoom: Text(verbatim: "150 %"), label: Text("Page 47 of 48")) { goTo += 1 }
+                .accessibilityIdentifier("gallery.pill")
+            Text("Go to opened \(goTo)").font(.caption).accessibilityIdentifier("gallery.pill.opened")
+            InkQuickSwitcher(Text("Go to"), query: $switcherQuery, results: [
+                InkSwitcherResult(id: "1", name: "Physics lab", place: "Physics", systemImage: "book.closed", shortcut: "⌘1"),
+                InkSwitcherResult(id: "2", name: "Physics notes", place: "Physics", systemImage: "doc.text", shortcut: "⌘2"),
+            ], noMatch: Text("No notebook or note by that name"), focusOnAppear: false) { switched = $0.name }
+            Text("Switched to \(switched)").font(.caption).accessibilityIdentifier("gallery.switcher.opened")
+        }
+    }
+
+    private var toolbarAndSidebar: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack {
+                InkToolbarTitle(Text(verbatim: "Physics lab"), context: Text("Physics, Notebook"))
+                Spacer()
+                InkToolbarToggle(Text("Draw with finger"), systemImage: "hand.draw", isOn: $fingerDraws)
+                    .accessibilityIdentifier("gallery.toolbar.finger")
+            }
+        }
+    }
+
+    private var workspace: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            InkSplitView(fraction: $split, label: Text("Divider")) {
+                Text("Lecture 4.pdf").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } trailing: {
+                Text("Physics lab").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(height: 160)
+            .accessibilityIdentifier("gallery.split")
+            InkDocumentTabs(
+                tabs: tabsOpen.map { InkDocumentTab(id: $0, title: $0 == "lecture" ? "Lecture 4.pdf" : $0.capitalized, systemImage: "doc") },
+                selection: $openTab,
+                closeLabel: { Text("Close \($0.title)") },
+                onClose: { tab in tabsOpen.removeAll { $0 == tab.id } }
+            )
+            .accessibilityIdentifier("gallery.docTabs")
+            ZStack(alignment: .topLeading) {
+                Color.clear.frame(height: 260)
+                InkFloatingWindow(Text(verbatim: "Lecture 4.pdf"), offset: $windowOffset, size: $windowSize,
+                                  moveLabel: Text("Move window"), dockLabel: Text("Dock beside"), closeLabel: Text("Close window"),
+                                  onDock: { docked += 1 }, onClose: {}) {
+                    Text("Page 3")
+                }
+            }
+            Text("Docked \(docked)").font(.caption).accessibilityIdentifier("gallery.window.docked")
+        }
+    }
+
     private func sample(_ variant: InkButtonStyle.Variant, pressed: Bool = false, focused: Bool = false, enabled: Bool = true) -> some View {
         let label = variant == .icon ? AnyView(Label("More", systemImage: "ellipsis")) : AnyView(Text(variant.rawValue.capitalized))
         return InkButtonBody(label: label, variant: variant, pressed: pressed, enabledOverride: enabled, focusedOverride: focused)
@@ -444,3 +626,47 @@ public struct InkGallery: View {
 
 #Preview("Light") { InkGallery() }
 #Preview("Dark, Arabic") { InkGallery(theme: .dark, rightToLeft: true) }
+
+/// The panels of a screen, on a page of their own (`-design.gallery panels`): a Side panel and a Sidebar belong at a
+/// screen's root, and on the main gallery page they changed how the whole page laid out.
+public struct InkPanelsGallery: View {
+    @State private var panelOpen = false
+    @State private var sidebarPick = "physics"
+
+    @Environment(\.inkColors) private var colors
+
+    public init() {}
+
+    public var body: some View {
+        NavigationStack {
+            List(selection: Binding<String?>(get: { sidebarPick }, set: { if let new = $0 { sidebarPick = new } })) {
+                Section {
+                    ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { item in
+                        InkSidebarRow(Text(verbatim: item.1), systemImage: "folder", count: Text(verbatim: item.2), isSelected: sidebarPick == item.0)
+                            .tag(Optional(item.0))
+                            .listRowBackground(InkSidebarRowBackground(isSelected: sidebarPick == item.0))
+                    }
+                } header: {
+                    InkSettingsGroupHeader(Text("Folders"))
+                }
+                Section {
+                    Text(verbatim: "Sidebar: \(sidebarPick)").accessibilityIdentifier("gallery.sidebar.pick")
+                    Button("Pages") { panelOpen.toggle() }
+                        .buttonStyle(.inkSecondary)
+                        .accessibilityIdentifier("gallery.panel.open")
+                }
+            }
+            .accessibilityIdentifier("gallery.sidebar")
+            .navigationTitle(Text("Panels"))
+        }
+        .inkSidePanel(isPresented: $panelOpen) {
+            VStack(alignment: .leading) {
+                Text("Pages").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Page 42, Pendulum")
+            }
+            .padding(Tokens.Spacing.s4)
+        }
+        .background(colors.surface)
+        .accessibilityIdentifier("gallery.panels")
+    }
+}

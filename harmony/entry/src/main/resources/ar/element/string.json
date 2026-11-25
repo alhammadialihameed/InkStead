@@ -1125,6 +1125,10 @@
       "value": "اختبار الاتصال"
     },
     {
+      "name": "diag_testing",
+      "value": "جارٍ الفحص…"
+    },
+    {
       "name": "diag_copy",
       "value": "نسخ التشخيص"
     },
