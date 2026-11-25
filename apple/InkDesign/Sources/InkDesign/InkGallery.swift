@@ -132,6 +132,15 @@ public struct InkGallery: View {
                 section("Recognition result") { InkGalleryRecognition() }
                 section("Ask card") { InkGalleryAskCard() }
                 section("Note views panel") { InkGalleryNoteViews() }
+                section("Camera controls") { InkGalleryCamera() }
+                section("Crop handles") { InkGalleryCrop() }
+                section("QR pairing") { InkGalleryPairing() }
+                section("Recovery code") { InkGalleryRecovery() }
+                section("Device row") { InkGalleryDevices() }
+                section("Sharing row") { InkGallerySharing() }
+                section("Author colors") { InkGalleryAuthors() }
+                section("App lock") { InkGalleryAppLock() }
+                section("Onboarding step") { InkGalleryOnboarding() }
             }
             .padding(Tokens.Spacing.s4)
         }
