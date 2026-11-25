@@ -3,10 +3,8 @@
 package org.inkstead.app.scan
 
 import android.text.format.Formatter
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,18 +20,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +46,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
@@ -74,7 +64,9 @@ import java.util.Locale
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSettingsValueRow
 import org.inkstead.inkdesign.InkSwitch
+import org.inkstead.inkdesign.InkTextField
 
 /**
  * Save scan (Save A1 to A3): New PDF, Notebook pages or Note attachment, the name and folder (or
@@ -151,23 +143,12 @@ internal fun ScanSaveSheet(
                         Text(stringResource(R.string.scan_insert_hint, range.first, range.last), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                     form.destination == ScanDestination.NoteAttachment -> {
-                        Label(R.string.scan_note)
-                        OutlinedButton(
+                        InkSettingsValueRow(
+                            title = stringResource(R.string.scan_note),
+                            value = noteName?.let(::isolate) ?: stringResource(R.string.scan_pick_note),
                             onClick = { picking = true },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, ink.outline),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanPickNote"),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_note), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-                            Text(
-                                noteName?.let(::isolate) ?: stringResource(R.string.scan_pick_note),
-                                color = ink.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(start = Spacing.s2),
-                            )
-                            Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
-                        }
+                            modifier = Modifier.testTag("scanPickNote"),
+                        )
                         Text(stringResource(R.string.scan_note_end), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                         NameField(R.string.scan_file_name, form.name) { onForm(form.copy(name = it)) }
                         form.notePath?.let { note ->
@@ -181,7 +162,6 @@ internal fun ScanSaveSheet(
                     }
                     else -> {
                         NameField(R.string.scan_name, form.name) { onForm(form.copy(name = it)) }
-                        Label(R.string.scan_folder)
                         FolderPicker(repository, form.folder) { onForm(form.copy(folder = it)) }
                         Text(
                             if (form.destination == ScanDestination.NotebookPages) stringResource(R.string.scan_new_notebook_hint) else ScanSave.pathLine(form),
@@ -195,29 +175,18 @@ internal fun ScanSaveSheet(
                 val problem = ScanSave.problem(form, count, intoNotebook)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
                     InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Secondary, enabled = !flow.saving, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("scanSaveCancel"))
-                    Button(
-                        onClick = onSave,
+                    val title = (origin as? ScanOrigin.Notebook)?.title.orEmpty()
+                    InkButton(
+                        if (flow.saving) stringResource(R.string.scan_saving)
+                        else when (form.destination) {
+                            ScanDestination.Pdf -> stringResource(R.string.scan_save_pdf)
+                            ScanDestination.NotebookPages -> if (intoNotebook) pluralStringResource(R.plurals.scan_add_to, count, count, isolate(title)) else stringResource(R.string.scan_create_notebook)
+                            ScanDestination.NoteAttachment -> stringResource(R.string.scan_attach)
+                        },
+                        onSave,
                         enabled = problem == null && !flow.saving,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
                         modifier = Modifier.weight(2f).heightIn(min = 48.dp).testTag("scanSaveGo"),
-                    ) {
-                        if (flow.saving) {
-                            CircularProgressIndicator(color = ink.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        } else {
-                            val title = (origin as? ScanOrigin.Notebook)?.title.orEmpty()
-                            Text(
-                                when (form.destination) {
-                                    ScanDestination.Pdf -> stringResource(R.string.scan_save_pdf)
-                                    ScanDestination.NotebookPages -> if (intoNotebook) pluralStringResource(R.plurals.scan_add_to, count, count, isolate(title)) else stringResource(R.string.scan_create_notebook)
-                                    ScanDestination.NoteAttachment -> stringResource(R.string.scan_attach)
-                                },
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                    )
                 }
                 when (problem) {
                     SaveProblem.NoName -> Hint(R.string.scan_need_name)
@@ -248,14 +217,7 @@ private fun Label(text: Int) {
 
 @Composable
 private fun NameField(label: Int, value: String, onValue: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValue,
-        singleLine = true,
-        label = { Text(stringResource(label)) },
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().testTag("scanName"),
-    )
+    InkTextField(value, onValue, stringResource(label), modifier = Modifier.fillMaxWidth().testTag("scanName"))
 }
 
 /** One of the three destinations, a card with its icon, ringed in the accent when chosen. */
@@ -308,16 +270,12 @@ private fun FolderPicker(repository: InkRepository, folder: String, onFolder: (S
             .let { if (folder in it) it else it + folder }
     }
     Box {
-        OutlinedButton(
+        InkSettingsValueRow(
+            title = stringResource(R.string.scan_folder),
+            value = isolate(if (folder.isEmpty()) folderLabel(context, "") else folder),
             onClick = { open = true },
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, ink.outline),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("scanFolder"),
-        ) {
-            Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(18.dp))
-            Text(isolate(if (folder.isEmpty()) folderLabel(context, "") else folder), color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = Spacing.s2))
-            Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
-        }
+            modifier = Modifier.testTag("scanFolder"),
+        )
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             folders.forEach { f ->
                 DropdownMenuItem(

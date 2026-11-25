@@ -40,6 +40,8 @@ each element is `design/elements/*.json`; the code library is `android/inkdesign
   person's own color (the ink palette's black or the light page's white, whichever contrasts more).
 - **The pairing QR code** stays black on white so every camera reads it; the join camera's finder takes the dark set.
 - **The six pairing word fields** stay Material fields: an error line under each would break their two-column grid.
+- **The eye comfort schedule** keeps Material's time picker in its dialog: InkDesign has no clock face, and the
+  system's is the one people know. Buttons that used to spin while working now say so instead (Saving…, Joining…).
 
 ## For later (feature gaps, not Phase 3)
 

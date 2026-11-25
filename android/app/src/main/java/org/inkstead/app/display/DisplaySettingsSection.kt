@@ -2,6 +2,8 @@
 
 package org.inkstead.app.display
 
+import org.inkstead.inkdesign.InkSlider
+import org.inkstead.inkdesign.InkFilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -177,12 +179,7 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = Spacing.s4).horizontalScroll(rememberScrollState()),
                 ) {
                     ToolbarPlacement.entries.forEach { place ->
-                        FilterChip(
-                            selected = display.toolbar.placement == place,
-                            onClick = { display.updatePlacement(place) },
-                            label = { Text(placementLabel(place)) },
-                            modifier = Modifier.testTag("placement-${place.stored}"),
-                        )
+                        InkFilterChip(placementLabel(place), display.toolbar.placement == place, { display.updatePlacement(place) }, modifier = Modifier.testTag("placement-${place.stored}"))
                     }
                 }
                 Label(stringResource(R.string.display_on_toolbar))
@@ -224,12 +221,8 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                         )
                         Text(stringResource(tool.label), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
                         // Buttons that do what the drag does, for TalkBack and keyboards.
-                        IconButton(onClick = { display.moveTool(index, index - 1) }, enabled = index > 0) {
-                            Text("↑", color = ink.onSurface)
-                        }
-                        IconButton(onClick = { display.moveTool(index, index + 1) }, enabled = index < tools.size - 1) {
-                            Text("↓", color = ink.onSurface)
-                        }
+                        InkIconButton(painterResource(R.drawable.ic_chevron_up), stringResource(R.string.cv_move_up), { display.moveTool(index, index - 1) }, enabled = index > 0, tint = ink.onSurface)
+                        InkIconButton(painterResource(R.drawable.ic_chevron_down), stringResource(R.string.cv_move_down), { display.moveTool(index, index + 1) }, enabled = index < tools.size - 1, tint = ink.onSurface)
                         val removeLabel = stringResource(R.string.display_remove, stringResource(tool.label))
                         InkIconButton(painterResource(R.drawable.ic_close), null, { display.removeTool(id) }, modifier = Modifier.semantics { contentDescription = removeLabel }.testTag("toolbarRemove-$id"), tint = ink.onSurface)
                     }
@@ -265,20 +258,15 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
 private fun StrengthRow(value: Double, onChange: (Double) -> Unit) {
     val ink = LocalInkColors.current
     var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
-        Row {
-            Text(stringResource(R.string.display_strength), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            Text("${(local * 100).roundToInt()} %", style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-        }
-        Slider(
-            value = local,
-            onValueChange = { local = it },
-            onValueChangeFinished = { onChange((local * 20).roundToInt() / 20.0) },
-            valueRange = 0.1f..1f,
-            colors = SliderDefaults.colors(thumbColor = ink.accent, activeTrackColor = ink.accent),
-            modifier = Modifier.testTag("eyeComfortStrength"),
-        )
-    }
+    InkSlider(
+        label = stringResource(R.string.display_strength),
+        value = local,
+        onValue = { local = it },
+        valueText = "${(local * 100).roundToInt()} %",
+        valueRange = 0.1f..1f,
+        onValueEnd = { onChange((it * 20).roundToInt() / 20.0) },
+        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("eyeComfortStrength"),
+    )
     HorizontalDivider(color = ink.outline)
 }
 
