@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.document.MarkKinds
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -83,6 +85,7 @@ import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.PdfFormFieldTokens
 
 /** Page rectangle to view pixels. */
 private fun ViewTransform.toView(r: DocRect): Pair<Offset, Size> =
@@ -195,7 +198,7 @@ internal fun SelectionOverlay(
         Canvas(Modifier.fillMaxSize()) {
             for (r in rects) {
                 val (o, s) = transform.toView(r)
-                drawRect(ink.accent.copy(alpha = 0.28f), o, s)
+                drawRect(ink.accent, o, s, alpha = 0.28f)
             }
         }
         if (rects.isNotEmpty() && !dragging && text != null) {
@@ -463,13 +466,13 @@ internal fun ExcerptOverlay(
                     for (i in 1 until loop.size) lineTo(transform.toScreenX(loop[i].x), transform.toScreenY(loop[i].y))
                     if (!dragging) close()
                 }
-                if (!dragging) drawPath(path, ink.accent.copy(alpha = 0.08f))
+                if (!dragging) drawPath(path, ink.accent, alpha = 0.08f)
                 drawPath(path, ink.accent, style = outline)
                 return@Canvas
             }
             val a = area ?: return@Canvas
             val (o, s) = transform.toView(a)
-            drawRect(ink.accent.copy(alpha = 0.08f), o, s)
+            drawRect(ink.accent, o, s, alpha = 0.08f)
             drawRect(ink.accent, o, s, style = outline)
         }
         val a = area
@@ -551,7 +554,7 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
             val base = Modifier
                 .absoluteOffset { IntOffset(o.x.roundToInt(), o.y.roundToInt()) }
                 .size(w, h)
-                .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) ink.accent else ink.accent.copy(alpha = 0.6f)))
+                .border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) PdfFormFieldTokens.focus(ink) else PdfFormFieldTokens.edge(ink)))
                 .testTag("field-${f.name}")
             when (f.kind) {
                 FieldKind.Text -> {
@@ -561,10 +564,10 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
                         onValueChange = { if (!f.readOnly) session.setField(f, it) },
                         readOnly = f.readOnly,
                         singleLine = s.height < s.width / 3,
-                        textStyle = TextStyle(color = Color.Black, fontSize = with(density) { fontPx.toSp() }),
-                        cursorBrush = SolidColor(ink.accent),
+                        textStyle = TextStyle(color = InkTokens.Ink.inkBlack, fontSize = with(density) { fontPx.toSp() }),
+                        cursorBrush = SolidColor(PdfFormFieldTokens.caret(ink)),
                         modifier = base
-                            .background(Color(0x1A3FA7E0))
+                            .drawBehind { drawRect(PdfFormFieldTokens.edge(ink), alpha = 0.1f) }
                             .padding(horizontal = 2.dp)
                             .focusRequester(requesters.getValue(f.id)),
                     )
@@ -576,7 +579,8 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = base
-                            .background(Color(0x1A3FA7E0), if (f.kind == FieldKind.Radio) CircleShape else RoundedCornerShape(2.dp))
+                            .clip(if (f.kind == FieldKind.Radio) CircleShape else RoundedCornerShape(2.dp))
+                            .drawBehind { drawRect(PdfFormFieldTokens.edge(ink), alpha = 0.1f) }
                             .clickable(enabled = !f.readOnly) {
                                 when (f.kind) {
                                     FieldKind.Checkbox -> session.setField(f, if (on) "false" else "true")
@@ -592,14 +596,14 @@ internal fun FormOverlay(session: PdfSession, transform: ViewTransform, focusInd
                         if (on) {
                             Canvas(Modifier.fillMaxSize().padding(2.dp)) {
                                 if (f.kind == FieldKind.Radio) {
-                                    drawCircle(Color.Black, radius = size.minDimension / 4)
+                                    drawCircle(PdfFormFieldTokens.mark(ink), radius = size.minDimension / 4)
                                 } else {
                                     val p = androidx.compose.ui.graphics.Path().apply {
                                         moveTo(size.width * 0.2f, size.height * 0.55f)
                                         lineTo(size.width * 0.42f, size.height * 0.78f)
                                         lineTo(size.width * 0.82f, size.height * 0.25f)
                                     }
-                                    drawPath(p, Color.Black, style = Stroke(width = size.minDimension * 0.12f))
+                                    drawPath(p, PdfFormFieldTokens.mark(ink), style = Stroke(width = size.minDimension * 0.12f))
                                 }
                             }
                         }

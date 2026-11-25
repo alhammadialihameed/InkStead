@@ -116,10 +116,6 @@
     "android/app/src/main/java/org/inkstead/app/reader/EpubReaderScreen.kt": {
       "fixed-color": 8
     },
-    "android/app/src/main/java/org/inkstead/app/reader/PdfOverlays.kt": {
-      "fixed-color": 5,
-      "token-opacity": 4
-    },
     "android/app/src/main/java/org/inkstead/app/reader/PdfReaderScreen.kt": {
       "fixed-color": 1
     },
@@ -149,10 +145,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanHost.kt": {
       "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/scan/ScanReview.kt": {
-      "fixed-color": 8,
-      "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanSaveSheet.kt": {
       "raw-control": 4
@@ -220,9 +212,8 @@
       "fixed-color": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt": {
-      "fixed-color": 6,
-      "raw-control": 1,
-      "token-opacity": 2
+      "fixed-color": 5,
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/InksteadApp.kt": {
       "raw-control": 1

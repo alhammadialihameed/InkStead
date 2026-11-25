@@ -1580,7 +1580,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                         modifier = Modifier.semantics { heading() },
                     )
                     Surface(
-                        color = ink.warningContainer.copy(alpha = 0.4f),
+                        color = ink.warningContainer,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, ink.warningContainer),
                     ) {
@@ -1665,7 +1665,7 @@ fun MiniCover(item: LibraryItem, modifier: Modifier = Modifier) {
     if (item.kind == ItemKind.Notebook && !item.encrypted) {
         Box(modifier.clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 8.dp, bottomEnd = 8.dp))) {
             org.inkstead.app.looks.NotebookCover(item, fallback = { Box(Modifier.fillMaxSize().background(plainCoverColor(item))) })
-            Box(Modifier.width(4.dp).fillMaxHeight().background(Color.Black.copy(alpha = 0.14f)))
+            Box(Modifier.width(4.dp).fillMaxHeight().background(ink.outline))
         }
     } else {
         Box(
