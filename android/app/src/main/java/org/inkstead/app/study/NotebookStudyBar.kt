@@ -53,6 +53,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.FlashcardTokens
 
 /*
  * Flow 6 in the notebook's title bar and beside the page: "Lasso picks cards" (Make A1) and the
@@ -112,7 +113,7 @@ fun TapeCard(
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier
-            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(10.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .padding(Spacing.s4)
@@ -190,7 +191,7 @@ private fun TapeMadeCard(made: MadeCards, onStudy: ((MadeCards) -> Unit)?, onClo
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier
-            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(10.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .padding(Spacing.s4)
@@ -314,7 +315,7 @@ fun QuickModeBar(cards: NotebookCards, notebook: String, onDone: () -> Unit, mod
                         modifier = Modifier
                             .width(196.dp)
                             .shadow(2.dp, shape)
-                            .background(Color.White, shape)
+                            .background(FlashcardTokens.face(ink), shape)
                             .border(1.dp, ink.outline, shape)
                             .padding(horizontal = 14.dp, vertical = 12.dp)
                             .semantics(mergeDescendants = true) { contentDescription = "$q, $a" },
@@ -332,7 +333,7 @@ fun QuickModeBar(cards: NotebookCards, notebook: String, onDone: () -> Unit, mod
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .shadow(10.dp, pill, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
+                .shadow(10.dp, pill)
                 .background(ink.surfaceRaised, pill)
                 .border(1.dp, ink.outline, pill)
                 .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
