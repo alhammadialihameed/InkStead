@@ -111,6 +111,11 @@ public struct InkGallery: View {
                 section("Sync status") { InkGallerySyncStatus() }
                 section("Tip") { InkGalleryTips() }
                 section("Consent sheet") { InkGalleryConsent() }
+                section("List row") { InkGalleryListRows() }
+                section("Settings rows") { InkGallerySettingsRows() }
+                section("Notebook tile") { InkGalleryTiles() }
+                section("Cover picker") { InkGalleryCoverPicker() }
+                section("Folder look picker") { InkGalleryFolderLook() }
             }
             .padding(Tokens.Spacing.s4)
         }
