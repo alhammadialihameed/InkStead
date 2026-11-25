@@ -293,22 +293,13 @@ export struct CoverSheet {
             .rowsGap(Spacing.s3)
             .width('100%')
 
-            Button({ type: ButtonType.Capsule, stateEffect: true }) {
-              Row({ space: Spacing.s2 }) {
-                SymbolGlyph($r('sys.symbol.picture'))
-                  .fontSize(20)
-                  .fontColor([this.c().accent])
-                Text($r('app.string.looks_choose_picture'))
-                  .fontSize(TypeSize.callout)
-                  .fontColor(this.c().accent)
-              }
-              .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-            }
-            .height(Size.hitTarget)
-            .backgroundColor(this.c().surfaceSunken)
-            .enabled(!this.busy)
-            .onClick(() => this.choosePicture())
-            .id('looksChoosePicture')
+            InkButton({
+              label: $r('app.string.looks_choose_picture'),
+              variant: InkButtonVariant.SECONDARY,
+              available: !this.busy,
+              controlId: 'looksChoosePicture',
+              onTap: () => this.choosePicture()
+            })
           }
           .padding(Spacing.s4)
           .alignItems(HorizontalAlign.Start)

@@ -653,28 +653,18 @@ export struct DeletedPagesRow {
       Text(plural(getContext(this), $r('app.plural.days_left'), d.daysLeft))
         .fontSize(TypeSize.caption)
         .fontColor(d.daysLeft <= 3 ? this.c().danger : this.c().onSurfaceMuted)
-      Button() {
-        Row({ space: Spacing.s1 }) {
-          InkIcon({ path: IconPaths.undo, directional: true, color: this.c().accent, iconSize: 16 })
-          Text($r('app.string.restore'))
-            .fontSize(TypeSize.footnote)
-            .fontWeight(FontWeights.headline)
-            .fontColor(this.c().accent)
+      // "Restore page 3": the page in the words, seen and heard.
+      InkButton({
+        label: getContext(this).resourceManager.getStringSync($r('app.string.restore_page').id, d.page.index + 1),
+        variant: InkButtonVariant.SECONDARY,
+        controlId: `restorePage-${d.page.index + 1}`,
+        onTap: () => {
+          if (this.deletedPages.length <= 1) {
+            this.showsDeleted = false;
+          }
+          this.onRestore(d.page.id);
         }
-      }
-      .type(ButtonType.Capsule)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .accessibilityText(getContext(this).resourceManager.getStringSync($r('app.string.restore_page').id, d.page.index + 1))
-      .onClick(() => {
-        if (this.deletedPages.length <= 1) {
-          this.showsDeleted = false;
-        }
-        this.onRestore(d.page.id);
       })
-      .id(`restorePage-${d.page.index + 1}`)
     }
   }
 

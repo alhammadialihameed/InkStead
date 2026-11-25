@@ -69,6 +69,8 @@ export struct StatsControls {
   @Prop days: number = 30;
   @Prop deck: string = '';
   @Prop decks: DeckCount[] = [];
+  /** The list of decks, opened from the deck button. */
+  @State deckMenuShown: boolean = false;
   onDays: (days: number) => void = () => {
   };
   onDeck: (deck: string) => void = () => {
@@ -76,23 +78,22 @@ export struct StatsControls {
 
   build() {
     Row({ space: Spacing.s2 }) {
-      Button() {
-        Row({ space: 4 }) {
-          Text(this.deck.length === 0 ? $r('app.string.study_all_decks') : deckTitle(this.deck))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurfaceMuted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 14 })
-        }
+      // The deck the numbers are for; a tap opens the list of decks.
+      Column() {
+        InkButton({
+          label: this.deck.length === 0 ? $r('app.string.study_all_decks') : deckTitle(this.deck),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'studyStatsDeck',
+          onTap: () => {
+            this.deckMenuShown = true;
+          }
+        })
       }
-      .type(ButtonType.Normal)
-      .height(40)
-      .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
-      .borderRadius(Radius.m)
-      .backgroundColor(Color.Transparent)
-      .bindMenu(this.deckMenu(), inkMenu())
-      .id('studyStatsDeck')
+      .bindMenu(this.deckMenuShown, this.deckMenu(), inkMenu({
+        onDisappear: () => {
+          this.deckMenuShown = false;
+        }
+      }))
 
       Row({ space: 2 }) {
         ForEach(STAT_RANGES, (d: number) => {

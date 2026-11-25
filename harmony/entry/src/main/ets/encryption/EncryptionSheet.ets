@@ -434,26 +434,14 @@ export struct EncryptionSheet {
 
   @Builder
   primary(label: Resource, busyLabel: Resource, ready: boolean, buttonId: string, action: () => void) {
-    Button() {
-      if (this.busy) {
-        Row({ space: Spacing.s2 }) {
-          LoadingProgress().width(24).height(24).color(this.c().onAccent)
-          Text(busyLabel).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-        }
-      } else {
-        Text(label)
-          .fontColor(this.c().onAccent)
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-      }
-    }
-    .width('100%')
-    .height(Size.hitTarget + 4)
-    .backgroundColor(this.c().accent)
-    .enabled(!this.busy && ready)
-    .opacity(!this.busy && !ready ? 0.5 : 1)
-    .onClick(() => action())
-    .id(buttonId)
+    InkButton({
+      label: this.busy ? busyLabel : label,
+      variant: InkButtonVariant.PRIMARY,
+      available: !this.busy && ready,
+      fill: true,
+      controlId: buttonId,
+      onTap: () => action()
+    })
   }
 
   // Actions
