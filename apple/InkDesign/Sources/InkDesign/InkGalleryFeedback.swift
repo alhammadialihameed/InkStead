@@ -216,7 +216,7 @@ struct InkGalleryTips: View {
                                            onClose: { log = "closed"; shows = false }) : nil)
                 Spacer()
             }
-            Color.clear.frame(height: 130)
+            Color.clear.frame(height: 180)
             Text("Tip \(log)").font(.caption).accessibilityIdentifier("gallery.tip.log")
             InkTipPill(Text("\(waiting) tips")) { waiting = max(waiting - 1, 0); shows = true }
                 .accessibilityIdentifier("gallery.tip.pill")

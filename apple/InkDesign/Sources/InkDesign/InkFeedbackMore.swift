@@ -558,6 +558,7 @@ public struct InkTip: View {
     private let turnOffLabel: Text?
     private let closeLabel: Text
     private let arrowEdge: Edge
+    private let pointerAt: CGFloat?
     private let onGotIt: () -> Void
     private let onTurnOff: (() -> Void)?
     private let onClose: () -> Void
@@ -568,8 +569,10 @@ public struct InkTip: View {
     /// - Parameters:
     ///   - title: "Tip".
     ///   - arrowEdge: the side the pointer is on, toward the thing it explains.
+    ///   - pointerAt: where the pointer sits along that side, from the leading or top end; nil for the middle.
     public init(
         _ title: Text, message: Text, gotItLabel: Text, turnOffLabel: Text? = nil, closeLabel: Text, arrowEdge: Edge = .top,
+        pointerAt: CGFloat? = nil,
         onGotIt: @escaping () -> Void, onTurnOff: (() -> Void)? = nil, onClose: @escaping () -> Void
     ) {
         self.title = title
@@ -578,13 +581,14 @@ public struct InkTip: View {
         self.turnOffLabel = turnOffLabel
         self.closeLabel = closeLabel
         self.arrowEdge = arrowEdge
+        self.pointerAt = pointerAt
         self.onGotIt = onGotIt
         self.onTurnOff = onTurnOff
         self.onClose = onClose
     }
 
     public var body: some View {
-        let shape = InkTipShape(arrowEdge: arrowEdge)
+        let shape = InkTipShape(arrowEdge: arrowEdge, pointerAt: pointerAt)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
                 Image(systemName: "lightbulb").foregroundStyle(TipTokens.label(colors)).accessibilityHidden(true)
@@ -595,15 +599,9 @@ public struct InkTip: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityFocused($focused)
                 Spacer(minLength: 0)
-                Button(action: onClose) {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(TipTokens.close(colors))
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(closeLabel)
-                .padding(.vertical, -Tokens.Spacing.s3)
-                .padding(.trailing, -Tokens.Spacing.s3)
             }
+            // Room for the close button in the corner.
+            .padding(.trailing, Tokens.Size.hitTarget - Tokens.Spacing.s3)
             Rectangle().fill(TipTokens.divider(colors)).frame(height: 1).accessibilityHidden(true)
             HStack(spacing: Tokens.Spacing.s2) {
                 if let turnOffLabel, let onTurnOff {
@@ -620,8 +618,19 @@ public struct InkTip: View {
         }
         .padding(Tokens.Spacing.s3)
         .padding(Edge.Set(arrowEdge), InkTipShape.arrow)
-        .background(shape.fill(TipTokens.container(colors)))
-        .overlay(shape.stroke(TipTokens.edge(colors), lineWidth: 1))
+        // The pointer is measured from the leading end, so the shape turns round in Arabic.
+        .background(shape.fill(TipTokens.container(colors)).flipsForRightToLeftLayoutDirection(true))
+        .overlay(shape.stroke(TipTokens.edge(colors), lineWidth: 1).flipsForRightToLeftLayoutDirection(true))
+        .overlay(alignment: .topTrailing) {
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(TipTokens.close(colors))
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(closeLabel)
+            .padding(arrowEdge == .top ? .top : [], InkTipShape.arrow)
+            .padding(arrowEdge == .trailing ? .trailing : [], InkTipShape.arrow)
+        }
         .frame(maxWidth: 340)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, onClose)
@@ -633,6 +642,7 @@ public struct InkTip: View {
 struct InkTipShape: Shape {
     static let arrow: CGFloat = 8
     var arrowEdge: Edge
+    var pointerAt: CGFloat? = nil
 
     func path(in rect: CGRect) -> Path {
         let a = Self.arrow
@@ -644,20 +654,24 @@ struct InkTipShape: Shape {
         case .trailing: body.size.width -= a
         }
         var path = Path(roundedRect: body, cornerRadius: Tokens.Radius.m, style: .continuous)
+        // The pointer's middle, kept clear of the rounded corners.
+        let lo = Tokens.Radius.m + a
+        let px = pointerAt.map { rect.minX + min(max($0, lo), rect.width - lo) } ?? rect.midX
+        let py = pointerAt.map { rect.minY + min(max($0, lo), rect.height - lo) } ?? rect.midY
         var arrow = Path()
         switch arrowEdge {
         case .top:
-            arrow.move(to: CGPoint(x: rect.midX - a, y: body.minY)); arrow.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
-            arrow.addLine(to: CGPoint(x: rect.midX + a, y: body.minY))
+            arrow.move(to: CGPoint(x: px - a, y: body.minY)); arrow.addLine(to: CGPoint(x: px, y: rect.minY))
+            arrow.addLine(to: CGPoint(x: px + a, y: body.minY))
         case .bottom:
-            arrow.move(to: CGPoint(x: rect.midX - a, y: body.maxY)); arrow.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-            arrow.addLine(to: CGPoint(x: rect.midX + a, y: body.maxY))
+            arrow.move(to: CGPoint(x: px - a, y: body.maxY)); arrow.addLine(to: CGPoint(x: px, y: rect.maxY))
+            arrow.addLine(to: CGPoint(x: px + a, y: body.maxY))
         case .leading:
-            arrow.move(to: CGPoint(x: body.minX, y: rect.midY - a)); arrow.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
-            arrow.addLine(to: CGPoint(x: body.minX, y: rect.midY + a))
+            arrow.move(to: CGPoint(x: body.minX, y: py - a)); arrow.addLine(to: CGPoint(x: rect.minX, y: py))
+            arrow.addLine(to: CGPoint(x: body.minX, y: py + a))
         case .trailing:
-            arrow.move(to: CGPoint(x: body.maxX, y: rect.midY - a)); arrow.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            arrow.addLine(to: CGPoint(x: body.maxX, y: rect.midY + a))
+            arrow.move(to: CGPoint(x: body.maxX, y: py - a)); arrow.addLine(to: CGPoint(x: rect.maxX, y: py))
+            arrow.addLine(to: CGPoint(x: body.maxX, y: py + a))
         }
         arrow.closeSubpath()
         path.addPath(arrow)
@@ -666,32 +680,50 @@ struct InkTipShape: Shape {
 }
 
 public extension View {
-    /// Shows `tip` next to this view while it is non-nil (below it, pointing up), growing from it (a crossfade with
-    /// Reduce Motion, at once in e-ink mode).
-    func inkTip(_ tip: InkTip?) -> some View {
-        modifier(InkTipPresenter(tip: tip))
+    /// Shows `tip` under this view while it is non-nil, its pointer at this view's middle, growing from it (a
+    /// crossfade with Reduce Motion, at once in e-ink mode). `alignment` .leading (the default) lines the bubble up
+    /// with this view's leading edge, .trailing with its trailing edge, for a tool at the end of a bar.
+    func inkTip(_ tip: InkTip?, alignment: HorizontalAlignment = .leading, width: CGFloat = 300) -> some View {
+        modifier(InkTipPresenter(tip: tip, alignment: alignment, width: width))
     }
 }
 
 private struct InkTipPresenter: ViewModifier {
     let tip: InkTip?
+    let alignment: HorizontalAlignment
+    let width: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
     @Environment(\.inkEInk) private var eink
+    @State private var anchor = CGSize.zero
 
     func body(content: Content) -> some View {
         let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
+        let trailing = alignment == .trailing
+        let middle = anchor.width / 2
         content
-            .overlay(alignment: .bottom) {
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { anchor = $0 }
+            .overlay(alignment: trailing ? .topTrailing : .topLeading) {
                 if let tip {
-                    tip.fixedSize(horizontal: false, vertical: true)
-                        .alignmentGuide(.bottom) { $0[.top] }
-                        .transition(motion.moves ? .scale(scale: Tokens.Motion.scaleEnter, anchor: .top).combined(with: .opacity) : .opacity)
-                        .zIndex(1)
+                    tip.withPointer(at: trailing ? width - middle : middle)
+                        .frame(width: width)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .offset(y: anchor.height)
+                        .transition(motion.moves ? .scale(scale: Tokens.Motion.scaleEnter, anchor: trailing ? .topTrailing : .topLeading)
+                            .combined(with: .opacity) : .opacity)
                 }
             }
+            .zIndex(tip == nil ? 0 : 1)
             .animation(motion.change(Tokens.Motion.popover), value: tip != nil)
+    }
+}
+
+extension InkTip {
+    /// The same tip with its pointer at `at` points from the leading end.
+    func withPointer(at: CGFloat) -> InkTip {
+        InkTip(title, message: message, gotItLabel: gotItLabel, turnOffLabel: turnOffLabel, closeLabel: closeLabel,
+               arrowEdge: arrowEdge, pointerAt: at, onGotIt: onGotIt, onTurnOff: onTurnOff, onClose: onClose)
     }
 }
 

@@ -138,5 +138,26 @@ final class InkFeedbackTests: XCTestCase {
             try image.assertClear(x: 20, y: a - 2, "beside the pointer, \(theme.rawValue)")
             try image.assert(x: 20, y: a + 4, is: TipTokens.container(theme.colors), "bubble, \(theme.rawValue)")
         }
+        // Moved toward a tool at the leading end, and mirrored in Arabic.
+        let tip = InkTip(Text("Tip"), message: Text("Tap with two fingers to undo."), gotItLabel: Text("Got it"), closeLabel: Text("Close"),
+                         pointerAt: 40, onGotIt: {}, onClose: {}).frame(width: 300)
+        let a = InkTipShape.arrow
+        try Pixels(tip, theme: .light).assert(x: 40, y: a - 2, is: TipTokens.container(Tokens.Theme.light.colors), "pointer at 40")
+        try Pixels(tip, theme: .light).assertClear(x: 150, y: a - 2, "no pointer in the middle")
+        try Pixels(tip, theme: .light, rightToLeft: true).assert(x: 260, y: a - 2, is: TipTokens.container(Tokens.Theme.light.colors), "pointer at 40, Arabic")
+    }
+
+    /// Nothing of the tip's content reaches into the pointer's band (the close button used to, at iOS text sizes).
+    func testNothingDrawsBesideThePointer() throws {
+        for size in [DynamicTypeSize.large, .xxxLarge] {
+            let tip = InkTip(Text("Tip"), message: Text("Tap with two fingers to undo."), gotItLabel: Text("Got it"),
+                             turnOffLabel: Text("Turn off tips"), closeLabel: Text("Close"), onGotIt: {}, onTurnOff: {}, onClose: {})
+                .frame(width: 300)
+                .environment(\.dynamicTypeSize, size)
+            let image = try Pixels(tip, theme: .light)
+            for x in stride(from: CGFloat(4), to: 296, by: 8) where abs(x - 150) > 12 {
+                try image.assertClear(x: x, y: InkTipShape.arrow - 2, "x \(x), \(size)")
+            }
+        }
     }
 }
