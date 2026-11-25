@@ -4,6 +4,8 @@ import { LengthMetrics } from '@kit.ArkUI';
 import { FontWeights, LineHeight, Radius, Spacing, TypeSize } from '../Tokens';
 import { InkTheme } from '../InkTheme';
 import { InkIcon } from '../InkIcon';
+import { InkOverlay } from '../containers/InkOverlay';
+import { inkPanelShadow } from '../tools/InkToolPanels';
 import { inkString } from '../InkText';
 import { InkCheckedButton, InkSelectedButton, InkSelectedRow } from '../InkA11y';
 import { InkGlyphs } from '../feedback/InkGlyphs';
@@ -288,6 +290,8 @@ export struct InkEmbedBox {
 export struct InkFormatBar {
   @Prop theme: string = '';
   @Prop controlId: string = '';
+  /** Floating over the text (iPad style, and HarmonyOS above the keyboard): lifted by a shadow. */
+  @Prop floating: boolean = false;
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   @BuilderParam content: () => void = this.noContent;
 
@@ -307,11 +311,16 @@ export struct InkFormatBar {
     .borderRadius(Radius.l)
     .backgroundColor(this.look().bar)
     .border({ width: 1, color: this.look().edge })
+    .shadow(inkPanelShadow(!this.floating || InkTheme.isEink(this.mode()), 18))
     .id(this.controlId)
   }
 
+  private mode(): number {
+    return InkTheme.modeFor(this.theme, this.appColorMode);
+  }
+
   private look(): InkFormatBarLook {
-    return InkFormatBarLook.of(InkTheme.colors(InkTheme.modeFor(this.theme, this.appColorMode)));
+    return InkFormatBarLook.of(InkTheme.colors(this.mode()));
   }
 }
 
@@ -330,8 +339,20 @@ export struct InkFormatTool {
   @Prop available: boolean = true;
   @Prop theme: string = '';
   @Prop controlId: string = '';
+  /** A letter drawn as its style looks (B bold, I italic, the link in the code face): '' is the app's face. */
+  @Prop letterFont: string = '';
+  @Prop letterWeight: number = FontWeights.headline;
+  @Prop letterItalic: boolean = false;
+  /** A tool that opens a menu (Callout, More formatting): the menu's items, opened on the tool. */
+  @Prop hasMenu: boolean = false;
+  @BuilderParam menu: () => void = this.noMenu;
+  @State menuShown: boolean = false;
   @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
   onTap: () => void = () => {};
+
+  @Builder
+  noMenu() {
+  }
 
   build() {
     Button({ type: ButtonType.Normal, stateEffect: true }) {
@@ -339,7 +360,9 @@ export struct InkFormatTool {
         if (this.letter.length > 0) {
           Text(this.letter)
             .fontSize(TypeSize.headline)
-            .fontWeight(FontWeights.headline)
+            .fontWeight(this.letterWeight)
+            .fontStyle(this.letterItalic ? FontStyle.Italic : FontStyle.Normal)
+            .fontFamily(this.letterFont.length > 0 ? this.letterFont : 'HarmonyOS Sans')
             .fontColor(this.toolColor())
         } else {
           InkIcon({ path: this.icon, color: this.toolColor(), iconSize: 20 })
@@ -359,7 +382,18 @@ export struct InkFormatTool {
     .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
     .attributeModifier(new InkSelectedButton(this.on))
     .id(this.controlId)
-    .onClick(() => this.onTap())
+    .bindMenu(this.menuShown, this.menu, InkOverlay.menu({
+      onDisappear: () => {
+        this.menuShown = false;
+      }
+    }))
+    .onClick(() => {
+      if (this.hasMenu) {
+        this.menuShown = true;
+      } else {
+        this.onTap();
+      }
+    })
   }
 
   private toolColor(): string {
