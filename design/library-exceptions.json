@@ -998,8 +998,7 @@
       "fixed-color": 3
     },
     "harmony/entry/src/main/ets/study/FlashcardPanel.ets": {
-      "fixed-color": 2,
-      "raw-control": 3
+      "fixed-color": 1
     },
     "harmony/entry/src/main/ets/study/NotebookCards.ets": {
       "fixed-color": 2
@@ -1035,15 +1034,10 @@
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/study/StudyView.ets": {
-      "fixed-color": 1,
-      "raw-control": 3,
       "token-opacity": 1
     },
     "harmony/entry/src/main/ets/sync/ChooseSyncView.ets": {
       "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/sync/JoinViews.ets": {
-      "raw-control": 3
     },
     "harmony/entry/src/main/ets/sync/SyncPanels.ets": {
       "fixed-color": 5
@@ -1057,9 +1051,6 @@
     },
     "harmony/entry/src/main/ets/tasks/TaskDatePicker.ets": {
       "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/tasks/TodoView.ets": {
-      "raw-control": 3
     },
     "harmony/entry/src/main/ets/workspace/WorkspaceView.ets": {
       "raw-control": 1

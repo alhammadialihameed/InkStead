@@ -29,9 +29,8 @@ import {
   tokenQueryAt,
   uncompleteTodo
 } from './TodoTxt';
-import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkCheckbox, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkTextField, InkToolbarButton } from 'inkdesign';
 
 class GroupChoice {
   id: string;
@@ -179,23 +178,18 @@ export struct TodoView {
       .backgroundColor(this.c().surfaceSunken)
       .padding(2)
       Blank()
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.list, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.kn_group_by'))
-      .bindMenu(this.groupMenu(), inkMenu())
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.archive, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.kn_archive_done'))
-      .onClick(() => this.archive())
-      .id('todoArchive')
+      InkToolbarButton({
+        icon: KIcons.list,
+        label: $r('app.string.kn_group_by'),
+        hasMenu: true,
+        menu: (): void => this.groupMenu()
+      })
+      InkToolbarButton({
+        icon: KIcons.archive,
+        label: $r('app.string.kn_archive_done'),
+        controlId: 'todoArchive',
+        onTap: () => this.archive()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
@@ -321,15 +315,12 @@ export struct TodoView {
           onDone: () => this.add()
         })
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(this.c().accent)
-        .enabled(this.input.trim().length > 0)
-        .accessibilityText($r('app.string.kn_add'))
-        .onClick(() => this.add())
+        InkButton({
+          label: $r('app.string.kn_add'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.input.trim().length > 0,
+          onTap: () => this.add()
+        })
       }
       .width('100%')
     }
