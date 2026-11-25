@@ -160,21 +160,14 @@ export struct JoinView {
         this.step(1, $r('app.string.join_step1'), $r('app.string.join_step2'), true)
         this.step(2, $r('app.string.join_step_point'), $r('app.string.join_step_point_body'), this.busy)
         this.step(3, $r('app.string.join_step3'), $r('app.string.join_step3_body'), false)
-        Button() {
-          Row({ space: Spacing.s2 }) {
-            InkIcon({ path: IconPaths.scan, iconSize: 20, color: this.c().onAccent })
-            Text($r('app.string.join_scan'))
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-              .fontColor(this.c().onAccent)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy)
-        .onClick(() => this.scan())
-        .id('joinScan')
+        InkButton({
+          label: $r('app.string.join_scan'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy,
+          fill: true,
+          controlId: 'joinScan',
+          onTap: () => this.scan()
+        })
         Text($r('app.string.join_camera_note'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -232,26 +225,16 @@ export struct JoinView {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().danger)
         }
-        Button() {
-          if (this.busy) {
-            Row({ space: Spacing.s2 }) {
-              LoadingProgress().width(24).height(24).color(this.c().onAccent)
-              Text($r('app.string.join_working')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-            }
-          } else {
-            Text($r('app.string.join_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.wordsReady() && serverAddress(this.server).length > 0 &&
-          this.deviceName.trim().length > 0)
-        .onClick(() => this.join(joinedWords(this.words)))
-        .id('joinPair')
+        // While pairing runs the button says so and waits.
+        InkButton({
+          label: this.busy ? $r('app.string.join_working') : $r('app.string.join_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy && this.wordsReady() && serverAddress(this.server).length > 0 &&
+            this.deviceName.trim().length > 0,
+          fill: true,
+          controlId: 'joinPair',
+          onTap: () => this.join(joinedWords(this.words))
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -508,26 +491,15 @@ export struct RecoverView {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().danger)
         }
-        Button() {
-          if (this.busy) {
-            Row({ space: Spacing.s2 }) {
-              LoadingProgress().width(24).height(24).color(this.c().onAccent)
-              Text($r('app.string.recover_working')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-            }
-          } else {
-            Text($r('app.string.recover_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.code.trim().length > 0 && this.server.trim().length > 0 &&
-          this.deviceName.trim().length > 0)
-        .onClick(() => this.recover())
-        .id('recoverButton')
+        InkButton({
+          label: this.busy ? $r('app.string.recover_working') : $r('app.string.recover_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy && this.code.trim().length > 0 && this.server.trim().length > 0 &&
+            this.deviceName.trim().length > 0,
+          fill: true,
+          controlId: 'recoverButton',
+          onTap: () => this.recover()
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.collab
 
+import org.inkstead.inkdesign.InkFilterChip
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -22,11 +23,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -472,17 +471,12 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger)
                 }
                 Spacer(Modifier.height(Spacing.s4))
-                Button(
-                    onClick = ::start,
+                InkButton(
+                    stringResource(if (step == JoinStep.Starting) R.string.collab_joining else R.string.collab_join),
+                    ::start,
                     enabled = step == JoinStep.Form && link.isNotBlank() && name.isNotBlank(),
                     modifier = Modifier.testTag("joinStart"),
-                ) {
-                    if (step == JoinStep.Starting) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text(stringResource(R.string.collab_join))
-                    }
-                }
+                )
             }
         }
     }
@@ -662,7 +656,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
             SheetSection(stringResource(R.string.collab_invite_people))
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 MemberRole.INVITABLE.forEach { r ->
-                    FilterChip(selected = inviteRole == r, onClick = { inviteRole = r }, label = { Text(roleLabel(r)) }, modifier = Modifier.testTag("inviteRole-${r.name}"))
+                    InkFilterChip(roleLabel(r), inviteRole == r, { inviteRole = r }, modifier = Modifier.testTag("inviteRole-${r.name}"))
                 }
             }
             if (!overLan) {
@@ -892,9 +886,13 @@ fun ShareItemDialog(repository: InkRepository, item: LibraryItem, onDismiss: () 
             }
         },
         confirmButton = {
-            Button(onClick = ::share, enabled = !busy && name.isNotBlank() && service != null, modifier = Modifier.testTag("shareItemConfirm")) {
-                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.collab_share_item_action))
-            }
+            InkButton(
+                stringResource(if (busy) R.string.collab_sharing else R.string.collab_share_item_action),
+                ::share,
+                style = InkButtonStyle.Quiet,
+                enabled = !busy && name.isNotBlank() && service != null,
+                modifier = Modifier.testTag("shareItemConfirm"),
+            )
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, enabled = !busy) },
         modifier = Modifier.testTag("shareItemDialog"),

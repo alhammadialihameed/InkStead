@@ -125,6 +125,9 @@ import org.inkstead.app.workspace.notebookDropTarget
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkToolbarButton
+import org.inkstead.inkdesign.InkToolbarToggle
+import org.inkstead.inkdesign.TipTokens
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(
@@ -1042,7 +1045,7 @@ fun NotebookEditorScreen(
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .padding(end = Spacing.s4, bottom = 136.dp)
-                                        .background(ink.surfaceSunken.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                                        .background(ink.surfaceSunken, RoundedCornerShape(12.dp))
                                         .padding(horizontal = Spacing.s3, vertical = 4.dp)
                                         .testTag("flowPageNumber"),
                                 )
@@ -1759,21 +1762,14 @@ private fun TitleBar(
 }
 
 @Composable
-internal fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
+internal fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, onClick: () -> Unit) {
+    // A title bar button (toolbar.json): a toggle where it has an on state ([pressed]), a plain button otherwise.
+    val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
     org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = if (pressed) ink.accentContainer else Color.Transparent,
-                contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
-                disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
-            ),
-            modifier = Modifier
-                .then(if (tag != null) Modifier.testTag(tag) else Modifier),
-        ) {
-            Icon(painterResource(icon), contentDescription = stringResource(label))
+        if (pressed != null) {
+            InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled)
+        } else {
+            InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled)
         }
     }
 }
@@ -2010,9 +2006,11 @@ private fun TipBubble(
     modifier: Modifier,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val bg = Color(0xFF152022)
-    val fg = Color(0xFFFFFFFF)
-    val muted = Color(0xFFB9C6C8)
+    // The tip (tip.json): the raised container with its edge, its title and line, the accent mark.
+    val ink = LocalInkColors.current
+    val bg = TipTokens.container(ink)
+    val fg = TipTokens.text(ink)
+    val muted = TipTokens.quietAction(ink)
     val width = 340.dp
     var left by remember { mutableStateOf(0f) }
     var boxWidth by remember { mutableStateOf(0f) }
@@ -2035,17 +2033,17 @@ private fun TipBubble(
                 .semantics(mergeDescendants = false) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
                 .testTag("tip-${tip.stored}"),
         ) {
-            androidx.compose.material3.Surface(color = bg, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), shadowElevation = 8.dp) {
+            androidx.compose.material3.Surface(color = bg, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, TipTokens.edge(ink)), shadowElevation = 8.dp) {
                 Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 10.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(32.dp).background(Color(0xFF2A3A3D), androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
+                            modifier = Modifier.size(32.dp).background(ink.accentContainer, androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
                         ) {
                             Icon(
                                 painterResource(if (tip == org.inkstead.app.ui.TipId.LassoDrag) R.drawable.ic_lasso else R.drawable.ic_undo),
                                 contentDescription = null,
-                                tint = Color(0xFF7FD3DF),
+                                tint = TipTokens.label(ink),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -2056,16 +2054,9 @@ private fun TipBubble(
                         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.tip_dismiss), onGotIt, modifier = Modifier.size(40.dp).testTag("tipClose"), tint = muted, iconModifier = Modifier.size(16.dp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Spacing.s2)) {
-                        androidx.compose.material3.Button(
-                            onClick = onGotIt,
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = fg, contentColor = bg),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
-                            modifier = Modifier.heightIn(min = 40.dp).testTag("tipGotIt"),
-                        ) { Text(stringResource(R.string.tip_got_it), style = MaterialTheme.typography.labelLarge) }
+                        InkButton(stringResource(R.string.tip_got_it), onGotIt, modifier = Modifier.testTag("tipGotIt"))
                         Spacer(Modifier.weight(1f))
-                        androidx.compose.material3.TextButton(onClick = onTurnOff, modifier = Modifier.testTag("tipTurnOff")) {
-                            Text(stringResource(R.string.tip_turn_off), style = MaterialTheme.typography.labelLarge, color = fg)
-                        }
+                        InkButton(stringResource(R.string.tip_turn_off), onTurnOff, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("tipTurnOff"))
                     }
                 }
             }

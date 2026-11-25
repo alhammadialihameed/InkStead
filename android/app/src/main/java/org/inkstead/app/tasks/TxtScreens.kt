@@ -2,6 +2,9 @@
 
 package org.inkstead.app.tasks
 
+import androidx.compose.ui.draw.drawBehind
+import org.inkstead.inkdesign.CalendarTokens
+import org.inkstead.inkdesign.TaskRowTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -317,7 +319,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
                                 },
                                 onEdit = { editing = task },
                             )
-                            HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
+                            HorizontalDivider(color = TaskRowTokens.divider(ink))
                         }
                     }
                 }
@@ -463,11 +465,13 @@ private fun LineEditDialog(title: String, initial: String, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.replace("\n", " ") },
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+            InkTextField(
+                text,
+                { text = it.replace("\n", " ") },
+                title,
                 modifier = Modifier.fillMaxWidth().testTag("lineEdit"),
+                showLabel = false,
+                textStyle = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
             )
         },
         confirmButton = { InkButton(stringResource(R.string.done), { onSave(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("lineSave")) },
@@ -657,7 +661,7 @@ private fun DayBlock(date: LocalDate, day: CalendarDay?, today: LocalDate, local
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (isToday) ink.accentContainer.copy(alpha = 0.4f) else Color.Transparent)
+            .then(if (isToday) Modifier.drawBehind { drawRect(CalendarTokens.todayRing(ink), alpha = 0.12f) } else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
     ) {
@@ -687,7 +691,7 @@ private fun DayBlock(date: LocalDate, day: CalendarDay?, today: LocalDate, local
             }
         }
     }
-    HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
+    HorizontalDivider(color = TaskRowTokens.divider(ink))
 }
 
 @Composable

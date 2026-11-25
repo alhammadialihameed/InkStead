@@ -2,8 +2,8 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.inkdesign.InkButtonStyle
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -262,13 +260,7 @@ fun TemplatePicker(
                             chosen.copy(size = size?.label ?: chosen.size, orientation = if (portrait) PagePaper.PORTRAIT else PagePaper.LANDSCAPE)
                         }
                         Text(paperSummary(shown), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f).testTag("paperSummary"))
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, ink.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink.onSurface),
-                            modifier = Modifier.heightIn(min = 52.dp),
-                        ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.titleSmall) }
+                        InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 52.dp))
                         InkButton(stringResource(
                                     when (mode) {
                                         PaperMode.Add -> R.string.add_page
@@ -369,7 +361,7 @@ private fun PaperOptions(
                                 .padding(4.dp)
                                 .clip(CircleShape)
                                 .background(Color(PaperColors.argb(hex)))
-                                .border(1.dp, if (on) Color.Transparent else ink.outlineStrong.copy(alpha = 0.6f), CircleShape),
+                                .border(1.dp, if (on) Color.Transparent else ink.outline, CircleShape),
                         )
                     }
                 }

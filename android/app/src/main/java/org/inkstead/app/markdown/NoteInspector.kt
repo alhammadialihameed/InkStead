@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.inkstead.inkdesign.BacklinksTokens
+import org.inkstead.inkdesign.NoteInfoTokens
+import org.inkstead.inkdesign.InkTextField
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
@@ -332,7 +334,7 @@ fun InfoPanel(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ink.surfaceSunken.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .background(NoteInfoTokens.field(ink), RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .semantics(mergeDescendants = true) {},
             ) {
@@ -394,8 +396,8 @@ private fun AddPropertyDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
         title = { Text(stringResource(R.string.f3_info_add_property)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.f3_prop_name)) }, modifier = Modifier.fillMaxWidth().testTag("propName"))
-                OutlinedTextField(value, { value = it }, singleLine = true, label = { Text(stringResource(R.string.f3_prop_value)) }, modifier = Modifier.fillMaxWidth().testTag("propValue"))
+                InkTextField(name, { name = it }, stringResource(R.string.f3_prop_name), modifier = Modifier.fillMaxWidth().testTag("propName"))
+                InkTextField(value, { value = it }, stringResource(R.string.f3_prop_value), modifier = Modifier.fillMaxWidth().testTag("propValue"))
             }
         },
         confirmButton = {
@@ -423,7 +425,7 @@ private fun InfoCard(content: @Composable () -> Unit) {
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, ink.outline.copy(alpha = 0.7f)),
+        border = BorderStroke(1.dp, NoteInfoTokens.divider(ink)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { content() }
@@ -466,9 +468,9 @@ private fun LazyListScope.refSection(
     items(refs, key = { "$title:${it.sourcePath}:${it.line}" }) { ref ->
         val ink = LocalInkColors.current
         Surface(
-            color = ink.surfaceRaised,
+            color = BacklinksTokens.card(ink),
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, ink.outline.copy(alpha = 0.7f)),
+            border = BorderStroke(1.dp, BacklinksTokens.cardEdge(ink)),
             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(ref) }.testTag("ref-${ref.sourceTitle}"),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {

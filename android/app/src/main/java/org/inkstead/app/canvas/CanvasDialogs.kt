@@ -2,6 +2,7 @@
 
 package org.inkstead.app.canvas
 
+import org.inkstead.inkdesign.InkListRow
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -359,11 +359,12 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
                             val r = xs.endInclusive * size.width
                             val t = ys.start * size.height
                             val b = ys.endInclusive * size.height
-                            val dim = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)
-                            drawRect(dim, size = androidx.compose.ui.geometry.Size(size.width, t))
-                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, b), size = androidx.compose.ui.geometry.Size(size.width, size.height - b))
-                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, t), size = androidx.compose.ui.geometry.Size(l, b - t))
-                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(r, t), size = androidx.compose.ui.geometry.Size(size.width - r, b - t))
+                            // Outside the crop the picture is dimmed: the ink palette's black at 45 %.
+                            val dim = org.inkstead.app.design.InkTokens.Ink.inkBlack
+                            drawRect(dim, size = androidx.compose.ui.geometry.Size(size.width, t), alpha = 0.45f)
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, b), size = androidx.compose.ui.geometry.Size(size.width, size.height - b), alpha = 0.45f)
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, t), size = androidx.compose.ui.geometry.Size(l, b - t), alpha = 0.45f)
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(r, t), size = androidx.compose.ui.geometry.Size(size.width - r, b - t), alpha = 0.45f)
                             drawRect(
                                 ink.accent,
                                 topLeft = androidx.compose.ui.geometry.Offset(l, t),
@@ -427,16 +428,14 @@ fun LinkPrompt(
                     Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
                         pages.forEach { page ->
                             val label = stringResource(R.string.cv_page_n, page.index + 1) + (page.plannerDate?.let { "  $it" } ?: "")
-                            TextButton(
-                                onClick = {
-                                    // The same form as a wikilink to a page (`[[Notebook.ink#p-...]]`), so it survives renames.
-                                    onConfirm(if (notebookPath.isNotEmpty()) "[[$notebookPath#${page.id}]]" else "#page=${page.id}")
-                                },
+                            InkListRow(
+                                label,
+                                modifier = Modifier.testTag("linkPage-${page.index + 1}"),
+                                selected = page.id == currentPageId,
                                 enabled = page.id != currentPageId,
-                                modifier = Modifier.fillMaxWidth().testTag("linkPage-${page.index + 1}"),
-                            ) {
-                                Text(label, modifier = Modifier.fillMaxWidth(), color = if (page.id != currentPageId) ink.onSurface else ink.onSurfaceMuted)
-                            }
+                                // The same form as a wikilink to a page (`[[Notebook.ink#p-...]]`), so it survives renames.
+                                onClick = { onConfirm(if (notebookPath.isNotEmpty()) "[[$notebookPath#${page.id}]]" else "#page=${page.id}") },
+                            )
                         }
                     }
                 }
