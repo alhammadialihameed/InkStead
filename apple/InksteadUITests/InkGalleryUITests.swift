@@ -750,6 +750,10 @@ final class InkGalleryUITests: XCTestCase {
         red.tap()
         XCTAssertEqual(app.staticTexts["gallery.palette.log"].label, "Picked red")
         XCTAssertTrue(red.waitForNonExistence(timeout: 3))
+    }
+
+    // MARK: Group 4, batch B
+
     /// Search result: the card, each hit and Play are buttons of their own; the handwriting hit says so.
     func testSearchResultsOpenTheCardAHitAndPlay() {
         let card = app.buttons["Physics lab, notebook, Physics, 2 hits"].firstMatch
