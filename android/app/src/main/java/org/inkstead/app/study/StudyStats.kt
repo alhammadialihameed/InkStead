@@ -62,6 +62,7 @@ import org.inkstead.app.editor.InkRepository
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+import org.inkstead.inkdesign.StudyStatisticsTokens
 
 /*
  * Progress and statistics (LRN-05 step 9, flow 6 "Stats" A1): the streak, reviews, retention
@@ -228,14 +229,14 @@ private fun ReviewsChart(s: StudyStatsInfo, modifier: Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.studyCard()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.study_reviews_a_day), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
-            Legend(ink.accent, stringResource(R.string.study_right))
+            Legend(StudyStatisticsTokens.right(ink), stringResource(R.string.study_right))
             Box(Modifier.size(Spacing.s2))
-            Legend(ink.accent.copy(alpha = 0.35f), stringResource(R.string.study_again))
+            Legend(StudyStatisticsTokens.again(ink), stringResource(R.string.study_again))
         }
         Bars(
             values = List(n) { s.rightPerDay[it] + s.againPerDay.getOrElse(it) { 0 } },
             lower = s.rightPerDay,
-            upperColor = ink.accent.copy(alpha = 0.35f),
+            upperColor = StudyStatisticsTokens.again(ink),
             lowerColor = ink.accent,
             // Today is marked, in the highlighter's yellow.
             lastColor = StudyColors.today,
@@ -253,7 +254,7 @@ private fun ForecastChart(forecast: List<Int>, days: Int, modifier: Modifier) {
             Text(stringResource(if (days == 7) R.string.study_next_7 else R.string.study_next_30), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
             Text(stringResource(R.string.study_cards_due), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
         }
-        Bars(forecast, null, ink.accent.copy(alpha = 0.45f), ink.accent.copy(alpha = 0.45f), firstColor = StudyColors.today, label = forecastLabel(forecast))
+        Bars(forecast, null, StudyStatisticsTokens.right(ink), StudyStatisticsTokens.right(ink), firstColor = StudyColors.today, label = forecastLabel(forecast))
         DayAxis(listOf(0, (days - 1) / 2, days - 1))
     }
 }
@@ -269,7 +270,7 @@ private fun StudyTimeCard(t: TimerStatsInfo) {
         }
         // Oldest day first, as the reviews chart; today is the last bar.
         val n = t.minutesPerDay.size.coerceAtLeast(1)
-        Bars(t.minutesPerDay, null, ink.accent.copy(alpha = 0.7f), ink.accent.copy(alpha = 0.7f), label = pluralStringResource(R.plurals.timer_minutes_blocks, t.blocks, t.minutes, t.blocks))
+        Bars(t.minutesPerDay, null, StudyStatisticsTokens.right(ink), StudyStatisticsTokens.right(ink), label = pluralStringResource(R.plurals.timer_minutes_blocks, t.blocks, t.minutes, t.blocks))
         DayAxis(listOf(-(n - 1), -(n / 2), 0))
         val top = t.subjects.maxOfOrNull { it.minutes }?.coerceAtLeast(1) ?: 1
         for (subject in t.subjects.sortedByDescending { it.minutes }.take(5)) {
@@ -282,7 +283,7 @@ private fun StudyTimeCard(t: TimerStatsInfo) {
                     modifier = Modifier.width(140.dp),
                 )
                 Box(Modifier.weight(1f).height(8.dp)) {
-                    Box(Modifier.fillMaxWidth(subject.minutes.toFloat() / top).fillMaxHeight().background(ink.accent.copy(alpha = 0.7f), RoundedCornerShape(4.dp)))
+                    Box(Modifier.fillMaxWidth(subject.minutes.toFloat() / top).fillMaxHeight().background(StudyStatisticsTokens.right(ink), RoundedCornerShape(4.dp)))
                 }
                 Text(stringResource(R.string.study_min_text, subject.minutes.toString()), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }

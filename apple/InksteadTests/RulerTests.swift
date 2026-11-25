@@ -192,6 +192,36 @@ final class RulerTests: XCTestCase {
         try checkAwayFromTheEdge(page: try XCTUnwrap(try notebook.openPage(id: first.id) as? CanvasPageBackend))
     }
 
+    /// T1 after #658: a stroke that starts 3 mm off the edge and drifts away while drawing (Ali's report on iPhone and
+    /// iPad) still becomes the straight line along the edge, from start to end.
+    func testCoreStrokeThatDriftsAwayIsStillRuled() throws {
+        let temp = FileManager.default.temporaryDirectory
+        let root = temp.appending(path: "ruler-\(UUID().uuidString)")
+        let data = temp.appending(path: "ruler-data-\(UUID().uuidString)")
+        defer { [root, data].forEach { try? FileManager.default.removeItem(at: $0) } }
+        let library = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        let item = try library.createNotebook(title: "Ruler")
+        let notebook = try library.openNotebook(id: item.id)
+        let first = try XCTUnwrap(try notebook.pages().first)
+        let page = try XCTUnwrap(try notebook.openPage(id: first.id) as? CanvasPageBackend)
+        let pose = InkRulerPose(kind: "ruler", x: 100, y: 300, angleDeg: 0, scale: 1)
+        let start = Float(Units.mm(3)), end = Float(Units.mm(12))
+        // From 3 mm above the edge to 12 mm above it, with a small wobble.
+        let stroke = (0...30).map { i in
+            let off = start + (end - start) * Float(i) / 30
+            return InkSample(x: 120 + Float(i) * 6, y: 300 - off + sin(Float(i) * 0.6), pressure: 0.5, altitude: 1, azimuth: 0,
+                             tMs: UInt32(i * 10))
+        }
+        let style = InkPenStyle(tool: .ballpoint, color: "#000000FF", width: 2)
+        let result = try page.commit(style: style, points: stroke, options: InkCommitOptions(scribble: false, mirror: nil, ruler: pose))
+        XCTAssertEqual(result.kind, "ruled", "a stroke that drifted away from the edge was not ruled")
+        let line = library.rulerStroke(stroke.map(\.point), along: pose)
+        XCTAssertEqual(line.count, 2, "the preview is not the straight line")
+        if line.count == 2 { XCTAssertEqual(line[0].y, line[1].y, accuracy: 0.5, "the line is not along the edge") }
+    }
+
     func testTurningKeepsTheMiddleInPlace() throws {
         let temp = FileManager.default.temporaryDirectory
         let root = temp.appending(path: "ruler-\(UUID().uuidString)")

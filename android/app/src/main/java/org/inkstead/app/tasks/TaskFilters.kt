@@ -80,6 +80,16 @@ object TaskFilters {
      * What a chip says (Main): its name when nothing is picked, the one pick ("From Notebooks",
      * "School", "High priority"), or how many ("2 tags"). [one] words a single pick, [many] a count.
      */
+    /**
+     * What a filter menu chip shows once set (filter-menu-chip.json, as on HarmonyOS): its [name] and the first value
+     * ("Priority: High"), then how many more ("Priority: High, +1"); null while nothing is picked.
+     */
+    fun shown(name: String, picked: List<String>, one: (String, String) -> String, more: (String, Int) -> String): String? = when (picked.size) {
+        0 -> null
+        1 -> one(name, picked[0])
+        else -> more(one(name, picked[0]), picked.size - 1)
+    }
+
     fun chipLabel(picked: List<String>, base: String, one: (String) -> String, many: (Int) -> String): String = when (picked.size) {
         0 -> base
         1 -> one(picked[0])

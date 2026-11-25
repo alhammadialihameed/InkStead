@@ -162,4 +162,6 @@
     <string name="ai_local_no_runtime">This build runs no local models yet. You can download them already; they are used once the app can run them.</string>
     <string name="ai_local_footer">Models run on this device and work offline. This device has %1$s of memory.</string>
     <string name="ai_local_wifi_needed">Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only” under Speech.</string>
+    <!-- Test connection while it runs. -->
+    <string name="ai_test_checking">Checking…</string>
 </resources>
