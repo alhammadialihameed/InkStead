@@ -64,6 +64,13 @@ final class InkGalleryUITests: XCTestCase {
         "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
         "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
         "testTheQuickPalettePicksAndCloses": "Quick palette",
+        "testTheRecordingCapsuleOpensItsCardAndPauses": "Recording bar",
+        "testThePlayerPlaysAndSkips": "Audio player",
+        "testATranscriptPassagePlaysFromHere": "Transcript",
+        "testASourceIsALinkThatOpensItsSpot": "Assistant messages",
+        "testRecognitionPicksAnAlternativeAndInserts": "Recognition result",
+        "testTheAskCardSendsAQuestionAndPutsTheAnswerOnThePage": "Ask card",
+        "testViewTabsChooseAndActionItemsCheck": "Note views panel",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -822,6 +829,96 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(lined.isSelected)
         XCTAssertEqual(app.staticTexts["gallery.templates.log"].label, "Paper grid")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weekly review'")).firstMatch.isEnabled)
+    }
+
+    // MARK: Group 8 Recording and assistant
+
+    /// Recording bar: the capsule opens the card; Pause turns Mark moment off; Stop closes the card.
+    func testTheRecordingCapsuleOpensItsCardAndPauses() {
+        let capsule = app.buttons["gallery.recording.capsule"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 3))
+        XCTAssertEqual(capsule.label, "Recording, 12 minutes 48 seconds")
+        capsule.tap()
+        let mark = app.buttons["gallery.recording.mark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 3))
+        mark.tap()
+        XCTAssertEqual(app.staticTexts["gallery.recording.log"].label, "Recording on, card open, marks 2")
+        app.buttons["gallery.recording.pause"].tap()
+        XCTAssertFalse(mark.isEnabled, "nothing is recorded while paused")
+        XCTAssertEqual(capsule.label, "Paused, 12 minutes 48 seconds")
+        app.buttons["gallery.recording.stop"].tap()
+        XCTAssertEqual(app.staticTexts["gallery.recording.log"].label, "Recording paused, card closed, marks 2")
+    }
+
+    /// Audio player: Play turns into Pause; the skip buttons read their seconds and move the position.
+    func testThePlayerPlaysAndSkips() {
+        let play = app.buttons["Play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
+        play.tap()
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.exists)
+        app.buttons["Back 15 seconds"].firstMatch.tap()
+        app.buttons["Forward 15 seconds"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.player.log"].label, "Player playing, skips 2, speed 1")
+        XCTAssertTrue(app.buttons["Forward 20 seconds"].firstMatch.exists, "a skip time without its own symbol is still named")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Play'")).element(boundBy: 0).isEnabled,
+                       "the fetching player's Play is dimmed")
+    }
+
+    /// Transcript: a passage is one element that plays from there and reads as selected while it plays.
+    func testATranscriptPassagePlaysFromHere() {
+        let first = app.buttons["gallery.transcript.0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["gallery.transcript.1"].isSelected)
+        first.tap()
+        XCTAssertEqual(app.staticTexts["gallery.transcript.log"].label, "Playing passage 0, edits 0")
+        XCTAssertTrue(first.isSelected)
+        XCTAssertFalse(app.buttons["gallery.transcript.1"].isSelected)
+    }
+
+    /// Assistant messages: a source is a link with its place, and opens it.
+    func testASourceIsALinkThatOpensItsSpot() {
+        let source = app.links["Source 1, Lab 4, page 2"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 3))
+        source.tap()
+        XCTAssertEqual(app.staticTexts["gallery.message.log"].label, "Opened source 1")
+    }
+
+    /// Recognition result: picking an alternative selects it; Insert works; without text Insert is dimmed.
+    func testRecognitionPicksAnAlternativeAndInserts() {
+        let length = app.buttons["length"].firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 3))
+        length.tap()
+        XCTAssertTrue(app.buttons["length"].firstMatch.isSelected)
+        app.buttons["Insert into note"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.recognition.log"].label, "Picked 0, inserted")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Insert into note'")).element(boundBy: 1).isEnabled)
+    }
+
+    /// Ask card: Send waits for a question; a suggestion fills it; the answer goes on the page.
+    func testTheAskCardSendsAQuestionAndPutsTheAnswerOnThePage() {
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 3))
+        XCTAssertFalse(send.isEnabled, "nothing to send yet")
+        app.buttons["Explain this step"].firstMatch.tap()
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        let put = app.buttons["Put on page"].firstMatch
+        XCTAssertTrue(put.waitForExistence(timeout: 3))
+        put.tap()
+        XCTAssertEqual(app.staticTexts["gallery.ask.log"].label, "Answer shown, placed yes")
+    }
+
+    /// Note views panel: tabs choose one view; an action item checks; Update works.
+    func testViewTabsChooseAndActionItemsCheck() {
+        let actions = app.buttons["gallery.views.tab1"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["gallery.views.tab0"].isSelected)
+        actions.tap()
+        XCTAssertTrue(actions.isSelected)
+        XCTAssertEqual(actions.value as? String, "2 of 4")
+        app.buttons["gallery.views.item"].tap()
+        app.buttons["Update"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.views.log"].label, "Tab 1, item done, updated 1")
     }
 }
 
