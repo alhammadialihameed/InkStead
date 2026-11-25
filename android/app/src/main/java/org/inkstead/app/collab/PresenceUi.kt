@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +56,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StrokeView
@@ -134,7 +136,7 @@ fun PeerAvatar(name: String, color: Int, modifier: Modifier = Modifier, size: In
     ) {
         Text(
             CollabText.initials(name),
-            color = Color.White,
+            color = onPeerColor(peerColor(color)),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = (size * 0.4f).sp),
             maxLines = 1,
         )
@@ -196,9 +198,23 @@ fun Modifier.peerCursors(peers: List<Peer>, textLength: Int, mapping: OffsetMapp
     }
 }
 
+/**
+ * The words on a collaborator's own [color]: the ink palette's black or the light theme's page white, whichever
+ * contrasts more, so a light person color (yellow, light green) gets dark words and a deep one light words.
+ */
+internal fun onPeerColor(color: Color): Color {
+    val dark = InkTokens.Ink.inkBlack
+    val light = InkTokens.Theme.LIGHT.colors.page
+    fun ratio(a: Color, b: Color): Float {
+        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
+        return (hi + 0.05f) / (lo + 0.05f)
+    }
+    return if (ratio(color, dark) >= ratio(color, light)) dark else light
+}
+
 /** A small name tag in [color] whose bottom-left corner is at [at]. */
 private fun DrawScope.nameLabel(measurer: TextMeasurer, name: String, color: Color, at: Offset) {
-    val text = measurer.measure(name, TextStyle(color = Color.White, fontSize = 10.sp), maxLines = 1)
+    val text = measurer.measure(name, TextStyle(color = onPeerColor(color), fontSize = 10.sp), maxLines = 1)
     val padX = 4.dp.toPx()
     val padY = 1.dp.toPx()
     val w = text.size.width + padX * 2
@@ -241,7 +257,7 @@ fun NotebookPeersOverlay(peers: List<Peer>, transform: ViewTransform?, modifier:
             }
             peer.pointer?.let { p ->
                 val at = transform.toScreen(p.x, p.y).let { (x, y) -> Offset(x, y) }
-                drawCircle(Color.White, radius = 6.dp.toPx(), center = at)
+                drawCircle(onPeerColor(color), radius = 6.dp.toPx(), center = at)
                 drawCircle(color, radius = 4.5.dp.toPx(), center = at)
                 nameLabel(measurer, peer.name, color, Offset(at.x + 8.dp.toPx(), at.y - 4.dp.toPx()))
             }
@@ -359,7 +375,7 @@ fun CollabBar(service: CollabService?, here: List<Peer>, everyone: List<Peer>, s
                     .padding(horizontal = 10.dp, vertical = 4.dp)
                     .testTag("following"),
             ) {
-                Text(stringResource(R.string.collab_following, target.name) + "  ×", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.collab_following, target.name) + "  ×", color = onPeerColor(peerColor(target.color)), style = MaterialTheme.typography.labelMedium)
             }
         } else if (state.followers.isNotEmpty()) {
             Text(
