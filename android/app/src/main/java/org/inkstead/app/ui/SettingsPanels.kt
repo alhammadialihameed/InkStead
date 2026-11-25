@@ -445,7 +445,7 @@ internal fun PenTestDialog(onDismiss: () -> Unit) {
                         Text(area, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted, modifier = Modifier.align(Alignment.Center))
                     }
                     Canvas(Modifier.fillMaxSize()) {
-                        segments.forEach { (a, b, w) -> drawLine(Color(0xFF1A1A1A), a, b, w, StrokeCap.Round) }
+                        segments.forEach { (a, b, w) -> drawLine(ink.inkDisplayCap, a, b, w, StrokeCap.Round) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {

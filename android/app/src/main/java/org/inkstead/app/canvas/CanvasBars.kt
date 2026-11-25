@@ -2,6 +2,8 @@
 
 package org.inkstead.app.canvas
 
+import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkSlider
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,9 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -512,8 +512,12 @@ fun RestyleBar(canvas: CanvasController, amount: Float) {
     val ink = LocalInkColors.current
     CvCard(modifier = Modifier.widthIn(max = 480.dp).testTag("restyleBar")) {
         Column(Modifier.padding(Spacing.s3)) {
-            Text(stringResource(R.string.cv_restyle_title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-            Slider(value = amount, onValueChange = { canvas.previewRestyle(it) }, valueRange = 0f..1f, modifier = Modifier.fillMaxWidth())
+            InkSlider(
+                label = stringResource(R.string.cv_restyle_title),
+                value = amount,
+                onValue = { canvas.previewRestyle(it) },
+                valueText = "${(amount * 100).roundToInt()} %",
+            )
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                 InkButton(stringResource(R.string.cancel), { canvas.cancelRestyle() }, style = InkButtonStyle.Quiet)
                 InkButton(stringResource(R.string.cv_apply), { canvas.applyRestyle() }, style = InkButtonStyle.Quiet)

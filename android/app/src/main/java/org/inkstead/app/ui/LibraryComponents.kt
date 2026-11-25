@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.inkdesign.InkTextField
 import org.inkstead.inkdesign.NotebookTileTokens
 import android.content.Context
 import android.text.format.DateUtils
@@ -36,7 +37,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -640,16 +640,17 @@ fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
+            InkTextField(
+                value,
+                { value = it },
+                title,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focus)
                     .testTag("nameField"),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
+                showLabel = false,
             )
         },
         confirmButton = {

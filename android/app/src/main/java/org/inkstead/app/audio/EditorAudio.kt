@@ -2,6 +2,7 @@
 
 package org.inkstead.app.audio
 
+import org.inkstead.inkdesign.InkTextField
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -491,7 +491,7 @@ private fun TextDialog(title: String, initial: String, confirm: String, onDismis
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("audioTextField")) },
+        text = { InkTextField(text, { text = it }, title, modifier = Modifier.fillMaxWidth().testTag("audioTextField"), showLabel = false) },
         confirmButton = { InkButton(confirm, { onConfirm(text) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("audioTextConfirm")) },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )

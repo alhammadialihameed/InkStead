@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -1418,7 +1417,8 @@ private fun PhoneFrame(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        // Above New when a FAB is on screen (M3: a snackbar never covers the FAB).
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (PhoneBars.fabs > 0) SnackbarOverFab else 0.dp)) },
         containerColor = ink.surface,
     ) { padding ->
         // #312: New is a FAB on the phone screens that make things (P3 A).
@@ -1454,10 +1454,8 @@ private fun FrameTopBar(
         title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1) },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("placeBack")) {
-                    // Mirrors itself in right-to-left (autoMirrored drawable).
-                    Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
-                }
+                // Mirrors itself in right-to-left (autoMirrored drawable).
+                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("placeBack"))
             }
         },
         actions = {

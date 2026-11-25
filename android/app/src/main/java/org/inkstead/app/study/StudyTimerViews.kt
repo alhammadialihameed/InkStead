@@ -223,7 +223,7 @@ fun LeaveFocusButton(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = modifier
-            .background(ink.surfaceRaised.copy(alpha = 0.9f), CircleShape)
+            .background(ink.surfaceRaised, CircleShape)
             .clickable(role = Role.Button) { FocusMode.request(false) }
             .heightIn(min = 40.dp)
             .padding(horizontal = Spacing.s3)

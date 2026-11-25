@@ -2,6 +2,7 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.geometry.CornerRadius
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -600,7 +601,7 @@ fun CalloutView(block: MdBlock, text: String, onEdit: (() -> Unit)?, modifier: M
         Column(
             modifier
                 .fillMaxWidth()
-                .background(color.copy(alpha = 0.1f), RoundedCornerShape(InkTokens.Radius.s))
+                .drawBehind { drawRoundRect(color, cornerRadius = CornerRadius(InkTokens.Radius.s.toPx()), alpha = 0.1f) }
                 .drawBehind {
                     // The border on the start side: right in right-to-left text (MD-16).
                     val x = if (dir == LayoutDirection.Rtl) size.width - 1.5.dp.toPx() else 1.5.dp.toPx()

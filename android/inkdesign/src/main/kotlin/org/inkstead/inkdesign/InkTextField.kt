@@ -42,6 +42,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.InkTokens
@@ -107,6 +108,50 @@ fun InkTextField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         interactionSource = interactions,
+        colors = inkTextFieldColors(ink),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .semantics {
+                if (error != null) error(error)
+                if (!showLabel) contentDescription = label
+            },
+    )
+}
+
+/**
+ * The same field over a [TextFieldValue], for a field that opens with its words selected (a rename) or that moves
+ * the caret itself. One line, no clear button; everything else as the text field above.
+ */
+@Composable
+fun InkTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    hint: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    showLabel: Boolean = true,
+    textStyle: TextStyle? = null,
+) {
+    val ink = LocalInkColors.current
+    val shownPlaceholder = placeholder ?: if (showLabel) null else label
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = if (showLabel) ({ Text(label) }) else null,
+        placeholder = shownPlaceholder?.let { { Text(it) } },
+        supportingText = supporting(hint, error),
+        isError = error != null,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = textStyle ?: LocalTextStyle.current,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         colors = inkTextFieldColors(ink),
         modifier = modifier
             .fillMaxWidth()

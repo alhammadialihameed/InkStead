@@ -40,8 +40,7 @@ class LibrarySelectTest {
 
     @Before
     fun tablet() {
-        val widthDp = InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp
-        assumeTrue("the sidebar layout needs a tablet-width window", widthDp >= 600)
+        assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
         compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
         waitForTag("library")
         listOf("Alpha", "Beta", "Gamma").forEach(::newFolder)

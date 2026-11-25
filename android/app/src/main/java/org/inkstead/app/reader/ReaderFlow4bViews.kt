@@ -403,7 +403,7 @@ private fun ExcerptCard(repository: org.inkstead.app.editor.InkRepository, e: Ex
                         "“${e.quote}”",
                         style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
                         fontStyle = FontStyle.Italic,
-                        color = androidx.compose.ui.graphics.Color(0xFF1D1D1D),
+                        color = org.inkstead.app.design.InkTokens.Ink.inkBlack,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(12.dp),

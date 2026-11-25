@@ -110,7 +110,8 @@ fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
             val side = size.minDimension * 0.6f
             val topLeft = Offset((size.width - side) / 2, (size.height - side) / 2)
             val corner = CornerRadius(16.dp.toPx())
-            drawRoundRect(Color.White.copy(alpha = 0.9f), topLeft, Size(side, side), corner, style = Stroke(width = 3.dp.toPx()))
+            // The camera is always dark: the guide is the light page's white, nearly solid.
+            drawRoundRect(org.inkstead.app.design.InkTokens.Theme.LIGHT.colors.page, topLeft, Size(side, side), corner, alpha = 0.9f, style = Stroke(width = 3.dp.toPx()))
             drawRoundRect(accent, topLeft, Size(side, side), corner, style = Stroke(width = 1.dp.toPx()))
         }
     }

@@ -116,7 +116,7 @@ private fun CardMarkIcon(mark: CardMarkInfo, modifier: Modifier) {
         Icon(
             painterResource(if (mark.warning != null) R.drawable.ic_alert else R.drawable.ic_kb_cards),
             contentDescription = null,
-            tint = if (mark.warning != null) ink.warning else ink.onSurfaceMuted.copy(alpha = 0.6f),
+            tint = if (mark.warning != null) ink.warning else ink.onSurfaceMuted,
             modifier = Modifier
                 .size(20.dp)
                 .clickable(role = Role.Button) { open = true }

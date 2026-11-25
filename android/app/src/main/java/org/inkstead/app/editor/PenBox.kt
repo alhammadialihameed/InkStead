@@ -420,7 +420,6 @@ fun StrokeSample(color: String, width: Float, tool: PenTool, modifier: Modifier 
     val c = Color(InkColor.toArgb(color))
         // Dark inks are shown at the display cap in the dark theme, as on a tinted page.
         .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
-        .let { if (tool == PenTool.Highlighter) it.copy(alpha = 0.5f) else it }
     Canvas(modifier) {
         val w = (width * 1.4f).coerceIn(1.5f, size.height * 0.8f / density) * density
         val path = androidx.compose.ui.graphics.Path().apply {
@@ -431,6 +430,8 @@ fun StrokeSample(color: String, width: Float, tool: PenTool, modifier: Modifier 
         drawPath(
             path,
             c,
+            // The highlighter shows through, at half strength.
+            alpha = if (tool == PenTool.Highlighter) 0.5f else 1f,
             style = androidx.compose.ui.graphics.drawscope.Stroke(
                 width = w,
                 cap = if (tool == PenTool.Highlighter) StrokeCap.Butt else StrokeCap.Round,

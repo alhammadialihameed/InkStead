@@ -2,6 +2,7 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.inkdesign.InkTextField
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -164,7 +164,7 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder
                                 )
                             }
                         }
-                        HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+                        HorizontalDivider(color = ink.outline)
                     }
                 }
             }
@@ -249,7 +249,7 @@ private fun PromptDialog(prompt: TemplatePrompt, onDismiss: () -> Unit, onAnswer
                     }
                 }
             } else {
-                OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("templateAnswer"))
+                InkTextField(text, { text = it }, prompt.question.ifBlank { stringResource(R.string.kb_template_question) }, modifier = Modifier.fillMaxWidth().testTag("templateAnswer"), showLabel = false)
             }
         },
         confirmButton = {
