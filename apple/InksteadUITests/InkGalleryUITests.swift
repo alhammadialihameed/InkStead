@@ -60,6 +60,10 @@ final class InkGalleryUITests: XCTestCase {
         "testNotebookTilesOpenAndChooseInSelectMode": "Notebook tile",
         "testTheCoverPickerChoosesOne": "Cover picker",
         "testTheFolderLookPickerChoosesColorAndSymbol": "Folder look picker",
+        "testSwatchesChooseOneByName": "Swatch",
+        "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
+        "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
+        "testTheQuickPalettePicksAndCloses": "Quick palette",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -689,6 +693,72 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(atom.isSelected)
         XCTAssertEqual(app.descendants(matching: .any)["gallery.folderLook.preview"].firstMatch.label, "Physics folder, Green, Atom")
     }
+
+    // MARK: Group 5, Canvas tools
+
+    /// Swatch: a named color with its position, one chosen; the dimmed one can't be chosen.
+    func testSwatchesChooseOneByName() {
+        let blue = app.buttons["Blue"].firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 3))
+        XCTAssertEqual(blue.value as? String, "2 of 4")
+        blue.tap()
+        XCTAssertTrue(blue.isSelected)
+        XCTAssertFalse(app.buttons["Black"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["Purple"].firstMatch.isEnabled)
+        app.buttons["Green"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.swatch.log"].label, "Pen blue, marker green")
+    }
+
+    /// Width picker: three widths read in millimeters; the slider is adjustable in ticks.
+    func testWidthPickerAndSliderReadMillimeters() {
+        let thick = app.buttons["1.0 millimeters"].firstMatch
+        XCTAssertTrue(thick.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["0.5 millimeters"].firstMatch.isSelected, "the default is the middle step")
+        thick.tap()
+        XCTAssertTrue(thick.isSelected)
+        XCTAssertTrue(app.staticTexts["gallery.width.log"].label.hasPrefix("Pen 1.0,"), app.staticTexts["gallery.width.log"].label)
+        XCTAssertFalse(app.buttons["0.5 millimeters"].firstMatch.isSelected)
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Width' AND value CONTAINS 'millimeters'")).firstMatch
+        XCTAssertTrue(slider.exists)
+        XCTAssertEqual(slider.value as? String, "0.7 millimeters")
+        // Drag the thumb (at 0.7 mm, about a sixth along the two-part track) toward the thick end.
+        // The element spans the label, the preview and the track; the track is its lower part.
+        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.8))
+        thumb.press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.8)))
+        let value = slider.value as? String ?? ""
+        XCTAssertNotEqual(value, "0.7 millimeters")
+        XCTAssertTrue(value.hasSuffix("millimeters"), value)
+    }
+
+    /// Tool button: the chosen tool is selected; Draw with finger is a toggle that says on or off.
+    func testToolButtonsChooseAndDrawWithFingerToggles() {
+        let highlighter = app.buttons["Highlighter"].firstMatch
+        XCTAssertTrue(highlighter.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Pen"].firstMatch.isSelected)
+        highlighter.tap()
+        XCTAssertTrue(highlighter.isSelected)
+        XCTAssertFalse(app.buttons["Lasso"].firstMatch.isEnabled)
+        let finger = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Draw with finger'")).firstMatch
+        XCTAssertEqual(finger.value as? String, "0", "a toggle, off")
+        finger.tap()
+        XCTAssertEqual(finger.value as? String, "1", "a toggle, on")
+        XCTAssertEqual(app.staticTexts["gallery.tool.log"].label, "Tool highlighter, finger on")
+    }
+
+    /// Quick palette: the plates are buttons in ring order; one picks and closes it; Undo is dimmed.
+    func testTheQuickPalettePicksAndCloses() {
+        app.buttons["gallery.palette.open"].firstMatch.tap()
+        let red = app.buttons["Red ballpoint"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 3))
+        XCTAssertEqual(red.value as? String, "2 of 6")
+        XCTAssertTrue(app.buttons["Blue fountain pen"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled)
+        red.tap()
+        XCTAssertEqual(app.staticTexts["gallery.palette.log"].label, "Picked red")
+        XCTAssertTrue(red.waitForNonExistence(timeout: 3))
+    }
+
+    // MARK: Group 4, batch B
 
     /// Search result: the card, each hit and Play are buttons of their own; the handwriting hit says so.
     func testSearchResultsOpenTheCardAHitAndPlay() {

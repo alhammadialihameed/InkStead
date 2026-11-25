@@ -121,6 +121,10 @@ public struct InkGallery: View {
                 section("Version history") { InkGalleryVersions() }
                 section("Quick capture") { InkGalleryQuickCapture() }
                 section("Template tile") { InkGalleryTemplates() }
+                section("Swatch") { InkGallerySwatches() }
+                section("Width picker, Width slider") { InkGalleryWidths() }
+                section("Tool button") { InkGalleryToolButtons() }
+                section("Quick palette") { InkGalleryQuickPalette() }
             }
             .padding(Tokens.Spacing.s4)
         }
