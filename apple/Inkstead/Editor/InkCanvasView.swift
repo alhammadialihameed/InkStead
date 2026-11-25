@@ -2437,9 +2437,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     /// A finger became the held finger: it landed while the pen writes, or
-    /// rested still when the pen landed.
+    /// rested still when the pen landed. Only a pen's stroke has a held finger:
+    /// next to a finger's own stroke (finger drawing on) a second finger is the
+    /// two-finger scroll, not "Straight line" (Ali, 2026-11-24; Android does the
+    /// same with !penIsFinger).
     private func noticeRestingFinger(wasHeld: Bool) {
+        guard Self.allowsHeldFinger(strokeIsFinger: activeTouch?.type == .direct, externalPen: externalPenDown) else { return }
         if !wasHeld, let at = touchState.model.heldFinger { fingerHeld(above: at) }
+    }
+
+    /// Whether a resting finger may give the stroke its second behavior: not while a finger draws the stroke itself.
+    static func allowsHeldFinger(strokeIsFinger: Bool, externalPen: Bool) -> Bool {
+        externalPen || !strokeIsFinger
     }
 
     /// A finger rests while the pen writes: it gives the pen its second
@@ -2474,6 +2483,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             } else if behavior == .straightLine, straightFrom == nil, fillStroke == nil {
                 straightFrom = max(0, samples.count - 1)
                 holdTimer?.invalidate()
+                holdTimer = nil
             }
         case .erase, .shapePanel:
             gestureBehavior = behavior
@@ -3215,7 +3225,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func holdElapsed() {
-        guard gesture == .ink, heldShape == nil, let delegate else { return }
+        // Not while a held finger straightens the stroke (PEN-18 with PEN-31): the straight line keeps its 15° snap.
+        guard gesture == .ink, heldShape == nil, straightFrom == nil, let delegate else { return }
         if fillStroke == nil, straightFrom == nil, let picked = delegate.canvasCircleToLasso(style: penStyle, points: samples) {
             circleSelected(picked)
             return
