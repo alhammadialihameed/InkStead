@@ -159,6 +159,22 @@ final class EditorModelTests: XCTestCase {
         XCTAssertEqual(model.activeStyle.tool, .highlighter, "the last pen stays the reference")
     }
 
+    /// The owner's choice (2026-11-24): a color tapped with the eraser or the lasso in hand takes the ballpoint in that
+    /// color, whatever pen was last used; the other pens keep their colors.
+    func testAColorWithTheEraserOrLassoTakesTheBallpoint() {
+        let blue = InkPalette.pens[2].hex
+        for away in [EditorTool.eraser, .lasso] {
+            model.selectTool(.pen(.fountain))
+            let fountain = model.activeStyleValue.color
+            model.selectTool(away)
+            model.setColor(blue)
+            XCTAssertEqual(model.tool, .pen(.ballpoint), "\(away)")
+            XCTAssertEqual(InkColor.opaque(model.activeStyleValue.color), blue, "\(away)")
+            model.selectTool(.pen(.fountain))
+            XCTAssertEqual(model.activeStyleValue.color, fountain, "the fountain pen kept its color, \(away)")
+        }
+    }
+
     func testSavingAPreset() throws {
         model.selectTool(.pen(.fountain))
         model.setColor(InkPalette.pens[2].hex)

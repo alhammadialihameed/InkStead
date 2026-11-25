@@ -719,6 +719,8 @@ struct InkChosenMark<S: InsettableShape>: ViewModifier {
     let ring: Color
     let gap: Color
     let check: Color
+    /// The check badge's fill; the ring's color when nil.
+    var checkFill: Color? = nil
 
     func body(content: Content) -> some View {
         content
@@ -734,7 +736,7 @@ struct InkChosenMark<S: InsettableShape>: ViewModifier {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(check)
                         .frame(width: 20, height: 20)
-                        .background(Circle().fill(ring))
+                        .background(Circle().fill(checkFill ?? ring))
                         .overlay(Circle().strokeBorder(gap, lineWidth: 1.5))
                 }
             }

@@ -44,7 +44,9 @@ class InkValueControlsTest {
 
     @Test
     fun aSliderIsReadWithItsLabelAndValue() {
-        compose.showGallery("slider")
+        // In the device's own window: a forced phone window taller than a landscape tablet is scaled down to fit,
+        // and its 48 dp would then measure smaller in the device's dp (every window is checked further down).
+        compose.setContent { InkGallery(org.inkstead.app.design.InkTokens.Theme.LIGHT, only = "slider") }
         // TalkBack: "Target retention, 90 percent, slider".
         val slider = within("slider-continuous", "Target retention")
         slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "90 percent"))
