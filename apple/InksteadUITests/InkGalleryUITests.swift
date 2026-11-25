@@ -64,6 +64,11 @@ final class InkGalleryUITests: XCTestCase {
         "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
         "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
         "testTheQuickPalettePicksAndCloses": "Quick palette",
+        "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
+        "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
+        "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
+        "testQuickCaptureStartsANotebook": "Quick capture",
+        "testTemplateTilesChooseOne": "Template tile",
     ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
@@ -743,6 +748,68 @@ final class InkGalleryUITests: XCTestCase {
         red.tap()
         XCTAssertEqual(app.staticTexts["gallery.palette.log"].label, "Picked red")
         XCTAssertTrue(red.waitForNonExistence(timeout: 3))
+    /// Search result: the card, each hit and Play are buttons of their own; the handwriting hit says so.
+    func testSearchResultsOpenTheCardAHitAndPlay() {
+        let card = app.buttons["Physics lab, notebook, Physics, 2 hits"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Page 48, Handwriting'")).firstMatch
+        XCTAssertTrue(hit.exists)
+        hit.tap()
+        XCTAssertEqual(app.staticTexts["gallery.search.log"].label, "Search page 48, playing no")
+        app.buttons["Play from 12:02"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.search.log"].label, "Search page 48, playing yes")
+        card.tap()
+        XCTAssertEqual(app.staticTexts["gallery.search.log"].label, "Search card, playing yes")
+    }
+
+    /// Trash row: Restore and Delete permanently are buttons and the row's actions.
+    func testTheTrashRowRestoresAndAsksToDelete() {
+        let restore = app.buttons["Restore"].firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["5 days left"].exists)
+        restore.tap()
+        XCTAssertEqual(app.staticTexts["gallery.trash.log"].label, "Trash restored")
+        app.buttons["Delete permanently"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.trash.log"].label, "Trash asks to delete")
+    }
+
+    /// Version history: choosing a row selects it; Show changes shows the legend in words.
+    func testTheVersionTimelineChoosesAndShowsChanges() {
+        let current = app.buttons["gallery.version.1042"].firstMatch
+        XCTAssertTrue(current.waitForExistence(timeout: 3))
+        XCTAssertTrue(current.isSelected)
+        XCTAssertTrue(current.label.contains("Current"), current.label)
+        let earlier = app.buttons["gallery.version.0915"].firstMatch
+        earlier.tap()
+        XCTAssertTrue(earlier.isSelected)
+        XCTAssertFalse(current.isSelected)
+        XCTAssertTrue(earlier.label.contains("Before the exam"), earlier.label)
+        app.descendants(matching: .any)["gallery.version.changes"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Added"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Removed"].exists)
+    }
+
+    /// Quick capture: each tile is one button with its line.
+    func testQuickCaptureStartsANotebook() {
+        let notebook = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notebook'")).firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 3))
+        XCTAssertTrue(notebook.label.contains("pages to write on"), notebook.label)
+        notebook.tap()
+        XCTAssertEqual(app.staticTexts["gallery.quick.log"].label, "Started notebook")
+    }
+
+    /// Template tile: one chosen, with its position; the unreadable card is dimmed.
+    func testTemplateTilesChooseOne() {
+        let lined = app.buttons["Lined, template"].firstMatch
+        XCTAssertTrue(lined.waitForExistence(timeout: 3))
+        XCTAssertTrue(lined.isSelected)
+        XCTAssertEqual(lined.value as? String, "2 of 5")
+        let grid = app.buttons["Grid, template"].firstMatch
+        grid.tap()
+        XCTAssertTrue(grid.isSelected)
+        XCTAssertFalse(lined.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.templates.log"].label, "Paper grid")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weekly review'")).firstMatch.isEnabled)
     }
 }
 

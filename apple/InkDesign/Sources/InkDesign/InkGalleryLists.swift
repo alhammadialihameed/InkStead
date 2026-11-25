@@ -169,3 +169,102 @@ struct InkGalleryFolderLook: View {
         }
     }
 }
+
+struct InkGallerySearchResults: View {
+    @State private var log = "none"
+    @State private var playing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSearchResult(Text(verbatim: "Physics lab"), kindWord: Text("notebook"), meta: Text(verbatim: "Physics"), hitsLabel: Text("2 hits"),
+                            systemImage: "book.closed", hits: [
+                                InkSearchHit("p48", place: Text("Page 48"), snippet: "T = 1.79 s, so the period is", match: "period",
+                                             kind: .handwriting(label: Text("Handwriting"), crop: nil)) { log = "page 48" },
+                                InkSearchHit("rec", place: Text(verbatim: "Lecture 4 · 12:02"), snippet: "and the period of a pendulum", match: "period",
+                                             kind: .spoken(playLabel: Text("Play from 12:02"), isPlaying: playing, progress: 0.3, available: true,
+                                                           onPlay: { playing.toggle() })) { log = "recording" },
+                            ]) { log = "card" }
+                .accessibilityIdentifier("gallery.search.result")
+            Text("Search \(log), playing \(playing ? "yes" : "no")").font(.caption).accessibilityIdentifier("gallery.search.log")
+        }
+    }
+}
+
+struct InkGalleryTrashRows: View {
+    @State private var log = "none"
+
+    var body: some View {
+        List {
+            InkTrashRow(Text(verbatim: "Lab draft"), systemImage: "book.closed", detail: Text("from Physics, deleted 12 November on iPhone"),
+                        daysLeft: Text("24 days left"), isSoon: false, restoreLabel: Text("Restore"), deleteLabel: Text("Delete permanently"),
+                        onRestore: { log = "restored" }, onDelete: { log = "asks to delete" })
+                .accessibilityIdentifier("gallery.trash.row")
+            InkTrashRow(Text(verbatim: "Old scans"), systemImage: "folder", detail: Text("from My library, 6 items"),
+                        daysLeft: Text("5 days left"), isSoon: true, restoreLabel: Text("Restore"), deleteLabel: Text("Delete permanently"),
+                        onRestore: {}, onDelete: {})
+            Text("Trash \(log)").font(.caption).accessibilityIdentifier("gallery.trash.log")
+        }
+        .listStyle(.plain)
+        .scrollDisabled(true)
+        .frame(height: 300)
+    }
+}
+
+struct InkGalleryVersions: View {
+    @State private var chosen = "1042"
+    @State private var showsChanges = false
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkVersionDay(Text("Today"))
+            InkVersionRow(Text(verbatim: "10:42"), detail: Text("Edited page 3 · iPad"), currentLabel: Text("Current"), isChosen: chosen == "1042") {
+                chosen = "1042"
+            }
+            .accessibilityIdentifier("gallery.version.1042")
+            InkVersionRow(Text(verbatim: "09:15"), detail: Text("Autosave · iPhone"), name: Text(verbatim: "Before the exam"),
+                          isChosen: chosen == "0915", isLast: true) { chosen = "0915" }
+                .accessibilityIdentifier("gallery.version.0915")
+            InkSettingsSwitchRow(Text("Show changes"), isOn: $showsChanges).accessibilityIdentifier("gallery.version.changes")
+            if showsChanges {
+                InkChangesLegend(added: Text("Added"), removed: Text("Removed"))
+                Text(InkChanges.text([("L = ", nil), ("0.8 m", .added), (" and ", nil), ("m = 0.2 kg", .removed)], colors))
+                    .accessibilityIdentifier("gallery.version.text")
+            }
+        }
+    }
+}
+
+struct InkGalleryQuickCapture: View {
+    @State private var started = "none"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkQuickCapture([
+                InkQuickCaptureTile(Text("Notebook"), systemImage: "book.closed", line: Text("pages to write on")) { started = "notebook" },
+                InkQuickCaptureTile(Text("Note"), systemImage: "doc.text", line: Text("typed, in Markdown")) { started = "note" },
+                InkQuickCaptureTile(Text("Whiteboard"), systemImage: "scribble.variable", line: Text("one endless page")) { started = "whiteboard" },
+            ])
+            Text("Started \(started)").font(.caption).accessibilityIdentifier("gallery.quick.log")
+        }
+    }
+}
+
+struct InkGalleryTemplates: View {
+    @State private var paper = InkPaper.lined
+    @State private var card = "lecture"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
+                ForEach(Array(InkPaper.allCases.enumerated()), id: \.element) { index, item in
+                    InkPaperTemplateTile(item, name: Text(verbatim: item.rawValue.capitalized), kindWord: Text("template"),
+                                         position: Text("\(index + 1) of \(InkPaper.allCases.count)"), isSelected: paper == item) { paper = item }
+                }
+            }
+            InkTemplateCard(Text("Lecture notes"), line: Text("date, course and three questions"), isSelected: card == "lecture") { card = "lecture" }
+            InkTemplateCard(Text("Weekly review"), line: Text("can't read this template"), isSelected: false) {}.disabled(true)
+            Text("Paper \(paper.rawValue)").font(.caption).accessibilityIdentifier("gallery.templates.log")
+        }
+    }
+}

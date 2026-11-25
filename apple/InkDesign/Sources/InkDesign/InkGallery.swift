@@ -116,6 +116,11 @@ public struct InkGallery: View {
                 section("Notebook tile") { InkGalleryTiles() }
                 section("Cover picker") { InkGalleryCoverPicker() }
                 section("Folder look picker") { InkGalleryFolderLook() }
+                section("Search result") { InkGallerySearchResults() }
+                section("Trash row") { InkGalleryTrashRows() }
+                section("Version history") { InkGalleryVersions() }
+                section("Quick capture") { InkGalleryQuickCapture() }
+                section("Template tile") { InkGalleryTemplates() }
                 section("Swatch") { InkGallerySwatches() }
                 section("Width picker, Width slider") { InkGalleryWidths() }
                 section("Tool button") { InkGalleryToolButtons() }
