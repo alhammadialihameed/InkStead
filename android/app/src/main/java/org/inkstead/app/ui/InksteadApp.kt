@@ -1417,7 +1417,8 @@ private fun PhoneFrame(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        // Above New when a FAB is on screen (M3: a snackbar never covers the FAB).
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (PhoneBars.fabs > 0) SnackbarOverFab else 0.dp)) },
         containerColor = ink.surface,
     ) { padding ->
         // #312: New is a FAB on the phone screens that make things (P3 A).

@@ -310,7 +310,8 @@ fun ScanHost(
                         CircularProgressIndicator()
                         Text(
                             stringResource(R.string.scan_scanner_waiting),
-                            color = androidx.compose.ui.graphics.Color.White,
+                            // On the scrim: the dark set's words.
+                            color = org.inkstead.app.design.InkTokens.Theme.DARK.colors.onSurface,
                             modifier = Modifier.padding(top = org.inkstead.app.design.InkTokens.Spacing.s4),
                         )
                     }
