@@ -30,21 +30,24 @@ class SvgPreviewCostTest {
         append("</g></svg>")
     }
 
-    private fun medianMs(svg: String, read: (String) -> Unit): Double {
-        repeat(2) { read(svg) }
-        val times = (1..5).map {
-            val start = System.nanoTime()
-            read(svg)
-            (System.nanoTime() - start) / 1e6
-        }
-        return times.sorted()[2]
+    private fun ms(svg: String, read: (String) -> Unit): Double {
+        val start = System.nanoTime()
+        read(svg)
+        return (System.nanoTime() - start) / 1e6
     }
 
-    /** Four times the paths may take up to eight times as long; linear is four. */
+    /**
+     * Four times the paths should take about four times as long (linear); the bug made it sixteen (quadratic).
+     * The two sizes are timed in turns, seven pairs, and the median pair's ratio counts, so a busy emulator slows
+     * both alike instead of one: the limit, ten, sits between the two with room on either side.
+     */
     private fun assertLinear(name: String, read: (String) -> Unit) {
-        val small = medianMs(page(800), read)
-        val large = medianMs(page(3200), read)
-        assertTrue("$name: ${"%.1f".format(small)} ms for 800 paths, ${"%.1f".format(large)} ms for 3200", large < 8 * small + 5)
+        val small = page(800)
+        val large = page(3200)
+        repeat(2) { read(small); read(large) }
+        val pairs = (1..7).map { ms(small, read) to ms(large, read) }
+        val (s, l) = pairs.sortedBy { it.second / it.first }[3]
+        assertTrue("$name: ${"%.1f".format(s)} ms for 800 paths, ${"%.1f".format(l)} ms for 3200 (median of 7 pairs)", l < 10 * s + 5)
     }
 
     @Test
