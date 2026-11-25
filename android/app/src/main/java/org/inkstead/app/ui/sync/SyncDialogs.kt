@@ -579,12 +579,7 @@ private fun PairingRequestBody(
                     }
                     Spacer(Modifier.height(Spacing.s3))
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { onAnswer(true) },
-                            enabled = answer == Answer.None,
-                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-                            modifier = Modifier.weight(1f).testTag("pairAdd"),
-                        ) { Text(stringResource(R.string.pair_request_add, name), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                        InkButton(stringResource(R.string.pair_request_add, name), { onAnswer(true) }, enabled = answer == Answer.None, modifier = Modifier.weight(1f).testTag("pairAdd"))
                         InkButton(stringResource(R.string.pair_request_decline), { onAnswer(false) }, style = InkButtonStyle.Secondary, enabled = answer == Answer.None, modifier = Modifier.testTag("pairDecline"))
                     }
                 }

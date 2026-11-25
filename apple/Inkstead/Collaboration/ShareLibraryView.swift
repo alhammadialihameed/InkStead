@@ -355,7 +355,7 @@ struct PersonAvatar: View {
     var body: some View {
         Text(verbatim: initials)
             .font(.system(size: size * 0.4, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(PeerColor.words(onARGB: color))
             .frame(width: size, height: size)
             .background(Circle().fill(Color(argb: color)))
             .overlay(Circle().stroke(.white, lineWidth: 1.5))

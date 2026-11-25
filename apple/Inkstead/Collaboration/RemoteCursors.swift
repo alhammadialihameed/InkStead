@@ -62,7 +62,7 @@ final class RemoteCursorOverlay: UIView {
             let label = UILabel()
             label.text = " \(cursor.name) "
             label.font = .systemFont(ofSize: 11, weight: .semibold)
-            label.textColor = .white
+            label.textColor = PeerColor.words(on: color)
             label.backgroundColor = color
             label.layer.cornerRadius = 3
             label.layer.masksToBounds = true
