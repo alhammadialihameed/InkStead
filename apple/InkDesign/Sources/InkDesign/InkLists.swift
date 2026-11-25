@@ -500,7 +500,7 @@ public struct InkNotebookTile<Cover: View, MenuContent: View>: View {
                 InkTileCover(badge: badge, kind: kind, selection: selection) { cover }
             }
             .buttonStyle(InkTileButtonStyle())
-            .accessibilityElement(children: .ignore)
+            // The button itself carries the words (a wrapping element left the button reading its cover's label).
             .accessibilityLabel(title + Text(verbatim: ", ") + kindWord)
             .accessibilityValue(badge.map { Text($0.label) + Text(verbatim: ", ") + status } ?? status)
             .accessibilityAddTraits(selection == true ? .isSelected : [])
