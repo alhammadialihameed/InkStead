@@ -119,6 +119,7 @@
     <string name="scan_languages">Languages</string>
     <string name="scan_about_seconds">About %1$d s</string>
     <string name="scan_save_pdf">Save PDF</string>
+    <string name="scan_saving">Saving…</string>
     <string name="scan_create_notebook">Create notebook</string>
     <plurals name="scan_add_to">
         <item quantity="one">Add %1$d page to %2$s</item>

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -39,11 +40,12 @@ class InkBarsTest {
     @Test
     fun theToolbarsButtonsAreReadByName() {
         compose.showGallery("toolbar")
-        compose.onNode(hasContentDescription("Navigate up")).assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNode(hasContentDescription("Navigate up") and hasClickAction()).assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag("toolbar-backs").assertTextEquals("Back 1")
         // "Draw with finger, off, toggle".
-        compose.onNode(hasContentDescription("Draw with finger")).assertIsOff().performClick().assertIsOn()
-        compose.onNode(hasContentDescription("Redo")).assertIsNotEnabled()
+        compose.onNode(hasContentDescription("Draw with finger") and hasClickAction()).assertIsOff().performClick().assertIsOn()
+        // The button itself, not its tooltip anchor (which carries the name too and answers a long press).
+        compose.onNode(hasContentDescription("Redo") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled)).assertIsNotEnabled()
     }
 
     @Test

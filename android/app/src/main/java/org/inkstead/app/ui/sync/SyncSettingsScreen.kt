@@ -78,6 +78,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -93,10 +94,12 @@ import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.CameraControlsTokens
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.QrPairingTokens
 
 /** The pages of Settings › Sync and devices. */
 enum class SyncPage { Main, Join, Recover }
@@ -269,18 +272,16 @@ private fun SyncOff(
             Spacer(Modifier.height(Spacing.s1))
             Text(stringResource(R.string.sync_off_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s4))
-            OutlinedTextField(
-                value = server,
-                onValueChange = { server = it },
-                label = { Text(stringResource(R.string.sync_server_label)) },
-                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
-                singleLine = true,
-                isError = tried && url == null,
-                supportingText = {
-                    Text(stringResource(if (tried && url == null) R.string.sync_server_invalid else R.string.sync_server_hint))
-                },
+            val invalid = tried && url == null
+            InkTextField(
+                server,
+                { server = it },
+                stringResource(R.string.sync_server_label),
+                modifier = Modifier.testTag("syncServer"),
+                placeholder = stringResource(R.string.sync_server_placeholder),
+                hint = if (invalid) null else stringResource(R.string.sync_server_hint),
+                error = if (invalid) stringResource(R.string.sync_server_invalid) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().testTag("syncServer"),
             )
             Spacer(Modifier.height(Spacing.s2))
             DeviceNameField(name, { name = it }, "syncDeviceName")
@@ -662,16 +663,16 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                                 Text(
                                     stringResource(R.string.join_point_at),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = androidx.compose.ui.graphics.Color.White,
+                                    color = CameraControlsTokens.label(JoinDark),
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.s4),
                                 )
                             }
                         } else {
                             Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = androidx.compose.ui.graphics.Color.White)
+                                Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = CameraControlsTokens.label(JoinDark))
                                 Spacer(Modifier.height(Spacing.s2))
-                                Text(stringResource(R.string.join_camera_denied), color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.join_camera_denied), color = CameraControlsTokens.label(JoinDark), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                                 InkButton(stringResource(R.string.join_allow_camera), { request.launch(Manifest.permission.CAMERA) }, style = InkButtonStyle.Quiet)
                             }
                         }
@@ -837,7 +838,9 @@ private fun TickStep(number: Int, title: String, detail: String, done: Boolean) 
 }
 
 /** The dark frame behind the camera, as on the board, in both themes. */
-private val JOIN_CAMERA_BACKGROUND = androidx.compose.ui.graphics.Color(0xFF1E2426)
+/** The camera finder is always dark (qr-pairing.json's camera): the dark set's colors, whatever the theme. */
+private val JoinDark = InkTokens.Theme.DARK.colors
+private val JOIN_CAMERA_BACKGROUND = QrPairingTokens.camera(JoinDark)
 
 /** The name other devices show for this one, as in the Turn on sync form. */
 @Composable

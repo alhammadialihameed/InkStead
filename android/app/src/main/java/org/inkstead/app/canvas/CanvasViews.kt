@@ -75,11 +75,11 @@ fun Minimap(canvas: CanvasController, transform: ViewTransform, viewW: Float, vi
         ) {
             for (s in scene.strokes()) {
                 val (x, y) = geo.toMap(s.bbox.x, s.bbox.y)
-                drawRect(ink.onSurfaceMuted.copy(alpha = 0.6f), Offset(x, y), Size(maxOf(1f, s.bbox.width * geo.scale), maxOf(1f, s.bbox.height * geo.scale)))
+                drawRect(ink.onSurfaceMuted, Offset(x, y), Size(maxOf(1f, s.bbox.width * geo.scale), maxOf(1f, s.bbox.height * geo.scale)), alpha = 0.6f)
             }
             for (o in scene.objects()) {
                 val (x, y) = geo.toMap(o.x, o.y)
-                drawRect(ink.accent.copy(alpha = 0.4f), Offset(x, y), Size(maxOf(1f, o.w * geo.scale), maxOf(1f, o.h * geo.scale)))
+                drawRect(ink.accent, Offset(x, y), Size(maxOf(1f, o.w * geo.scale), maxOf(1f, o.h * geo.scale)), alpha = 0.4f)
             }
             val v = geo.viewRect
             drawRect(ink.accent, Offset(v.x, v.y), Size(v.width, v.height), style = Stroke(width = 1.5.dp.toPx()))

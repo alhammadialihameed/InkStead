@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.app.design.InkTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -297,9 +298,9 @@ fun PageHitBadge(page: Int, count: Int, modifier: Modifier = Modifier) {
             .semantics { contentDescription = label }
             .testTag("pageHits-$page"),
     ) {
-        Text(count.toString(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color(0xFF3A2C00))
+        Text(count.toString(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = InkTokens.Ink.inkBlack)
     }
 }
 
 /** The highlighter's yellow, as the matches on the page; dark text on it in every theme. */
-private val FIND_BADGE = Color(0xFFFFD84D)
+private val FIND_BADGE = InkTokens.Ink.hlYellow

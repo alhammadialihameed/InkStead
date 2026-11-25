@@ -36,6 +36,16 @@ each element is `design/elements/*.json`; the code library is `android/inkdesign
 - **The study star** stays amber when set, as on HarmonyOS.
 - **The Inkstead mark** in the import sheet keeps its brand colors (design/logo/inkstead-mark.svg), and the OneNote
   sign-in button stays a Material button while InkButton has no progress state.
+- **Collaborators' colors**: the presence badges, name tags and pointer take the words' color by contrast with each
+  person's own color (the ink palette's black or the light page's white, whichever contrasts more).
+- **The pairing QR code** stays black on white so every camera reads it; the join camera's finder takes the dark set.
+- **The six pairing word fields** stay Material fields: an error line under each would break their two-column grid.
+- **The eye comfort schedule** keeps Material's time picker in its dialog: InkDesign has no clock face, and the
+  system's is the one people know. Buttons that used to spin while working now say so instead (Saving…, Joining…).
+- **The replay timeline** stays a bare seek bar inside the replay bar, between the times: InkSlider is a labelled
+  slider with its value above it, which doesn't fit one row.
+- **The rename field** in the library keeps Material's field for now: it opens with the whole name selected, and
+  InkTextField takes text only, not a selection (a TextFieldValue overload would close it).
 
 ## For later (feature gaps, not Phase 3)
 

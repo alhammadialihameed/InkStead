@@ -27,8 +27,8 @@ import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
 import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
-import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 
 class UpNext {
   card: StudyCard;
@@ -331,45 +331,30 @@ export struct StudyView {
       controlId: id,
       onTap: action
     })
-      .shadow(selected ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .shadow(inkPanelShadow(!selected, 3))
       .accessibilitySelected(selected)
   }
 
   /** The buttons of today's plan: 40 high with 11 corners, the others raised with an outline. */
   @Builder
   actionButton(label: Resource, icon: string, id: string, action: () => void) {
-    Button() {
-      Row({ space: 7 }) {
-        InkIcon({ path: icon, color: this.c().onSurface, iconSize: 16 })
-        Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onSurface).maxLines(1)
-      }
-    }
-    .type(ButtonType.Normal)
-    .height(40)
-    .padding(edges(14, 14, 0, 0))
-    .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline, radius: 11 })
-    .onClick(action)
-    .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
   startButton(label: Resource, id: string, height: number) {
-    Button() {
-      Row({ space: Spacing.s2 }) {
-        InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 18 })
-        Text(label).fontSize(TypeSize.subhead).fontWeight(FontWeights.headline).fontColor(this.c().onAccent)
-      }
-    }
-    .type(ButtonType.Normal)
-    .borderRadius(11)
-    .height(height)
-    .padding(edges(14, 14, 0, 0))
-    .backgroundColor(this.c().accent)
-    .enabled(waitingToday(this.overview) > 0)
-    .opacity(waitingToday(this.overview) > 0 ? 1 : 0.5)
-    .onClick(() => this.startSession('', str(getContext(this), $r('app.string.study_all_decks')), false))
-    .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.PRIMARY,
+      available: waitingToday(this.overview) > 0,
+      controlId: id,
+      onTap: () => this.startSession('', str(getContext(this), $r('app.string.study_all_decks')), false)
+    })
   }
 
   @Builder
@@ -463,17 +448,13 @@ export struct StudyView {
             () => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
         }
         // Quiz and New deck stay a tap away, in More.
-        Button() {
-          InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 16 })
-        }
-        .type(ButtonType.Normal)
-        .width(40)
-        .height(40)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline, radius: 11 })
-        .accessibilityText($r('app.string.study_more_actions'))
-        .bindMenu(this.moreMenu(), inkMenu())
-        .id('studyMoreActions')
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.study_more_actions'),
+          controlId: 'studyMoreActions',
+          hasMenu: true,
+          menu: (): void => this.moreMenu()
+        })
       }
 
       if (this.upNext.length > 0) {

@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkFadeIn
@@ -83,6 +84,7 @@ import org.inkstead.app.inktools.LiveMathPage
 import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.LiveMathAnswerTokens
 
 // M10 on the notebook page: the chip next to a held finger (PEN-31, flow 12 chip A1) and live math
 // (AUD-21, flow 12: page A1, card A1, errors A1, page-menu switch A2).
@@ -271,8 +273,8 @@ fun liveMathTap(ui: LiveMathUi, x: Float, y: Float): Boolean {
     return true
 }
 
-private val ANSWER_BLUE = Color(0xFF2F6FC4)
-private val FLASH = Color(0xFFFFD633)
+/** The warm flash after a change (AUD-21): the highlighter's yellow, the same in every theme. */
+private val FLASH = InkTokens.Ink.hlYellow
 
 /**
  * The answers after `=`, the soft highlight on declared names, the warm flash after a change, the
@@ -316,7 +318,9 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
         // Flashes once in a warm tint (AUD-21).
         flash.animateTo(0f, Motion.reminder.spec())
     }
-    val accentTint = ink.accent.copy(alpha = 0.13f)
+    // Live math (live-math-answer.json): the name mark, the answer and its ring, problems in warning.
+    val nameMark = LiveMathAnswerTokens.nameMark(ink)
+    val answerColor = LiveMathAnswerTokens.answer(ink)
     val warning = ink.warning
     Canvas(Modifier.fillMaxSize().testTag("liveMathLayer")) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -329,8 +333,8 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
                 val tl = Offset(t.toScreenX(nameRect.x) - pad, t.toScreenY(nameRect.y) - pad / 2)
                 val size = Size(nameRect.width * t.scale + 2 * pad, nameRect.height * t.scale + pad)
                 val f = if (l.name in ui.flashNames) flash.value else 0f
-                drawRoundRect(accentTint, tl, size, CornerRadius(4f * t.scale))
-                if (f > 0f) drawRoundRect(FLASH.copy(alpha = 0.55f * f), tl, size, CornerRadius(4f * t.scale))
+                drawRoundRect(nameMark, tl, size, CornerRadius(4f * t.scale), alpha = 0.35f)
+                if (f > 0f) drawRoundRect(FLASH, tl, size, CornerRadius(4f * t.scale), alpha = 0.55f * f)
             }
             if (!ui.visible(l)) continue
             val h = l.bbox.height.coerceAtLeast(12f) * t.scale
@@ -339,14 +343,14 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
             val baseline = t.toScreenY(l.answerY) + h * 0.8f
             paint.textSize = textSize
             paint.isFakeBoldText = l.isError
-            val color = if (l.isError) warning else ANSWER_BLUE.copy(alpha = 0.8f)
-            paint.color = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+            val color = if (l.isError) warning else answerColor
+            paint.color = android.graphics.Color.argb(if (l.isError) 255 else 204, (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
             val w = paint.measureText(l.answer)
             val f = if (l.line in ui.flashLines) flash.value else 0f
-            if (f > 0f) drawRoundRect(FLASH.copy(alpha = 0.35f * f), Offset(x - 4f, baseline - textSize), Size(w + 8f, textSize * 1.3f), CornerRadius(6f))
+            if (f > 0f) drawRoundRect(FLASH, Offset(x - 4f, baseline - textSize), Size(w + 8f, textSize * 1.3f), CornerRadius(6f), alpha = 0.35f * f)
             if (ui.card?.line == l.line) {
-                drawRoundRect(ink.accent.copy(alpha = 0.10f), Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f))
-                drawRoundRect(ink.accent, Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f), style = Stroke(2.dp.toPx()))
+                drawRoundRect(LiveMathAnswerTokens.ring(ink), Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f), alpha = 0.10f)
+                drawRoundRect(LiveMathAnswerTokens.ring(ink), Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f), style = Stroke(2.dp.toPx()))
             }
             drawContext.canvas.nativeCanvas.drawText(l.answer, x, baseline, paint)
             if (l.isError) {

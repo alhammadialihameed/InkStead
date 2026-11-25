@@ -113,6 +113,7 @@
     <string name="scan_languages">Talen</string>
     <string name="scan_about_seconds">Ongeveer %1$d s</string>
     <string name="scan_save_pdf">Pdf bewaren</string>
+    <string name="scan_saving">Bewaren…</string>
     <string name="scan_create_notebook">Notitieboek maken</string>
     <plurals name="scan_add_to">
         <item quantity="one">%1$d pagina toevoegen aan %2$s</item>

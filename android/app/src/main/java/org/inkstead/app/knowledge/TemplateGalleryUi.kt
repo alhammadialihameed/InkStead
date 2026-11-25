@@ -2,6 +2,8 @@
 
 package org.inkstead.app.knowledge
 
+import androidx.compose.ui.draw.alpha
+import org.inkstead.inkdesign.TemplateTileTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -287,7 +289,7 @@ private fun TemplateCard(t: GalleryTemplate, selected: Boolean, onClick: () -> U
 @Composable
 private fun MiniPreview(lines: List<PreviewLine>) {
     val ink = LocalInkColors.current
-    val bar = ink.onSurfaceMuted.copy(alpha = 0.35f)
+    val bar = TemplateTileTokens.cardLine(ink)
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxSize()) {
         lines.forEach { l ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -297,15 +299,17 @@ private fun MiniPreview(lines: List<PreviewLine>) {
                     PreviewLine.Kind.Quote -> Box(Modifier.width(2.dp).height(8.dp).background(ink.accent))
                     else -> Unit
                 }
-                val color = when (l.kind) {
-                    PreviewLine.Kind.Heading -> ink.onSurface.copy(alpha = 0.7f)
-                    PreviewLine.Kind.Quote -> ink.accent.copy(alpha = 0.35f)
-                    PreviewLine.Kind.Table -> ink.accentContainer
-                    else -> bar
+                // Bars are their color faded: headings stronger, quotes and the rest light.
+                val (color, fade) = when (l.kind) {
+                    PreviewLine.Kind.Heading -> TemplateTileTokens.cardTitle(ink) to 0.7f
+                    PreviewLine.Kind.Quote -> TemplateTileTokens.ring(ink) to 0.35f
+                    PreviewLine.Kind.Table -> TemplateTileTokens.selectedFill(ink) to 1f
+                    else -> bar to 0.35f
                 }
                 Box(
                     Modifier
                         .fillMaxWidth(l.width)
+                        .alpha(fade)
                         .height(if (l.kind == PreviewLine.Kind.Heading) 5.dp else if (l.kind == PreviewLine.Kind.Table) 7.dp else 3.dp)
                         .background(color, RoundedCornerShape(2.dp)),
                 )
@@ -325,7 +329,7 @@ private fun SourcePanel(t: GalleryTemplate, templatesFolder: String, modifier: M
     val text = remember(t, accent, accentBg) { markedSource(t.source, accent, accentBg) }
     Column(
         modifier
-            .background(ink.surfaceSunken.copy(alpha = 0.6f))
+            .background(TemplateTileTokens.card(ink))
             .padding(Spacing.s4)
             .testTag("gallerySource"),
         verticalArrangement = Arrangement.spacedBy(Spacing.s3),

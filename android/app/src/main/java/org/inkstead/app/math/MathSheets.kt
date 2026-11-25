@@ -2,6 +2,8 @@
 
 package org.inkstead.app.math
 
+import org.inkstead.inkdesign.InkSlider
+import org.inkstead.inkdesign.InkFilterChip
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,14 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -322,9 +320,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             LeftToRight {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     others.forEach { c ->
-                        OutlinedButton(onClick = { formula = c.latex; outcome = null }) {
-                            Text(runCatching { math.displayText(c.latex, settings) }.getOrDefault(c.latex), fontFamily = FontFamily.Serif)
-                        }
+                        InkButton(runCatching { math.displayText(c.latex, settings) }.getOrDefault(c.latex), { formula = c.latex; outcome = null }, style = InkButtonStyle.Secondary)
                     }
                 }
             }
@@ -410,12 +406,7 @@ private fun SettingsRow(settings: MathSettings, onChange: (MathSettings) -> Unit
         InkButton("+", { onChange(settings.copy(decimals = settings.decimals + 1)) }, style = InkButtonStyle.Quiet, enabled = settings.decimals < 10)
         Spacer(Modifier.size(Spacing.s2))
         listOf(false to R.string.math_radians, true to R.string.math_degrees).forEach { (degrees, label) ->
-            FilterChip(
-                selected = settings.degrees == degrees,
-                onClick = { onChange(settings.copy(degrees = degrees)) },
-                label = { Text(stringResource(label)) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ink.accentContainer, selectedLabelColor = ink.onAccentContainer),
-            )
+            InkFilterChip(stringResource(label), settings.degrees == degrees, { onChange(settings.copy(degrees = degrees)) })
         }
     }
 }
@@ -490,15 +481,14 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
             Text(stringResource(R.string.math_sliders), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
             fields.params.toSortedMap().forEach { (name, p) ->
                 LeftToRight {
-                    Column {
-                        Text("$name = ${math.formatNumber(p.value, settings)}", style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-                        Slider(
-                            value = p.value.toFloat(),
-                            onValueChange = { v -> fields = fields.copy(params = fields.params + (name to p.copy(value = v.toDouble()))); traced = null },
-                            valueRange = p.min.toFloat()..maxOf(p.max, p.min + 1e-6).toFloat(),
-                            modifier = Modifier.testTag("graphSlider-$name"),
-                        )
-                    }
+                    InkSlider(
+                        label = name,
+                        value = p.value.toFloat(),
+                        onValue = { v -> fields = fields.copy(params = fields.params + (name to p.copy(value = v.toDouble()))); traced = null },
+                        valueText = math.formatNumber(p.value, settings),
+                        valueRange = p.min.toFloat()..maxOf(p.max, p.min + 1e-6).toFloat(),
+                        modifier = Modifier.testTag("graphSlider-$name"),
+                    )
                 }
             }
         }
@@ -630,7 +620,10 @@ private fun GraphCanvas(
                     val tw = paint.measureText(text)
                     val x = (c.x + 8.dp.toPx()).coerceAtMost(w - tw - 4.dp.toPx()).coerceAtLeast(4.dp.toPx())
                     val y = if (c.y - 8.dp.toPx() - paint.textSize < 0f) c.y + 8.dp.toPx() + paint.textSize else c.y - 8.dp.toPx()
-                    val bg = android.graphics.Paint().apply { color = ink.surfaceRaised.copy(alpha = 0.92f).toArgb() }
+                    val bg = android.graphics.Paint().apply {
+                        color = ink.surfaceRaised.toArgb()
+                        alpha = 235 // 92 %: the curve shows faintly through the label.
+                    }
                     canvas.nativeCanvas.drawRect(x - 4.dp.toPx(), y - paint.textSize - 2.dp.toPx(), x + tw + 4.dp.toPx(), y + 4.dp.toPx(), bg)
                     canvas.nativeCanvas.drawText(text, x, y, paint)
                 }
