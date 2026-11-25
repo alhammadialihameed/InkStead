@@ -100,6 +100,7 @@ import org.inkstead.app.search.SourceHit
 import org.inkstead.app.search.SourceResults
 import org.inkstead.app.search.placedOnPages
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.InkSearchField
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -195,28 +196,16 @@ fun SearchScreen(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Column(modifier.fillMaxSize().testTag("search")) {
-        OutlinedTextField(
-            value = field,
-            onValueChange = {
+        InkSearchField(
+            field,
+            {
                 field = it
                 query = it.text
             },
-            singleLine = true,
-            placeholder = { Text(stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.clear_search), { query = "" })
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ink.accent, unfocusedBorderColor = ink.outline),
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-                .focusRequester(focus)
-                .testTag("searchField"),
+            stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder),
+            stringResource(R.string.clear_search),
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
         )
         val found = results
         if (everywhere && found != null && found.hits.isNotEmpty()) {
@@ -608,18 +597,15 @@ fun QuickSwitcher(
                 .testTag("quickSwitcher"),
         ) {
             Column {
-                OutlinedTextField(
-                    value = field,
-                    onValueChange = { field = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.quick_switcher_placeholder)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                InkSearchField(
+                    field,
+                    { field = it },
+                    stringResource(R.string.quick_switcher_placeholder),
+                    stringResource(R.string.clear_search),
+                    modifier = Modifier.padding(Spacing.s3),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { activate(selected) }),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ink.accent, unfocusedBorderColor = ink.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.s3)
+                    fieldModifier = Modifier
                         .focusRequester(focus)
                         .onPreviewKeyEvent { e ->
                             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
