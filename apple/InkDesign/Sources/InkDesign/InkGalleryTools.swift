@@ -219,3 +219,37 @@ struct InkGalleryLasso: View {
         }
     }
 }
+
+struct InkGalleryCanvasHelpers: View {
+    var body: some View {
+        InkCanvasPreview { cg, ink in
+            InkCanvasDraw.lasso(cg, ink: ink, rect: CGRect(x: 20, y: 40, width: 120, height: 60), words: "3 strokes", active: false)
+            InkCanvasDraw.guideLine(cg, ink: ink, from: CGPoint(x: 170, y: 40), to: CGPoint(x: 330, y: 40), words: "Horizontal")
+            InkCanvasDraw.fingerChip(cg, ink: ink, words: "Finger draws", at: CGPoint(x: 250, y: 90))
+            InkCanvasDraw.ruler(cg, ink: ink, at: CGPoint(x: 20, y: 150), length: 300, degrees: 0, mm: 14.2, words: "")
+            InkCanvasDraw.textBox(cg, ink: ink, rect: CGRect(x: 20, y: 230, width: 120, height: 40), editing: true,
+                                  cursor: CGRect(x: 60, y: 238, width: 2, height: 24))
+            InkCanvasDraw.table(cg, ink: ink, chosen: CGRect(x: 170, y: 230, width: 80, height: 40), addRowAt: CGPoint(x: 210, y: 284))
+            InkCanvasDraw.linkChip(cg, ink: ink, words: "Page 12", at: CGPoint(x: 300, y: 250), pressed: false)
+            InkCanvasDraw.minimap(cg, ink: ink, card: CGRect(x: 20, y: 300, width: 100, height: 70),
+                                  content: [CGPoint(x: 40, y: 320), CGPoint(x: 60, y: 340), CGPoint(x: 90, y: 330)],
+                                  view: CGRect(x: 50, y: 315, width: 40, height: 30))
+            InkCanvasDraw.connector(cg, ink: ink, points: [CGPoint(x: 150, y: 320), CGPoint(x: 230, y: 360)], active: 1,
+                                    words: "causes", labelAt: CGPoint(x: 190, y: 330))
+            InkCanvasDraw.tape(cg, ink: ink, rect: CGRect(x: 260, y: 300, width: 90, height: 24), number: "1", peeled: false)
+            InkCanvasDraw.tape(cg, ink: ink, rect: CGRect(x: 260, y: 340, width: 90, height: 24), number: "", peeled: true)
+            InkCanvasDraw.presenceCursor(cg, ink: ink, color: Tokens.Ink.inkPurple, name: "Sara", at: CGPoint(x: 30, y: 390),
+                                         wordsOnColor: Tokens.Ink.inkWhite)
+            InkCanvasDraw.stickyHandle(cg, ink: ink, at: CGPoint(x: 140, y: 400), chosen: true)
+            InkCanvasDraw.videoBar(cg, ink: ink, rect: CGRect(x: 170, y: 390, width: 180, height: 60), time: "0:42", share: 0.4)
+            InkCanvasDraw.mathAnswer(cg, ink: ink, answer: "= 1.79 s", at: CGPoint(x: 20, y: 460), size: 22, focused: true)
+            InkCanvasDraw.graphGrid(cg, ink: ink, plot: CGRect(x: 170, y: 470, width: 160, height: 80), step: 20,
+                                    handleAt: CGPoint(x: 250, y: 510))
+            InkCanvasDraw.laser(cg, ink: ink, color: Tokens.Ink.inkRed, points: [CGPoint(x: 20, y: 540), CGPoint(x: 80, y: 520), CGPoint(x: 140, y: 550)])
+        }
+        .frame(height: 570)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Canvas helpers"))
+        .accessibilityIdentifier("gallery.canvasHelpers")
+    }
+}

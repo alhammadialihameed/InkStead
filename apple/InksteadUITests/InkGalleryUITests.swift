@@ -69,6 +69,7 @@ final class InkGalleryUITests: XCTestCase {
         "testTheColorPickerSwitchesTabsAndChooses": "Color picker",
         "testToolOptionsChooseToggleAndClear": "Tool options panel",
         "testTheLassoSelectionCountsAndRotates": "Lasso selection",
+        "testTheCanvasHelpersDraw": "Canvas helpers",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -891,6 +892,11 @@ final class InkGalleryUITests: XCTestCase {
         let rotate = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Rotate'")).firstMatch
         XCTAssertEqual(rotate.value as? String, "0 degrees")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Resize'")).firstMatch.exists)
+    }
+
+    /// Canvas helpers: the page marks drawn by InkCanvasDraw in the gallery (their colors: InkCanvasHelperTests).
+    func testTheCanvasHelpersDraw() {
+        XCTAssertTrue(app.descendants(matching: .any)["gallery.canvasHelpers"].firstMatch.waitForExistence(timeout: 3))
     }
 }
 
