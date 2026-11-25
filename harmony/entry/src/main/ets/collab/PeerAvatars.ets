@@ -4,7 +4,7 @@ import { AuthorSpan, FollowTarget, Peer } from 'libinkstead_ohos.so';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CollabCenter } from './CollabCenter';
-import { argbColor, initialsOf, namesOf, peersOn } from './CollabModel';
+import { argbColor, initialsOf, namesOf, onPeerColor, peersOn } from './CollabModel';
 import { inkMenu } from '../design/SheetStyle';
 
 /** How many avatars show before "+N". */
@@ -55,7 +55,7 @@ export struct PeerAvatar {
     Text(initialsOf(this.name))
       .fontSize(this.avatarSize * 0.4)
       .fontWeight(FontWeights.callout)
-      .fontColor(Color.White)
+      .fontColor(onPeerColor(this.color))
       .textAlign(TextAlign.Center)
       .width(this.avatarSize)
       .height(this.avatarSize)
@@ -184,7 +184,7 @@ export struct PeerAvatars {
           if (this.target !== null) {
             Text($r('app.string.collab_following', this.target.name))
               .fontSize(TypeSize.footnote)
-              .fontColor(Color.White)
+              .fontColor(onPeerColor(this.target.color))
               .padding({ left: Spacing.s3, right: Spacing.s3, top: 2, bottom: 2 })
               .borderRadius(12)
               .backgroundColor(argbColor(this.target.color))

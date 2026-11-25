@@ -137,7 +137,7 @@ struct PresenceBar: View {
                 Text(CLB.tr("Following \(target.name)")).font(.caption.weight(.semibold)).lineLimit(1)
                 Image(systemName: "xmark").font(.caption2.weight(.bold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(PeerColor.words(onARGB: target.color))
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Capsule().fill(Color(argb: target.color)))

@@ -99,6 +99,8 @@ fun InkToolbarButton(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
+        // The tooltip's anchor answers a long press, so it carries the button's name too (every pressable has one).
+        modifier = Modifier.semantics { contentDescription = label },
     ) {
         IconButton(
             onClick = onClick,
@@ -131,6 +133,8 @@ fun InkToolbarToggle(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
+        // The tooltip's anchor answers a long press, so it carries the button's name too (every pressable has one).
+        modifier = Modifier.semantics { contentDescription = label },
     ) {
         IconToggleButton(
             checked = checked,

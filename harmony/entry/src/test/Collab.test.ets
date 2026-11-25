@@ -3,8 +3,10 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { AuthorSpan, Mount, Peer } from 'libinkstead_ohos.so';
 import {
-  clampSpans, followView, isLanInvite, namesOf, normMount, normPeer, normTarget, sharesOverLan, viewportOf
+  clampSpans, followView, isLanInvite, namesOf, normMount, normPeer, normTarget, onPeerColor, sharesOverLan, viewportOf
 } from '../main/ets/collab/CollabModel';
+import { Ink } from '../main/ets/design/Tokens';
+import { contrastOf } from '../main/ets/editor/DarkPages';
 
 function peer(id: string, name: string): Peer {
   return {
@@ -26,6 +28,24 @@ function peer(id: string, name: string): Peer {
 
 export default function collabTest() {
   describe('Collab', () => {
+    // The words on a collaborator's color: dark on a light color, light on a deep one, 4.5:1 on every palette color.
+    it('aLightPeerColorGetsDarkWordsAndADeepOneLightWords', 0, () => {
+      expect(onPeerColor(0xFFFFE14D)).assertEqual(Ink.inkBlack);
+      expect(onPeerColor(0xFF9BE67A)).assertEqual(Ink.inkBlack);
+      expect(onPeerColor(0xFF1F5FBF)).assertEqual('#FFFFFF');
+      expect(onPeerColor(0xFF7B3FB8)).assertEqual('#FFFFFF');
+    });
+
+    it('peerWordsReachFourAndAHalfToOneOnEveryPaletteColor', 0, () => {
+      const palette: string[] = [Ink.inkBlack, Ink.inkBlue, Ink.inkRed, Ink.inkGray, Ink.inkGreen, Ink.inkOrange,
+        Ink.inkPurple, Ink.inkLightBlue, Ink.hlYellow, Ink.hlGreen, Ink.hlPink];
+      for (const hex of palette) {
+        const argb = (0xFF000000 + parseInt(hex.substring(1), 16)) >>> 0;
+        const ratio = contrastOf(hex, onPeerColor(argb));
+        expect(ratio >= 4.5).assertTrue();
+      }
+    });
+
     it('invitesOverTheLocalNetwork', 0, () => {
       expect(isLanInvite('inkstead://join?v=1&s=lan&k=abc&n=Bio&a=192.168.1.4%3A5000')).assertTrue();
       expect(isLanInvite('inkstead://join?v=1&s=https%3A%2F%2Fsync.example.com&k=abc')).assertFalse();
