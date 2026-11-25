@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.ui.geometry.Rect
@@ -139,6 +140,19 @@ class WindowLayoutTest {
     }
 
     private fun assertClean(problems: List<String>) = assertTrue(problems.joinToString("\n", "layout faults:\n"), problems.isEmpty())
+
+    /**
+     * A run that says the device is half open (`-e expectSeparatingHinge true`, set by the device script) must see a
+     * hinge that splits the window; otherwise the fold checks above check nothing and the run proves nothing.
+     */
+    @Test
+    fun aHalfOpenRunSeesTheHinge() {
+        val expected = InstrumentationRegistry.getArguments().getString("expectSeparatingHinge") == "true"
+        org.junit.Assume.assumeTrue("not a half-open run", expected)
+        app()
+        val hinges = info?.windowPosture?.hingeList.orEmpty()
+        assertTrue("no separating hinge in a half-open run: $hinges", hinges.any { it.isSeparating })
+    }
 
     @Test
     fun theAppTakesTheLayoutOfItsWindowClass() {
