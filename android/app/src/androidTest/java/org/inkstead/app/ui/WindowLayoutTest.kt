@@ -148,17 +148,26 @@ class WindowLayoutTest {
         assertEquals("bottom bar under 840 dp ($TestWindow)", !wide, compose.onAllNodesWithTag("bottomBar").fetchSemanticsNodes().isNotEmpty())
     }
 
+    // Each editor starts from the start screen: after Back the phone shows the place the item is in, whose New
+    // menu differs, so one test per editor.
     @Test
-    fun theLibraryAndBothEditorsFitTheWindow() {
+    fun theStartScreenAndTheNotebookEditorFitTheWindow() {
         app()
         val problems = faults("start").toMutableList()
         create("Notebook", "notebookEditor")
         problems += faults("notebook editor")
         back("notebookBack")
+        problems += faults("back from the notebook")
+        assertClean(problems)
+    }
+
+    @Test
+    fun theNoteEditorFitsTheWindow() {
+        app()
         create("Note", "markdownEditor")
-        problems += faults("markdown editor")
+        val problems = faults("markdown editor").toMutableList()
         back("noteBack")
-        problems += faults("library with a notebook and a note")
+        problems += faults("back from the note")
         assertClean(problems)
     }
 }
