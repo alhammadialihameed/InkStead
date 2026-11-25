@@ -21,7 +21,7 @@ import { DeviceStore } from '../knowledge/DeviceStore';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { emptyTaskFilter } from '../knowledge/KnowledgeTypes';
 import { decodeViews, matchesView, TaskView, VIEWS_KEY } from '../tasks/TaskLine';
-import { InkSectionHeader, InkSectionHeaderKind, InkSidebarLook, InkSidebarRow } from 'inkdesign';
+import { InkSectionHeader, InkSectionHeaderKind, InkSidebarLook, InkSidebarRow, InkToolbarButton } from 'inkdesign';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -361,15 +361,12 @@ export struct Sidebar {
     Row({ space: Spacing.s2 }) {
       SyncStatusCard({ onOpen: () => this.onOpenSync() })
         .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.settings, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.settings'))
-      .id('openSettings')
-      .onClick(() => this.onOpenSettings())
+      InkToolbarButton({
+        icon: IconPaths.settings,
+        label: $r('app.string.settings'),
+        controlId: 'openSettings',
+        onTap: () => this.onOpenSettings()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s3, Spacing.s2, Spacing.s2, Spacing.s2))

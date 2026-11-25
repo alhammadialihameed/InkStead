@@ -18,7 +18,7 @@ import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
 import { shownName } from '../encryption/AppLockView';
 import { inkDialog } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 const RECENT_LIMIT = 50;
 
@@ -189,15 +189,13 @@ export struct TagsView {
     Column() {
       if (this.selectedTag.length > 0) {
         Row({ space: Spacing.s2 }) {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.back'))
-          .onClick(() => {
-            this.selectedTag = '';
+          InkToolbarButton({
+            icon: IconPaths.back,
+            label: $r('app.string.back'),
+            directional: true,
+            onTap: () => {
+              this.selectedTag = '';
+            }
           })
           Text(isolate(`#${this.selectedTag}`))
             .fontSize(TypeSize.headline)
@@ -336,14 +334,12 @@ export struct TrashView {
         variant: InkButtonVariant.SECONDARY,
         onTap: () => this.restore(e)
       })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.trash, color: this.c().danger })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.delete_permanently'))
-      .onClick(() => this.confirmDelete(e))
+      InkToolbarButton({
+        icon: IconPaths.trash,
+        label: $r('app.string.delete_permanently'),
+        danger: true,
+        onTap: () => this.confirmDelete(e)
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, Spacing.s2))

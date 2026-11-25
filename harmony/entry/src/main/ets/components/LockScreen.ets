@@ -97,45 +97,25 @@ export struct LockScreen {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
 
-      Button() {
-        if (this.busy) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text(this.busyLabel).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-          }
-        } else {
-          Text(this.submitLabel)
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(!this.busy && this.password.length > 0)
-      .opacity(!this.busy && this.password.length === 0 ? 0.5 : 1)
-      .onClick(() => this.submit())
-      .id(`${this.idPrefix}Submit`)
+      // While it unlocks the button says so and waits.
+      InkButton({
+        label: this.busy ? this.busyLabel : this.submitLabel,
+        variant: InkButtonVariant.PRIMARY,
+        available: !this.busy && this.password.length > 0,
+        fill: true,
+        controlId: `${this.idPrefix}Submit`,
+        onTap: () => this.submit()
+      })
 
       if (this.altLabel !== '') {
-        Button() {
-          Row({ space: Spacing.s2 }) {
-            if (this.altIcon !== '') {
-              InkIcon({ path: this.altIcon, iconSize: 20, color: this.c().accent })
-            }
-            Text(this.altLabel)
-              .fontColor(this.c().accent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accentContainer)
-        .enabled(!this.busy)
-        .onClick(() => this.onAlt())
-        .id(`${this.idPrefix}Alt`)
+        InkButton({
+          label: this.altLabel,
+          variant: InkButtonVariant.SECONDARY,
+          available: !this.busy,
+          fill: true,
+          controlId: `${this.idPrefix}Alt`,
+          onTap: () => this.onAlt()
+        })
       }
       if (this.forgotLabel !== '') {
         Text(this.forgotLabel)
