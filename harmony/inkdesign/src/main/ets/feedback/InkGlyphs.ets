@@ -33,6 +33,9 @@ export class InkGlyphs {
   static readonly send: string = 'M 12 19.5 L 12 4.5 M 5.5 11 L 12 4.5 L 18.5 11';
   static readonly skipBack15: string = 'M 4.5 12 A 7.5 7.5 0 1 0 6.7 6.7 M 4.5 3.5 L 4.5 7.2 L 8.2 7.2 M 10 10 L 10 15 M 13 10 L 15.5 10 M 13 10 L 13 12.2 L 14.2 12.2 A 1.4 1.4 0 0 1 14.2 15 L 13 15';
   static readonly skipForward15: string = 'M 19.5 12 A 7.5 7.5 0 1 1 17.3 6.7 M 19.5 3.5 L 19.5 7.2 L 15.8 7.2 M 9.5 10 L 9.5 15 M 12.5 10 L 15 10 M 12.5 10 L 12.5 12.2 L 13.7 12.2 A 1.4 1.4 0 0 1 13.7 15 L 12.5 15';
+  /** The skip arrows without a number (design/icons/skip-*-plain.svg): the player writes the seconds on them. */
+  static readonly skipBackPlain: string = 'M 4.5 12 A 7.5 7.5 0 1 0 6.7 6.7 M 4.5 3.5 L 4.5 7.2 L 8.2 7.2';
+  static readonly skipForwardPlain: string = 'M 19.5 12 A 7.5 7.5 0 1 1 17.3 6.7 M 19.5 3.5 L 19.5 7.2 L 15.8 7.2';
   static readonly tablet: string = 'M 6.5 3.5 L 17.5 3.5 A 1 1 0 0 1 18.5 4.5 L 18.5 19.5 A 1 1 0 0 1 17.5 20.5 L 6.5 20.5 A 1 1 0 0 1 5.5 19.5 L 5.5 4.5 A 1 1 0 0 1 6.5 3.5 Z M 11 17.5 L 13 17.5';
   static readonly phone: string = 'M 8.5 3.5 L 15.5 3.5 A 1 1 0 0 1 16.5 4.5 L 16.5 19.5 A 1 1 0 0 1 15.5 20.5 L 8.5 20.5 A 1 1 0 0 1 7.5 19.5 L 7.5 4.5 A 1 1 0 0 1 8.5 3.5 Z M 11 17.5 L 13 17.5';
   static readonly laptop: string = 'M 5.5 6 L 18.5 6 A 1 1 0 0 1 19.5 7 L 19.5 16 L 4.5 16 L 4.5 7 A 1 1 0 0 1 5.5 6 Z M 2.5 18.5 L 21.5 18.5';

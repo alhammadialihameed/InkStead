@@ -21,6 +21,8 @@ const PLAY: string = InkGlyphs.play;
 const PAUSE: string = InkGlyphs.pause;
 const STOP: string = InkGlyphs.stop;
 const SEND: string = InkGlyphs.send;
+/** The seconds on a skip arrow, in vp: inside the arrow's circle, like Android's 7.5 dp. */
+const SKIP_NUMBER_VP: number = 7.5;
 
 /** A waveform's bars: heights 0 to 1 and the share played (0 to 1). Pure, for the tests. */
 export class InkWave {
@@ -297,6 +299,8 @@ export struct InkAudioPlayer {
   @Prop pauseLabel: ResourceStr = '';
   @Prop backLabel: ResourceStr = '';
   @Prop forwardLabel: ResourceStr = '';
+  /** The skip time in seconds, written on the skip arrows (the setting: 5, 10, 15 or 30). */
+  @Prop skipSeconds: number = 15;
   @Prop speedLabel: ResourceStr = '';
   @Prop available: boolean = true;
   @Prop theme: string = '';
@@ -316,7 +320,15 @@ export struct InkAudioPlayer {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       Row({ space: Spacing.s2 }) {
-        this.iconButton(InkGlyphs.skipBack15, this.backLabel, 'Back', () => this.onBack())
+        InkSkipButton({
+          back: true,
+          seconds: this.skipSeconds,
+          label: this.backLabel,
+          available: this.available,
+          theme: this.theme,
+          controlId: `${this.controlId}Back`,
+          onSkip: () => this.onBack()
+        })
         InkPlayButton({
           playing: this.playing,
           playLabel: this.playLabel,
@@ -326,8 +338,15 @@ export struct InkAudioPlayer {
           controlId: `${this.controlId}Play`,
           onPlay: () => this.onPlay()
         })
-        this.iconButton(InkGlyphs.skipForward15, this.forwardLabel, 'Forward',
-          () => this.onForward())
+        InkSkipButton({
+          back: false,
+          seconds: this.skipSeconds,
+          label: this.forwardLabel,
+          available: this.available,
+          theme: this.theme,
+          controlId: `${this.controlId}Forward`,
+          onSkip: () => this.onForward()
+        })
         Column() {
           InkWaveform({
             levels: this.levels, share: this.share, marks: this.marks, waveWidth: 160, waveHeight: 28,
@@ -364,19 +383,63 @@ export struct InkAudioPlayer {
     .id(this.controlId)
   }
 
-  @Builder
-  iconButton(icon: string, label: ResourceStr, id: string, tap: () => void) {
+  private mode(): number {
+    return InkTheme.modeFor(this.theme, this.appColorMode);
+  }
+
+  private look(): InkAudioPlayerLook {
+    return InkAudioPlayerLook.of(InkTheme.colors(this.mode()));
+  }
+}
+
+/**
+ * The Audio player's skip button (group 8, element 2): the plain skip arrow (skip-back-plain or
+ * skip-forward-plain) with the chosen seconds written in it, so 5, 10, 15 or 30 shows once and as
+ * set. The number is part of the icon: it keeps its size at every text size. The full touch target;
+ * the screen reader hears `label` ("Back 15 seconds").
+ */
+@Component
+export struct InkSkipButton {
+  @Prop back: boolean = true;
+  @Prop seconds: number = 15;
+  @Prop label: ResourceStr = '';
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  @Prop controlId: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onSkip: () => void = () => {};
+
+  build() {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.available ? this.look().icon : this.look().disabled, iconSize: 20 })
+      Stack() {
+        InkIcon({
+          path: this.back ? InkGlyphs.skipBackPlain : InkGlyphs.skipForwardPlain,
+          color: this.color(),
+          iconSize: 24
+        })
+        Text(`${Math.round(this.seconds)}`)
+          .fontSize(`${SKIP_NUMBER_VP}vp`)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.color())
+          .fontFeature('"tnum" on')
+          .padding({ top: 2 })
+          .accessibilityLevel('no')
+      }
+      .width(24)
+      .height(24)
     }
     .width(InkTheme.hitTarget(this.mode()))
     .height(InkTheme.hitTarget(this.mode()))
     .backgroundColor('#00000000')
     .enabled(this.available)
     .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
-    .accessibilityText(inkString(this.getUIContext().getHostContext(), label))
-    .id(`${this.controlId}${id}`)
-    .onClick(tap)
+    .accessibilityText(inkString(this.getUIContext().getHostContext(), this.label))
+    .id(this.controlId)
+    .onClick(() => this.onSkip())
+  }
+
+  private color(): string {
+    return this.available ? this.look().icon : this.look().disabled;
   }
 
   private mode(): number {
