@@ -25,6 +25,14 @@
       "value": "Back to today"
     },
     {
+      "name": "cal_previous_week",
+      "value": "Previous week"
+    },
+    {
+      "name": "cal_next_week",
+      "value": "Next week"
+    },
+    {
       "name": "kn_base_layout",
       "value": "Layout"
     },

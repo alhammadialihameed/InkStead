@@ -24,12 +24,11 @@ import { saveCorrections, TaskWord, taskWords, wordChanges } from './TaskCorrect
 import { TaskInkView } from './TaskInkView';
 import { TaskDatePicker } from './TaskDatePicker';
 import { decodeViews, encodeViews, groupTasks, matchesView, TaskGroup, TaskView, VIEWS_KEY } from './TaskLine';
-import { inkMenu, inkSheet } from '../design/SheetStyle';
+import { inkSheet } from '../design/SheetStyle';
 import {
   BANDS,
   bandOf,
   bandOn,
-  chipLabelOf,
   dueLabelOf,
   laterChoices,
   weekdayDateLabel,
@@ -43,7 +42,15 @@ import {
 } from './TaskFlow9';
 import { InkSmall } from '../design/Motion';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkCheckbox,
+  InkFilterMenuChip,
+  InkFilterValue,
+  InkTextField,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** Main's source menu order: notebooks, notes, todo.txt. */
 const SOURCES: string[] = ['notebook', 'markdown', 'todotxt'];
@@ -264,44 +271,37 @@ export struct TasksView {
         .layoutWeight(1)
         .id('tasksSubtitle')
       if (viewFilters(this.current) && this.currentName.length === 0) {
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          Row({ space: Spacing.s2 }) {
-            InkIcon({ path: IconPaths.bookmark, color: this.c().onSurface, iconSize: 18 })
-            Text($r('app.string.t9_save_view')).fontSize(TypeSize.subhead).fontColor(this.c().onSurface)
+        InkButton({
+          label: $r('app.string.t9_save_view'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'saveView',
+          onTap: () => {
+            this.saveName = this.chipNames().join(', ');
+            this.saveSheet = true;
           }
-        }
-        .height(Size.hitTarget)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline })
-        .onClick(() => {
-          this.saveName = this.chipNames().join(', ');
-          this.saveSheet = true;
         })
-        .id('saveView')
       }
       if (this.currentName.length > 0) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.more, color: this.c().onSurface, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.kn_delete_view'))
-        .bindMenu(this.viewMenu(), inkMenu())
-        .id('viewMenu')
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.kn_delete_view'),
+          controlId: 'viewMenu',
+          hasMenu: true,
+          menu: (): void => this.viewMenu()
+        })
       }
-      Button({ type: ButtonType.Normal, stateEffect: true }) {
-        Row({ space: Spacing.s2 }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onAccent, iconSize: 18 })
-          Text($r('app.string.t9_new_task')).fontSize(TypeSize.subhead).fontColor(this.c().onAccent)
-        }
+      Column() {
+        InkButton({
+          label: $r('app.string.t9_new_task'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'newTask',
+          onTap: () => {
+            this.newTask = '';
+            this.newDue = 'today';
+            this.newOpen = true;
+          }
+        })
       }
-      .height(Size.hitTarget)
-      .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-      .borderRadius(Radius.m)
-      .backgroundColor(this.c().accent)
       .bindPopup(this.newOpen, {
         builder: this.newTaskPopup(),
         placement: Placement.BottomRight,
@@ -312,12 +312,6 @@ export struct TasksView {
           }
         }
       })
-      .onClick(() => {
-        this.newTask = '';
-        this.newDue = 'today';
-        this.newOpen = true;
-      })
-      .id('newTask')
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s6, Spacing.s2, Spacing.s2))
@@ -470,15 +464,12 @@ export struct TasksView {
         variant: InkButtonVariant.SECONDARY,
         onTap: () => this.askNotifications()
       })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 18 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.t9_close'))
-      .onClick(() => {
-        this.notificationsClosed = true;
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.t9_close'),
+        onTap: () => {
+          this.notificationsClosed = true;
+        }
       })
     }
     .width('100%')
@@ -499,10 +490,10 @@ export struct TasksView {
     Row({ space: Spacing.s2 }) {
       Scroll() {
         Row({ space: Spacing.s2 }) {
-          this.filterChip('source', IconPaths.inbox)
-          this.filterChip('folder', IconPaths.folder)
-          this.filterChip('tag', IconPaths.tag)
-          this.filterChip('priority', IconPaths.flag)
+          this.filterChip('source')
+          this.filterChip('folder')
+          this.filterChip('tag')
+          this.filterChip('priority')
           Text($r('app.string.t9_show_done'))
             .fontSize(TypeSize.subhead)
             .fontColor(this.current.includeDone ? this.c().onAccentContainer : this.c().onSurface)
@@ -543,114 +534,34 @@ export struct TasksView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          InkIcon({ path: IconPaths.sort, color: this.c().onSurface, iconSize: 18 })
-        }
-        .width(36)
-        .height(36)
-        .borderRadius(Radius.m)
-        .backgroundColor(this.c().surfaceRaised)
-        .border({ width: 1, color: this.c().outline })
-        .accessibilityText($r('app.string.t9_change_sort'))
-        .responseRegion({ x: -4, y: -4, width: Size.hitTarget, height: Size.hitTarget })
-        .onClick(() => {
-          const v = this.copyView();
-          v.byPriority = !v.byPriority;
-          this.current = v;
-          this.regroup();
+        InkToolbarButton({
+          icon: IconPaths.sort,
+          label: $r('app.string.t9_change_sort'),
+          controlId: 'taskSort',
+          onTap: () => {
+            const v = this.copyView();
+            v.byPriority = !v.byPriority;
+            this.current = v;
+            this.regroup();
+          }
         })
-        .id('taskSort')
       }
     }
     .width('100%')
     .padding(edges(Spacing.s6, Spacing.s4, 0, Spacing.s2))
   }
 
+  /** A facet's Filter menu chip: its values with their counts; set, it names them and can be cleared. */
   @Builder
-  filterChip(facet: string, icon: string) {
-    Row({ space: 6 }) {
-      Row({ space: 6 }) {
-        InkIcon({ path: icon, color: this.facetActive(facet) ? this.c().onAccentContainer : this.c().onSurface, iconSize: 16 })
-        Text(this.chipLabel(facet))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.facetActive(facet) ? this.c().onAccentContainer : this.c().onSurface)
-          .maxLines(1)
-        if (!this.facetActive(facet)) {
-          InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 14 })
-        }
-      }
-      .height(36)
-      .padding(edges(Spacing.s3, this.facetActive(facet) ? Spacing.s1 : Spacing.s3, 0, 0))
-      .accessibilityChecked(this.facetActive(facet))
-      .bindMenu(this.facetMenu(facet), inkMenu())
-      .id(`filter-${facet}`)
-      if (this.facetActive(facet)) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onAccentContainer, iconSize: 14 })
-        }
-        .width(32)
-        .height(32)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.t9_remove_filter'))
-        .responseRegion({ x: -6, y: -6, width: Size.hitTarget, height: Size.hitTarget })
-        .onClick(() => this.clearFacet(facet))
-        .id(`filter-${facet}-clear`)
-      }
-    }
-    .borderRadius(Radius.m)
-    .backgroundColor(this.facetActive(facet) ? this.c().accentContainer : this.c().surfaceRaised)
-    .border({ width: this.facetActive(facet) ? 0 : 1, color: this.c().outline })
-    .responseRegion({ x: 0, y: -6, width: '100%', height: Size.hitTarget })
-  }
-
-  /** A chip's menu: its title in small capitals, then each choice with its tick box and count. */
-  @Builder
-  facetMenu(facet: string) {
-    Column() {
-      Text(this.facetTitle(facet))
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeights.caption)
-        .fontColor(this.c().onSurfaceMuted)
-        .textCase(TextCase.UpperCase)
-        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-        .width('100%')
-      if (this.facetValues(facet).length === 0) {
-        Text($r('app.string.t9_nothing_here'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurfaceMuted)
-          .padding(Spacing.s4)
-      }
-      ForEach(this.facetValues(facet), (value: string) => {
-        Row({ space: Spacing.s3 }) {
-          InkCheckbox({
-            isOn: this.facetOn(facet, value),
-            label: this.facetValueLabel(facet, value)
-          })
-            .hitTestBehavior(HitTestMode.None)
-          if (facet === 'priority' && value !== 'none') {
-            InkIcon({ path: KIcons.flag, color: this.priorityColor(value === 'high' ? 2 : value === 'medium' ? 3 : 4), iconSize: 16 })
-          }
-          Text(this.facetValueLabel(facet, value))
-            .fontSize(TypeSize.body)
-            .fontWeight(this.facetOn(facet, value) ? FontWeights.title : FontWeights.body)
-            .fontColor(this.c().onSurface)
-            .layoutWeight(1)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(`${this.facetCount(facet, value)}`)
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-        }
-        .width('100%')
-        .height(Size.hitTarget)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-        .backgroundColor(this.facetOn(facet, value) ? this.c().accentContainer : Color.Transparent)
-        .accessibilityChecked(this.facetOn(facet, value))
-        .onClick(() => this.toggleFacet(facet, value))
-      }, (value: string) => `${facet}:${value}:${this.facetOn(facet, value)}`)
-    }
-    .width(260)
-    .padding({ bottom: Spacing.s2 })
+  filterChip(facet: string) {
+    InkFilterMenuChip({
+      name: this.facetTitle(facet),
+      values: this.facetValues(facet).map((value: string) =>
+        new InkFilterValue(this.facetValueLabel(facet, value), this.facetCount(facet, value), this.facetOn(facet, value))),
+      controlId: `filter-${facet}`,
+      onToggle: (index: number, _checked: boolean) => this.toggleFacet(facet, this.facetValues(facet)[index]),
+      onClear: () => this.clearFacet(facet)
+    })
   }
 
   @Builder
@@ -1225,29 +1136,6 @@ export struct TasksView {
         value === 'low' ? 'kn_priority_low' : 'kn_priority_none');
     }
     return isolate(value);
-  }
-
-  private chipLabel(facet: string): string {
-    const rm = getContext(this).resourceManager;
-    const v = this.current;
-    switch (facet) {
-      case 'source':
-        return chipLabelOf(v.sources.map((x: string) => this.facetValueLabel('source', x)), this.str('t9_all_sources'),
-          (x: string) => rm.getStringByNameSync('t9_from', x), (n: number) => rm.getStringByNameSync('t9_n_sources', n));
-      case 'folder':
-        return chipLabelOf(v.folders, this.str('kn_folder'), (x: string) => isolate(x),
-          (n: number) => rm.getStringByNameSync('t9_n_folders', n));
-      case 'tag': {
-        const picked = this.facetValues('tag').filter((x: string) => this.facetOn('tag', x));
-        const shown = picked.length > 0 ? picked : v.tags;
-        return chipLabelOf(shown, this.str('kn_tag'), (x: string) => isolate(x),
-          (n: number) => rm.getStringByNameSync('t9_n_tags', n));
-      }
-      default:
-        return chipLabelOf(BANDS.filter((b: string) => bandOn(v, b)).map((b: string) => this.facetValueLabel('priority', b)),
-          this.str('kn_priority'), (x: string) => rm.getStringByNameSync('t9_priority_named', x),
-          (n: number) => rm.getStringByNameSync('t9_n_priorities', n));
-    }
   }
 
   /** The names of the picked filters, for Save view. */
