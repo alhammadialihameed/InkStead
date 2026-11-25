@@ -123,6 +123,7 @@ import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
+import org.inkstead.inkdesign.InkReviewButton
 
 /*
  * A review session (LRN-05, flow 6 "Review" A1): the card with its question, a scratch area to
@@ -642,7 +643,7 @@ fun FlashcardView(
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         modifier = modifier
             .heightIn(min = 320.dp)
-            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+            .shadow(14.dp, shape)
             .background(ink.surfaceRaised, shape)
             .border(1.dp, ink.outline, shape)
             .clip(shape)
@@ -749,7 +750,8 @@ private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRep
     }
     // Tape A3: the covers are numbered, so "Shape 4 of 6" can be found on the picture.
     val measurer = rememberTextMeasurer()
-    val numberStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = Color.White)
+    // The covers: the asked one in danger, the others muted; their numbers on them in the matching on-color.
+    val numberStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, color = ink.onDanger)
     val ordered = remember(card.masks) { card.masks.sortedBy { it.id } }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
         Text(stringResource(R.string.study_occlusion_question), style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold), color = ink.onSurface)
@@ -769,16 +771,17 @@ private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRep
                     for (mask in card.masks) {
                         val asked = mask.id == card.asked
                         if ((revealed && asked) || (card.mode == "hide-one-guess-one" && !asked)) continue
-                        val color = if (asked) Color.Red.copy(alpha = 0.85f) else Color.Gray.copy(alpha = 0.85f)
+                        val color = if (asked) ink.danger else ink.onSurfaceMuted
                         if (mask.shape == "path") {
                             val path = occlusionPath(mask.d, size.width, size.height)
-                            drawPath(path, color)
+                            drawPath(path, color, alpha = 0.85f)
                         } else {
                             drawRoundRect(
                                 color,
                                 topLeft = Offset((mask.x * size.width).toFloat(), (mask.y * size.height).toFloat()),
                                 size = Size((mask.width * size.width).toFloat(), (mask.height * size.height).toFloat()),
                                 cornerRadius = CornerRadius(3.dp.toPx()),
+                                alpha = 0.85f,
                             )
                         }
                         val number = measurer.measure((ordered.indexOf(mask) + 1).toString(), numberStyle)
@@ -893,8 +896,6 @@ private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modi
 
 @Composable
 private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, modifier: Modifier, onClick: () -> Unit) {
-    val color = StudyColors.rating(rating)
-    val shape = RoundedCornerShape(if (twoButtons) 18.dp else Radius.l)
     val title = stringResource(
         if (twoButtons) {
             if (rating == 1) R.string.study_wrong else R.string.study_right
@@ -907,22 +908,15 @@ private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, mo
             }
         },
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .heightIn(min = if (twoButtons) 64.dp else 60.dp)
-            .background(color.copy(alpha = 0.14f), shape)
-            .border(1.dp, color.copy(alpha = 0.45f), shape)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = interval?.let { "$title, $it" } ?: title }
-            .padding(vertical = Spacing.s2)
-            .testTag("studyRate$rating"),
-    ) {
-        Text(title, style = (if (twoButtons) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall).copy(fontWeight = FontWeight.SemiBold), color = color)
-        if (interval != null) Text(interval, style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.8f))
-    }
+    // Review buttons (review-buttons.json): raised buttons with their edge, Good (Right when practising) the accent one.
+    InkReviewButton(
+        title,
+        interval.orEmpty(),
+        interval?.let { "$title, $it" } ?: title,
+        onClick,
+        modifier = modifier.heightIn(min = if (twoButtons) 64.dp else 60.dp).testTag("studyRate$rating"),
+        main = rating == 3,
+    )
 }
 
 /**
@@ -940,14 +934,14 @@ private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () ->
     val missed = model.tally.missedCards
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).verticalScroll(rememberScrollState()).padding(Spacing.s8),
+        modifier = Modifier.fillMaxSize().background(ink.scrim).verticalScroll(rememberScrollState()).padding(Spacing.s8),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+                .shadow(24.dp, shape)
                 .background(ink.surfaceRaised, shape)
                 .padding(Spacing.s6)
                 .testTag("studySummary"),

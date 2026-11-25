@@ -1054,7 +1054,7 @@ private fun BaseTable(
                         Cell(widthOf(kind), click) { CellValue(kind, column, row.cells.getOrNull(i).orEmpty()) }
                     }
                 }
-                HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+                HorizontalDivider(color = ink.outline)
             }
         }
         if (grouped == null) {
@@ -1067,7 +1067,7 @@ private fun BaseTable(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ink.surfaceSunken.copy(alpha = 0.5f))
+                            .background(ink.surfaceSunken)
                             .padding(horizontal = Spacing.s3, vertical = Spacing.s2)
                             .semantics(mergeDescendants = true) { heading() },
                     ) {
@@ -1102,7 +1102,7 @@ private fun BaseTable(
             }
         }
         item(key = "summary") {
-            TableRow(horizontal, Modifier.background(ink.surfaceSunken.copy(alpha = 0.5f)).testTag("baseSummary")) {
+            TableRow(horizontal, Modifier.background(ink.surfaceSunken).testTag("baseSummary")) {
                 visible.forEach { i ->
                     val kind = kinds.getOrElse(i) { ColumnKind.Text }
                     val summary = BaseLook.summary(kind, rows.map { it.cells.getOrNull(i).orEmpty() })
@@ -1187,7 +1187,7 @@ private fun CellValue(kind: ColumnKind, column: String, cell: String) {
     val ink = LocalInkColors.current
     val t = cell.trim()
     if (kind != ColumnKind.Name && (t.isEmpty() || t == "[]")) {
-        Text(stringResource(R.string.f3_base_empty), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted.copy(alpha = 0.7f))
+        Text(stringResource(R.string.f3_base_empty), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         return
     }
     when (kind) {
@@ -1283,7 +1283,7 @@ private fun BaseKanban(
                     modifier = Modifier
                         .zIndex(if (dragFrom == gi) 1f else 0f)
                         .width(columnWidth)
-                        .background(if (over) ink.accentContainer.copy(alpha = 0.5f) else ink.surfaceSunken.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                        .background(if (over) ink.accentContainer else ink.surfaceSunken, RoundedCornerShape(14.dp))
                         .then(if (over) Modifier.border(2.dp, ink.accent, RoundedCornerShape(14.dp)) else Modifier)
                         .padding(Spacing.s2)
                         .testTag("kanbanColumn-$name"),
@@ -1399,7 +1399,7 @@ private fun KanbanCard(row: BaseRow, result: BaseResult, kinds: List<ColumnKind>
             .fillMaxWidth()
             .shadow(1.dp, RoundedCornerShape(12.dp))
             .background(ink.surfaceRaised, RoundedCornerShape(12.dp))
-            .border(1.dp, ink.outline.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+            .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(Spacing.s3)
@@ -1506,7 +1506,7 @@ private fun BaseList(result: BaseResult, rows: List<BaseRow>, onOpen: (String) -
                 val rest = row.cells.drop(1).filter { it.isNotBlank() }.joinToString(" · ") { cellText(it) }
                 if (rest.isNotEmpty()) Text(rest, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+            HorizontalDivider(color = ink.outline)
         }
     }
 }
