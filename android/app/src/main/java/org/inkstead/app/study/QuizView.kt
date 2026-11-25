@@ -2,6 +2,7 @@
 
 package org.inkstead.app.study
 
+import androidx.compose.ui.graphics.lerp
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -554,7 +555,7 @@ private fun OptionButton(text: String, index: Int, right: Boolean, model: QuizMo
     val shape = RoundedCornerShape(Radius.m)
     Box(
         modifier
-            .background(state?.copy(alpha = 0.15f) ?: ink.surfaceRaised, shape)
+            .background(state?.let { lerp(ink.surfaceRaised, it, 0.15f) } ?: ink.surfaceRaised, shape)
             .border(if (state != null || model.chosen == index) 2.dp else 1.dp, state ?: (if (model.chosen == index) ink.accent else ink.outline), shape)
             .clickable(enabled = model.checked == null, role = Role.Button) {
                 model.chosen = index

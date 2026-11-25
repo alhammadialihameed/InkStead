@@ -326,7 +326,7 @@ private fun EmptyShelf(modifier: Modifier) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .background(ink.surfaceRaised.copy(alpha = 0.9f), RoundedCornerShape(14.dp))
+                .background(ink.surfaceRaised, RoundedCornerShape(14.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Text(stringResource(R.string.lib_shelf_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

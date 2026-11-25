@@ -298,7 +298,7 @@ private fun GraphCanvas(
                     radiusDp(a) * density.density,
                     radiusDp(b) * density.density,
                     edge.both,
-                    (if (central) ink.accent else ink.outlineStrong).copy(alpha = 0.7f),
+                    if (central) ink.accent else ink.outlineStrong,
                 )
             }
         }
@@ -317,7 +317,8 @@ private fun GraphCanvas(
 }
 
 /** A line between two nodes, ending at their rims, with an arrowhead at the linked node. */
-private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both: Boolean, color: Color) {
+/** An edge at 70 %, so the nodes over it stay the stronger shapes. */
+private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both: Boolean, color: Color, alpha: Float = 0.7f) {
     val dx = q.x - p.x
     val dy = q.y - p.y
     val length = sqrt(dx * dx + dy * dy)
@@ -327,7 +328,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
     val start = Offset(p.x + ux * (r0 + 1), p.y + uy * (r0 + 1))
     val end = Offset(q.x - ux * (r1 + 1), q.y - uy * (r1 + 1))
     val stroke = 1.2f * density
-    drawLine(color, start, end, strokeWidth = stroke)
+    drawLine(color, start, end, strokeWidth = stroke, alpha = alpha)
     fun head(tip: Offset, x: Float, y: Float) {
         val s = 7f * density
         val path = Path().apply {
@@ -336,7 +337,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
             lineTo(tip.x - x * s + y * s * 0.5f, tip.y - y * s - x * s * 0.5f)
             close()
         }
-        drawPath(path, color)
+        drawPath(path, color, alpha = alpha)
     }
     head(end, ux, uy)
     if (both) head(start, -ux, -uy)

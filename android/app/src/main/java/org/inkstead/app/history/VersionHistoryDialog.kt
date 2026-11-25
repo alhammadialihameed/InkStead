@@ -2,6 +2,7 @@
 
 package org.inkstead.app.history
 
+import org.inkstead.inkdesign.InkFilterChip
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,8 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -378,13 +376,7 @@ private fun Preview(
                     color = ink.onSurfaceMuted,
                 )
             }
-            FilterChip(
-                selected = showsChanges,
-                onClick = { showsChanges = !showsChanges },
-                label = { Text(stringResource(R.string.history_show_changes)) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ink.accentContainer, selectedLabelColor = ink.onAccentContainer),
-                modifier = Modifier.testTag("historyShowChanges"),
-            )
+            InkFilterChip(stringResource(R.string.history_show_changes), showsChanges, { showsChanges = it }, modifier = Modifier.testTag("historyShowChanges"))
             Box {
                 InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { menu = true }, modifier = Modifier.testTag("historyMore"), tint = ink.onSurface)
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

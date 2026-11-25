@@ -518,7 +518,7 @@ private fun SideColumn(home: StudyHome, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().studyCard()) {
             if (o.dailyGoal > 0) {
                 GoalCard(o.studiedToday, o.dailyGoal)
-                HorizontalDivider(color = LocalInkColors.current.outline.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 14.dp))
+                HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(vertical = 14.dp))
             }
             WeekCard(s.rightPerDay.indices.map { s.rightPerDay[it] + s.againPerDay.getOrElse(it) { 0 } }, o.bestStreak)
         }

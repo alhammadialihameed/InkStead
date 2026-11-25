@@ -2,6 +2,7 @@
 
 package org.inkstead.app.reader
 
+import org.inkstead.inkdesign.InkTextField
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -61,7 +62,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,13 +200,11 @@ private fun GoToPageField(session: PdfSession) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().padding(Spacing.s3),
     ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it.filter(Char::isDigit).take(6) },
-            singleLine = true,
-            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            placeholder = { Text(stringResource(R.string.doc_go_to_page)) },
-            shape = RoundedCornerShape(12.dp),
+        InkTextField(
+            text,
+            { text = it.filter(Char::isDigit).take(6) },
+            stringResource(R.string.doc_go_to_page),
+            showLabel = false,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = {
                 target?.let {
