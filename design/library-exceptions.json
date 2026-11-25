@@ -18,9 +18,6 @@
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasViews.kt": {
       "token-opacity": 2
     },
-    "android/app/src/main/java/org/inkstead/app/collab/PresenceUi.kt": {
-      "fixed-color": 4
-    },
     "android/app/src/main/java/org/inkstead/app/collab/SharingScreens.kt": {
       "raw-control": 3
     },
