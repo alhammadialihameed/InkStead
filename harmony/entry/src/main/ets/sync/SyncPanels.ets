@@ -786,19 +786,16 @@ export struct DiagnosticsPanel {
         .backgroundColor(this.c().surfaceRaised)
 
         Row({ space: Spacing.s3 }) {
-          Button() {
-            if (this.testing) {
-              LoadingProgress().width(24).height(24).color(this.c().accent)
-            } else {
-              Text($r('app.string.diag_test')).fontColor(this.c().accent).fontSize(TypeSize.callout)
-            }
-          }
-          .backgroundColor(this.c().accentContainer)
-          .height(Size.hitTarget)
-          .layoutWeight(1)
-          .enabled(!this.testing && this.view.isOn())
-          .onClick(() => this.test())
-          .id('diagTest')
+          // While the test runs the button says so and waits, as on Android.
+          InkButton({
+            label: this.testing ? $r('app.string.diag_testing') : $r('app.string.diag_test'),
+            variant: InkButtonVariant.SECONDARY,
+            available: !this.testing && this.view.isOn(),
+            fill: true,
+            controlId: 'diagTest',
+            onTap: () => this.test()
+          })
+            .layoutWeight(1)
           InkButton({
             label: $r('app.string.diag_copy'),
             variant: InkButtonVariant.SECONDARY,

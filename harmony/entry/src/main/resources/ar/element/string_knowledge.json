@@ -25,6 +25,14 @@
       "value": "العودة إلى اليوم"
     },
     {
+      "name": "cal_previous_week",
+      "value": "الأسبوع السابق"
+    },
+    {
+      "name": "cal_next_week",
+      "value": "الأسبوع القادم"
+    },
+    {
       "name": "kn_base_layout",
       "value": "التخطيط"
     },

@@ -27,9 +27,8 @@ import { CalendarDay, CalendarItem } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { TxtSourceView } from '../knowledge/TxtSourceView';
 import { datesWithItems, needsSortMerge, sortedItems, timeRange, weekDays } from './CalendarTxt';
-import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
 
 class ItemRow {
   item: CalendarItem;
@@ -146,14 +145,14 @@ export struct CalendarView {
               this.dayBlock(this.dayOf(this.selected))
             } else if (this.view === 'week') {
               Row({ space: Spacing.s2 }) {
-                this.navButton(KIcons.prev, () => this.moveWeek(-7))
+                this.navButton(KIcons.prev, $r('app.string.cal_previous_week'), () => this.moveWeek(-7))
                 Text(shortDateLabel(this.weekStart(), AppSettings.languageTag()) + ' – ' +
                   shortDateLabel(addDays(this.weekStart(), 6), AppSettings.languageTag()))
                   .fontSize(TypeSize.headline)
                   .fontColor(this.c().onSurface)
                   .layoutWeight(1)
                   .textAlign(TextAlign.Center)
-                this.navButton(KIcons.next, () => this.moveWeek(7))
+                this.navButton(KIcons.next, $r('app.string.cal_next_week'), () => this.moveWeek(7))
               }
               .width('100%')
               ForEach(weekDays(this.days, this.weekStart()), (d: CalendarDay) => {
@@ -191,26 +190,21 @@ export struct CalendarView {
       .backgroundColor(this.c().surfaceSunken)
       .padding(2)
       Blank()
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.today, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.kn_back_to_today'))
-      .onClick(() => {
-        this.selected = this.today;
-        this.month = monthOf(this.today);
-        this.reload();
+      InkToolbarButton({
+        icon: KIcons.today,
+        label: $r('app.string.kn_back_to_today'),
+        onTap: () => {
+          this.selected = this.today;
+          this.month = monthOf(this.today);
+          this.reload();
+        }
       })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.calendar, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.kn_generate_year'))
-      .bindMenu(this.yearMenu(), inkMenu())
+      InkToolbarButton({
+        icon: KIcons.calendar,
+        label: $r('app.string.kn_generate_year'),
+        hasMenu: true,
+        menu: (): void => this.yearMenu()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
@@ -243,14 +237,13 @@ export struct CalendarView {
   }
 
   @Builder
-  navButton(icon: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20, directional: true })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .onClick(action)
+  navButton(icon: string, label: Resource, action: () => void) {
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: true,
+      onTap: action
+    })
   }
 
   @Builder
@@ -326,15 +319,12 @@ export struct CalendarView {
         onDone: () => this.add()
       })
         .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 20 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(this.c().accent)
-      .enabled(this.input.trim().length > 0)
-      .accessibilityText($r('app.string.kn_add'))
-      .onClick(() => this.add())
+      InkButton({
+        label: $r('app.string.kn_add'),
+        variant: InkButtonVariant.PRIMARY,
+        available: this.input.trim().length > 0,
+        onTap: () => this.add()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s3))

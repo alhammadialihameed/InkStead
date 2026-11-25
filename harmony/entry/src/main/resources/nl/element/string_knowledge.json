@@ -25,6 +25,14 @@
       "value": "Terug naar vandaag"
     },
     {
+      "name": "cal_previous_week",
+      "value": "Vorige week"
+    },
+    {
+      "name": "cal_next_week",
+      "value": "Volgende week"
+    },
+    {
       "name": "kn_base_layout",
       "value": "Weergave"
     },
