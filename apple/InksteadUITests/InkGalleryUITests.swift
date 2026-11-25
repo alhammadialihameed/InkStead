@@ -722,8 +722,9 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(slider.exists)
         XCTAssertEqual(slider.value as? String, "0.7 millimeters")
         // Drag the thumb (at 0.7 mm, about a sixth along the two-part track) toward the thick end.
-        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.5))
-        thumb.press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
+        // The element spans the label, the preview and the track; the track is its lower part.
+        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.8))
+        thumb.press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.8)))
         let value = slider.value as? String ?? ""
         XCTAssertNotEqual(value, "0.7 millimeters")
         XCTAssertTrue(value.hasSuffix("millimeters"), value)
@@ -738,8 +739,9 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(highlighter.isSelected)
         XCTAssertFalse(app.buttons["Lasso"].firstMatch.isEnabled)
         let finger = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Draw with finger'")).firstMatch
-        XCTAssertEqual(finger.value as? String, "Off")
+        XCTAssertEqual(finger.value as? String, "0", "a toggle, off")
         finger.tap()
+        XCTAssertEqual(finger.value as? String, "1", "a toggle, on")
         XCTAssertEqual(app.staticTexts["gallery.tool.log"].label, "Tool highlighter, finger on")
     }
 

@@ -536,7 +536,6 @@ public struct InkToolToggleStyle: ToggleStyle {
         Button { configuration.isOn.toggle() } label: { configuration.label }
             .buttonStyle(InkToolButtonStyle(isSelected: configuration.isOn))
             .accessibilityAddTraits(.isToggle)
-            .accessibilityValue(configuration.isOn ? Text("On") : Text("Off"))
     }
 }
 
