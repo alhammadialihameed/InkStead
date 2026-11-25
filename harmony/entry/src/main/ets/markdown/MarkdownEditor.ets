@@ -957,25 +957,27 @@ export struct MarkdownEditor {
   @Builder
   formatBar() {
     Row() {
-      InkFormatBar({ floating: true, controlId: 'formatBar' }) {
-        Row({ space: 2 }) {
-          this.textButton('heading', this.headingLevel > 0 ? `H${this.headingLevel}` : 'H',
-            $r('app.string.format_heading'), this.headingLevel > 0)
-          ForEach(FORMAT_ACTIONS, (a: FormatAction) => {
-            this.textButton(a.id, a.label, a.hint, a.id === 'wikilink' && this.pickerOpen)
-          }, (a: FormatAction) => a.id)
-          this.barDivider()
-          this.iconButton(KIcons.list, $r('app.string.fmt_bullet'), 'fmt-bullet', () => this.format('bullet'), false)
-          this.iconButton(KIcons.checklist, $r('app.string.fmt_task'), 'fmt-task', () => this.format('task'), this.caretTask)
-          this.iconButton(KIcons.quote, $r('app.string.fmt_quote'), 'fmt-quote', () => this.format('quote'), false)
-          this.barDivider()
-          this.knowledgeButtons()
-          if (this.caretImage.length > 0) {
+      Column() {
+        InkFormatBar({ floating: true, controlId: 'formatBar' }) {
+          Row({ space: 2 }) {
+            this.textButton('heading', this.headingLevel > 0 ? `H${this.headingLevel}` : 'H',
+              $r('app.string.format_heading'), this.headingLevel > 0)
+            ForEach(FORMAT_ACTIONS, (a: FormatAction) => {
+              this.textButton(a.id, a.label, a.hint, a.id === 'wikilink' && this.pickerOpen)
+            }, (a: FormatAction) => a.id)
             this.barDivider()
-            this.imageDragGrip()
+            this.iconButton(KIcons.list, $r('app.string.fmt_bullet'), 'fmt-bullet', () => this.format('bullet'), false)
+            this.iconButton(KIcons.checklist, $r('app.string.fmt_task'), 'fmt-task', () => this.format('task'), this.caretTask)
+            this.iconButton(KIcons.quote, $r('app.string.fmt_quote'), 'fmt-quote', () => this.format('quote'), false)
+            this.barDivider()
+            this.knowledgeButtons()
+            if (this.caretImage.length > 0) {
+              this.barDivider()
+              this.imageDragGrip()
+            }
           }
+          .padding(edges(Spacing.s1, Spacing.s1, 6, 6))
         }
-        .padding(edges(Spacing.s1, Spacing.s1, 6, 6))
       }
       .constraintSize({ maxWidth: '100%' })
     }
