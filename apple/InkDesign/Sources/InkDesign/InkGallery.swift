@@ -125,6 +125,12 @@ public struct InkGallery: View {
                 section("Width picker, Width slider") { InkGalleryWidths() }
                 section("Tool button") { InkGalleryToolButtons() }
                 section("Quick palette") { InkGalleryQuickPalette() }
+                section("Tool tray") { InkGalleryTray() }
+                section("Pen box") { InkGalleryPenBox() }
+                section("Color picker") { InkGalleryColorPicker() }
+                section("Tool options panel") { InkGalleryToolOptions() }
+                section("Lasso selection") { InkGalleryLasso() }
+                section("Canvas helpers") { InkGalleryCanvasHelpers() }
             }
             .padding(Tokens.Spacing.s4)
         }

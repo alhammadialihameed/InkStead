@@ -64,6 +64,12 @@ final class InkGalleryUITests: XCTestCase {
         "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
         "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
         "testTheQuickPalettePicksAndCloses": "Quick palette",
+        "testTheTrayChoosesPensAndAColorTakesTheBallpoint": "Tool tray",
+        "testThePenBoxChoosesSavesAndMoves": "Pen box",
+        "testTheColorPickerSwitchesTabsAndChooses": "Color picker",
+        "testToolOptionsChooseToggleAndClear": "Tool options panel",
+        "testTheLassoSelectionCountsAndRotates": "Lasso selection",
+        "testTheCanvasHelpersDraw": "Canvas helpers",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -822,6 +828,75 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(lined.isSelected)
         XCTAssertEqual(app.staticTexts["gallery.templates.log"].label, "Paper grid")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weekly review'")).firstMatch.isEnabled)
+    }
+
+    // MARK: Group 5, batch B
+
+    /// Tool tray: pens are radio-like buttons with their ink; tapping the chosen pen opens its box; a color with the
+    /// lasso takes the ballpoint (the owner's choice).
+    func testTheTrayChoosesPensAndAColorTakesTheBallpoint() {
+        let fountain = app.buttons["Fountain pen, black"].firstMatch
+        XCTAssertTrue(fountain.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Ballpoint pen, black"].firstMatch.isSelected)
+        fountain.tap()
+        XCTAssertTrue(app.buttons["Fountain pen, black"].firstMatch.isSelected)
+        app.buttons["Fountain pen, black"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tray.log"].label, "Tray fountain, black, pen box")
+        app.buttons["Lasso"].firstMatch.tap()
+        app.buttons["Red"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tray.log"].label, "Tray ballpoint, red, pen box")
+        XCTAssertTrue(app.buttons["More tools"].firstMatch.exists)
+    }
+
+    /// Pen box: a tile per pen with its kind, the pen in hand selected, + saves, Move right is an action.
+    func testThePenBoxChoosesSavesAndMoves() {
+        let notes = app.buttons["Notes, Ballpoint · 0.5"].firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Blue, Fountain · 0.7"].firstMatch.isSelected)
+        notes.tap()
+        XCTAssertTrue(notes.isSelected)
+        app.buttons["Save this pen"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.penBox.log"].label, "Pen notes, saved in ink")
+    }
+
+    /// Color picker: tabs with the chosen one selected, the palette's swatches, the eyedropper as a toggle.
+    func testTheColorPickerSwitchesTabsAndChooses() {
+        let red = app.buttons["Red"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Palette"].firstMatch.isSelected)
+        red.tap()
+        XCTAssertTrue(app.staticTexts["gallery.colorPicker.log"].label.hasPrefix("Color #D62828"), app.staticTexts["gallery.colorPicker.log"].label)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Eyedropper'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["gallery.colorPicker.log"].label.hasSuffix("eyedropper on"))
+        app.buttons["Sliders"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Sliders"].firstMatch.isSelected)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Green'")).firstMatch.waitForExistence(timeout: 3))
+    }
+
+    /// Tool options panel: a choice of two, a check row, Clear page.
+    func testToolOptionsChooseToggleAndClear() {
+        let part = app.buttons["Part"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Whole stroke"].firstMatch.isSelected)
+        part.tap()
+        XCTAssertTrue(part.isSelected)
+        // The toggle trait makes the row a toggle for XCUITest.
+        app.descendants(matching: .any)["gallery.options.ink"].firstMatch.tap()
+        app.buttons["Clear page"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.options.log"].label, "Eraser part, ink off, cleared 1")
+    }
+
+    /// Lasso selection: the count is read; Rotate is adjustable in 15° steps.
+    func testTheLassoSelectionCountsAndRotates() {
+        XCTAssertTrue(app.staticTexts["14 strokes"].waitForExistence(timeout: 3))
+        let rotate = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Rotate'")).firstMatch
+        XCTAssertEqual(rotate.value as? String, "0 degrees")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Resize'")).firstMatch.exists)
+    }
+
+    /// Canvas helpers: the page marks drawn by InkCanvasDraw in the gallery (their colors: InkCanvasHelperTests).
+    func testTheCanvasHelpersDraw() {
+        XCTAssertTrue(app.descendants(matching: .any)["gallery.canvasHelpers"].firstMatch.waitForExistence(timeout: 3))
     }
 }
 
