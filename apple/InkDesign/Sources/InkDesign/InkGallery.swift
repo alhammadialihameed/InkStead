@@ -116,6 +116,10 @@ public struct InkGallery: View {
                 section("Notebook tile") { InkGalleryTiles() }
                 section("Cover picker") { InkGalleryCoverPicker() }
                 section("Folder look picker") { InkGalleryFolderLook() }
+                section("Swatch") { InkGallerySwatches() }
+                section("Width picker, Width slider") { InkGalleryWidths() }
+                section("Tool button") { InkGalleryToolButtons() }
+                section("Quick palette") { InkGalleryQuickPalette() }
             }
             .padding(Tokens.Spacing.s4)
         }

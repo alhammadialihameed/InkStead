@@ -60,6 +60,10 @@ final class InkGalleryUITests: XCTestCase {
         "testNotebookTilesOpenAndChooseInSelectMode": "Notebook tile",
         "testTheCoverPickerChoosesOne": "Cover picker",
         "testTheFolderLookPickerChoosesColorAndSymbol": "Folder look picker",
+        "testSwatchesChooseOneByName": "Swatch",
+        "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
+        "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
+        "testTheQuickPalettePicksAndCloses": "Quick palette",
     ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
@@ -683,6 +687,62 @@ final class InkGalleryUITests: XCTestCase {
         atom.tap()
         XCTAssertTrue(atom.isSelected)
         XCTAssertEqual(app.descendants(matching: .any)["gallery.folderLook.preview"].firstMatch.label, "Physics folder, Green, Atom")
+    }
+
+    // MARK: Group 5, Canvas tools
+
+    /// Swatch: a named color with its position, one chosen; the dimmed one can't be chosen.
+    func testSwatchesChooseOneByName() {
+        let blue = app.buttons["Blue"].firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 3))
+        XCTAssertEqual(blue.value as? String, "2 of 4")
+        blue.tap()
+        XCTAssertTrue(blue.isSelected)
+        XCTAssertFalse(app.buttons["Black"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["Purple"].firstMatch.isEnabled)
+        app.buttons["Green"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.swatch.log"].label, "Pen blue, marker green")
+    }
+
+    /// Width picker: three widths read in millimeters; the slider is adjustable in ticks.
+    func testWidthPickerAndSliderReadMillimeters() {
+        let thick = app.buttons["1.0 millimeters"].firstMatch
+        XCTAssertTrue(thick.waitForExistence(timeout: 3))
+        thick.tap()
+        XCTAssertTrue(thick.isSelected)
+        XCTAssertTrue(app.staticTexts["gallery.width.log"].label.hasPrefix("Width 2,"), app.staticTexts["gallery.width.log"].label)
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Width' AND value CONTAINS 'millimeters'")).firstMatch
+        XCTAssertTrue(slider.exists)
+        XCTAssertEqual(slider.value as? String, "0.7 millimeters")
+        slider.increment()
+        XCTAssertEqual(slider.value as? String, "0.8 millimeters")
+    }
+
+    /// Tool button: the chosen tool is selected; Draw with finger is a toggle that says on or off.
+    func testToolButtonsChooseAndDrawWithFingerToggles() {
+        let highlighter = app.buttons["Highlighter"].firstMatch
+        XCTAssertTrue(highlighter.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Pen"].firstMatch.isSelected)
+        highlighter.tap()
+        XCTAssertTrue(highlighter.isSelected)
+        XCTAssertFalse(app.buttons["Lasso"].firstMatch.isEnabled)
+        let finger = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Draw with finger'")).firstMatch
+        XCTAssertEqual(finger.value as? String, "Off")
+        finger.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tool.log"].label, "Tool highlighter, finger on")
+    }
+
+    /// Quick palette: the plates are buttons in ring order; one picks and closes it; Undo is dimmed.
+    func testTheQuickPalettePicksAndCloses() {
+        app.buttons["gallery.palette.open"].firstMatch.tap()
+        let red = app.buttons["Red ballpoint"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 3))
+        XCTAssertEqual(red.value as? String, "2 of 6")
+        XCTAssertTrue(app.buttons["Blue fountain pen"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled)
+        red.tap()
+        XCTAssertEqual(app.staticTexts["gallery.palette.log"].label, "Picked red")
+        XCTAssertTrue(red.waitForNonExistence(timeout: 3))
     }
 }
 
