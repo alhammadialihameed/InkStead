@@ -51,7 +51,7 @@ export function sheetColors(colorMode: number, tint: string): SheetColors {
 /** The sheet colors of the moment, from what EntryAbility and DisplaySettings keep in AppStorage. */
 export function currentSheetColors(): SheetColors {
   return sheetColors(AppStorage.get<number>(AppKeys.COLOR_MODE) ?? DEFAULT_COLOR_MODE,
-    AppStorage.get<string>(DisplayKeys.EYE_TINT) ?? '#00000000');
+    AppStorage.get<string>(DisplayKeys.EYE_TINT) ?? '#00000000'); // ink-content: no eye-comfort tint: the transparent default of the tint setting
 }
 
 /** bindSheet options in the Sheet's colors (InkOverlay.sheet). */
@@ -90,7 +90,7 @@ export function inkTimePicker(options: TimePickerDialogOptions): TimePickerDialo
  */
 @Component
 export struct ComfortTintLayer {
-  @StorageProp('inkstead.eyeTint') eyeTint: string = '#00000000';
+  @StorageProp('inkstead.eyeTint') eyeTint: string = '#00000000'; // ink-content: no eye-comfort tint: the transparent default of the tint setting
 
   build() {
     Column()

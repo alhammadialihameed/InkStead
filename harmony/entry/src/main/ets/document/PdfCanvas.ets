@@ -336,7 +336,7 @@ export struct PdfCanvas {
     colors: ThemeColors): void {
     ctx.save();
     ctx.setTransform(k, 0, 0, k, vx, vy);
-    ctx.fillStyle = '#202020';
+    ctx.fillStyle = '#202020'; // ink-content: the text of a stub PDF page, as printed
     ctx.textBaseline = 'top';
     for (const run of runs) {
       if (run.rects.length === 0) {

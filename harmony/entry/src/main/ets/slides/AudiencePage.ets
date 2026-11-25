@@ -37,6 +37,6 @@ struct AudiencePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#000000')
+    .backgroundColor('#000000') // ink-content: the presentation stage is black on the audience screen
   }
 }

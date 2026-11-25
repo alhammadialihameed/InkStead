@@ -182,7 +182,7 @@ export function strokesSvg(strokes: StrokeView[], m: number = 6): string {
     .toFixed(1)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${(b.width + 2 * m).toFixed(0)}" ` +
     `height="${(b.height + 2 * m).toFixed(0)}"><rect x="${(b.x - m).toFixed(1)}" y="${(b.y - m).toFixed(1)}" ` +
-    `width="${(b.width + 2 * m).toFixed(1)}" height="${(b.height + 2 * m).toFixed(1)}" fill="#FFFFFF"/>` +
+    `width="${(b.width + 2 * m).toFixed(1)}" height="${(b.height + 2 * m).toFixed(1)}" fill="#FFFFFF"/>` + // ink-content: the card picture's white paper (an SVG for the core)
     `${paths.join('')}</svg>`;
 }
 

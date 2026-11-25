@@ -1809,7 +1809,7 @@ class StubPage implements InkPage, CanvasPage {
     const rects = this.data.objects.map((o: StubObject) => {
       const r = o.rect();
       return `<rect x="${r.x.toFixed(0)}" y="${r.y.toFixed(0)}" width="${r.width.toFixed(0)}" ` +
-        `height="${r.height.toFixed(0)}" fill="#D3DCDC"/>`;
+        `height="${r.height.toFixed(0)}" fill="#D3DCDC"/>`; // ink-content: stub core sample data (the real core gives it)
     });
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${Math.max(1, b.width)} ` +
       `${Math.max(1, b.height)}">${rects.join('')}${paths.join('')}</svg>`;
@@ -1915,12 +1915,12 @@ class StubPage implements InkPage, CanvasPage {
     style['color'] = INK_BLACK_CORE;
     box['style'] = style;
     this.data.objects.push(new StubObject(box));
-    const shape = this.newStroke('ballpoint', { tool: 'ballpoint', color: '#1F5FBFFF', width: 1.42 },
+    const shape = this.newStroke('ballpoint', { tool: 'ballpoint', color: '#1F5FBFFF', width: 1.42 }, // ink-content: stub core sample data (the real core gives it)
       outlinePoints(shapeOutline('roundedRectangle', { x: 380, y: 92, width: 140, height: 72 }), false));
     shape.z = 'a2';
     shape.shape = '{"type":"roundedRectangle","x":380,"y":92,"w":140,"h":72,"rot":0}';
     shape.closedShape = true;
-    shape.fill = '#D2EDF1FF';
+    shape.fill = '#D2EDF1FF'; // ink-content: stub core sample data (the real core gives it)
     this.data.strokes.push(shape);
   }
 
@@ -2315,7 +2315,7 @@ class StubLayer {
 
 /** A paper color as the core stores it: '#RRGGBBAA', '' for white. */
 function stubPaperColor(color: string): string {
-  const presets: string[][] = [['white', '#FFFFFFFF'], ['cream', '#FBF6EAFF'], ['gray', '#EEF1F1FF'], ['dark', '#1E2526FF']];
+  const presets: string[][] = [['white', '#FFFFFFFF'], ['cream', '#FBF6EAFF'], ['gray', '#EEF1F1FF'], ['dark', '#1E2526FF']]; // ink-content: stub core sample data (the real core gives it)
   const c = color.trim();
   for (const p of presets) {
     if (p[0] === c.toLowerCase()) {
@@ -2329,7 +2329,7 @@ function stubPaperColor(color: string): string {
   if (hex.length === 7) {
     hex += 'FF';
   }
-  return hex.length !== 9 || hex === '#FFFFFFFF' ? '' : hex;
+  return hex.length !== 9 || hex === '#FFFFFFFF' ? '' : hex; // ink-content: stub core sample data (the real core gives it)
 }
 
 /** A page in the stub's Deleted pages, with its old place (PAG-08). */
@@ -2683,12 +2683,12 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     const boxes = page.objects.map((o: StubObject) => {
       const r = o.rect();
       return `<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.width.toFixed(1)}" ` +
-        `height="${r.height.toFixed(1)}" fill="#E9EEEE"/>`;
+        `height="${r.height.toFixed(1)}" fill="#E9EEEE"/>`; // ink-content: stub core sample data (the real core gives it)
     });
     const w = page.kind === 'whiteboard' ? A4_WIDTH : page.width;
     const h = page.kind === 'whiteboard' ? A4_HEIGHT : page.height;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">` +
-      `<rect width="${w}" height="${h}" fill="#ffffff"/>${boxes.join('')}${paths.join('')}</svg>`;
+      `<rect width="${w}" height="${h}" fill="#ffffff"/>${boxes.join('')}${paths.join('')}</svg>`; // ink-content: stub core sample data (the real core gives it)
   }
 
   // Version history of pages (ORG-12) is the core's; the stub keeps none.
@@ -3138,7 +3138,7 @@ function stubPlannerArt(date: string, width: number, pageOf: (d: string) => stri
       const x = margin + (m % 3) * cw;
       const y = 110 + Math.floor(m / 3) * 170;
       const key = `${year}-${(m + 1).toString().padStart(2, '0')}`;
-      art.paths.push({ outline: [x + 4, y, x + cw - 4, y, x + cw - 4, y + 156, x + 4, y + 156], color: '#D3DCDCFF',
+      art.paths.push({ outline: [x + 4, y, x + cw - 4, y, x + cw - 4, y + 156, x + 4, y + 156], color: '#D3DCDCFF', // ink-content: stub core sample data (the real core gives it)
         fill: false });
       art.texts.push({ x: x + 12, y: y + 24, size: 14, text: STUB_MONTHS[m], weight: 600, align: 'start', rtl: false });
       const target = pageOf(key);
@@ -3163,7 +3163,7 @@ function stubPlannerArt(date: string, width: number, pageOf: (d: string) => stri
     const cell = first + d - 1;
     const x = margin + (cell % 7) * cw;
     const y = 110 + Math.floor(cell / 7) * 110;
-    art.paths.push({ outline: [x, y, x + cw, y, x + cw, y + 110, x, y + 110], color: '#D3DCDCFF', fill: false });
+    art.paths.push({ outline: [x, y, x + cw, y, x + cw, y + 110, x, y + 110], color: '#D3DCDCFF', fill: false }); // ink-content: stub core sample data (the real core gives it)
     art.texts.push({ x: x + 6, y: y + 16, size: 11, text: `${d}`, weight: 500, align: 'start', rtl: false });
     art.slots.push({ date: `${date.substring(0, 7)}-${d.toString().padStart(2, '0')}`,
       rect: { x: x, y: y + 22, width: cw, height: 88 } });
@@ -4484,7 +4484,7 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       outline.push(r + Math.cos(a) * r * 0.9, r + Math.sin(a) * r * 0.9);
     }
     return {
-      paths: [{ outline: outline, color: '#F2B705FF', fill: true }],
+      paths: [{ outline: outline, color: '#F2B705FF', fill: true }], // ink-content: stub core sample data (the real core gives it)
       texts: [{ x: r, y: r, size: size / 6, text: stickerId, weight: 600, align: 'center', rtl: false }],
       hotspots: [],
       slots: []
@@ -5656,11 +5656,13 @@ const STUB_STICKERS: string[][] = [
 export function defaultPresets(): PenPreset[] {
   return [
     { id: 'black', name: 'Black', style: { tool: 'ballpoint', color: INK_BLACK_CORE, width: 2.2 } },
+    // ink-content-begin: stub core sample data (the real core gives it)
     { id: 'blue', name: 'Blue', style: { tool: 'ballpoint', color: '#1F5FBFFF', width: 2.2 } },
     { id: 'red', name: 'Red', style: { tool: 'ballpoint', color: '#D62828FF', width: 2.2 } },
     { id: 'ink', name: 'Ink', style: { tool: 'fountain', color: '#1F5FBFFF', width: 3.4 } },
     { id: 'sketch', name: 'Sketch', style: { tool: 'pencil', color: '#6B6B6BFF', width: 2.6 } },
     { id: 'mark', name: 'Mark', style: { tool: 'highlighter', color: '#FFE14DFF', width: 16 } }
+    // ink-content-end
   ];
 }
 

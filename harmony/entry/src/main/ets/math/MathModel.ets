@@ -243,7 +243,7 @@ export function graphPlot(objectJson: string, w: number, h: number): GraphPlot |
 
 export class GraphSeries {
   expr: string = '';
-  color: string = '#1F6FEB';
+  color: string = '#1F6FEB'; // ink-content: a plotted graph's colors, drawn into the note as a picture
   style: string = 'solid';
 }
 
@@ -255,7 +255,7 @@ export class GraphParam {
 }
 
 /** Series colors, in the core's order. */
-export const GRAPH_COLORS: string[] = ['#1F6FEB', '#D1453B', '#1E8E3E', '#8A3FFC', '#E37400', '#00687A'];
+export const GRAPH_COLORS: string[] = ['#1F6FEB', '#D1453B', '#1E8E3E', '#8A3FFC', '#E37400', '#00687A']; // ink-content: a plotted graph's colors, drawn into the note as a picture
 
 export class GraphFields {
   xmin: number = -10;
@@ -488,9 +488,11 @@ export function tickText(value: number, separator: string): string {
 
 export class GraphLook {
   background: string = '';
+  // ink-content-begin: a plotted graph's colors, drawn into the note as a picture
   grid: string = '#E0E0E0';
   axis: string = '#737373';
   label: string = '#666666';
+  // ink-content-end
   showGrid: boolean = true;
   lineWidth: number = 2;
   fontSize: number = 9;
@@ -652,7 +654,7 @@ export function drawMathObject(ctx: CanvasRenderingContext2D, o: Json, x: number
     look.hair = hair;
     drawGraph(ctx, p, x, y, w, h, look, MathPrefs.separator());
     ctx.save();
-    ctx.strokeStyle = '#CCCCCC';
+    ctx.strokeStyle = '#CCCCCC'; // ink-content: a plotted graph's colors, drawn into the note as a picture
     ctx.lineWidth = hair;
     ctx.strokeRect(x, y, w, h);
     ctx.restore();

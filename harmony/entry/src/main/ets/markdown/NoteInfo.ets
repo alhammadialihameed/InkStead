@@ -553,7 +553,7 @@ export struct NoteInfo {
   }
 
   private statusTone(value: string): string[] {
-    const tones = statusColors(value, this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+    const tones = statusColors(value, this.c());
     return tones.length > 0 ? tones : [this.c().surfaceSunken, this.c().onSurfaceMuted];
   }
 
