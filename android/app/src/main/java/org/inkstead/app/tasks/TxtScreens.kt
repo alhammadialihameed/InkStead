@@ -587,9 +587,9 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
                             range.second.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
                     }
                     Text(label, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f).padding(start = Spacing.s2))
-                    KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous)) { anchor = if (view == "month") anchor.minusMonths(1) else anchor.minusWeeks(1) }
+                    KbIconButton(R.drawable.ic_chevron_left, stringResource(if (view == "month") R.string.kb_previous_month else R.string.kb_previous_week)) { anchor = if (view == "month") anchor.minusMonths(1) else anchor.minusWeeks(1) }
                     KbChip(stringResource(R.string.kb_today)) { anchor = today; picked = today }
-                    KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
+                    KbIconButton(R.drawable.ic_chevron_right, stringResource(if (view == "month") R.string.kb_next_month else R.string.kb_next_week)) { anchor = if (view == "month") anchor.plusMonths(1) else anchor.plusWeeks(1) }
                 }
             }
             Box(Modifier.weight(1f)) {

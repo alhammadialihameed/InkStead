@@ -91,8 +91,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.CropHandlesTokens
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
@@ -100,8 +102,11 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
 
-/** The dark desk the pages lie on, as in the prototype, in light and dark theme alike. */
-internal val ScanDesk = Color(0xFF262B2C)
+/** Scanning always sits on a dark desk, in light and dark theme alike: its colors come from the dark set. */
+internal val ScanDark = InkTokens.Theme.DARK.colors
+
+/** The dark desk the pages lie on (crop-handles.json's desk, in the dark set). */
+internal val ScanDesk = CropHandlesTokens.desk(ScanDark)
 
 /** The page as it will be saved, read off the main thread; null while it loads. */
 @Composable
@@ -308,10 +313,10 @@ internal fun Pill(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        color = Color.White,
+        color = ScanDark.onSurface,
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xCC0E1415))
+            .background(ScanDark.surfaceRaised)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
@@ -321,11 +326,11 @@ internal fun ScanToast(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White,
+        color = ScanDark.onSurface,
         modifier = modifier
             .widthIn(max = 520.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xF00E1415))
+            .background(ScanDark.surfaceRaised)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
             .semantics { this.contentDescription = text }
             .testTag("scanToast"),
@@ -376,10 +381,10 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                 }
                 // Outside the crop the photo is dimmed.
                 clipPath(edge, ClipOp.Difference) {
-                    drawRect(Color.Black.copy(alpha = 0.55f), Offset(left, top), androidx.compose.ui.geometry.Size(w, h))
+                    drawRect(ScanDark.scrim, Offset(left, top), androidx.compose.ui.geometry.Size(w, h))
                 }
-                drawPath(edge, Color.White, style = Stroke(width = 3.dp.toPx()))
-                drawPath(edge, ink.accent, style = Stroke(width = 1.5.dp.toPx()))
+                drawPath(edge, CropHandlesTokens.handleFill(ScanDark), style = Stroke(width = 3.dp.toPx()))
+                drawPath(edge, CropHandlesTokens.edge(ScanDark), style = Stroke(width = 1.5.dp.toPx()))
             }
             val handle = 44.dp
             val half = with(density) { handle.toPx() / 2 }
@@ -399,7 +404,7 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                         }
                         .testTag("scanCorner-$i"),
                 ) {
-                    Box(Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White).border(2.dp, ink.accent, CircleShape))
+                    Box(Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(CropHandlesTokens.handleFill(ScanDark)).border(2.dp, CropHandlesTokens.handle(ScanDark), CircleShape))
                 }
             }
         }

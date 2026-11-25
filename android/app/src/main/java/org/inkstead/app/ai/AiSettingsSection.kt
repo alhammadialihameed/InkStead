@@ -279,7 +279,8 @@ private fun ConnectionGroup(
         }
         HorizontalDivider(color = ink.outline)
         Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            InkButton(stringResource(R.string.ai_test_connection), {
+            // While it runs it says so, as on HarmonyOS.
+            InkButton(stringResource(if (testing) R.string.ai_test_checking else R.string.ai_test_connection), {
                     testing = true
                     result = null
                     scope.launch {

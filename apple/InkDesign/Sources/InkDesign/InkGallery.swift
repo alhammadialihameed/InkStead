@@ -99,6 +99,12 @@ public struct InkGallery: View {
                 section("Find bar, Page pill, Quick switcher") { finding }
                 section("Toolbar") { toolbarAndSidebar }
                 section("Split view, Document tabs, Floating window") { workspace }
+                section("Badge") { InkGalleryBadges() }
+                section("Banner") { InkGalleryBanners() }
+                section("Toast") { InkGalleryToasts() }
+                section("Progress") { InkGalleryProgress() }
+                section("Stat tile") { InkGalleryStats() }
+                section("Numbered steps") { InkGallerySteps() }
             }
             .padding(Tokens.Spacing.s4)
         }
