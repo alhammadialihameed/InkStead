@@ -52,13 +52,13 @@ class AppFrameTest {
         StubSync.pairingDelayMs = StubSync.PAIRING_DELAY_MS
     }
 
-    /** A window narrower than a tablet: the app shows the bottom bar there, never the sidebar (#277). */
-    private val phoneWidth get() =
-        InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp < 600
 
-    /** The sidebar layout, which the app uses from 840 dp; on a phone emulator these tests have nothing to check. */
+    /**
+     * The sidebar layout, which the app uses from 840 dp: on a phone, or an unfolded foldable (which has the
+     * bottom bar), these tests have nothing to check.
+     */
     private fun tablet() {
-        org.junit.Assume.assumeTrue("the sidebar layout needs a tablet-width window", !phoneWidth)
+        org.junit.Assume.assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
         compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
     }
 
@@ -330,8 +330,8 @@ class AppFrameTest {
      */
     @Test
     fun anOpenNotebookLeavesNoLibraryForTheScreenReader() {
-        if (phoneWidth) phone() else tablet()
-        waitForTag(if (phoneWidth) "newButton" else "library")
+        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
+        waitForTag("newButton")
         create("Notebook")
         waitForTag("notebookEditor")
         for (tag in listOf("library", "sidebar", "newButton", "railLibrary", "importButton", "sortButton")) {
