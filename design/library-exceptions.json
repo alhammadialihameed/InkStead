@@ -18,9 +18,6 @@
     "android/app/src/main/java/org/inkstead/app/canvas/CanvasViews.kt": {
       "token-opacity": 2
     },
-    "android/app/src/main/java/org/inkstead/app/collab/SharingScreens.kt": {
-      "raw-control": 3
-    },
     "android/app/src/main/java/org/inkstead/app/crash/CrashUi.kt": {
       "raw-control": 1
     },
@@ -29,7 +26,7 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
-      "raw-control": 5
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/editor/CanvasEditor.kt": {
       "fixed-color": 1
@@ -64,9 +61,6 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/knowledge/TemplateGalleryUi.kt": {
-      "token-opacity": 4
-    },
     "android/app/src/main/java/org/inkstead/app/knowledge/Templates.kt": {
       "raw-control": 1,
       "token-opacity": 1
@@ -75,16 +69,8 @@
       "fixed-color": 2,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/markdown/MarkdownEditorScreen.kt": {
-      "raw-control": 1,
-      "token-opacity": 3
-    },
     "android/app/src/main/java/org/inkstead/app/markdown/MarkdownStyle.kt": {
       "token-opacity": 2
-    },
-    "android/app/src/main/java/org/inkstead/app/markdown/NoteInspector.kt": {
-      "raw-control": 2,
-      "token-opacity": 3
     },
     "android/app/src/main/java/org/inkstead/app/markdown/ReadingView.kt": {
       "token-opacity": 1
@@ -96,19 +82,11 @@
       "fixed-color": 1,
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/math/MathSheets.kt": {
-      "raw-control": 3,
-      "token-opacity": 1
-    },
     "android/app/src/main/java/org/inkstead/app/reader/EpubReaderScreen.kt": {
       "fixed-color": 8
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfReaderScreen.kt": {
       "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/reader/PdfSearchPanel.kt": {
-      "fixed-color": 2,
-      "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/reader/PdfSheets.kt": {
       "raw-control": 1
@@ -132,9 +110,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/scan/ScanHost.kt": {
       "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/scan/ScanSaveSheet.kt": {
-      "raw-control": 4
     },
     "android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt": {
       "raw-control": 1
@@ -163,10 +138,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/tasks/TaskPicker.kt": {
       "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/tasks/TxtScreens.kt": {
-      "raw-control": 1,
-      "token-opacity": 3
     },
     "android/app/src/main/java/org/inkstead/app/ui/EmptyLibrary.kt": {
       "token-opacity": 1
