@@ -614,9 +614,9 @@ public struct InkTip: View {
                     .buttonStyle(InkTokenButtonStyle(fill: nil, label: TipTokens.action(colors), disabledFill: nil,
                                                      disabledLabel: TipTokens.actionDisabled(colors), focus: TipTokens.focus(colors)))
             }
-            .padding(.vertical, -Tokens.Spacing.s2)
         }
-        .padding(Tokens.Spacing.s3)
+        .padding([.horizontal, .top], Tokens.Spacing.s3)
+        .padding(.bottom, Tokens.Spacing.s1)
         .padding(Edge.Set(arrowEdge), InkTipShape.arrow)
         // The pointer is measured from the leading end, so the shape turns round in Arabic.
         .background(shape.fill(TipTokens.container(colors)).flipsForRightToLeftLayoutDirection(true))
