@@ -842,9 +842,6 @@
     "harmony/entry/src/main/ets/encryption/EncryptionSheet.ets": {
       "raw-control": 1
     },
-    "harmony/entry/src/main/ets/graph/NoteGraphView.ets": {
-      "raw-control": 3
-    },
     "harmony/entry/src/main/ets/history/HistoryPanel.ets": {
       "raw-control": 1
     },
@@ -871,9 +868,6 @@
     },
     "harmony/entry/src/main/ets/knowledge/TodayView.ets": {
       "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/location/LocationSettingsView.ets": {
-      "raw-control": 3
     },
     "harmony/entry/src/main/ets/looks/LooksModel.ets": {
       "fixed-color": 21,
@@ -929,9 +923,6 @@
     },
     "harmony/entry/src/main/ets/speech/TranscriptView.ets": {
       "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/speech/VoiceNotesView.ets": {
-      "raw-control": 3
     },
     "harmony/entry/src/main/ets/study/CardSide.ets": {
       "fixed-color": 3

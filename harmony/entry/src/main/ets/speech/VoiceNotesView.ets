@@ -22,9 +22,9 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cleanSpeechError, DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
 import { VoiceRecorder } from './VoiceRecorder';
-import { inkContextMenu, inkMenu } from '../design/SheetStyle';
+import { inkContextMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkPlayButton, InkTextField, InkToolbarButton } from 'inkdesign';
 
 // Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
 // messages. The sidebar place on tablets and the Voice tab on phones.
@@ -236,15 +236,12 @@ export struct VoiceNotesView {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 22 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.voice_new_conversation'))
-      .onClick(() => this.newConversation())
-      .id('voiceNewConversation')
+      InkToolbarButton({
+        icon: IconPaths.plus,
+        label: $r('app.string.voice_new_conversation'),
+        controlId: 'voiceNewConversation',
+        onTap: () => this.newConversation()
+      })
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, 0))
@@ -351,18 +348,13 @@ export struct VoiceNotesView {
   @Builder
   voiceBody(m: VoiceMessage) {
     Row({ space: Spacing.s3 }) {
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: this.playingId === m.id && this.playing ? IconPaths.pause : IconPaths.play,
-          color: this.playingId === m.id && this.playing ? this.c().onAccent : this.c().accent, iconSize: 18 })
-      }
-      .width(38)
-      .height(38)
-      .responseRegion({ x: -5, y: -5, width: 48, height: 48 })
-      .backgroundColor(this.playingId === m.id && this.playing ? this.c().accent : this.c().accentContainer)
-      .accessibilityText(this.playingId === m.id && this.playing ? $r('app.string.voice_pause') :
-        $r('app.string.voice_play'))
-      .onClick(() => this.togglePlay(m))
-      .id('voicePlay')
+      InkPlayButton({
+        playing: this.playingId === m.id && this.playing,
+        playLabel: $r('app.string.voice_play'),
+        pauseLabel: $r('app.string.voice_pause'),
+        controlId: 'voicePlay',
+        onPlay: () => this.togglePlay(m)
+      })
       Row({ space: 2 }) {
         ForEach(this.bars(m, this.waveVersion), (h: number, i: number) => {
           Column()
@@ -379,16 +371,13 @@ export struct VoiceNotesView {
       Text(this.playingId === m.id && this.positionMs > 0 ? `${mmss(this.positionMs)} / ${mmss(m.durationMs)}` : mmss(m.durationMs))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurfaceMuted, iconSize: 20 })
-      }
-      .width(32)
-      .height(32)
-      .responseRegion({ x: -8, y: -8, width: 48, height: 48 })
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.voice_more'))
-      .bindMenu(this.messageMenu(m), inkMenu())
-      .id('voiceMore')
+      InkToolbarButton({
+        icon: IconPaths.more,
+        label: $r('app.string.voice_more'),
+        controlId: 'voiceMore',
+        hasMenu: true,
+        menu: (): void => this.messageMenu(m)
+      })
     }
     .width('100%')
     if (m.transcript === 'queued' || m.transcript === 'running' || m.transcript === 'paused') {
