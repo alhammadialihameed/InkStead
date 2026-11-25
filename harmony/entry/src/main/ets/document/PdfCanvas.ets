@@ -5,7 +5,7 @@ import { Affine, DocHit, DocRect, FormField, Highlight, InkPoint, PenTool, Strok
 import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { ThemeColors } from '../design/Tokens';
+import { Ink, ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint, pagePaint } from '../editor/DarkPages';
 import { predictTail, rectContains, tiltToAngles, translation } from '../editor/InkGeometry';
 import { drawTemplate } from '../editor/TemplateRenderer';
@@ -1274,6 +1274,9 @@ struct PdfFormField {
             .width('100%')
             .height('100%')
             .fontSize(this.box.fontSize)
+            // The typed text sits on the PDF's white paper, not on the app's surface: the palette's
+            // black in every theme (as Android), since the core gives no field text color.
+            .fontColor(Ink.inkBlack)
             .caretColor(this.look().caret)
             .padding({ left: 2, right: 2, top: 0, bottom: 0 })
             .borderRadius(2)
