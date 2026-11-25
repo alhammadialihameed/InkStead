@@ -15,6 +15,7 @@ import { heatStart, monthStarts, MonthStart } from './StatsMath';
 import { plural, str, studyLocale } from './StudyText';
 import { RollingCount } from '../design/Motion';
 import { solidMix } from '../design/ColorMix';
+import { inkPanelShadow } from 'inkdesign';
 
 // Pieces of the Study place (flow 6): the streak, the daily goal, the week, the heat map, the
 // rating bar and the deck tiles.
@@ -226,7 +227,7 @@ export struct WeekCard {
               if (d.count > 0) {
                 // Today, once studied, is marked like the streak: in the highlight yellow.
                 Circle().width(30).height(30).fill(d.today ? Ink.hlYellow : this.c().accent)
-                InkIcon({ path: KIcons.check, color: d.today ? '#3D2F00' : this.c().onAccent, iconSize: 14 })
+                InkIcon({ path: KIcons.check, color: d.today ? Ink.inkBlack : this.c().onAccent, iconSize: 14 })
               } else {
                 Circle()
                   .width(30)
@@ -498,7 +499,7 @@ export struct DeckTile {
         .justifyContent(FlexAlign.Center)
         .backgroundColor(this.c().surfaceRaised)
         .border({ width: 1, color: this.c().outline, radius: Radius.l })
-        .shadow({ radius: 22, color: '#12102022', offsetY: 8 })
+        .shadow(inkPanelShadow(false, 22))
         .clip(true)
         .accessibilityLevel('no-hide-descendants')
 
