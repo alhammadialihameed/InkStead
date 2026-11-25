@@ -10,6 +10,11 @@ apps may not use:
 - fixed color values: hex colors, Color(red:…), Color.Red and the like;
 - opacity on tokens: colors.accent.opacity(…), .copy(alpha = …), withAlpha(…).
 
+A native control that the platform ladder (#236) asks for on purpose, such as HarmonyOS's system
+Tabs that holds the tab bar's InkTabBarItem, is marked on its own line with `// ink-native:` and the
+reason (at least a few words); that line is not counted. Use it only where the element's page names
+the platform's own control as the ladder step.
+
 Screens not moved yet are listed in design/library-exceptions.json with how many of each they
 still have. The list may only shrink: a file that is not listed fails, a count that grows fails,
 and a count that went down fails until the list is lowered with --update (which never raises a
@@ -118,10 +123,16 @@ def _strip_comment(line: str) -> str:
     return line
 
 
+# A line that uses the platform's own control on purpose: `// ink-native: <why>` (see above).
+NATIVE_MARK = re.compile(r"//\s*ink-native:\s*\S.{9,}")
+
+
 def count(text: str, platform: str) -> dict[str, int]:
     """How often each rule is broken in `text`."""
     out: dict[str, int] = {}
     for line in text.splitlines():
+        if NATIVE_MARK.search(line):
+            continue
         code = _strip_comment(line)
         if not code.strip():
             continue

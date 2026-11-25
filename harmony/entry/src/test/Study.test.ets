@@ -7,8 +7,9 @@ import { ReviewModel, StudyRequest } from '../main/ets/study/ReviewModel';
 import { shelfOf, Study, waitingToday } from '../main/ets/study/StudyCore';
 import {
   amount, cardPieces, deckTitle, embedTarget, firstLine, heatLevel, inlineRuns, intervalLabel, lastN, minutesFor,
-  newDeckText, pathPoints, scaledPath, speakable, StudyColors, withAlpha
+  newDeckText, pathPoints, scaledPath, speakable, StudyColors
 } from '../main/ets/study/StudyFormat';
+import { solidMix } from '../main/ets/design/ColorMix';
 
 const NOW = new Date(2027, 2, 15, 10, 0).getTime();
 
@@ -71,8 +72,11 @@ export default function studyTest() {
       expect(heatLevel(0, 10)).assertEqual(0);
       expect(heatLevel(1, 10)).assertEqual(1);
       expect(heatLevel(10, 10)).assertEqual(4);
-      expect(withAlpha('#3A62C9', 0.5)).assertEqual('#803A62C9');
-      expect(withAlpha('#FF3A62C9', 1)).assertEqual('#FF3A62C9');
+      // A fainter shade is one solid color mixed into the surface (#237: no opacity on tokens).
+      expect(solidMix('#3A62C9', '#FFFFFF', 0.5)).assertEqual('#9DB1E4');
+      expect(solidMix('#FF3A62C9', '#FFFFFF', 1)).assertEqual('#3A62C9');
+      expect(solidMix('#3A62C9', '#FFFFFF', 0)).assertEqual('#FFFFFF');
+      expect(solidMix('red', '#FFFFFF', 0.5)).assertEqual('#FFFFFF');
       expect(StudyColors.rating(1)).assertEqual(StudyColors.AGAIN);
       expect(StudyColors.phase('relearning')).assertEqual(StudyColors.LEARNING);
       expect(lastN([1, 2], 4).join(',')).assertEqual('0,0,1,2');

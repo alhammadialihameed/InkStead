@@ -49,12 +49,13 @@ import {
 } from '../encryption/EncryptionModel';
 import { CollabCenter } from '../collab/CollabCenter';
 import { libraryHasLooks } from '../looks/LooksBridge';
-import { folderColorHex, looksMenuFor, showsCover, withAlpha } from '../looks/LooksModel';
+import { folderColorHex, looksMenuFor, showsCover } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
 import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
+import { solidMix } from '../design/ColorMix';
 
 const UNDO_MS = 10000;
 const RECENT_STRIP = 8;
@@ -1325,13 +1326,13 @@ export struct LibraryView {
     }
   }
 
-  /** M9: a colored folder's tile is tinted with its color at 15% and has a border in it. */
+  /** M9: a colored folder's tile is tinted with its color (15% into the raised surface) and has a border in it. */
   private tileBackground(item: LibraryItem): string {
     if (item.kind !== 'folder') {
       return this.c().surfaceRaised;
     }
     const color = folderColorHex(item.color, isDark(this.colorMode));
-    return color === undefined ? this.c().surfaceSunken : withAlpha(color, 0.15);
+    return color === undefined ? this.c().surfaceSunken : solidMix(color, this.c().surfaceRaised, 0.15);
   }
 
   private tileBorder(item: LibraryItem): string {
