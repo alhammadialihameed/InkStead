@@ -816,13 +816,15 @@ public struct InkOptionsChoice<ID: Hashable>: View {
     }
 }
 
-/// A row that toggles as a whole, with a check (what the eraser erases).
+/// A row that toggles as a whole, with a check at its end (what the eraser erases). Unlike a task's Checkbox, where
+/// only the box toggles, the whole row is the target. VoiceOver: "Pen ink, toggle button, on".
 public struct InkOptionsCheckRow: View {
     private let title: Text
     private let systemImage: String?
     @Binding private var isOn: Bool
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
 
     public init(_ title: Text, systemImage: String? = nil, isOn: Binding<Bool>) {
         self.title = title
@@ -831,11 +833,26 @@ public struct InkOptionsCheckRow: View {
     }
 
     public var body: some View {
-        Toggle(isOn: $isOn) {
-            Label { title } icon: { if let systemImage { Image(systemName: systemImage) } }
-                .foregroundStyle(ToolOptionsPanelTokens.text(colors))
+        Button { isOn.toggle() } label: {
+            HStack(spacing: Tokens.Spacing.s3) {
+                if let systemImage {
+                    Image(systemName: systemImage).frame(width: 24).accessibilityHidden(true)
+                }
+                title
+                Spacer(minLength: Tokens.Spacing.s2)
+                Image(systemName: "checkmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isEnabled ? ToolOptionsPanelTokens.check(colors) : ToolOptionsPanelTokens.disabled(colors))
+                    .opacity(isOn ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(isEnabled ? ToolOptionsPanelTokens.text(colors) : ToolOptionsPanelTokens.disabled(colors))
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .toggleStyle(.inkCheckbox)
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
     }
 }
 
