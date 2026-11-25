@@ -63,6 +63,21 @@ final class RulerUITests: XCTestCase {
         XCTAssertTrue(length.waitForExistence(timeout: 5), "the ruled line's length did not show")
     }
 
+    /// T1 after #658: a stroke that starts just above the edge and drifts away from it while drawing is still the
+    /// ruled line (its length shows), as Ali expected on iPhone and iPad.
+    @MainActor
+    func testADriftingStrokeIsStillARuledLine() throws {
+        let (app, canvas, ruler) = try openRuler()
+        let before = strokes(canvas)
+        let edge = ruler.frame
+        let page = canvas.frame
+        let from = max(edge.minX, page.minX) + 60, to = min(edge.maxX, page.maxX) - 60
+        point(app, from, edge.minY - 6).press(forDuration: 0.05, thenDragTo: point(app, to, edge.minY - 34))
+        XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "no stroke kept: \(strokes(canvas))")
+        let length = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' cm' OR label ENDSWITH ' in'")).firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 5), "the drifting stroke was not ruled (no length shown)")
+    }
+
     /// T4: one finger on the ruler moves it and draws nothing.
     @MainActor
     func testOneFingerMovesTheRuler() throws {

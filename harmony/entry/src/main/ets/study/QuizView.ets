@@ -24,7 +24,7 @@ import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -75,6 +75,8 @@ export function quizTitle(context: common.Context, quiz: Quiz): string {
 export struct QuizSetup {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop decks: DeckCount[] = [];
+  /** The list of decks and notes to quiz from, opened from the From button. */
+  @State sourceMenuShown: boolean = false;
   @State source: QuizSource = new QuizSource('', '', '');
   @State files: LibraryItem[] = [];
   @State options: QuizOptions = defaultQuizOptions();
@@ -127,26 +129,24 @@ export struct QuizSetup {
       Scroll() {
         Column({ space: Spacing.s4 }) {
           this.label($r('app.string.study_quiz_from'))
-          Button() {
-            Row({ space: Spacing.s2 }) {
-              Text(this.sourceLabel())
-                .fontSize(TypeSize.body)
-                .fontColor(this.c().onSurface)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .layoutWeight(1)
-              InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 18 })
-            }
-            .width('100%')
+          // The deck or note the quiz comes from; a tap opens the list to pick another.
+          Column() {
+            InkButton({
+              label: this.sourceLabel(),
+              variant: InkButtonVariant.SECONDARY,
+              fill: true,
+              controlId: 'quizSource',
+              onTap: () => {
+                this.sourceMenuShown = true;
+              }
+            })
           }
-          .type(ButtonType.Normal)
           .width('100%')
-          .height(Size.hitTarget)
-          .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-          .backgroundColor(this.c().surfaceSunken)
-          .borderRadius(Radius.m)
-          .bindMenu(this.sourceMenu(), inkMenu())
-          .id('quizSource')
+          .bindMenu(this.sourceMenuShown, this.sourceMenu(), inkMenu({
+            onDisappear: () => {
+              this.sourceMenuShown = false;
+            }
+          }))
 
           this.label($r('app.string.study_quiz_questions'))
           Row({ space: Spacing.s3 }) {
@@ -426,15 +426,12 @@ export struct QuizRun {
   build() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_close'))
-        .onClick(() => this.askClose())
-        .id('quizClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.study_close'),
+          controlId: 'quizClose',
+          onTap: () => this.askClose()
+        })
 
         Column() {
           Text($r('app.string.study_quiz')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
@@ -800,19 +797,12 @@ export struct QuizRun {
 
   @Builder
   outlineButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button() {
-      Row({ space: Spacing.s2 }) {
-        InkIcon({ path: icon, color: this.c().accent, iconSize: 18 })
-        Text(label).fontSize(TypeSize.subhead).fontColor(this.c().accent)
-      }
-    }
-    .type(ButtonType.Capsule)
-    .height(48)
-    .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-    .backgroundColor(this.c().surface)
-    .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
-    .onClick(action)
-    .id(id)
+    InkButton({
+      label: label,
+      variant: InkButtonVariant.SECONDARY,
+      controlId: id,
+      onTap: action
+    })
   }
 
   private questionOf(a: QuizAnswer): QuizQuestion | undefined {
