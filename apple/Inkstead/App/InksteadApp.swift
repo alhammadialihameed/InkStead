@@ -33,7 +33,14 @@ struct InksteadApp: App {
             if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-design.gallery") {
                 // `-design.gallery panels`: the Side panel and the Sidebar on a page of their own.
                 let page = ProcessInfo.processInfo.arguments.dropFirst(index + 1).first
-                if page == "panels" { InkPanelsGallery() } else { InkGallery() }
+                if page == "panels" {
+                    InkPanelsGallery()
+                } else if let page, !page.hasPrefix("-") {
+                    // `-design.gallery "Slider|Stepper"`: only those sections, for one UI test.
+                    InkGallery(only: Set(page.split(separator: "|").map(String.init)))
+                } else {
+                    InkGallery()
+                }
             } else {
                 root
             }

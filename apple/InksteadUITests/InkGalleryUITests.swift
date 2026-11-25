@@ -10,10 +10,40 @@ final class InkGalleryUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery"]
+        let sections = Self.sections[name.components(separatedBy: " ").last?.trimmingCharacters(in: CharacterSet(charactersIn: "]")) ?? ""]
+        // Each test opens only its own sections, so its elements are on a short page (the whole gallery is about
+        // twelve iPhone pages, and scrolling that far made the tests flaky).
+        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery"] + (sections.map { [$0] } ?? [])
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["gallery"].waitForExistence(timeout: 10))
     }
+
+    /// The gallery sections each test needs, by the sections' titles; a test not listed sees the whole gallery.
+    private static let sections: [String: String] = [
+        "testTheSwitchFlipsAndReadsAsASwitch": "Switch",
+        "testEveryButtonIsAButtonOfAtLeast44Points": "Button",
+        "testLargeTextGrowsAndStacks": "Switch|Button",
+        "testTheCheckboxAndTheChoiceRowToggle": "Checkbox",
+        "testTheSegmentedControlChoosesOne": "Segmented control",
+        "testTheSliderHandsOnTheFinalValue": "Slider",
+        "testTabsSwitchTheView": "Tabs",
+        "testTheStepperIsAdjustable": "Stepper",
+        "testTheTextFieldClearsAndReadsItsError": "Text field",
+        "testTheSearchFieldClearsAndCancels": "Search field",
+        "testChipsToggleAndRemove": "Tag chip",
+        "testTheFilterChipSetsAndClears": "Filter menu chip",
+        "testChoiceCardsChooseOne": "Choice card",
+        "testQuickPicksChooseOne": "Date quick picks",
+        "testTheDialogCancelsAndDeletes": "Dialog",
+        "testTheFontMenuChoosesAndOpensMore": "Font picker",
+        "testTheWeekStripOpensADay": "Calendar",
+        "testTheComposerTurnsTheMicrophoneIntoSend": "Composer",
+        "testCardButtonAndFoldingHeader": "Card|Section header",
+        "testPopoverSheetAndSidePanel": "Popover, Sheet",
+        "testMenuFindPillAndSwitcher": "List menu, Edit bar|Find bar, Page pill, Quick switcher",
+        "testToolbarSidebarTabsAndWindow": "Toolbar|Split view, Document tabs, Floating window",
+        "testRightToLeftMirrors": "Button",
+    ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
     func testTheSwitchFlipsAndReadsAsASwitch() {

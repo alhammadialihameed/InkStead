@@ -60,9 +60,14 @@ public struct InkGallery: View {
     @State private var windowSize = CGSize(width: 280, height: 200)
     @State private var docked = 0
 
-    public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
+    /// The sections shown, by title, or every section when nil (`-design.gallery "Slider|Stepper"`): a test opens only
+    /// its own, short page instead of scrolling a long one.
+    private let only: Set<String>?
+
+    public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false, only: Set<String>? = nil) {
         _theme = State(initialValue: theme)
         _rightToLeft = State(initialValue: rightToLeft)
+        self.only = only
     }
 
     public var body: some View {
@@ -119,10 +124,13 @@ public struct InkGallery: View {
         }
     }
 
+    @ViewBuilder
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            content()
+        if only?.contains(title) ?? true {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                content()
+            }
         }
     }
 
