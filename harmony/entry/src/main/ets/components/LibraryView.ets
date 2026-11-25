@@ -54,7 +54,7 @@ import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 const UNDO_MS = 10000;
 const RECENT_STRIP = 8;
@@ -128,6 +128,8 @@ export struct LibraryView {
   };
 
   @State grid: boolean = true;
+  /** The New menu, opened from the wide New button. */
+  @State newMenuShown: boolean = false;
   @State sortField: SortField = 'name';
   @State ascending: boolean = true;
   @State foldersFirst: boolean = true;
@@ -656,57 +658,52 @@ export struct LibraryView {
         .backgroundColor(this.c().surfaceSunken)
         .id('viewSwitch')
       } else {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: this.grid ? IconPaths.listView : IconPaths.grid, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText(this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'))
-        .onClick(() => this.toggleView())
-        .id('viewToggle')
+        InkToolbarButton({
+          icon: this.grid ? IconPaths.listView : IconPaths.grid,
+          label: this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'),
+          controlId: 'viewToggle',
+          onTap: () => this.toggleView()
+        })
       }
 
-      Button() {
-        Row({ space: Spacing.s2 }) {
-          InkIcon({ path: IconPaths.importFile, color: this.c().onSurface, iconSize: 18 })
-          if (this.columns >= 3) {
-            Text($r('app.string.import'))
-              .fontSize(TypeSize.subhead)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onSurface)
-          }
+      // Wide: Import and New with their words; narrow: their icons in the bar.
+      if (this.columns >= 3) {
+        InkButton({
+          label: $r('app.string.import'),
+          variant: InkButtonVariant.SECONDARY,
+          controlId: 'importButton',
+          onTap: () => this.openImport()
+        })
+        Column() {
+          InkButton({
+            label: $r('app.string.new_item'),
+            variant: InkButtonVariant.PRIMARY,
+            controlId: 'newButton',
+            onTap: () => {
+              this.newMenuShown = true;
+            }
+          })
         }
-        .padding({ left: Spacing.s4, right: Spacing.s4 })
-      }
-      .height(44)
-      .constraintSize({ minWidth: Size.hitTarget })
-      .borderRadius(12)
-      .backgroundColor(this.c().surfaceRaised)
-      .border({ width: 1, color: this.c().outline })
-      .accessibilityText($r('app.string.import'))
-      .onClick(() => this.openImport())
-      .id('importButton')
-
-      Button() {
-        Row({ space: Spacing.s2 }) {
-          InkIcon({ path: IconPaths.plus, color: this.c().onAccent, iconSize: 18 })
-          if (this.columns >= 3) {
-            Text($r('app.string.new_item'))
-              .fontSize(TypeSize.subhead)
-              .fontWeight(FontWeights.headline)
-              .fontColor(this.c().onAccent)
+        .bindMenu(this.newMenuShown, this.newMenu(), inkMenu({
+          onDisappear: () => {
+            this.newMenuShown = false;
           }
-        }
-        .padding({ left: Spacing.s4, right: Spacing.s4 })
+        }))
+      } else {
+        InkToolbarButton({
+          icon: IconPaths.importFile,
+          label: $r('app.string.import'),
+          controlId: 'importButton',
+          onTap: () => this.openImport()
+        })
+        InkToolbarButton({
+          icon: IconPaths.plus,
+          label: $r('app.string.new_item'),
+          controlId: 'newButton',
+          hasMenu: true,
+          menu: (): void => this.newMenu()
+        })
       }
-      .height(44)
-      .constraintSize({ minWidth: Size.hitTarget })
-      .borderRadius(12)
-      .backgroundColor(this.c().accent)
-      .accessibilityText($r('app.string.new_item'))
-      .bindMenu(this.newMenu(), inkMenu())
-      .id('newButton')
     }
     .width('100%')
     .height(Size.hitTarget + Spacing.s2)
@@ -715,24 +712,18 @@ export struct LibraryView {
 
   @Builder
   layoutPart(grid: boolean) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({
-        path: grid ? IconPaths.grid : IconPaths.listView,
-        color: this.grid === grid ? this.c().onSurface : this.c().onSurfaceMuted,
-        iconSize: 20
-      })
-    }
-    .width(44)
-    .height(38)
-    .borderRadius(9)
-    .backgroundColor(this.grid === grid ? this.c().surfaceRaised : Color.Transparent)
-    .accessibilityText(grid ? $r('app.string.view_grid') : $r('app.string.view_list'))
-    .onClick(() => {
-      if (this.grid !== grid) {
-        this.toggleView();
+    // Grid and List side by side: the one in use is on.
+    InkToolbarButton({
+      icon: grid ? IconPaths.grid : IconPaths.listView,
+      label: grid ? $r('app.string.view_grid') : $r('app.string.view_list'),
+      on: this.grid === grid,
+      controlId: grid ? 'layout-grid' : 'layout-list',
+      onTap: () => {
+        if (this.grid !== grid) {
+          this.toggleView();
+        }
       }
     })
-    .id(grid ? 'layout-grid' : 'layout-list')
   }
 
   /** "All notes, 16 shown" over the items, with the sort as a text menu ("Last edited ⌄"). */
