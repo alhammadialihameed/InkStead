@@ -49,6 +49,17 @@ final class InkGalleryUITests: XCTestCase {
         "testProgressReadsItsPercentAndCancels": "Progress",
         "testStatTilesReadLabelThenNumber": "Stat tile",
         "testNumberedStepsReadTheirState": "Numbered steps",
+        "testTheContextBarActsAndGoes": "Context bar",
+        "testTheEmptyStateHasAHeadingAndAnAction": "Empty state",
+        "testTheReminderCardOpensDefersAndCompletes": "Reminder card",
+        "testSyncStatusReadsItsStateInWords": "Sync status",
+        "testTheTipGoesAndThePillBringsItBack": "Tip",
+        "testTheConsentSheetAsksOnce": "Consent sheet",
+        "testListRowsOpenAndKeepTheirMoreApart": "List row",
+        "testSettingsRowsPushChooseAndFlip": "Settings rows",
+        "testNotebookTilesOpenAndChooseInSelectMode": "Notebook tile",
+        "testTheCoverPickerChoosesOne": "Cover picker",
+        "testTheFolderLookPickerChoosesColorAndSymbol": "Folder look picker",
     ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
@@ -524,6 +535,154 @@ final class InkGalleryUITests: XCTestCase {
         app.buttons["gallery.steps.next"].firstMatch.tap()
         XCTAssertEqual(step(2).value as? String, "Done")
         XCTAssertEqual(step(3).value as? String, "Current step")
+    }
+
+    /// Context bar: its main action runs, Not now takes the bar away.
+    func testTheContextBarActsAndGoes() {
+        XCTAssertTrue(app.staticTexts["This looks like a scan. Recognize text?"].waitForExistence(timeout: 3))
+        app.buttons["Recognize"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.contextBar.recognized"].label, "Recognized 1")
+        app.buttons["Not now"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["gallery.contextBar.again"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["This looks like a scan. Recognize text?"].exists)
+    }
+
+    /// Empty state: the title is a heading, the drawing is hidden, the action runs.
+    func testTheEmptyStateHasAHeadingAndAnAction() {
+        let title = app.staticTexts["No notebooks yet"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        app.buttons["gallery.empty.new"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.empty.made"].label, "Made 1")
+    }
+
+    /// Reminder card: the words open the task, Later is a menu, Done completes it.
+    func testTheReminderCardOpensDefersAndCompletes() {
+        let log = app.staticTexts["gallery.reminder.log"]
+        let task = app.staticTexts["Hand in the lab report"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 3))
+        task.tap()
+        XCTAssertEqual(log.label, "Reminder opened")
+        app.buttons["Later"].firstMatch.tap()
+        let hour = app.buttons["In an hour"].firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: 3))
+        hour.tap()
+        XCTAssertEqual(log.label, "Reminder later")
+        app.buttons["gallery.reminder.again"].firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertEqual(log.label, "Reminder done")
+        XCTAssertTrue(task.waitForNonExistence(timeout: 3))
+    }
+
+    /// Sync status: a button that says "Sync" and its state in words, with the detail and the indexing percent.
+    func testSyncStatusReadsItsStateInWords() {
+        let synced = app.buttons["gallery.sync.synced"].firstMatch
+        XCTAssertTrue(synced.waitForExistence(timeout: 3))
+        XCTAssertEqual(synced.label, "Sync, Synced")
+        XCTAssertEqual(synced.value as? String, "Up to date")
+        XCTAssertEqual(app.buttons["gallery.sync.attention"].firstMatch.label, "Sync, Needs attention")
+        XCTAssertTrue((app.buttons["gallery.sync.indexing"].firstMatch.value as? String)?.contains("26") == true)
+        synced.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sync.opened"].label, "Opened 1")
+    }
+
+    /// Tip: Got it takes it away, the pill brings the next one.
+    func testTheTipGoesAndThePillBringsItBack() {
+        let words = app.staticTexts["Tap with two fingers to undo."].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Turn off tips"].exists)
+        app.buttons["Got it"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tip.log"].label, "Tip got it")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3))
+        app.buttons["gallery.tip.pill"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 3))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tip.log"].label, "Tip closed")
+    }
+
+    /// Consent sheet: a heading, the points, the tick as a checkbox, then the named action.
+    func testTheConsentSheetAsksOnce() {
+        app.buttons["gallery.consent.open"].firstMatch.tap()
+        let action = app.buttons["consent.action"].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["The recording stays on this device."].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Also remove the model, to free space"].firstMatch.exists)
+        action.tap()
+        XCTAssertTrue(action.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["gallery.consent.answer"].label, "Answer record")
+    }
+
+    // MARK: Group 4, Lists and collections
+
+    /// List row: the row opens its item and is one element; ··· is a target of its own.
+    func testListRowsOpenAndKeepTheirMoreApart() {
+        let lab = app.buttons["gallery.list.lab"].firstMatch
+        XCTAssertTrue(lab.waitForExistence(timeout: 3))
+        XCTAssertTrue(lab.label.hasPrefix("Physics lab"), lab.label)
+        lab.tap()
+        XCTAssertEqual(app.staticTexts["gallery.list.opened"].label, "Opened lab")
+        XCTAssertTrue(lab.isSelected)
+        XCTAssertTrue(app.buttons["More"].firstMatch.exists, "··· is not a button of its own")
+        app.buttons["Get"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["62%"].waitForExistence(timeout: 3))
+    }
+
+    /// Settings rows: the value row pushes its choices, the chosen one is selected, the switch row flips.
+    func testSettingsRowsPushChooseAndFlip() {
+        let lockAfter = app.buttons["gallery.settings.lockAfter"].firstMatch
+        XCTAssertTrue(lockAfter.waitForExistence(timeout: 3))
+        XCTAssertEqual(lockAfter.label, "Lock after")
+        XCTAssertEqual(lockAfter.value as? String, "Immediately")
+        lockAfter.tap()
+        let chosen = app.buttons["gallery.settings.choice.Immediately"].firstMatch
+        XCTAssertTrue(chosen.waitForExistence(timeout: 3))
+        XCTAssertTrue(chosen.isSelected)
+        app.buttons["gallery.settings.choice.After 1 minute"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["gallery.settings.lockAfter"].firstMatch.value as? String, "After 1 minute")
+        let faceID = app.descendants(matching: .any)["gallery.settings.faceID"].firstMatch
+        XCTAssertEqual(faceID.value as? String, "1")
+        faceID.tap()
+        XCTAssertEqual(faceID.value as? String, "0")
+        XCTAssertTrue(app.staticTexts["This device only"].exists)
+    }
+
+    /// Notebook tile: one element per cover that opens the item; Select mode chooses tiles.
+    func testNotebookTilesOpenAndChooseInSelectMode() {
+        let chemistry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Organic chemistry'")).firstMatch
+        XCTAssertTrue(chemistry.waitForExistence(timeout: 3))
+        XCTAssertEqual(chemistry.label, "Organic chemistry, notebook")
+        chemistry.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tiles.log"].label, "Opened chemistry, chosen 0")
+        app.switches["gallery.tiles.select"].firstMatch.tap()
+        chemistry.tap()
+        XCTAssertTrue(chemistry.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.tiles.log"].label, "Opened chemistry, chosen 1")
+    }
+
+    /// Cover picker: one cover chosen, its position read; the photo tile is a button.
+    func testTheCoverPickerChoosesOne() {
+        let red = app.buttons["Red, cover"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 3))
+        XCTAssertEqual(red.value as? String, "2 of 5")
+        XCTAssertFalse(red.isSelected)
+        red.tap()
+        XCTAssertTrue(red.isSelected)
+        XCTAssertFalse(app.buttons["Green, cover"].firstMatch.isSelected)
+        app.buttons["Own photo"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.coverPicker.log"].label, "Cover red, photos 1")
+    }
+
+    /// Folder look picker: a color and a symbol, each chosen alone, and the preview says both.
+    func testTheFolderLookPickerChoosesColorAndSymbol() {
+        let green = app.buttons["Green"].firstMatch
+        XCTAssertTrue(green.waitForExistence(timeout: 3))
+        green.tap()
+        XCTAssertTrue(green.isSelected)
+        XCTAssertFalse(app.buttons["Blue"].firstMatch.isSelected)
+        let atom = app.buttons["Atom"].firstMatch
+        XCTAssertEqual(atom.value as? String, "2 of 5")
+        atom.tap()
+        XCTAssertTrue(atom.isSelected)
+        XCTAssertEqual(app.descendants(matching: .any)["gallery.folderLook.preview"].firstMatch.label, "Physics folder, Green, Atom")
     }
 }
 

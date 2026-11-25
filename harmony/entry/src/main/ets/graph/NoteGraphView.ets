@@ -10,8 +10,8 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { defaultGraphOptions, emptyGraph, GraphView, nodeRadius } from './GraphLogic';
 import { lockedNotebookText } from '../encryption/AppLockView';
-import { inkContextMenu, inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { inkContextMenu } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /** Width of a node's label, with the circle at its top centre. */
 const LABEL_WIDTH: number = 140;
@@ -207,34 +207,28 @@ export struct NoteGraphView {
         }, (d: number) => `${d}`)
       }
       Blank()
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.filter, color: this.filtering() ? this.c().accent : this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.graph_filter'))
-      .bindMenu(this.filterMenu(), inkMenu())
-      .id('graphFilter')
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.fit, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.graph_fit'))
-      .onClick(() => this.fit())
-      .id('graphFit')
+      // On while a filter applies.
+      InkToolbarButton({
+        icon: IconPaths.filter,
+        label: $r('app.string.graph_filter'),
+        on: this.filtering() ? true : undefined,
+        controlId: 'graphFilter',
+        hasMenu: true,
+        menu: (): void => this.filterMenu()
+      })
+      InkToolbarButton({
+        icon: IconPaths.fit,
+        label: $r('app.string.graph_fit'),
+        controlId: 'graphFit',
+        onTap: () => this.fit()
+      })
       if (!this.expanded) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.expand, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.graph_full_screen'))
-        .onClick(() => this.onExpand())
-        .id('graphExpand')
+        InkToolbarButton({
+          icon: IconPaths.expand,
+          label: $r('app.string.graph_full_screen'),
+          controlId: 'graphExpand',
+          onTap: () => this.onExpand()
+        })
       }
     }
     .width('100%')

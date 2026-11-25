@@ -2,6 +2,9 @@
 
 package org.inkstead.app.canvas
 
+import kotlin.math.roundToInt
+import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.InkSlider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -238,17 +239,16 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
                 }
             }
             if (active) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.s3, end = Spacing.s3)) {
-                    Text(stringResource(R.string.cv_opacity), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                    var opacity by remember(layer.id, layer.opacity) { mutableStateOf(layer.opacity) }
-                    Slider(
-                        value = opacity,
-                        onValueChange = { opacity = it },
-                        onValueChangeFinished = { canvas.setLayerOpacity(layer.id, opacity) },
-                        valueRange = 0.1f..1f,
-                        modifier = Modifier.weight(1f).padding(start = Spacing.s2),
-                    )
-                }
+                var opacity by remember(layer.id, layer.opacity) { mutableStateOf(layer.opacity) }
+                InkSlider(
+                    label = stringResource(R.string.cv_opacity),
+                    value = opacity,
+                    onValue = { opacity = it },
+                    valueText = "${(opacity * 100).roundToInt()} %",
+                    valueRange = 0.1f..1f,
+                    onValueEnd = { canvas.setLayerOpacity(layer.id, it) },
+                    modifier = Modifier.padding(start = Spacing.s3, end = Spacing.s3),
+                )
             }
         }
     }
@@ -365,13 +365,7 @@ fun TextPrompt(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
-                placeholder = hint?.let { h -> { Text(h) } },
-                modifier = Modifier.fillMaxWidth().testTag("textPrompt"),
-            )
+            InkTextField(text, { text = it }, title, modifier = Modifier.fillMaxWidth().testTag("textPrompt"), placeholder = hint, showLabel = false)
         },
         confirmButton = { InkButton(stringResource(R.string.done), { onConfirm(text.trim()) }, style = InkButtonStyle.Quiet, enabled = text.isNotBlank()) },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },

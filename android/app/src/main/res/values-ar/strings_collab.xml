@@ -17,6 +17,7 @@
     <string name="collab_your_name">اسمك</string>
     <string name="collab_your_name_hint">يرى الآخرون هذا الاسم بجانب مؤشرك وقلمك.</string>
     <string name="collab_join">انضمام</string>
+    <string name="collab_joining">جارٍ الانضمام…</string>
     <string name="collab_not_invite">هذا ليس رابط دعوة.</string>
     <string name="collab_join_named">الانضمام إلى %1$s؟</string>
     <string name="collab_waiting">بانتظار أن يسمح لك أحد في %1$s بالدخول</string>
@@ -64,6 +65,7 @@
     <string name="collab_share_item_title">مشاركة %1$s مع أشخاص</string>
     <string name="collab_share_item_text">يصبح مكتبة مشتركة مستقلة على خادم المزامنة نفسه. ينتقل الأصل إلى سلة مهملات هذه المكتبة.</string>
     <string name="collab_share_item_action">مشاركة</string>
+    <string name="collab_sharing">جارٍ المشاركة…</string>
     <string name="collab_people_here">أشخاص في هذه الملاحظة</string>
     <!-- Follow, author colors and mounts. -->
     <string name="collab_follow_menu">الأشخاص هنا</string>

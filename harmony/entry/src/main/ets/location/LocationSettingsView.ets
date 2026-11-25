@@ -15,6 +15,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize, Motion } fro
 import { LibraryLocation, NOT_A_FOLDER, PickedFolder } from './LibraryLocation';
 import { DEFAULT_LIBRARY_NAME, FolderStatusLine, LocationView } from './LocationModel';
 import { inkDialog } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /** The status line: "Up to date", "Waiting for N files from <provider>" or "Checking N changes". */
 export function folderStatusText(line: FolderStatusLine): ResourceStr {
@@ -71,15 +72,13 @@ export struct LocationSettingsView {
     Stack() {
       Column() {
         Row({ space: Spacing.s1 }) {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.back'))
-          .onClick(() => this.onBack())
-          .id('locationBack')
+          InkToolbarButton({
+            icon: IconPaths.back,
+            label: $r('app.string.back'),
+            directional: true,
+            controlId: 'locationBack',
+            onTap: () => this.onBack()
+          })
           Text($r('app.string.loc_title'))
             .fontSize(TypeSize.title)
             .fontWeight(FontWeights.title)
@@ -208,18 +207,14 @@ export struct LocationSettingsView {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().danger)
           .id('locationLost')
-        Button() {
-          Text($r('app.string.loc_pick_again'))
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy)
-        .onClick(() => this.pickAgain())
-        .id('locationPickAgain')
+        InkButton({
+          label: $r('app.string.loc_pick_again'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy,
+          fill: true,
+          controlId: 'locationPickAgain',
+          onTap: () => this.pickAgain()
+        })
       } else if (this.view.inFolder) {
         Divider().color(this.c().outline)
         Row({ space: Spacing.s2 }) {
@@ -228,27 +223,14 @@ export struct LocationSettingsView {
             .fontColor(this.c().onSurfaceMuted)
             .layoutWeight(1)
             .id('locationStatus')
-          Button() {
-            if (this.checking) {
-              Row({ space: Spacing.s2 }) {
-                LoadingProgress().width(20).height(20).color(this.c().onAccentContainer)
-                Text($r('app.string.loc_checking_now'))
-                  .fontSize(TypeSize.subhead)
-                  .fontColor(this.c().onAccentContainer)
-              }
-            } else {
-              Text($r('app.string.loc_check_now'))
-                .fontSize(TypeSize.subhead)
-                .fontWeight(FontWeights.callout)
-                .fontColor(this.c().onAccentContainer)
-            }
-          }
-          .height(Size.hitTarget - 8)
-          .padding({ left: Spacing.s3, right: Spacing.s3 })
-          .backgroundColor(this.c().accentContainer)
-          .enabled(!this.checking && !this.busy)
-          .onClick(() => this.checkNow())
-          .id('locationCheckNow')
+          // While it checks the button says so and waits.
+          InkButton({
+            label: this.checking ? $r('app.string.loc_checking_now') : $r('app.string.loc_check_now'),
+            variant: InkButtonVariant.SECONDARY,
+            available: !this.checking && !this.busy,
+            controlId: 'locationCheckNow',
+            onTap: () => this.checkNow()
+          })
         }
         .width('100%')
         if (!this.view.permissionKept) {

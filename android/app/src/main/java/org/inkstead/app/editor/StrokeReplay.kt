@@ -136,6 +136,8 @@ fun StrokeReplayState.frame(accent: Int): ReplayFrame {
 @Composable
 internal fun StrokeReplayOverlay(state: StrokeReplayState, transform: ViewTransform?) {
     val accent = LocalInkColors.current.accent
+    // The pen's dot sits on the page's own color as a halo.
+    val halo = LocalInkColors.current.page
     Box(
         Modifier
             .fillMaxSize()
@@ -150,7 +152,7 @@ internal fun StrokeReplayOverlay(state: StrokeReplayState, transform: ViewTransf
         if (dot != null && transform != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val at = transform.toScreen(dot.x, dot.y).let { (x, y) -> Offset(x, y) }
-                drawCircle(Color.White, radius = 7.dp.toPx(), center = at)
+                drawCircle(halo, radius = 7.dp.toPx(), center = at)
                 drawCircle(accent, radius = 5.dp.toPx(), center = at)
             }
         }

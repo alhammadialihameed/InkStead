@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.inkdesign.NotebookTileTokens
 import android.content.Context
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -400,17 +401,18 @@ internal fun plainCoverColor(item: LibraryItem): Color = coverColors[item.path.s
 /** A notebook without a cover of its own: a colored cover with its title on a white label. */
 @Composable
 private fun PlainCover(item: LibraryItem) {
+    val ink = LocalInkColors.current
     Box(Modifier.fillMaxSize().background(plainCoverColor(item))) {
         Text(
             shownName(item),
             style = MaterialTheme.typography.labelMedium,
-            color = InkTokens.Ink.inkBlack,
+            color = NotebookTileTokens.label(ink),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(start = Spacing.s6, end = Spacing.s4, top = Spacing.s6)
                 .fillMaxWidth()
-                .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(InkTokens.Radius.s))
+                .background(NotebookTileTokens.labelFill(ink), RoundedCornerShape(InkTokens.Radius.s))
                 .padding(Spacing.s2),
         )
     }

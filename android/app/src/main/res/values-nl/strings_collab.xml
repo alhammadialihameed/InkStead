@@ -17,6 +17,7 @@
     <string name="collab_your_name">Je naam</string>
     <string name="collab_your_name_hint">Anderen zien deze naam bij je cursor en pen.</string>
     <string name="collab_join">Deelnemen</string>
+    <string name="collab_joining">Deelnemen…</string>
     <string name="collab_not_invite">Dit is geen uitnodigingslink.</string>
     <string name="collab_join_named">Deelnemen aan %1$s?</string>
     <string name="collab_waiting">Wachten tot iemand in %1$s je binnenlaat</string>
@@ -64,6 +65,7 @@
     <string name="collab_share_item_title">%1$s delen met mensen</string>
     <string name="collab_share_item_text">Het wordt een eigen gedeelde bibliotheek, op dezelfde synchronisatieserver. Het origineel gaat naar de prullenbak van deze bibliotheek.</string>
     <string name="collab_share_item_action">Delen</string>
+    <string name="collab_sharing">Delen…</string>
     <string name="collab_people_here">Mensen in deze notitie</string>
     <!-- Follow, author colors and mounts. -->
     <string name="collab_follow_menu">Mensen hier</string>

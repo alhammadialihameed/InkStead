@@ -129,6 +129,7 @@
     <string name="scan_languages">اللغات</string>
     <string name="scan_about_seconds">نحو %1$d ث</string>
     <string name="scan_save_pdf">حفظ PDF</string>
+    <string name="scan_saving">جارٍ الحفظ…</string>
     <string name="scan_create_notebook">إنشاء دفتر</string>
     <plurals name="scan_add_to">
         <item quantity="zero">إضافة إلى %2$s</item>
