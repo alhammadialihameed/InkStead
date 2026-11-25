@@ -76,4 +76,67 @@ final class InkFeedbackTests: XCTestCase {
             try Pixels(InkStepMark(number: 3, state: .todo), theme: theme).assertClear(x: 13, y: 4, "todo inside, \(theme.rawValue)")
         }
     }
+
+    // MARK: Group 3, batch B
+
+    func testTheContextBarDrawsItsFillAndEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let bar = InkContextBar(systemImage: "eye", message: "Read-only. Shared by Sara.").frame(width: 360)
+            let image = try Pixels(bar, theme: theme)
+            try image.assert(x: 4, y: 4, is: ContextBarTokens.fill(theme.colors), "fill, \(theme.rawValue)")
+            try image.assert(x: 4, y: image.height - 0.75, is: ContextBarTokens.edge(theme.colors), "edge, \(theme.rawValue)")
+        }
+    }
+
+    func testTheEmptyDrawingUsesItsDots() throws {
+        for theme in Tokens.Theme.allCases {
+            let image = try Pixels(InkEmptyDrawing().frame(width: 96, height: 72).environment(\.inkReduceMotion, true), theme: theme)
+            try image.assert(x: 6, y: 6, is: EmptyStateTokens.dots(theme.colors), "dot, \(theme.rawValue)")
+            try image.assertClear(x: 12, y: 6, "between the dots, \(theme.rawValue)")
+        }
+    }
+
+    func testTheReminderCardDrawsItsContainerAndEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let card = InkReminderCard(when: "Today 16:00", task: "Hand in the lab report", source: "Week plan, line 12", reminderWord: "Reminder",
+                                       doneLabel: Text("Done"), laterLabel: Text("Later"), onOpen: {}, onDone: {}, onDismiss: {}) {
+                Button("In an hour") {}
+            }
+            .frame(width: 360)
+            let image = try Pixels(card, theme: theme)
+            try image.assert(x: 180, y: 3, is: ReminderCardTokens.container(theme.colors), "container, \(theme.rawValue)")
+            try image.assert(x: 180, y: 0.5, is: ReminderCardTokens.edge(theme.colors), "edge, \(theme.rawValue)")
+        }
+    }
+
+    func testEverySyncStateHasItsIconAndTheCardItsTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            XCTAssertEqual(InkSyncStatus.icon(.synced, c).color, SyncStatusTokens.syncedIcon(c))
+            XCTAssertEqual(InkSyncStatus.icon(.syncing, c).color, SyncStatusTokens.syncingIcon(c))
+            XCTAssertEqual(InkSyncStatus.icon(.offline, c).color, SyncStatusTokens.offlineIcon(c))
+            XCTAssertEqual(InkSyncStatus.icon(.attention, c).color, SyncStatusTokens.attentionIcon(c))
+            let card = InkSyncStatus(.attention, title: Text("Sync"), label: Text("Needs attention"), detail: Text("Sync stopped a day ago")) {}
+                .frame(width: 260)
+            let image = try Pixels(card, theme: theme)
+            try image.assert(x: 5, y: image.height / 2, is: SyncStatusTokens.container(c), "container, \(theme.rawValue)")
+            try image.assert(x: 130, y: 0.5, is: SyncStatusTokens.edge(c), "edge, \(theme.rawValue)")
+        }
+        // Words and an icon for every state, never color alone.
+        let icons = Set([InkSyncStatus.Status.synced, .syncing, .offline, .attention, .indexing(0.5)].map { InkSyncStatus.icon($0, Tokens.Theme.light.colors).systemImage })
+        XCTAssertEqual(icons.count, 5)
+    }
+
+    func testTheTipBubblePointsAtItsTool() throws {
+        for theme in Tokens.Theme.allCases {
+            let tip = InkTip(Text("Tip"), message: Text("Tap with two fingers to undo."), gotItLabel: Text("Got it"), closeLabel: Text("Close"),
+                             onGotIt: {}, onClose: {})
+                .frame(width: 300)
+            let image = try Pixels(tip, theme: theme)
+            let a = InkTipShape.arrow
+            try image.assert(x: 150, y: a - 2, is: TipTokens.container(theme.colors), "pointer, \(theme.rawValue)")
+            try image.assertClear(x: 20, y: a - 2, "beside the pointer, \(theme.rawValue)")
+            try image.assert(x: 20, y: a + 4, is: TipTokens.container(theme.colors), "bubble, \(theme.rawValue)")
+        }
+    }
 }

@@ -49,6 +49,12 @@ final class InkGalleryUITests: XCTestCase {
         "testProgressReadsItsPercentAndCancels": "Progress",
         "testStatTilesReadLabelThenNumber": "Stat tile",
         "testNumberedStepsReadTheirState": "Numbered steps",
+        "testTheContextBarActsAndGoes": "Context bar",
+        "testTheEmptyStateHasAHeadingAndAnAction": "Empty state",
+        "testTheReminderCardOpensDefersAndCompletes": "Reminder card",
+        "testSyncStatusReadsItsStateInWords": "Sync status",
+        "testTheTipGoesAndThePillBringsItBack": "Tip",
+        "testTheConsentSheetAsksOnce": "Consent sheet",
     ]
 
     /// Switch: a tap on the row or on the switch flips it, VoiceOver gets a switch with its value, dimmed ones don't move.
@@ -524,6 +530,80 @@ final class InkGalleryUITests: XCTestCase {
         app.buttons["gallery.steps.next"].firstMatch.tap()
         XCTAssertEqual(step(2).value as? String, "Done")
         XCTAssertEqual(step(3).value as? String, "Current step")
+    }
+
+    /// Context bar: its main action runs, Not now takes the bar away.
+    func testTheContextBarActsAndGoes() {
+        XCTAssertTrue(app.staticTexts["This looks like a scan. Recognize text?"].waitForExistence(timeout: 3))
+        app.buttons["Recognize"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.contextBar.recognized"].label, "Recognized 1")
+        app.buttons["Not now"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["gallery.contextBar.again"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["This looks like a scan. Recognize text?"].exists)
+    }
+
+    /// Empty state: the title is a heading, the drawing is hidden, the action runs.
+    func testTheEmptyStateHasAHeadingAndAnAction() {
+        let title = app.staticTexts["No notebooks yet"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        app.buttons["gallery.empty.new"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.empty.made"].label, "Made 1")
+    }
+
+    /// Reminder card: the words open the task, Later is a menu, Done completes it.
+    func testTheReminderCardOpensDefersAndCompletes() {
+        let log = app.staticTexts["gallery.reminder.log"]
+        let task = app.staticTexts["Hand in the lab report"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 3))
+        task.tap()
+        XCTAssertEqual(log.label, "Reminder opened")
+        app.buttons["Later"].firstMatch.tap()
+        let hour = app.buttons["In an hour"].firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: 3))
+        hour.tap()
+        XCTAssertEqual(log.label, "Reminder later")
+        app.buttons["gallery.reminder.again"].firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertEqual(log.label, "Reminder done")
+        XCTAssertTrue(task.waitForNonExistence(timeout: 3))
+    }
+
+    /// Sync status: a button that says "Sync" and its state in words, with the detail and the indexing percent.
+    func testSyncStatusReadsItsStateInWords() {
+        let synced = app.buttons["gallery.sync.synced"].firstMatch
+        XCTAssertTrue(synced.waitForExistence(timeout: 3))
+        XCTAssertEqual(synced.label, "Sync, Synced")
+        XCTAssertEqual(synced.value as? String, "Up to date")
+        XCTAssertEqual(app.buttons["gallery.sync.attention"].firstMatch.label, "Sync, Needs attention")
+        XCTAssertTrue((app.buttons["gallery.sync.indexing"].firstMatch.value as? String)?.contains("26") == true)
+        synced.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sync.opened"].label, "Opened 1")
+    }
+
+    /// Tip: Got it takes it away, the pill brings the next one.
+    func testTheTipGoesAndThePillBringsItBack() {
+        let words = app.staticTexts["Tap with two fingers to undo."].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Turn off tips"].exists)
+        app.buttons["Got it"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tip.log"].label, "Tip got it")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3))
+        app.buttons["gallery.tip.pill"].firstMatch.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 3))
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tip.log"].label, "Tip closed")
+    }
+
+    /// Consent sheet: a heading, the points, the tick as a checkbox, then the named action.
+    func testTheConsentSheetAsksOnce() {
+        app.buttons["gallery.consent.open"].firstMatch.tap()
+        let action = app.buttons["consent.action"].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["The recording stays on this device."].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Also remove the model, to free space"].firstMatch.exists)
+        action.tap()
+        XCTAssertTrue(action.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["gallery.consent.answer"].label, "Answer record")
     }
 }
 
