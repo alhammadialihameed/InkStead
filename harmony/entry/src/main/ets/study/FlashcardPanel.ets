@@ -24,7 +24,15 @@ import { DECK_FOLDER } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSwitch,
+  InkTextField,
+  InkTextFieldKind,
+  InkToolbarButton,
+  inkPanelShadow
+} from 'inkdesign';
 
 let previewCount = 0;
 
@@ -69,6 +77,8 @@ export struct FlashcardPanel {
   @ObjectLink @Watch('refreshPreviews') draft: CardDraft;
   @State written: ScratchModel = new ScratchModel();
   @State decks: string[] = [];
+  /** The list of decks, opened from the deck button. */
+  @State deckMenuShown: boolean = false;
   @State questionUri: string = '';
   @State answerUri: string = '';
   @State failed: string = '';
@@ -108,15 +118,12 @@ export struct FlashcardPanel {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_close'))
-        .onClick(() => this.onClose(this.cards.end()))
-        .id('cardClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.study_close'),
+          controlId: 'cardClose',
+          onTap: () => this.onClose(this.cards.end())
+        })
       }
       .width('100%')
 
@@ -191,27 +198,24 @@ export struct FlashcardPanel {
           }
 
           this.sectionTitle($r('app.string.study_deck'))
-          Button() {
-            Row({ space: Spacing.s2 }) {
-              InkIcon({ path: KIcons.cards, color: this.c().onSurfaceMuted, iconSize: 18 })
-              Text(this.deckLabel())
-                .fontSize(TypeSize.subhead)
-                .fontColor(this.c().onSurface)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .layoutWeight(1)
-              InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 16 })
-            }
-            .width('100%')
+          // The deck the card goes into; a tap opens the list of decks.
+          Column() {
+            InkButton({
+              label: this.deckLabel(),
+              variant: InkButtonVariant.SECONDARY,
+              fill: true,
+              controlId: 'cardDeck',
+              onTap: () => {
+                this.deckMenuShown = true;
+              }
+            })
           }
-          .type(ButtonType.Normal)
           .width('100%')
-          .height(Size.hitTarget)
-          .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().outline, radius: Radius.m })
-          .bindMenu(this.deckMenu(), inkMenu())
-          .id('cardDeck')
+          .bindMenu(this.deckMenuShown, this.deckMenu(), inkMenu({
+            onDisappear: () => {
+              this.deckMenuShown = false;
+            }
+          }))
 
           // The direction on one line: its name, then One way / Both ways.
           Row({ space: Spacing.s3 }) {
@@ -267,25 +271,15 @@ export struct FlashcardPanel {
           onTap: () => this.onClose(this.cards.end())
         })
         if (!this.draft.quick) {
-          Button() {
-            Row({ space: 6 }) {
-              InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 16 })
-              Text(this.draft.bothWays ? $r('app.string.study_save_two') : $r('app.string.study_save_card'))
-                .fontSize(TypeSize.body)
-                .fontWeight(FontWeights.headline)
-                .fontColor(this.c().onAccent)
-                .maxLines(1)
-            }
-          }
-          .type(ButtonType.Normal)
-          .layoutWeight(1)
-          .height(48)
-          .backgroundColor(this.c().accent)
-          .borderRadius(Radius.m)
-          .enabled(this.draft.ready(!this.written.isEmpty()) && !this.draft.saving)
-          .opacity(this.draft.ready(!this.written.isEmpty()) ? 1 : 0.5)
-          .onClick(() => this.save())
-          .id('cardSave')
+          InkButton({
+            label: this.draft.bothWays ? $r('app.string.study_save_two') : $r('app.string.study_save_card'),
+            variant: InkButtonVariant.PRIMARY,
+            available: this.draft.ready(!this.written.isEmpty()) && !this.draft.saving,
+            fill: true,
+            controlId: 'cardSave',
+            onTap: () => this.save()
+          })
+            .layoutWeight(1)
         }
       }
       .width('100%')
@@ -339,7 +333,7 @@ export struct FlashcardPanel {
           onTap: () => pick(ch.id)
         })
           .layoutWeight(1)
-          .shadow(selected === ch.id ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+          .shadow(inkPanelShadow(selected !== ch.id, 3))
           .accessibilitySelected(selected === ch.id)
       }, (ch: Choice) => `${ch.id}:${selected === ch.id}`)
     }
