@@ -2,6 +2,7 @@
 
 import { Rect } from 'libinkstead_ohos.so';
 import { CanvasObject, LayerInfo, StrokeViewM4 } from './CanvasApi';
+import { INK_BLACK_CORE } from '../editor/InkGeometry';
 
 // Reading the objects of a page (PAG-19): their JSON as typed models for drawing, and the
 // draw order of strokes and objects. Pure code without ArkUI, so it is tested in Node.
@@ -69,7 +70,7 @@ export function jStrs(o: Json, key: string): string[] {
 export class TextBoxStyle {
   font: string = 'system';
   size: number = 14;
-  color: string = '#1A1A1AFF';
+  color: string = INK_BLACK_CORE;
   bg: string = '';
   border: string = '';
   /** start, center, end or justify */
@@ -316,7 +317,7 @@ export class ConnectorModel {
   route: string = 'elbow';
   heads: string = 'end';
   label: string = '';
-  color: string = '#1A1A1AFF';
+  color: string = INK_BLACK_CORE;
   width: number = 1.42;
   fromObject: string = '';
   toObject: string = '';

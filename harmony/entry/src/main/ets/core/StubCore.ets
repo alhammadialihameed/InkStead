@@ -144,7 +144,7 @@ import { fitClosed, outlinePoints } from '../canvas/StubShapes';
 import { paintOf, WATERCOLOR_WET_OPACITY } from '../canvas/Watercolor';
 import { circleAllowedLocal, isLoopLocal } from '../canvas/CircleLasso';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
-import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
+import { applyAffine, distanceToSegment, INK_BLACK_CORE, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
 import { StubLooks } from './StubLooks';
 import { StubVault } from './StubEncryption';
@@ -1768,7 +1768,7 @@ class StubPage implements InkPage, CanvasPage {
       });
       const tool = jStr(j, 'tool', 'ballpoint');
       const style: StrokeStyle = { tool: (PEN_TOOLS_STUB.indexOf(tool) >= 0 ? tool : 'ballpoint') as PenTool,
-        color: jStr(j, 'color', '#1A1A1AFF'), width: jNum(j, 'width', 2.2) };
+        color: jStr(j, 'color', INK_BLACK_CORE), width: jNum(j, 'width', 2.2) };
       const s = this.newStroke(tool as CanvasTool, style, pts);
       const fill = jStr(j, 'fill', '');
       s.fill = fill.length > 0 ? fill : undefined;
@@ -1912,7 +1912,7 @@ class StubPage implements InkPage, CanvasPage {
     const style: Json = {};
     style['font'] = 'system';
     style['size'] = 14;
-    style['color'] = '#1A1A1AFF';
+    style['color'] = INK_BLACK_CORE;
     box['style'] = style;
     this.data.objects.push(new StubObject(box));
     const shape = this.newStroke('ballpoint', { tool: 'ballpoint', color: '#1F5FBFFF', width: 1.42 },
@@ -5655,7 +5655,7 @@ const STUB_STICKERS: string[][] = [
 /** The pen box of the flow 2 prototype. The core seeds the same set on first run. */
 export function defaultPresets(): PenPreset[] {
   return [
-    { id: 'black', name: 'Black', style: { tool: 'ballpoint', color: '#1A1A1AFF', width: 2.2 } },
+    { id: 'black', name: 'Black', style: { tool: 'ballpoint', color: INK_BLACK_CORE, width: 2.2 } },
     { id: 'blue', name: 'Blue', style: { tool: 'ballpoint', color: '#1F5FBFFF', width: 2.2 } },
     { id: 'red', name: 'Red', style: { tool: 'ballpoint', color: '#D62828FF', width: 2.2 } },
     { id: 'ink', name: 'Ink', style: { tool: 'fountain', color: '#1F5FBFFF', width: 3.4 } },

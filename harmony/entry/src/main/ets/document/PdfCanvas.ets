@@ -7,7 +7,7 @@ import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Ink, ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint, pagePaint } from '../editor/DarkPages';
-import { predictTail, rectContains, tiltToAngles, translation } from '../editor/InkGeometry';
+import { INK_BLACK_CORE, predictTail, rectContains, tiltToAngles, translation } from '../editor/InkGeometry';
 import { drawTemplate } from '../editor/TemplateRenderer';
 import { clipToPage, highlightFill, rectFromPoints, rectHit } from './DocModel';
 import { PageBox, PagePoint } from './PdfLayout';
@@ -61,7 +61,7 @@ export struct PdfCanvas {
   controller: PdfViewController = new PdfViewController();
   /** 'text', 'excerpt', a pen tool, 'eraser' or 'lasso'. */
   @Prop @Watch('onToolChange') tool: string = 'text';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = INK_BLACK_CORE;
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
@@ -102,7 +102,7 @@ export struct PdfCanvas {
   private penDown: boolean = false;
   private penUpAt: number = 0;
   private points: InkPoint[] = [];
-  private style: StrokeStyle = { tool: 'ballpoint', color: '#1A1A1AFF', width: 2.2 };
+  private style: StrokeStyle = { tool: 'ballpoint', color: INK_BLACK_CORE, width: 2.2 };
   private lassoPoly: number[] = [];
   private selection: string[] = [];
   private selectionBox: DocRect | undefined = undefined;

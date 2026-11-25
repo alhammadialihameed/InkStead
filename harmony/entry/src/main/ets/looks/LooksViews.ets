@@ -17,6 +17,7 @@ import {
   ON_COLOR,
   smallIconTint
 } from './LooksModel';
+import { inkPanelShadow } from 'inkdesign';
 
 // M9 pieces drawn in several places: the folder art of a tile, the small icon of list rows and
 // pickers, a notebook's cover picture, and the pin badge.
@@ -301,7 +302,7 @@ export struct PinBadge {
     .height(this.badgeSize)
     .borderRadius(this.badgeSize / 2)
     .backgroundColor(inkColors(this.colorMode).surfaceRaised)
-    .shadow({ radius: 4, color: '#26000000', offsetY: 1 })
+    .shadow(inkPanelShadow(false, 4))
     .accessibilityText($r('app.string.pinned'))
   }
 }

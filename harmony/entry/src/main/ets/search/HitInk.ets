@@ -2,6 +2,7 @@
 
 import { InkLibrary, RecognizedText, RecognizedWord, Rect, SourceHit, StrokeView } from 'libinkstead_ohos.so';
 import { canvasColor } from '../editor/InkGeometry';
+import { Ink } from '../design/Tokens';
 
 /*
  * Ink in global search (flow 5, Search A1 and A4), as on Android: a handwriting hit shows the line
@@ -143,7 +144,7 @@ export function hitInkOf(library: InkLibrary, hit: SourceHit): HitInkShape | und
 export struct HitInkView {
   shape: HitInkShape = new HitInkShape();
   label: string = '';
-  ring: string = '#1C1B1F';
+  ring: string = Ink.inkBlack;
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
 
   private ratio(): number {
@@ -156,7 +157,7 @@ export struct HitInkView {
       .height(40)
       .width(Math.min(320, 40 * this.ratio()))
       .borderRadius(6)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: the handwriting is shown on white paper, as written
       .clip(true)
       .accessibilityText(this.label)
       .onReady(() => this.draw())
