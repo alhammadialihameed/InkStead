@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -289,14 +290,7 @@ fun InkAudioPlayer(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 InkPlayerButton(InkIcon.SkipBack, back.label, back.onClick, on && back.enabled)
-                FilledIconButton(
-                    onClick = onPlayPause,
-                    enabled = on,
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = AudioPlayerTokens.play(ink), contentColor = AudioPlayerTokens.playIcon(ink)),
-                    modifier = Modifier.size(56.dp).semantics { contentDescription = if (playing) pauseLabel else playLabel },
-                ) {
-                    Icon(painterResource(if (playing) InkIcon.Pause.res else InkIcon.Play.res), contentDescription = null, tint = if (on) AudioPlayerTokens.playIcon(ink) else AudioPlayerTokens.disabled(ink), modifier = Modifier.size(24.dp))
-                }
+                InkPlayButton(playing, playLabel, pauseLabel, onPlayPause, enabled = on, modifier = Modifier.size(56.dp))
                 InkPlayerButton(InkIcon.SkipForward, forward.label, forward.onClick, on && forward.enabled)
                 Text(time, style = MaterialTheme.typography.labelLarge, color = AudioPlayerTokens.time(ink), modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
                 Surface(
@@ -313,6 +307,28 @@ fun InkAudioPlayer(
                 }
             }
         }
+    }
+}
+
+/**
+ * The Audio player's play button on its own (HarmonyOS `InkPlayButton`), for players a screen lays out itself (the
+ * note's player capsule): the accent circle with Play or Pause, at least 48 dp, read as the action it does now.
+ */
+@Composable
+fun InkPlayButton(playing: Boolean, playLabel: String, pauseLabel: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val ink = LocalInkColors.current
+    FilledIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = AudioPlayerTokens.play(ink),
+            contentColor = AudioPlayerTokens.playIcon(ink),
+            disabledContainerColor = AudioPlayerTokens.progressTrack(ink),
+            disabledContentColor = AudioPlayerTokens.disabled(ink),
+        ),
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = if (playing) pauseLabel else playLabel },
+    ) {
+        Icon(painterResource(if (playing) InkIcon.Pause.res else InkIcon.Play.res), contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
 
