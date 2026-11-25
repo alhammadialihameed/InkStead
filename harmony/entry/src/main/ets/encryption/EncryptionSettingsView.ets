@@ -13,7 +13,7 @@ import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
 import { Announcer } from '../common/Accessibility';
 import { inkDialog } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /** "Lock after" choice labels. */
 export function autoLockLabel(minutes: number): Resource {
@@ -78,15 +78,13 @@ export struct EncryptionSettingsView {
   build() {
     Column() {
       Row({ space: Spacing.s1 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.onBack())
-        .id('encryptionBack')
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.back'),
+          directional: true,
+          controlId: 'encryptionBack',
+          onTap: () => this.onBack()
+        })
         Text($r('app.string.enc_settings_title'))
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)

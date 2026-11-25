@@ -10,7 +10,7 @@ import { AppLockCenter } from './AppLockCenter';
 import { APP_LOCK_AFTER } from './AppLockModel';
 import { autoLockLabel } from './EncryptionSettingsView';
 import { Announcer } from '../common/Accessibility';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 function text(context: Context, res: Resource): string {
   try {
@@ -138,15 +138,13 @@ export struct AppLockSettingsView {
   build() {
     Column() {
       Row({ space: Spacing.s1 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.onBack())
-        .id('appLockBack')
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.back'),
+          directional: true,
+          controlId: 'appLockBack',
+          onTap: () => this.onBack()
+        })
         Text($r('app.string.applock_title'))
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)

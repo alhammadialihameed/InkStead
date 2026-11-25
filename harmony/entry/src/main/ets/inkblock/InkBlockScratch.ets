@@ -3,13 +3,12 @@
 import { promptAction } from '@kit.ArkUI';
 import { InkLibrary } from 'libinkstead_ohos.so';
 import { InkBlockInfo } from '../canvas/CanvasApi';
-import { InkIcon } from '../components/InkIcon';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize, Motion } from '../design/Tokens';
 import { InkBlockEditor } from './InkBlockEditor';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /** The note the scratch blocks belong to; their files go to `_ink/` next to it. */
 const SCRATCH_NOTE = 'Handwriting block test.md';
@@ -36,14 +35,12 @@ export struct InkBlockScratch {
   build() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, directional: true, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.onClose())
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.back'),
+          directional: true,
+          onTap: () => this.onClose()
+        })
         Text($r('app.string.ink_block_test'))
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)

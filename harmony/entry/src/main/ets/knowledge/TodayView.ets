@@ -18,7 +18,7 @@ import { KIcons } from './KnowledgeIcons';
 import { Knowledge } from './KnowledgeCore';
 import { emptyTaskFilter } from './KnowledgeTypes';
 import { MonthCalendar } from './MonthCalendar';
-import { InkCheckbox } from 'inkdesign';
+import { InkCheckbox, InkToolbarButton } from 'inkdesign';
 
 /**
  * Today (MD-12 and the agenda of LRN-14): the day's daily note, created from the daily template on
@@ -147,14 +147,12 @@ export struct TodayView {
 
   @Builder
   roundButton(icon: string, label: Resource, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 22, directional: icon === KIcons.prev || icon === KIcons.next })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .onClick(action)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: icon === KIcons.prev || icon === KIcons.next,
+      onTap: action
+    })
   }
 
   @Builder

@@ -32,7 +32,14 @@ import {
   unfloat
 } from './WorkspaceModel';
 import { inkContextMenu } from '../design/SheetStyle';
-import { InkDocumentTab, InkDocumentTabsLook, InkFloatingWindowLook, InkSplitDivider, InkSplitViewLook } from 'inkdesign';
+import {
+  InkDocumentTab,
+  InkDocumentTabsLook,
+  InkFloatingWindowLook,
+  InkSplitDivider,
+  InkSplitViewLook,
+  InkToolbarButton
+} from 'inkdesign';
 
 /** Width of the divider between the panes (the grip is drawn in its middle). */
 const DIVIDER_W = 12;
@@ -220,15 +227,12 @@ export struct WorkspaceView {
 
   @Builder
   stripButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: InkDocumentTabsLook.of(this.c()).button, iconSize: 20 })
-    }
-    .width(Size.hitTarget - 4)
-    .height(Size.hitTarget - 4)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(action)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder

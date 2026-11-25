@@ -5,6 +5,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { mmss } from './AudioModel';
+import { InkToolbarButton } from 'inkdesign';
 
 // The recording capsule (AUD-01, flow 5): a red pill with the dot, the time and the level; a tap
 // opens the recording card under it with the time, Mark, Pause and Stop and the timeline so far,
@@ -75,16 +76,12 @@ export struct RecordingCapsule {
           .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(34)
-        .height(34)
-        .responseRegion({ x: -7, y: -7, width: 48, height: 48 })
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.audio_hide'))
-        .onClick(() => {
-          this.cardOpen = false;
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.audio_hide'),
+          onTap: () => {
+            this.cardOpen = false;
+          }
         })
       }
       .width('100%')
