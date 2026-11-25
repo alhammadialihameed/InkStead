@@ -166,10 +166,6 @@
     "android/app/src/main/java/org/inkstead/app/scan/ScanSaveSheet.kt": {
       "raw-control": 4
     },
-    "android/app/src/main/java/org/inkstead/app/slides/SlidesScreen.kt": {
-      "fixed-color": 23,
-      "token-opacity": 9
-    },
     "android/app/src/main/java/org/inkstead/app/speech/TranscriptSheet.kt": {
       "raw-control": 2,
       "token-opacity": 5
@@ -259,7 +255,7 @@
       "raw-control": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/SearchScreen.kt": {
-      "raw-control": 3,
+      "raw-control": 1,
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/ui/SettingsMore.kt": {
