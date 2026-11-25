@@ -128,12 +128,6 @@ export class IconPaths {
   static readonly stop: string = 'M 7.5 6 L 16.5 6 A 1.5 1.5 0 0 1 18 7.5 L 18 16.5 A 1.5 1.5 0 0 1 16.5 18 L 7.5 18 A 1.5 1.5 0 0 1 6 16.5 L 6 7.5 A 1.5 1.5 0 0 1 7.5 6 Z';
   // stand-in
   static readonly flag: string = 'M 6 20.5 L 6 3.5 M 6 4 L 16 4 L 14 8 L 16 12 L 6 12';
-  // stand-in
-  static readonly skipForward: string = 'M 20 12 C 20 7.582 16.418 4 12 4 C 7.582 4 4 7.582 4 12 C 4 16.418 7.582 20 12 20 M 20 4 L 20 9 M 20 8 L 15 8';
-  // design/icons/skip-back.svg (the 15 s skip; other skip times keep skipForward and restore)
-  static readonly skipBack15: string = 'M 4.5 12 A 7.5 7.5 0 1 0 6.7 6.7 M 4.5 3.5 L 4.5 7.2 L 8.2 7.2 M 10 10 L 10 15 M 13 10 L 15.5 10 M 13 10 L 13 12.2 L 14.2 12.2 A 1.4 1.4 0 0 1 14.2 15 L 13 15';
-  // design/icons/skip-forward.svg
-  static readonly skipForward15: string = 'M 19.5 12 A 7.5 7.5 0 1 1 17.3 6.7 M 19.5 3.5 L 19.5 7.2 L 15.8 7.2 M 9.5 10 L 9.5 15 M 12.5 10 L 15 10 M 12.5 10 L 12.5 12.2 L 13.7 12.2 A 1.4 1.4 0 0 1 13.7 15 L 12.5 15';
   // design/icons/tablet.svg
   static readonly tablet: string = 'M 6.5 3.5 L 17.5 3.5 A 1 1 0 0 1 18.5 4.5 L 18.5 19.5 A 1 1 0 0 1 17.5 20.5 L 6.5 20.5 A 1 1 0 0 1 5.5 19.5 L 5.5 4.5 A 1 1 0 0 1 6.5 3.5 Z M 11 17.5 L 13 17.5';
   // design/icons/phone.svg

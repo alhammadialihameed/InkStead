@@ -7,7 +7,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from '../study/StudyText';
 import { mmss, REPLAY_MODES, SPEED_STEPS, speedLabel } from './AudioModel';
-import { InkButton, InkButtonVariant, InkPlayButton, InkSwitch, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkPlayButton, InkSkipButton, InkSwitch, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 
 // The audio capsule under the title bar (flow 5, as on Android and the iPad): back and forward by
 // the skip step, play or pause, the recording's title and time (a tap opens the recordings), the
@@ -180,21 +180,15 @@ export struct PlayerCapsule {
     .id('playerCapsule')
   }
 
-  /** The design's 15 s icons for the 15 s skip; plain arrows for other skip times. */
-  private skipIcon(back: boolean): string {
-    if (this.skipMs === 15000) {
-      return back ? IconPaths.skipBack15 : IconPaths.skipForward15;
-    }
-    return back ? IconPaths.restore : IconPaths.skipForward;
-  }
-
+  /** The plain skip arrow with the chosen seconds on it, as on Android (one number, at every setting). */
   @Builder
   skipButton(back: boolean) {
-    InkToolbarButton({
-      icon: this.skipIcon(back),
+    InkSkipButton({
+      back: back,
+      seconds: this.skipMs / 1000,
       label: back ? $r('app.string.aud_back_s', this.skipMs / 1000) : $r('app.string.aud_forward_s', this.skipMs / 1000),
       controlId: back ? 'capsuleBack' : 'capsuleForward',
-      onTap: () => this.onSkip(back ? -this.skipMs : this.skipMs)
+      onSkip: () => this.onSkip(back ? -this.skipMs : this.skipMs)
     })
   }
 
