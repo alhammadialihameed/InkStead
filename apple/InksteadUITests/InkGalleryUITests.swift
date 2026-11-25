@@ -879,7 +879,8 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Whole stroke"].firstMatch.isSelected)
         part.tap()
         XCTAssertTrue(part.isSelected)
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Pen ink'")).firstMatch.tap()
+        // The toggle trait makes the row a toggle for XCUITest.
+        app.descendants(matching: .any)["gallery.options.ink"].firstMatch.tap()
         app.buttons["Clear page"].firstMatch.tap()
         XCTAssertEqual(app.staticTexts["gallery.options.log"].label, "Eraser part, ink off, cleared 1")
     }

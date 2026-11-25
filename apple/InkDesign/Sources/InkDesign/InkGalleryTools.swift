@@ -192,6 +192,7 @@ struct InkGalleryToolOptions: View {
             InkToolOptionsPanel(Text("Eraser")) {
                 InkOptionsChoice(selection: $mode, choices: [("whole", Text("Whole stroke")), ("part", Text("Part"))])
                 InkOptionsCheckRow(Text("Pen ink"), systemImage: "pencil.tip", isOn: $ink)
+                    .accessibilityIdentifier("gallery.options.ink")
                 InkOptionsCheckRow(Text("Highlighter"), systemImage: "highlighter", isOn: $highlighter)
                 InkOptionsDangerButton(Text("Clear page")) { cleared += 1 }
             }
