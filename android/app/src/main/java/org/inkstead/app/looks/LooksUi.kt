@@ -2,6 +2,7 @@
 
 package org.inkstead.app.looks
 
+import org.inkstead.app.design.onSwatch
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -210,7 +211,7 @@ fun folderTileColors(item: LibraryItem, base: Color): Pair<Color, Color>? {
 
 /**
  * The folder art of a grid tile and of the sheet's preview: the folder in its color with the
- * symbol in white over it. Without a color or symbol, the plain folder icon as before.
+ * symbol over it in black or white, whichever reads on the color. Without a color or symbol, the plain folder icon as before.
  */
 @Composable
 fun FolderArt(color: String?, symbol: String?, size: Dp = 40.dp, modifier: Modifier = Modifier) {
@@ -222,7 +223,7 @@ fun FolderArt(color: String?, symbol: String?, size: Dp = 40.dp, modifier: Modif
         return
     }
     val body = tint ?: ink.accent
-    val onBody = if (tint == null) ink.onAccent else Color.White
+    val onBody = if (tint == null) ink.onAccent else onSwatch(tint)
     Box(contentAlignment = Alignment.Center, modifier = modifier.size(size * 1.4f)) {
         Icon(painterResource(R.drawable.ic_folder_filled), contentDescription = null, tint = body, modifier = Modifier.fillMaxSize())
         if (symbolIcon != null) {
@@ -535,7 +536,7 @@ private fun Swatch(color: Color?, label: String, selected: Boolean, tag: String,
             if (color == null) {
                 Icon(painterResource(R.drawable.ic_none), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
             } else if (selected) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = onSwatch(color), modifier = Modifier.size(18.dp))
             }
         }
     }
