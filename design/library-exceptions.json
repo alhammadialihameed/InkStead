@@ -18,7 +18,6 @@
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/looks/LooksUi.kt": {
-      "fixed-color": 2,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/markdown/MarkdownStyle.kt": {
