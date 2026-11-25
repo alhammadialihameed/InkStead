@@ -334,7 +334,7 @@ fun SettingsSearchResults(query: String, onPick: (SettingsTarget) -> Unit) {
                     Text(
                         buildAnnotatedString {
                             append(hit.title)
-                            hit.mark?.let { addStyle(SpanStyle(background = InkTokens.Ink.hlYellow.copy(alpha = 0.45f)), it.first, it.last + 1) }
+                            hit.mark?.let { addStyle(SpanStyle(background = InkTokens.Ink.hlYellow, color = InkTokens.Ink.inkBlack), it.first, it.last + 1) }
                         },
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         color = ink.onSurface,

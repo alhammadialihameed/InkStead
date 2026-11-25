@@ -232,7 +232,7 @@ private fun GroupPage(
     fun mark(target: SettingsTarget) = Modifier
         .onGloballyPositioned { anchors[target] = it.positionInParent().y.toInt() }
         // Over the cards, so the white of a card does not hide it.
-        .then(if (highlight == target) Modifier.clip(shape).drawWithContent { drawContent(); drawRect(SearchMark) } else Modifier)
+        .then(if (highlight == target) Modifier.clip(shape).drawWithContent { drawContent(); drawRect(SearchMark, alpha = 0.25f) } else Modifier)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxSize().verticalScroll(scroll),
@@ -991,4 +991,4 @@ private fun SettingRow(
 }
 
 /** The search highlight on a group a settings search result opened (flow 8). */
-private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow.copy(alpha = 0.25f)
+private val SearchMark = org.inkstead.app.design.InkTokens.Ink.hlYellow

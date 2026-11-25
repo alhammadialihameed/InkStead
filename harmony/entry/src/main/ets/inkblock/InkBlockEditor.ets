@@ -19,6 +19,7 @@ import { coreColor, tiltToAngles } from '../editor/InkGeometry';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, penIndex, toolIcon, toolLabel } from '../editor/PenState';
 import { InkBlockModel } from './InkBlockModel';
 import { PenPressure } from '../common/PenPressure';
+import { InkToolbarButton } from 'inkdesign';
 
 const BLOCK_TOOLS: string[] = ['ballpoint', 'highlighter', 'eraser', 'lasso'];
 const BLOCK_COLORS: string[] = [Ink.inkBlack, Ink.inkBlue, Ink.inkRed, Ink.inkGreen];
@@ -146,19 +147,16 @@ export struct InkBlockEditor {
     // Wraps in a narrow block: nine 48 vp controls.
     Flex({ wrap: FlexWrap.Wrap }) {
       ForEach(BLOCK_TOOLS, (t: string) => {
-        Button({ type: ButtonType.Normal, stateEffect: true }) {
-          InkIcon({ path: toolIcon(t), color: this.tool === t ? this.c().onAccentContainer : this.c().onSurface,
-            iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .borderRadius(Radius.s)
-        .backgroundColor(this.tool === t ? this.c().accentContainer : Color.Transparent)
-        .accessibilityText(toolLabel(t))
-        .onClick(() => {
-          this.tool = t;
-          if (t === 'ballpoint' || t === 'highlighter') {
-            this.color = DEFAULT_PEN_COLORS[penIndex(t)];
+        // The block's tools: the chosen one is on.
+        InkToolbarButton({
+          icon: toolIcon(t),
+          label: toolLabel(t),
+          on: this.tool === t,
+          onTap: () => {
+            this.tool = t;
+            if (t === 'ballpoint' || t === 'highlighter') {
+              this.color = DEFAULT_PEN_COLORS[penIndex(t)];
+            }
           }
         })
       }, (t: string) => t)
@@ -180,14 +178,11 @@ export struct InkBlockEditor {
           }
         })
       }, (color: string) => color)
-      Button({ type: ButtonType.Normal, stateEffect: true }) {
-        InkIcon({ path: IconPaths.undo, color: this.c().onSurface, iconSize: 20 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.undo'))
-      .onClick(() => this.model.undo())
+      InkToolbarButton({
+        icon: IconPaths.undo,
+        label: $r('app.string.undo'),
+        onTap: () => this.model.undo()
+      })
     }
     .padding(2)
     .margin(Spacing.s1)

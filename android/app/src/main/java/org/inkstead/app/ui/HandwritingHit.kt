@@ -91,6 +91,7 @@ fun HitInkStrip(ink: HitInk, label: String, modifier: Modifier = Modifier) {
                 Offset(ox + (b.x - 3 - area.x) * k, oy + (b.y - 3 - area.y) * k),
                 Size((b.width + 6) * k, (b.height + 6) * k),
                 CornerRadius(4.dp.toPx()),
+                alpha = 0.7f,
             )
         }
         clipRect {
@@ -119,7 +120,7 @@ fun HitInkStrip(ink: HitInk, label: String, modifier: Modifier = Modifier) {
 }
 
 /** The highlighter's yellow under found words, in every theme (the page stays paper-white). */
-private val HIT_FILL = Color(0xB3FFD84D)
+private val HIT_FILL = org.inkstead.app.design.InkTokens.Ink.hlYellow
 
 /** The sheet the saved page picture starts with. */
 private const val PAPER_WHITE = 0xFFFFFFFF.toInt()

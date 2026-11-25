@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,7 +66,7 @@ fun LibraryReadyCard(
         Surface(
             color = ink.surfaceRaised,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, ink.outline.copy(alpha = 0.7f)),
+            border = BorderStroke(1.dp, ink.outline),
             modifier = Modifier.fillMaxWidth(),
         ) {
             BoxWithConstraints {
@@ -126,15 +124,8 @@ private fun Words(place: String, line: String, modifier: Modifier) {
 @Composable
 private fun Buttons(sample: LibraryItem?, onOpenSample: (LibraryItem) -> Unit, onNewNotebook: () -> Unit) {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(12.dp)
     if (sample != null) {
-        OutlinedButton(
-            onClick = { onOpenSample(sample) },
-            shape = shape,
-            border = BorderStroke(1.dp, ink.outline),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = ink.surfaceRaised, contentColor = ink.onSurface),
-            modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyOpen"),
-        ) { Text(stringResource(R.string.ready_open_sample), fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        InkButton(stringResource(R.string.ready_open_sample), { onOpenSample(sample) }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyOpen"))
     }
     InkButton(stringResource(R.string.new_notebook), onNewNotebook, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.heightIn(min = Size.hitTarget).testTag("libraryReadyNew"))
 }

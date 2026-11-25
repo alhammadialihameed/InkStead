@@ -34,8 +34,6 @@ class PageChangeRecompositionTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
-    private val phoneWidth get() =
-        InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp < 600
 
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
@@ -43,7 +41,7 @@ class PageChangeRecompositionTest {
 
     @Test
     fun goingToAnotherPageDoesNotRebuildTheNotebooksHost() {
-        compose.setContent { InksteadTheme { AppFrame(if (phoneWidth) AppLayout.BottomBar else AppLayout.Sidebar) { version } } }
+        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
         waitFor("newButton")
         compose.onNodeWithTag("newButton").performClick()
         waitFor("new-Notebook")

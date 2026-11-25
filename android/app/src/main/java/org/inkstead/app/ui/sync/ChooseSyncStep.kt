@@ -142,7 +142,7 @@ private fun WayCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) ink.accentContainer.copy(alpha = 0.35f) else ink.surfaceRaised)
+            .background(if (selected) ink.accentContainer else ink.surfaceRaised)
             .border(if (selected) BorderStroke(1.5.dp, ink.accent) else BorderStroke(1.dp, ink.outline), shape)
             .padding(Spacing.s4)
             .testTag("syncWay-${way.name}"),

@@ -60,7 +60,7 @@ import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSlider, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSlider, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 function readAppVersion(): string {
   try {
@@ -299,15 +299,12 @@ export struct SettingsView {
                 .fontColor(this.c().onSurface)
                 .layoutWeight(1)
                 .accessibilityLevel('yes')
-              Button({ type: ButtonType.Circle, stateEffect: true }) {
-                InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-              }
-              .width(Size.hitTarget)
-              .height(Size.hitTarget)
-              .backgroundColor(this.c().surfaceSunken)
-              .accessibilityText($r('app.string.done'))
-              .onClick(() => this.onBack())
-              .id('settingsClose')
+              InkToolbarButton({
+                icon: IconPaths.close,
+                label: $r('app.string.done'),
+                controlId: 'settingsClose',
+                onTap: () => this.onBack()
+              })
             }
             .width('100%')
             .padding(edges(Spacing.s6, Spacing.s4, Spacing.s4, Spacing.s2))
@@ -320,18 +317,16 @@ export struct SettingsView {
         .layoutWeight(1)
       } else {
         Row({ space: Spacing.s1 }) {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.back'))
-          .onClick(() => {
-            if (this.page.length > 0) {
-              this.page = '';
-            } else {
-              this.onBack();
+          InkToolbarButton({
+            icon: IconPaths.back,
+            label: $r('app.string.back'),
+            directional: true,
+            onTap: () => {
+              if (this.page.length > 0) {
+                this.page = '';
+              } else {
+                this.onBack();
+              }
             }
           })
           Text(this.page.length > 0 ? settingsGroupTitle(this.page) : $r('app.string.settings'))
