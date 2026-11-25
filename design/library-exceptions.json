@@ -749,9 +749,6 @@
     "harmony/entry/src/main/ets/components/PhoneFrame.ets": {
       "raw-control": 1
     },
-    "harmony/entry/src/main/ets/components/Places.ets": {
-      "raw-control": 2
-    },
     "harmony/entry/src/main/ets/components/SearchView.ets": {
       "fixed-color": 1,
       "token-opacity": 2
@@ -760,11 +757,10 @@
       "fixed-color": 2
     },
     "harmony/entry/src/main/ets/components/SettingsView.ets": {
-      "fixed-color": 1,
-      "raw-control": 2
+      "fixed-color": 1
     },
     "harmony/entry/src/main/ets/components/Sidebar.ets": {
-      "raw-control": 2
+      "raw-control": 1
     },
     "harmony/entry/src/main/ets/core/StubCore.ets": {
       "fixed-color": 21
@@ -839,9 +835,6 @@
     "harmony/entry/src/main/ets/history/HistoryPanel.ets": {
       "raw-control": 1
     },
-    "harmony/entry/src/main/ets/inkblock/InkBlockEditor.ets": {
-      "raw-control": 2
-    },
     "harmony/entry/src/main/ets/inkblock/InkBlockScratch.ets": {
       "raw-control": 1
     },
@@ -853,9 +846,6 @@
     },
     "harmony/entry/src/main/ets/knowledge/KnowledgeItemView.ets": {
       "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/knowledge/MonthCalendar.ets": {
-      "raw-control": 2
     },
     "harmony/entry/src/main/ets/knowledge/TemplatePicker.ets": {
       "raw-control": 1
