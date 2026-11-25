@@ -119,6 +119,12 @@ final class InkGalleryUITests: XCTestCase {
     func testTheSliderHandsOnTheFinalValue() {
         let slider = app.sliders["Target retention"]
         scrollTo(slider)
+        // Away from the bottom edge, where a drag can start the system's gestures instead.
+        if slider.frame.midY > app.windows.firstMatch.frame.height * 0.6 {
+            let gallery = app.scrollViews.firstMatch
+            gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.4)))
+        }
         XCTAssertEqual(slider.value as? String, "90 %")
         slider.adjust(toNormalizedSliderPosition: 0.9)
         let value = (slider.value as? String) ?? ""
@@ -323,7 +329,8 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 3))
         sheet.tap()
         XCTAssertTrue(app.staticTexts["Name and color"].waitForExistence(timeout: 3))
-        app.buttons["Cancel"].firstMatch.tap()
+        // The sheet's own Cancel, not the gallery's quiet "Cancel" button behind it.
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["Name and color"].waitForExistence(timeout: 2))
     }
 
@@ -376,8 +383,13 @@ final class InkGalleryUITests: XCTestCase {
     /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
     /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.
     private func focus(_ field: XCUIElement) {
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        _ = app.keyboards.firstMatch.waitForExistence(timeout: 1)
+        field.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 1),
+           !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) {
+            // On the iPad simulator the field's own hit point can miss the box: tap its middle.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 1)
+        }
     }
 
     private func isOn(_ element: XCUIElement) -> Bool {
