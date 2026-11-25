@@ -1055,8 +1055,7 @@
       "fixed-color": 1
     },
     "harmony/entry/src/main/ets/slides/PresentationView.ets": {
-      "fixed-color": 10,
-      "raw-control": 1
+      "fixed-color": 9
     },
     "harmony/entry/src/main/ets/slides/SlideLogic.ets": {
       "fixed-color": 12
@@ -1078,8 +1077,7 @@
       "fixed-color": 2
     },
     "harmony/entry/src/main/ets/study/OcclusionEditor.ets": {
-      "fixed-color": 5,
-      "raw-control": 2
+      "fixed-color": 5
     },
     "harmony/entry/src/main/ets/study/QuizView.ets": {
       "raw-control": 4,

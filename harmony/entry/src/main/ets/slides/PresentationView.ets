@@ -27,6 +27,7 @@ import { fillRendered } from '../markdown/RenderJobs';
 import { RenderService } from '../markdown/RenderService';
 import { AudienceDisplay } from './AudienceDisplay';
 import { elapsedText, fitSlide, SlideFrame, slideAfterSwipe, slidesDocument, stepForKey } from './SlideLogic';
+import { InkToolbarButton } from 'inkdesign';
 
 /** createPdf counts in inches; 13.333 x 7.5 is a 16:9 page at 96 dpi for 1280 px. */
 const PDF_WIDTH_IN = 13.333;
@@ -332,19 +333,27 @@ export struct PresentationView {
 
   @Builder
   barButton(icon: string, label: Resource, action: () => void, directional: boolean = false) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        color: (icon === KIcons.ink && this.inkOn) || (icon === CanvasIcons.laser && this.laserOn) ? INK_COLOR : '#FFFFFF',
-        iconSize: 22,
-        directional: directional
-      })
+    // The stage is always dark, so the bar uses the dark theme; ink, laser and the presenter view
+    // are on while they are.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: directional,
+      on: this.barOn(icon),
+      theme: 'dark',
+      onTap: action
+    })
+  }
+
+  /** Ink, laser and presenter view are toggles; the other bar buttons are actions. */
+  private barOn(icon: string): boolean | undefined {
+    if (icon === KIcons.ink) {
+      return this.inkOn;
     }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .onClick(action)
+    if (icon === CanvasIcons.laser) {
+      return this.laserOn;
+    }
+    return icon === KIcons.present ? this.presenter : undefined;
   }
 
   // Slides

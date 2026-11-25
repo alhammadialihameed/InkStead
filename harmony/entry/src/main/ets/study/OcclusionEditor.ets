@@ -9,7 +9,7 @@ import { previewUri } from './FlashcardPanel';
 import { NotebookCards, OcclusionDraft } from './NotebookCards';
 import { plural, strArgs } from './StudyText';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** Shapes smaller than this share of the picture are a slip of the finger. */
 const MIN_SHARE = 0.02;
@@ -48,15 +48,12 @@ export struct OcclusionEditor {
   build() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.study_close'))
-        .onClick(() => this.onClose())
-        .id('occlusionClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.study_close'),
+          controlId: 'occlusionClose',
+          onTap: () => this.onClose()
+        })
 
         Text($r('app.string.study_occlusion_card'))
           .fontSize(TypeSize.headline)
@@ -148,15 +145,13 @@ export struct OcclusionEditor {
               onValue: (v: string) => this.setLabel(v)
             })
               .layoutWeight(1)
-            Button({ type: ButtonType.Circle }) {
-              InkIcon({ path: IconPaths.trash, color: this.c().danger, iconSize: 20 })
-            }
-            .width(Size.hitTarget)
-            .height(Size.hitTarget)
-            .backgroundColor(Color.Transparent)
-            .accessibilityText(strArgs(getContext(this), $r('app.string.study_delete_shape'), [`${this.selected + 1}`]))
-            .onClick(() => this.deleteSelected())
-            .id('occlusionDelete')
+            InkToolbarButton({
+              icon: IconPaths.trash,
+              label: strArgs(getContext(this), $r('app.string.study_delete_shape'), [`${this.selected + 1}`]),
+              danger: true,
+              controlId: 'occlusionDelete',
+              onTap: () => this.deleteSelected()
+            })
           }
           .width('100%')
         }
