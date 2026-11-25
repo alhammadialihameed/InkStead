@@ -60,7 +60,7 @@ import {
   summaryOf
 } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTagChip, InkTextField, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 
 const PAGE = 500;
 const DEFAULT_WIDTH = 160;
@@ -454,14 +454,11 @@ export struct BasesView {
               .layoutWeight(1)
               .accessibilityGroup(true)
               if (!this.result.readOnly) {
-                Button({ type: ButtonType.Circle }) {
-                  InkIcon({ path: IconPaths.plus, color: this.c().onSurfaceMuted, iconSize: 18 })
-                }
-                .width(Size.hitTarget)
-                .height(Size.hitTarget)
-                .backgroundColor(Color.Transparent)
-                .accessibilityText($r('app.string.f3_kanban_new_in', this.groupName(group)))
-                .onClick(() => this.startNew(group))
+                InkToolbarButton({
+                  icon: IconPaths.plus,
+                  label: $r('app.string.f3_kanban_new_in', this.groupName(group)),
+                  onTap: () => this.startNew(group)
+                })
               }
             }
             .width('100%')
@@ -534,7 +531,7 @@ export struct BasesView {
       .width(KANBAN_WIDTH - Spacing.s2 * 2)
       .rotate({ angle: AppSettings.isRtl() ? -2.5 : 2.5 })
       .scale({ x: 1.03, y: 1.03 })
-      .shadow({ radius: 18, color: '#33102022', offsetY: 8 })
+      .shadow(inkPanelShadow(false, 18))
     }
     .padding(20)
   }
@@ -602,7 +599,7 @@ export struct BasesView {
     .borderRadius(12)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 2, color: '#14102022', offsetY: 1 })
+    .shadow(inkPanelShadow(false, 2))
     .opacity(!lifted && this.dragPath === row.path ? 0 : 1)
     .onClick(() => this.onOpenNote(row.path))
   }
@@ -683,7 +680,7 @@ export struct BasesView {
     .margin({ bottom: Spacing.s6 })
     .borderRadius(Radius.full)
     .backgroundColor(this.c().onSurface)
-    .shadow({ radius: 12, color: '#33102022', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
     .accessibilityGroup(true)
     .onClick(action)
     .id(id)
@@ -709,7 +706,7 @@ export struct BasesView {
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(8)
             .backgroundColor(this.viewName === v.name ? this.c().surfaceRaised : Color.Transparent)
-            .shadow(this.viewName === v.name ? { radius: 2, color: '#1F102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+            .shadow(inkPanelShadow(this.viewName !== v.name, 2))
             .accessibilitySelected(this.viewName === v.name)
             .onClick(() => this.useView(v.name))
           }, (v: BaseView) => v.name)
@@ -736,45 +733,33 @@ export struct BasesView {
         .id('baseGroupedBy')
       }
       if ((this.kind === 'table' || this.kind === 'kanban') && this.canFilter()) {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.filter, color: this.chips().length > 0 ? this.c().onAccentContainer : this.c().onSurface,
-            iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(this.chips().length > 0 ? this.c().accentContainer : Color.Transparent)
-        .accessibilityText($r('app.string.f3_base_filter'))
-        .bindMenu(this.filterMenu())
-        .id('baseFilter')
+        // On while a filter applies, as the format bar's styles.
+        InkToolbarButton({
+          icon: IconPaths.filter,
+          label: $r('app.string.f3_base_filter'),
+          on: this.chips().length > 0 ? true : undefined,
+          controlId: 'baseFilter',
+          hasMenu: true,
+          menu: (): void => this.filterMenu()
+        })
       }
       if (this.kind === 'table') {
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: IconPaths.eye, color: this.someHidden() ? this.c().onAccentContainer : this.c().onSurface,
-            iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(this.someHidden() ? this.c().accentContainer : Color.Transparent)
-        .accessibilityText($r('app.string.f3_base_columns'))
-        .bindMenu(this.columnsMenu())
-        .id('baseColumns')
+        InkToolbarButton({
+          icon: IconPaths.eye,
+          label: $r('app.string.f3_base_columns'),
+          on: this.someHidden() ? true : undefined,
+          controlId: 'baseColumns',
+          hasMenu: true,
+          menu: (): void => this.columnsMenu()
+        })
       }
       if (!this.result.readOnly && (this.result.unsupported === undefined || this.result.unsupported === null)) {
-        Button() {
-          Row({ space: 6 }) {
-            InkIcon({ path: IconPaths.plus, color: this.c().onAccent, iconSize: 16 })
-            Text($r('app.string.kn_new_card'))
-              .fontSize(TypeSize.subhead)
-              .fontWeight(FontWeights.title)
-              .fontColor(this.c().onAccent)
-          }
-        }
-        .type(ButtonType.Capsule)
-        .height(40)
-        .padding(edges(14, 14, 0, 0))
-        .backgroundColor(this.c().accent)
-        .onClick(() => this.startNew(''))
-        .id('baseNewNote')
+        InkButton({
+          label: $r('app.string.kn_new_card'),
+          variant: InkButtonVariant.PRIMARY,
+          controlId: 'baseNewNote',
+          onTap: () => this.startNew('')
+        })
       }
     }
     .width('100%')
@@ -790,29 +775,14 @@ export struct BasesView {
       Scroll() {
         Row({ space: 6 }) {
           ForEach(this.chips(), (f: BaseFilterChip) => {
-            Row({ space: 4 }) {
-              Text() {
-                Span(this.filterLabel(f))
-                  .fontColor(this.c().onSurfaceMuted)
-                Span(` ${f.value}`)
-                  .fontColor(this.c().accent)
-                  .fontWeight(FontWeights.title)
-              }
-              .fontSize(TypeSize.caption)
-              .onClick(() => this.switchFilter(f))
-              Button({ type: ButtonType.Circle }) {
-                InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 12 })
-              }
-              .width(32)
-              .height(32)
-              .backgroundColor(Color.Transparent)
-              .accessibilityText($r('app.string.f3_filter_remove'))
-              .onClick(() => this.removeFilter(f))
-            }
-            .padding({ left: 10 })
-            .borderRadius(8)
-            .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: this.c().outline })
+            // A filter that applies: tap to switch its value, the cross removes it.
+            InkTagChip({
+              label: `${this.filterLabel(f)} ${f.value}`,
+              selectable: false,
+              clearable: true,
+              onTap: () => this.switchFilter(f),
+              onClear: () => this.removeFilter(f)
+            })
           }, (f: BaseFilterChip) => f.expression())
           if (this.canFilter()) {
             Row({ space: 4 }) {

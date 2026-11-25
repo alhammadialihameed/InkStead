@@ -21,7 +21,7 @@ import {
 import { canRecognize } from './ScanOcr';
 import { SaveForm, saveScan, SavedScan, ScanNotebookTarget } from './ScanSave';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
 const DESK = '#262B2C';
@@ -278,15 +278,12 @@ export struct ScanView {
   review() {
     Column() {
       Row({ space: Spacing.s2 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 22 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.sc_discard_a11y'))
-        .onClick(() => this.close())
-        .id('scanClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.sc_discard_a11y'),
+          controlId: 'scanClose',
+          onTap: () => this.close()
+        })
         Column() {
           Text(this.subtitle())
             .fontSize(TypeSize.footnote)
@@ -407,28 +404,22 @@ export struct ScanView {
                 .border({ width: i === this.sel ? 2.5 : 1, color: i === this.sel ? this.c().accent : this.c().outline, radius: 4 })
               Row({ space: 2 }) {
                 if (i === this.sel && i > 0) {
-                  Button({ type: ButtonType.Circle }) {
-                    InkIcon({ path: IconPaths.arrowUp, color: this.c().onSurface, iconSize: 16 })
-                  }
-                  .width(32)
-                  .height(32)
-                  .backgroundColor(Color.Transparent)
-                  .accessibilityText($r('app.string.sc_move_up'))
-                  .onClick(() => this.move(i, i - 1))
+                  InkToolbarButton({
+                    icon: IconPaths.arrowUp,
+                    label: $r('app.string.sc_move_up'),
+                    onTap: () => this.move(i, i - 1)
+                  })
                 }
                 Text(String(i + 1))
                   .fontSize(TypeSize.footnote)
                   .fontWeight(i === this.sel ? FontWeights.headline : FontWeight.Normal)
                   .fontColor(i === this.sel ? this.c().accent : this.c().onSurfaceMuted)
                 if (i === this.sel && i < this.pages.length - 1) {
-                  Button({ type: ButtonType.Circle }) {
-                    InkIcon({ path: IconPaths.arrowDown, color: this.c().onSurface, iconSize: 16 })
-                  }
-                  .width(32)
-                  .height(32)
-                  .backgroundColor(Color.Transparent)
-                  .accessibilityText($r('app.string.sc_move_down'))
-                  .onClick(() => this.move(i, i + 1))
+                  InkToolbarButton({
+                    icon: IconPaths.arrowDown,
+                    label: $r('app.string.sc_move_down'),
+                    onTap: () => this.move(i, i + 1)
+                  })
                 }
               }
             }
@@ -1021,15 +1012,12 @@ export struct ScanView {
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
             .layoutWeight(1)
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.sc_cancel'))
-          .onClick(() => {
-            this.pickerOpen = false;
+          InkToolbarButton({
+            icon: IconPaths.close,
+            label: $r('app.string.sc_cancel'),
+            onTap: () => {
+              this.pickerOpen = false;
+            }
           })
         }
         .width('100%')
