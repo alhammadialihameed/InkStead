@@ -185,9 +185,6 @@
     "android/app/src/main/java/org/inkstead/app/tasks/TaskPicker.kt": {
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/tasks/TasksScreen.kt": {
-      "token-opacity": 1
-    },
     "android/app/src/main/java/org/inkstead/app/tasks/TxtScreens.kt": {
       "raw-control": 1,
       "token-opacity": 3

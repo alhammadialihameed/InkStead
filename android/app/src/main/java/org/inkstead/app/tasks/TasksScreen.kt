@@ -114,6 +114,8 @@ import org.inkstead.app.ui.Place
 import java.time.LocalDate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkFilterMenuChip
+import org.inkstead.inkdesign.InkFilterValue
 import org.inkstead.inkdesign.InkTextField
 
 /**
@@ -552,35 +554,35 @@ private fun FilterRow(
             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
         ) {
             val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
-            FilterMenu(
-                label = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }),
-                icon = R.drawable.ic_kb_inbox,
-                title = stringResource(R.string.kb_show_tasks_from),
-                items = TaskFilters.sources.map { s -> MenuItem(sourceNames.getValue(s), s in sources, tasks.count { it.source == s }) },
-                onPick = { i -> val s = TaskFilters.sources[i]; onChange(filter, if (s in sources) sources - s else sources + s) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_all_sources),
+                values = (TaskFilters.sources.map { s -> MenuItem(sourceNames.getValue(s), s in sources, tasks.count { it.source == s }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> val s = TaskFilters.sources[i]; onChange(filter, if (s in sources) sources - s else sources + s) },
                 onClear = { onChange(filter, emptyList()) },
-                tag = "filterSource",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }).takeIf { sources.isNotEmpty() },
+                modifier = Modifier.testTag("filterSource"),
             )
             val folders = TaskFilters.folders(tasks)
-            FilterMenu(
-                label = TaskFilters.chipLabel(filter.folders, stringResource(R.string.kb_folder), { isolate(it) }, { res.getQuantityString(R.plurals.kb_n_folders, it, it) }),
-                icon = R.drawable.ic_folder,
-                title = stringResource(R.string.kb_folder),
-                items = folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) },
-                onPick = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_folder),
+                values = (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
                 onClear = { onChange(filter.copy(folders = emptyList()), sources) },
-                tag = "filterFolder",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_folder), (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterFolder"),
             )
             val tags = TaskFilters.tagKeys(tasks)
             val picked = TaskFilters.pickedTags(filter)
-            FilterMenu(
-                label = TaskFilters.chipLabel(picked, stringResource(R.string.kb_tag), { isolate(it) }, { res.getQuantityString(R.plurals.kb_n_tags, it, it) }),
-                icon = R.drawable.ic_tag,
-                title = stringResource(R.string.kb_tags_and_projects),
-                items = tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) },
-                onPick = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_tags_and_projects),
+                values = (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
                 onClear = { onChange(filter.copy(tags = emptyList(), projects = emptyList(), contexts = emptyList()), sources) },
-                tag = "filterTag",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_tags_and_projects), (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterTag"),
             )
             val bandNames = mapOf(
                 TaskFilters.Band.High to stringResource(R.string.kb_priority_high),
@@ -590,14 +592,14 @@ private fun FilterRow(
             )
             val bands = TaskFilters.bands(filter)
             val flags = mapOf(TaskFilters.Band.High to 2, TaskFilters.Band.Medium to 3, TaskFilters.Band.Low to 4).mapValues { priorityColorOf(it.value) }
-            FilterMenu(
-                label = TaskFilters.chipLabel(bands.map { bandNames.getValue(it) }, stringResource(R.string.kb_priority), { res.getString(R.string.kb_priority_named, it) }, { res.getQuantityString(R.plurals.kb_n_priorities, it, it) }),
-                icon = R.drawable.ic_kb_flag,
-                title = stringResource(R.string.kb_priority),
-                items = TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) },
-                onPick = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_priority),
+                values = (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
                 onClear = { onChange(filter.copy(priorities = emptyList()), sources) },
-                tag = "filterPriority",
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_priority), (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterPriority"),
             )
             KbChip(stringResource(R.string.kb_show_done), selected = filter.includeDone, tag = "showDone") { onChange(filter.copy(includeDone = !filter.includeDone), sources) }
         }
@@ -690,82 +692,6 @@ private fun GroupHeader(title: String, count: Int, folded: Boolean, accent: Colo
 /** One choice of a filter menu: its name, whether it is ticked, its open count and flag. */
 private class MenuItem(val label: String, val on: Boolean, val count: Int, val flag: Color? = null)
 
-@Composable
-private fun FilterMenu(label: String, icon: Int, title: String, items: List<MenuItem>, onPick: (Int) -> Unit, onClear: () -> Unit, tag: String) {
-    val ink = LocalInkColors.current
-    var open by remember { mutableStateOf(false) }
-    val active = items.any { it.on }
-    val shape = RoundedCornerShape(InkTokens.Radius.m)
-    Box {
-        // A flow 9 filter chip: icon, name and caret, on the accent container with its × while it filters.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .heightIn(min = 36.dp)
-                .background(if (active) ink.accentContainer else ink.surfaceRaised, shape)
-                .then(if (active) Modifier else Modifier.border(1.dp, ink.outline, shape))
-                .clip(shape),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .heightIn(min = 36.dp)
-                    .clickable(role = Role.Button) { open = true }
-                    .semantics { selected = active }
-                    .padding(start = Spacing.s3, end = if (active) Spacing.s1 else Spacing.s3)
-                    .testTag(tag),
-            ) {
-                val color = if (active) ink.onAccentContainer else ink.onSurface
-                Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
-                if (!active) Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(14.dp))
-            }
-            if (active) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.kb_remove_filter), onClick = onClear)
-                        .testTag("$tag-clear"),
-                ) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.kb_remove_filter), tint = ink.onAccentContainer, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
-        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                title.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.onSurfaceMuted,
-                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).semantics { heading() },
-            )
-            if (items.isEmpty()) {
-                Text(stringResource(R.string.kb_nothing_here), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
-            }
-            items.forEachIndexed { i, item ->
-                val state = stringResource(if (item.on) R.string.kb_ticked else R.string.kb_not_ticked)
-                DropdownMenuItem(
-                    text = { Text(item.label, fontWeight = if (item.on) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                            TickBox(item.on)
-                            item.flag?.let { Icon(painterResource(R.drawable.ic_kb_flag), contentDescription = null, tint = it, modifier = Modifier.size(16.dp)) }
-                        }
-                    },
-                    trailingIcon = { Text(item.count.toString(), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted) },
-                    // Several can be ticked: the menu stays open, as in Main.
-                    onClick = { onPick(i) },
-                    modifier = Modifier
-                        .widthIn(min = 220.dp)
-                        .background(if (item.on) ink.accentContainer.copy(alpha = 0.45f) else Color.Transparent)
-                        .semantics { stateDescription = state }
-                        .testTag("$tag-$i"),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun TickBox(on: Boolean) {

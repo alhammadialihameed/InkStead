@@ -105,6 +105,12 @@ class TaskFlow9Test {
         assertEquals("Tag", TaskFilters.chipLabel(emptyList(), "Tag", { it }, { "$it tags" }))
         assertEquals("From Notebooks", TaskFilters.chipLabel(listOf("Notebooks"), "All sources", { "From $it" }, { "$it sources" }))
         assertEquals("2 tags", TaskFilters.chipLabel(listOf("#lab", "+Arabic"), "Tag", { it }, { "$it tags" }))
+        // What a filter menu chip shows once set, as on HarmonyOS: "Priority: High", then "Priority: High, +1".
+        val one = { n: String, v: String -> "$n: $v" }
+        val more = { s: String, k: Int -> "$s, +$k" }
+        assertEquals(null, TaskFilters.shown("Priority", emptyList(), one, more))
+        assertEquals("Priority: High", TaskFilters.shown("Priority", listOf("High"), one, more))
+        assertEquals("Priority: High, +1", TaskFilters.shown("Priority", listOf("High", "Low"), one, more))
     }
 
     @Test
