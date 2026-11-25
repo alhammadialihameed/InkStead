@@ -1443,14 +1443,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let dot = CAShapeLayer()
             dot.path = UIBezierPath(ovalIn: CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10)).cgPath
             dot.fillColor = color.cgColor
-            dot.strokeColor = UIColor.white.cgColor
+            dot.strokeColor = PeerColor.words(on: color).cgColor
             dot.lineWidth = 1.5
             peersLayer.addSublayer(dot)
             let label = CATextLayer()
             label.string = peer.name
             label.font = UIFont.systemFont(ofSize: 11, weight: .semibold)
             label.fontSize = 11
-            label.foregroundColor = UIColor.white.cgColor
+            label.foregroundColor = PeerColor.words(on: color).cgColor
             label.backgroundColor = color.cgColor
             label.cornerRadius = 3
             label.alignmentMode = .center
