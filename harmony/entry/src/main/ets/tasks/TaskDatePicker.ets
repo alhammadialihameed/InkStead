@@ -14,7 +14,7 @@ import { KnowledgeDefaults, KnowledgeKeys, settingString } from '../knowledge/Kn
 import { TaskFields } from 'libinkstead_ohos.so';
 import { MonthCalendar } from '../knowledge/MonthCalendar';
 import { rewriteTaskLine, stepTime } from './TaskLine';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 import {
   clockOf,
   dueLabelOf,
@@ -129,14 +129,11 @@ export struct TaskDatePicker {
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 18 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.t9_close'))
-        .onClick(() => this.onCancel())
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.t9_close'),
+          onTap: () => this.onCancel()
+        })
       }
       .width('100%')
 

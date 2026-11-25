@@ -20,7 +20,7 @@ import { isStatusKey, statusColors } from '../knowledge/Flow3Logic';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
 import { cleanTag, propertyKey } from './PropertyLine';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** The Details of the info panel and the note's tags, read from the text and its spans. */
 export class NoteStats {
@@ -139,15 +139,12 @@ export struct NoteInfo {
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
           .accessibilityLevel('yes')
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.close'))
-        .onClick(() => this.onClose())
-        .id('infoClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.close'),
+          controlId: 'infoClose',
+          onTap: () => this.onClose()
+        })
       }
       .width('100%')
       .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, 0))

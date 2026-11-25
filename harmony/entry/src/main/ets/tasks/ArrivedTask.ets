@@ -19,7 +19,7 @@ import { AppSettings } from '../common/AppSettings';
 import { SearchJump, setSearchJump } from '../search/SearchModel';
 import { ReminderScheduler } from './ReminderScheduler';
 import { Arrival, ARRIVED_KEY, arrivalFor, decodeArrival, encodeArrival } from './ArrivedRules';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 export { ARRIVED_KEY } from './ArrivedRules';
 
@@ -126,17 +126,14 @@ export struct ArrivedTaskBar {
             this.onTasks();
           }
         })
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 16 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.r2_close'))
-        .onClick(() => {
-          this.arrived = '';
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.r2_close'),
+          controlId: 'arrivedClose',
+          onTap: () => {
+            this.arrived = '';
+          }
         })
-        .id('arrivedClose')
       }
       .width('100%')
       .constraintSize({ maxWidth: 720 })

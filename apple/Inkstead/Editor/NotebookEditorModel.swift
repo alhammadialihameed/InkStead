@@ -497,7 +497,9 @@ final class NotebookEditorModel {
     }
 
     func setColor(_ hex: String) {
-        let pen = tool.pen ?? lastPen
+        // With the eraser or the lasso in hand a color takes the ballpoint in that color (the owner's choice,
+        // 2026-11-24, as on Android and HarmonyOS), not the last pen.
+        let pen = tool.pen ?? .ballpoint
         // The pen keeps its opacity (flow 2, Pen settings A4): only the hue changes.
         if var color = InkColor(hex: hex), let alpha = styles[pen].flatMap({ InkColor(hex: $0.color) })?.alpha {
             color.alpha = alpha

@@ -2,7 +2,6 @@
 
 import { LengthMetrics } from '@kit.ArkUI';
 import { LinkRef, PageSummary } from 'libinkstead_ohos.so';
-import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
 import { AppSettings } from '../common/AppSettings';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -10,7 +9,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CanvasLibrary, LayerInfo, Sticker, StickerPack } from './CanvasApi';
 import { typedLinkTarget, TABLE_MAX_COLS, TABLE_MAX_ROWS } from './Inserts';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
 
 // Sheets of the Insert menu and the notebook's more menu: the table size picker (PAG-16),
 // stickers (PAG-18), links with "Linked from" (PAG-12) and the PDF export (PEN-20). Built from
@@ -30,14 +29,11 @@ export struct SheetHeader {
         .fontWeight(FontWeights.headline)
         .fontColor(inkColors(this.colorMode).onSurface)
         .layoutWeight(1)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.close, color: inkColors(this.colorMode).onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.canvas_close'))
-      .onClick(() => this.onClose())
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.canvas_close'),
+        onTap: () => this.onClose()
+      })
     }
     .width('100%')
     .padding({ start: LengthMetrics.vp(Spacing.s4), end: LengthMetrics.vp(Spacing.s2), top: LengthMetrics.vp(Spacing.s2) })

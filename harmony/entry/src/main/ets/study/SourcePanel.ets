@@ -11,6 +11,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { cardImageUri } from './CardSide';
 import { Study } from './StudyCore';
 import { strArgs } from './StudyText';
+import { InkToolbarButton } from 'inkdesign';
 
 /*
  * "Source" in a review (flow 6 "Review" A3): the page a handwriting card was made from, beside
@@ -215,15 +216,12 @@ export struct SourcePanel {
 
   @Builder
   iconButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Circle }) {
-      InkIcon({ path: icon, color: this.c().onSurface })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .onClick(action)
-    .id(id)
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      controlId: id,
+      onTap: action
+    })
   }
 
   private pageScale(): number {
