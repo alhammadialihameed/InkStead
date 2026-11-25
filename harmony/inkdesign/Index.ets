@@ -317,6 +317,7 @@ export {
 export {
   InkAskCard,
   InkAudioPlayer,
+  InkPlayButton,
   InkMessageBubble,
   InkPrimaryAction,
   InkRecognitionCard,

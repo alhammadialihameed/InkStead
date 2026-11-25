@@ -49,7 +49,7 @@ import { TextSelection } from './PdfText';
 import { PdfViewController } from './PdfViewController';
 import { ScanReaderBar } from '../scan/ScanReaderBar';
 import { canRecognize } from '../scan/ScanOcr';
-import { inkDialog, inkMenu, inkSheet } from '../design/SheetStyle';
+import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { panelAtEnd, WritingHand } from '../common/Onboarding';
 import { cardImageUri } from '../study/CardSide';
 import { i18n } from '@kit.LocalizationKit';
@@ -70,7 +70,19 @@ import {
 } from './ReaderFlow4b';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSettingsRow, InkSettingsRowKind, InkSlider, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkToolbarButton,
+  inkPanelShadow,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkSlider,
+  InkSwitch,
+  InkTextField,
+  InkTextFieldKind
+} from 'inkdesign';
 
 const SIDEBAR_WIDTH = 300;
 const SEARCH_LIMIT = 500;
@@ -506,17 +518,14 @@ export struct PdfReader {
           this.exportSheet = true;
         })
       }
-      Button({ type: ButtonType.Normal, stateEffect: true }) {
-        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .borderRadius(Radius.m)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.more'))
-      .bindMenu(this.moreMenu(), inkMenu())
-      .enabled(this.loaded)
-      .id('docMore')
+      InkToolbarButton({
+        icon: IconPaths.more,
+        label: $r('app.string.more'),
+        available: this.loaded,
+        controlId: 'docMore',
+        hasMenu: true,
+        menu: (): void => this.moreMenu()
+      })
     }
     .width('100%')
     .height(Size.toolbarHeight)
@@ -535,23 +544,16 @@ export struct PdfReader {
 
   @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        directional: id === 'docBack',
-        color: !this.barEnabled(id) ? this.c().outlineStrong :
-          (this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface)
-      })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .borderRadius(Radius.m)
-    .enabled(this.barEnabled(id))
-    .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
-    .accessibilityText(label)
-    .accessibilitySelected(this.barActive(id))
-    .id(id)
-    .onClick(action)
+    // Annotate, the sidebar and search are on while they show; the rest are actions.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: id === 'docBack',
+      on: this.barActive(id) ? true : undefined,
+      available: this.barEnabled(id),
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
@@ -825,15 +827,13 @@ export struct PdfReader {
 
   @Builder
   docTool(icon: string, label: Resource, id: string) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.tool === id ? this.c().onAccentContainer : this.c().onSurface })
-    }
-    .width(Size.toolButton)
-    .height(Size.toolButton)
-    .backgroundColor(this.tool === id ? this.c().accentContainer : Color.Transparent)
-    .accessibilityText(label)
-    .id(`docTool-${id}`)
-    .onClick(() => this.pickTool(id))
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      on: this.tool === id,
+      controlId: `docTool-${id}`,
+      onTap: () => this.pickTool(id)
+    })
   }
 
   // Popups over the page: selection menu, excerpt menu, highlight editor.
@@ -929,7 +929,7 @@ export struct PdfReader {
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
     .position({ x: Math.max(Spacing.s2, this.popupX - 150), y: Math.max(Spacing.s2, this.popupY - 120) })
     .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
   }
@@ -1157,15 +1157,12 @@ export struct PdfReader {
   /** Underline or Strikethrough beside the colors (Mark A1). */
   @Builder
   markButton(icon: string, label: Resource, id: string, kind: string) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, iconSize: 22, color: this.c().onSurface })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .id(id)
-    .onClick(() => this.markSelection(kind))
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      controlId: id,
+      onTap: () => this.markSelection(kind)
+    })
   }
 
   /** Mark A2: turns the mark being edited into a highlight, an underline or a strikethrough. */
@@ -1226,14 +1223,11 @@ export struct PdfReader {
           onSearch: () => this.runSearch()
         })
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.doc_close'))
-        .onClick(() => this.closeSearch())
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.doc_close'),
+          onTap: () => this.closeSearch()
+        })
       }
       // Nav A3: Whole book, This chapter and My notes, with the count.
       Row({ space: Spacing.s2 }) {
@@ -1704,7 +1698,7 @@ export struct PdfReader {
             eraserPartial: this.eraserPartial
           })
             .constraintSize({ maxWidth: 720 })
-            .shadow({ radius: 8, color: '#1F000000', offsetY: 2 })
+            .shadow(inkPanelShadow(false, 8))
             .accessibilityText($r('app.string.reader_inserted_page', insertedLabel(this.readingOrder, id)))
         }, (id: string) => id)
       }

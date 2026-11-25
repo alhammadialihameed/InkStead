@@ -317,17 +317,15 @@ export struct InkAudioPlayer {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
       Row({ space: Spacing.s2 }) {
         this.iconButton(InkGlyphs.skipBack15, this.backLabel, 'Back', () => this.onBack())
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: this.playing ? PAUSE : PLAY, color: this.available ? this.look().playIcon : this.look().disabled })
-        }
-        .width(InkTheme.hitTarget(this.mode()))
-        .height(InkTheme.hitTarget(this.mode()))
-        .backgroundColor(this.available ? this.look().play : this.look().progressTrack)
-        .enabled(this.available)
-        .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
-        .accessibilityText(inkString(this.getUIContext().getHostContext(), this.playing ? this.pauseLabel : this.playLabel))
-        .id(`${this.controlId}Play`)
-        .onClick(() => this.onPlay())
+        InkPlayButton({
+          playing: this.playing,
+          playLabel: this.playLabel,
+          pauseLabel: this.pauseLabel,
+          available: this.available,
+          theme: this.theme,
+          controlId: `${this.controlId}Play`,
+          onPlay: () => this.onPlay()
+        })
         this.iconButton(InkGlyphs.skipForward15, this.forwardLabel, 'Forward',
           () => this.onForward())
         Column() {
@@ -379,6 +377,45 @@ export struct InkAudioPlayer {
     .accessibilityText(inkString(this.getUIContext().getHostContext(), label))
     .id(`${this.controlId}${id}`)
     .onClick(tap)
+  }
+
+  private mode(): number {
+    return InkTheme.modeFor(this.theme, this.appColorMode);
+  }
+
+  private look(): InkAudioPlayerLook {
+    return InkAudioPlayerLook.of(InkTheme.colors(this.mode()));
+  }
+}
+
+/**
+ * The Audio player's play button (group 8, element 2), on its own for players laid out by the
+ * screen (the note's player capsule): the accent circle with Play or Pause, read as the action it
+ * does now.
+ */
+@Component
+export struct InkPlayButton {
+  @Prop playing: boolean = false;
+  @Prop playLabel: ResourceStr = '';
+  @Prop pauseLabel: ResourceStr = '';
+  @Prop available: boolean = true;
+  @Prop theme: string = '';
+  @Prop controlId: string = '';
+  @StorageProp('inkstead.colorMode') appColorMode: number = InkTheme.LIGHT;
+  onPlay: () => void = () => {};
+
+  build() {
+    Button({ type: ButtonType.Circle, stateEffect: true }) {
+      InkIcon({ path: this.playing ? PAUSE : PLAY, color: this.available ? this.look().playIcon : this.look().disabled })
+    }
+    .width(InkTheme.hitTarget(this.mode()))
+    .height(InkTheme.hitTarget(this.mode()))
+    .backgroundColor(this.available ? this.look().play : this.look().progressTrack)
+    .enabled(this.available)
+    .focusBox(InkTheme.focusBox(InkTheme.colors(this.mode())))
+    .accessibilityText(inkString(this.getUIContext().getHostContext(), this.playing ? this.pauseLabel : this.playLabel))
+    .id(this.controlId)
+    .onClick(() => this.onPlay())
   }
 
   private mode(): number {
