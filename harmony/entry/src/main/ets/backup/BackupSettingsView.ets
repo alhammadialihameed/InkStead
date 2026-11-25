@@ -30,7 +30,7 @@ import {
 } from './BackupModel';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkTextField, InkTextFieldKind, InkToolbarButton } from 'inkdesign';
 
 /** The label of a schedule in the picker. */
 function scheduleLabel(s: BackupSchedule): Resource {
@@ -128,15 +128,13 @@ export struct BackupSettingsView {
   build() {
     Column() {
       Row({ space: Spacing.s1 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.back())
-        .id('backupBack')
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.back'),
+          directional: true,
+          controlId: 'backupBack',
+          onTap: () => this.back()
+        })
         Text(this.page === 'restore' ? $r('app.string.backup_restore_entry') : $r('app.string.backup_title'))
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
@@ -267,26 +265,15 @@ export struct BackupSettingsView {
           .fontColor(this.c().danger)
           .id('backupError')
       }
-      Button() {
-        if (this.running) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text($r('app.string.backup_running')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-          }
-        } else {
-          Text($r('app.string.backup_now'))
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(!this.running && this.hasPassword && this.restoring.length === 0)
-      .opacity(!this.running && !this.hasPassword ? 0.5 : 1)
-      .onClick(() => this.backUpNow())
-      .id('backupNow')
+      // While it runs the button says so and waits.
+      InkButton({
+        label: this.running ? $r('app.string.backup_running') : $r('app.string.backup_now'),
+        variant: InkButtonVariant.PRIMARY,
+        available: !this.running && this.hasPassword && this.restoring.length === 0,
+        fill: true,
+        controlId: 'backupNow',
+        onTap: () => this.backUpNow()
+      })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -467,26 +454,13 @@ export struct BackupSettingsView {
           onTap: () => this.closePassword()
         })
         Blank()
-        Button() {
-          if (this.checking) {
-            Row({ space: Spacing.s2 }) {
-              LoadingProgress().width(24).height(24).color(this.c().onAccent)
-              Text($r('app.string.backup_password_checking')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-            }
-          } else {
-            Text($r('app.string.backup_restore_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .height(Size.hitTarget)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-        .backgroundColor(this.c().accent)
-        .enabled(!this.checking && this.backupPassword.length > 0)
-        .opacity(this.backupPassword.length > 0 ? 1 : 0.5)
-        .onClick(() => this.submitPassword())
-        .id('backupPasswordRestore')
+        InkButton({
+          label: this.checking ? $r('app.string.backup_password_checking') : $r('app.string.backup_restore_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.checking && this.backupPassword.length > 0,
+          controlId: 'backupPasswordRestore',
+          onTap: () => this.submitPassword()
+        })
       }
       .width('100%')
     }
