@@ -76,6 +76,16 @@ final class InkGalleryUITests: XCTestCase {
         "testBacklinksOpenAndLink": "Backlinks",
         "testNoteInfoTypesChooseOne": "Note info",
         "testTheLocalGraphChoosesANode": "Local graph",
+        "testTheTableSortsAndSelectsARow": "Table view",
+        "testAKanbanCardMovesByItsActions": "Kanban board",
+        "testThePresenterPenIsATool": "Presenter bar",
+        "testTheSelectionMenuHighlightsAndOpensMore": "PDF selection menu",
+        "testHighlightColorsAreNamedAndChooseOne": "Highlight colors",
+        "testTheExtraMarginIsAdjustable": "Extra margin",
+        "testAnExcerptOpensItsSource": "Excerpt",
+        "testAFormFieldKeepsItsText": "PDF form field",
+        "testReaderSettingsChooseAPageColor": "ePub reader settings",
+        "testTheLookUpCardOffersItsWaysOn": "Look up card",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -971,6 +981,105 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(lab.isSelected)
         XCTAssertEqual(app.staticTexts["gallery.graph.log"].label, "Chosen lab3")
         XCTAssertTrue(app.buttons["Open"].firstMatch.exists)
+    }
+
+    // MARK: Group 6 batch B Notes and reading
+
+    /// Table view: the sorted column says so; a row is selected when tapped.
+    func testTheTableSortsAndSelectsARow() {
+        let due = app.buttons["gallery.table.due"]
+        XCTAssertTrue(due.waitForExistence(timeout: 3))
+        XCTAssertEqual(due.value as? String, "Sorted ascending")
+        due.tap()
+        XCTAssertEqual(due.value as? String, "Sorted descending")
+        let row = app.buttons["gallery.table.row2"]
+        row.tap()
+        XCTAssertTrue(row.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.table.log"].label, "Sorted down, row 2")
+    }
+
+    /// Kanban board: a card is a button; a tap lifts it and shows where it lands.
+    func testAKanbanCardMovesByItsActions() {
+        let card = app.buttons["gallery.kanban.card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        card.tap()
+        XCTAssertEqual(app.staticTexts["gallery.kanban.log"].label, "Card in To do, lifted")
+        XCTAssertTrue(app.staticTexts["Drop in In progress: Status becomes In progress"].exists)
+    }
+
+    /// Presenter bar: next moves on; the pen is selected while on.
+    func testThePresenterPenIsATool() {
+        let next = app.buttons["Next slide"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        next.tap()
+        let pen = app.buttons["gallery.presenter.pen"]
+        pen.tap()
+        XCTAssertTrue(pen.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.presenter.log"].label, "Slide 5, pen on")
+    }
+
+    /// PDF selection menu: the colors are named; More says when it is open.
+    func testTheSelectionMenuHighlightsAndOpensMore() {
+        let green = app.buttons["Green highlight"].firstMatch
+        XCTAssertTrue(green.waitForExistence(timeout: 3))
+        green.tap()
+        let more = app.buttons["More"].firstMatch
+        more.tap()
+        XCTAssertEqual(more.value as? String, "Expanded")
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Done green, more open")
+    }
+
+    /// Highlight colors: each color is named, the current one selected.
+    func testHighlightColorsAreNamedAndChooseOne() {
+        let pink = app.buttons.matching(NSPredicate(format: "label == 'Pink'")).firstMatch
+        XCTAssertTrue(pink.waitForExistence(timeout: 3))
+        pink.tap()
+        XCTAssertTrue(pink.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.highlight.log"].label, "Color pink")
+    }
+
+    /// Extra margin: the handle is named with its width.
+    func testTheExtraMarginIsAdjustable() {
+        let margin = app.descendants(matching: .any)["gallery.margin"]
+        XCTAssertTrue(margin.waitForExistence(timeout: 3))
+        XCTAssertEqual(margin.label, "Extra margin")
+        XCTAssertEqual(margin.value as? String, "40 percent of the page")
+    }
+
+    /// Excerpt: the source is a link that opens it; a missing source is dimmed.
+    func testAnExcerptOpensItsSource() {
+        let source = app.descendants(matching: .any)["gallery.excerpt"]
+        XCTAssertTrue(source.waitForExistence(timeout: 3))
+        XCTAssertTrue(source.label.contains("From Mechanics, page 112"), source.label)
+        // The excerpt is one element; its footer (the source) is at the bottom.
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertEqual(app.staticTexts["gallery.excerpt.log"].label, "Opened 1")
+    }
+
+    /// PDF form field: the field keeps its own text and editing under our edge.
+    func testAFormFieldKeepsItsText() {
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertEqual(field.value as? String, "Sam de Vries")
+    }
+
+    /// ePub reader settings: a page color is named and chosen; two columns is dimmed.
+    func testReaderSettingsChooseAPageColor() {
+        let night = app.buttons["Night, page color"].firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 3))
+        night.tap()
+        XCTAssertTrue(night.isSelected)
+        XCTAssertFalse(app.buttons["Two columns"].firstMatch.isEnabled)
+        XCTAssertEqual(app.staticTexts["gallery.reader.log"].label, "Page 2, face 0")
+    }
+
+    /// Look up card: a way on works; the web is dimmed while offline.
+    func testTheLookUpCardOffersItsWaysOn() {
+        let book = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search this book'")).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 3))
+        book.tap()
+        XCTAssertEqual(app.staticTexts["gallery.lookup.log"].label, "Look up book")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search the web'")).firstMatch.isEnabled)
     }
 }
 
