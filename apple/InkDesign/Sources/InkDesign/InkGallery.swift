@@ -130,6 +130,7 @@ public struct InkGallery: View {
                 section("Color picker") { InkGalleryColorPicker() }
                 section("Tool options panel") { InkGalleryToolOptions() }
                 section("Lasso selection") { InkGalleryLasso() }
+                section("Canvas helpers") { InkGalleryCanvasHelpers() }
             }
             .padding(Tokens.Spacing.s4)
         }
