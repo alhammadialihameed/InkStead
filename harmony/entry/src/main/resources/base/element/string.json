@@ -1125,6 +1125,10 @@
       "value": "Test connection"
     },
     {
+      "name": "diag_testing",
+      "value": "Checking…"
+    },
+    {
       "name": "diag_copy",
       "value": "Copy diagnostics"
     },

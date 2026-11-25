@@ -1125,6 +1125,10 @@
       "value": "Verbinding testen"
     },
     {
+      "name": "diag_testing",
+      "value": "Controleren…"
+    },
+    {
       "name": "diag_copy",
       "value": "Diagnose kopiëren"
     },
