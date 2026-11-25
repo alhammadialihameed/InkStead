@@ -137,6 +137,11 @@ public struct InkGallery: View {
                 section("Backlinks") { InkGalleryBacklinks() }
                 section("Note info") { InkGalleryNoteInfo() }
                 section("Local graph") { InkGalleryLocalGraph() }
+                section("Table view") { InkGalleryTableView() }
+                section("Kanban board") { InkGalleryKanban() }
+                section("Presenter bar") { InkGalleryPresenter() }
+                section("PDF selection menu") { InkGallerySelectionMenu() }
+                section("Highlight colors") { InkGalleryHighlightColors() }
             }
             .padding(Tokens.Spacing.s4)
         }
