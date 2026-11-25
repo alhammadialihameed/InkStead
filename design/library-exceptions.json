@@ -700,9 +700,6 @@
       "fixed-color": 4,
       "raw-control": 1
     },
-    "harmony/entry/src/main/ets/backup/BackupSettingsView.ets": {
-      "raw-control": 3
-    },
     "harmony/entry/src/main/ets/backup/WebDavSignIn.ets": {
       "raw-control": 1
     },
@@ -732,9 +729,6 @@
     },
     "harmony/entry/src/main/ets/collab/LibrariesView.ets": {
       "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/collab/ShareSheet.ets": {
-      "raw-control": 3
     },
     "harmony/entry/src/main/ets/components/FirstRunView.ets": {
       "raw-control": 1

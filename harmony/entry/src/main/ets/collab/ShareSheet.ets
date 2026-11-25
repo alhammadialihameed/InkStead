@@ -27,8 +27,8 @@ import {
   normRole
 } from './CollabModel';
 import { PeerAvatar } from './PeerAvatars';
-import { inkDialog, inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { inkDialog } from '../design/SheetStyle';
+import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /** The label of a role, as the share sheet and the join page say it. */
 export function roleLabel(role: MemberRole): Resource {
@@ -306,15 +306,13 @@ export struct ShareSheet {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (this.canChange(m)) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.more, color: this.c().onSurface })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.collab_member_menu', m.name))
-        .bindMenu(this.memberMenu(m), inkMenu())
-        .id(`member-${m.personId}`)
+        InkToolbarButton({
+          icon: IconPaths.more,
+          label: $r('app.string.collab_member_menu', m.name),
+          controlId: `member-${m.personId}`,
+          hasMenu: true,
+          menu: (): void => this.memberMenu(m)
+        })
       }
     }
     .width('100%')
@@ -388,22 +386,15 @@ export struct ShareSheet {
         }
         .width('100%')
       }
-      Button() {
-        if (this.busy) {
-          LoadingProgress().width(24).height(24).color(this.c().onAccent)
-        } else {
-          Text($r('app.string.collab_create_invite'))
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(!this.busy)
-      .onClick(() => this.createInvite())
-      .id('inviteCreate')
+      // While the link is made the button says so and waits.
+      InkButton({
+        label: this.busy ? $r('app.string.collab_creating_invite') : $r('app.string.collab_create_invite'),
+        variant: InkButtonVariant.PRIMARY,
+        available: !this.busy,
+        fill: true,
+        controlId: 'inviteCreate',
+        onTap: () => this.createInvite()
+      })
 
       if (this.newLink.length > 0 && CollabCenter.overLan()) {
         // In the same room: the other device scans it.
@@ -480,14 +471,11 @@ export struct ShareSheet {
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
           if (inv.link.length > 0) {
-            Button({ type: ButtonType.Circle, stateEffect: true }) {
-              InkIcon({ path: IconPaths.duplicate, iconSize: 20, color: this.c().onSurface })
-            }
-            .width(Size.hitTarget)
-            .height(Size.hitTarget)
-            .backgroundColor(Color.Transparent)
-            .accessibilityText($r('app.string.collab_copy'))
-            .onClick(() => copyText(inv.link, $r('app.string.collab_copied')))
+            InkToolbarButton({
+              icon: IconPaths.duplicate,
+              label: $r('app.string.collab_copy'),
+              onTap: () => copyText(inv.link, $r('app.string.collab_copied'))
+            })
           }
           InkButton({
             label: $r('app.string.collab_revoke'),
