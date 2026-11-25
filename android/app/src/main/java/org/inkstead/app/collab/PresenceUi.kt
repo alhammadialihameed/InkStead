@@ -186,7 +186,7 @@ fun Modifier.peerCursors(peers: List<Peer>, textLength: Int, mapping: OffsetMapp
             fun map(offset: Int) = runCatching { mapping.originalToTransformed(offset) }.getOrDefault(offset).coerceIn(0, length)
             if (caret.hasSelection) {
                 val path = runCatching { l.getPathForRange(map(caret.start), map(caret.end)) }.getOrNull()
-                if (path != null) drawPath(path, color.copy(alpha = 0.22f))
+                if (path != null) drawPath(path, color, alpha = 0.22f)
             }
             val rect = runCatching { l.getCursorRect(map(caret.head)) }.getOrNull() ?: continue
             val w = 2.dp.toPx()
@@ -233,7 +233,8 @@ fun NotebookPeersOverlay(peers: List<Peer>, transform: ViewTransform?, modifier:
                     }
                     drawPath(
                         path,
-                        peerColor(stroke.color).copy(alpha = 0.5f),
+                        peerColor(stroke.color),
+                        alpha = 0.5f,
                         style = Stroke(width = (stroke.width * transform.scale).coerceAtLeast(1.5f), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
@@ -421,7 +422,7 @@ fun Modifier.authorTint(spans: List<AuthorSpan>, textLength: Int, mapping: Offse
             for (span in CollabText.clampSpans(spans, textLength)) {
                 val color = peerColor(span.color)
                 val path = runCatching { l.getPathForRange(map(span.start), map(span.end)) }.getOrNull() ?: continue
-                drawPath(path, color.copy(alpha = 0.12f))
+                drawPath(path, color, alpha = 0.12f)
                 // An underline under each line of the run.
                 var line = l.getLineForOffset(map(span.start))
                 val last = l.getLineForOffset((map(span.end) - 1).coerceAtLeast(map(span.start)))
@@ -429,7 +430,7 @@ fun Modifier.authorTint(spans: List<AuthorSpan>, textLength: Int, mapping: Offse
                     val left = if (line == l.getLineForOffset(map(span.start))) l.getHorizontalPosition(map(span.start), true) else l.getLineLeft(line)
                     val right = if (line == last) l.getHorizontalPosition(map(span.end), true) else l.getLineRight(line)
                     val y = l.getLineBottom(line) - 1.5.dp.toPx()
-                    if (right > left) drawRect(color.copy(alpha = 0.85f), Offset(left, y), Size(right - left, 2.dp.toPx()))
+                    if (right > left) drawRect(color, Offset(left, y), Size(right - left, 2.dp.toPx()), alpha = 0.85f)
                     line++
                 }
             }

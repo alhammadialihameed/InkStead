@@ -19,8 +19,7 @@
       "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/collab/PresenceUi.kt": {
-      "fixed-color": 4,
-      "token-opacity": 4
+      "fixed-color": 4
     },
     "android/app/src/main/java/org/inkstead/app/collab/SharingScreens.kt": {
       "raw-control": 3
@@ -43,15 +42,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/editor/EditorPanels.kt": {
       "fixed-color": 3
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/InkToolsLayer.kt": {
-      "fixed-color": 2,
-      "token-opacity": 5
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/NotebookEditor.kt": {
-      "fixed-color": 5,
-      "raw-control": 1,
-      "token-opacity": 2
     },
     "android/app/src/main/java/org/inkstead/app/editor/NotebookFind.kt": {
       "fixed-color": 2
@@ -239,12 +229,10 @@
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncDialogs.kt": {
-      "fixed-color": 4,
-      "raw-control": 1
+      "fixed-color": 4
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
-      "fixed-color": 4,
-      "raw-control": 2
+      "raw-control": 1
     },
     "apple/Inkstead/AI/AISettingsView.swift": {
       "fixed-color": 2,
