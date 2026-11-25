@@ -30,14 +30,14 @@ final class HeldFingerTests: XCTestCase {
                 _ = model.touch(id: 2, pointer: .finger, phase: .move, at: CGPoint(x: 160, y: y), radius: 8, timeMS: 60 + Double(step) * 16, onObject: false)
             }
             // Whatever the model says about the second finger, a finger's stroke gets no held finger.
-            XCTAssertFalse(InkCanvasView.allowsHeldFinger(strokeIsFinger: true, externalPen: false), "\(type(of: model))")
+            XCTAssertFalse(InkPageView.allowsHeldFinger(strokeIsFinger: true, externalPen: false), "\(type(of: model))")
         }
     }
 
     /// The pen's stroke still gets its held finger, from Apple Pencil or from the zoom window's pen.
     func testThePensStrokeKeepsItsHeldFinger() {
-        XCTAssertTrue(InkCanvasView.allowsHeldFinger(strokeIsFinger: false, externalPen: false))
-        XCTAssertTrue(InkCanvasView.allowsHeldFinger(strokeIsFinger: false, externalPen: true))
-        XCTAssertTrue(InkCanvasView.allowsHeldFinger(strokeIsFinger: true, externalPen: true))
+        XCTAssertTrue(InkPageView.allowsHeldFinger(strokeIsFinger: false, externalPen: false))
+        XCTAssertTrue(InkPageView.allowsHeldFinger(strokeIsFinger: false, externalPen: true))
+        XCTAssertTrue(InkPageView.allowsHeldFinger(strokeIsFinger: true, externalPen: true))
     }
 }
