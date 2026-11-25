@@ -23,7 +23,7 @@ import {
 } from './HistoryLogic';
 import { inkDialog } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkTagChip, InkTextField } from 'inkdesign';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -287,20 +287,16 @@ export struct HistoryPanel {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        Toggle({ type: ToggleType.Button, isOn: this.showsChanges }) {
-          Text($r('app.string.history_show_changes'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.showsChanges ? this.c().onAccentContainer : this.c().onSurface)
-            .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
-        }
-        .selectedColor(this.c().accentContainer)
-        .backgroundColor(this.c().surfaceSunken)
-        .height(Size.hitTarget - 8)
-        .onChange((on: boolean) => {
-          this.showsChanges = on;
-          this.loadPreview();
+        // Show changes is on or off: a selectable chip.
+        InkTagChip({
+          label: $r('app.string.history_show_changes'),
+          selected: this.showsChanges,
+          controlId: 'historyShowChanges',
+          onTap: () => {
+            this.showsChanges = !this.showsChanges;
+            this.loadPreview();
+          }
         })
-        .id('historyShowChanges')
         InkButton({
           label: $r('app.string.history_name_version'),
           variant: InkButtonVariant.QUIET,

@@ -175,26 +175,15 @@ export struct WebDavSignIn {
 
   @Builder
   confirmButton(label: ResourceStr, working: boolean, ready: boolean, buttonId: string, onTap: () => void) {
-    Button() {
-      if (working) {
-        Row({ space: Spacing.s2 }) {
-          LoadingProgress().width(24).height(24).color(this.c().onAccent)
-          Text($r('app.string.backup_connecting')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-        }
-      } else {
-        Text(label)
-          .fontColor(this.c().onAccent)
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-      }
-    }
-    .width('100%')
-    .height(Size.hitTarget + 4)
-    .backgroundColor(this.c().accent)
-    .enabled(!working && ready)
-    .opacity(!working && !ready ? 0.5 : 1)
-    .onClick(onTap)
-    .id(buttonId)
+    // While it connects the button says so and waits.
+    InkButton({
+      label: working ? $r('app.string.backup_connecting') : label,
+      variant: InkButtonVariant.PRIMARY,
+      available: !working && ready,
+      fill: true,
+      controlId: buttonId,
+      onTap: onTap
+    })
   }
 
   @Builder

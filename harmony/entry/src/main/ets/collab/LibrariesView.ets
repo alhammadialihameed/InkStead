@@ -323,22 +323,15 @@ export struct JoinLinkView {
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().danger)
         }
-        Button() {
-          if (this.busy) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-          } else {
-            Text($r('app.string.collab_join_button'))
-              .fontColor(this.c().onAccent)
-              .fontSize(TypeSize.callout)
-              .fontWeight(FontWeights.callout)
-          }
-        }
-        .width('100%')
-        .height(Size.hitTarget + 4)
-        .backgroundColor(this.c().accent)
-        .enabled(!this.busy && this.linkName().length > 0 && this.name.trim().length > 0)
-        .onClick(() => this.start())
-        .id('joinLinkButton')
+        // While the request waits to be let in the button says so.
+        InkButton({
+          label: this.busy ? $r('app.string.collab_join_waiting') : $r('app.string.collab_join_button'),
+          variant: InkButtonVariant.PRIMARY,
+          available: !this.busy && this.linkName().length > 0 && this.name.trim().length > 0,
+          fill: true,
+          controlId: 'joinLinkButton',
+          onTap: () => this.start()
+        })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)

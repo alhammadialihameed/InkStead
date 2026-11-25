@@ -15,7 +15,14 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { CloudAuthStatus, startCloudSignIn } from './TransportViews';
 import { continueAction, dimmedReason, firstPick, SyncOffer, SyncPick } from './SyncChoice';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkChoiceCard, InkSettingsRow, InkSettingsRowKind, InkTextField } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkChoiceCard,
+  InkSettingsRow,
+  InkSettingsRowKind,
+  InkTextField
+} from 'inkdesign';
 
 /** The first provider this build has a client id for, else the first one. */
 function defaultProvider(): string {
@@ -138,31 +145,21 @@ export struct ChooseSyncView {
         CloudAuthStatus({ mode: 'connect' })
       }
 
-      Button() {
-        if (this.busy) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text($r('app.string.sync_connecting')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
+      // While it connects the button says so.
+      InkButton({
+        label: this.busy ? $r('app.string.sync_connecting') : this.buttonLabel(),
+        variant: InkButtonVariant.PRIMARY,
+        available: this.firstRun ? dimmedReason(this.method, this.offer()).length === 0 : this.canStart(),
+        fill: true,
+        controlId: this.firstRun ? 'onboardingSync' : 'syncTurnOn',
+        onTap: () => {
+          if (this.firstRun) {
+            this.onChoose(new SyncPick(this.method, this.method === 'cloud' ? this.provider : ''));
+          } else {
+            this.start();
           }
-        } else {
-          Text(this.buttonLabel())
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(this.firstRun ? dimmedReason(this.method, this.offer()).length === 0 : this.canStart())
-      .onClick(() => {
-        if (this.firstRun) {
-          this.onChoose(new SyncPick(this.method, this.method === 'cloud' ? this.provider : ''));
-        } else {
-          this.start();
         }
       })
-      .id(this.firstRun ? 'onboardingSync' : 'syncTurnOn')
 
       Row({ space: Spacing.s2 }) {
         InkIcon({ path: IconPaths.key, iconSize: 16, color: this.c().onSurfaceMuted })
