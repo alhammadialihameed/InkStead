@@ -383,6 +383,12 @@ final class InkGalleryUITests: XCTestCase {
     /// the keyboard a moment. The tests then type with the app's keyboard and check the field's value, which is what
     /// counts: on the iPad simulator `hasKeyboardFocus` stays false for a field that does take the typing.
     private func focus(_ field: XCUIElement) {
+        // Into the top half first: the keyboard that comes up covers the bottom half.
+        if field.frame.midY > app.windows.firstMatch.frame.height * 0.45 {
+            let gallery = app.scrollViews.firstMatch
+            gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: gallery.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.35)))
+        }
         field.tap()
         if !app.keyboards.firstMatch.waitForExistence(timeout: 1),
            !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) {
