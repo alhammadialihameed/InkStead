@@ -937,9 +937,11 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Camera controls: Flash is a switch; the shutter takes a page; the waiting shutter is dimmed.
     func testTheCameraFlashSwitchesAndTheShutterTakesAPage() {
-        let flash = app.buttons["gallery.camera.flash"]
+        let flash = app.descendants(matching: .any)["gallery.camera.flash"]
         XCTAssertTrue(flash.waitForExistence(timeout: 3))
+        XCTAssertEqual(flash.value as? String, "Off")
         flash.tap()
+        XCTAssertEqual(flash.value as? String, "On")
         app.buttons["gallery.camera.shutter"].tap()
         XCTAssertEqual(app.staticTexts["gallery.camera.log"].label, "Flash on, pages 4, opened 0")
         XCTAssertEqual(app.buttons["gallery.camera.last"].label, "4 pages, open review")
