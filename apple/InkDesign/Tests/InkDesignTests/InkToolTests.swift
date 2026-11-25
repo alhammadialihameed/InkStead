@@ -8,16 +8,43 @@ import XCTest
 @MainActor
 final class InkToolTests: XCTestCase {
     func testTheWidthScaleIsTwoPartsAndRoundTrips() {
-        XCTAssertEqual(InkWidthScale.width(at: 0), 0.1, accuracy: 1e-9)
-        XCTAssertEqual(InkWidthScale.width(at: 0.5), 2, accuracy: 1e-9)
-        XCTAssertEqual(InkWidthScale.width(at: 1), 20, accuracy: 1e-9)
+        let pens = InkWidthScale.of(.ballpoint)
+        XCTAssertEqual(pens.width(at: 0), 0.1, accuracy: 1e-9)
+        XCTAssertEqual(pens.width(at: 0.5), 2, accuracy: 1e-9)
+        XCTAssertEqual(pens.width(at: 1), 20, accuracy: 1e-9)
         for w in [0.1, 0.3, 0.7, 1.4, 2, 5, 12, 20] {
-            XCTAssertEqual(InkWidthScale.width(at: InkWidthScale.position(of: w)), w, accuracy: 1e-9, "\(w)")
+            XCTAssertEqual(pens.width(at: pens.position(of: w)), w, accuracy: 1e-9, "\(w)")
         }
-        XCTAssertEqual(InkWidthScale.snapped(0.73), 0.7, accuracy: 1e-9)
-        XCTAssertEqual(InkWidthScale.snapped(4.2), 4, accuracy: 1e-9)
-        XCTAssertEqual(InkWidthScale.snapped(4.3), 4.5, accuracy: 1e-9)
-        XCTAssertEqual(InkWidthScale.snapped(30), 20, accuracy: 1e-9)
+        XCTAssertEqual(pens.snapped(0.73), 0.7, accuracy: 1e-9)
+        XCTAssertEqual(pens.snapped(4.2), 4, accuracy: 1e-9)
+        XCTAssertEqual(pens.snapped(4.3), 4.5, accuracy: 1e-9)
+        XCTAssertEqual(pens.snapped(30), 20, accuracy: 1e-9)
+        // The highlighter and tape run evenly over their own ranges.
+        let highlighter = InkWidthScale.of(.highlighter)
+        XCTAssertEqual(highlighter.width(at: 0), 1, accuracy: 1e-9)
+        XCTAssertEqual(highlighter.width(at: 1), 30, accuracy: 1e-9)
+        XCTAssertEqual(highlighter.width(at: 0.5), 15.5, accuracy: 1e-9)
+        XCTAssertEqual(InkWidthScale.of(.tape).snapped(1), 3, accuracy: 1e-9)
+    }
+
+    /// docs/spec/tools/width-steps.md: three steps per pen, thin to thick, the default in the middle.
+    func testEveryPenHasItsThreeStepsWithTheDefaultInTheMiddle() {
+        let table: [InkPen: [Double]] = [
+            .ballpoint: [0.3, 0.5, 1.0], .fountain: [0.5, 0.7, 1.4], .pencil: [0.3, 0.6, 1.2], .highlighter: [3, 5, 8],
+            .calligraphy: [1, 2, 4], .softPaint: [2, 4, 8], .brush: [0.8, 1.5, 3], .tape: [5, 8, 12], .watercolor: [8, 14, 20],
+            .eraser: [2, 5, 12],
+        ]
+        for pen in InkPen.allCases {
+            XCTAssertEqual(InkWidthSteps.steps(pen), table[pen], pen.rawValue)
+            XCTAssertEqual(InkWidthSteps.defaultWidth(pen), table[pen]?[1], pen.rawValue)
+            XCTAssertTrue(InkWidthSteps.steps(pen).allSatisfy(InkWidthSteps.range(pen).contains), pen.rawValue)
+        }
+    }
+
+    func testOnlyAWidthThatIsAStepIsMarked() {
+        let steps = InkWidthSteps.steps(.ballpoint)
+        XCTAssertEqual(InkWidthPicker.selected(0.5, in: steps), 1)
+        XCTAssertNil(InkWidthPicker.selected(0.7, in: steps), "a width of its own marks no step")
     }
 
     func testTheDotsAreTheirRelativeSize() {

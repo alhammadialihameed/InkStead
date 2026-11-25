@@ -713,9 +713,11 @@ final class InkGalleryUITests: XCTestCase {
     func testWidthPickerAndSliderReadMillimeters() {
         let thick = app.buttons["1.0 millimeters"].firstMatch
         XCTAssertTrue(thick.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["0.5 millimeters"].firstMatch.isSelected, "the default is the middle step")
         thick.tap()
         XCTAssertTrue(thick.isSelected)
-        XCTAssertTrue(app.staticTexts["gallery.width.log"].label.hasPrefix("Width 2,"), app.staticTexts["gallery.width.log"].label)
+        XCTAssertTrue(app.staticTexts["gallery.width.log"].label.hasPrefix("Pen 1.0,"), app.staticTexts["gallery.width.log"].label)
+        XCTAssertFalse(app.buttons["0.5 millimeters"].firstMatch.isSelected)
         let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Width' AND value CONTAINS 'millimeters'")).firstMatch
         XCTAssertTrue(slider.exists)
         XCTAssertEqual(slider.value as? String, "0.7 millimeters")

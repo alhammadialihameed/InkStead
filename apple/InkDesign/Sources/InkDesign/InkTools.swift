@@ -142,29 +142,76 @@ private struct InkSwatchButtonBody: View {
 
 // MARK: Width picker
 
+/// The pens, for their width steps and slider range (docs/spec/tools/width-steps.md).
+public enum InkPen: String, CaseIterable, Sendable {
+    case ballpoint, fountain, pencil, highlighter, calligraphy, softPaint, brush, tape, watercolor, eraser
+}
+
+/// The three width steps of each pen, thin to thick, its default in the middle (the owner's choice, 2026-11-24), and
+/// the range of the Width slider. The same numbers on every platform.
+public enum InkWidthSteps {
+    public static func steps(_ pen: InkPen) -> [Double] {
+        switch pen {
+        case .ballpoint: [0.3, 0.5, 1.0]
+        case .fountain: [0.5, 0.7, 1.4]
+        case .pencil: [0.3, 0.6, 1.2]
+        case .highlighter: [3, 5, 8]
+        case .calligraphy: [1, 2, 4]
+        case .softPaint: [2, 4, 8]
+        case .brush: [0.8, 1.5, 3]
+        case .tape: [5, 8, 12]
+        case .watercolor: [8, 14, 20]
+        case .eraser: [2, 5, 12]
+        }
+    }
+
+    /// The pen's default width: the middle step.
+    public static func defaultWidth(_ pen: InkPen) -> Double { steps(pen)[1] }
+
+    /// The Width slider's range: 0.1 to 20 mm for pens, 1 to 30 mm for the highlighter, 3 to 30 mm for tape.
+    public static func range(_ pen: InkPen) -> ClosedRange<Double> {
+        switch pen {
+        case .highlighter: 1...30
+        case .tape: 3...30
+        case .eraser: 1...20
+        default: 0.1...20
+        }
+    }
+}
+
 /// The numbers of the width picker and slider.
-public enum InkWidthScale {
-    /// The two-part track: the first half covers 0.1 to 2 mm, where most writing happens, the second 2 to 20 mm.
-    public static let range: ClosedRange<Double> = 0.1...20
-    static let knee = 2.0
+public struct InkWidthScale: Sendable {
+    public let range: ClosedRange<Double>
+    /// Where the second half of the track starts: 2 mm for pens, so the first half covers 0.1 to 2 mm, where most
+    /// writing happens. Ranges that start at 1 mm or more are one even scale.
+    let knee: Double?
+
+    public init(range: ClosedRange<Double>) {
+        self.range = range
+        knee = range.lowerBound < 1 && range.upperBound > 2 ? 2 : nil
+    }
+
+    public static func of(_ pen: InkPen) -> InkWidthScale { InkWidthScale(range: InkWidthSteps.range(pen)) }
 
     /// The width at a place on the track, 0…1.
-    public static func width(at position: Double) -> Double {
+    public func width(at position: Double) -> Double {
         let p = min(max(position, 0), 1)
+        guard let knee else { return range.lowerBound + (range.upperBound - range.lowerBound) * p }
         return p <= 0.5 ? range.lowerBound + (knee - range.lowerBound) * p / 0.5 : knee + (range.upperBound - knee) * (p - 0.5) / 0.5
     }
 
     /// The place on the track of a width.
-    public static func position(of width: Double) -> Double {
+    public func position(of width: Double) -> Double {
         let w = min(max(width, range.lowerBound), range.upperBound)
+        guard let knee else { return (w - range.lowerBound) / (range.upperBound - range.lowerBound) }
         return w <= knee ? 0.5 * (w - range.lowerBound) / (knee - range.lowerBound) : 0.5 + 0.5 * (w - knee) / (range.upperBound - knee)
     }
 
     /// The ticks the slider snaps to: every 0.1 mm up to 2 mm, every 0.5 mm after.
-    public static func snapped(_ width: Double) -> Double {
+    public func snapped(_ width: Double) -> Double {
         let w = min(max(width, range.lowerBound), range.upperBound)
-        let step = w <= knee ? 0.1 : 0.5
-        return (w / step).rounded() * step
+        let step = w <= 2 ? 0.1 : 0.5
+        return min(max((w / step).rounded() * step, range.lowerBound), range.upperBound)
     }
 
     /// The dot of a width in the picker: its real size relative to the others, from 4 pt to 18 pt.
@@ -179,10 +226,11 @@ public enum InkWidthScale {
     }
 }
 
-/// Three quick widths for the pen in hand, each a dot at its real relative size; the chosen one is marked. A long press
-/// (or VoiceOver's "More widths" action) opens the Width slider. VoiceOver: "Width, 0.5 millimeters, selected, 2 of 3".
+/// Three quick widths for the pen in hand (its steps from `InkWidthSteps`), each a dot at its real relative size; the
+/// one that is the pen's width is marked, none when the pen has another width. A long press (or VoiceOver's "More
+/// widths" action) opens the Width slider. VoiceOver: "Width, 0.5 millimeters, selected, 2 of 3".
 public struct InkWidthPicker: View {
-    @Binding private var selection: Int
+    @Binding private var width: Double
     private let widths: [Double]
     private let spoken: (Double) -> String
     private let moreLabel: Text
@@ -192,32 +240,39 @@ public struct InkWidthPicker: View {
     @Environment(\.isEnabled) private var isEnabled
 
     /// - Parameters:
-    ///   - widths: the pen's three saved widths, thin to thick, in millimeters.
+    ///   - width: the pen's width in millimeters.
+    ///   - widths: the pen's three steps, thin to thick (`InkWidthSteps.steps(_:)`).
     ///   - spoken: "0.5 millimeters" for VoiceOver.
-    public init(selection: Binding<Int>, widths: [Double], spoken: @escaping (Double) -> String, moreLabel: Text, onMore: @escaping () -> Void) {
-        _selection = selection
+    public init(width: Binding<Double>, widths: [Double], spoken: @escaping (Double) -> String, moreLabel: Text, onMore: @escaping () -> Void) {
+        _width = width
         self.widths = widths
         self.spoken = spoken
         self.moreLabel = moreLabel
         self.onMore = onMore
     }
 
+    /// The marked step, nil when the width is none of them.
+    static func selected(_ width: Double, in widths: [Double]) -> Int? {
+        widths.firstIndex { abs($0 - width) < 0.001 }
+    }
+
     public var body: some View {
+        let selection = Binding<Int?>(get: { Self.selected(width, in: widths) }, set: { if let i = $0 { width = widths[i] } })
         #if os(iOS)
-        InkWidthSegments(selection: $selection, widths: widths, spoken: spoken, onMore: onMore)
+        InkWidthSegments(selection: selection, widths: widths, spoken: spoken, onMore: onMore)
             .frame(height: Tokens.Size.hitTarget)
             .accessibilityAction(named: moreLabel, onMore)
-            .sensoryFeedback(.selection, trigger: selection)
+            .sensoryFeedback(.selection, trigger: width)
         #else
         HStack(spacing: 0) {
-            ForEach(Array(widths.enumerated()), id: \.offset) { index, width in
-                Button { selection = index } label: {
-                    Circle().fill(WidthPickerTokens.dot(colors)).frame(width: InkWidthScale.dot(width, among: widths))
+            ForEach(Array(widths.enumerated()), id: \.offset) { index, step in
+                Button { width = step } label: {
+                    Circle().fill(WidthPickerTokens.dot(colors)).frame(width: InkWidthScale.dot(step, among: widths))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
-                        .background(index == selection ? WidthPickerTokens.thumb(colors) : .clear)
+                        .background(index == selection.wrappedValue ? WidthPickerTokens.thumb(colors) : .clear)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: spoken(width)))
+                .accessibilityLabel(Text(verbatim: spoken(step)))
             }
         }
         .background(WidthPickerTokens.track(colors))
@@ -229,7 +284,7 @@ public struct InkWidthPicker: View {
 /// UISegmentedControl with the dots as segment images and backgrounds made from the tokens (SwiftUI's segmented
 /// Picker can't draw the chosen segment's edge).
 struct InkWidthSegments: UIViewRepresentable {
-    @Binding var selection: Int
+    @Binding var selection: Int?
     let widths: [Double]
     let spoken: (Double) -> String
     let onMore: () -> Void
@@ -259,7 +314,7 @@ struct InkWidthSegments: UIViewRepresentable {
             image.accessibilityLabel = spoken(width)
             control.setImage(image, forSegmentAt: index)
         }
-        control.selectedSegmentIndex = selection
+        control.selectedSegmentIndex = selection ?? UISegmentedControl.noSegment
         control.isEnabled = isEnabled
         let track = Self.plate(UIColor(WidthPickerTokens.track(colors)), edge: nil)
         let thumb = Self.plate(UIColor(WidthPickerTokens.thumb(colors)), edge: UIColor(WidthPickerTokens.selectedEdge(colors)))
@@ -293,7 +348,7 @@ struct InkWidthSegments: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject {
-        var set: (Int) -> Void = { _ in }
+        var set: (Int?) -> Void = { _ in }
         var onMore: () -> Void = {}
 
         @objc func changed(_ control: UISegmentedControl) { set(control.selectedSegmentIndex) }
@@ -312,15 +367,18 @@ struct InkWidthSegments: UIViewRepresentable {
 public struct InkWidthSlider: View {
     @Binding private var width: Double
     private let label: Text
+    private let scale: InkWidthScale
     private let ink: Color
     private let spoken: (Double) -> String
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(_ label: Text, width: Binding<Double>, ink: Color, spoken: @escaping (Double) -> String) {
+    /// - Parameter pen: the pen in hand, for its range (`InkWidthSteps.range(_:)`).
+    public init(_ label: Text, width: Binding<Double>, pen: InkPen, ink: Color, spoken: @escaping (Double) -> String) {
         _width = width
         self.label = label
+        scale = .of(pen)
         self.ink = ink
         self.spoken = spoken
     }
@@ -345,15 +403,15 @@ public struct InkWidthSlider: View {
                 .frame(height: 24)
                 .padding(.horizontal, Tokens.Spacing.s4)
                 .accessibilityHidden(true)
-            InkWidthTrack(width: $width)
+            InkWidthTrack(width: $width, scale: scale)
                 .frame(height: Tokens.Size.hitTarget)
                 .accessibilityElement()
                 .accessibilityLabel(label)
                 .accessibilityValue(Text(verbatim: spoken(width)))
                 .accessibilityAdjustableAction { direction in
-                    let p = InkWidthScale.position(of: width)
-                    let next = InkWidthScale.snapped(InkWidthScale.width(at: p + (direction == .increment ? 0.025 : -0.025)))
-                    width = next == width ? InkWidthScale.snapped(width + (direction == .increment ? 0.1 : -0.1)) : next
+                    let p = scale.position(of: width)
+                    let next = scale.snapped(scale.width(at: p + (direction == .increment ? 0.025 : -0.025)))
+                    width = next == width ? scale.snapped(width + (direction == .increment ? 0.1 : -0.1)) : next
                 }
         }
     }
@@ -364,6 +422,7 @@ public struct InkWidthSlider: View {
 /// image (with the ticks) and the bar thumb in its halo are made from the tokens.
 struct InkWidthTrack: UIViewRepresentable {
     @Binding var width: Double
+    let scale: InkWidthScale
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
@@ -383,7 +442,8 @@ struct InkWidthTrack: UIViewRepresentable {
     func updateUIView(_ slider: UISlider, context: Context) {
         context.coordinator.set = { width = $0 }
         context.coordinator.get = { width }
-        if !slider.isTracking { slider.value = Float(InkWidthScale.position(of: width)) }
+        context.coordinator.scale = scale
+        if !slider.isTracking { slider.value = Float(scale.position(of: width)) }
         slider.isEnabled = isEnabled
         slider.semanticContentAttribute = layoutDirection == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
         let track = Self.track(UIColor(isEnabled ? WidthSliderTokens.track(colors) : WidthSliderTokens.disabled(colors)),
@@ -424,10 +484,11 @@ struct InkWidthTrack: UIViewRepresentable {
     final class Coordinator: NSObject {
         var set: (Double) -> Void = { _ in }
         var get: () -> Double = { 0 }
+        var scale = InkWidthScale.of(.ballpoint)
         private let haptic = UISelectionFeedbackGenerator()
 
         @objc func changed(_ slider: UISlider) {
-            let value = InkWidthScale.snapped(InkWidthScale.width(at: Double(slider.value)))
+            let value = scale.snapped(scale.width(at: Double(slider.value)))
             guard value != get() else { return }
             set(value)
             haptic.selectionChanged()
@@ -437,10 +498,10 @@ struct InkWidthTrack: UIViewRepresentable {
 #else
 struct InkWidthTrack: View {
     @Binding var width: Double
+    let scale: InkWidthScale
 
     var body: some View {
-        Slider(value: Binding(get: { InkWidthScale.position(of: width) },
-                              set: { width = InkWidthScale.snapped(InkWidthScale.width(at: $0)) }))
+        Slider(value: Binding(get: { scale.position(of: width) }, set: { width = scale.snapped(scale.width(at: $0)) }))
     }
 }
 #endif

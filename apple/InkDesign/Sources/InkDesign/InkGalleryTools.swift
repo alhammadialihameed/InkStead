@@ -32,19 +32,19 @@ struct InkGallerySwatches: View {
 }
 
 struct InkGalleryWidths: View {
-    @State private var chosen = 1
+    @State private var pen = InkWidthSteps.defaultWidth(.ballpoint)
     @State private var width = 0.7
     @State private var more = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            InkWidthPicker(selection: $chosen, widths: [0.3, 0.5, 1.0], spoken: { "\($0) millimeters" },
+            InkWidthPicker(width: $pen, widths: InkWidthSteps.steps(.ballpoint), spoken: { String(format: "%.1f millimeters", $0) },
                            moreLabel: Text("More widths")) { more += 1 }
                 .frame(width: 180)
                 .accessibilityIdentifier("gallery.widthPicker")
-            InkWidthSlider(Text("Width"), width: $width, ink: Tokens.Ink.inkBlue, spoken: { String(format: "%.1f millimeters", $0) })
+            InkWidthSlider(Text("Width"), width: $width, pen: .fountain, ink: Tokens.Ink.inkBlue, spoken: { String(format: "%.1f millimeters", $0) })
                 .accessibilityIdentifier("gallery.widthSlider")
-            Text("Width \(chosen), more \(more), slider \(width, format: .number.precision(.fractionLength(1)))")
+            Text("Pen \(pen, format: .number.precision(.fractionLength(1))), more \(more), slider \(width, format: .number.precision(.fractionLength(1)))")
                 .font(.caption).accessibilityIdentifier("gallery.width.log")
         }
     }
