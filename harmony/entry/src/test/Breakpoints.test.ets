@@ -15,6 +15,19 @@ export default function breakpointsTest() {
       expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(1280))).assertTrue();
     });
 
+    // Per device (as Android's AppLayoutWindowsTest): the sidebar from 840 vp, the tab bar below,
+    // the unfolded foldable and the tablet in portrait included.
+    it('eachDeviceWindowGetsItsLayout', 0, () => {
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(412))).assertFalse(); // phone
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(360))).assertFalse(); // foldable, folded
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(673))).assertFalse(); // foldable, unfolded
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(800))).assertFalse(); // tablet, portrait
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(1280))).assertTrue(); // tablet, landscape
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(915))).assertTrue(); // phone, landscape
+      expect(Breakpoints.usesSidebar(Breakpoints.fromWidth(839))).assertFalse();
+      expect(Breakpoints.isPhone(Breakpoints.fromWidth(673))).assertFalse();
+    });
+
     it('picksGridColumnsPerBreakpoint', 0, () => {
       expect(Breakpoints.gridColumns(Breakpoints.SM)).assertEqual(2);
       expect(Breakpoints.gridColumns(Breakpoints.MD)).assertEqual(3);

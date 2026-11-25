@@ -60,16 +60,6 @@ export function folderColorHex(name: string | null | undefined, dark: boolean): 
   return c === undefined ? undefined : (dark ? c.dark : c.light);
 }
 
-/** '#RRGGBB' with an alpha in front ('#AARRGGBB'), for the tinted tile background. */
-export function withAlpha(hex: string, alpha: number): string {
-  const rgb = hex.startsWith('#') ? hex.substring(1) : hex;
-  if (rgb.length !== 6) {
-    return hex;
-  }
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
-  return `#${(a < 16 ? '0' : '') + a.toString(16).toUpperCase()}${rgb.toUpperCase()}`;
-}
-
 /**
  * The HarmonyOS system symbol (sys.symbol.<name>) closest to the spec's icon for a symbol name,
  * '' for none or an unknown name. LooksViews maps these to $r literals.

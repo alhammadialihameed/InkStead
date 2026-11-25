@@ -29,7 +29,6 @@ import { NoteProperty, BaseResult, BaseRow, BaseView } from 'libinkstead_ohos.so
 import { inkContextMenu, inkSheet } from '../design/SheetStyle';
 import { IconPaths } from '../design/IconPaths';
 import { ReadingFont } from '../design/ReadingFont';
-import { withAlpha } from '../markdown/Callouts';
 import { plural } from '../study/StudyText';
 import { langOf } from './Dates';
 import {
@@ -424,7 +423,7 @@ export struct BasesView {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget })
     .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
-    .backgroundColor(withAlpha(this.c().surfaceSunken, 0.5))
+    .backgroundColor(this.c().surfaceSunken)
     .border({ width: { bottom: 1 }, color: this.c().outline })
     .accessibilityGroup(true)
     .id(`baseGroup-${line.group}`)
@@ -499,7 +498,7 @@ export struct BasesView {
           .height('100%')
           .padding(Spacing.s2)
           .borderRadius(14)
-          .backgroundColor(this.isDropTarget(gi) ? withAlpha(this.c().accentContainer, 0.5) : this.c().surfaceSunken)
+          .backgroundColor(this.isDropTarget(gi) ? this.c().accentContainer : this.c().surfaceSunken)
           .border(this.isDropTarget(gi) ? { width: 2, color: this.c().accent, radius: 14 } : { width: 0, radius: 14 })
           .onDragEnter(() => {
             this.dragOver = gi;

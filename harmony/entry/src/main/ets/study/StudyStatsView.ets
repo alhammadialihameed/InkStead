@@ -11,13 +11,14 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { Study } from './StudyCore';
-import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { deckTitle, StudyColors } from './StudyFormat';
 import { HeatLegend, Heatmap } from './StudyPieces';
 import { amountText, plural, str, strArgs, studyLocale } from './StudyText';
 import { subjectName } from './StudyTimer';
 import { inkMenu } from '../design/SheetStyle';
 import { forecastTotals, reviewTotals, STAT_RANGES, statRange } from './StatsMath';
 import { InkButton, InkButtonVariant } from 'inkdesign';
+import { solidMix } from '../design/ColorMix';
 
 class StatTile {
   key: string;
@@ -294,13 +295,13 @@ export struct StudyStatsView {
           .fontColor(this.c().onSurface)
           .layoutWeight(1)
         this.legend(this.c().accent, $r('app.string.study_right'))
-        this.legend(withAlpha(this.c().accent, 0.35), $r('app.string.study_again'))
+        this.legend(solidMix(this.c().accent, this.c().surfaceRaised, 0.35), $r('app.string.study_again'))
       }
       .width('100%')
 
       // Today is marked, in the highlighter's yellow.
       this.barChart(bars(s.rightPerDay.map((r: number, i: number) => r + (s.againPerDay[i] ?? 0)), s.rightPerDay),
-        withAlpha(this.c().accent, 0.35), this.c().accent, '', StudyColors.TODAY, this.reviewsLabel(s))
+        solidMix(this.c().accent, this.c().surfaceRaised, 0.35), this.c().accent, '', StudyColors.TODAY, this.reviewsLabel(s))
       this.axis([-(s.rightPerDay.length - 1), -Math.floor(s.rightPerDay.length / 2), 0])
     }
     .flexGrow(1)
@@ -325,7 +326,7 @@ export struct StudyStatsView {
       .width('100%')
 
       // The forecast follows the range: the next 7 or 30 days.
-      this.barChart(bars(this.forecast(s), []), withAlpha(this.c().accent, 0.45), withAlpha(this.c().accent, 0.45),
+      this.barChart(bars(this.forecast(s), []), solidMix(this.c().accent, this.c().surfaceRaised, 0.45), solidMix(this.c().accent, this.c().surfaceRaised, 0.45),
         StudyColors.TODAY, '', this.forecastLabel(s))
       this.axis([0, Math.floor((this.forecast(s).length - 1) / 2), Math.max(0, this.forecast(s).length - 1)])
     }
@@ -351,7 +352,7 @@ export struct StudyStatsView {
       }
       .width('100%')
 
-      this.barChart(bars(t.minutesPerDay, []), withAlpha(this.c().accent, 0.6), this.c().accent, '', '',
+      this.barChart(bars(t.minutesPerDay, []), solidMix(this.c().accent, this.c().surfaceRaised, 0.6), this.c().accent, '', '',
         this.minutesBlocks(t.minutes, t.blocks))
       this.axis([-(t.minutesPerDay.length - 1), -Math.floor(t.minutesPerDay.length / 2), 0])
       ForEach(t.subjects.slice().sort((a: SubjectTime, b: SubjectTime) => b.minutes - a.minutes).slice(0, 5),

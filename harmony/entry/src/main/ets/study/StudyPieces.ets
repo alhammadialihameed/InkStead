@@ -10,10 +10,11 @@ import { FontWeights, Ink, Radius, Spacing, ThemeColors, TypeSize } from '../des
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { CardSide } from './CardSide';
 import { waitingIn } from './StudyCore';
-import { heatLevel, lastN, StudyColors, withAlpha } from './StudyFormat';
+import { heatLevel, lastN, StudyColors } from './StudyFormat';
 import { heatStart, monthStarts, MonthStart } from './StatsMath';
 import { plural, str, studyLocale } from './StudyText';
 import { RollingCount } from '../design/Motion';
+import { solidMix } from '../design/ColorMix';
 
 // Pieces of the Study place (flow 6): the streak, the daily goal, the week, the heat map, the
 // rating bar and the deck tiles.
@@ -23,11 +24,11 @@ export function heatColor(level: number, c: ThemeColors): string {
     case 0:
       return c.surfaceSunken;
     case 1:
-      return withAlpha(c.accent, 0.25);
+      return solidMix(c.accent, c.surfaceRaised, 0.25);
     case 2:
-      return withAlpha(c.accent, 0.45);
+      return solidMix(c.accent, c.surfaceRaised, 0.45);
     case 3:
-      return withAlpha(c.accent, 0.7);
+      return solidMix(c.accent, c.surfaceRaised, 0.7);
     default:
       return c.accent;
   }
@@ -462,7 +463,7 @@ export struct DeckTile {
             .width('100%')
             .height(110)
             .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
+            .border({ width: 1, color: this.c().outline, radius: Radius.l })
         }
         .width('100%')
         .padding({ left: 18, right: 18 })
@@ -472,7 +473,7 @@ export struct DeckTile {
             .width('100%')
             .height(110)
             .backgroundColor(this.c().surfaceRaised)
-            .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
+            .border({ width: 1, color: this.c().outline, radius: Radius.l })
         }
         .width('100%')
         .padding({ left: 9, right: 9 })

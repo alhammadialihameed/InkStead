@@ -39,6 +39,14 @@ class Counting(unittest.TestCase):
         ]:
             self.assertEqual(check.count(text, platform), {}, text)
 
+    def test_a_native_control_marked_with_its_reason_is_not_counted(self):
+        marked = "Tabs({ barPosition: BarPosition.End }) {  // ink-native: HDS tab bar is the system Tabs (#236)"
+        self.assertEqual(check.count(marked, "arkts"), {})
+        # The mark needs a reason, and only covers its own line.
+        self.assertEqual(check.count("Tabs({ index: 0 }) {  // ink-native:", "arkts"), {"raw-control": 1})
+        self.assertEqual(check.count("// ink-native: HDS tab bar is the system Tabs\nTabs({ index: 0 }) {", "arkts"),
+                         {"raw-control": 1})
+
     def test_fixed_colors_and_opacity_on_tokens(self):
         self.assertEqual(check.count("Color(red: 0.2, green: 0.4, blue: 0.6)", "swift"), {"fixed-color": 1})
         self.assertEqual(check.count("colors.accent.opacity(0.4)", "swift"), {"token-opacity": 1})

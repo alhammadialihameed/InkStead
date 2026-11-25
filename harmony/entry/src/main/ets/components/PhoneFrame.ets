@@ -35,7 +35,7 @@ export struct PhoneFrame {
   };
 
   build() {
-    Tabs({ barPosition: BarPosition.End, index: this.currentTab }) {
+    Tabs({ barPosition: BarPosition.End, index: this.currentTab }) { // ink-native: HDS tab bar is the system Tabs holding InkTabBarItem (#236)
       ForEach(PHONE_TABS, (tab: NavItem, index: number) => {
         TabContent() {
           Column() {
