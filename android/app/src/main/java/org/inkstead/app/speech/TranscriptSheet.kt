@@ -103,6 +103,8 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.InkToolbarToggle
+import org.inkstead.inkdesign.TranscriptTokens
 
 /**
  * The transcript of a notebook's recording (AUD-08 to AUD-11, flow 5): a 420 dp panel beside the
@@ -275,13 +277,7 @@ private fun ColumnScope.TranscriptBody(
             Text(sub, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2)
         }
         if (t != null && t.cues.isNotEmpty()) {
-            IconButton(
-                onClick = { searching = !searching; if (!searching) query = "" },
-                colors = IconButtonDefaults.iconButtonColors(containerColor = if (searching) ink.accentContainer else Color.Transparent, contentColor = ink.onSurface),
-                modifier = Modifier.testTag("transcriptSearchButton"),
-            ) {
-                Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.transcript_search))
-            }
+            InkToolbarToggle(painterResource(R.drawable.ic_search), stringResource(R.string.transcript_search), searching, { searching = it; if (!it) query = "" }, modifier = Modifier.testTag("transcriptSearchButton"))
         }
         if (t != null) {
             Box {
@@ -319,7 +315,7 @@ private fun ColumnScope.TranscriptBody(
         }
         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.transcript_close), onDismiss, modifier = Modifier.testTag("closeTranscript"), tint = ink.onSurface)
     }
-    HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
+    HorizontalDivider(color = ink.outline)
 
     Status(job, t, percent, heldBack, onTranscribe = { queue(again = it) }, onStop = { j -> SpeechQueue.cancel(j) })
 
@@ -493,9 +489,9 @@ private fun Paragraph(
             .clip(shape)
             .background(
                 when {
-                    inSelection -> ink.accent.copy(alpha = 0.12f)
+                    inSelection -> ink.accentContainer
                     hit -> ink.warningContainer
-                    current -> ink.accentContainer.copy(alpha = 0.45f)
+                    current -> TranscriptTokens.current(ink)
                     else -> Color.Transparent
                 },
             )
@@ -589,7 +585,7 @@ private fun Pending() {
 @Composable
 private fun SelectionFooter(passages: Int, onInsert: (() -> Unit)?, onCopy: (() -> Unit)?, onPlay: () -> Unit) {
     val ink = LocalInkColors.current
-    HorizontalDivider(color = ink.outline.copy(alpha = 0.5f))
+    HorizontalDivider(color = ink.outline)
     Column(Modifier.fillMaxWidth().background(ink.surfaceRaised).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp).testTag("transcriptSelection")) {
         Text(
             if (passages > 0) pluralStringResource(R.plurals.transcript_passages, passages, passages) else stringResource(R.string.transcript_nothing_said),
@@ -615,7 +611,7 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, percent: Int?, held
     val card = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).clip(RoundedCornerShape(14.dp))
     when {
         job != null && job.state in setOf(SpeechJobState.Queued, SpeechJobState.Running, SpeechJobState.Paused) -> Column(
-            card.background(ink.accentContainer.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 12.dp).testTag("transcribingCard"),
+            card.background(TranscriptTokens.card(ink)).padding(horizontal = 14.dp, vertical = 12.dp).testTag("transcribingCard"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                 Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
@@ -720,7 +716,7 @@ private fun EditDialog(title: String, initial: String, onDismiss: () -> Unit, on
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = value, onValueChange = { value = it }, modifier = Modifier.fillMaxWidth()) },
+        text = { InkTextField(value, { value = it }, title, showLabel = false, lines = 2) },
         confirmButton = { InkButton(stringResource(R.string.voice_save), { onSave(value) }, style = InkButtonStyle.Quiet) },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )

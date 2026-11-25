@@ -157,13 +157,8 @@
     "android/app/src/main/java/org/inkstead/app/scan/ScanSaveSheet.kt": {
       "raw-control": 4
     },
-    "android/app/src/main/java/org/inkstead/app/speech/TranscriptSheet.kt": {
-      "raw-control": 2,
-      "token-opacity": 5
-    },
     "android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt": {
-      "raw-control": 2,
-      "token-opacity": 7
+      "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/study/CardMarks.kt": {
       "token-opacity": 1
@@ -181,18 +176,8 @@
     "android/app/src/main/java/org/inkstead/app/study/ReviewSession.kt": {
       "raw-control": 1
     },
-    "android/app/src/main/java/org/inkstead/app/study/StudyFormat.kt": {
-      "fixed-color": 8
-    },
-    "android/app/src/main/java/org/inkstead/app/study/StudyPieces.kt": {
-      "fixed-color": 4,
-      "token-opacity": 5
-    },
     "android/app/src/main/java/org/inkstead/app/study/StudyScreen.kt": {
       "token-opacity": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/study/StudyStats.kt": {
-      "token-opacity": 7
     },
     "android/app/src/main/java/org/inkstead/app/study/StudyTimerViews.kt": {
       "token-opacity": 1

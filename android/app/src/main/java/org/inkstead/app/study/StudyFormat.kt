@@ -3,6 +3,7 @@
 package org.inkstead.app.study
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import org.inkstead.app.R
 import java.time.Instant
@@ -12,18 +13,26 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.inkdesign.DeckTileTokens
+import org.inkstead.inkdesign.StudyStatisticsTokens
 
 /** The colors of new, learning and due counts and of the ratings (design flow 6). */
+/** The study screens' colors, from the deck tile and study statistics elements' tokens in the theme. */
 object StudyColors {
-    val new = Color(0xFF3A62C9)
-    val learning = Color(0xFFB0611F)
-    val due = Color(0xFF3F8A4F)
-    val again = Color(0xFFC94A4A)
-    val hard = Color(0xFFD49A3A)
-    val good = Color(0xFF4E9A62)
-    val easy = Color(0xFF5578C9)
-    val today = Color(0xFFF2D46B)
+    val new: Color @Composable get() = DeckTileTokens.new(LocalInkColors.current)
+    val learning: Color @Composable get() = DeckTileTokens.learning(LocalInkColors.current)
+    val due: Color @Composable get() = DeckTileTokens.due(LocalInkColors.current)
+    val again: Color @Composable get() = StudyStatisticsTokens.again(LocalInkColors.current)
+    val hard: Color @Composable get() = StudyStatisticsTokens.hard(LocalInkColors.current)
+    val good: Color @Composable get() = StudyStatisticsTokens.good(LocalInkColors.current)
+    val easy: Color @Composable get() = StudyStatisticsTokens.easy(LocalInkColors.current)
 
+    /** Today on charts: the highlighter's yellow, the same in every theme. */
+    val today: Color get() = InkTokens.Ink.hlYellow
+
+    @Composable
     fun rating(r: Int): Color = when (r) {
         1 -> again
         2 -> hard

@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -122,10 +123,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.inkstead.inkdesign.AssistantMessagesTokens
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.RecordingBarTokens
 
 /**
  * Voice notes (AUD-07): the conversations of `Voice notes/` as a chat of voice, text and photo
@@ -286,7 +289,7 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
             }
         }
         androidx.compose.material3.HorizontalDivider(color = ink.outline)
-        Box(Modifier.weight(1f).fillMaxWidth().background(ink.surfaceSunken.copy(alpha = 0.5f))) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(ink.surfaceSunken)) {
             if (state.loaded && state.messages.isEmpty() && !recordingHere) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -425,7 +428,7 @@ private fun MessageRow(
                 modifier = Modifier
                     .then(if (voice) Modifier.widthIn(max = 520.dp).fillMaxWidth() else Modifier.widthIn(max = 520.dp))
                     .clip(shape)
-                    .background(if (message.kind == VoiceMessageKind.Text) ink.accentContainer.copy(alpha = 0.6f) else ink.surfaceRaised)
+                    .background(if (message.kind == VoiceMessageKind.Text) AssistantMessagesTokens.mine(ink) else ink.surfaceRaised)
                     .then(if (message.kind == VoiceMessageKind.Text) Modifier else Modifier.border(1.dp, ink.outline, shape))
                     .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.voice_more))
                     .padding(start = if (voice) 12.dp else 16.dp, end = 16.dp, top = if (voice) 12.dp else 10.dp, bottom = if (voice) 12.dp else 10.dp)
@@ -551,7 +554,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
             color = when {
                 file == null -> ink.surfaceSunken
                 playing -> ink.accent
-                else -> ink.accentContainer.copy(alpha = 0.6f)
+                else -> AssistantMessagesTokens.mine(ink)
             },
             contentColor = if (playing) ink.onAccent else if (file != null) ink.accent else ink.onSurfaceMuted,
             modifier = Modifier.size(Size.hitTarget).padding(5.dp).testTag("voicePlay"),
@@ -621,7 +624,7 @@ private fun PulseDot(color: Color, size: androidx.compose.ui.unit.Dp = 8.dp) {
             on = !on
         }
     }
-    Box(Modifier.size(size).clip(CircleShape).background(color.copy(alpha = if (on || !pulse) 1f else 0.35f)))
+    Box(Modifier.size(size).clip(CircleShape).alpha(if (on || !pulse) 1f else 0.35f).background(color))
 }
 
 /** Waveform bars, 3 wide; the played part in the accent. Heights come from the id, not the audio. */
@@ -629,7 +632,7 @@ private fun PulseDot(color: Color, size: androidx.compose.ui.unit.Dp = 8.dp) {
 private fun Bars(progress: Float, seed: Int, modifier: Modifier) {
     val ink = LocalInkColors.current
     val heights = remember(seed) { org.inkstead.app.audio.waveform(seed, 50) }
-    val muted = ink.outlineStrong.copy(alpha = 0.45f)
+    val muted = AssistantMessagesTokens.wave(ink)
     val accent = ink.accent
     androidx.compose.foundation.Canvas(modifier.width(248.dp).height(26.dp).clearAndSetSemantics { }) {
         val w = 3.dp.toPx()
@@ -814,7 +817,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     // the same place in the tree, so the finger that holds it keeps its gesture.
     val locked = live?.locked == true
     Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().background(if (recordingHere) ink.surfaceRaised else ink.surfaceSunken.copy(alpha = 0.5f))) {
+        Column(Modifier.fillMaxWidth().background(if (recordingHere) ink.surfaceRaised else ink.surfaceSunken)) {
             if (recordingHere) HorizontalRule()
             if (!recordingHere) {
                 Text(
@@ -960,7 +963,7 @@ private fun RecordingBar(live: VoiceNoteRecorder.Live, level: Float, onCancel: (
         PulseDot(ink.danger, 12.dp)
         Text(AudioTime.format(elapsed), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface, modifier = Modifier.widthIn(min = 44.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).height(34.dp).clearAndSetSemantics { }) {
-            levels.value.forEach { v -> Box(Modifier.width(3.dp).height((6 + 28 * v).dp).clip(RoundedCornerShape(2.dp)).background(ink.accent.copy(alpha = 0.45f))) }
+            levels.value.forEach { v -> Box(Modifier.width(3.dp).height((6 + 28 * v).dp).clip(RoundedCornerShape(2.dp)).background(RecordingBarTokens.recorded(ink))) }
         }
         if (live.locked) {
             InkButton(stringResource(R.string.cancel), onCancel, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_chevron_left), modifier = Modifier.testTag("voiceCancel"))
@@ -1069,7 +1072,7 @@ private fun TextDialog(title: String, hint: String?, initial: String, confirm: S
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = value, onValueChange = { value = it }, modifier = Modifier.fillMaxWidth().testTag("voiceDialogText"))
+                InkTextField(value, { value = it }, title, modifier = Modifier.testTag("voiceDialogText"), showLabel = false)
             }
         },
         confirmButton = { InkButton(confirm, { onConfirm(value.trim()) }, style = InkButtonStyle.Quiet, enabled = value.isNotBlank()) },
