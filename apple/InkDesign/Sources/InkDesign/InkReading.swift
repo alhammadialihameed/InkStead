@@ -7,29 +7,6 @@ import SwiftUI
 // field's edges around them), so they are our own views from the element tokens. The same names as on Android and
 // HarmonyOS.
 
-/// A button that draws only its label in the element's tokens (disabled colors included) with the press scale; unlike
-/// `.plain` it doesn't fade a disabled button (#237: disabled uses on-surface-disabled, never opacity).
-private struct InkReadingPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        InkReadingPressBody(configuration: configuration)
-    }
-}
-
-private struct InkReadingPressBody: View {
-    let configuration: ButtonStyleConfiguration
-
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.inkReduceMotion) private var appReduceMotion
-    @Environment(\.inkEInk) private var eink
-
-    var body: some View {
-        let motion = InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
-        configuration.label
-            .scaleEffect(configuration.isPressed && motion.moves ? 0.96 : 1)
-            .animation(motion.movement(Tokens.Motion.select), value: configuration.isPressed)
-    }
-}
-
 // MARK: Extra margin
 
 /// The numbers of an extra margin: the width as a share of the page, kept between 10 and 100 percent in 10 % steps.
@@ -158,7 +135,7 @@ public struct InkExcerpt: View {
                 .background(ExcerptTokens.footer(colors))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(InkReadingPressStyle())
+            .buttonStyle(InkPressButtonStyle())
             .disabled(isMissing)
         }
         .clipShape(shape)
@@ -238,7 +215,7 @@ public struct InkPageColorOption: View {
                 .overlay { if isChosen { shape.inset(by: -4).stroke(EpubReaderSettingsTokens.chosen(colors), lineWidth: 2.5) } }
                 .frame(width: 60, height: 60)
         }
-        .buttonStyle(InkReadingPressStyle())
+        .buttonStyle(InkPressButtonStyle())
         .modifier(InkFocusRing(shape: shape, color: EpubReaderSettingsTokens.focus(colors), isFocused: isFocused))
         .accessibilityLabel(label)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -270,7 +247,7 @@ public struct InkReaderOption: View {
                 .background(shape.fill(EpubReaderSettingsTokens.option(colors)))
                 .overlay { if isChosen { shape.strokeBorder(EpubReaderSettingsTokens.chosen(colors), lineWidth: 2) } }
         }
-        .buttonStyle(InkReadingPressStyle())
+        .buttonStyle(InkPressButtonStyle())
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
@@ -348,7 +325,7 @@ public struct InkLookUpCard: View {
                         .strokeBorder(LookUpCardTokens.actionEdge(colors), lineWidth: 1))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(InkReadingPressStyle())
+                .buttonStyle(InkPressButtonStyle())
                 .disabled(!action.isAvailable)
                 .accessibilityElement(children: .combine)
             }
