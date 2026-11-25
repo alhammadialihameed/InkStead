@@ -142,6 +142,11 @@ public struct InkGallery: View {
                 section("Presenter bar") { InkGalleryPresenter() }
                 section("PDF selection menu") { InkGallerySelectionMenu() }
                 section("Highlight colors") { InkGalleryHighlightColors() }
+                section("Extra margin") { InkGalleryExtraMargin() }
+                section("Excerpt") { InkGalleryExcerpt() }
+                section("PDF form field") { InkGalleryFormFields() }
+                section("ePub reader settings") { InkGalleryReaderSettings() }
+                section("Look up card") { InkGalleryLookUp() }
             }
             .padding(Tokens.Spacing.s4)
         }
