@@ -20,11 +20,12 @@ import { KIcons } from '../knowledge/KnowledgeIcons';
 import { CardSide } from './CardSide';
 import { answerText, isDeckQuiz, QUIZ_KINDS, QuizModel, RIGHT, UNCHECKED } from './QuizModel';
 import { defaultQuizOptions, Study } from './StudyCore';
-import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { deckTitle, StudyColors } from './StudyFormat';
 import { plural, str } from './StudyText';
 import { inkDialog, inkMenu } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkCheckbox, InkSwitch, InkToolbarButton } from 'inkdesign';
+import { solidMix } from '../design/ColorMix';
 
 // Quizzes (LRN-08): set up a quiz from a deck or a quiz file, answer it over the whole window
 // (multiple choice, true or false, typed, mix and match), see the score and the mistakes,
@@ -600,7 +601,7 @@ export struct QuizRun {
     .layoutWeight(inRow ? 1 : 0)
     .width(inRow ? undefined : '100%')
     .padding(Spacing.s4)
-    .backgroundColor(this.optionState(index, right).length > 0 ? withAlpha(this.optionState(index, right), 0.15) :
+    .backgroundColor(this.optionState(index, right).length > 0 ? solidMix(this.optionState(index, right), this.c().surfaceRaised, 0.15) :
       this.c().surfaceRaised)
     .border({
       width: this.optionState(index, right).length > 0 || this.model.chosen === index ? 2 : 1,

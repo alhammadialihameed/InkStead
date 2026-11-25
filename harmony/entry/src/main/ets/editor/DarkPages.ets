@@ -64,7 +64,8 @@ function parseRgb(hex: string, alphaFirst: boolean): Rgb {
     parseInt(h.substring(4, 6), 16) / 255);
 }
 
-function alphaOf(coreHex: string): number {
+/** The ink's own alpha from its core color ('#RRGGBBAA'): content that shows through, not a token. */
+function inkAlpha(coreHex: string): number {
   const h = coreHex.startsWith('#') ? coreHex.substring(1) : coreHex;
   return h.length >= 8 ? parseInt(h.substring(6, 8), 16) / 255 : 1;
 }
@@ -181,7 +182,7 @@ export function inkDisplayColor(coreHex: string, opacity: number, tool: string, 
   }
   const page = parseRgb(paint.page, true);
   const ink = parseRgb(coreHex, false);
-  const alpha = alphaOf(coreHex) * opacity;
+  const alpha = inkAlpha(coreHex) * opacity;
   const hsl = toHsl(ink);
   const chroma = Math.max(ink.r, ink.g, ink.b) - Math.min(ink.r, ink.g, ink.b);
   let result = '';

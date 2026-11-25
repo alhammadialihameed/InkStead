@@ -124,10 +124,3 @@ export function calloutSnippet(type: string, title: string): string {
   return `${head}\n> `;
 }
 
-/** '#RRGGBB' with an alpha (0..1) in ArkUI order, '#AARRGGBB'. */
-export function withAlpha(color: string, alpha: number): string {
-  const hex = color.startsWith('#') ? color.substring(1) : color;
-  const rgb = hex.length === 8 ? hex.substring(2) : hex;
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).toUpperCase();
-  return `#${a.length < 2 ? '0' + a : a}${rgb.toUpperCase()}`;
-}

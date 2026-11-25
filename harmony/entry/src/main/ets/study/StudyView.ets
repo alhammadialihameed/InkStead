@@ -21,7 +21,7 @@ import { confirmQuizClose, QuizRun, QuizSetup } from './QuizView';
 import { ReviewSession } from './ReviewSession';
 import { StudyTimer } from './StudyTimer';
 import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
-import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors, withAlpha } from './StudyFormat';
+import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors } from './StudyFormat';
 import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } from './StudyPieces';
 import { StatsControls, StudyStatsView } from './StudyStatsView';
 import { CardPicking, notebookForCards } from './NotebookCards';
@@ -503,7 +503,7 @@ export struct StudyView {
       Column() {
         if (this.overview.dailyGoal > 0) {
           GoalCard({ done: this.overview.studiedToday, goal: this.overview.dailyGoal })
-          Divider().color(withAlpha(this.c().outline, 0.5)).margin({ top: 14, bottom: 14 })
+          Divider().color(this.c().outline).margin({ top: 14, bottom: 14 })
         }
         WeekCard({ days: this.week, best: this.overview.bestStreak })
       }
