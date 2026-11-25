@@ -24,7 +24,7 @@ import { TransportChips, TransportsSection } from './TransportViews';
 import { JoinLinkView, LibrariesView } from '../collab/LibrariesView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 /**
  * Settings › Sync and devices (flow 7, design/sync.md). With sync off: "Sync is off", choose how
@@ -80,15 +80,13 @@ export struct SyncSettingsView {
   build() {
     Column() {
       Row({ space: Spacing.s1 }) {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.back'))
-        .onClick(() => this.back())
-        .id('syncBack')
+        InkToolbarButton({
+          icon: IconPaths.back,
+          label: $r('app.string.back'),
+          directional: true,
+          controlId: 'syncBack',
+          onTap: () => this.back()
+        })
         Text(this.page === 'libraries' || this.page === 'joinLink' ? $r('app.string.collab_libraries') :
           $r('app.string.sync_title'))
           .fontSize(TypeSize.title)

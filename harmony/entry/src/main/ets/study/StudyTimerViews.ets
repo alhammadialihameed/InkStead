@@ -22,7 +22,7 @@ import {
 } from './StudyTimer';
 import { InkMotion } from '../design/Motion';
 import { inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /** Drags shorter than this keep the timer in its corner. */
 const DRAG_VP = 40;
@@ -117,21 +117,18 @@ export struct StudyTimerOverlay {
         .alignItems(HorizontalAlign.Start)
         .constraintSize({ maxWidth: 220 })
 
-        Button({ type: ButtonType.Circle }) {
-          InkIcon({ path: this.timer.paused ? IconPaths.play : IconPaths.pause, color: this.c().onSurface, iconSize: 20 })
-        }
-        .width(44)
-        .height(44)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText(this.timer.paused ? $r('app.string.timer_resume') : $r('app.string.timer_pause'))
-        .onClick(() => {
-          if (this.timer.paused) {
-            StudyTimer.resume();
-          } else {
-            StudyTimer.pause();
+        InkToolbarButton({
+          icon: this.timer.paused ? IconPaths.play : IconPaths.pause,
+          label: this.timer.paused ? $r('app.string.timer_resume') : $r('app.string.timer_pause'),
+          controlId: 'timerPause',
+          onTap: () => {
+            if (this.timer.paused) {
+              StudyTimer.resume();
+            } else {
+              StudyTimer.pause();
+            }
           }
         })
-        .id('timerPause')
       } else {
         InkIcon({ path: KIcons.timer, color: this.c().onSurfaceMuted, iconSize: 20 })
         Text($r('app.string.timer_next', phaseTitle(getContext(this), this.timer.next)))

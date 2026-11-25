@@ -10,7 +10,7 @@ import { ChooseSyncView } from '../sync/ChooseSyncView';
 import { SyncPick } from '../sync/SyncChoice';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { canSkip, FirstRunStep, stepCount, stepNumber, WritingHand } from '../common/Onboarding';
-import { InkButton, InkButtonVariant, InkChoiceCard } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkChoiceCard, InkToolbarButton } from 'inkdesign';
 
 /** Where the person wants the notes (UI-15 step 2). */
 export type FirstRunPlace = 'device' | 'folder' | 'pair';
@@ -93,15 +93,13 @@ export struct FirstRunView {
     Column() {
       Row() {
         if (this.step !== 'welcome') {
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
-          }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(Color.Transparent)
-          .accessibilityText($r('app.string.back'))
-          .onClick(() => this.back())
-          .id('onboardingBack')
+          InkToolbarButton({
+            icon: IconPaths.back,
+            label: $r('app.string.back'),
+            directional: true,
+            controlId: 'onboardingBack',
+            onTap: () => this.back()
+          })
         }
         Text($r('app.string.onb_step', stepNumber(this.step), stepCount(this.place === 'device')))
           .fontSize(TypeSize.subhead)

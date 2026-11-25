@@ -603,8 +603,7 @@
       "fixed-color": 1
     },
     "harmony/entry/src/main/ets/audio/RecordingCapsule.ets": {
-      "fixed-color": 4,
-      "raw-control": 1
+      "fixed-color": 4
     },
     "harmony/entry/src/main/ets/backup/WebDavSignIn.ets": {
       "raw-control": 1
@@ -618,9 +617,6 @@
     "harmony/entry/src/main/ets/canvas/CanvasRenderer.ets": {
       "fixed-color": 5
     },
-    "harmony/entry/src/main/ets/canvas/InsertSheets.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/canvas/StructurePanels.ets": {
       "fixed-color": 1
     },
@@ -631,9 +627,6 @@
       "fixed-color": 20
     },
     "harmony/entry/src/main/ets/collab/LibrariesView.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/components/FirstRunView.ets": {
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/components/ImportSheet.ets": {
@@ -683,8 +676,7 @@
       "fixed-color": 5
     },
     "harmony/entry/src/main/ets/document/EpubReader.ets": {
-      "fixed-color": 2,
-      "raw-control": 1
+      "fixed-color": 2
     },
     "harmony/entry/src/main/ets/document/InsertedInk.ets": {
       "fixed-color": 2
@@ -719,19 +711,10 @@
     "harmony/entry/src/main/ets/editor/ToolTray.ets": {
       "fixed-color": 2
     },
-    "harmony/entry/src/main/ets/encryption/AppLockView.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/encryption/EncryptionSettingsView.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/encryption/EncryptionSheet.ets": {
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/history/HistoryPanel.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/inkblock/InkBlockScratch.ets": {
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/knowledge/BasesView.ets": {
@@ -739,15 +722,6 @@
     },
     "harmony/entry/src/main/ets/knowledge/Flow3Logic.ets": {
       "fixed-color": 24
-    },
-    "harmony/entry/src/main/ets/knowledge/KnowledgeItemView.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/knowledge/TemplatePicker.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/knowledge/TodayView.ets": {
-      "raw-control": 1
     },
     "harmony/entry/src/main/ets/looks/LooksModel.ets": {
       "fixed-color": 21,
@@ -774,8 +748,7 @@
       "fixed-color": 1
     },
     "harmony/entry/src/main/ets/markdown/NoteInfo.ets": {
-      "fixed-color": 1,
-      "raw-control": 1
+      "fixed-color": 1
     },
     "harmony/entry/src/main/ets/markdown/RenderJobs.ets": {
       "fixed-color": 9
@@ -824,9 +797,6 @@
       "raw-control": 1,
       "token-opacity": 3
     },
-    "harmony/entry/src/main/ets/study/SourcePanel.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/study/StudyFormat.ets": {
       "fixed-color": 8,
       "token-opacity": 1
@@ -840,9 +810,6 @@
       "raw-control": 1,
       "token-opacity": 5
     },
-    "harmony/entry/src/main/ets/study/StudyTimerViews.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/study/StudyView.ets": {
       "token-opacity": 1
     },
@@ -852,18 +819,8 @@
     "harmony/entry/src/main/ets/sync/SyncPanels.ets": {
       "fixed-color": 5
     },
-    "harmony/entry/src/main/ets/sync/SyncSettingsView.ets": {
-      "raw-control": 1
-    },
     "harmony/entry/src/main/ets/tasks/ArrivedTask.ets": {
-      "fixed-color": 1,
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/tasks/TaskDatePicker.ets": {
-      "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/workspace/WorkspaceView.ets": {
-      "raw-control": 1
+      "fixed-color": 1
     }
   }
 }

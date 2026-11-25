@@ -18,7 +18,7 @@ import { IconPaths } from '../design/IconPaths';
 import { fieldCount, markedParts, PreviewLine, templateCategories, templateCategory, templatePreview,
   templateSummary } from './Flow3Logic';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** Blank in the gallery: a plain note, not from a template. */
 const BLANK = '\u0000blank';
@@ -131,15 +131,12 @@ export struct TemplatePicker {
         }
       }
       .layoutWeight(1)
-      Button({ type: ButtonType.Circle }) {
-        InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
-      }
-      .width(Size.hitTarget)
-      .height(Size.hitTarget)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.close'))
-      .onClick(() => this.onCancel())
-      .id('galleryClose')
+      InkToolbarButton({
+        icon: IconPaths.close,
+        label: $r('app.string.close'),
+        controlId: 'galleryClose',
+        onTap: () => this.onCancel()
+      })
     }
     .width('100%')
     Row() {

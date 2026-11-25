@@ -9,7 +9,6 @@ import { webview } from '@kit.ArkWeb';
 import { DocBookmark, DocHit, Highlight, OutlineEntry, OwnOutlineEntry } from 'libinkstead_ohos.so';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { snippetRuns, SnippetRun } from '../common/TextUtil';
-import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
@@ -47,7 +46,15 @@ import {
 import { ChapterHighlight, EpubSession } from './EpubSession';
 import { inkDialog, inkSheet } from '../design/SheetStyle';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkTextFieldKind } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  InkSearchField,
+  InkSwitch,
+  InkTextField,
+  InkTextFieldKind,
+  InkToolbarButton
+} from 'inkdesign';
 
 // The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
 // onInterceptRequest under a private origin; nothing else loads (no remote resources). The
@@ -468,21 +475,15 @@ export struct EpubReader {
 
   @Builder
   barButton(icon: string, label: Resource, id: string, action: () => void) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      InkIcon({
-        path: icon,
-        directional: id === 'epubBack',
-        color: this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface
-      })
-    }
-    .width(Size.hitTarget)
-    .height(Size.hitTarget)
-    .borderRadius(Radius.m)
-    .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
-    .accessibilityText(label)
-    .accessibilitySelected(this.barActive(id))
-    .id(id)
-    .onClick(action)
+    // The contents, search and settings panels are on while they show; the rest are actions.
+    InkToolbarButton({
+      icon: icon,
+      label: label,
+      directional: id === 'epubBack',
+      on: this.barActive(id) ? true : undefined,
+      controlId: id,
+      onTap: action
+    })
   }
 
   @Builder
