@@ -125,9 +125,7 @@ final class InkButtonTests: XCTestCase {
     func testTheGalleryDrawsInEveryTheme() throws {
         for theme in Tokens.Theme.allCases {
             for rightToLeft in [false, true] {
-                var gallery = InkGallery(theme: theme, rightToLeft: rightToLeft)
-                gallery.presentsPanels = false
-                let image = try Pixels(gallery.frame(width: 390, height: 1200), theme: theme)
+                let image = try Pixels(InkGallery(theme: theme, rightToLeft: rightToLeft).frame(width: 390, height: 1200), theme: theme)
                 XCTAssertEqual(image.width, 390)
             }
         }

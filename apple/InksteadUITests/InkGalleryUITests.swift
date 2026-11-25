@@ -304,7 +304,7 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["gallery.header.row"].exists)
     }
 
-    /// Popover, Sheet and Side panel open with their content and close again.
+    /// Popover and Sheet open with their content and close again (Side panel: InkPanelsGalleryUITests).
     func testPopoverSheetAndSidePanel() {
         let paper = app.buttons["gallery.popover.open"].firstMatch
         scrollTo(paper)
@@ -325,8 +325,6 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Name and color"].waitForExistence(timeout: 3))
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["Name and color"].waitForExistence(timeout: 2))
-        app.buttons["gallery.panel.open"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Page 42, Pendulum"].waitForExistence(timeout: 3))
     }
 
     /// List menu chooses and closes; the find bar steps through matches; the pill opens Go to; the switcher opens.
@@ -355,18 +353,13 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.switcher.opened"].label, "Switched to Physics lab")
     }
 
-    /// Toolbar toggle, sidebar selection, document tabs (select and close) and the floating window's Dock.
+    /// Toolbar toggle, document tabs (select and close) and the floating window's Dock (Sidebar: InkPanelsGalleryUITests).
     func testToolbarSidebarTabsAndWindow() {
         // The toggle trait makes it a toggle for XCUITest, not a button.
         let finger = app.descendants(matching: .any)["gallery.toolbar.finger"].firstMatch
         scrollTo(finger)
         finger.tap()
         XCTAssertEqual(finger.value as? String, "on")
-        // A List row: XCUITest sees it as a cell.
-        let chemistry = app.cells.containing(NSPredicate(format: "label CONTAINS 'Chemistry'")).firstMatch
-        let row = chemistry.exists ? chemistry : app.staticTexts["Chemistry"].firstMatch
-        row.tap()
-        XCTAssertEqual(app.staticTexts["gallery.sidebar.pick"].label, "Sidebar: chemistry")
         let lab = app.buttons["Lab"].firstMatch
         scrollTo(lab)
         lab.tap()
@@ -411,5 +404,33 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertGreaterThan(primary.frame.minX, secondary.frame.minX)
         app.switches["gallery.rtl"].tap()
         XCTAssertLessThan(primary.frame.minX, secondary.frame.minX)
+    }
+}
+
+/// The Side panel and the Sidebar, on their own gallery page (`-design.gallery panels`), as they sit at a screen's root.
+final class InkPanelsGalleryUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + ["-design.gallery", "panels"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["gallery.panels"].waitForExistence(timeout: 10))
+    }
+
+    /// Sidebar: a List row chooses, and the system reads the chosen row as selected.
+    func testTheSidebarChoosesARow() {
+        let chemistry = app.cells.containing(NSPredicate(format: "label CONTAINS 'Chemistry'")).firstMatch
+        let row = chemistry.exists ? chemistry : app.staticTexts["Chemistry"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sidebar.pick"].label, "Sidebar: chemistry")
+    }
+
+    /// Side panel: opens with its content beside the page (iPad) or as a sheet (iPhone).
+    func testTheSidePanelOpens() {
+        app.buttons["gallery.panel.open"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Page 42, Pendulum"].waitForExistence(timeout: 3))
     }
 }

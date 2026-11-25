@@ -44,7 +44,6 @@ public struct InkGallery: View {
     @State private var popoverOpen = false
     @State private var paper = "white"
     @State private var sheetOpen = false
-    @State private var panelOpen = false
     @State private var menuOpen = false
     @State private var sortBy = "edited"
     @State private var colorOpen = false
@@ -54,16 +53,12 @@ public struct InkGallery: View {
     @State private var switcherQuery = "phy"
     @State private var switched = "none"
     @State private var fingerDraws = false
-    @State private var sidebarPick = "physics"
     @State private var split = 0.5
     @State private var openTab: String? = "lecture"
     @State private var tabsOpen = ["notes", "lecture", "lab"]
     @State private var windowOffset = CGSize.zero
     @State private var windowSize = CGSize(width: 280, height: 200)
     @State private var docked = 0
-
-    /// Off in the package's drawing test: an inspector can't be drawn by ImageRenderer.
-    var presentsPanels = true
 
     public init(theme: Tokens.Theme = .light, rightToLeft: Bool = false) {
         _theme = State(initialValue: theme)
@@ -94,10 +89,10 @@ public struct InkGallery: View {
                 section("Composer") { composers }
                 section("Card") { cards }
                 section("Section header") { sectionHeaders }
-                section("Popover, Sheet, Side panel") { presented }
+                section("Popover, Sheet") { presented }
                 section("List menu, Edit bar") { menusAndBars }
                 section("Find bar, Page pill, Quick switcher") { finding }
-                section("Toolbar, Sidebar") { toolbarAndSidebar }
+                section("Toolbar") { toolbarAndSidebar }
                 section("Split view, Document tabs, Floating window") { workspace }
             }
             .padding(Tokens.Spacing.s4)
@@ -109,7 +104,6 @@ public struct InkGallery: View {
         .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
         .tint(colors.accent)
         .accessibilityIdentifier("gallery")
-        .modifier(InkGalleryPanel(enabled: presentsPanels, isPresented: $panelOpen, panel: sidePanelContent))
     }
 
     private var controls: some View {
@@ -516,20 +510,7 @@ public struct InkGallery: View {
                             }
                     }
                 }
-            Button("Pages") { panelOpen.toggle() }
-                .buttonStyle(.inkSecondary)
-                .accessibilityIdentifier("gallery.panel.open")
         }
-    }
-
-    /// The side panel belongs at the root of a screen, as an inspector does: deep inside the scroll view it changed
-    /// how the whole gallery laid out and scrolled.
-    private var sidePanelContent: some View {
-        VStack(alignment: .leading) {
-            Text("Pages").font(.headline).accessibilityAddTraits(.isHeader)
-            Text("Page 42, Pendulum")
-        }
-        .padding(Tokens.Spacing.s4)
     }
 
     private var menusAndBars: some View {
@@ -582,19 +563,6 @@ public struct InkGallery: View {
                 InkToolbarToggle(Text("Draw with finger"), systemImage: "hand.draw", isOn: $fingerDraws)
                     .accessibilityIdentifier("gallery.toolbar.finger")
             }
-            // As a sidebar is: a List with selection, our row and its background (sidebar.json).
-            List(selection: Binding<String?>(get: { sidebarPick }, set: { if let new = $0 { sidebarPick = new } })) {
-                ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { item in
-                    InkSidebarRow(Text(verbatim: item.1), systemImage: "folder", count: Text(verbatim: item.2), isSelected: sidebarPick == item.0)
-                        .tag(Optional(item.0))
-                        .listRowBackground(InkSidebarRowBackground(isSelected: sidebarPick == item.0))
-                }
-            }
-            .listStyle(.plain)
-            .scrollDisabled(true)
-            .frame(height: 104)
-            .accessibilityIdentifier("gallery.sidebar")
-            Text(verbatim: "Sidebar: \(sidebarPick)").font(.caption).accessibilityIdentifier("gallery.sidebar.pick")
         }
     }
 
@@ -651,16 +619,46 @@ public struct InkGallery: View {
 #Preview("Light") { InkGallery() }
 #Preview("Dark, Arabic") { InkGallery(theme: .dark, rightToLeft: true) }
 
-private struct InkGalleryPanel<Panel: View>: ViewModifier {
-    let enabled: Bool
-    @Binding var isPresented: Bool
-    let panel: Panel
+/// The panels of a screen, on a page of their own (`-design.gallery panels`): a Side panel and a Sidebar belong at a
+/// screen's root, and on the main gallery page they changed how the whole page laid out.
+public struct InkPanelsGallery: View {
+    @State private var panelOpen = false
+    @State private var sidebarPick = "physics"
 
-    func body(content: Content) -> some View {
-        if enabled {
-            content.inkSidePanel(isPresented: $isPresented) { panel }
-        } else {
-            content
+    @Environment(\.inkColors) private var colors
+
+    public init() {}
+
+    public var body: some View {
+        NavigationStack {
+            List(selection: Binding<String?>(get: { sidebarPick }, set: { if let new = $0 { sidebarPick = new } })) {
+                Section {
+                    ForEach([("physics", "Physics", "24"), ("chemistry", "Chemistry", "12")], id: \.0) { item in
+                        InkSidebarRow(Text(verbatim: item.1), systemImage: "folder", count: Text(verbatim: item.2), isSelected: sidebarPick == item.0)
+                            .tag(Optional(item.0))
+                            .listRowBackground(InkSidebarRowBackground(isSelected: sidebarPick == item.0))
+                    }
+                } header: {
+                    InkSettingsGroupHeader(Text("Folders"))
+                }
+                Section {
+                    Text(verbatim: "Sidebar: \(sidebarPick)").accessibilityIdentifier("gallery.sidebar.pick")
+                    Button("Pages") { panelOpen.toggle() }
+                        .buttonStyle(.inkSecondary)
+                        .accessibilityIdentifier("gallery.panel.open")
+                }
+            }
+            .accessibilityIdentifier("gallery.sidebar")
+            .navigationTitle(Text("Panels"))
         }
+        .inkSidePanel(isPresented: $panelOpen) {
+            VStack(alignment: .leading) {
+                Text("Pages").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Page 42, Pendulum")
+            }
+            .padding(Tokens.Spacing.s4)
+        }
+        .background(colors.surface)
+        .accessibilityIdentifier("gallery.panels")
     }
 }

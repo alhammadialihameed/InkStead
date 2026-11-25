@@ -30,8 +30,10 @@ struct InksteadApp: App {
             #if DEBUG
             // `-design.gallery`: every element of InkDesign in every state, for the snapshot and UI
             // tests per device class (Phase 3).
-            if ProcessInfo.processInfo.arguments.contains("-design.gallery") {
-                InkGallery()
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-design.gallery") {
+                // `-design.gallery panels`: the Side panel and the Sidebar on a page of their own.
+                let page = ProcessInfo.processInfo.arguments.dropFirst(index + 1).first
+                if page == "panels" { InkPanelsGallery() } else { InkGallery() }
             } else {
                 root
             }
