@@ -34,7 +34,7 @@ import { BrandMark } from './FirstRunView';
 import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkCheckbox, InkSearchField, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkCheckbox, InkSearchField, InkSwitch, InkToolbarButton } from 'inkdesign';
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -239,15 +239,12 @@ export struct ImportSheet {
         .textAlign(TextAlign.Center)
         .layoutWeight(1)
       Row() {
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted, iconSize: 20 })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.close'))
-        .onClick(() => this.close())
-        .id('importClose')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.close'),
+          controlId: 'importClose',
+          onTap: () => this.close()
+        })
       }
       .width(96)
       .justifyContent(FlexAlign.End)
@@ -1309,17 +1306,15 @@ export struct ImportSheet {
           }
           .width('100%')
           .padding({ left: 28, right: 28, top: 30, bottom: 22 })
-          Button({ type: ButtonType.Circle, stateEffect: true }) {
-            InkIcon({ path: IconPaths.close, color: this.c().onSurface, iconSize: 20 })
+          Column() {
+            InkToolbarButton({
+              icon: IconPaths.close,
+              label: $r('app.string.close'),
+              controlId: 'reportClose',
+              onTap: () => this.close()
+            })
           }
-          .width(Size.hitTarget)
-          .height(Size.hitTarget)
-          .backgroundColor(this.c().surfaceRaised)
-          .border({ width: 1, color: this.c().surfaceSunken })
           .margin(14)
-          .accessibilityText($r('app.string.close'))
-          .onClick(() => this.close())
-          .id('reportClose')
         }
         .width('100%')
         .border({ width: { bottom: 1 }, color: this.c().surfaceSunken })
