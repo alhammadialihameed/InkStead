@@ -6,7 +6,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, LineHeight, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { BrandMark } from './FirstRunView';
 import { InkIcon } from './InkIcon';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 
 /**
  * "Your library is ready" (flow 11): under the library's notebooks after the first run made a new
@@ -54,15 +54,12 @@ export struct LibraryReadyCard {
           .layoutWeight(1)
           .alignItems(HorizontalAlign.Start)
         }
-        Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.close, color: this.c().onSurfaceMuted })
-        }
-        .width(Size.hitTarget)
-        .height(Size.hitTarget)
-        .backgroundColor(Color.Transparent)
-        .accessibilityText($r('app.string.ready_hide'))
-        .onClick(() => this.onHide())
-        .id('libraryReadyHide')
+        InkToolbarButton({
+          icon: IconPaths.close,
+          label: $r('app.string.ready_hide'),
+          controlId: 'libraryReadyHide',
+          onTap: () => this.onHide()
+        })
       }
       .width('100%')
       .alignItems(VerticalAlign.Top)
@@ -136,21 +133,12 @@ export struct LibraryReadyCard {
         onTap: () => this.onOpenSample()
       })
     }
-    Button() {
-      Row({ space: Spacing.s2 }) {
-        InkIcon({ path: IconPaths.plus, color: this.c().onAccent, iconSize: 18 })
-        Text($r('app.string.new_notebook'))
-          .fontSize(TypeSize.subhead)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onAccent)
-      }
-    }
-    .height(Size.hitTarget)
-    .padding({ left: 18, right: 18 })
-    .backgroundColor(this.c().accent)
-    .borderRadius(12)
-    .onClick(() => this.onNewNotebook())
-    .id('libraryReadyNew')
+    InkButton({
+      label: $r('app.string.new_notebook'),
+      variant: InkButtonVariant.PRIMARY,
+      controlId: 'libraryReadyNew',
+      onTap: () => this.onNewNotebook()
+    })
   }
 
   private c(): ThemeColors {

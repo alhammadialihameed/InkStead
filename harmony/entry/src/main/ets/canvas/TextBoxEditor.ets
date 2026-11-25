@@ -11,7 +11,7 @@ import { CanvasObject } from './CanvasApi';
 import { cellAfterTableOp, parseJson, TableCol, TableModel, tableOf, TableRow, textStyleOf } from './CanvasObjects';
 import { CanvasSession } from './CanvasSession';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkFormatTool } from 'inkdesign';
 
 /** Restyle this long after the last keystroke. */
 const RESTYLE_MS = 250;
@@ -116,41 +116,27 @@ export struct TextBoxEditor {
       this.fmt('•', $r('app.string.format_list'), () => this.prefix('- '))
       this.fmt('☐', $r('app.string.format_task'), () => this.prefix('- [ ] '))
       Blank()
-      Button({ type: ButtonType.Capsule, stateEffect: true }) {
-        Text($r('app.string.done'))
-          .fontSize(TypeSize.callout)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().accent)
-      }
-      .height(36)
-      // A 48 vp touch target around the smaller visual (design/accessibility.md).
-      .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
-      .padding({ left: Spacing.s3, right: Spacing.s3 })
-      .backgroundColor(Color.Transparent)
-      .id('textBoxDone')
-      .onClick(() => this.onDone())
+      InkButton({
+        label: $r('app.string.done'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'textBoxDone',
+        onTap: () => this.onDone()
+      })
     }
     .width('100%')
   }
 
   @Builder
   fmt(glyph: string, label: Resource, action: () => void) {
-    Button({ type: ButtonType.Normal, stateEffect: true }) {
-      Text(glyph)
-        .fontSize(TypeSize.callout)
-        .fontWeight(glyph === 'B' ? FontWeights.title : FontWeights.callout)
-        .fontStyle(glyph === 'I' ? FontStyle.Italic : FontStyle.Normal)
-        .decoration({ type: glyph === 'S' ? TextDecorationType.LineThrough : TextDecorationType.None })
-        .fontColor(this.c().onSurface)
-    }
-    .width(36)
-    .height(36)
-    // A 48 vp touch target around the smaller visual (design/accessibility.md).
-    .responseRegion({ x: -6, y: -6, width: 48, height: 48 })
-    .borderRadius(Radius.s)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(label)
-    .onClick(action)
+    // A Format bar tool: the letter drawn as its style looks (B bold, I italic, S struck through).
+    InkFormatTool({
+      letter: glyph,
+      label: label,
+      letterWeight: glyph === 'B' ? FontWeights.title : FontWeights.callout,
+      letterItalic: glyph === 'I',
+      letterStrike: glyph === 'S',
+      onTap: action
+    })
   }
 
   @Builder

@@ -343,6 +343,8 @@ export struct InkFormatTool {
   @Prop letterFont: string = '';
   @Prop letterWeight: number = FontWeights.headline;
   @Prop letterItalic: boolean = false;
+  /** The letter struck through (Strikethrough's S). */
+  @Prop letterStrike: boolean = false;
   /** A tool that opens a menu (Callout, More formatting): the menu's items, opened on the tool. */
   @Prop hasMenu: boolean = false;
   @BuilderParam menu: () => void = this.noMenu;
@@ -362,6 +364,7 @@ export struct InkFormatTool {
             .fontSize(TypeSize.headline)
             .fontWeight(this.letterWeight)
             .fontStyle(this.letterItalic ? FontStyle.Italic : FontStyle.Normal)
+            .decoration({ type: this.letterStrike ? TextDecorationType.LineThrough : TextDecorationType.None })
             .fontFamily(this.letterFont.length > 0 ? this.letterFont : 'HarmonyOS Sans')
             .fontColor(this.toolColor())
         } else {
