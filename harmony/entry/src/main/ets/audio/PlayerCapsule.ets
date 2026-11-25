@@ -7,7 +7,7 @@ import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { strArgs } from '../study/StudyText';
 import { mmss, REPLAY_MODES, SPEED_STEPS, speedLabel } from './AudioModel';
-import { InkButton, InkButtonVariant, InkSwitch } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkPlayButton, InkSwitch, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 
 // The audio capsule under the title bar (flow 5, as on Android and the iPad): back and forward by
 // the skip step, play or pause, the recording's title and time (a tap opens the recordings), the
@@ -117,15 +117,13 @@ export struct PlayerCapsule {
   capsule() {
     Row({ space: 6 }) {
       this.skipButton(true)
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: this.playing ? IconPaths.pause : IconPaths.play, color: this.c().onAccent, iconSize: 18 })
-      }
-      .width(40)
-      .height(40)
-      .backgroundColor(this.c().accent)
-      .accessibilityText(this.playing ? $r('app.string.audio_pause') : $r('app.string.audio_play'))
-      .id('capsulePlay')
-      .onClick(() => this.onTogglePlay())
+      InkPlayButton({
+        playing: this.playing,
+        playLabel: $r('app.string.audio_play'),
+        pauseLabel: $r('app.string.audio_pause'),
+        controlId: 'capsulePlay',
+        onPlay: () => this.onTogglePlay()
+      })
       this.skipButton(false)
 
       Column({ space: 1 }) {
@@ -155,29 +153,22 @@ export struct PlayerCapsule {
         controlId: 'capsuleSpeed',
         onTap: () => this.onSpeed(this.nextSpeed())
       })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        InkIcon({ path: IconPaths.filter, color: this.c().onSurface, iconSize: 20 })
-      }
-      .width(36)
-      .height(36)
-      .backgroundColor(this.optionsOpen ? this.c().accentContainer : Color.Transparent)
-      .accessibilityText($r('app.string.audio_options'))
-      .id('capsuleOptions')
-      .onClick(() => {
-        this.optionsOpen = !this.optionsOpen;
-      })
-      Button({ type: ButtonType.Circle, stateEffect: true }) {
-        Stack() {
-          InkIcon({ path: IconPaths.chevronDown, color: this.c().onSurfaceMuted, iconSize: 20 })
+      // The options popover shows under the capsule while this is on.
+      InkToolbarButton({
+        icon: IconPaths.filter,
+        label: $r('app.string.audio_options'),
+        on: this.optionsOpen,
+        controlId: 'capsuleOptions',
+        onTap: () => {
+          this.optionsOpen = !this.optionsOpen;
         }
-        .rotate({ angle: 180 })
-      }
-      .width(36)
-      .height(36)
-      .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.audio_hide_player'))
-      .id('capsuleHide')
-      .onClick(() => this.onHide())
+      })
+      InkToolbarButton({
+        icon: IconPaths.chevronUp,
+        label: $r('app.string.audio_hide_player'),
+        controlId: 'capsuleHide',
+        onTap: () => this.onHide()
+      })
     }
     .width('100%')
     .constraintSize({ maxWidth: 680, minHeight: 52 })
@@ -185,7 +176,7 @@ export struct PlayerCapsule {
     .borderRadius(26)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 16, color: '#22102022', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 16))
     .id('playerCapsule')
   }
 
@@ -199,15 +190,12 @@ export struct PlayerCapsule {
 
   @Builder
   skipButton(back: boolean) {
-    Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: this.skipIcon(back), color: this.c().onSurface, iconSize: 22 })
-    }
-    .width(36)
-    .height(36)
-    .backgroundColor(Color.Transparent)
-    .accessibilityText(back ? $r('app.string.aud_back_s', this.skipMs / 1000) : $r('app.string.aud_forward_s', this.skipMs / 1000))
-    .id(back ? 'capsuleBack' : 'capsuleForward')
-    .onClick(() => this.onSkip(back ? -this.skipMs : this.skipMs))
+    InkToolbarButton({
+      icon: this.skipIcon(back),
+      label: back ? $r('app.string.aud_back_s', this.skipMs / 1000) : $r('app.string.aud_forward_s', this.skipMs / 1000),
+      controlId: back ? 'capsuleBack' : 'capsuleForward',
+      onTap: () => this.onSkip(back ? -this.skipMs : this.skipMs)
+    })
   }
 
   /** The bars, the numbered flags above them and the playhead; a tap seeks. */
@@ -305,7 +293,7 @@ export struct PlayerCapsule {
     .borderRadius(18)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 24, color: '#29102022', offsetY: 8 })
+    .shadow(inkPanelShadow(false, 24))
     .id('capsuleOptionsPanel')
   }
 
