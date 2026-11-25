@@ -80,6 +80,9 @@ final class InkGalleryUITests: XCTestCase {
         "testAuthorsCanBeHidden": "Author colors",
         "testTheLockSaysWhyItDidNotUnlock": "App lock",
         "testOnboardingContinueWaitsForAChoice": "Onboarding step",
+        "testTheWidgetsButtonsAndTodayRead": "Widget",
+        "testTheLiveActivityPausesAndEnds": "Live Activity",
+        "testTheControlReadsItsNameAndApp": "Control Center control",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -1020,6 +1023,35 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(next.isEnabled)
         next.tap()
         XCTAssertEqual(app.staticTexts["gallery.onboarding.log"].label, "Step 3, hand Left")
+    }
+
+    // MARK: Group 10 System
+
+    /// Widget: Write and Type are buttons; an overdue task says so in words.
+    func testTheWidgetsButtonsAndTodayRead() {
+        let write = app.buttons["gallery.widget.write"]
+        XCTAssertTrue(write.waitForExistence(timeout: 3))
+        XCTAssertEqual(write.label, "Write")
+        write.tap()
+        XCTAssertEqual(app.staticTexts["gallery.widget.log"].label, "Opened write")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Overdue'")).firstMatch.exists)
+    }
+
+    /// Live Activity: Pause turns into Resume; Leave focus ends it.
+    func testTheLiveActivityPausesAndEnds() {
+        let pause = app.buttons["gallery.activity.pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        XCTAssertEqual(pause.label, "Resume")
+        app.buttons["Leave focus"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.activity.log"].label, "Timer ended")
+    }
+
+    /// Control Center control: one element with its name and the app.
+    func testTheControlReadsItsNameAndApp() {
+        let control = app.descendants(matching: .any)["gallery.control"]
+        XCTAssertTrue(control.waitForExistence(timeout: 3))
+        XCTAssertTrue(control.label.contains("Quick note") && control.label.contains("Inkstead"), control.label)
     }
 }
 

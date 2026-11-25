@@ -141,6 +141,9 @@ public struct InkGallery: View {
                 section("Author colors") { InkGalleryAuthors() }
                 section("App lock") { InkGalleryAppLock() }
                 section("Onboarding step") { InkGalleryOnboarding() }
+                section("Widget") { InkGalleryWidgets() }
+                section("Live Activity") { InkGalleryActivity() }
+                section("Control Center control") { InkGalleryControl() }
             }
             .padding(Tokens.Spacing.s4)
         }
