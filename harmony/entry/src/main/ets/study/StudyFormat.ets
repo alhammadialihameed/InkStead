@@ -320,13 +320,6 @@ export function scaledPath(d: string, w: number, h: number): string {
   return `${parts.join(' ')} Z`;
 }
 
-/** A '#RRGGBB' (or '#AARRGGBB') color with the alpha set, for ArkUI's '#AARRGGBB'. */
-export function withAlpha(hex: string, alpha: number): string {
-  const rgb = hex.length === 9 ? hex.substring(3) : hex.substring(1);
-  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).toUpperCase().padStart(2, '0');
-  return `#${a}${rgb}`;
-}
-
 /** The last `n` values, padded with zeros at the start. */
 export function lastN(values: number[], n: number): number[] {
   const out: number[] = [];

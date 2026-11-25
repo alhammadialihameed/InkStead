@@ -9,7 +9,6 @@ import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { withAlpha } from '../study/StudyFormat';
 import {
   GROUP_SHOWN,
   groupHits,
@@ -344,7 +343,7 @@ export struct SearchView {
         .width(34)
         .height(34)
         .borderRadius(Radius.m)
-        .backgroundColor(withAlpha(this.c().accentContainer, 0.5))
+        .backgroundColor(this.c().accentContainer)
         Column({ space: 2 }) {
           Text(row.group.title)
             .fontSize(TypeSize.subhead)
@@ -384,7 +383,7 @@ export struct SearchView {
     .alignItems(HorizontalAlign.Start)
     .padding(Spacing.s3)
     .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: withAlpha(this.c().outline, 0.7), radius: Radius.l })
+    .border({ width: 1, color: this.c().outline, radius: Radius.l })
   }
 
   @Builder

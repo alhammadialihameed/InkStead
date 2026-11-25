@@ -15,14 +15,14 @@ import { CardSide, OcclusionPicture } from './CardSide';
 import { FOCUS_KEY, FocusMode } from './FocusMode';
 import { ReviewModel } from './ReviewModel';
 import { ScratchModel, ScratchPad } from './ScratchPad';
-import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { deckTitle } from './StudyFormat';
 import { Figure, RatingBar, ratingName, StreakChip, WeekCard } from './StudyPieces';
 import { parseCardSource, SourcePanel } from './SourcePanel';
 import { Breakpoints } from '../common/Breakpoints';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
 import { InkMotion, InkSmall } from '../design/Motion';
-import { InkButton, InkButtonVariant, InkTagChip, InkToolbarButton, inkPanelShadow } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkReviewButton, InkTagChip, InkToolbarButton, inkPanelShadow } from 'inkdesign';
 
 const SHOW_SCRATCH = 'study.showScratch';
 const SHOW_INTERVALS = 'study.showIntervals';
@@ -463,28 +463,21 @@ export struct ReviewSession {
     }
   }
 
+  /**
+   * A rating: the Review buttons element (InkReviewButton). Good, or Right with two buttons, is the
+   * main one in the accent; the others are raised with their edge. The interval shows under the
+   * word when Show intervals is on; the screen reader hears both.
+   */
   @Builder
   ratingButton(rating: number) {
-    Column() {
-      Text(ratingName(rating, this.model.twoButtons()))
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.headline)
-        .fontColor(StudyColors.rating(rating))
-      if (this.intervalOf(rating).length > 0) {
-        Text(this.intervalOf(rating))
-          .fontSize(TypeSize.caption)
-          .fontColor(withAlpha(StudyColors.rating(rating), 0.8))
-      }
-    }
-    .layoutWeight(1)
-    .constraintSize({ minHeight: this.model.twoButtons() ? 64 : 60 })
-    .justifyContent(FlexAlign.Center)
-    .padding({ top: Spacing.s2, bottom: Spacing.s2 })
-    .backgroundColor(withAlpha(StudyColors.rating(rating), 0.14))
-    .border({ width: 1, color: withAlpha(StudyColors.rating(rating), 0.45), radius: this.model.twoButtons() ? 18 : Radius.l })
-    .onClick(() => this.rate(rating))
-    .accessibilityGroup(true)
-    .id(`studyRate${rating}`)
+    InkReviewButton({
+      label: ratingName(rating, this.model.twoButtons()),
+      interval: this.intervalOf(rating),
+      main: rating === 3,
+      controlId: `studyRate${rating}`,
+      onRate: () => this.rate(rating)
+    })
+      .layoutWeight(1)
   }
 
   private intervalOf(rating: number): string {
