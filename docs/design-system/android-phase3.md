@@ -18,6 +18,16 @@ each element is `design/elements/*.json`; the code library is `android/inkdesign
 - **App screens** move onto InkDesign batch by batch; `python3 tools/design/check_raw_controls.py` counts what is
   left (raw controls, fixed colors, tokens with opacity) and `design/library-exceptions.json` may only shrink.
 
+## Where it stopped (2026-11-25, about 03:15)
+
+- On main: everything up to #676 (audio, study bar, ePub reader). Raw controls on main: 331 screens / 2347 uses.
+- **Not built yet:** branch `android/raw-controls-12`, pushed, three commits: study and speech screens on tokens;
+  Tasks filters on InkFilterMenuChip ("Priority: High, +1") and named week arrows; the AI test reading "Checking…"
+  and this file. With it: 326 / 2307. Next: build it in the next build turn (Gradle `--max-workers=2`, nice 19, one
+  emulator), run the app and InkDesign device suites, open its PR and merge.
+- After that: the next screens by uses (ImportSheet, ScanReview, PdfOverlays, NotebookEditor, PresenceUi,
+  InkToolsLayer, the sync screens).
+
 ## Left on purpose
 
 - **Page content colors**: the ePub reader's four reading theme swatches show the page's own CSS colors; the camera
