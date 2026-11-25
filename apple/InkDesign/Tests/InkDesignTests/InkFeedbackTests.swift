@@ -147,6 +147,19 @@ final class InkFeedbackTests: XCTestCase {
         try Pixels(tip, theme: .light, rightToLeft: true).assert(x: 260, y: a - 2, is: TipTokens.container(Tokens.Theme.light.colors), "pointer at 40, Arabic")
     }
 
+    /// The pointer is a full `arrow` tall above the bubble's top edge, wherever the image starts.
+    func testThePointerIsItsFullHeight() throws {
+        let tip = InkTip(Text("Tip"), message: Text("Tap with two fingers to undo."), gotItLabel: Text("Got it"), closeLabel: Text("Close"),
+                         onGotIt: {}, onClose: {}).frame(width: 300)
+        let image = try Pixels(tip, theme: .light)
+        func firstDrawn(x: CGFloat) -> CGFloat? {
+            stride(from: CGFloat(0.25), to: 30, by: 0.5).first { image.rgba(x: x, y: $0)[3] > 0 }
+        }
+        let tipTop = try XCTUnwrap(firstDrawn(x: 150)), bodyTop = try XCTUnwrap(firstDrawn(x: 40))
+        XCTAssertEqual(tipTop, 0.25, accuracy: 0.5, "the pointer is cut off at the top")
+        XCTAssertEqual(bodyTop - tipTop, InkTipShape.arrow, accuracy: 1, "pointer height")
+    }
+
     /// Nothing of the tip's content reaches into the pointer's band (the close button used to, at iOS text sizes).
     func testNothingDrawsBesideThePointer() throws {
         for size in [DynamicTypeSize.large, .xxxLarge] {

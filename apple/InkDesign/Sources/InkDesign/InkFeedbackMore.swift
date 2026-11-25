@@ -632,6 +632,9 @@ public struct InkTip: View {
             .padding(arrowEdge == .trailing ? .trailing : [], InkTipShape.arrow)
         }
         .frame(maxWidth: 340)
+        // Always as tall as its words: offered less height, the bubble would centre its content and push the pointer
+        // out of its own frame (seen on iOS, where the words are larger).
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape, onClose)
         .onAppear { focused = true }
