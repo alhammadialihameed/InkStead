@@ -370,7 +370,7 @@ internal fun HandPicture(hand: WritingHand, modifier: Modifier) {
         // The pen, from the hand's side up to the end of the line.
         drawLine(ink.accent, Offset(x(0.6f), h * 0.52f), Offset(x(0.86f), h * 0.18f), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
         // The resting palm.
-        drawOval(ink.outlineStrong.copy(alpha = 0.55f), topLeft = Offset(x(if (hand == WritingHand.Left) 0.98f else 0.62f), h * 0.66f), size = GeoSize(w * 0.36f, h * 0.24f))
+        drawOval(ink.outlineStrong, topLeft = Offset(x(if (hand == WritingHand.Left) 0.98f else 0.62f), h * 0.66f), size = GeoSize(w * 0.36f, h * 0.24f), alpha = 0.55f)
     }
 }
 
@@ -485,7 +485,7 @@ private fun PracticeStrip(finger: Boolean, palmRadiusDp: Float, onPalm: (Writing
             Text(
                 stringResource(if (finger) R.string.hand_strip_finger else R.string.hand_strip_pen),
                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont, fontStyle = FontStyle.Italic),
-                color = ink.onSurfaceMuted.copy(alpha = 0.7f),
+                color = ink.onSurfaceMuted,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = Spacing.s6),
             )
         } else {
