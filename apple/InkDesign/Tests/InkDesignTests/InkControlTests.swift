@@ -420,3 +420,76 @@ final class InkCalendarComposerTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class InkContainerTests: XCTestCase {
+    func testTheCardIsSolidWithItsHairline() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let card = GroupBox { Text(verbatim: "") } label: { Text(verbatim: "") }.groupBoxStyle(.inkCard).frame(width: 240)
+            let image = try Pixels(card, theme: theme)
+            try image.assert(x: 120, y: 0.5, is: CardTokens.edge(c), "edge, \(theme.rawValue)")
+            try image.assert(x: 120, y: image.height - 3, is: CardTokens.fill(c), "fill, \(theme.rawValue)")
+        }
+    }
+
+    func testTheSelectedPopoverOptionHasItsEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkPopoverOption(isSelected: true, action: {}) { Text(verbatim: "") }, theme: theme)
+            try image.assert(x: image.width / 2, y: 1, is: PopoverTokens.selectedEdge(c), "selected edge, \(theme.rawValue)")
+            try image.assert(x: image.width / 2, y: image.height / 2, is: PopoverTokens.option(c), "option, \(theme.rawValue)")
+        }
+    }
+
+    func testStrongEdgesOnlyInHighContrastAndEInk() {
+        XCTAssertFalse(inkNeedsEdge(Tokens.light))
+        XCTAssertFalse(inkNeedsEdge(Tokens.dark))
+        XCTAssertFalse(inkNeedsEdge(Tokens.paper))
+        XCTAssertTrue(inkNeedsEdge(Tokens.hcLight))
+        XCTAssertTrue(inkNeedsEdge(Tokens.hcDark))
+        XCTAssertTrue(inkNeedsEdge(Tokens.eink))
+    }
+}
+
+@MainActor
+final class InkBarsTests: XCTestCase {
+    func testTheMenuPanelAndThePillUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let menu = try Pixels(InkMenuPanel { Color.clear.frame(height: 40) }, theme: theme)
+            try menu.assert(x: menu.width / 2, y: 0.5, is: ListMenuTokens.edge(c), "menu edge, \(theme.rawValue)")
+            try menu.assert(x: menu.width / 2, y: menu.height / 2, is: ListMenuTokens.container(c), "menu, \(theme.rawValue)")
+            let pill = try Pixels(InkPagePill(page: 1, of: 2, label: Text(verbatim: "")) {}, theme: theme)
+            let top = (pill.height - 32) / 2
+            try pill.assert(x: pill.width / 2, y: top + 0.5, is: PagePositionPillTokens.edge(c), "pill edge, \(theme.rawValue)")
+            try pill.assert(x: 6, y: pill.height / 2, is: PagePositionPillTokens.fill(c), "pill fill, \(theme.rawValue)")
+        }
+    }
+
+    func testTheOpenEditBarItemIsMarked() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkEditBarItem(Text(verbatim: "Color"), systemImage: "circle", isOpen: true) {}, theme: theme)
+            try image.assert(x: image.width / 2, y: 0.75, is: EditBarTokens.openEdge(c), "open edge, \(theme.rawValue)")
+        }
+    }
+}
+
+@MainActor
+final class InkNavigationTests: XCTestCase {
+    func testSelectedSidebarRowAndOpenDocumentTabUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let row = try Pixels(InkSidebarRowBackground(isSelected: true).frame(width: 200, height: 44), theme: theme)
+            try row.assert(x: 100, y: 0.75, is: SidebarTokens.selectedEdge(c), "row edge, \(theme.rawValue)")
+            try row.assert(x: 100, y: 22, is: SidebarTokens.selected(c), "row fill, \(theme.rawValue)")
+            let toggle = try Pixels(InkToolbarToggle(Text(verbatim: "Finger"), systemImage: "circle", isOn: .constant(true)), theme: theme)
+            try toggle.assert(x: toggle.width / 2, y: 0.75, is: ToolbarTokens.onEdge(c), "toolbar on edge, \(theme.rawValue)")
+        }
+    }
+
+    func testTheSplitSettlesOnItsStops() {
+        XCTAssertEqual(InkSplitView<EmptyView, EmptyView>.stops, [1.0 / 3, 0.5, 2.0 / 3])
+    }
+}
