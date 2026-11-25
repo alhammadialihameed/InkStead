@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { InkTheme } from 'inkdesign';
+import { Ink } from '../design/Tokens';
+import { contrastOf } from '../editor/DarkPages';
 import { AuthorSpan, CursorRange, FollowTarget, Invite, JoinRequest, LiveStroke, Member, MemberRole, Mount, PagePoint,
   PageRect, Peer } from 'libinkstead_ohos.so';
 
@@ -248,6 +251,20 @@ export function argbCss(argb: number, alpha: number = 1): string {
   const g = (v >>> 8) & 0xFF;
   const b = v & 0xFF;
   return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
+}
+
+/**
+ * The words and rings on a collaborator's own color (avatar initials, name tags, the pointer's ring,
+ * the Following pill): the ink palette's black or the light theme's page white, whichever contrasts
+ * more, so a light person color (yellow, light green) gets dark words and a deep one light words.
+ * As Android's onPeerColor.
+ */
+export function onPeerColor(argb: number): string {
+  const v = argb >>> 0;
+  const rgb = `#${(v & 0xFFFFFF).toString(16).toUpperCase().padStart(6, '0')}`;
+  const dark = Ink.inkBlack;
+  const light = InkTheme.colors(InkTheme.LIGHT).page;
+  return contrastOf(rgb, dark) >= contrastOf(rgb, light) ? dark : light;
 }
 
 /** ARGB as an ArkUI color string, '#AARRGGBB'. */

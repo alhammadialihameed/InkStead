@@ -108,7 +108,7 @@ import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry
 import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
 import { CollabCenter } from '../collab/CollabCenter';
-import { argbCss, followView, rgbaToArgb, viewportOf } from '../collab/CollabModel';
+import { argbCss, followView, onPeerColor, rgbaToArgb, viewportOf } from '../collab/CollabModel';
 import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
 import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
 import { A11yRect, pageObjectText, reachable, readingOrder, spokenText } from '../common/A11yRules';
@@ -1790,7 +1790,7 @@ export struct PageCanvas {
         ctx.beginPath();
         ctx.arc(at.x, at.y, PEER_DOT_VP * k, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = this.c().surface;
+        ctx.strokeStyle = onPeerColor(p.color);
         ctx.lineWidth = 2 * k;
         ctx.stroke();
         this.peerLabel(ctx, p.name, p.color, at.x + (PEER_DOT_VP + 4) * k, at.y - (PEER_DOT_VP + 4) * k);
@@ -1809,7 +1809,7 @@ export struct PageCanvas {
     const h = 20 * k;
     ctx.fillStyle = argbCss(color);
     ctx.fillRect(x, y - h, w, h);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = onPeerColor(color);
     ctx.textAlign = 'left';
     ctx.fillText(text, x + 6 * k, y - 6 * k);
   }
