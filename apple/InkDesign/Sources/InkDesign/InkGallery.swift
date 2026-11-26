@@ -84,6 +84,7 @@ public struct InkGallery: View {
                 section("Stepper") { steppers }
                 section("Text field") { textFields }
                 section("Search field") { searchFields }
+                section("Narrow search field") { InkGalleryNarrowSearch() }
                 section("Tag chip") { chips }
                 section("Filter menu chip") { filterChips }
                 section("Choice card") { choiceCards }
@@ -746,5 +747,20 @@ public struct InkPanelsGallery: View {
         }
         .background(colors.surface)
         .accessibilityIdentifier("gallery.panels")
+    }
+}
+
+/// A search field as narrow as the PDF reader's search panel, where Clear and Cancel take room as soon as one letter
+/// is typed: the whole word goes in and the field keeps the focus.
+struct InkGalleryNarrowSearch: View {
+    @State private var query = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSearchField(Text("Search in this document"), text: $query, cancelLabel: Text("Cancel"),
+                           fieldIdentifier: "gallery.search.narrow.field")
+                .frame(width: 280)
+            Text("Narrow search: \(query)").font(.caption).accessibilityIdentifier("gallery.search.narrow.log")
+        }
     }
 }
