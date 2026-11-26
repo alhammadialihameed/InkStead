@@ -192,9 +192,6 @@
       "fixed-color": 2,
       "raw-control": 15
     },
-    "apple/Inkstead/Editor/PenBoxView.swift": {
-      "raw-control": 2
-    },
     "apple/Inkstead/Encryption/AppLock.swift": {
       "raw-control": 4
     },

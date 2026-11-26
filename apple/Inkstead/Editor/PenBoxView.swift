@@ -22,7 +22,6 @@ struct PenBoxView: View {
     /// The saved pen's name while it is edited.
     @State private var name = ""
     /// The system color well's own size: 36 pt on iOS 18, 28 on iOS 26.
-    @State private var wellSize: CGFloat = 36
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -161,20 +160,10 @@ struct PenBoxView: View {
     /// pen, the kind's name.
     @ViewBuilder private var nameField: some View {
         if let preset = model.activePreset {
-            TextField(text: $name, prompt: Text(verbatim: preset.name)) {
-                Text("Pen name")
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(colors.onSurface)
-            .focused($nameFocused)
-            .submitLabel(.done)
-            .padding(.horizontal, 10)
-            .frame(width: 110, height: 36)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(colors.surface))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(nameFocused ? colors.accent : colors.outline, lineWidth: nameFocused ? 2 : 1)
-            )
+            InkTextField(Text("Pen name"), text: $name, prompt: Text(verbatim: preset.name), focus: $nameFocused, labelHidden: true)
+                .font(.subheadline.weight(.semibold))
+                .submitLabel(.done)
+                .frame(width: 150)
             .onSubmit { model.renamePreset(preset.id, to: name) }
             .onChange(of: nameFocused) { _, focused in
                 if !focused { model.renamePreset(preset.id, to: name) }
@@ -322,19 +311,20 @@ struct PenBoxView: View {
                     model.setColor(entry.hex)
                 }
             }
-            ColorPicker(selection: Binding(
-                get: { InkColor(hex: InkColor.opaque(style.color))?.color ?? .black },
-                set: { model.setColor(InkColor($0).hex) }
-            ), supportsOpacity: false) {
-                Text("Color wheel")
-            }
-            .labelsHidden()
-            .fixedSize()
-            // The system's well is tapped only on itself (36 pt on iOS 18, 28 on iOS 26): drawn at
-            // 44 so it is tapped in 44 (HIG: Buttons).
-            .onGeometryChange(for: CGFloat.self) { max($0.size.width, $0.size.height) } action: { wellSize = max($0, 1) }
-            .scaleEffect(Tokens.Size.hitTarget / wellSize)
-            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            InkColorWell(Text("Color wheel"), color: Binding(
+                get: {
+                    let ink = InkColor(hex: InkColor.opaque(style.color)) ?? InkColor(red: 0, green: 0, blue: 0)
+                    return InkRGBA(red: ink.red, green: ink.green, blue: ink.blue, alpha: model.penOpacity)
+                },
+                set: { rgba in
+                    model.setColor(InkColor(red: rgba.red, green: rgba.green, blue: rgba.blue).hex)
+                    if abs(rgba.alpha - model.penOpacity) > 0.005 { model.setOpacity(rgba.alpha) }
+                }
+            ), title: Text("Color"), palette: palette.compactMap { entry in
+                InkColor(hex: entry.hex).map { InkNamedColor(entry.title, InkRGBA(red: $0.red, green: $0.green, blue: $0.blue)) }
+            }, labels: .init(tabs: [Text("Palette"), Text("Spectrum"), Text("Sliders")], eyedropper: Text("Eyedropper"),
+                             opacity: Text("Opacity"), recent: Text("Recent"), red: Text("Red"), green: Text("Green"),
+                             blue: Text("Blue"), spectrum: Text("Spectrum")))
             .accessibilityIdentifier("penBox.wheel")
         }
     }

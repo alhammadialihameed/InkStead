@@ -21,6 +21,7 @@ public struct InkSlider: View {
     private let hint: Text?
     private let onValue: ((Double) -> Void)?
     private let onValueEnd: ((Double) -> Void)?
+    private let labelHidden: Bool
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
@@ -33,8 +34,10 @@ public struct InkSlider: View {
         valueText: Text? = nil,
         hint: Text? = nil,
         onValue: ((Double) -> Void)? = nil,
-        onValueEnd: ((Double) -> Void)? = nil
+        onValueEnd: ((Double) -> Void)? = nil,
+        labelHidden: Bool = false
     ) {
+        self.labelHidden = labelHidden
         _value = value
         self.label = label
         self.range = range
@@ -53,23 +56,26 @@ public struct InkSlider: View {
         let labelColor = isEnabled ? SliderTokens.label(colors) : SliderTokens.labelDisabled(colors)
         let valueColor = isEnabled ? SliderTokens.value(colors) : SliderTokens.labelDisabled(colors)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            // When the label and the value no longer fit on one line, the value goes under the label.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    label.foregroundStyle(labelColor)
-                    Spacer(minLength: Tokens.Spacing.s3)
-                    shownValue.foregroundStyle(valueColor).monospacedDigit()
+            // When the label and the value no longer fit on one line, the value goes under the label. A bar with no room
+            // for them (the replay timeline) hides them: VoiceOver still reads both on the track.
+            if !labelHidden {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        label.foregroundStyle(labelColor)
+                        Spacer(minLength: Tokens.Spacing.s3)
+                        shownValue.foregroundStyle(valueColor).monospacedDigit()
+                    }
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        label.foregroundStyle(labelColor)
+                        shownValue.foregroundStyle(valueColor).monospacedDigit()
+                    }
                 }
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    label.foregroundStyle(labelColor)
-                    shownValue.foregroundStyle(valueColor).monospacedDigit()
-                }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             InkSliderTrack(value: $value, range: range, step: step, onValue: onValue, onValueEnd: onValueEnd)
                 .accessibilityLabel(label)
                 .accessibilityValue(shownValue)
-            if let hint {
+            if let hint, !labelHidden {
                 hint
                     .font(.footnote)
                     .foregroundStyle(isEnabled ? SliderTokens.hint(colors) : SliderTokens.labelDisabled(colors))

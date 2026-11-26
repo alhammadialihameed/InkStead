@@ -521,7 +521,7 @@ public struct InkColorPicker: View {
     public enum Tab: Int, CaseIterable, Sendable { case palette, spectrum, sliders }
 
     @Binding private var color: InkRGBA
-    @Binding private var eyedropper: Bool
+    private let eyedropper: Binding<Bool>?
     private let title: Text
     private let palette: [InkNamedColor]
     private let recent: [InkNamedColor]
@@ -551,9 +551,10 @@ public struct InkColorPicker: View {
         }
     }
 
-    public init(color: Binding<InkRGBA>, eyedropper: Binding<Bool>, title: Text, palette: [InkNamedColor], recent: [InkNamedColor], labels: Labels) {
+    /// - Parameter eyedropper: on while the eyedropper picks from the page; nil leaves it out (no page to pick from).
+    public init(color: Binding<InkRGBA>, eyedropper: Binding<Bool>?, title: Text, palette: [InkNamedColor], recent: [InkNamedColor], labels: Labels) {
         _color = color
-        _eyedropper = eyedropper
+        self.eyedropper = eyedropper
         self.title = title
         self.palette = palette
         self.recent = recent
@@ -565,8 +566,10 @@ public struct InkColorPicker: View {
             HStack {
                 title.font(.headline).foregroundStyle(ColorPickerTokens.title(colors)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Toggle(isOn: $eyedropper) { Label { labels.eyedropper } icon: { Image(systemName: "eyedropper") } }
-                    .toggleStyle(InkColorPickerToggleStyle())
+                if let eyedropper {
+                    Toggle(isOn: eyedropper) { Label { labels.eyedropper } icon: { Image(systemName: "eyedropper") } }
+                        .toggleStyle(InkColorPickerToggleStyle())
+                }
             }
             InkPickerTabs(selection: $tab, labels: labels.tabs)
             Group {
@@ -585,6 +588,57 @@ public struct InkColorPicker: View {
             }
         }
         .padding(Tokens.Spacing.s4)
+    }
+}
+
+/// The color wheel at the end of a row of swatches: a ringed wheel that opens the Color picker in the system popover
+/// (a sheet on iPhone). The chosen color goes to the binding at once. VoiceOver: "Color wheel, button".
+public struct InkColorWell: View {
+    @Binding private var color: InkRGBA
+    private let label: Text
+    private let title: Text
+    private let palette: [InkNamedColor]
+    private let recent: [InkNamedColor]
+    private let labels: InkColorPicker.Labels
+    @State private var isOpen = false
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    public init(_ label: Text, color: Binding<InkRGBA>, title: Text, palette: [InkNamedColor], recent: [InkNamedColor] = [],
+                labels: InkColorPicker.Labels) {
+        _color = color
+        self.label = label
+        self.title = title
+        self.palette = palette
+        self.recent = recent
+        self.labels = labels
+    }
+
+    public var body: some View {
+        Button {
+            isOpen = true
+        } label: {
+            ZStack {
+                Circle().fill(AngularGradient(
+                    colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
+                             Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
+                    center: .center))
+                Circle().fill(ToolTrayTokens.fill(colors)).padding(9)
+                Circle().strokeBorder(isEnabled ? ToolTrayTokens.swatchRing(colors) : ToolTrayTokens.disabled(colors), lineWidth: 1)
+            }
+            .frame(width: 30, height: 30)
+            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(InkPressButtonStyle())
+        .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { label }
+        .popover(isPresented: $isOpen) {
+            InkColorPicker(color: $color, eyedropper: nil, title: title, palette: palette, recent: recent, labels: labels)
+                .frame(minWidth: 320)
+                .presentationDetents([.medium, .large])
+        }
     }
 }
 

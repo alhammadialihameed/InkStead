@@ -237,11 +237,10 @@ struct StrokeReplayBar: View {
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
-                Slider(value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }), // ink-native: the bar has no room for InkSlider's label row and InkSlider has no bare track yet
-                       in: 0...max(replay.timeline.total, 0.01))
-                    .tint(colors.accent)
-                    .accessibilityLabel(Text("Timeline"))
-                    .accessibilityValue(Text(verbatim: "\(clock(replay.time)) / \(clock(replay.timeline.total))"))
+                // The times stand beside it, so the slider's own label and value stay hidden (VoiceOver still reads them).
+                InkSlider(Text("Timeline"), value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }),
+                          in: 0...max(replay.timeline.total, 0.01),
+                          valueText: Text(verbatim: "\(clock(replay.time)) / \(clock(replay.timeline.total))"), labelHidden: true)
                     .accessibilityIdentifier("replay.timeline")
                     .frame(minWidth: 120)
                 if !compact {
