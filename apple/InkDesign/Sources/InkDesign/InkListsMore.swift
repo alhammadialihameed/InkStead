@@ -200,6 +200,7 @@ public struct InkTrashRow: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - detail: "from Physics, deleted 12 November on iPhone".
@@ -225,11 +226,17 @@ public struct InkTrashRow: View {
     }
 
     public var body: some View {
-        // Large text: the buttons move under the words, then stack, Restore first (trash-row.json large_text).
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s3) { words; Spacer(minLength: Tokens.Spacing.s2); buttons(stacked: false) }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { words; HStack { Spacer(minLength: 0); buttons(stacked: false) } }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { words; buttons(stacked: true) }
+        // Large text: the buttons move under the words, then stack, Restore first (trash-row.json large_text). One
+        // AnyLayout keyed on the text size, not a ViewThatFits: the texts stay the same views as they grow (the audit
+        // read the texts a ViewThatFits rebuilt as text that can't grow).
+        let row = typeSize < .xxLarge
+        let layout = row
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Spacing.s3))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
+        layout {
+            words
+            buttons(stacked: typeSize.isAccessibilitySize)
+                .frame(maxWidth: row ? nil : .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .frame(minHeight: 56)
         // In a List the row draws on its own fill, not the system's row color (which stays light in the dark themes).
@@ -255,18 +262,17 @@ public struct InkTrashRow: View {
         .accessibilityAction(named: deleteLabel, onDelete)
     }
 
-    @ViewBuilder
     private func buttons(stacked: Bool) -> some View {
-        let restore = Button(action: onRestore) { restoreLabel.fixedSize(horizontal: false, vertical: true) }
-            .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.restore(colors), disabledFill: nil,
-                                             disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
-        let delete = Button(action: onDelete) { deleteLabel.fixedSize(horizontal: false, vertical: true) }
-            .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.delete(colors), disabledFill: nil,
-                                             disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
-        if stacked {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { restore; delete }
-        } else {
-            HStack(spacing: Tokens.Spacing.s1) { restore; delete }
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s1))
+        return layout {
+            Button(action: onRestore) { restoreLabel.fixedSize(horizontal: false, vertical: true) }
+                .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.restore(colors), disabledFill: nil,
+                                                 disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
+            Button(action: onDelete) { deleteLabel.fixedSize(horizontal: false, vertical: true) }
+                .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.delete(colors), disabledFill: nil,
+                                                 disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
         }
     }
 }

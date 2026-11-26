@@ -367,8 +367,11 @@ class AppFrameTest {
     fun newFolderGoesToTheTrashAndComesBack() {
         tablet()
 
+        // All notes lists notes only (flow 1), so the folder is made inside another one, which then shows it.
+        create("Folder", "Box")
+        compose.waitForFolder("Box")
         create("Folder")
-        waitForTag("item-New folder")
+        compose.leaveNewFolder("New folder", backTo = "Box")
         compose.onNodeWithTag("item-New folder").performTouchInput { longClick() }
         compose.onNodeWithTag("menuTrash").performClick()
         waitForTag("emptyState")
@@ -378,7 +381,7 @@ class AppFrameTest {
         waitForTag("trash-New folder")
         compose.onNodeWithTag("restore").performClick()
 
-        compose.onNodeWithText("All notes").performScrollTo().performClick()
+        compose.onNode(hasText("Box") and hasAnyAncestor(hasTestTag("sidebar"))).performScrollTo().performClick()
         waitForTag("item-New folder")
     }
 

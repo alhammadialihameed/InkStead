@@ -69,15 +69,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.pick
 import org.inkstead.app.design.InkAlertDialog
@@ -88,6 +87,7 @@ import org.inkstead.app.design.inkShelfItem
 import org.inkstead.app.design.inkSwipeIcon
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.AllNotes
 import org.inkstead.app.library.FolderLayout
 import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.ItemKind
@@ -203,22 +203,33 @@ fun LibraryScreen(
     var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
     var failed by remember(folder) { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<FolderDialog?>(null) }
+    // All notes: how many folders the library has, so that folders without notes don't read as an empty library.
+    var allNotesFolders by remember { mutableStateOf(0) }
 
     LaunchedEffect(folder, view, repository.revision) {
+        // All notes is every note from every folder (flow 1, Ali 2026-11-26); a folder is its own listing.
+        suspend fun read() = repository.io {
+            if (folder.isEmpty()) {
+                AllNotes.collect(view.sort) { listFolder(it, SortOrder.Default) }
+            } else {
+                AllNotes.Listing(listFolder(folder, view.sort), 0)
+            }
+        }
         // A read can fail for a moment while the index is attached at start; only a folder
         // that still cannot be read after a few tries shows the error.
-        var result = runCatching { repository.io { listFolder(folder, view.sort) } }
+        var result = runCatching { read() }
         var attempt = 0
         while (result.isFailure && attempt < LIST_RETRIES) {
             attempt++
             kotlinx.coroutines.delay(LIST_RETRY_MS * attempt)
-            result = runCatching { repository.io { listFolder(folder, view.sort) } }
+            result = runCatching { read() }
         }
         result
             .onSuccess {
-                items = it
+                items = it.items
+                allNotesFolders = it.folders
                 failed = false
-                repository.cacheListing(listingKey(folder, view.sort), it)
+                repository.cacheListing(listingKey(folder, view.sort), it.items)
             }
             .onFailure {
                 android.util.Log.w("Inkstead", "Listing '$folder' failed", it)
@@ -226,15 +237,8 @@ fun LibraryScreen(
             }
     }
 
-    // M9: the pinned items above everything else on the library's home (All notes).
+    // M9: pinned items stay on top of All notes, in the one grid with their badge (flow 1, Ali 2026-11-26).
     val looks = org.inkstead.app.looks.LocalLooks.current
-    var pinned by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
-    if (folder.isEmpty() && looks != null) {
-        LaunchedEffect(repository.revision, repository.ready) {
-            pinned = withContext(Dispatchers.IO) { runCatching { looks.service()?.pinnedItems() }.getOrNull() } ?: emptyList()
-        }
-    }
-    val pinnedShown = if (folder.isEmpty()) pinned else emptyList()
 
     fun showError() {
         scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
@@ -326,7 +330,6 @@ fun LibraryScreen(
         }
     }
     val fabNew = LocalNewAsFab.current
-    val scanNew = org.inkstead.app.scan.LocalScan.current?.takeIf { org.inkstead.app.ui.sync.hasCamera(context) }
     // #313: Select, several items at once.
     var selection by remember(folder) { mutableStateOf(LibrarySelection()) }
     val selecting = selection.active
@@ -370,23 +373,14 @@ fun LibraryScreen(
             scope.launch { snackbar.showSnackbar(message) }
         }
         val list = items
-        // Flow 11: after the first run, under the library's notebooks.
+        // Flow 11 / flow 1 `f1_ready`: after the first run, a banner at the top of All notes (Ali, 2026-11-26).
         val readyCard: (@Composable () -> Unit)? = if (folder.isEmpty() && settings.readyCard && list != null && !selecting) {
-            {
-                val sample = settings.sampleFolder?.let { name -> list.firstOrNull { it.path == name } }
-                LibraryReadyCard(
-                    sample = sample,
-                    onOpenSample = onOpen,
-                    onNewNotebook = { newNotebook() },
-                    onDeleteSample = { actions.onTrash(it) },
-                    onHide = { settings.updateReadyCard(false) },
-                )
-            }
+            { LibraryReadyBanner(onHide = { settings.updateReadyCard(false) }) }
         } else {
             null
         }
         val header: @Composable () -> Unit = {
-            ListHeader(folder, list?.size ?: 0, view, ::setView)
+            ListHeader(folder, list?.size ?: 0, view, compactWidth, ::setView)
         }
         val recentStrip: (@Composable () -> Unit)? = if (folder.isEmpty() && recent.isNotEmpty() && !selecting) {
             { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }) }
@@ -396,6 +390,14 @@ fun LibraryScreen(
         when {
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
             list == null -> Box(Modifier.fillMaxSize())
+            // Folders but no notes yet: All notes says so, the library is not new.
+            list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 -> EmptyState(
+                text = stringResource(R.string.all_notes_empty),
+                icon = R.drawable.ic_note,
+                detail = stringResource(R.string.all_notes_empty_line),
+                primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                secondary = stringResource(R.string.import_action) to startImport,
+            )
             list.isEmpty() && folder.isEmpty() -> EmptyLibrary(
                 checklist = GetStarted(hasNotes = false, syncOrFolder = repository.syncStatus.isOn || repository.inCloudFolder),
                 place = libraryPlace(repository.inCloudFolder),
@@ -418,26 +420,24 @@ fun LibraryScreen(
                 onSetUpSync = onOpenSync,
                 top = readyCard,
             )
+            // Flow 1 (`f1_folder_empty`): New in this folder opens the New menu.
             list.isEmpty() -> EmptyState(
                 text = stringResource(R.string.empty_folder),
                 icon = R.drawable.ic_folder,
-                primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                detail = stringResource(R.string.empty_folder_line),
+                primary = stringResource(R.string.new_in_folder) to { menuRequests++ },
                 secondary = stringResource(R.string.import_action) to startImport,
             )
             view.layout == FolderLayout.Grid -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 150.dp),
+                // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
+                columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 136.dp),
                 contentPadding = PaddingValues(start = Spacing.s4, top = Spacing.s4, end = Spacing.s4, bottom = if (fabNew || selecting) FabClearance else Spacing.s4),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
+                if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
                 if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
-                if (pinnedShown.isNotEmpty() && !selecting) {
-                    item(key = "pinnedHeader", span = { GridItemSpan(maxLineSpan) }) { HomeSectionHeader(stringResource(R.string.looks_pinned)) }
-                    items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
-                        ItemTile(item, actions, onClick = { onOpen(item) }, modifier = Modifier.testTag("pinned-${item.name}"))
-                    }
-                }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(list, key = { it.path }) { item ->
                     ItemTile(
@@ -447,17 +447,10 @@ fun LibraryScreen(
                         picked = if (selecting) item.path in selection.picked else null,
                     )
                 }
-                if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
             }
             else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(bottom = if (fabNew || selecting) FabClearance else 0.dp)) {
+                if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(Spacing.s4)) { readyCard() } }
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(Spacing.s4)) { recentStrip() } }
-                if (pinnedShown.isNotEmpty() && !selecting) {
-                    item(key = "pinnedHeader") { SectionLabel(stringResource(R.string.looks_pinned)) }
-                    items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
-                        ItemRow(item, actions, onClick = { onOpen(item) }, showFolder = true)
-                        HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
-                    }
-                }
                 item(key = "allHeader") { Box(Modifier.padding(horizontal = Spacing.s4)) { header() } }
                 items(list, key = { it.path }) { item ->
                     if (selecting) {
@@ -469,7 +462,6 @@ fun LibraryScreen(
                     }
                     HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
                 }
-                if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(Spacing.s4)) { readyCard() } }
             }
         }
     }
@@ -506,7 +498,8 @@ fun LibraryScreen(
                     exchange != null && picked.any { org.inkstead.app.exchange.ExportFormat.formats(it.kind).isNotEmpty() },
                 ) { exchange?.exportAll(picked) },
                 SelectAction(R.drawable.ic_trash, stringResource(R.string.select_delete), "selectDelete", any, danger = true) {
-                    selection = selection.copy(picked = emptySet())
+                    // Flow 1 (`f1_deleted`): Delete ends Select; Undo is on the snackbar.
+                    selection = LibrarySelection()
                     trashAllWithUndo(repository, picked, snackbar, scope, context, ::showError)
                 },
             ),
@@ -524,10 +517,16 @@ fun LibraryScreen(
                         canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.Whiteboard, folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
                     },
                 )
-                add(NewFabItem(R.drawable.ic_folder, stringResource(R.string.kind_folder), "new-Folder") { dialog = FolderDialog.NewFolder })
-                if (scanNew != null) {
-                    add(NewFabItem(R.drawable.ic_scan, stringResource(R.string.home_new_scan), "new-Scan") { scanNew.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null) })
+                // Ali, 2026-11-26: Notebook, Note, Whiteboard, Recording, Folder, More; Scan document and Import… under More.
+                if (org.inkstead.app.speech.SpeechBridge.support != null) {
+                    add(
+                        NewFabItem(R.drawable.ic_mic, stringResource(R.string.home_new_recording), "new-Recording") {
+                            org.inkstead.app.speech.VoiceNotesRequest.recordOnOpen = true
+                            onPlace(Place.VoiceNotes)
+                        },
+                    )
                 }
+                add(NewFabItem(R.drawable.ic_folder, stringResource(R.string.kind_folder), "new-Folder") { dialog = FolderDialog.NewFolder })
                 add(NewFabItem(R.drawable.ic_more, stringResource(R.string.home_new_more), "new-More") { menuRequests++ })
             },
         )
@@ -552,15 +551,18 @@ fun LibraryScreen(
             initial = stringResource(R.string.new_folder_name),
             confirmLabel = stringResource(R.string.create),
             onDismiss = { dialog = null },
+            placeholder = stringResource(R.string.name_placeholder_folder),
         ) { name ->
             dialog = null
-            mutate { createFolder(folder, name) }
+            // Flow 1 (`f1_new_folder`): Create opens the new folder.
+            mutate(open = true) { createFolder(folder, name) }
         }
         FolderDialog.NewNote -> NameDialog(
             title = stringResource(R.string.new_note),
             initial = stringResource(R.string.new_note_name),
             confirmLabel = stringResource(R.string.create),
             onDismiss = { dialog = null },
+            placeholder = stringResource(R.string.name_placeholder_note),
         ) { name ->
             dialog = null
             // A folder with a default template starts its notes from it (MD-11 step 7).
@@ -574,12 +576,21 @@ fun LibraryScreen(
             initial = stringResource(R.string.first_notebook_title),
             confirmLabel = stringResource(R.string.create),
             onDismiss = { dialog = null },
+            placeholder = stringResource(R.string.name_placeholder_notebook),
         ) { name ->
             dialog = null
             mutate(open = true) { createNotebookIn(folder, name) }
         }
         is FolderDialog.Rename -> NameDialog(
-            title = stringResource(R.string.action_rename),
+            // "Rename notebook" (flow 1, `f1_rename`).
+            title = stringResource(
+                when (d.item.kind) {
+                    ItemKind.Notebook -> R.string.rename_notebook
+                    ItemKind.Note -> R.string.rename_note
+                    ItemKind.Folder -> R.string.rename_folder
+                    else -> R.string.rename_file
+                },
+            ),
             initial = d.item.name,
             confirmLabel = stringResource(R.string.action_rename),
             onDismiss = { dialog = null },
@@ -601,17 +612,6 @@ fun LibraryScreen(
             }
         }
     }
-}
-
-/** A section title on the library's home grid: Pinned, then All notes (M9). */
-@Composable
-private fun HomeSectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = LocalInkColors.current.onSurfaceMuted,
-        modifier = Modifier.padding(top = Spacing.s1).testTag("section-$text"),
-    )
 }
 
 /** Swipe a list row towards the start to move it to the trash (ORG-05). */
@@ -702,7 +702,7 @@ private fun FolderToolbar(
                 InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
                     listOf(
                         Triple(ItemKind.Notebook, R.string.kind_notebook, R.drawable.ic_notebook),
-                        Triple(ItemKind.Note, R.string.kind_note, R.drawable.ic_note),
+                        Triple(ItemKind.Note, R.string.home_new_note, R.drawable.ic_note),
                         Triple(ItemKind.Folder, R.string.kind_folder, R.drawable.ic_folder),
                     ).forEach { (kind, label, icon) ->
                         DropdownMenuItem(
@@ -718,7 +718,7 @@ private fun FolderToolbar(
                     // Flow 10: scan paper into this folder.
                     org.inkstead.app.scan.LocalScan.current?.let { scan ->
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.scan_new)) },
+                            text = { Text(stringResource(R.string.home_new_scan)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
                             onClick = {
                                 newMenu = false
@@ -727,6 +727,16 @@ private fun FolderToolbar(
                             modifier = Modifier.testTag("new-Scan"),
                         )
                     }
+                    // Flow 1: Import… in New (on a phone it sits under More, Ali 2026-11-26).
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.lib_new_import)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
+                        onClick = {
+                            newMenu = false
+                            onImport()
+                        },
+                        modifier = Modifier.testTag("new-Import"),
+                    )
                     // M6: checklist, note from a template, database view.
                     org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
                     org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
@@ -769,9 +779,12 @@ private fun LayoutSwitch(layout: FolderLayout, onLayout: (FolderLayout) -> Unit)
     }
 }
 
-/** "All notes, 16 shown" over the items, with the sort as a text menu ("Last edited ⌄"). */
+/**
+ * Over the items: on a phone "24 items", on a tablet "All notes" or "Items" with the count; then the sort as a text
+ * menu ("Date edited ⌄"), which also holds Grid or List (flow 1).
+ */
 @Composable
-private fun ListHeader(folder: String, count: Int, view: FolderView, onView: (FolderView) -> Unit) {
+private fun ListHeader(folder: String, count: Int, view: FolderView, compact: Boolean, onView: (FolderView) -> Unit) {
     val ink = LocalInkColors.current
     var menu by remember { mutableStateOf(false) }
     val sortLabel = stringResource(
@@ -785,13 +798,28 @@ private fun ListHeader(folder: String, count: Int, view: FolderView, onView: (Fo
     )
     val sortDescription = stringResource(R.string.lib_sort_by, sortLabel)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1)) {
-        Text(
-            pluralStringResource(if (folder.isEmpty()) R.plurals.lib_shown_all else R.plurals.lib_shown_folder, count, count),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = ink.onSurface,
-            modifier = Modifier.weight(1f).semantics { heading() }.testTag("shownHeader"),
-        )
+        if (compact) {
+            Text(
+                pluralStringResource(R.plurals.item_count, count, count),
+                style = MaterialTheme.typography.titleSmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.weight(1f).semantics { heading() }.testTag("shownHeader"),
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }.testTag("shownHeader"),
+            ) {
+                Text(
+                    stringResource(if (folder.isEmpty()) R.string.all_notes else R.string.lib_items_header),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.onSurface,
+                )
+                Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = ink.onSurfaceMuted)
+            }
+        }
         Box {
             TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = sortDescription }.testTag("sortButton")) {
                 Text(sortLabel, color = ink.accent, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -850,7 +878,14 @@ private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit,
                     MiniCover(item, Modifier.size(width = 44.dp, height = 58.dp))
                     Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(whenText.ifEmpty { folderLabel(context, item.parent) }, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                        // "10 min ago · Physics" (Library A1).
+                        Text(
+                            listOf(whenText, folderLabel(context, item.parent)).filter { it.isNotEmpty() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -893,9 +928,21 @@ private fun Breadcrumb(folder: String, onFolder: (String) -> Unit, modifier: Mod
     }
 }
 
+/**
+ * Flow 1's sort menu (`f1_sort_menu`): "Sort by", the field, the direction in the field's own words (Newest first
+ * for dates, A to Z for names), Folders first, then Grid or List.
+ */
 @Composable
 private fun SortMenu(view: FolderView, expanded: Boolean, onDismiss: () -> Unit, onView: (FolderView) -> Unit) {
+    val ink = LocalInkColors.current
+    val check: @Composable (Boolean) -> Unit = { on -> if (on) Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("sortMenu")) {
+        Text(
+            stringResource(R.string.sort_heading),
+            style = MaterialTheme.typography.labelLarge,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).semantics { heading() },
+        )
         listOf(
             SortField.Name to R.string.sort_name,
             SortField.Modified to R.string.sort_modified,
@@ -905,31 +952,51 @@ private fun SortMenu(view: FolderView, expanded: Boolean, onDismiss: () -> Unit,
         ).forEach { (field, label) ->
             DropdownMenuItem(
                 text = { Text(stringResource(label)) },
-                trailingIcon = { if (view.sort.field == field) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                trailingIcon = { check(view.sort.field == field) },
                 onClick = { onView(view.copy(sort = view.sort.copy(field = field))) },
+                modifier = Modifier.testTag("sort-${field.name}"),
             )
         }
         HorizontalDivider()
+        // Descending first where it reads "Newest first" or "Largest first".
+        val (firstLabel, secondLabel) = when (view.sort.field) {
+            SortField.Modified, SortField.Created -> R.string.sort_newest_first to R.string.sort_oldest_first
+            SortField.Size -> R.string.sort_largest_first to R.string.sort_smallest_first
+            SortField.Name, SortField.Kind -> R.string.sort_a_to_z to R.string.sort_z_to_a
+        }
+        val firstAscending = view.sort.field == SortField.Name || view.sort.field == SortField.Kind
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.sort_ascending)) },
-            trailingIcon = { if (view.sort.ascending) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-            onClick = { onView(view.copy(sort = view.sort.copy(ascending = true))) },
+            text = { Text(stringResource(firstLabel)) },
+            trailingIcon = { check(view.sort.ascending == firstAscending) },
+            onClick = { onView(view.copy(sort = view.sort.copy(ascending = firstAscending))) },
+            modifier = Modifier.testTag("sortDirectionFirst"),
         )
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.sort_descending)) },
-            trailingIcon = { if (!view.sort.ascending) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-            onClick = { onView(view.copy(sort = view.sort.copy(ascending = false))) },
+            text = { Text(stringResource(secondLabel)) },
+            trailingIcon = { check(view.sort.ascending != firstAscending) },
+            onClick = { onView(view.copy(sort = view.sort.copy(ascending = !firstAscending))) },
+            modifier = Modifier.testTag("sortDirectionSecond"),
         )
         HorizontalDivider()
         DropdownMenuItem(
             text = { Text(stringResource(R.string.sort_folders_first)) },
-            trailingIcon = { if (view.sort.foldersFirst) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+            trailingIcon = { check(view.sort.foldersFirst) },
             onClick = { onView(view.copy(sort = view.sort.copy(foldersFirst = !view.sort.foldersFirst))) },
         )
+        HorizontalDivider()
+        listOf(FolderLayout.Grid to R.string.view_grid, FolderLayout.List to R.string.view_list).forEach { (layout, label) ->
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                trailingIcon = { check(view.layout == layout) },
+                onClick = { onView(view.copy(layout = layout)) },
+                modifier = Modifier.testTag("sortLayout-${layout.name}"),
+            )
+        }
     }
 }
 
-private const val RECENT_STRIP = 8
+/** Library A1: four cards on the Recent strip (two show at once in portrait and on a phone). */
+private const val RECENT_STRIP = 4
 private const val LIST_RETRIES = 3
 private const val LIST_RETRY_MS = 300L
 

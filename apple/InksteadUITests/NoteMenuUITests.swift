@@ -72,6 +72,23 @@ final class NoteMenuUITests: XCTestCase {
         Int(app.staticTexts["editor.pageNumber"].firstMatch.label.split(separator: " ").last ?? "") ?? 0
     }
 
+    /// Taps `element` once it is on screen and has stopped moving. A sheet that opens after another
+    /// has closed (Add page in More, then the paper sheet) is still sliding in when it first shows;
+    /// a tap then lands where the button was, not where it ends up.
+    @MainActor
+    private func tapWhenSettled(_ element: XCUIElement, _ what: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "no \(what)")
+        var last = CGRect.null
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            let now = element.frame
+            if now == last, element.isHittable { break }
+            last = now
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        element.tap()
+    }
+
     /// Holds page `number` in the Pages panel (iPad) for its menu.
     @MainActor
     private func holdPage(_ app: XCUIApplication, _ number: Int = 1) {
@@ -160,10 +177,12 @@ final class NoteMenuUITests: XCTestCase {
             app.buttons["pageMenu.duplicate"].firstMatch.tap()
         } else {
             moreRow(app, "editor.addPage").tap()
-            app.buttons["template.confirm"].firstMatch.tap()
+            let confirm = app.buttons["template.confirm"].firstMatch
+            tapWhenSettled(confirm, "Add in the paper sheet")
+            XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "the paper sheet stayed open")
         }
         let two = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.pageCount(app) == 2 }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 5), .completed, "no second page")
+        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 10), .completed, "no second page")
         XCTAssertTrue(moreRow(app, "editor.deletePage").isEnabled, "Delete page stays dimmed with two pages")
     }
 
@@ -180,9 +199,10 @@ final class NoteMenuUITests: XCTestCase {
         for id in ids {
             let row = app.buttons[id].firstMatch
             XCTAssertTrue(row.exists, "\(id) is not in More")
-            // Scroll to it where the menu scrolls at this size.
+            // Scroll to it where the menu scrolls at this size, until all of it is inside the window: a
+            // row is hittable as soon as its middle shows, with its bottom still under the edge.
             var tries = 0
-            while !row.isHittable, tries < 8, menu.exists {
+            while !(row.isHittable && window.contains(row.frame)), tries < 8, menu.exists {
                 menu.swipeUp(velocity: .slow)
                 tries += 1
             }
