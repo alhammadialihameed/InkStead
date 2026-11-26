@@ -28,7 +28,7 @@ import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { shownName } from '../encryption/AppLockView';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkQuickSwitcherLook, InkSearchField } from 'inkdesign';
+import { inkPanelShadow, InkQuickSwitcherLook, InkSearchField } from 'inkdesign';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -203,7 +203,7 @@ export struct SearchView {
                 .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
                 .borderRadius(Radius.m)
                 .backgroundColor(this.tab === t.id ? this.c().surfaceRaised : Color.Transparent)
-                .shadow(this.tab === t.id ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+                .shadow(inkPanelShadow(this.tab !== t.id, 3))
                 .opacity(t.count(this.hits) > 0 || t.id === 'all' || this.tab === t.id ? 1 : 0.5)
                 .accessibilityText($r('app.string.search_tab_count', this.tabText(t.id), t.count(this.hits)))
                 .accessibilitySelected(this.tab === t.id)

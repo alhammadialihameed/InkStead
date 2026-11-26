@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.ui.geometry.Rect
@@ -132,13 +133,31 @@ class WindowLayoutTest {
         }
         // On the fold: a hinge that splits the screen (half open) or hides part of it.
         val hinges = info?.windowPosture?.hingeList.orEmpty().filter { it.isSeparating || it.isOccluding }
+        // A hinge can be a line (0 px wide on the emulated Pixel Fold): a control is on it when it reaches over it.
         for (h in hinges) for (c in fixed) {
-            if (c.node.boundsInWindow.overlapArea(h.bounds) > 0f) problems += "$where on the fold: ${c.name}"
+            val r = c.node.boundsInWindow
+            if (r.left < h.bounds.right && r.right > h.bounds.left && r.top < h.bounds.bottom && r.bottom > h.bounds.top) {
+                problems += "$where on the fold: ${c.name}"
+            }
         }
         return problems
     }
 
     private fun assertClean(problems: List<String>) = assertTrue(problems.joinToString("\n", "layout faults:\n"), problems.isEmpty())
+
+    /**
+     * A run that says the device is half open (`-e expectSeparatingHinge true`, set by the device script) must see a
+     * hinge that splits the window; otherwise the fold checks above check nothing and the run proves nothing.
+     */
+    @Test
+    fun aHalfOpenRunSeesTheHinge() {
+        val expected = InstrumentationRegistry.getArguments().getString("expectSeparatingHinge") == "true"
+        org.junit.Assume.assumeTrue("not a half-open run", expected)
+        app()
+        val hinges = info?.windowPosture?.hingeList.orEmpty()
+        assertTrue("no separating hinge in a half-open run: $hinges", hinges.any { it.isSeparating })
+        android.util.Log.i("WindowLayoutTest", "half open, hinges: $hinges")
+    }
 
     @Test
     fun theAppTakesTheLayoutOfItsWindowClass() {

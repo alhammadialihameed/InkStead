@@ -662,7 +662,7 @@ export struct InsertedPaper {
     Canvas(this.ctx)
       .width('100%')
       .aspectRatio(Math.min(3, Math.max(0.3, this.pageWidth / Math.max(1, this.pageHeight))))
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: a page thumbnail's white paper
       .onReady(() => this.draw())
       .onAreaChange(() => this.draw())
       .accessibilityLevel('no')

@@ -10,6 +10,7 @@ import {
   newDeckText, pathPoints, scaledPath, speakable, StudyColors
 } from '../main/ets/study/StudyFormat';
 import { solidMix } from '../main/ets/design/ColorMix';
+import { DEFAULT_COLOR_MODE, inkColors } from '../main/ets/design/Theme';
 
 const NOW = new Date(2027, 2, 15, 10, 0).getTime();
 
@@ -77,8 +78,10 @@ export default function studyTest() {
       expect(solidMix('#FF3A62C9', '#FFFFFF', 1)).assertEqual('#3A62C9');
       expect(solidMix('#3A62C9', '#FFFFFF', 0)).assertEqual('#FFFFFF');
       expect(solidMix('red', '#FFFFFF', 0.5)).assertEqual('#FFFFFF');
-      expect(StudyColors.rating(1)).assertEqual(StudyColors.AGAIN);
-      expect(StudyColors.phase('relearning')).assertEqual(StudyColors.LEARNING);
+      const colors = StudyColors.of(inkColors(DEFAULT_COLOR_MODE));
+      expect(colors.rating(1)).assertEqual(colors.again);
+      expect(colors.phase('relearning')).assertEqual(colors.learning);
+      expect(colors.phase('new')).assertEqual(inkColors(DEFAULT_COLOR_MODE).accent);
       expect(lastN([1, 2], 4).join(',')).assertEqual('0,0,1,2');
       expect(lastN([1, 2, 3], 2).join(',')).assertEqual('2,3');
       expect(pathPoints('M0.1 0.2 L0.5,0.2 L0.3 0.9 Z').length).assertEqual(3);

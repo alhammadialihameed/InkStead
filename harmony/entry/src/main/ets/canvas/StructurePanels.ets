@@ -19,7 +19,7 @@ import {
   withLayer
 } from './LayerModel';
 import { indent, outdent, OutlineRow, outlineRows, shift } from './OutlineModel';
-import { InkButton, InkButtonVariant, InkLayerRow, InkOutlineRow, InkToolbarButton } from 'inkdesign';
+import { InkButton, InkButtonVariant, InkLayerRow, InkOutlineRow, inkPanelShadow, InkToolbarButton } from 'inkdesign';
 
 // The notebook sidebar's Outline and Layers tabs (PAG-11, PEN-20), built from
 // design/components.css (list rows, chips, the raised surface) since they have no screen yet.
@@ -58,7 +58,7 @@ export struct SidebarTabs {
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.s)
       .backgroundColor(this.selected === id ? this.c().surfaceRaised : Color.Transparent)
-      .shadow(this.selected === id ? { radius: 3, color: '#1F102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .shadow(inkPanelShadow(this.selected !== id, 3))
       .id(`sidebar-${id}`)
       .onClick(() => this.onSelect(id))
   }

@@ -125,7 +125,7 @@ const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
-const HIDDEN_COLOR = '#00000000';
+const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
 const REFOLD_DELAY_MS = 60;
 /** How often other people's carets are placed again while shown (the editor reports no scroll). */
 const PEER_CARETS_TICK_MS = 120;
@@ -2654,7 +2654,7 @@ export struct MarkdownEditor {
   private chipColors(chip: PropChip): string[] {
     const c = this.c();
     if (chip.kind === 'status') {
-      const tones = statusColors(chip.value, this.isDark());
+      const tones = statusColors(chip.value, c);
       return tones.length > 0 ? [tones[0], tones[1]] : [c.surfaceSunken, c.onSurfaceMuted];
     }
     if (chip.kind === 'tag') {

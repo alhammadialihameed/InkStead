@@ -289,15 +289,15 @@ export class LaserTrail {
 export function laserColor(name: string, darkPage: boolean): string {
   switch (name) {
     case 'green':
-      return darkPage ? '#7CE0A0' : '#1E9E50';
+      return darkPage ? '#7CE0A0' : '#1E9E50'; // ink-content: the laser and tape colors a person picks, drawn on the page
     case 'blue':
-      return darkPage ? '#8CC4FF' : '#1F6FE0';
+      return darkPage ? '#8CC4FF' : '#1F6FE0'; // ink-content: the laser and tape colors a person picks, drawn on the page
     case 'yellow':
-      return '#FFD400';
+      return '#FFD400'; // ink-content: the laser and tape colors a person picks, drawn on the page
     case 'white':
-      return '#FFFFFF';
+      return '#FFFFFF'; // ink-content: the laser and tape colors a person picks, drawn on the page
     default:
-      return darkPage ? '#FF7A7A' : '#E5252A';
+      return darkPage ? '#FF7A7A' : '#E5252A'; // ink-content: the laser and tape colors a person picks, drawn on the page
   }
 }
 
@@ -356,8 +356,8 @@ export function tapeStrips(strokes: StrokeView[], rightToLeft: boolean): TapeStr
 
 /** Tape colors: 12 presets, soft yellow first (PEN-22). Pairs of band colors for the stripes. */
 export const TAPE_COLORS: string[] = [
-  '#F2D46BFF', '#9FC9D0FF', '#C9CCD0FF', '#F4B6C2FF', '#B9DFA4FF', '#C7B8E8FF',
-  '#F7C08AFF', '#A8C6F0FF', '#E8E0C8FF', '#D9A27EFF', '#8FD3C1FF', '#4B5B5DFF'
+  '#F2D46BFF', '#9FC9D0FF', '#C9CCD0FF', '#F4B6C2FF', '#B9DFA4FF', '#C7B8E8FF', // ink-content: the laser and tape colors a person picks, drawn on the page
+  '#F7C08AFF', '#A8C6F0FF', '#E8E0C8FF', '#D9A27EFF', '#8FD3C1FF', '#4B5B5DFF' // ink-content: the laser and tape colors a person picks, drawn on the page
 ];
 export const TAPE_PATTERNS: string[] = ['solid', 'stripes', 'dots', 'checks', 'washi'];
 /** 3 to 30 mm in 12 steps, 8 mm by default. */

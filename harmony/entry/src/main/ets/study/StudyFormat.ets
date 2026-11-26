@@ -4,36 +4,54 @@
 // a card side (text runs and image embeds), the inline Markdown a card uses with cloze gaps, the
 // time until a card comes back, and the colors of design flow 6.
 
-/** The colors of the new, learning and due counts and of the ratings (design flow 6). */
-export class StudyColors {
-  static readonly NEW: string = '#3A62C9';
-  static readonly LEARNING: string = '#B0611F';
-  static readonly DUE: string = '#3F8A4F';
-  static readonly AGAIN: string = '#C94A4A';
-  static readonly HARD: string = '#D49A3A';
-  static readonly GOOD: string = '#4E9A62';
-  static readonly EASY: string = '#5578C9';
-  static readonly TODAY: string = '#F2D46B';
+import { Ink, ThemeColors } from '../design/Tokens';
 
-  static rating(r: number): string {
+/**
+ * The colors of the new, learning and due counts and of the ratings (design flow 6), from the
+ * theme: the Deck tile's new/learning/due and the Study statistics' again/hard/good/easy tokens,
+ * and today in the highlighter yellow (as the streak), so every theme keeps its contrast.
+ */
+export class StudyColors {
+  newColor: string = '';
+  learning: string = '';
+  due: string = '';
+  again: string = '';
+  hard: string = '';
+  good: string = '';
+  easy: string = '';
+  today: string = Ink.hlYellow;
+
+  static of(c: ThemeColors): StudyColors {
+    const s = new StudyColors();
+    s.newColor = c.accent;
+    s.learning = c.warning;
+    s.due = c.success;
+    s.again = c.danger;
+    s.hard = c.warning;
+    s.good = c.accent;
+    s.easy = c.success;
+    return s;
+  }
+
+  rating(r: number): string {
     switch (r) {
       case 1:
-        return StudyColors.AGAIN;
+        return this.again;
       case 2:
-        return StudyColors.HARD;
+        return this.hard;
       case 4:
-        return StudyColors.EASY;
+        return this.easy;
       default:
-        return StudyColors.GOOD;
+        return this.good;
     }
   }
 
   /** The dot of a card in a list, by its phase. */
-  static phase(phase: string): string {
+  phase(phase: string): string {
     if (phase === 'new') {
-      return StudyColors.NEW;
+      return this.newColor;
     }
-    return phase === 'learning' || phase === 'relearning' ? StudyColors.LEARNING : StudyColors.DUE;
+    return phase === 'learning' || phase === 'relearning' ? this.learning : this.due;
   }
 }
 

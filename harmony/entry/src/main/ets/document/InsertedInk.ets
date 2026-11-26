@@ -3,7 +3,7 @@
 import { InkPage, InkPoint, PenTool, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { canvasColor } from '../editor/InkGeometry';
+import { canvasColor, INK_BLACK_CORE } from '../editor/InkGeometry';
 import { drawTemplate } from '../editor/TemplateRenderer';
 import { INSERTED_PAPER } from './MarkKinds';
 
@@ -25,7 +25,7 @@ export struct InsertedInk {
   @Prop pageHeight: number = 842;
   /** The reader's tool: a pen, 'eraser', or anything else (no ink). */
   @Prop tool: string = 'ballpoint';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = INK_BLACK_CORE;
   @Prop penWidth: number = 2.2;
   @Prop eraserRadius: number = 8;
   @Prop eraserPartial: boolean = false;
@@ -49,7 +49,7 @@ export struct InsertedInk {
     Canvas(this.ctx)
       .width('100%')
       .aspectRatio(Math.min(3, Math.max(0.3, this.pageWidth / Math.max(1, this.pageHeight))))
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: the white paper behind ink inserted into a PDF
       .onReady(() => this.draw())
       .onAreaChange(() => this.draw())
       .onTouch((event: TouchEvent) => this.touch(event))

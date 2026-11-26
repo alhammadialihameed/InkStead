@@ -18,9 +18,9 @@ import { InkButton, InkButtonVariant } from 'inkdesign';
 // copies one into a text box, which is then ordinary page content.
 
 const READ_CALENDAR: Permissions = 'ohos.permission.READ_CALENDAR';
-const FALLBACK_COLOR = '#3F6FB5';
+const FALLBACK_COLOR = '#3F6FB5'; // ink-content: event colors for calendar events without one (the calendars' palette)
 /** Agenda items of the library, apart from the calendars' own colors. */
-const AGENDA_COLOR = '#2A9D8F';
+const AGENDA_COLOR = '#2A9D8F'; // ink-content: event colors for calendar events without one (the calendars' palette)
 
 /** Asks for calendar access once; false when the person said no. */
 export async function calendarAllowed(context: common.UIAbilityContext): Promise<boolean> {

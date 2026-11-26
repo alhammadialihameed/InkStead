@@ -9,7 +9,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { Breakpoints } from '../common/Breakpoints';
 import { DisplaySettings } from '../common/DisplaySettings';
-import { coreColor, rgbPart } from './InkGeometry';
+import { coreColor, INK_BLACK_CORE, rgbPart } from './InkGeometry';
 import {
   ART_PENS,
   CLASSIC_PENS,
@@ -324,7 +324,7 @@ export struct ToolTray {
 
   private colorOf(tool: string): string {
     const i = PEN_TOOLS.indexOf(tool);
-    return i >= 0 && i < this.penColors.length ? this.penColors[i] : '#1A1A1AFF';
+    return i >= 0 && i < this.penColors.length ? this.penColors[i] : INK_BLACK_CORE;
   }
 
   private isCurrentColor(color: string): boolean {
@@ -341,7 +341,7 @@ export struct ToolTray {
 export struct PenBox {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop tool: string = 'ballpoint';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = INK_BLACK_CORE;
   @Prop penWidth: number = 2.2;
   @Prop presets: PenPreset[] = [];
   @Prop activePreset: string = '';
