@@ -202,7 +202,7 @@ struct FolderScreen: View {
                         .listRowSeparator(.hidden)
                 }
                 ForEach(items) { entry in
-                    InkTapArea { activate(entry) } label: {
+                    InkTapArea(inList: true) { activate(entry) } label: {
                         EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
                     }
                     .listRowBackground(colors.surface)
