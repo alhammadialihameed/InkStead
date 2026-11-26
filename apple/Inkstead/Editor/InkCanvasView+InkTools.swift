@@ -87,7 +87,7 @@ final class ModifierChipView: UIView {
         layer.cornerCurve = .continuous
         layer.borderWidth = 1
         layer.borderColor = UIColor.separator.cgColor
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 6)
@@ -207,10 +207,12 @@ final class LiveMathLayer: CALayer {
     private(set) var answerRects: [(line: LiveMathLine, rect: CGRect)] = []
     private var reading = LiveMathReading()
 
+    // ink-content-begin: live math writes its answers, names and warnings on the page, the same on every page
     static let accentTint = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.14)
     static let answerBlue = UIColor(red: 0.27, green: 0.5, blue: 0.86, alpha: 1)
     static let warning = UIColor(red: 0.62, green: 0.38, blue: 0, alpha: 1)
     static let warm = UIColor(red: 1, green: 0.84, blue: 0.2, alpha: 0.55)
+    // ink-content-end
 
     override init() {
         super.init()
@@ -336,7 +338,7 @@ enum LiveMathInk {
     static func strokes(_ text: String, at origin: CGPoint, height: CGFloat, step: CGFloat) -> [[InkSample]] {
         let font = LiveMathLayer.font(size: height * 0.78)
         let scale = max(1, 1 / max(step, 0.25))
-        let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black])
+        let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black]) // ink-content: the answer drawn in black only to find its dark runs, never shown
         let size = attributed.size()
         let width = Int(ceil(size.width * scale)), rows = Int(ceil(size.height * scale))
         guard width > 0, rows > 0,
@@ -415,14 +417,11 @@ struct LiveMathCard: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 8) {
-                    Button(action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
-                        .buttonStyle(.inkPrimary)
+                    InkButton(variant: .primary, action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.keep")
-                    Button(action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
-                        .buttonStyle(.inkSecondary)
+                    InkButton(variant: .secondary, action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.copy")
-                    Button(action: hide) { Text(math: "Hide").frame(maxWidth: .infinity) }
-                        .buttonStyle(.inkSecondary)
+                    InkButton(variant: .secondary, action: hide) { Text(math: "Hide").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.hide")
                 }
                 .controlSize(.large)
