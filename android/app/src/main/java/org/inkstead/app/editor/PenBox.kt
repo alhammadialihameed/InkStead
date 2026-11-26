@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -150,7 +151,8 @@ fun PenBox(
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            // At the largest text the watercolor box (wetness, paper texture) is taller than a phone: it scrolls.
+            modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // One pen box for every pen; with the highlighter in hand it says what the highlighter does
@@ -421,6 +423,7 @@ private fun WatercolorWetness(wetness: Float, onWetness: (Float) -> Unit) {
             options = names.map { stringResource(it) },
             selected = on,
             onSelect = { onWetness(steps[it]) },
+            modifier = Modifier.fillMaxWidth(),
             tags = listOf("wetness-0", "wetness-1", "wetness-2"),
         )
     }
