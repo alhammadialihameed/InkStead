@@ -49,11 +49,27 @@ enum PhoneLibrary {
     /// open iPhone Duo, whose inner screen is 951 pt wide (FoldLayout in the app; its cover, 466 × 678, has the tab
     /// bar). The width, as the app decides it (FoldLayout.tabletShellMinWidth): a plain iPhone is 874 pt tall but
     /// only 402 wide, and the open Duo's window is 951 wide. Ask after launch.
+    ///
+    /// What is on screen decides: the sidebar's All notes (the iPad shell) or the phone's Today tab. The window's
+    /// width alone could be read just after launch, before the open Duo's window has its wide size, and sent a
+    /// test down the phone path there (run 1 on the open Duo: "no All notes", "Pinned is not on the Notes tab").
     static func usesTabletShell(_ app: XCUIApplication) -> Bool {
         if UIDevice.current.userInterfaceIdiom == .pad { return true }
+        let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar.allNotes").firstMatch
+        let today = app.buttons.matching(identifier: PhoneTabs.symbols[0]).firstMatch
+        for _ in 0..<20 {
+            if sidebar.exists { return true }
+            if app.tabBars.firstMatch.exists || today.exists { return false }
+            _ = sidebar.waitForExistence(timeout: 0.5)
+        }
+        return isWideWindow(app)
+    }
+
+    /// Whether the window is as wide as the open Duo's (700 pt and more): for a test that is already past the
+    /// library, when the window has its size.
+    static func isWideWindow(_ app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch
-        guard window.waitForExistence(timeout: 10) else { return false }
-        return window.frame.width >= 700
+        return window.exists && window.frame.width >= 700
     }
 
     /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
