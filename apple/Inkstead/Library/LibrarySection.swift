@@ -42,11 +42,15 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
         case .search: "magnifyingglass"
         case .recent: "clock"
         case .pinned: "pin"
-        case .allNotes: "book.closed"
+        // The design's tab icons as SF Symbols (chrome.js TABS: notebook, book, task, mic; HIG: SF Symbols). SF
+        // Symbols has no "notebook": a closed book with lines of text is the nearest, and not a single notebook's
+        // book.closed (run 1: "no SF Symbol named notebook").
+        case .allNotes: "text.book.closed"
         case .tags: "tag"
         case .voiceNotes: "mic"
-        case .study: "rectangle.on.rectangle"
-        case .tasks: "checkmark.square"
+        // Not a second book beside Notes: tab icons must be easy to tell apart (HIG: Tab bars).
+        case .study: "graduationcap"
+        case .tasks: "checklist"
         case .trash: "trash"
         }
     }

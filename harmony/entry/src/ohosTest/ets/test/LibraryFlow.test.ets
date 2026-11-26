@@ -229,6 +229,45 @@ export default function libraryFlowTest() {
       made.splice(made.indexOf(moving), 1);
     });
 
+    it('selectMovesSeveralItemsToTheTrash', 0, async () => {
+      const first = uniqueName('Draft A');
+      const second = uniqueName('Draft B');
+      await newFolder(driver, first);
+      await newFolder(driver, second);
+      await (await find(driver, 'selectButton')).click();
+      await find(driver, 'selectBar');
+      await (await find(driver, `item-${first}`)).click();
+      await (await find(driver, `item-${second}`)).click();
+      // "2 selected" in the header; Delete takes both to the Trash and ends Select.
+      expect(await shows(driver, 'selectedTitle')).assertTrue();
+      await (await find(driver, 'selectDelete')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, `item-${first}`)).assertFalse();
+      expect(await shows(driver, `item-${second}`)).assertFalse();
+      expect(await shows(driver, 'selectBar')).assertFalse();
+    });
+
+    it('anEmptyFoldersMoveHereBringsItemsIn', 0, async () => {
+      const moving = uniqueName('Week 5');
+      await newFolder(driver, moving);
+      const target = uniqueName('Exam prep');
+      await (await find(driver, 'newButton')).click();
+      await (await find(driver, 'new-folder')).click();
+      await answerPrompt(driver, target);
+      made.push(target);
+      // The new folder is open and empty: Move here goes to Select in the library, with Move going here.
+      await (await find(driver, 'emptyThird')).click();
+      await find(driver, 'selectHeader');
+      await (await find(driver, `item-${moving}`)).click();
+      await (await find(driver, 'selectMove')).click();
+      await find(driver, 'folderPicker');
+      await (await find(driver, 'moveDone')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, `item-${moving}`)).assertFalse();
+      await (await find(driver, `item-${target}`)).click();
+      expect((await find(driver, `item-${target}/${moving}`)) !== undefined).assertTrue();
+    });
+
     it('aPinnedItemSaysPinnedInWords', 0, async () => {
       const name = uniqueName('Exam');
       await newFolder(driver, name);

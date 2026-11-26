@@ -26,6 +26,8 @@ export struct PhoneFrame {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @State currentTab: number = NOTES_TAB;
   @StorageProp('inkstead.librarySwitched') @Watch('onLibrarySwitched') librarySwitched: number = 0;
+  /** Flow 1 `select-phone`: Select mode's bar takes the tab bar's place, and its header the title bar's. */
+  @StorageProp('inkstead.librarySelecting') selecting: boolean = false;
   @Link place: string;
   @Link folderPath: string;
   @Link selectedTag: string;
@@ -74,6 +76,7 @@ export struct PhoneFrame {
         TabContent() {
           Column() {
             if (tab.id === 'notes') {
+              if (!this.selecting) {
               FrameHeader({
                 titleId: this.place,
                 folderPath: this.folderPath,
@@ -88,6 +91,7 @@ export struct PhoneFrame {
                   this.goBack();
                 }
               })
+              }
               PlaceContent({
                 place: this.place,
                 folderPath: $folderPath,
@@ -136,7 +140,7 @@ export struct PhoneFrame {
     }
     .scrollable(false)
     .barMode(BarMode.Fixed)
-    .barHeight(InkTabBarLook.height(AppSettings.fontScale()))
+    .barHeight(this.selecting && this.currentTab === NOTES_TAB ? 0 : InkTabBarLook.height(AppSettings.fontScale()))
     .barBackgroundColor(InkTabBarLook.of(this.c()).bar)
     .divider({ strokeWidth: 1, color: InkTabBarLook.of(this.c()).divider })
     .onChange((index: number) => {

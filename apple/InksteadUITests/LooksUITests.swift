@@ -38,7 +38,7 @@ final class LooksUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         // On a phone the app opens on the Notes tab's home: the folders and notebooks are under All notes.
-        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let phone = !PhoneLibrary.usesTabletShell(app)
         if phone {
             PhoneLibrary.showNotes(app)
             let allNotes = app.buttons["notes.allNotes"].firstMatch

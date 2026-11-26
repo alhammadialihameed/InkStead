@@ -35,8 +35,8 @@ final class PenToolUITests: XCTestCase {
 
         let before = strokes(canvas)
         for y in [0.72, 0.8] {
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y))
-                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y + 0.01)))
+            EditorPage.point(canvas, 0.3, y)
+                .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, y + 0.01))
         }
         XCTAssertTrue(wait { self.strokes(canvas) == before + 2 }, "two strokes were not kept: \(strokes(canvas))")
         // Past the guard after a stroke, then two fingers tap once.

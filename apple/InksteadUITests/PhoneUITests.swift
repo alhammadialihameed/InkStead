@@ -19,13 +19,14 @@ final class PhoneUITests: XCTestCase {
     }
 
     @MainActor
-    func testNotesTabPinsAFolderAndTheEditorFits() {
+    func testNotesTabPinsAFolderAndTheEditorFits() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-demo.seed"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
+        try XCTSkipIf(PhoneLibrary.usesTabletShell(app), "the Notes tab; the open iPhone Duo has the iPad layout")
 
         // Tabs from an earlier run come back over the library.
         PhoneLibrary.showNotes(app)
@@ -137,8 +138,8 @@ final class PhoneUITests: XCTestCase {
             app.buttons["tool.fan"].tap()
             app.buttons["tool.lasso"].firstMatch.tap()
             // The rectangle around the welcome page's title.
-            let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.02))
-            from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.14)))
+            let from = EditorPage.point(canvas, 0.04, 0.02)
+            from.press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.96, 0.14))
             let bar = app.otherElements["selectionBar"].firstMatch
             XCTAssertTrue(bar.waitForExistence(timeout: 5), "no selection bar at \(size)")
             let window = app.windows.firstMatch.frame

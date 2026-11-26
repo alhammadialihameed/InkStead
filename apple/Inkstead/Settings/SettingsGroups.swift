@@ -40,7 +40,7 @@ enum SettingsGroup: String, CaseIterable, Identifiable, Hashable {
         case .markdown: "doc.text"
         case .documents: "doc.richtext"
         case .audio: "mic"
-        case .study: "rectangle.on.rectangle"
+        case .study: "graduationcap"
         case .sync: "arrow.triangle.2.circlepath"
         case .backup: "archivebox"
         case .privacy: "lock"
