@@ -144,9 +144,9 @@
     <string name="format_highlight">Markeren</string>
     <string name="format_code">Code</string>
     <string name="format_link">Link</string>
-    <string name="format_wikilink">Naar een notitie linken</string>
-    <string name="format_task">Takenlijst</string>
-    <string name="format_bullets">Opsomming</string>
+    <string name="format_wikilink">Link</string>
+    <string name="format_task">Checklist</string>
+    <string name="format_bullets">Lijst</string>
     <string name="format_numbers">Genummerde lijst</string>
     <string name="format_quote">Citaat</string>
 

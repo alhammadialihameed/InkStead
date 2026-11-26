@@ -3,4 +3,8 @@
 <!-- Phase 4, flow 3 (Markdown): wording from the Android design. -->
 <resources>
     <string name="note_back">Back</string>
+    <string name="md_heading_level">Heading level</string>
+    <string name="md_heading_body">Body</string>
+    <string name="md_heading_n">Heading %1$d</string>
+    <string name="md_heading_hint">Heading %1$d · %2$s at the start of the line</string>
 </resources>

@@ -147,9 +147,9 @@
     <string name="format_highlight">Highlight</string>
     <string name="format_code">Code</string>
     <string name="format_link">Link</string>
-    <string name="format_wikilink">Link to a note</string>
-    <string name="format_task">Task list</string>
-    <string name="format_bullets">Bulleted list</string>
+    <string name="format_wikilink">Link</string>
+    <string name="format_task">Checklist</string>
+    <string name="format_bullets">List</string>
     <string name="format_numbers">Numbered list</string>
     <string name="format_quote">Quote</string>
 

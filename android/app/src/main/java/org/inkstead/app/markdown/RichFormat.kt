@@ -2,6 +2,8 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -154,7 +156,7 @@ fun InsertMenuButton(
 }
 
 @Composable
-fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, onClick: () -> Unit) {
+fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, role: Role = Role.Button, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
     Box(
@@ -164,7 +166,8 @@ fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, 
             .widthIn(min = 44.dp)
             .clip(shape)
             .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .clickable(role = role, onClickLabel = label, onClick = onClick)
+            .then(if (role == Role.RadioButton) Modifier.semantics { selected = pressed } else Modifier)
             .padding(horizontal = 6.dp)
             .testTag(tag),
     ) {

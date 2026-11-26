@@ -144,9 +144,9 @@
     <string name="format_highlight">تمييز</string>
     <string name="format_code">شيفرة</string>
     <string name="format_link">رابط</string>
-    <string name="format_wikilink">ربط بملاحظة</string>
-    <string name="format_task">قائمة مهام</string>
-    <string name="format_bullets">قائمة نقطية</string>
+    <string name="format_wikilink">رابط</string>
+    <string name="format_task">قائمة تحقق</string>
+    <string name="format_bullets">قائمة</string>
     <string name="format_numbers">قائمة مرقّمة</string>
     <string name="format_quote">اقتباس</string>
 

@@ -3,4 +3,8 @@
 <!-- Phase 4, flow 3 (Markdown): wording from the Android design. -->
 <resources>
     <string name="note_back">Terug</string>
+    <string name="md_heading_level">Kopniveau</string>
+    <string name="md_heading_body">Gewone tekst</string>
+    <string name="md_heading_n">Kop %1$d</string>
+    <string name="md_heading_hint">Kop %1$d · %2$s aan het begin van de regel</string>
 </resources>

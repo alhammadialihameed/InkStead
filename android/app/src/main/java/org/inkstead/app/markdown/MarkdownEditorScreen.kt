@@ -2,6 +2,8 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.selection.selectableGroup
 import org.inkstead.inkdesign.rememberFoldWatch
 import org.inkstead.inkdesign.LinkSuggestionsTokens
 import org.inkstead.inkdesign.InkToolbarToggle
@@ -921,6 +923,13 @@ private fun NoteEditor(
                             onTag = navigation.onTag,
                             headingLevel = headingLevelAt(value.text, value.selection.start),
                             onTask = taskLine != null,
+                            // `f3_md_live`: Bold and Italic show as on while the caret is in bold or italic text.
+                            bold = spans.any { it.kind == org.inkstead.app.library.MdSpanKind.Bold && value.selection.start in it.start..it.end },
+                            italic = spans.any { it.kind == org.inkstead.app.library.MdSpanKind.Italic && value.selection.start in it.start..it.end },
+                            onList = MarkdownEditing.lineStart(value.text, value.selection.start).let { at ->
+                                val line = value.text.substring(at, MarkdownEditing.lineEnd(value.text, at)).trimStart()
+                                (line.startsWith("- ") || line.startsWith("* ")) && !line.startsWith("- [")
+                            },
                             linking = queryText != null,
                             modifier = Modifier.imePadding(),
                             extra = {
@@ -1430,17 +1439,21 @@ private fun FormattingBar(
     onTask: Boolean,
     linking: Boolean,
     modifier: Modifier = Modifier,
+    bold: Boolean = false,
+    italic: Boolean = false,
+    onList: Boolean = false,
     extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(18.dp)
+    // A Material 3 floating toolbar (`.fbar`): full corners, raised, no outline.
+    val shape = RoundedCornerShape(28.dp)
     var more by remember { mutableStateOf(false) }
+    var headings by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2), contentAlignment = Alignment.Center) {
         Surface(
             color = ink.surfaceRaised,
             shape = shape,
-            border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-            shadowElevation = 6.dp,
+            shadowElevation = 3.dp,
             modifier = Modifier.testTag("formattingBar"),
         ) {
             Row(
@@ -1456,20 +1469,54 @@ private fun FormattingBar(
                 if (tag != null) {
                     Chip(isolate("#$tag")) { onTag(tag) }
                 }
-                FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
-                    onAction(MarkdownEditing::cycleHeading)
+                // `f3_md_heading`: Heading opens the level menu (the keyboard still cycles them).
+                Box {
+                    FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
+                        headings = true
+                    }
+                    InkDropdownMenu(expanded = headings, onDismissRequest = { headings = false }, modifier = Modifier.testTag("headingMenu")) {
+                        Text(
+                            stringResource(R.string.md_heading_level),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                        )
+                        (0..4).forEach { level ->
+                            DropdownMenuItem(
+                                text = { Text(if (level == 0) stringResource(R.string.md_heading_body) else stringResource(R.string.md_heading_n, level)) },
+                                trailingIcon = { if (level == headingLevel) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                onClick = {
+                                    headings = false
+                                    onAction { MarkdownEditing.setHeading(it, level) }
+                                },
+                                modifier = Modifier.semantics { role = Role.RadioButton; selected = level == headingLevel }.testTag("heading-$level"),
+                            )
+                        }
+                        if (headingLevel > 0) {
+                            Text(
+                                stringResource(R.string.md_heading_hint, headingLevel, "#".repeat(headingLevel)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                            )
+                        }
+                    }
                 }
-                FormatButton("B", R.string.format_bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
-                FormatButton("I", R.string.format_italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
-                FormatButton("[[ ]]", R.string.format_wikilink, pressed = linking, family = FontFamily.Monospace) {
-                    onAction(MarkdownEditing::insertWikilink)
+                FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
+                FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
+                BarDivider()
+                // List and Checklist: what kind of line this is, one at a time (`f3_md_live`).
+                Row(Modifier.selectableGroup()) {
+                    RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
+                        onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+                    }
+                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
+                        onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+                    }
                 }
                 BarDivider()
-                RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets") {
-                    onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
-                }
-                RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask) {
-                    onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+                RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
+                    onAction(MarkdownEditing::insertWikilink)
                 }
                 RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
                     onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
