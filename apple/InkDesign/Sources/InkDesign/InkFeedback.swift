@@ -419,6 +419,8 @@ struct InkStepMark: View {
     let state: InkSteps.Status
 
     @Environment(\.inkColors) private var colors
+    /// The circle grows with the text up to 1.5 times its size (numbered-steps.json large_text).
+    @ScaledMetric(relativeTo: .footnote) private var scaledSide: CGFloat = 26
 
     var body: some View {
         ZStack {
@@ -431,10 +433,12 @@ struct InkStepMark: View {
                 Text(verbatim: "\(number)").font(.footnote.weight(.semibold)).foregroundStyle(NumberedStepsTokens.currentNumber(colors))
             case .todo:
                 Circle().strokeBorder(NumberedStepsTokens.todoEdge(colors), lineWidth: 1.5)
-                Text(verbatim: "\(number)").font(.footnote).foregroundStyle(NumberedStepsTokens.todoNumber(colors))
+                // Semibold like the current step's number: the thin regular digit read just under 4.5:1 in the audit
+                // (anti-aliasing), though on-surface-muted itself passes.
+                Text(verbatim: "\(number)").font(.footnote.weight(.semibold)).foregroundStyle(NumberedStepsTokens.todoNumber(colors))
             }
         }
-        .frame(width: 26, height: 26)
+        .frame(width: min(scaledSide, 39), height: min(scaledSide, 39))
         .accessibilityHidden(true)
     }
 }

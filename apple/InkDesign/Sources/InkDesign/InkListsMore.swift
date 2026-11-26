@@ -225,11 +225,15 @@ public struct InkTrashRow: View {
     }
 
     public var body: some View {
+        // Large text: the buttons move under the words, then stack, Restore first (trash-row.json large_text).
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s3) { words; Spacer(minLength: Tokens.Spacing.s2); buttons }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { words; HStack { Spacer(minLength: 0); buttons } }
+            HStack(spacing: Tokens.Spacing.s3) { words; Spacer(minLength: Tokens.Spacing.s2); buttons(stacked: false) }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { words; HStack { Spacer(minLength: 0); buttons(stacked: false) } }
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { words; buttons(stacked: true) }
         }
         .frame(minHeight: 56)
+        // In a List the row draws on its own fill, not the system's row color (which stays light in the dark themes).
+        .listRowBackground(TrashRowTokens.fill(colors))
     }
 
     private var words: some View {
@@ -237,25 +241,32 @@ public struct InkTrashRow: View {
             Image(systemName: systemImage).foregroundStyle(isEnabled ? TrashRowTokens.icon(colors) : TrashRowTokens.disabled(colors))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                name.foregroundStyle(isEnabled ? TrashRowTokens.name(colors) : TrashRowTokens.disabled(colors)).lineLimit(1)
+                name.foregroundStyle(isEnabled ? TrashRowTokens.name(colors) : TrashRowTokens.disabled(colors)).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 detail.font(.footnote).foregroundStyle(TrashRowTokens.meta(colors)).fixedSize(horizontal: false, vertical: true)
                 daysLeft.font(.footnote.weight(isSoon ? .semibold : .regular))
                     .foregroundStyle(isSoon ? TrashRowTokens.daysSoon(colors) : TrashRowTokens.days(colors))
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: restoreLabel, onRestore)
         .accessibilityAction(named: deleteLabel, onDelete)
     }
 
-    private var buttons: some View {
-        HStack(spacing: Tokens.Spacing.s1) {
-            Button(action: onRestore) { restoreLabel }
-                .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.restore(colors), disabledFill: nil,
-                                                 disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
-            Button(action: onDelete) { deleteLabel }
-                .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.delete(colors), disabledFill: nil,
-                                                 disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
+    @ViewBuilder
+    private func buttons(stacked: Bool) -> some View {
+        let restore = Button(action: onRestore) { restoreLabel.fixedSize(horizontal: false, vertical: true) }
+            .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.restore(colors), disabledFill: nil,
+                                             disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
+        let delete = Button(action: onDelete) { deleteLabel.fixedSize(horizontal: false, vertical: true) }
+            .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.delete(colors), disabledFill: nil,
+                                             disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
+        if stacked {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { restore; delete }
+        } else {
+            HStack(spacing: Tokens.Spacing.s1) { restore; delete }
         }
     }
 }

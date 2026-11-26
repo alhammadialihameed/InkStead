@@ -553,13 +553,13 @@ struct InkTileCover<Cover: View>: View {
                                         lineWidth: selection == true ? 2 : 1))
             .overlay(alignment: .topLeading) {
                 if let badge {
-                    Label { Text(badge.label) } icon: { Image(systemName: badge.systemImage) }
-                        .labelStyle(.titleAndIcon)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(badge.isNew ? NotebookTileTokens.new(colors) : NotebookTileTokens.badge(colors))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(badge.isNew ? NotebookTileTokens.newFill(colors) : NotebookTileTokens.badgeFill(colors)))
-                        .padding(6)
+                    // The cover keeps its size while text grows: when the words no longer fit across it, the badge
+                    // shows its icon alone ("always icon or words"; VoiceOver reads the words in the tile's value).
+                    ViewThatFits(in: .horizontal) {
+                        badgeView(badge, words: true).fixedSize()
+                        badgeView(badge, words: false).fixedSize()
+                    }
+                    .padding(6)
                 }
             }
             .overlay(alignment: .bottom) {
@@ -584,6 +584,31 @@ struct InkTileCover<Cover: View>: View {
                     .padding(6)
                 }
             }
+    }
+}
+
+extension InkTileCover {
+    private func badgeView(_ badge: InkTileBadge, words: Bool) -> some View {
+        Label { Text(badge.label) } icon: { Image(systemName: badge.systemImage) }
+            .labelStyle(InkTileBadgeLabelStyle(words: words))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(badge.isNew ? NotebookTileTokens.new(colors) : NotebookTileTokens.badge(colors))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Capsule().fill(badge.isNew ? NotebookTileTokens.newFill(colors) : NotebookTileTokens.badgeFill(colors)))
+    }
+}
+
+/// Words and icon, or the icon alone (with the words kept for VoiceOver).
+private struct InkTileBadgeLabelStyle: LabelStyle {
+    let words: Bool
+
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if words {
+            Label(configuration).labelStyle(.titleAndIcon)
+        } else {
+            configuration.icon.accessibilityLabel(configuration.title)
+        }
     }
 }
 
