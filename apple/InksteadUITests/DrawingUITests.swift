@@ -102,6 +102,14 @@ final class DrawingUITests: XCTestCase {
         addPage.tap()
         let grid = app.buttons["template.grid"].firstMatch
         XCTAssertTrue(grid.waitForExistence(timeout: 5), "paper picker not shown")
+        // e2-addpage: one Cancel, in words, in the header; Where as one control.
+        XCTAssertEqual(app.buttons["template.close"].firstMatch.label, "Cancel")
+        let place = app.descendants(matching: .any)["template.where"].firstMatch
+        XCTAssertTrue(place.exists, "no Where control")
+        if !isPad, app.windows.firstMatch.frame.width < 700 {
+            // On a phone the options go under the papers, one column (e2-phone-addpage).
+            XCTAssertGreaterThan(place.frame.minY, grid.frame.minY, "the options sit beside the papers on a phone")
+        }
         grid.tap()
         app.buttons["template.confirm"].firstMatch.tap()
 
