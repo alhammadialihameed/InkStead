@@ -697,28 +697,23 @@ private struct EditorTitleBar: View {
                     .padding(.trailing, Tokens.Spacing.s1)
             }
 
-            BarButton(label: "Undo", id: "editor.undo", action: model.undo) {
-                InkIconView(icon: .undo, size: 20)
-            }
-            .disabled(!model.canUndo)
-            .keyboardShortcut("z", modifiers: .command)
-            BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
-                InkIconView(icon: .redo, size: 20)
-            }
-            .disabled(!model.canRedo)
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-            // Draw with finger, on this device, at once (#195). A phone's
-            // bar has no room; its switch is in Settings.
-            if model.hasCanvas, !isCompact {
-                BarButton(text: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws,
-                          action: model.toggleFingerDrawing) {
-                    Image(systemName: "hand.draw").font(.body.weight(.medium))
-                }
+            if model.readMode {
+                // Read mode: the pens are off, so the writing buttons go (e2-read).
+                Text("Read only")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .padding(.vertical, Tokens.Spacing.s1)
+                    .background(Capsule().fill(colors.surfaceSunken))
+                    .accessibilityIdentifier("editor.readOnly")
+            } else {
+                writingButtons
             }
             // What goes onto the page, grouped on a sunken track (flow 2, Writing):
             // text box, shapes and image in notebooks with the canvas, and the
             // microphone. On a phone they live in the tray and More (M9).
-            if !isCompact, model.hasCanvas || model.hasAudio {
+            // Find and Info are in More (Ali, 2026-11-26).
+            if !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
                 divider
                 insertGroup
                 if model.hasAudio {
@@ -730,12 +725,6 @@ private struct EditorTitleBar: View {
                         BarButton(text: Text(speech: "Transcript"), id: "editor.transcript", isOn: model.audio.showsTranscript, action: model.toggleTranscript) {
                             Image(systemName: "text.quote")
                         }
-                    }
-                }
-                // Flow 5: search inside this notebook, beside the transcript as in the prototype.
-                if model.canFindInNotebook {
-                    BarButton(text: Text(search: "Find in this notebook"), id: "editor.findBar", isOn: model.find.isOpen, action: onFind) {
-                        Image(systemName: "magnifyingglass").font(.body.weight(.medium))
                     }
                 }
                 divider
@@ -751,15 +740,14 @@ private struct EditorTitleBar: View {
                     model.toggleTapeCard()
                 }
             }
-            if !narrow { infoButton }
             if model.hasCanvas, !isCompact, !narrow {
                 BarButton(label: "Share", id: "editor.share", action: onShare) {
                     Image(systemName: "square.and.arrow.up").font(.body.weight(.medium))
                 }
             }
             moreMenu
-                // Beside the transcript Notebook info opens from More.
-                .popover(isPresented: Binding(get: { narrow && showsInfo }, set: { if !$0 { showsInfo = false } }), arrowEdge: .top) {
+                // Notebook info opens from More (e2-more; Ali 2026-11-26: Find and Info in More only).
+                .popover(isPresented: $showsInfo, arrowEdge: .top) {
                     NotebookInfoPanel(model: model)
                         .presentationCompactAdaptation(.popover)
                         .inkThemed()
@@ -805,6 +793,10 @@ private struct EditorTitleBar: View {
         HStack(spacing: 0) {
             // Beside the transcript the text box, shapes and image stay in
             // the tool tray's More tools; the microphone stays.
+            if model.hasCanvas, narrow {
+                // A narrow window (Split View, the open Duo): one Insert menu (e2-narrow).
+                insertMenu
+            }
             if model.hasCanvas, !narrow {
                 insertButton("Text box", text: Text(canvas: "Text"), id: "editor.insert.text", icon: .text, isOn: model.tool == .text) {
                     model.selectTool(.text)
@@ -823,6 +815,22 @@ private struct EditorTitleBar: View {
         .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
+    private var insertMenu: some View {
+        InkMenuButton {
+            InkMenuItemButton { model.selectTool(.text) } label: { Label { Text(canvas: "Text box") } icon: { Image(systemName: "textformat") } }
+            InkMenuItemButton { model.selectTool(.shape) } label: { Label { Text(canvas: "Shapes") } icon: { Image(systemName: "square.on.circle") } }
+            InkMenuItemButton { model.canvasSheet = .photos } label: { Label { Text(canvas: "Image") } icon: { Image(systemName: "photo") } }
+        } label: {
+            Image(systemName: "plus")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(canvas: "Insert"))
+        .accessibilityIdentifier("editor.insert")
+    }
+
     private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
         InkTapArea(action: action) {
             InkIconView(icon: icon, size: 21)
@@ -838,16 +846,27 @@ private struct EditorTitleBar: View {
         .accessibilityIdentifier(id)
     }
 
-    /// Notebook info (flow 2): what the app knows about the notebook.
-    private var infoButton: some View {
-        BarButton(label: "Notebook info", id: "editor.info", isOn: showsInfo, action: { showsInfo.toggle() }) {
-            Image(systemName: "info.circle").font(.body.weight(.medium))
+    /// Draw with finger first (e2-write: before Undo, flow2.md "Touch input"), then Undo and Redo.
+    @ViewBuilder
+    private var writingButtons: some View {
+        // Draw with finger, on this device, at once (#195). A phone's
+        // bar has no room; its switch is in the tray.
+        if model.hasCanvas, !isCompact {
+            BarButton(text: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws,
+                      action: model.toggleFingerDrawing) {
+                Image(systemName: "hand.draw").font(.body.weight(.medium))
+            }
         }
-        .popover(isPresented: $showsInfo, arrowEdge: .top) {
-            NotebookInfoPanel(model: model)
-                .presentationCompactAdaptation(.popover)
-                .inkThemed()
+        BarButton(label: "Undo", id: "editor.undo", action: model.undo) {
+            InkIconView(icon: .undo, size: 20)
         }
+        .disabled(!model.canUndo)
+        .keyboardShortcut("z", modifiers: .command)
+        BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
+            InkIconView(icon: .redo, size: 20)
+        }
+        .disabled(!model.canRedo)
+        .keyboardShortcut("z", modifiers: [.command, .shift])
     }
 
     private func nextPage() {

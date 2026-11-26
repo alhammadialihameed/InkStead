@@ -370,9 +370,20 @@ final class DrawingUITests: XCTestCase {
         XCTAssertTrue(notebook.waitForExistence(timeout: 10))
         notebook.tap()
 
-        let info = app.buttons["editor.info"].firstMatch
-        XCTAssertTrue(info.waitForExistence(timeout: 10), "no Notebook info in the title bar")
+        // Info is in More (Ali, 2026-11-26), not on the title bar.
+        XCTAssertFalse(app.buttons["editor.info"].exists, "Notebook info is still on the title bar")
+        XCTAssertFalse(app.buttons["editor.findBar"].exists, "Find is still on the title bar")
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the title bar")
+        more.tap()
+        let info = app.buttons["editor.more.info"].firstMatch
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "no Info in More")
         info.tap()
+        // Draw with finger comes before Undo (e2-write).
+        let finger = app.buttons["editor.fingerDrawing"].firstMatch, undo = app.buttons["editor.undo"].firstMatch
+        if finger.exists, undo.exists {
+            XCTAssertLessThan(finger.frame.maxX, undo.frame.minX + 1, "Draw with finger is not before Undo")
+        }
         let panel = app.descendants(matching: .any).matching(identifier: "notebookInfo").firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "the info panel did not open")
         XCTAssertTrue(app.staticTexts["Pages, 4"].exists || app.staticTexts["Pages"].exists)

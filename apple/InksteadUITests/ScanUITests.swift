@@ -214,7 +214,9 @@ final class ScanUITests: XCTestCase {
         app.buttons["editor.pages"].firstMatch.tap()
 
         // The find bar finds a printed word.
-        app.buttons["editor.findBar"].firstMatch.tap()
+        // Find in notebook is in More (Ali, 2026-11-26).
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        app.buttons["editor.find"].firstMatch.tap()
         let field = app.textFields["find.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar did not open")
         field.tap()

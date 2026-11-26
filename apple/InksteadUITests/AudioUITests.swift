@@ -111,8 +111,12 @@ final class AudioUITests: XCTestCase {
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in the library")
         notebook.tap()
-        let find = app.buttons["editor.findBar"].firstMatch
-        XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find in this notebook in the title bar")
+        // Find in notebook is in More (Ali, 2026-11-26).
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More in the title bar")
+        more.tap()
+        let find = app.buttons["editor.find"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find in notebook in More")
         find.tap()
         let field = app.textFields["find.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar did not open")
