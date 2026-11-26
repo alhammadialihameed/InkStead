@@ -56,4 +56,6 @@
     <string name="live_math_kept_toast">Bewaard als inkt. Het werkt niet meer bij.</string>
     <string name="live_math_copied_toast">Antwoord gekopieerd</string>
     <string name="live_math_hidden_toast">Antwoord verborgen</string>
+    <string name="read_mode_group">Leesmodus</string>
+    <string name="open_in_read_hint">Opent met de pennen uit, om te lezen. Bewerken in de balk zet ze aan.</string>
 </resources>

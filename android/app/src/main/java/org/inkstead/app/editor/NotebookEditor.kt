@@ -105,7 +105,6 @@ import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.PopsIn
-import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkFadeIn
 import org.inkstead.app.design.inkFadeOut
 import org.inkstead.app.design.inkSlideIn
@@ -699,10 +698,7 @@ fun NotebookEditorScreen(
                     onClick = { close(); open(); canvas.setReadMode(true) },
                     modifier = Modifier.testTag("pageMenuRead"),
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (canvas.openInRead()) R.string.cv_open_to_write else R.string.cv_open_in_read)) },
-                    onClick = { close(); canvas.setOpenInRead(!canvas.openInRead()) },
-                )
+                // "Open in read mode" is in Notebook settings (Ali 2026-11-26, A2).
                 // M10: Off, This page, Notebook (flow 12, switch A2).
                 if (controller.inkTools.isNative) {
                     androidx.compose.material3.HorizontalDivider()
@@ -789,7 +785,6 @@ fun NotebookEditorScreen(
                 canRecognizePage = { controller.canRecognizePage },
                 onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
-                folder = EditorContextLine.folderName(controller.notebookPath),
                 infoOpen = infoOpen,
                 onInfo = { infoOpen = !infoOpen },
                 onShare = cv?.let { screen ->
@@ -1617,6 +1612,8 @@ fun NotebookEditorScreen(
             NotebookSettingsDialog(
                 controller = controller,
                 hasLiveMath = controller.inkTools.isNative,
+                openInRead = cv?.canvas?.let { c -> c.openInRead() },
+                onOpenInRead = { read -> cv?.canvas?.setOpenInRead(read) },
                 onChoosePaper = { paper = PaperRequest(forNewPage = false, pageIndex = controller.state.currentIndex, defaults = true) },
                 onDismiss = { notebookSettings = false },
             )
@@ -1690,8 +1687,6 @@ private fun TitleBar(
     recordingHere: Boolean = false,
     /** The transcript button beside the microphone (flow 5); null when there is nothing to transcribe. */
     transcriptButton: (@Composable () -> Unit)? = null,
-    /** The notebook's folder for the context line ("School · Page 48 of 48"); null at the top level. */
-    folder: String? = null,
     /** Notebook info (flow 2): the i in the bar and the first entry of More. */
     infoOpen: Boolean = false,
     onInfo: (() -> Unit)? = null,
@@ -1723,25 +1718,22 @@ private fun TitleBar(
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "notebookBack")
         BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")
+        // The title, then "Page 48 of 48" under it (M3 top app bar; Ali 2026-11-26, A7: the page only, no folder).
         Column(Modifier.weight(1f).padding(start = 4.dp, top = 2.dp, bottom = 2.dp)) {
             Text(
-                if (folder != null) {
-                    stringResource(R.string.editor_context_folder, folder, state.currentIndex + 1, state.pages.size)
-                } else {
-                    stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-                modifier = Modifier.testTag("pageContext"),
-            )
-            Text(
                 state.notebookTitle,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = ReadingFont),
+                style = MaterialTheme.typography.titleLarge,
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("notebookTitle"),
+            )
+            Text(
+                stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                modifier = Modifier.testTag("pageContext"),
             )
         }
         recordCapsule?.invoke()
