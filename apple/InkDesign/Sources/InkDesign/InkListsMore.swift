@@ -134,9 +134,8 @@ private struct InkSearchHitBox: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
+            // The button's own label: a separate accessibility element around it read the hit a second time.
             .accessibilityLabel(accessibilityText)
-            .accessibilityAddTraits(.isButton)
             if case .spoken(let playLabel, let isPlaying, let progress, let available, let onPlay) = hit.kind {
                 InkSearchPlay(label: playLabel, isPlaying: isPlaying, progress: progress, onPlay: onPlay)
                     .disabled(!available)

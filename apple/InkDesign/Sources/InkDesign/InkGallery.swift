@@ -184,6 +184,9 @@ public struct InkGallery: View {
         .background(colors.surface)
         .foregroundStyle(colors.onSurface)
         .environment(\.inkColors, colors)
+        // The system's own parts (List and Form cells) follow the theme's light or dark, as the app's
+        // preferredColorScheme does: in the light scheme a dark theme's rows were white behind light text (iPad audit).
+        .environment(\.colorScheme, theme == .dark || theme == .hcDark ? .dark : .light)
         .environment(\.inkEInk, theme == .eink)
         .environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
         .tint(colors.accent)
