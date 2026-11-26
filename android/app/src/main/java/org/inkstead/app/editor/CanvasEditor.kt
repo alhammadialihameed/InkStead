@@ -563,6 +563,16 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         item(R.string.m12_insert_sticky) { screen.viewCentre().let { (x, y) -> canvas.addStickyNote(x, y) } }
         item(R.string.m12_insert_video) { pickers.video() }
         item(R.string.cv_insert_table) { screen.dialog = CanvasDialog.Table }
+        // Shape (M12 Insert sheet): on a phone the docked toolbar has no Shapes tool, so it is here (A6).
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.cv_tool_shapes)) },
+            onClick = {
+                onDismiss()
+                canvas.editor.selectTool(EditorTool.Shapes)
+                screen.shapePanel = true
+            },
+            modifier = androidx.compose.ui.Modifier.testTag("insertShape"),
+        )
         item(R.string.cv_insert_photos) { pickers.photos() }
         item(R.string.cv_insert_camera) { pickers.camera() }
         item(R.string.cv_insert_files) { pickers.files() }

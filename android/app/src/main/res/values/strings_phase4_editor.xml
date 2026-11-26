@@ -83,4 +83,7 @@
     <string name="held_detail_nothing_lasso">The lasso selects as usual</string>
     <string name="held_detail_nothing_shapes">Shapes draw as usual</string>
     <string name="held_finger_chip_note">The chip above your finger shows the choice while you hold.</string>
+    <string name="phone_pen_hold">%1$s, hold for tools</string>
+    <string name="phone_fan_hint">Slide to a tool and lift</string>
+    <string name="phone_width">Width %1$s pt</string>
 </resources>

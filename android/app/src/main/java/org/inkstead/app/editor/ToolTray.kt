@@ -392,7 +392,7 @@ fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp 
 }
 
 @Composable
-private fun MoreColorsButton(onClick: () -> Unit) {
+internal fun MoreColorsButton(onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val label = stringResource(R.string.more_colors)
     Box(

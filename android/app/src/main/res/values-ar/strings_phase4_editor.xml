@@ -115,4 +115,7 @@
     <string name="held_detail_nothing_lasso">يحدد اللاسو كالمعتاد</string>
     <string name="held_detail_nothing_shapes">تُرسم الأشكال كالمعتاد</string>
     <string name="held_finger_chip_note">تُظهر الشارة فوق إصبعك الاختيار ما دمت ضاغطًا.</string>
+    <string name="phone_pen_hold">%1$s، اضغط مطولًا للأدوات</string>
+    <string name="phone_fan_hint">اسحب إلى أداة ثم ارفع إصبعك</string>
+    <string name="phone_width">العرض %1$s نقطة</string>
 </resources>
