@@ -81,6 +81,11 @@ final class InkGalleryUITests: XCTestCase {
         "testThePresenterBarStepsAndEnds": "Presenter bar",
         "testTheSelectionMenuHighlightsAndActs": "PDF selection menu",
         "testHighlightColorsChooseOneByName": "Highlight colors",
+        "testTheExtraMarginIsAdjustable": "Extra margin",
+        "testAnExcerptOpensItsSource": "Excerpt",
+        "testAFormFieldKeepsItsText": "PDF form field",
+        "testReaderSettingsChooseAPageColor": "ePub reader settings",
+        "testTheLookUpCardOffersItsWaysOn": "Look up card",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -1034,6 +1039,52 @@ final class InkGalleryUITests: XCTestCase {
         blue.tap()
         XCTAssertTrue(blue.isSelected)
         XCTAssertFalse(app.buttons["gallery.highlight.line"].firstMatch.isEnabled)
+    }
+
+    // MARK: Group 6 batch C Notes and reading
+
+    /// Extra margin: the handle is named with its width.
+    func testTheExtraMarginIsAdjustable() {
+        let margin = app.descendants(matching: .any)["gallery.margin"]
+        XCTAssertTrue(margin.waitForExistence(timeout: 3))
+        XCTAssertEqual(margin.label, "Extra margin")
+        XCTAssertEqual(margin.value as? String, "40 percent of the page")
+    }
+
+    /// Excerpt: the source is a link that opens it; a missing source is dimmed.
+    func testAnExcerptOpensItsSource() {
+        let source = app.descendants(matching: .any)["gallery.excerpt"]
+        XCTAssertTrue(source.waitForExistence(timeout: 3))
+        XCTAssertTrue(source.label.contains("From Mechanics, page 112"), source.label)
+        // The excerpt is one element; its footer (the source) is at the bottom.
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertEqual(app.staticTexts["gallery.excerpt.log"].label, "Opened 1")
+    }
+
+    /// PDF form field: the field keeps its own text and editing under our edge.
+    func testAFormFieldKeepsItsText() {
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertEqual(field.value as? String, "Sam de Vries")
+    }
+
+    /// ePub reader settings: a page color is named and chosen; two columns is dimmed.
+    func testReaderSettingsChooseAPageColor() {
+        let night = app.buttons["Night, page color"].firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 3))
+        night.tap()
+        XCTAssertTrue(night.isSelected)
+        XCTAssertFalse(app.buttons["Two columns"].firstMatch.isEnabled)
+        XCTAssertEqual(app.staticTexts["gallery.reader.log"].label, "Page 2, face 0")
+    }
+
+    /// Look up card: a way on works; the web is dimmed while offline.
+    func testTheLookUpCardOffersItsWaysOn() {
+        let book = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search this book'")).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 3))
+        book.tap()
+        XCTAssertEqual(app.staticTexts["gallery.lookup.log"].label, "Look up book")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search the web'")).firstMatch.isEnabled)
     }
 }
 
