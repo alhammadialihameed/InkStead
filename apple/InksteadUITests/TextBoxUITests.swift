@@ -26,7 +26,7 @@ final class TextBoxUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             // Tabs from an earlier run come back over the library.
             let library = app.buttons["workspace.library"]
             if library.waitForExistence(timeout: 3) { library.tap() }

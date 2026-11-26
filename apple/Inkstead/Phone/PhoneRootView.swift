@@ -68,6 +68,10 @@ struct PhoneRootView: View {
                 .libraryToast(store)
             }
         }
+        // The tab bar along the bottom, on every iPhone. The Duo's cover is wider than an iPhone, and there the
+        // system put the tabs in a column down the right edge (design/elements/tab-bar.json, Duo).
+        .tabViewStyle(.tabBarOnly)
+        .environment(\.horizontalSizeClass, .compact)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
         // M6: `inkstead://tasks` shows the Tasks tab.

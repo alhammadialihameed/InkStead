@@ -3,7 +3,7 @@
   "name": "Tab bar",
   "group": 2,
   "order": 2,
-  "purpose": "Moves between the app's five sections on phones: Today, Notes, Study, Tasks and Voice, on every platform (P8). Search stays in the navigation bar, not a tab of its own (P11). On Android tablets the same sections sit in a navigation rail; on iPad and other tablets the Sidebar does this job. For views inside one screen use Tabs; for open notes, Document tabs.",
+  "purpose": "Moves between the app's five sections on phones: Today, Notes, Study, Tasks and Voice, on every platform (P8). Search stays in the navigation bar, not a tab of its own (P11). On Android tablets the same sections sit in a navigation rail; on iPad, other tablets and the open iPhone Duo the Sidebar does this job. For views inside one screen use Tabs; for open notes, Document tabs.",
   "surfaces": ["surface"],
   "main_state": "rest",
   "motion_state": "rest",
@@ -62,7 +62,8 @@
     {"name": "iPhone tab bar", "use": "iOS 26: a floating glass capsule with five tabs, Search in the navigation bar (P11). On scroll it shrinks to the chosen tab (the system's minimize behaviour). In selection mode a Toolbar with the actions takes its place."},
     {"name": "Android navigation bar", "use": "Material 3 navigation bar with five items, each an icon over a label; the chosen icon sits on the pill (P8). New is the floating action button above it (P3)."},
     {"name": "HarmonyOS tab bar", "use": "The HDS bottom tab bar, five tabs at most, labels 10 fp; the Arabic labels fit (P8)."},
-    {"name": "Android navigation rail", "use": "Android tablets: the same five sections in a 96 dp rail at the leading edge, with the extended New button at its head (P3); the library's folders and tags stay in the Sidebar beside it."}
+    {"name": "Android navigation rail", "use": "Android tablets: the same five sections in a 96 dp rail at the leading edge, with the extended New button at its head (P3); the library's folders and tags stay in the Sidebar beside it."},
+    {"name": "iPhone Duo", "use": "Closed, the cover (466 pt wide) has the iPhone tab bar along the bottom, never a column at the side. Open or half open, the inner screen (951 pt) has no tab bar: it takes the iPad layout, the Sidebar in the half before the hinge and the content after it, so nothing sits on the hinge (docs/design-system/folds.md). Toasts and banners center in the content half."}
   ],
   "rtl": "The order mirrors: Today is at the right in Arabic and Voice at the left. Icons do not flip. The rail stays at the leading edge, which is the right in Arabic.",
   "large_text": "On iPhone the labels keep their size, as the system's tab bar does; a long press shows the tab's name large (the Large Content Viewer). On Android and HarmonyOS the labels grow with the text size and wrap to two lines before they are cut; the icons keep their size and the bar grows in height.",

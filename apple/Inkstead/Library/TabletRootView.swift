@@ -9,19 +9,26 @@ struct TabletRootView: View {
     @State private var store = LibraryStore()
     @State private var selection: SidebarSelection = .section(.allNotes)
     @State private var compactColumn: NavigationSplitViewColumn = .detail
+    @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var settingsSheet: SettingsSheet?
     @State private var showsAddDevice = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// The sidebar width from design/app-frame.md; wider at the accessibility
-    /// text sizes, so words don't break (UI-21).
+    /// text sizes, so words don't break (UI-21). On the open Duo the sidebar
+    /// fills the half before the hinge, so the content starts after it
+    /// (docs/design-system/folds.md).
     private var sidebarWidth: CGFloat {
-        typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
+        if let foldOffset { return foldOffset }
+        return typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
     }
 
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: $compactColumn) {
+        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
             AppSidebar(
                 selection: selection,
                 onSelect: { selected in
@@ -42,6 +49,13 @@ struct TabletRootView: View {
             }
             .id(selection)
         }
+        // The open Duo: the sidebar always beside the content, never sliding
+        // over it across the hinge. Its window is wide, but an iPhone's, so
+        // the split view is told it has room for both columns.
+        .environment(\.horizontalSizeClass, foldOffset == nil ? horizontalSizeClass : .regular)
+        .onChange(of: foldOffset, initial: true) { _, fold in
+            columnVisibility = fold == nil ? .automatic : .all
+        }
         // UIKit's split view keeps the side and direction it was made with.
         // Switching between Arabic and a left-to-right language rebuilds it,
         // so the sidebar moves to the other side instead of being drawn
@@ -51,7 +65,7 @@ struct TabletRootView: View {
         .libraryToast(store)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
-        .overlay(alignment: .top) { JoinRequestBanner().environment(store) }
+        .overlay(alignment: .top) { JoinRequestBanner().environment(store).clearOfFold() }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil

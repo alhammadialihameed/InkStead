@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// The iPhone Duo (docs/design-system/folds.md). Closed, its cover is an iPhone and gets the tab bar. Open or half
+/// open, its inner screen is as wide as a small iPad and gets the iPad shell: the sidebar fills the half before the
+/// hinge and the content starts after it, so nothing sits on the hinge.
+///
+/// UIKit tells the hinge's state and angle (`UIHinge`, iOS 27.1), not where it is. The Duo's hinge runs down the
+/// middle of the inner screen, and an iPhone app fills the screen, so the fold is at half the window's width.
+enum FoldLayout {
+    /// Narrower than this on an iPhone is the phone shell. The Duo's cover is 466 pt wide, its inner screen 951 pt;
+    /// an iPhone runs in portrait only, so no other iPhone window gets this wide.
+    static let tabletShellMinWidth: CGFloat = 700
+
+    /// Whether this window gets the iPad shell (sidebar and content) rather than the tab bar.
+    static func usesTabletShell(idiom: UIUserInterfaceIdiom, windowWidth: CGFloat) -> Bool {
+        idiom == .pad || (idiom == .phone && windowWidth >= tabletShellMinWidth)
+    }
+
+    /// The fold's distance from the window's leading edge, or nil when the window has no fold: on the open Duo the
+    /// middle of the window, on an iPad and on an iPhone none.
+    static func foldOffset(idiom: UIUserInterfaceIdiom, windowWidth: CGFloat) -> CGFloat? {
+        guard idiom == .phone, windowWidth >= tabletShellMinWidth else { return nil }
+        return (windowWidth / 2).rounded()
+    }
+}
+
+extension EnvironmentValues {
+    /// The fold's distance from the window's leading edge on the open Duo; nil without a fold. The iPad shell sizes
+    /// its sidebar to it, and floating bars move into the content half with `clearOfFold()`.
+    @Entry var foldOffset: CGFloat? = nil
+}
+
+extension View {
+    /// A bar centered over the whole window (a toast, a banner, the mini player) moves into the content half, after
+    /// the fold, so it is not cut by the hinge. Without a fold it stays where it is.
+    func clearOfFold() -> some View {
+        modifier(ClearOfFold())
+    }
+}
+
+private struct ClearOfFold: ViewModifier {
+    @Environment(\.foldOffset) private var foldOffset
+
+    func body(content: Content) -> some View {
+        // Leading padding: in Arabic the sidebar is on the right, the fold the same distance from that edge.
+        content.padding(.leading, foldOffset ?? 0)
+    }
+}

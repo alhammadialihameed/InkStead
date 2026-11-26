@@ -30,7 +30,7 @@ final class LargeTextRTLUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh(language: language) + arguments
         UITestLaunch.silenceLogs(app)
         app.launch()
-        if !isPad {
+        if !PhoneLibrary.usesTabletShell(app) {
             // The Notes tab by its symbol: its title follows the language.
             let notes = PhoneTabs.tab(app, "Notes")
             if notes.waitForExistence(timeout: 10) { notes.tap() }
