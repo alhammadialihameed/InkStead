@@ -69,7 +69,7 @@ struct AudioPlayerBar: View {
             round(icon: "gobackward.\(AudioSettings.shared.skipSeconds)", label: AudioL10n.format("Back %lld seconds", AudioSettings.shared.skipSeconds), id: "audio.back") {
                 player.skip(by: -AudioSettings.shared.skipSeconds)
             }
-            Button {
+            InkTapArea {
                 if let recording { player.isPlaying ? player.pause() : model.play(recording, from: nil) }
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -78,7 +78,6 @@ struct AudioPlayerBar: View {
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(colors.accent))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
             .accessibilityIdentifier("audio.play")
             round(icon: "goforward.\(AudioSettings.shared.skipSeconds)", label: AudioL10n.format("Forward %lld seconds", AudioSettings.shared.skipSeconds), id: "audio.forward") {
@@ -89,7 +88,7 @@ struct AudioPlayerBar: View {
     }
 
     private var titleColumn: some View {
-        Button { showsList = true } label: {
+        InkTapArea { showsList = true } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 2) {
                     Text(verbatim: recording?.title ?? AudioL10n.tr("No recordings yet"))
@@ -112,7 +111,6 @@ struct AudioPlayerBar: View {
             .padding(.trailing, 6)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(audio: "Recordings"))
         .accessibilityValue(Text(verbatim: recording?.title ?? ""))
         .accessibilityIdentifier("audio.recordings")
@@ -134,7 +132,7 @@ struct AudioPlayerBar: View {
 
     private var trailing: some View {
         HStack(spacing: 6) {
-            Button { player.cycleRate() } label: {
+            InkTapArea { player.cycleRate() } label: {
                 Text(verbatim: AudioSettings.speedLabel(player.rate))
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
@@ -143,22 +141,20 @@ struct AudioPlayerBar: View {
                     .padding(.horizontal, 2)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(colors.surfaceSunken))
             }
-            .buttonStyle(.plain)
             .contextMenu {
                 ForEach(AudioSettings.speeds, id: \.self) { speed in
-                    Button(AudioSettings.speedLabel(speed)) { player.setRate(speed) }
+                    InkMenuItemButton(AudioSettings.speedLabel(speed)) { player.setRate(speed) }
                 }
             }
             .accessibilityLabel(Text(audio: "Playback speed"))
             .accessibilityValue(Text(verbatim: AudioSettings.speedLabel(player.rate)))
             .accessibilityIdentifier("audio.speed")
-            Button { showsOptions.toggle() } label: {
+            InkTapArea { showsOptions.toggle() } label: {
                 Image(systemName: "gearshape")
                     .foregroundStyle(showsOptions ? colors.onAccentContainer : colors.onSurface)
                     .frame(width: 36, height: 36)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(showsOptions ? colors.accentContainer : .clear))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(audio: "Playback options"))
             .accessibilityIdentifier("audio.options")
             .popover(isPresented: $showsOptions) {
@@ -166,28 +162,26 @@ struct AudioPlayerBar: View {
                     .presentationCompactAdaptation(.popover)
                     .inkThemed()
             }
-            Button { model.closeAudioPanel() } label: {
+            InkTapArea { model.closeAudioPanel() } label: {
                 Image(systemName: "chevron.up")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: 36, height: 36)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(audio: "Hide player"))
             .accessibilityIdentifier("audio.hide")
         }
     }
 
     private func round(icon: String, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: icon)
                 .font(.body)
                 .foregroundStyle(colors.onSurface)
                 .frame(width: 36, height: 36)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier(id)
     }
@@ -264,12 +258,12 @@ struct AudioTimeline: View {
         // matches: each one moves the player there.
         .accessibilityActions {
             ForEach(Array((recording?.markers ?? []).enumerated()), id: \.offset) { index, marker in
-                Button(AudioL10n.format("%@, %@", MarkLabel.text(index: index, label: marker.detail), AudioTime.clock(marker.atMs))) {
+                Button(AudioL10n.format("%@, %@", MarkLabel.text(index: index, label: marker.detail), AudioTime.clock(marker.atMs))) { // ink-native: an accessibility action, which SwiftUI takes only as a Button
                     player.seek(to: marker.atMs)
                 }
             }
             ForEach(Array(hits.enumerated()), id: \.offset) { index, hit in
-                Button(SearchL10n.format("Said here, %lld of %lld", index + 1, hits.count)) {
+                Button(SearchL10n.format("Said here, %lld of %lld", index + 1, hits.count)) { // ink-native: an accessibility action, which SwiftUI takes only as a Button
                     if let recording { player.seek(to: UInt64(hit * Double(recording.durationMs))) }
                 }
             }
@@ -303,13 +297,13 @@ struct AudioMiniPill: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s2) {
                 Image(systemName: player.isPlaying ? "waveform" : "play.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.accent)
                     .frame(width: 26, height: 26)
-                    .background(Circle().fill(colors.accentContainer.opacity(0.6)))
+                    .background(Circle().fill(colors.accentContainer))
                 Text(verbatim: "\(player.recording?.title ?? "") · \(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))")
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
@@ -326,7 +320,6 @@ struct AudioMiniPill: View {
             .overlay(Capsule().strokeBorder(colors.outline))
             .shadow(color: .black.opacity(0.08), radius: 9, y: 6)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(audio: "Show player"))
         .accessibilityIdentifier("audio.showPlayer")
     }
@@ -348,7 +341,7 @@ struct PlaybackOptions: View {
             HStack(spacing: 2) {
                 ForEach(InkReplayMode.allCases) { mode in
                     let on = model.audio.replay.mode == mode
-                    Button { model.setReplayMode(mode) } label: {
+                    InkTapArea { model.setReplayMode(mode) } label: {
                         Text(verbatim: mode.title)
                             .font(.footnote.weight(.semibold))
                             .lineLimit(1)
@@ -362,7 +355,6 @@ struct PlaybackOptions: View {
                                     .shadow(color: .black.opacity(on ? 0.12 : 0), radius: 1.5, y: 1)
                             )
                     }
-                    .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
                     .accessibilityIdentifier("audio.mode.\(mode.rawValue)")
                 }
@@ -377,7 +369,7 @@ struct PlaybackOptions: View {
                 .padding(.top, 8)
                 .padding(.bottom, 12)
             // Flow 5: jumps over the quiet stretches the recording's level shows.
-            Toggle(isOn: Binding(get: { settings.skipSilence }, set: { on in
+            InkToggle(isOn: Binding(get: { settings.skipSilence }, set: { on in
                 settings.skipSilence = on
                 AudioPlayer.shared.prepareSkipSilence()
             })) {
@@ -387,7 +379,7 @@ struct PlaybackOptions: View {
             .tint(colors.accent)
             .padding(.vertical, 4)
             .accessibilityIdentifier("audio.skipSilence")
-            Toggle(isOn: Binding(get: { model.audio.replay.followPage }, set: { model.setFollowPage($0) })) {
+            InkToggle(isOn: Binding(get: { model.audio.replay.followPage }, set: { model.setFollowPage($0) })) {
                 Text(audio: "Follow page")
                     .font(.subheadline)
             }
@@ -398,7 +390,7 @@ struct PlaybackOptions: View {
                 Text(audio: "Lead-in when you tap a stroke")
                     .font(.subheadline)
                 Spacer(minLength: Tokens.Spacing.s2)
-                Picker(selection: $settings.leadInSeconds) {
+                InkPicker(selection: $settings.leadInSeconds) {
                     ForEach(AudioSettings.leadIns, id: \.self) { seconds in
                         Text(verbatim: AudioL10n.format("%lld s", seconds)).tag(seconds)
                     }
@@ -474,7 +466,7 @@ struct RecordingsList: View {
             .frame(maxHeight: 320)
             .fixedSize(horizontal: false, vertical: true)
             Divider().padding(.vertical, 6)
-            Button {
+            InkTapArea {
                 importing = true
             } label: {
                 Label(AudioL10n.tr("Import audio"), systemImage: "square.and.arrow.down")
@@ -484,7 +476,6 @@ struct RecordingsList: View {
                     .padding(.horizontal, 10)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(model.audio.isImporting)
             .accessibilityIdentifier("audio.import")
             if model.audio.isImporting {
@@ -503,33 +494,39 @@ struct RecordingsList: View {
                 Task { await model.importAudio(from: url) }
             }
         }
-        .alert(Text(audio: "Rename recording"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(AudioL10n.tr("Name"), text: $name)
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-            Button(AudioL10n.tr("Save")) {
-                if let renaming { model.rename(renaming, to: name) }
-            }
-        }
-        .confirmationDialog(
-            Text(audio: "Delete this recording?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible, presenting: deleting
-        ) { recording in
-            Button(AudioL10n.tr("Delete recording and timestamps"), role: .destructive) {
-                model.delete(recording, removeTimestamps: true)
-            }
-            Button(AudioL10n.tr("Delete recording, keep timestamps"), role: .destructive) {
-                model.delete(recording, removeTimestamps: false)
-            }
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(audio: "It goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything.")
-        }
+        // The alerts clear `renaming` and `deleting` as they close, before the action runs: the recording is taken
+        // when the actions are made.
+        .inkAlert(
+            Text(audio: "Rename recording"),
+            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: AudioL10n.tr("Save"))) { [recording = renaming] in
+                    if let recording { model.rename(recording, to: name) }
+                },
+            ],
+            field: AnyView(InkTextField(Text(verbatim: AudioL10n.tr("Name")), text: $name))
+        )
+        .inkAlert(
+            Text(audio: "Delete this recording?"),
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            message: Text(audio: "It goes to the trash for 30 days. Without timestamps, tapping the ink no longer plays anything."),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: AudioL10n.tr("Delete recording, keep timestamps")), role: .destructive) { [recording = deleting] in
+                    if let recording { model.delete(recording, removeTimestamps: false) }
+                },
+                InkAlertAction(Text(verbatim: AudioL10n.tr("Delete recording and timestamps")), role: .destructive) { [recording = deleting] in
+                    if let recording { model.delete(recording, removeTimestamps: true) }
+                },
+            ]
+        )
     }
 
     private func row(_ recording: InkRecording) -> some View {
         let current = model.playerRecording?.id == recording.id
         return HStack(spacing: 10) {
-            Button {
+            InkTapArea {
                 model.select(recording)
                 onDone()
             } label: {
@@ -555,18 +552,17 @@ struct RecordingsList: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            Menu {
-                Button(AudioL10n.tr("Rename"), systemImage: "pencil") {
+            InkMenuButton {
+                InkMenuItemButton(AudioL10n.tr("Rename"), systemImage: "pencil") {
                     name = recording.title
                     renaming = recording
                 }
-                Button(AudioL10n.tr("Export audio"), systemImage: "square.and.arrow.up") {
+                InkMenuItemButton(AudioL10n.tr("Export audio"), systemImage: "square.and.arrow.up") {
                     onDone()
                     model.export(recording)
                 }
                 if recording.isImport {
-                    Button(
+                    InkMenuItemButton(
                         AudioL10n.tr(player.isWritingAlong && current ? "Stop writing along" : "Write along"),
                         systemImage: "pencil.and.scribble"
                     ) {
@@ -576,7 +572,7 @@ struct RecordingsList: View {
                     }
                 }
                 Divider()
-                Button(AudioL10n.tr("Delete"), systemImage: "trash", role: .destructive) { deleting = recording }
+                InkMenuItemButton(AudioL10n.tr("Delete"), systemImage: "trash", role: .destructive) { deleting = recording }
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -587,7 +583,7 @@ struct RecordingsList: View {
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 48)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.accentContainer.opacity(0.45) : .clear))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.accentContainer : .clear))
         .accessibilityIdentifier("audio.recording")
     }
 
@@ -665,7 +661,7 @@ struct StrokeAudioMenu: View {
     }
 
     private func item(_ title: String, icon: String, trailing: String?, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -682,7 +678,6 @@ struct StrokeAudioMenu: View {
             .frame(height: Self.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 }

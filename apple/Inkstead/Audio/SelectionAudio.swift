@@ -199,7 +199,7 @@ struct SelectionAudioBar: View {
     }
 
     private func icon(_ symbol: String, label: String, id: String, isOn: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.body)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
@@ -207,7 +207,6 @@ struct SelectionAudioBar: View {
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(isOn ? colors.accentContainer : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier(id)
     }
