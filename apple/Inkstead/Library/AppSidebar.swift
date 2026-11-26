@@ -63,13 +63,13 @@ struct AppSidebar: View {
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.bottom, Tokens.Spacing.s4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(colors.surfaceSunken)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 BrandHeader()
             }
         }
-        .toolbarBackground(colors.surfaceSunken, for: .navigationBar)
+        // iOS 26 draws the sidebar and its bar in Liquid Glass; iOS 18 gets the sunken token fill.
+        .modifier(SidebarFill(color: colors.surfaceSunken))
         .navigationBarTitleDisplayMode(.inline)
         // A saved task view added or removed counts its tasks too.
         .task(id: "\(store.revision)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
@@ -428,5 +428,20 @@ private struct SidebarSearchButton: View {
         .accessibilityLabel(Text("Search"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.search")
+    }
+}
+
+/// The sidebar's own fill and bar color before iOS 26; from iOS 26 the system's glass (HIG: Sidebars, Materials).
+private struct SidebarFill: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content
+                .background(color)
+                .toolbarBackground(color, for: .navigationBar)
+        }
     }
 }

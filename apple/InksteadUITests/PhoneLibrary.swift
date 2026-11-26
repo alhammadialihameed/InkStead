@@ -12,8 +12,9 @@ import XCTest
 /// is no TabBar element. Each tab button carries its symbol as its identifier, so the tab is found by that.
 @MainActor
 enum PhoneTabs {
-    /// The tabs in order, as PhoneRootView makes them: Today, Notes, Study, Tasks, Voice.
-    static let symbols = ["sun.max", "book.closed", "rectangle.on.rectangle", "checkmark.square", "mic"]
+    /// The tabs in order, as PhoneRootView makes them: Today, Notes, Study, Tasks, Voice. Their symbols come from
+    /// the app (PhoneRootView, LibrarySection.systemImage, #772); change them together.
+    static let symbols = ["calendar", "text.book.closed", "graduationcap", "checklist", "mic"]
     static let names = ["Today", "Notes", "Study", "Tasks", "Voice"]
 
     /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.
@@ -22,7 +23,7 @@ enum PhoneTabs {
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
         let byIdentifier = scope.matching(identifier: symbol).firstMatch
-        // At the largest text sizes the button has no identifier and the symbol is on its image ("book.closed.fill").
+        // At the largest text sizes the button has no identifier and the symbol is on its image ("text.book.closed.fill").
         // Rows can show the same symbol (All notes): the tab is the smallest such button. Right after launch the
         // tabs may not be there yet, so this looks for either for up to 10 s.
         let withImage = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol))
