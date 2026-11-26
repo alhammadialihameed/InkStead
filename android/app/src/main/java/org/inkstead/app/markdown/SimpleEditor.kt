@@ -92,9 +92,9 @@ fun SimpleBar(
                 if (insertsInMore) {
                     var more by remember { mutableStateOf(false) }
                     Box {
-                        InkButton(
-                            stringResource(R.string.md_simple_more), { more = true }, Modifier.testTag("simpleMore"), InkButtonStyle.Quiet,
-                            icon = painterResource(R.drawable.ic_more), iconOnly = true,
+                        org.inkstead.inkdesign.InkIconButton(
+                            painterResource(R.drawable.ic_more), stringResource(R.string.md_simple_more), { more = true },
+                            modifier = Modifier.testTag("simpleMore"),
                         )
                         InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                             DropdownMenuItem(
