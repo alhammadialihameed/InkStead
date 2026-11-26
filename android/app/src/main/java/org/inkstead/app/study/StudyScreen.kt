@@ -332,38 +332,16 @@ private fun StudyHeader(tab: Int, onTab: (Int) -> Unit, end: @Composable () -> U
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.s6, end = Spacing.s6, top = Spacing.s4, bottom = Spacing.s2),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.background(ink.surfaceSunken, RoundedCornerShape(12.dp)).padding(3.dp),
-        ) {
-            StudyTab(stringResource(R.string.study_decks), selected = tab == 0, tag = "studyTabDecks") { onTab(0) }
-            StudyTab(stringResource(R.string.study_statistics), selected = tab == 1, tag = "studyTabStats") { onTab(1) }
+        // Decks / Statistics as Material 3 primary tabs (`f6_study`).
+        Box(Modifier.weight(1f).widthIn(max = 360.dp).testTag("studyTabs")) {
+            org.inkstead.inkdesign.InkTabs(
+                tabs = listOf(stringResource(R.string.study_decks), stringResource(R.string.study_statistics)),
+                selected = tab,
+                onSelect = onTab,
+            )
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.01f))
         end()
-    }
-}
-
-/** One of the two tabs on their sunken track, the open one raised. */
-@Composable
-private fun StudyTab(label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(9.dp)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .heightIn(min = 34.dp)
-            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-            .clip(shape)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = Spacing.s4)
-            .testTag(tag),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (selected) ink.accent else ink.onSurfaceMuted,
-        )
     }
 }
 
@@ -379,24 +357,18 @@ private fun StudyAction(
     iconOnly: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(11.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        modifier = Modifier
-            .heightIn(min = 40.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape)
-            .background(if (prominent) ink.accent else ink.surfaceRaised, shape)
-            .then(if (prominent) Modifier else Modifier.border(1.dp, ink.outline, shape))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (iconOnly) 11.dp else 14.dp)
-            .testTag(tag),
-    ) {
-        val color = if (prominent) ink.onAccent else ink.onSurface
-        if (icon != null) Icon(painterResource(icon), contentDescription = if (iconOnly) label else null, tint = color, modifier = Modifier.size(16.dp))
-        if (!iconOnly) Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
+    // Material 3 buttons (`f6_study`): the first filled, the others outlined, More an icon button; no dimming.
+    if (iconOnly && icon != null) {
+        org.inkstead.inkdesign.InkIconButton(painterResource(icon), label, onClick, modifier = Modifier.testTag(tag), enabled = enabled)
+    } else {
+        org.inkstead.inkdesign.InkButton(
+            label,
+            onClick,
+            modifier = Modifier.testTag(tag),
+            style = if (prominent) org.inkstead.inkdesign.InkButtonStyle.Primary else org.inkstead.inkdesign.InkButtonStyle.Secondary,
+            enabled = enabled,
+            icon = icon?.let { painterResource(it) },
+        )
     }
 }
 
@@ -418,7 +390,10 @@ private fun Today(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             Text(
-                LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(StudyFormat.locale(context))),
+                // "Monday, 9 November": the day without the year (`f6_study`).
+                StudyFormat.locale(context).let { locale ->
+                    LocalDate.now().format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale))
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = ink.onSurfaceMuted,
             )
@@ -444,8 +419,11 @@ private fun Today(
             Text(stringResource(R.string.study_next_back, StudyFormat.whenDue(context, next)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            StudyAction(stringResource(R.string.study_start), R.drawable.ic_play, "studyStart", prominent = true, enabled = o.waiting > 0) {
-                onStudy(StudySessionRequest("", allDecks))
+            // With nothing waiting there is no Start (`f6_study_done`), not a dimmed one.
+            if (o.waiting > 0) {
+                StudyAction(stringResource(R.string.study_start), R.drawable.ic_play, "studyStart", prominent = true) {
+                    onStudy(StudySessionRequest("", allDecks))
+                }
             }
             StudyAction(stringResource(R.string.timer_study_timer), R.drawable.ic_kb_timer, "studyTimer") { StudyTimer.start("focus", "") }
             StudyAction(stringResource(R.string.study_make_cards), R.drawable.ic_lasso, "studyMakeCards", onClick = onMakeCards)
