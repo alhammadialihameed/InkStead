@@ -125,6 +125,13 @@ public struct InkGallery: View {
                 section("Width picker, Width slider") { InkGalleryWidths() }
                 section("Tool button") { InkGalleryToolButtons() }
                 section("Quick palette") { InkGalleryQuickPalette() }
+                section("Recording bar") { InkGalleryRecordingBar() }
+                section("Audio player") { InkGalleryAudioPlayer() }
+                section("Transcript") { InkGalleryTranscript() }
+                section("Assistant messages") { InkGalleryMessages() }
+                section("Recognition result") { InkGalleryRecognition() }
+                section("Ask card") { InkGalleryAskCard() }
+                section("Note views panel") { InkGalleryNoteViews() }
                 section("Tool tray") { InkGalleryTray() }
                 section("Pen box") { InkGalleryPenBox() }
                 section("Color picker") { InkGalleryColorPicker() }
