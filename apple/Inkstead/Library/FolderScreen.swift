@@ -161,19 +161,18 @@ struct FolderScreen: View {
                     .environment(store)
                     .inkThemed()
             }
-            .alert(
+            .inkAlert(
                 Text("Rename"),
-                isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-            ) {
-                TextField(text: $renameText) { Text("Name") }
-                    .accessibilityIdentifier("rename.field")
-                Button("Cancel", role: .cancel) { renaming = nil }
-                Button("Rename") {
-                    if let entry = renaming { store.rename(entry, to: renameText) }
-                    renaming = nil
-                }
-                .accessibilityIdentifier("rename.confirm")
-            }
+                isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+                actions: [
+                    InkAlertAction(Text("Cancel"), role: .cancel) { renaming = nil },
+                    InkAlertAction(Text("Rename")) {
+                        if let entry = renaming { store.rename(entry, to: renameText) }
+                        renaming = nil
+                    },
+                ],
+                field: AnyView(InkTextField(Text("Name"), text: $renameText).accessibilityIdentifier("rename.field"))
+            )
             .sheet(item: $moving) { entry in
                 MoveSheet(entry: entry)
                     .environment(store)
@@ -203,13 +202,12 @@ struct FolderScreen: View {
                         .listRowSeparator(.hidden)
                 }
                 ForEach(items) { entry in
-                    Button { activate(entry) } label: {
+                    InkTapArea { activate(entry) } label: {
                         EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
                     }
-                    .buttonStyle(.plain)
                     .listRowBackground(colors.surface)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) { store.trash(entry) } label: {
+                        InkMenuItemButton(role: .destructive) { store.trash(entry) } label: {
                             Label("Delete", systemImage: "trash")
                         }
                     }
@@ -229,10 +227,9 @@ struct FolderScreen: View {
                     if !items.isEmpty { sectionHeading }
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
                         ForEach(items) { entry in
-                            Button { activate(entry) } label: {
+                            InkTapArea { activate(entry) } label: {
                                 EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
                             }
-                            .buttonStyle(.plain)
                             .contextMenu { menu(for: entry) }
                             .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
                             .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
@@ -273,7 +270,7 @@ struct FolderScreen: View {
                     ForEach(mounts) { mount in
                         MountRow(mount: mount, isHere: store.library(of: mount) != nil) { store.openMount(mount) }
                             .contextMenu {
-                                Button(CLB.tr("Remove from this folder"), systemImage: "minus.circle") {
+                                InkMenuItemButton(CLB.tr("Remove from this folder"), systemImage: "minus.circle") {
                                     store.removeMount(mount)
                                     mounts.removeAll { $0.id == mount.id }
                                 }
@@ -322,21 +319,21 @@ struct FolderScreen: View {
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
             if !stacked { Spacer() }
-            Menu {
-                Picker(selection: $options.sort.key) {
+            InkMenuButton {
+                InkPicker(selection: $options.sort.key, kind: .inline) {
                     ForEach(SortKey.allCases) { key in
                         Text(key.title).tag(key)
                     }
                 } label: {
                     Text("Sort by")
                 }
-                Picker(selection: $options.sort.ascending) {
+                InkPicker(selection: $options.sort.ascending, kind: .inline) {
                     Text("Ascending").tag(true)
                     Text("Descending").tag(false)
                 } label: {
                     Text("Order")
                 }
-                Toggle(isOn: $options.sort.foldersFirst) {
+                InkToggle(isOn: $options.sort.foldersFirst, kind: .menuItem) {
                     Text("Folders first")
                 }
             } label: {
@@ -373,7 +370,7 @@ struct FolderScreen: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
+            InkMenuItemButton {
                 store.showsQuickSwitcher = true
             } label: {
                 Label("Quick switcher", systemImage: "arrow.up.forward.square")
@@ -382,7 +379,7 @@ struct FolderScreen: View {
             .accessibilityIdentifier("library.quickSwitcher")
 
             if let service = libraryAI(store.backend), service.isOn {
-                Button {
+                InkMenuItemButton {
                     asking = .ask(AIAskModel(service: service, notePath: nil, folderPath: path, scope: path.isEmpty ? .library : .folder))
                 } label: {
                     Label { Text(ai: "Ask about your notes") } icon: { Image(systemName: "questionmark.bubble") }
@@ -395,24 +392,24 @@ struct FolderScreen: View {
 
             if sizeClass != .compact { importMenu }
 
-            Menu {
-                Button { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
+            InkMenuButton {
+                InkMenuItemButton { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
                     .accessibilityIdentifier("new.notebook")
-                Button { newNote() } label: { Label("Markdown note", systemImage: "doc.text") }
+                InkMenuItemButton { newNote() } label: { Label("Markdown note", systemImage: "doc.text") }
                     .accessibilityIdentifier("new.note")
                 NewCanvasItems(parent: path, origin: title)
-                Button { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
+                InkMenuItemButton { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
                     .accessibilityIdentifier("new.folder")
                 Divider()
                 KnowledgeNewMenuItems(parent: path)
                 Divider()
-                Button { store.openImport(into: path) } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                InkMenuItemButton { store.openImport(into: path) } label: { Label("Import", systemImage: "square.and.arrow.down") }
                 // Flow 10: scan paper into this folder.
-                Button { store.startScan(in: path) } label: {
+                InkMenuItemButton { store.startScan(in: path) } label: {
                     Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
                 }
                 .accessibilityIdentifier("new.scan")
-                Button { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
+                InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
                     .accessibilityIdentifier("new.webPage")
             } label: {
                 ToolbarWordButton(title: "New", systemImage: "plus", iconOnly: typeSize.isAccessibilitySize)
@@ -433,14 +430,14 @@ struct FolderScreen: View {
     private var importMenu: some View {
         // Flow 1: Import opens the import sheet; a long press has the
         // .zip archive and the export.
-        Menu {
-            Button { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
+        InkMenuButton(primaryAction: { store.openImport(into: path) }) {
+            InkMenuItemButton { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
                 .accessibilityIdentifier("import.files")
             if store.backend is ExchangeBackend {
-                Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
+                InkMenuItemButton { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
                     .accessibilityIdentifier("import.zip")
                 Divider()
-                Button { exchange.export(path, as: .zip, store: store) } label: {
+                InkMenuItemButton { exchange.export(path, as: .zip, store: store) } label: {
                     if path.isEmpty {
                         Label("Export library as .zip", systemImage: "square.and.arrow.up")
                     } else {
@@ -451,8 +448,6 @@ struct FolderScreen: View {
             }
         } label: {
             ToolbarWordButton(title: "Import", systemImage: "square.and.arrow.down", iconOnly: typeSize.isAccessibilitySize)
-        } primaryAction: {
-            store.openImport(into: path)
         }
         .disabled(store.backend == nil)
         .accessibilityIdentifier("library.import")
@@ -463,7 +458,7 @@ struct FolderScreen: View {
     @ViewBuilder
     private var layoutControl: some View {
         if sizeClass == .compact {
-            Button {
+            InkMenuItemButton {
                 options.layout = options.layout == .grid ? .list : .grid
             } label: {
                 if options.layout == .grid {
@@ -485,51 +480,51 @@ struct FolderScreen: View {
 
     @ViewBuilder
     private func menu(for entry: LibraryEntry) -> some View {
-        Button { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        InkMenuItemButton { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
         if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
-            Button { InksteadWindows.open(path: entry.path) } label: {
+            InkMenuItemButton { InksteadWindows.open(path: entry.path) } label: {
                 Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
             }
             .accessibilityIdentifier("item.newWindow")
         }
         // A hidden title isn't shown in the rename field either (PAG-25).
         if !entry.titleHidden {
-            Button {
+            InkMenuItemButton {
                 renameText = entry.name
                 renaming = entry
             } label: {
                 Label("Rename", systemImage: "pencil")
             }
         }
-        Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+        InkMenuItemButton { moving = entry } label: { Label("Move to…", systemImage: "folder") }
         LooksMenuItems(entry: entry)
         switch EncryptionMenu.entry(for: entry) {
         case .encrypt:
-            Button { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
+            InkMenuItemButton { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
         case .decrypt:
-            Button { store.requestDecrypt(entry) } label: { Label(EL.tr("Remove encryption"), systemImage: "lock.open") }
+            InkMenuItemButton { store.requestDecrypt(entry) } label: { Label(EL.tr("Remove encryption"), systemImage: "lock.open") }
         case .none:
             EmptyView()
         }
         switch NotebookLockMenu.entry(for: entry) {
         case .lock:
-            Button { store.requestLock(entry) } label: { Label(EL.tr("Lock notebook"), systemImage: "lock.shield") }
+            InkMenuItemButton { store.requestLock(entry) } label: { Label(EL.tr("Lock notebook"), systemImage: "lock.shield") }
                 .accessibilityIdentifier("item.lockNotebook")
         case .removeLock:
-            Button { store.requestRemoveLock(entry) } label: { Label(EL.tr("Remove lock"), systemImage: "lock.open") }
+            InkMenuItemButton { store.requestRemoveLock(entry) } label: { Label(EL.tr("Remove lock"), systemImage: "lock.open") }
                 .accessibilityIdentifier("item.removeLock")
         case .none:
             EmptyView()
         }
         ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
         if store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled) {
-            Button { store.collabSheet = .shareItem(entry) } label: {
+            InkMenuItemButton { store.collabSheet = .shareItem(entry) } label: {
                 Label(CLB.tr("Share with people…"), systemImage: "person.crop.circle.badge.plus")
             }
             .accessibilityIdentifier("item.shareWithPeople")
         }
         Divider()
-        Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
+        InkMenuItemButton(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
     }
 
     private func startRename(_ entry: LibraryEntry) {
@@ -635,7 +630,7 @@ struct Breadcrumb: View {
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    Button {
+                    InkMenuItemButton {
                         onSelect(folder)
                     } label: {
                         if folder.isEmpty {
@@ -727,7 +722,7 @@ private struct ProminentToolbarButton: ViewModifier {
         } else {
             // iOS 18 draws a toolbar menu without the prominent fill, so the label stays in the
             // accent on the bar (an on-accent label there would be dark on dark).
-            content.buttonStyle(.borderedProminent)
+            content.buttonStyle(.borderedProminent) // ink-native: iOS 18 draws a toolbar Menu without the prominent fill; this is the system's own
                 .tint(colors.accent)
         }
     }
