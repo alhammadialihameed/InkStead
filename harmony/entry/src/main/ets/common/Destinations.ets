@@ -76,6 +76,22 @@ export const PHONE_NOTES_MENU: NavItem[] = [
   { id: 'trash', label: $r('app.string.trash'), icon: IconPaths.trash }
 ];
 
+/**
+ * Phone Back in the Notes tab (flow 1, `library-phone`): a place or All notes goes back to the Notes home ('notes'),
+ * a folder to its parent, and a top folder to where it was opened from. Returns the place and folder after Back, or
+ * undefined when Back leaves the Notes tab's root. (A chosen tag is cleared before this.)
+ */
+export function phoneNotesBack(place: string, folderPath: string): string[] | undefined {
+  if (folderPath.length > 0 && showsLibrary(place)) {
+    const i = folderPath.lastIndexOf('/');
+    return [place, i < 0 ? '' : folderPath.substring(0, i)];
+  }
+  if (place !== 'notes') {
+    return ['notes', ''];
+  }
+  return undefined;
+}
+
 /** Ids that show the library folder screen. */
 export function showsLibrary(id: string): boolean {
   return id === 'allNotes' || id === 'notes';
@@ -108,6 +124,8 @@ export function titleFor(id: string): Resource {
       return $r('app.string.kn_todo');
     case 'calendar':
       return $r('app.string.kn_calendar');
+    case 'notes':
+      return $r('app.string.notes');
     default: // 'allNotes', 'notes'
       return $r('app.string.all_notes');
   }

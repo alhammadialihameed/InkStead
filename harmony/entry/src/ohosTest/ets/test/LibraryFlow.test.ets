@@ -2,7 +2,7 @@
 
 // Phase 4, flow 1 (Library) on HarmonyOS: the New menu in its groups, a folder that opens with its own name (and opens
 // on Create), a used name offering the next free one, the
-// item menu from the ··· button (rename, move, pin, Move to Trash), Back closing a prompt before the folder
+// item menu from the ··· button (rename, move with the Move sheet and its New folder, pin, Move to Trash), Back closing a prompt before the folder
 // moves, and the import sheet opening and closing. Each test makes its own folders with a unique name and puts them
 // in the Trash at the end.
 
@@ -53,9 +53,15 @@ async function trash(driver: Driver, path: string): Promise<void> {
   await driver.delayMs(400);
 }
 
-/** Back to the library's root: whatever is open closes, then the title bar's Back goes up a folder at a time. */
+/**
+ * Back to the library's root: whatever is open closes, then the title bar's Back goes up a folder at a time. On a
+ * phone that ends on the Notes home, and All notes opens from it.
+ */
 async function toRoot(driver: Driver): Promise<void> {
   for (let i = 0; i < 8; i++) {
+    if (await shows(driver, 'notesHome')) {
+      break;
+    }
     if (!await shows(driver, 'newButton')) {
       await driver.pressBack();
     } else if (await shows(driver, 'placeBack')) {
@@ -63,6 +69,10 @@ async function toRoot(driver: Driver): Promise<void> {
     } else {
       return;
     }
+    await driver.delayMs(300);
+  }
+  if (await shows(driver, 'notesHome')) {
+    await (await find(driver, 'home-allNotes')).click();
     await driver.delayMs(300);
   }
 }
@@ -73,6 +83,7 @@ export default function libraryFlowTest() {
     const made: string[] = [];
     beforeAll(async () => {
       await startApp(driver);
+      await toRoot(driver);
     });
     afterEach(async () => {
       await toRoot(driver);
@@ -80,6 +91,27 @@ export default function libraryFlowTest() {
       while (made.length > 0) {
         await trash(driver, made.pop() as string);
       }
+    });
+
+    it('thePhoneOpensTheLibraryOnTheNotesHome', 0, async () => {
+      if (!await shows(driver, 'tabBar')) {
+        // Beside the side bar the library opens on All notes; there is no Notes home.
+        return;
+      }
+      const name = uniqueName('Geology');
+      await newFolder(driver, name);
+      made.push(name);
+      // Back from All notes lands on the Notes home: the places, the folders and the end group.
+      await (await find(driver, 'placeBack')).click();
+      await find(driver, 'notesHome');
+      for (const id of ['home-recent', 'home-pinned', 'home-allNotes', 'home-tags', 'home-trash', 'home-libraries']) {
+        expect(await shows(driver, id)).assertTrue();
+      }
+      // A folder row opens the folder; Back comes home again.
+      await (await find(driver, `home-folder-${name}`)).click();
+      expect((await driver.waitForComponent(ON.text(name), 4000)) !== null).assertTrue();
+      await driver.pressBack();
+      await find(driver, 'notesHome');
     });
 
     it('theNewMenuHasTheKindsCaptureAndImport', 0, async () => {
@@ -169,7 +201,67 @@ export default function libraryFlowTest() {
       await openItemMenu(driver, moving);
       await (await find(driver, 'moveItem')).click();
       await find(driver, 'folderPicker');
+      // The folder it is in now can't be chosen; Move waits for a choice.
+      expect(await (await find(driver, 'moveTo-')).isEnabled()).assertFalse();
       await (await find(driver, `moveTo-${target}`)).click();
+      await (await find(driver, 'moveDone')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, `item-${moving}`)).assertFalse();
+      await (await find(driver, `item-${target}`)).click();
+      expect((await find(driver, `item-${target}/${moving}`)) !== undefined).assertTrue();
+    });
+
+    it('theMoveSheetMakesANewFolderAndChoosesIt', 0, async () => {
+      const moving = uniqueName('Week 4');
+      await newFolder(driver, moving);
+      made.push(moving);
+      await openItemMenu(driver, moving);
+      await (await find(driver, 'moveItem')).click();
+      await (await find(driver, 'moveNewFolder')).click();
+      const target = uniqueName('Lab work');
+      await answerPrompt(driver, target);
+      made.push(target);
+      // The new folder is chosen in the sheet; Move takes the item there.
+      await find(driver, `moveTo-${target}`);
+      await (await find(driver, 'moveDone')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, `item-${moving}`)).assertFalse();
+      made.splice(made.indexOf(moving), 1);
+    });
+
+    it('selectMovesSeveralItemsToTheTrash', 0, async () => {
+      const first = uniqueName('Draft A');
+      const second = uniqueName('Draft B');
+      await newFolder(driver, first);
+      await newFolder(driver, second);
+      await (await find(driver, 'selectButton')).click();
+      await find(driver, 'selectBar');
+      await (await find(driver, `item-${first}`)).click();
+      await (await find(driver, `item-${second}`)).click();
+      // "2 selected" in the header; Delete takes both to the Trash and ends Select.
+      expect(await shows(driver, 'selectedTitle')).assertTrue();
+      await (await find(driver, 'selectDelete')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, `item-${first}`)).assertFalse();
+      expect(await shows(driver, `item-${second}`)).assertFalse();
+      expect(await shows(driver, 'selectBar')).assertFalse();
+    });
+
+    it('anEmptyFoldersMoveHereBringsItemsIn', 0, async () => {
+      const moving = uniqueName('Week 5');
+      await newFolder(driver, moving);
+      const target = uniqueName('Exam prep');
+      await (await find(driver, 'newButton')).click();
+      await (await find(driver, 'new-folder')).click();
+      await answerPrompt(driver, target);
+      made.push(target);
+      // The new folder is open and empty: Move here goes to Select in the library, with Move going here.
+      await (await find(driver, 'emptyThird')).click();
+      await find(driver, 'selectHeader');
+      await (await find(driver, `item-${moving}`)).click();
+      await (await find(driver, 'selectMove')).click();
+      await find(driver, 'folderPicker');
+      await (await find(driver, 'moveDone')).click();
       await driver.delayMs(400);
       expect(await shows(driver, `item-${moving}`)).assertFalse();
       await (await find(driver, `item-${target}`)).click();
@@ -208,6 +300,8 @@ export default function libraryFlowTest() {
       await (await find(driver, 'newButton')).click();
       await (await find(driver, 'new-import')).click();
       await find(driver, 'importSheet');
+      // "Step 1 of 4" over the apps.
+      expect(await shows(driver, 'importStepOf')).assertTrue();
       await driver.pressBack();
       await driver.delayMs(400);
       expect(await shows(driver, 'importSheet')).assertFalse();

@@ -83,7 +83,7 @@ class LassoToolTest {
         touches.drag(touches.at(0.4f, low), touches.at(0.6f, low), tool = MotionEvent.TOOL_TYPE_STYLUS)
         var id = ""
         compose.runOnUiThread { id = controller.scene.strokes().last().id }
-        compose.onNodeWithTag("tool-Lasso").performClick()
+        compose.tapTool("Lasso")
         compose.waitForIdle()
         return id
     }

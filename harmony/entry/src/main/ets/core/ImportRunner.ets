@@ -28,6 +28,10 @@ export class ImportJob {
   failed: boolean = false;
   /** The report or its toast was shown; the library does not tell again. */
   told: boolean = false;
+  /** Stop import was pressed (flow 1 `import-interrupted`): what came over stays, the rest waits. */
+  stopped: boolean = false;
+  /** The interrupted banner was answered (Keep what came over, or Try again). */
+  settled: boolean = false;
 
   constructor(app: ImportApp, folder: string, uris: string[]) {
     this.app = app;
@@ -40,6 +44,21 @@ export class ImportJob {
   get running(): boolean {
     return !this.finished;
   }
+
+  /** Items one by one can stop between two of them; one core call (OneNote from the account) can't. */
+  get stoppable(): boolean {
+    return this.uris.length > 0;
+  }
+
+  /** The picked items that did not come in before Stop import, for Try again. */
+  rest(): string[] {
+    return this.uris.slice(this.progress.done);
+  }
+}
+
+/** The interrupted import's banner shows: stopped, and not answered yet. */
+export function showsInterrupted(job: ImportJob | null): boolean {
+  return job !== null && job.finished && job.stopped && !job.settled;
 }
 
 /** The sidebar's "Importing, 62%": never 100 before the end; -2 for one call with no steps, -1 when idle. */
@@ -52,6 +71,8 @@ export function sidebarPercent(job: ImportJob | null): number {
 
 export class ImportRunner {
   static job: ImportJob | null = null;
+  /** Try again: the job the import sheet runs when it opens next (the rest of a stopped import). */
+  static pending: ImportJob | null = null;
 
   /** Starts [job]: [step] imports item i, one per frame, then [finish] runs once. */
   static start(job: ImportJob, step: (job: ImportJob, i: number) => ImportStepResult,
@@ -59,7 +80,7 @@ export class ImportRunner {
     ImportRunner.job = job;
     ImportRunner.publish();
     const next = (i: number): void => {
-      if (i >= job.uris.length) {
+      if (i >= job.uris.length || job.stopped) {
         finish(job);
         job.finished = true;
         ImportRunner.publish();
@@ -78,6 +99,20 @@ export class ImportRunner {
       }, 50);
     };
     next(0);
+  }
+
+  /** Stop import: the item that is coming in finishes, the rest stays out; what came over is kept. */
+  static stop(): void {
+    const job = ImportRunner.running();
+    if (job !== null && job.stoppable) {
+      job.stopped = true;
+    }
+  }
+
+  /** Try again after Stop import: the items that did not come in, into the same folder. */
+  static resumeOf(job: ImportJob): ImportJob {
+    job.settled = true;
+    return new ImportJob(job.app, job.folder, job.rest());
   }
 
   /** The running import, or null. */

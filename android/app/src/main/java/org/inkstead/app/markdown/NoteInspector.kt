@@ -45,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -110,22 +111,36 @@ fun PropertiesBlock(properties: List<NoteProperty>, modifier: Modifier = Modifie
 
 /** The outline: every heading, indented by level; tap to jump (MD-01). */
 @Composable
-fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit, modifier: Modifier = Modifier, cursor: Int = -1) {
     val ink = LocalInkColors.current
+    // The heading the cursor is under is marked (`f3_md_outline`).
+    val current = headings.lastOrNull { it.offset <= cursor }?.offset
     LazyColumn(modifier.testTag("outline")) {
         item { SectionLabel(stringResource(R.string.outline)) }
         if (headings.isEmpty()) {
             item { EmptyLine(stringResource(R.string.outline_empty)) }
+        } else {
+            item {
+                Text(
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.md_n_headings, headings.size, headings.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.s4).padding(bottom = Spacing.s2).testTag("outlineCount"),
+                )
+            }
         }
         items(headings, key = { it.offset }) { h ->
+            val here = h.offset == current
             Text(
                 h.text,
                 style = if (h.level == 1) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                color = ink.onSurface,
+                color = if (here) ink.accent else ink.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(if (here) ink.accentContainer else androidx.compose.ui.graphics.Color.Transparent)
+                    .semantics { selected = here }
                     .clickable(role = Role.Button) { onJump(h.offset) }
                     .heightIn(min = 40.dp)
                     .padding(start = (16 + (h.level - 1) * 14).dp, end = Spacing.s4, top = Spacing.s2, bottom = Spacing.s2),
@@ -134,8 +149,8 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
     }
 }
 
-/** The info panel's tabs: the note's info, and its local graph (MD-22, M9). */
-enum class InfoTab { Info, Graph }
+/** The info panel's tabs: the note's info, the links to and from it, and its local graph (MD-22, M9, `f3_md_links`). */
+enum class InfoTab { Info, Links, Graph }
 
 /** "Note info" (or "Graph") and the close button, then the two tabs on a sunken track. */
 @Composable
@@ -153,34 +168,16 @@ fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = nu
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("infoClose"), tint = ink.onSurface)
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier
-                .padding(top = Spacing.s2)
-                .background(ink.surfaceSunken, RoundedCornerShape(11.dp))
-                .padding(3.dp)
-                .testTag("infoTabs"),
-        ) {
-            listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Graph to R.string.graph).forEach { (value, label) ->
-                val selected = tab == value
-                val shape = RoundedCornerShape(8.dp)
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-                        .clip(shape)
-                        .selectable(selected = selected, role = Role.Tab) { onTab(value) }
-                        .padding(horizontal = Spacing.s3)
-                        .testTag("infoTab-${value.name}"),
-                ) {
-                    Text(
-                        stringResource(label),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (selected) ink.accent else ink.onSurface,
-                    )
-                }
-            }
+        // Info, Links and Graph as a full-width Material 3 segmented button (`f3_md_info`).
+        val tabs = listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Links to R.string.md_links_tab, InfoTab.Graph to R.string.graph)
+        Box(Modifier.padding(top = Spacing.s2).fillMaxWidth().testTag("infoTabs")) {
+            org.inkstead.inkdesign.InkSegmented(
+                options = tabs.map { (_, label) -> stringResource(label) },
+                selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
+                onSelect = { onTab(tabs[it].first) },
+                modifier = Modifier.fillMaxWidth(),
+                tags = tabs.map { (value, _) -> "infoTab-${value.name}" },
+            )
         }
     }
 }
@@ -198,6 +195,8 @@ class NoteInfo(
     val linksOut: Int = 0,
     /** When the note was made, in Unix milliseconds; 0 when unknown. */
     val createdMs: Long = 0,
+    /** When the note was last changed, in Unix milliseconds; 0 when unknown. */
+    val modifiedMs: Long = 0,
 )
 
 /**
@@ -216,9 +215,15 @@ fun InfoPanel(
     modifier: Modifier = Modifier,
     onAddProperty: ((String, String) -> Unit)? = null,
     onAddTag: ((String) -> Unit)? = null,
+    /** Info (properties, tags, details) or Links (backlinks and mentions, counted). */
+    section: InfoTab = InfoTab.Info,
 ) {
     val ink = LocalInkColors.current
     var adding by remember { mutableStateOf(0) }
+    if (section == InfoTab.Links) {
+        LinksPanel(info, onOpenRef, onLinkMention, modifier)
+        return
+    }
     LazyColumn(
         modifier.testTag("infoPanel"),
         contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
@@ -264,10 +269,12 @@ fun InfoPanel(
                     )
                 } else {
                     info.properties.forEach { p ->
+                        // "Course", not "course"; dates as dates ("3 Nov 2026") (`f3_md_info`).
+                        val name = p.key.replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
                         if (org.inkstead.app.knowledge.BaseLook.isStatusKey(p.key) && p.value.isNotBlank()) {
-                            InfoRow(p.key, propertyText(p.value)) { org.inkstead.app.knowledge.StatusChip(p.value.trim()) }
+                            InfoRow(name, propertyText(p.value)) { org.inkstead.app.knowledge.StatusChip(p.value.trim()) }
                         } else {
-                            InfoRow(p.key, propertyText(p.value))
+                            InfoRow(name, propertyLabel(propertyText(p.value)))
                         }
                     }
                 }
@@ -281,14 +288,16 @@ fun InfoPanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    // Material 3 chips with the tag's name, no "#" (`f3_md_info`).
                     info.tags.forEach { tag ->
                         Surface(
-                            color = ink.accentContainer,
-                            contentColor = ink.onAccentContainer,
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.clickable(role = Role.Button) { onTag(tag) },
+                            color = androidx.compose.ui.graphics.Color.Transparent,
+                            contentColor = ink.onSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, ink.outline),
+                            modifier = Modifier.heightIn(min = 32.dp).clickable(role = Role.Button) { onTag(tag) },
                         ) {
-                            Text(isolate("#$tag"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                            Text(isolate(tag), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                         }
                     }
                     if (onAddTag != null) {
@@ -309,23 +318,17 @@ fun InfoPanel(
                 }
             }
         }
-        refSection(R.string.backlinks, info.backlinks, R.string.empty_backlinks, onOpenRef, null)
-        if (info.mentions.isNotEmpty()) {
-            refSection(R.string.unlinked_mentions, info.mentions, R.string.unlinked_mentions_empty, onOpenRef, onLinkMention)
-        }
         item { CapsLabel(stringResource(R.string.info_details)) }
         item {
             InfoCard {
+                // Words, Created, Modified (Ali 2026-11-26, M7); the links are counted in the Links tab.
                 InfoRow(stringResource(R.string.info_words), info.words.toString())
-                if (info.tasks > 0) InfoRow(stringResource(R.string.tasks), stringResource(R.string.info_tasks_done, info.tasksDone, info.tasks))
-                InfoRow(stringResource(R.string.info_links_out), info.linksOut.toString())
-                if (info.createdMs > 0) {
-                    InfoRow(
-                        stringResource(R.string.f3_info_created),
-                        java.time.Instant.ofEpochMilli(info.createdMs).atZone(java.time.ZoneId.systemDefault())
-                            .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)),
-                    )
+                val when_ = { ms: Long ->
+                    java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT))
                 }
+                if (info.createdMs > 0) InfoRow(stringResource(R.string.f3_info_created), when_(info.createdMs))
+                if (info.modifiedMs > 0) InfoRow(stringResource(R.string.info_modified), when_(info.modifiedMs))
             }
         }
         item {
@@ -454,14 +457,42 @@ private fun InfoRow(name: String, value: String, chip: (@Composable () -> Unit)?
     }
 }
 
+/** The Links tab (`f3_md_links`): "2 backlinks", then "1 unlinked mention", each counted. */
+@Composable
+fun LinksPanel(info: NoteInfo, onOpenRef: (LinkRef) -> Unit, onLinkMention: (LinkRef) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    LazyColumn(
+        modifier.testTag("linksPanel"),
+        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+    ) {
+        if (info.backlinks.isEmpty() && info.mentions.isEmpty()) {
+            // `f3_md_links_empty`.
+            item {
+                Column(Modifier.padding(vertical = Spacing.s4).testTag("linksEmpty")) {
+                    Text(stringResource(R.string.md_links_none), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                    Text(stringResource(R.string.md_links_none_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                }
+            }
+            return@LazyColumn
+        }
+        refSection(R.plurals.md_n_backlinks, info.backlinks.size, info.backlinks, R.string.empty_backlinks, onOpenRef, null)
+        if (info.mentions.isNotEmpty()) {
+            refSection(R.plurals.md_n_mentions, info.mentions.size, info.mentions, R.string.unlinked_mentions_empty, onOpenRef, onLinkMention)
+        }
+    }
+}
+
 private fun LazyListScope.refSection(
-    title: Int,
+    titles: Int,
+    count: Int,
     refs: List<LinkRef>,
     empty: Int,
     onOpen: (LinkRef) -> Unit,
     onLink: ((LinkRef) -> Unit)?,
 ) {
-    item { CapsLabel(stringResource(title)) }
+    val title = titles
+    item { CapsLabel(androidx.compose.ui.res.pluralStringResource(titles, count, count)) }
     if (refs.isEmpty()) {
         item { InfoCard { Text(stringResource(empty), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.padding(vertical = 10.dp)) } }
     }

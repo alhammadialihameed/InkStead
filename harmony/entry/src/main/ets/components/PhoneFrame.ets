@@ -2,7 +2,7 @@
 
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { common } from '@kit.AbilityKit';
-import { NavItem, PHONE_TABS, phoneStartTab, phoneTabIndex } from '../common/Destinations';
+import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../common/Destinations';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -26,6 +26,8 @@ export struct PhoneFrame {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @State currentTab: number = NOTES_TAB;
   @StorageProp('inkstead.librarySwitched') @Watch('onLibrarySwitched') librarySwitched: number = 0;
+  /** Flow 1 `select-phone`: Select mode's bar takes the tab bar's place, and its header the title bar's. */
+  @StorageProp('inkstead.librarySelecting') selecting: boolean = false;
   @Link place: string;
   @Link folderPath: string;
   @Link selectedTag: string;
@@ -38,8 +40,15 @@ export struct PhoneFrame {
   };
   onQuickSwitch: () => void = () => {
   };
+  /** The Notes home's My library row. */
+  onOpenLibraries: () => void = () => {
+  };
 
   aboutToAppear(): void {
+    // The Notes tab's root is the Notes home (flow 1 `library-phone`), also after the tablet layout's All notes.
+    if (this.place === 'allNotes' && this.folderPath.length === 0) {
+      this.place = 'notes';
+    }
     this.currentTab = phoneTabIndex(phoneStartTab(DeviceSettings.lastPhoneTab(), this.libraryEmpty()));
   }
 
@@ -55,6 +64,8 @@ export struct PhoneFrame {
 
   /** A new library: Notes, where its first notebook is made. */
   onLibrarySwitched(): void {
+    this.place = 'notes';
+    this.folderPath = '';
     this.currentTab = NOTES_TAB;
     DeviceSettings.setLastPhoneTab('notes');
   }
@@ -65,6 +76,7 @@ export struct PhoneFrame {
         TabContent() {
           Column() {
             if (tab.id === 'notes') {
+              if (!this.selecting) {
               FrameHeader({
                 titleId: this.place,
                 folderPath: this.folderPath,
@@ -79,6 +91,7 @@ export struct PhoneFrame {
                   this.goBack();
                 }
               })
+              }
               PlaceContent({
                 place: this.place,
                 folderPath: $folderPath,
@@ -90,7 +103,8 @@ export struct PhoneFrame {
                   this.place = id;
                 },
                 // Sync lives in Settings on the phone.
-                onOpenSync: this.onOpenSettings
+                onOpenSync: this.onOpenSettings,
+                onOpenLibraries: this.onOpenLibraries
               })
             } else {
               FrameHeader({
@@ -126,7 +140,7 @@ export struct PhoneFrame {
     }
     .scrollable(false)
     .barMode(BarMode.Fixed)
-    .barHeight(InkTabBarLook.height(AppSettings.fontScale()))
+    .barHeight(this.selecting && this.currentTab === NOTES_TAB ? 0 : InkTabBarLook.height(AppSettings.fontScale()))
     .barBackgroundColor(InkTabBarLook.of(this.c()).bar)
     .divider({ strokeWidth: 1, color: InkTabBarLook.of(this.c()).divider })
     .onChange((index: number) => {
@@ -141,27 +155,24 @@ export struct PhoneFrame {
     InkTabBarItem({ icon: tab.icon, label: tab.label, selected: index === this.currentTab })
   }
 
-  /** Back is shown inside a folder and on Search, Recent, Tags and Trash. */
+  /** Back is shown everywhere in the Notes tab but on the Notes home. */
   canGoBack(): boolean {
-    return this.place !== 'allNotes' || this.folderPath.length > 0;
+    return this.place !== 'notes' || this.folderPath.length > 0;
   }
 
-  /** Returns true when it went back. */
+  /** Returns true when it went back: a chosen tag, then a folder's parent, then the Notes home. */
   goBack(): boolean {
     if (this.place === 'tags' && this.selectedTag.length > 0) {
       this.selectedTag = '';
       return true;
     }
-    if (this.place !== 'allNotes') {
-      this.place = 'allNotes';
-      return true;
+    const back = phoneNotesBack(this.place, this.folderPath);
+    if (back === undefined) {
+      return false;
     }
-    if (this.folderPath.length > 0) {
-      const i = this.folderPath.lastIndexOf('/');
-      this.folderPath = i < 0 ? '' : this.folderPath.substring(0, i);
-      return true;
-    }
-    return false;
+    this.place = back[0];
+    this.folderPath = back[1];
+    return true;
   }
 
   private c(): ThemeColors {

@@ -12,7 +12,8 @@ import { errorText } from '../core/CoreBridge';
 import { ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
 import { copyTree, freshCacheDir, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import {
-  IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportGroupId, ImportOutcome, ImportProgress, ImportStat
+  IMPORT_APPS, ImportApp, ImportAppGroup, importGroups, ImportGroupId, ImportOutcome, ImportProgress, ImportStat,
+  importsIntoOwnFolder
 } from '../core/ImportFlow';
 import {
   backupAsNotebook, ImportChoices, ImportOptionId, isBackupName, isPdfName, libraryImportsOptions, ONENOTE_REDIRECT_URI,
@@ -20,6 +21,7 @@ import {
   readsPdfExports, signsIn, takesBackup
 } from '../core/ImportOptions';
 import { ImportJob, ImportRunner, ImportStepResult } from '../core/ImportRunner';
+import { freeName } from './ItemSource';
 import { HandwritingQueue } from '../search/HandwritingQueue';
 import { LibraryApi } from '../core/LibraryApi';
 import {
@@ -106,6 +108,8 @@ export struct ImportSheet {
   @State outcome: ImportOutcome | null = null;
   /** Pages of the notebooks read so far (Goodnotes and Notability), for "pages as ink". */
   @State pages: number = 0;
+  /** Flow 1 `import-error`: the file that could not be imported. */
+  @State failedName: string = '';
   /** The running import moved on (ImportRunner). */
   @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
   /** Closes the sheet; the outcome is there after an import, for the toast. */
@@ -141,6 +145,16 @@ export struct ImportSheet {
       this.follow(job);
       return;
     }
+    // Try again after Stop import: the rest of the picked items, into the same folder.
+    const resume = ImportRunner.pending;
+    if (resume !== null) {
+      ImportRunner.pending = null;
+      this.app = resume.app;
+      this.pickedUris = resume.uris.slice();
+      this.step = 'source';
+      this.run(resume.folder);
+      return;
+    }
     if (this.startOutcome !== null) {
       this.outcome = this.startOutcome;
       this.app = this.startOutcome.app;
@@ -161,9 +175,14 @@ export struct ImportSheet {
       Column() {
         if (this.step !== 'report') {
           this.header()
+          this.stepBar()
         }
         if (this.step === 'pick') {
           this.pickStep()
+        } else if (this.ready()) {
+          this.readyStep()
+        } else if (this.step === 'failed') {
+          this.failedStep()
         } else if (this.step === 'source') {
           this.sourceStep()
         } else if (this.step === 'importing') {
@@ -209,14 +228,17 @@ export struct ImportSheet {
     if (!job.finished) {
       return;
     }
+    if (job.stopped) {
+      // Flow 1 `import-interrupted`: the library says how far it got, with Try again.
+      this.onClose(null);
+      return;
+    }
     job.told = true;
     if (job.failed) {
-      this.onClose(null);
-      try {
-        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.ex_import_failed') });
-      } catch (e) {
-        // Toasts are best effort.
-      }
+      // Flow 1 `import-error`: the sheet stays, says what happened and what to try.
+      this.failedName = job.outcome.failed.length > 0 ? job.outcome.failed[0] :
+        job.uris.length > 0 ? decodeURIComponent(lastSegment(job.uris[0])) : '';
+      this.step = 'failed';
       return;
     }
     this.outcome = job.outcome;
@@ -227,7 +249,7 @@ export struct ImportSheet {
   header() {
     Row() {
       Row() {
-        if (this.step === 'source') {
+        if (this.step === 'source' || this.step === 'failed') {
           Row({ space: 2 }) {
             InkIcon({ path: IconPaths.back, color: this.c().accent, iconSize: 20, directional: true })
             Text($r('app.string.back'))
@@ -236,10 +258,7 @@ export struct ImportSheet {
           }
           .height(Size.hitTarget)
           .padding({ left: Spacing.s2, right: Spacing.s2 })
-          .onClick(() => {
-            this.pickedUris = [];
-            this.step = 'pick';
-          })
+          .onClick(() => this.goBack())
           .accessibilityGroup(true)
           .id('importBack')
         }
@@ -270,9 +289,60 @@ export struct ImportSheet {
     .border({ width: { bottom: 1 }, color: this.c().outline })
   }
 
+  /** Back in the sheet: Ready to import and the error go back to the steps, the steps to the apps. */
+  private goBack(): void {
+    if (this.step === 'failed' || this.ready()) {
+      this.pickedUris = [];
+      this.step = 'source';
+      return;
+    }
+    this.pickedUris = [];
+    this.step = 'pick';
+  }
+
+  /** Flow 1 `import-options`: a file is picked, and the options come on their own "Ready to import" view. */
+  private ready(): boolean {
+    return this.step === 'source' && this.pickedUris.length > 0 && !this.usesAccount();
+  }
+
+  /** "Step N of 4": the apps, the source (and Ready to import, or the error), importing, the report. */
+  private stepNumber(): number {
+    return this.step === 'pick' ? 1 : this.step === 'importing' ? 3 : this.step === 'report' ? 4 : 2;
+  }
+
+  @Builder
+  stepBar() {
+    Column({ space: Spacing.s2 }) {
+      Text($r('app.string.lib4_step_of', this.num(this.stepNumber()), this.num(4)))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .id('importStepOf')
+      Row({ space: Spacing.s1 }) {
+        ForEach([1, 2, 3, 4], (n: number) => {
+          Column()
+            .layoutWeight(1)
+            .height(4)
+            .borderRadius(2)
+            .backgroundColor(n <= this.stepNumber() ? this.c().accent : this.c().surfaceSunken)
+        }, (n: number) => `${n}`)
+      }
+      .width('100%')
+      .accessibilityLevel('no-hide-descendants')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s3, 0))
+  }
+
   private title(): ResourceStr {
     if (this.step === 'pick') {
       return $r('app.string.imp_title');
+    }
+    if (this.ready()) {
+      return $r('app.string.lib4_ready_to_import');
+    }
+    if (this.step === 'failed' && this.app !== null) {
+      return this.appName(this.app);
     }
     if (this.step === 'source' && this.app !== null) {
       return this.appName(this.app);
@@ -688,25 +758,191 @@ export struct ImportSheet {
               })
               .id('importOneNoteUseAccount')
           }
-          if (optionsOf(this.app).length > 0) {
-            this.optionsStep()
+          if (this.usesAccount()) {
+            if (optionsOf(this.app).length > 0) {
+              this.optionsStep()
+            }
+            InkButton({
+              label: $r('app.string.imp_start'),
+              variant: InkButtonVariant.PRIMARY,
+              available: this.canStart(),
+              fill: true,
+              controlId: 'importStart',
+              onTap: () => this.run()
+            })
+              .width('100%')
           }
-
-          InkButton({
-            label: $r('app.string.imp_start'),
-            variant: InkButtonVariant.PRIMARY,
-            available: this.canStart(),
-            fill: true,
-            controlId: 'importStart',
-            onTap: () => this.run()
-          })
-            .width('100%')
         }
         .padding({ left: Spacing.s6, right: Spacing.s6, top: 20, bottom: Spacing.s6 })
       }
       .layoutWeight(1)
       .align(Alignment.Top)
       .scrollBar(BarState.Off)
+    }
+  }
+
+  /**
+   * Flow 1 `import-options` ("Ready to import"): the picked file with Change, the options, where it all goes ("They go
+   * into a new folder, “Imported from Goodnotes”."), then Back and Start import.
+   */
+  @Builder
+  readyStep() {
+    Scroll() {
+      Column({ space: 20 }) {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: this.pickedTree ? IconPaths.folder : IconPaths.pages, color: this.c().onAccentContainer })
+          Text(this.pickedLabel)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onAccentContainer)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          InkButton({
+            label: $r('app.string.imp_change'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'importChange',
+            onTap: () => this.choose()
+          })
+        }
+        .width('100%')
+        .padding(edges(14, Spacing.s1, Spacing.s1, Spacing.s1))
+        .borderRadius(14)
+        .backgroundColor(this.c().accentContainer)
+        .id('importPicked')
+        if (this.app !== null && optionsOf(this.app).length > 0) {
+          this.optionsStep()
+        }
+        if (this.app !== null && importsIntoOwnFolder(this.app)) {
+          Row({ space: Spacing.s2 }) {
+            InkIcon({ path: IconPaths.folder, color: this.c().onSurfaceMuted, iconSize: 18 })
+            Text($r('app.string.lib4_goes_into', isolate(this.importFolderName(this.app))))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+              .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+          .id('importDestination')
+        }
+      }
+      .padding(edges(Spacing.s6, Spacing.s6, 20, Spacing.s6))
+    }
+    .layoutWeight(1)
+    .align(Alignment.Top)
+    .scrollBar(BarState.Off)
+    Row({ space: Spacing.s3 }) {
+      Column() {
+        InkButton({
+          label: $r('app.string.lib4_back'),
+          variant: InkButtonVariant.SECONDARY,
+          fill: true,
+          controlId: 'importReadyBack',
+          onTap: () => this.goBack()
+        })
+      }
+      .layoutWeight(1)
+      Column() {
+        InkButton({
+          label: $r('app.string.imp_start'),
+          variant: InkButtonVariant.PRIMARY,
+          available: this.canStart(),
+          fill: true,
+          controlId: 'importStart',
+          onTap: () => this.run()
+        })
+      }
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .padding(Spacing.s4)
+    .border({ width: { top: 1 }, color: this.c().outline })
+  }
+
+  /**
+   * Flow 1 `import-error`: the whole import could not start. What happened in one line, what to try in three, and a
+   * way back. Nothing was changed.
+   */
+  @Builder
+  failedStep() {
+    Scroll() {
+      Column({ space: Spacing.s4 }) {
+        InkIcon({ path: IconPaths.alert, color: this.c().danger, iconSize: 32 })
+        Text($r('app.string.lib4_cant_import'))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+          .id('importFailedTitle')
+        Text($r('app.string.lib4_cant_import_line', isolate(this.failedName)))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+        Column({ space: Spacing.s2 }) {
+          Text($r('app.string.lib4_what_to_try'))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+          ForEach([$r('app.string.lib4_try_export_again'), $r('app.string.lib4_try_no_password'),
+            $r('app.string.lib4_try_opens')], (line: Resource, i: number) => {
+            Text(line)
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurface)
+          }, (line: Resource, i: number) => `${i}`)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding(Spacing.s4)
+        .borderRadius(14)
+        .border({ width: 1, color: this.c().danger })
+        .backgroundColor(this.c().dangerContainer)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .padding(edges(Spacing.s6, Spacing.s6, 20, Spacing.s6))
+    }
+    .layoutWeight(1)
+    .align(Alignment.Top)
+    .scrollBar(BarState.Off)
+    Row({ space: Spacing.s3 }) {
+      InkButton({
+        label: $r('app.string.lib4_how_to_export'),
+        variant: InkButtonVariant.QUIET,
+        controlId: 'importHowTo',
+        onTap: () => this.showHowTo()
+      })
+      Blank()
+      InkButton({
+        label: $r('app.string.lib4_choose_another_file'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'importChooseAnother',
+        onTap: () => this.goBack()
+      })
+    }
+    .width('100%')
+    .padding(Spacing.s4)
+    .border({ width: { top: 1 }, color: this.c().outline })
+  }
+
+  /** "Imported from Goodnotes", in the app's language. */
+  private importFolderName(app: ImportApp): string {
+    return this.text($r('app.string.lib4_imported_from', app.title));
+  }
+
+  /**
+   * Flow 1: a handwriting app's notebooks go into a new folder "Imported from Goodnotes" ("(2)" when that is taken)
+   * where Import was pressed; the folder's path, or that place when it can't be made.
+   */
+  private makeImportFolder(api: LibraryApi, app: ImportApp): string {
+    try {
+      const taken = api.list(this.folderPath, { field: 'name', ascending: true, foldersFirst: true })
+        .filter((i: LibraryItem) => i.kind === 'folder')
+        .map((i: LibraryItem) => i.name);
+      const base = this.importFolderName(app);
+      const name = taken.some((t: string) => t.toLowerCase() === base.toLowerCase()) ? freeName(base, taken) : base;
+      api.createFolder(this.folderPath, name);
+      bumpLibrary();
+      return this.folderPath.length === 0 ? name : `${this.folderPath}/${name}`;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'import folder failed: %{public}s', errorText(e));
+      return this.folderPath;
     }
   }
 
@@ -1143,6 +1379,16 @@ export struct ImportSheet {
       }
       // The sheet may close while the import goes on; the toast says when it is done.
       Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+        if (ImportRunner.job !== null && ImportRunner.job.stoppable) {
+          // Flow 1 (ORG-15): Stop import keeps what already came over.
+          InkButton({
+            label: $r('app.string.lib4_stop_import'),
+            variant: InkButtonVariant.QUIET,
+            controlId: 'importStop',
+            onTap: () => ImportRunner.stop()
+          })
+            .margin({ end: LengthMetrics.vp(Spacing.s2), bottom: LengthMetrics.vp(Spacing.s2) })
+        }
         Text($r('app.string.imp_background_hint'))
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -1199,7 +1445,7 @@ export struct ImportSheet {
   }
 
   /** Runs the import (ImportRunner): files one by one, the core's imports one export at a time. */
-  private run(): void {
+  private run(folder?: string): void {
     const app = this.app;
     if (app !== null && this.usesAccount() && this.oneNoteHandle !== '' && ImportRunner.running() === null) {
       this.runOneNote(app);
@@ -1213,7 +1459,9 @@ export struct ImportSheet {
     const choices = this.choices.copy();
     const withOptions = libraryImportsOptions(api.raw());
     const tree = this.pickedTree;
-    const job = new ImportJob(app, this.folderPath, this.pickedUris.slice());
+    const into = folder !== undefined ? folder : importsIntoOwnFolder(app) && !tree ? this.makeImportFolder(api, app) :
+      this.folderPath;
+    const job = new ImportJob(app, into, this.pickedUris.slice());
     const office: OfficeOutcome[] = [];
     this.arrived = [];
     this.pages = 0;

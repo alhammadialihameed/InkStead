@@ -10,6 +10,7 @@ import { Handoff, LibraryItem, Workspace, WorkspaceTab } from 'libinkstead_ohos.
 import { AppSettings } from '../common/AppSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
+import { phoneNotesBack } from '../common/Destinations';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { FirstRunEnd, FirstRunView } from '../components/FirstRunView';
 import { SyncPick } from '../sync/SyncChoice';
@@ -129,6 +130,8 @@ struct Index {
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   /** Settings › Library location (M8, a library in a cloud folder). */
   @State showLocation: boolean = false;
+  /** Flow 1 `folder-lost`: the library's Grant access again opens the library's place. */
+  @StorageProp('inkstead.openLocation') @Watch('onOpenLocation') openLocationTick: number = 0;
   /** The sheet for encrypted notes that a screen asked for (EncryptionCenter.ask). */
   @State encSheet: boolean = false;
   @State encMode: EncryptionSheetMode = 'setup';
@@ -408,6 +411,16 @@ struct Index {
     }
     if (this.place === 'tags' && this.selectedTag.length > 0) {
       this.selectedTag = '';
+      return true;
+    }
+    if (!Breakpoints.usesSidebar(this.breakpoint)) {
+      // Phone (flow 1 `library-phone`): back to the Notes home, through the folders' parents.
+      const back = phoneNotesBack(this.place, this.folderPath);
+      if (back === undefined) {
+        return false;
+      }
+      this.place = back[0];
+      this.folderPath = back[1];
       return true;
     }
     if (this.place !== 'allNotes') {
@@ -946,16 +959,29 @@ struct Index {
         onOpenHit: (path: string, line: number) => this.openPath(path, line),
         onQuickSwitch: () => {
           this.showSwitcher = true;
+        },
+        onOpenLibraries: () => {
+          this.syncPage = 'libraries';
+          this.showSync = true;
         }
       })
     }
+  }
+
+  onOpenLocation(): void {
+    this.showLocation = true;
+  }
+
+  /** The library's first screen: All notes beside the side bar, the Notes home on a phone (flow 1 `library-phone`). */
+  private libraryRoot(): string {
+    return Breakpoints.usesSidebar(this.breakpoint) ? 'allNotes' : 'notes';
   }
 
   /** The first run ended: the library opens, with the page the person picked on top. */
   private finishFirstRun(end: FirstRunEnd): void {
     DeviceSettings.setOnboardingCompleted(true);
     this.showFirstRun = false;
-    this.place = 'allNotes';
+    this.place = this.libraryRoot();
     this.folderPath = '';
     if (end === 'folder') {
       this.showLocation = true;
@@ -982,7 +1008,7 @@ struct Index {
     this.showWorkspace = false;
     this.folderPath = '';
     this.selectedTag = '';
-    this.place = 'allNotes';
+    this.place = this.libraryRoot();
     this.showSync = false;
     this.showBackup = false;
     this.showEncryption = false;

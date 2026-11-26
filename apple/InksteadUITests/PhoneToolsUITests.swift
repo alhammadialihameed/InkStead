@@ -34,8 +34,9 @@ final class PhoneToolsUITests: XCTestCase {
         tool.tap()
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
-        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+        EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
     }
 
     private func wait(_ condition: @escaping () -> Bool) -> Bool {
@@ -82,8 +83,8 @@ final class PhoneToolsUITests: XCTestCase {
         // The canvas element is the page in view: after a scroll past the first page it is the next
         // page, whose top is lower than the first page's was.
         let page = canvas.label
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let start = EditorPage.point(canvas, 0.5, 0.55)
+        let end = EditorPage.point(canvas, 0.5, 0.4)
         start.press(forDuration: 0.3, thenDragTo: end, withVelocity: 600, thenHoldForDuration: 0.1)
         XCTAssertFalse(app.staticTexts["Straight line"].exists, "a finger on its own showed the held finger's chip")
         XCTAssertTrue(wait { canvas.label != page || canvas.frame.minY < top - 50 },
@@ -105,8 +106,8 @@ final class PhoneToolsUITests: XCTestCase {
         let last = app.otherElements.matching(NSPredicate(format: "identifier == %@ AND label == %@", "editor.canvas", "Page 4 of 4")).firstMatch
         var swipes = 0
         while !last.exists, swipes < 12 {
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            EditorPage.point(canvas, 0.5, 0.8)
+                .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.5, 0.1))
             swipes += 1
         }
         XCTAssertTrue(last.waitForExistence(timeout: 5), "page 4 not reached")

@@ -24,15 +24,17 @@ import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
-import { freeName, ItemSource, itemKey, pinnedFirst } from './ItemSource';
+import { freeName, ItemSource, itemKey, LibraryDrag, NO_MOVE_TARGET, pinnedFirst } from './ItemSource';
+import { libraryFolderUnreachable } from '../core/CoreBridge';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
 import { ImportApp, ImportOutcome } from '../core/ImportFlow';
-import { ImportRunner } from '../core/ImportRunner';
+import { ImportRunner, showsInterrupted } from '../core/ImportRunner';
 import { SyncCenter } from '../core/SyncCenter';
 import { hasSpeech } from '../speech/SpeechCenter';
 import { EmptyState, FolderPicker, NamePrompt } from './Overlays';
+import { NotesHome } from './NotesHome';
 import { FrameHeader } from './FrameHeader';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
@@ -59,9 +61,7 @@ import {
 } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
-const RECENT_STRIP = 8;
-/** The width of a card on the Recent shelf (flow 1, Library A1). */
-const RECENT_CARD_WIDTH = 236;
+const RECENT_STRIP = 4;
 
 /**
  * Back closes what the library has open over it first (HDS: system back works on every page, and a sheet or a dialog
@@ -131,6 +131,10 @@ export struct LibraryView {
   /** Flow 1: Record opens Voice notes; "Set up" opens sync. */
   onPlace: (id: string) => void = () => {
   };
+  /** Phone: the Notes tab's root shows the Notes home list in place of the grid (flow 1 `library-phone`). */
+  @Prop home: boolean = false;
+  onOpenLibraries: () => void = () => {
+  };
   /** Tablet (flow 1): the title bar is the library's own, with Search, Import and New; Back inside a folder. */
   @Prop ownTitleBar: boolean = false;
   onQuickSwitch: () => void = () => {
@@ -150,7 +154,20 @@ export struct LibraryView {
   @State promptMode: string = '';
   @State promptInitial: string = '';
   @State moveFolders: LibraryItem[] = [];
-  @State movePath: string = '';
+  @State movePaths: string[] = [];
+  /** Flow 1 `select`: Select mode, the chosen items, and (from an empty folder's Move here) where Move goes. */
+  @State selecting: boolean = false;
+  @State selected: string[] = [];
+  @State moveHere: string = NO_MOVE_TARGET;
+  @State emptyNewMenuShown: boolean = false;
+  @State exportMenuShown: boolean = false;
+  /** A drop on a side bar folder moved the selection: Select ends (flow 1 `drag-move`). */
+  @StorageProp('inkstead.libraryDropped') @Watch('onDropped') libraryDropped: number = 0;
+  /** Flow 1 `folder-lost`: the picked folder could not be opened; the banner stays until it is closed. */
+  @State folderLost: boolean = libraryFolderUnreachable();
+  /** The Move sheet's chosen folder, or NO_MOVE_TARGET; and the moving item's name for its title. */
+  @State moveTarget: string = NO_MOVE_TARGET;
+  @State moveName: string = '';
   @State moveParent: string = '';
   /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
   @State webPromptOpen: boolean = false;
@@ -164,6 +181,8 @@ export struct LibraryView {
   @State exchangeBusy: ResourceStr = '';
   /** Flow 1: the import sheet, the report it opens on after "View report", and its toast. */
   @State importOpen: boolean = false;
+  /** Flow 1 `import-interrupted`: Stop import was pressed; the banner says how far it got. */
+  @State interrupted: boolean = showsInterrupted(ImportRunner.job);
   /** Flow 1: an import that runs with the sheet closed ends with the toast here. */
   @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
   /** Flow 11: the first notebook closed with ink under its first name (NotebookEditor sets it). */
@@ -172,7 +191,6 @@ export struct LibraryView {
   @State importStart: ImportOutcome | null = null;
   @State importApps: ImportApp[] = [];
   @State recent: LibraryItem[] = [];
-  private shelfScroller: Scroller = new Scroller();
   @State syncOn: boolean = false;
   private lastOutcome: ImportOutcome | null = null;
   /** M9: folder colors, covers and pins (a core from M9 on). */
@@ -218,6 +236,10 @@ export struct LibraryView {
   /** An import that finished with the sheet closed: the toast, with View report. */
   onImportTick(): void {
     const job = ImportRunner.job;
+    if (showsInterrupted(job)) {
+      this.interrupted = true;
+      return;
+    }
     if (job === null || !job.finished || job.told || this.importOpen) {
       return;
     }
@@ -234,12 +256,18 @@ export struct LibraryView {
   }
 
   aboutToDisappear(): void {
+    if (this.selecting) {
+      AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', false);
+    }
     if (LibraryOverlays.closer === this.closeTop) {
       LibraryOverlays.closer = null;
     }
   }
 
   onFolderChange(): void {
+    if (this.moveHere === NO_MOVE_TARGET) {
+      this.endSelect();
+    }
     const view = AppSettings.folderView(this.folderPath);
     this.grid = view.grid;
     this.sortField = view.sort.field;
@@ -369,7 +397,9 @@ export struct LibraryView {
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
-        if (this.ownTitleBar) {
+        if (this.selecting) {
+          this.selectHeader()
+        } else if (this.ownTitleBar) {
           FrameHeader({
             titleId: 'allNotes',
             folderPath: this.folderPath,
@@ -382,9 +412,24 @@ export struct LibraryView {
         } else {
           this.toolbarRow()
         }
+        if (this.folderLost && this.folderPath.length === 0) {
+          this.folderLostBanner()
+        }
+        if (this.interrupted && ImportRunner.job !== null) {
+          this.interruptedBanner()
+        }
         if (this.showsReadyCard()) {
           this.readyBanner()
         }
+        if (this.home && !this.selecting && this.folderPath.length === 0 && (this.itemCount > 0 || this.mounts.length > 0)) {
+          NotesHome({
+            onPlace: this.onPlace,
+            onOpenFolder: (path: string) => {
+              this.folderPath = path;
+            },
+            onOpenLibraries: this.onOpenLibraries
+          })
+        } else {
         if (this.recent.length > 0 && this.itemCount > 0) {
           this.recentStrip()
         }
@@ -410,16 +455,31 @@ export struct LibraryView {
               onSetUpSync: () => this.onOpenSync()
             })
           } else {
-            EmptyState({
-              icon: IconPaths.folder,
-              message: $r('app.string.empty_folder'),
-              detail: $r('app.string.lib4_folder_empty_line'),
-              big: true,
-              primaryLabel: $r('app.string.new_notebook'),
-              secondaryLabel: $r('app.string.import'),
-              onPrimary: () => this.newNotebook(),
-              onSecondary: () => this.openImport()
-            })
+            // Flow 1 `folder-empty`: New in this folder (the New menu), Import, and Move here (Select in the library,
+            // with Move going here).
+            Column() {
+              EmptyState({
+                icon: IconPaths.folder,
+                message: $r('app.string.empty_folder'),
+                detail: $r('app.string.lib4_folder_empty_line'),
+                big: true,
+                primaryLabel: $r('app.string.lib4_new_in_folder'),
+                secondaryLabel: $r('app.string.import'),
+                tertiaryLabel: $r('app.string.lib4_move_here'),
+                onPrimary: () => {
+                  this.emptyNewMenuShown = true;
+                },
+                onSecondary: () => this.openImport(),
+                onTertiary: () => this.startMoveHere()
+              })
+            }
+            .width('100%')
+            .layoutWeight(1)
+            .bindMenu(this.emptyNewMenuShown, this.newMenu(), inkMenu({
+              onDisappear: () => {
+                this.emptyNewMenuShown = false;
+              }
+            }))
           }
         } else {
           this.listHeader()
@@ -428,13 +488,17 @@ export struct LibraryView {
           } else {
             this.listView()
           }
+          if (this.selecting) {
+            this.selectBar()
+          }
+        }
         }
       }
       .width('100%')
       .height('100%')
 
 
-      if (this.promptMode.length > 0) {
+      if (this.promptMode.length > 0 && this.promptMode !== 'moveFolder') {
         NamePrompt({
           heading: this.promptMode === 'rename' ? $r('app.string.rename') :
             this.promptMode === 'share' ? $r('app.string.collab_your_name') : $r('app.string.new_folder'),
@@ -564,14 +628,33 @@ export struct LibraryView {
         })
       }
 
-      if (this.movePath.length > 0) {
+      if (this.movePaths.length > 0) {
         FolderPicker({
+          itemName: this.moveName,
           folders: this.moveFolders,
-          movingPath: this.movePath,
+          movingPaths: this.movePaths,
           currentParent: this.moveParent,
-          onPick: (target: string) => this.finishMove(target),
+          selected: this.moveTarget,
+          onSelect: (target: string) => {
+            this.moveTarget = target;
+          },
+          onMove: (target: string) => this.finishMove(target),
+          onNewFolder: () => this.startPrompt('moveFolder', '', this.newFolderName()),
           onCancel: () => {
-            this.movePath = '';
+            this.movePaths = [];
+          }
+        })
+      }
+
+      if (this.promptMode === 'moveFolder') {
+        // Flow 1 `move`: New folder over the Move sheet; the new folder is made here and chosen.
+        NamePrompt({
+          heading: $r('app.string.new_folder'),
+          initial: this.promptInitial,
+          confirmLabel: $r('app.string.create'),
+          onDone: (name: string) => this.finishPrompt(name),
+          onCancel: () => {
+            this.promptMode = '';
           }
         })
       }
@@ -663,6 +746,287 @@ export struct LibraryView {
     }
   }
 
+  // Select (flow 1 `select`, `select-phone`)
+
+  /** What follows the finger while dragging: a tile-sized card with the count. */
+  @Builder
+  dragStack(count: number) {
+    Column({ space: Spacing.s1 }) {
+      InkIcon({ path: IconPaths.move, color: this.c().onAccentContainer, iconSize: 28 })
+      Text(count > 1 ? count.toLocaleString(AppSettings.localeTag()) : '')
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onAccentContainer)
+    }
+    .width(96)
+    .height(96)
+    .justifyContent(FlexAlign.Center)
+    .borderRadius(Radius.m)
+    .backgroundColor(this.c().accentContainer)
+  }
+
+  onDropped(): void {
+    this.endSelect();
+  }
+
+  /**
+   * Flow 1 `folder-lost`: the library's folder can't be reached, so the library on this device is open; the notes in
+   * that folder are safe. Grant access again opens the library's place in Settings.
+   */
+  @Builder
+  folderLostBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.lib4_cant_reach'),
+        message: $r('app.string.lib4_cant_reach_line'),
+        actionLabel: $r('app.string.lib4_grant_again'),
+        closable: true,
+        controlId: 'folderLost',
+        onAction: () => {
+          AppStorage.setOrCreate<number>('inkstead.openLocation', Date.now());
+        },
+        onClose: () => {
+          this.folderLost = false;
+        }
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
+
+  /** "3 selected" with Select all and Done, in place of the title bar. */
+  @Builder
+  selectHeader() {
+    Row({ space: Spacing.s2 }) {
+      Column({ space: 2 }) {
+        if (this.moveHere !== NO_MOVE_TARGET) {
+          Text($r('app.string.lib4_select_hint', isolate(this.lastPart(this.moveHere))))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .maxLines(2)
+        }
+        Text($r('app.string.lib4_selected', this.selected.length.toLocaleString(AppSettings.localeTag())))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .id('selectedTitle')
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      InkButton({
+        label: $r('app.string.lib4_select_all'),
+        variant: InkButtonVariant.QUIET,
+        available: this.selected.length < this.items.length,
+        controlId: 'selectAll',
+        onTap: () => {
+          this.selected = this.items.map((i: LibraryItem) => i.path);
+        }
+      })
+      InkButton({
+        label: $r('app.string.done'),
+        variant: InkButtonVariant.PRIMARY,
+        controlId: 'selectDone',
+        onTap: () => this.endSelect()
+      })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: 64 })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+    .id('selectHeader')
+  }
+
+  /** The check on a cover (or before a row): filled with the accent when chosen, an outline ring when not. */
+  @Builder
+  selectCheck(item: LibraryItem) {
+    if (this.selecting) {
+      Stack() {
+        if (this.isSelected(item)) {
+          InkIcon({ path: IconPaths.check, color: this.c().onAccent, iconSize: 16 })
+        }
+      }
+      .width(28)
+      .height(28)
+      .margin(Spacing.s2)
+      .borderRadius(14)
+      .backgroundColor(this.isSelected(item) ? this.c().accent : this.c().surfaceRaised)
+      .border({ width: 2, color: this.isSelected(item) ? this.c().accent : this.c().outlineStrong })
+      .accessibilityLevel('no')
+    }
+  }
+
+  /** Move, Pin, Color, Export and Delete for the chosen items, inside the content (on a phone, in the tab bar's place). */
+  @Builder
+  selectBar() {
+    Row() {
+      this.selectAction(IconPaths.move, $r('app.string.lib4_move'), 'selectMove', this.selected.length > 0,
+        false, () => this.startMoveSelected())
+      this.selectAction(IconPaths.pin, this.allPinned() ? $r('app.string.lib4_unpin') : $r('app.string.lib4_pin'),
+        'selectPin', this.selected.length > 0 && this.looksAvailable, false, () => this.pinSelected())
+      this.selectAction(IconPaths.palette, $r('app.string.lib4_color'), 'selectColor', this.colorItem() !== undefined,
+        false, () => {
+          const item = this.colorItem();
+          if (item !== undefined) {
+            this.colorSheetItem = item;
+          }
+        })
+      Column() {
+        this.selectAction(IconPaths.arrowUp, $r('app.string.lib4_export'), 'selectExport',
+          this.exchanges() && this.selectedItems().length === 1, false, () => {
+            this.exportMenuShown = true;
+          })
+      }
+      .layoutWeight(1)
+      .bindMenu(this.exportMenuShown, this.exportMenu(), inkMenu({
+        onDisappear: () => {
+          this.exportMenuShown = false;
+        }
+      }))
+      this.selectAction(IconPaths.trash, $r('app.string.lib4_delete'), 'selectDelete', this.selected.length > 0, true,
+        () => this.trashSelected())
+    }
+    .width('100%')
+    .padding(edges(Spacing.s2, Spacing.s2, Spacing.s1, Spacing.s1))
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: { top: 1 }, color: this.c().outline })
+    .id('selectBar')
+  }
+
+  @Builder
+  selectAction(icon: string, label: Resource, id: string, available: boolean, danger: boolean, act: () => void) {
+    Column({ space: 2 }) {
+      InkIcon({ path: icon, iconSize: 22,
+        color: !available ? this.c().onSurfaceDisabled : danger ? this.c().danger : this.c().accent })
+      Text(label)
+        .fontSize(TypeSize.caption)
+        .fontColor(!available ? this.c().onSurfaceDisabled : danger ? this.c().danger : this.c().accent)
+        .maxLines(1)
+    }
+    .layoutWeight(1)
+    .constraintSize({ minHeight: Size.hitTarget + Spacing.s2 })
+    .justifyContent(FlexAlign.Center)
+    .enabled(available)
+    .onClick(act)
+    .accessibilityGroup(true)
+    .accessibilityText(label)
+    .id(id)
+  }
+
+  @Builder
+  exportMenu() {
+    Menu() {
+      ForEach(this.selectedItems().length === 1 ? exportFormatsOf(this.selectedItems()[0].kind) : [],
+        (format: ExportFormat) => {
+          MenuItem({ content: exportLabel(format) })
+            .onClick(() => {
+              const items = this.selectedItems();
+              if (items.length === 1) {
+                this.exportItem(items[0].path, format);
+              }
+            })
+        }, (format: ExportFormat) => format)
+    }
+  }
+
+  private startSelect(): void {
+    this.selected = [];
+    this.selecting = true;
+    AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', true);
+  }
+
+  private endSelect(): void {
+    if (!this.selecting && this.moveHere === NO_MOVE_TARGET) {
+      return;
+    }
+    this.selecting = false;
+    this.selected = [];
+    this.moveHere = NO_MOVE_TARGET;
+    AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', false);
+  }
+
+  /** An empty folder's Move here: Select in the library, and Move goes to this folder. */
+  private startMoveHere(): void {
+    const target = this.folderPath;
+    this.moveHere = target;
+    if (this.home) {
+      this.onPlace('allNotes');
+    }
+    this.folderPath = '';
+    this.selected = [];
+    this.selecting = true;
+    AppStorage.setOrCreate<boolean>('inkstead.librarySelecting', true);
+  }
+
+  private tapItem(item: LibraryItem): void {
+    if (!this.selecting) {
+      this.onOpenItem(item);
+      return;
+    }
+    this.selected = this.isSelected(item) ? this.selected.filter((p: string) => p !== item.path) :
+      this.selected.concat([item.path]);
+  }
+
+  private isSelected(item: LibraryItem): boolean {
+    return this.selecting && this.selected.indexOf(item.path) >= 0;
+  }
+
+  private selectedItems(): LibraryItem[] {
+    return this.items.filter((i: LibraryItem) => this.selected.indexOf(i.path) >= 0);
+  }
+
+  private allPinned(): boolean {
+    const items = this.selectedItems();
+    return items.length > 0 && items.every((i: LibraryItem) => i.pinned === true);
+  }
+
+  /** Color and symbol takes one folder or notebook at a time. */
+  private colorItem(): LibraryItem | undefined {
+    const items = this.selectedItems();
+    return this.looksAvailable && items.length === 1 && looksMenuFor(items[0]).colorAndSymbol ? items[0] : undefined;
+  }
+
+  private startMoveSelected(): void {
+    const items = this.selectedItems();
+    if (items.length === 0) {
+      return;
+    }
+    this.loadMoveFolders();
+    this.moveParent = this.folderPath;
+    this.moveName = items[0].name;
+    this.moveTarget = this.moveHere;
+    this.movePaths = items.map((i: LibraryItem) => i.path);
+  }
+
+  private pinSelected(): void {
+    const pin = !this.allPinned();
+    try {
+      this.selectedItems().forEach((i: LibraryItem) => this.api().setPinned(i.path, pin));
+      bumpLibrary();
+    } catch (e) {
+      this.fail('pinItem', e);
+    }
+  }
+
+  private trashSelected(): void {
+    const items = this.selectedItems();
+    try {
+      items.forEach((i: LibraryItem) => this.api().trash(i.path));
+      bumpLibrary();
+      this.endSelect();
+      this.toast(items.length === 1 && items[0].titleHidden !== true ?
+        $r('app.string.lib4_moved_to_trash', isolate(items[0].name)) :
+        $r('app.string.lib4_many_to_trash', items.length.toLocaleString(AppSettings.localeTag())));
+    } catch (e) {
+      this.fail('trashItem', e);
+    }
+  }
+
+  private lastPart(path: string): string {
+    const cut = path.lastIndexOf('/');
+    return cut < 0 ? path : path.substring(cut + 1);
+  }
+
   /** Up one folder (the title bar's Back in a folder). */
   private goUp(): void {
     const i = this.folderPath.lastIndexOf('/');
@@ -709,6 +1073,15 @@ export struct LibraryView {
       .accessibilityGroup(true)
       .accessibilityText($r('app.string.lib_sort_by', this.text(this.sortLabel(), '')))
       .id('sortButton')
+      // Flow 1: Select beside the sort.
+      if (!this.selecting) {
+        InkButton({
+          label: $r('app.string.lib4_select'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'selectButton',
+          onTap: () => this.startSelect()
+        })
+      }
       // Flow 1: Grid / List beside the sort, as two parts (the phone has its toggle under the title bar).
       if (this.ownTitleBar) {
         Row() {
@@ -741,71 +1114,101 @@ export struct LibraryView {
     }
   }
 
-  /** Library A1's Recent strip: cards with the cover, the title and when, side by side. */
+  /**
+   * Flow 1 Recent strip: the section "Recent" with Show all, then 4 cards side by side sharing the width (2 on phones
+   * and narrow windows), each with the cover, a two-line title and "when · where".
+   */
   @Builder
   recentStrip() {
     Column({ space: Spacing.s3 }) {
-      Text($r('app.string.recent'))
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurface)
-      Scroll(this.shelfScroller) {
-        Row({ space: Spacing.s4 }) {
-          ForEach(this.recent, (item: LibraryItem) => {
-            Row({ space: Spacing.s3 }) {
-              Stack() {
-                if (showsCover(item)) {
-                  NotebookCover({ item: item })
-                } else if (item.kind !== 'notebook') {
-                  InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 18 })
-                }
-              }
-              .width(44)
-              .height(58)
-              .borderRadius(item.kind === 'notebook' ? { topStart: LengthMetrics.vp(4), bottomStart: LengthMetrics.vp(4), topEnd: LengthMetrics.vp(8), bottomEnd: LengthMetrics.vp(8) } : 4)
-              .backgroundColor(item.kind === 'notebook' ? this.tileBackground(item) : this.c().page)
-              .border({ width: 1, color: this.c().outline })
-              .clip(true)
-              Column({ space: 2 }) {
-                Text(shownName(item))
-                  .fontSize(TypeSize.subhead)
-                  .fontWeight(FontWeights.headline)
-                  .fontColor(this.c().onSurface)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text(formatDate(item.modifiedMs, AppSettings.localeTag()))
-                  .fontSize(TypeSize.footnote)
-                  .fontColor(this.c().onSurfaceMuted)
-                  .maxLines(1)
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-            }
-            .width(RECENT_CARD_WIDTH)
-            .padding(10)
-            .borderRadius(14)
-            .border({ width: 1, color: this.c().outline })
-            .backgroundColor(this.c().surfaceRaised)
-            .onClick(() => this.onOpenItem(item))
-            .accessibilityGroup(true)
-            .id(`recent-${item.path}`)
-          }, (item: LibraryItem) => `recent|${itemKey(item)}`)
-        }
-        .padding({ bottom: 6 })
+      Row() {
+        Text($r('app.string.recent'))
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        InkButton({
+          label: $r('app.string.lib4_show_all'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'recentShowAll',
+          onTap: () => this.onPlace('recent')
+        })
       }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
       .width('100%')
-      .align(Alignment.Start)
-      // Recent shelf (design/motion.md): flings, then settles on a card.
-      .onScrollStop(() => {
-        InkMotion.settleShelf(this.shelfScroller, RECENT_CARD_WIDTH + Spacing.s4);
-      })
+      Row({ space: this.columns <= 2 ? Spacing.s3 : Spacing.s4 }) {
+        ForEach(this.recent.slice(0, this.recentCards()), (item: LibraryItem) => {
+          Row({ space: Spacing.s3 }) {
+            Stack() {
+              if (showsCover(item)) {
+                NotebookCover({ item: item })
+              } else if (item.kind !== 'notebook') {
+                InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 18 })
+              }
+            }
+            .width(44)
+            .height(58)
+            .borderRadius(item.kind === 'notebook' ? { topStart: LengthMetrics.vp(4), bottomStart: LengthMetrics.vp(4), topEnd: LengthMetrics.vp(8), bottomEnd: LengthMetrics.vp(8) } : 4)
+            .backgroundColor(item.kind === 'notebook' ? this.tileBackground(item) : this.c().page)
+            .border({ width: 1, color: this.c().outline })
+            .clip(true)
+            Column({ space: 2 }) {
+              Text(shownName(item))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurface)
+                .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.recentMeta(item))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
+          .layoutWeight(1)
+          .padding(10)
+          .borderRadius(14)
+          .border({ width: 1, color: this.c().outline })
+          .backgroundColor(this.c().surfaceRaised)
+          .onClick(() => this.onOpenItem(item))
+          .accessibilityGroup(true)
+          .id(`recent-${item.path}`)
+        }, (item: LibraryItem) => `recent|${itemKey(item)}`)
+        // Keep the cards their width when fewer than the row holds.
+        ForEach(this.recentFillers(), (n: number) => {
+          Blank().layoutWeight(1)
+        }, (n: number) => `fill|${n}`)
+      }
+      .width('100%')
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s4 })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s4, 0))
     .id('recentStrip')
+  }
+
+  /** How many Recent cards fit: 4, or 2 on phones and narrow windows. */
+  private recentCards(): number {
+    return this.columns <= 2 ? 2 : 4;
+  }
+
+  private recentFillers(): number[] {
+    const out: number[] = [];
+    for (let i = Math.min(this.recent.length, this.recentCards()); i < this.recentCards(); i++) {
+      out.push(i);
+    }
+    return out;
+  }
+
+  /** "10 May · Physics": when it was last changed, and where it is ("Library" at the top). */
+  private recentMeta(item: LibraryItem): string {
+    const when = formatDate(item.modifiedMs, AppSettings.localeTag());
+    const cut = item.parent.lastIndexOf('/');
+    const where = item.parent.length === 0 ? this.text($r('app.string.lib4_library'), 'Library') :
+      cut < 0 ? item.parent : item.parent.substring(cut + 1);
+    return `${when} · ${isolate(where)}`;
   }
 
   @Builder
@@ -1049,6 +1452,7 @@ export struct LibraryView {
         }
         .width('100%')
         .aspectRatio(item.kind === 'folder' ? 1.2 : 0.75)
+        .overlay(this.selectCheck(item), { align: Alignment.TopStart })
         .borderRadius(Radius.m)
         .border({ width: 1, color: this.tileBorder(item) })
         .backgroundColor(this.tileBackground(item))
@@ -1086,8 +1490,13 @@ export struct LibraryView {
       this.metaText(item)
     }
     .alignItems(HorizontalAlign.Start)
-    .onClick(() => this.onOpenItem(item))
+    .onClick(() => this.tapItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
+    // Flow 1 `drag-move`: a tile (or the selection it is in) drags onto a side bar folder.
+    .onDragStart(() => {
+      LibraryDrag.paths = this.isSelected(item) ? this.selected.slice() : [item.path];
+      return this.dragStack(LibraryDrag.paths.length);
+    })
     .accessibilityText(shownNameText(getContext(this), item))
     // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
     .accessibilityDescription($r('app.string.a11y_item_actions'))
@@ -1144,6 +1553,59 @@ export struct LibraryView {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
   }
 
+  /**
+   * Flow 1 `import-interrupted`: after Stop import, how far it got ("18 of 43 from Goodnotes came over."), with Try
+   * again (the rest, into the same folder; nothing comes in twice) and Keep what came over (the banner's close).
+   */
+  @Builder
+  interruptedBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.lib4_import_unfinished'),
+        message: this.cameOver(),
+        actionLabel: $r('app.string.lib4_try_again'),
+        closable: true,
+        closeLabel: $r('app.string.lib4_keep_what_came'),
+        controlId: 'importInterrupted',
+        onAction: () => this.tryImportAgain(),
+        onClose: () => this.keepWhatCameOver()
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
+
+  private cameOver(): ResourceStr {
+    const job = ImportRunner.job;
+    if (job === null) {
+      return '';
+    }
+    const tag = AppSettings.localeTag();
+    return $r('app.string.lib4_import_came_over', job.progress.done.toLocaleString(tag),
+      job.uris.length.toLocaleString(tag), isolate(job.app.title));
+  }
+
+  private tryImportAgain(): void {
+    const job = ImportRunner.job;
+    this.interrupted = false;
+    if (job === null || ImportRunner.running() !== null) {
+      return;
+    }
+    ImportRunner.pending = ImportRunner.resumeOf(job);
+    this.importStart = null;
+    this.importApps = availableImportApps(this.api());
+    this.importOpen = true;
+  }
+
+  private keepWhatCameOver(): void {
+    const job = ImportRunner.job;
+    if (job !== null) {
+      job.settled = true;
+    }
+    this.interrupted = false;
+  }
+
   @Builder
   listView() {
     List() {
@@ -1164,6 +1626,9 @@ export struct LibraryView {
   @Builder
   listRow(item: LibraryItem) {
     Row({ space: Spacing.s3 }) {
+      if (this.selecting) {
+        this.selectCheck(item)
+      }
       ItemGlyph({ item: item, fallback: this.c().onSurfaceMuted })
       Column() {
         Row({ space: Spacing.s1 }) {
@@ -1195,8 +1660,8 @@ export struct LibraryView {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + Spacing.s3 })
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-    .backgroundColor(this.c().surface)
-    .onClick(() => this.onOpenItem(item))
+    .backgroundColor(this.isSelected(item) ? this.c().accentContainer : this.c().surface)
+    .onClick(() => this.tapItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
     .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`row-${item.path}`)
@@ -1335,8 +1800,10 @@ export struct LibraryView {
 
   /** The top one of the library's sheets, pickers and prompts closes (Back); false when none is open. */
   private closeOverlay(): boolean {
-    if (this.movePath.length > 0) {
-      this.movePath = '';
+    if (this.promptMode === 'moveFolder') {
+      this.promptMode = '';
+    } else if (this.movePaths.length > 0) {
+      this.movePaths = [];
     } else if (this.coverSheetItem !== null) {
       this.coverSheetItem = null;
     } else if (this.colorSheetItem !== null) {
@@ -1352,6 +1819,8 @@ export struct LibraryView {
       this.plannerOpen = false;
     } else if (this.promptMode.length > 0) {
       this.promptMode = '';
+    } else if (this.selecting) {
+      this.endSelect();
     } else {
       return false;
     }
@@ -1498,6 +1967,11 @@ export struct LibraryView {
     }
     api.createFolder(this.folderPath, name);
     bumpLibrary();
+    if (mode === 'moveFolder') {
+      this.loadMoveFolders();
+      this.moveTarget = this.folderPath.length === 0 ? name : `${this.folderPath}/${name}`;
+      return;
+    }
     this.folderPath = this.folderPath.length === 0 ? name : `${this.folderPath}/${name}`;
   }
 
@@ -1528,21 +2002,28 @@ export struct LibraryView {
   }
 
   private startMove(item: LibraryItem): void {
+    this.loadMoveFolders();
+    this.moveParent = item.parent;
+    this.moveName = item.name;
+    this.moveTarget = NO_MOVE_TARGET;
+    this.movePaths = [item.path];
+  }
+
+  private loadMoveFolders(): void {
     try {
       this.moveFolders = this.api().allFolders({ field: 'name', ascending: true, foldersFirst: true });
     } catch (e) {
       this.moveFolders = [];
     }
-    this.moveParent = item.parent;
-    this.movePath = item.path;
   }
 
   private finishMove(target: string): void {
-    const path = this.movePath;
-    this.movePath = '';
+    const paths = this.movePaths;
+    this.movePaths = [];
     try {
-      this.api().move(path, target);
+      paths.forEach((path: string) => this.api().move(path, target));
       bumpLibrary();
+      this.endSelect();
       // "Moved to Biology" (flow 1 `move`): the toast names where it went.
       const cut = target.lastIndexOf('/');
       this.toast(target.length === 0 ? $r('app.string.lib4_moved_to_library') :

@@ -238,18 +238,18 @@ struct FolderScreen: View {
                             .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                         }
                     }
-                    readyCard
                 }
                 .padding(Tokens.Spacing.s6)
             }
         }
     }
 
-    /// Breadcrumb, index progress, the Recent strip on the library home,
+    /// The ready banner, breadcrumb, index progress, the Recent strip on the library home,
     /// and the empty state.
     @ViewBuilder
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            readyBanner
             if !path.isEmpty {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
@@ -293,7 +293,6 @@ struct FolderScreen: View {
                             VoiceNotesRequest.recordOnOpen = true
                             store.sectionRequest = .voiceNotes
                         },
-                        onScan: { store.startScan(in: path) },
                         onImport: { store.openImport(into: path) },
                         onSync: { FirstRun.shared.requestedPage = .sync }
                     )
@@ -353,18 +352,12 @@ struct FolderScreen: View {
         }
     }
 
-    /// Flow 11: after the first run, under the library's notebooks.
+    /// Flow 1 `ready` (flow 11): after the first run, on top of the library home.
     @ViewBuilder
-    private var readyCard: some View {
+    private var readyBanner: some View {
         if path.isEmpty, isLoaded, !items.isEmpty, FirstRun.shared.showsReadyCard {
-            LibraryReadyCard(
-                sample: StarterContent.path.flatMap { sample in items.first { $0.path == sample } },
-                onOpenSample: { store.open($0, from: title) },
-                onNewNotebook: { newNotebook() },
-                onDeleteSample: { store.trash($0) },
-                onHide: { withInkAnimation(Tokens.Motion.crossfade) { FirstRun.shared.hideReadyCard() } }
-            )
-            .transition(.inkFade)
+            LibraryReadyBanner(onHide: { withInkAnimation(Tokens.Motion.crossfade) { FirstRun.shared.hideReadyCard() } })
+                .transition(.inkFade)
         }
     }
 

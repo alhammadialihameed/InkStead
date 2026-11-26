@@ -85,6 +85,7 @@ extension View {
         overlay(alignment: .top) {
             HandoffBannerHost(store: store)
                 .inkAnimation(Tokens.Motion.bar, value: store.handoff)
+                .clearOfFold()
         }
     }
 }
