@@ -168,6 +168,8 @@ enum CanvasMenuAction: String, CaseIterable {
     case cut, copy, paste, delete, duplicate, bringToFront, sendToBack, lock, unlock
     /// A long press on an empty spot inserts there (#194).
     case textBox, image, table
+    /// What one held object offers (e2-hold-*; Ali, 2026-11-26, decision 9).
+    case crop, altText, addLink, editText, addRow, addColumn, check
 
     var title: String {
         switch self {
@@ -183,6 +185,26 @@ enum CanvasMenuAction: String, CaseIterable {
         case .textBox: CanvasL10n.tr("Text box")
         case .image: CanvasL10n.tr("Image")
         case .table: CanvasL10n.tr("Table")
+        case .crop: CanvasL10n.tr("Crop…")
+        case .altText: CanvasL10n.tr("Alt text…")
+        case .addLink: CanvasL10n.tr("Add link…")
+        case .editText: CanvasL10n.tr("Edit text")
+        case .addRow: CanvasL10n.tr("Add row")
+        case .addColumn: CanvasL10n.tr("Add column")
+        case .check: CanvasL10n.tr("Check")
+        }
+    }
+
+    /// The menu for one held object, by its kind (e2-hold-textbox, -table, -checkbox, -sticker, e2-image-placed);
+    /// nil for ink or several things, which keep the whole menu. Cut, Duplicate and Lock stay in the lasso bar.
+    static func forObject(_ kind: InkObjectKind) -> [CanvasMenuAction]? {
+        switch kind {
+        case .image: [.cut, .copy, .duplicate, .crop, .altText, .addLink, .bringToFront, .delete]
+        case .text: [.editText, .copy, .duplicate, .delete]
+        case .table: [.addRow, .addColumn, .copy, .delete]
+        case .checkbox: [.check, .delete]
+        case .sticker: [.copy, .duplicate, .bringToFront, .delete]
+        default: nil
         }
     }
 
@@ -200,6 +222,13 @@ enum CanvasMenuAction: String, CaseIterable {
         case .textBox: "textformat"
         case .image: "photo"
         case .table: "tablecells"
+        case .crop: "crop"
+        case .altText: "text.below.photo"
+        case .addLink: "link"
+        case .editText: "character.cursor.ibeam"
+        case .addRow: "plus"
+        case .addColumn: "plus"
+        case .check: "checkmark.square"
         }
     }
 }
@@ -4076,6 +4105,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: configuration.sourcePoint)
         let locked = selectionIsLocked
         var actions: [CanvasMenuAction] = locked ? [.copy, .unlock] : [.cut, .copy, .duplicate, .delete, .bringToFront, .sendToBack, .lock]
+        // One object on its own: the menu for its kind.
+        if !locked, selection.strokes.isEmpty, selection.objects.count == 1,
+           let kind = selection.objects.first.flatMap({ objects[$0]?.kind }), let own = CanvasMenuAction.forObject(kind) {
+            actions = own
+        }
         if selection.isEmpty {
             // An empty spot: paste when there is something, or insert there.
             let pasteboard = UIPasteboard.general
