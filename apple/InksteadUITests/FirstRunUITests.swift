@@ -53,7 +53,9 @@ final class FirstRunUITests: XCTestCase {
 
         // Settings › General › Show the welcome again.
         app.buttons["settings.open"].firstMatch.tap()
-        let again = app.buttons["settings.welcome"].firstMatch
+        // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
+        let again = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
+                                                     "settings.welcome", "Start the welcome tour again")).firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         again.tap()
         XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 5), "the welcome did not come back")

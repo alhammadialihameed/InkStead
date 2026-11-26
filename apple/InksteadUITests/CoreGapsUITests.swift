@@ -66,7 +66,9 @@ final class CoreGapsUITests: XCTestCase {
         app.buttons["settings.open"].firstMatch.tap()
         let general = app.buttons["settings.group.general"].firstMatch
         if general.waitForExistence(timeout: 5) { general.tap() }
-        let add = app.buttons["settings.welcomeNotebook"].firstMatch
+        // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
+        let add = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
+                                                   "settings.welcomeNotebook", "Add the Welcome notebook again")).firstMatch
         for _ in 0..<5 where !(add.exists && add.isHittable) {
             app.swipeUp()
         }
