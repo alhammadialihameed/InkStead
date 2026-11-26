@@ -89,13 +89,21 @@ public struct InkSearchField: View {
                 // The magnifier is not mirrored in right to left.
                 .environment(\.layoutDirection, .leftToRight)
                 .accessibilityHidden(true)
-            TextField(text: $text, prompt: prompt.foregroundStyle(look.placeholder)) { prompt }
+            // Vertical axis: at large text the placeholder and the query wrap rather than being cut (search-field.json
+            // large_text). A vertical field takes Return as a new line, so a line break is taken out and submits.
+            TextField(text: $text, prompt: prompt.foregroundStyle(look.placeholder), axis: .vertical) { prompt }
+                .lineLimit(1...4)
                 .textFieldStyle(.plain)
                 .foregroundStyle(look.value)
                 .tint(SearchFieldTokens.caret(colors))
                 .focused(focus ?? $focused)
                 .submitLabel(.search)
                 .onSubmit(onSubmit)
+                .onChange(of: text) { _, value in
+                    guard value.contains(where: \.isNewline) else { return }
+                    text = value.filter { !$0.isNewline }
+                    onSubmit()
+                }
                 .autocorrectionDisabled()
                 .accessibilityLabel(prompt)
                 .accessibilityIdentifier(fieldIdentifier ?? "")

@@ -293,6 +293,9 @@ private fun AppFrameBody(
     val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    // Flow 1: unpinning says so on the frame's snackbar, with Undo.
+    val looksForSnackbar = org.inkstead.app.looks.LocalLooks.current
+    androidx.compose.runtime.SideEffect { looksForSnackbar?.snackbar = snackbar }
     // The top of the library: the Notes home on a phone (#255), All notes beside the sidebar.
     val rootPlace = if (layout == AppLayout.BottomBar) Place.Home else Place.AllNotes
     var placeCode by rememberSaveable { mutableStateOf(rootPlace.encode()) }
@@ -866,6 +869,7 @@ private fun AppFrameBody(
                         LibraryNewRequest.pending = kind
                         if (place !is Place.Folder) go(Place.AllNotes)
                     },
+                    onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
                 )
             },
         )
@@ -878,7 +882,6 @@ private fun AppFrameBody(
             repository = repository,
             onPlace = ::go,
             onOpen = { open(it) },
-            onOpenSettings = { showSettings = true },
             onOpenSync = { syncCode = SyncPage.Main.name },
             onNew = { kind ->
                 when (kind) {
@@ -918,6 +921,7 @@ private fun AppFrameBody(
                         onSearch = { go(Place.Search) },
                         onBack = { go(upFrom(place, rootPlace)) },
                         onHome = { go(rootPlace) },
+                        onOpenSettings = { showSettings = true },
                     )
                 }
             }
@@ -1142,10 +1146,10 @@ private fun PlaceContent(
         )
         is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
         Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)
-        Place.Recent -> RecentScreen(repository, onOpen)
+        Place.Recent -> RecentScreen(repository, onOpen, onAllNotes = { onPlace(Place.AllNotes) })
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
-        Place.Pinned -> PinnedScreen(repository, onOpen = onOpen)
+        Place.Pinned -> PinnedScreen(repository, onOpen = onOpen, snackbar = snackbar)
         Place.VoiceNotes -> {
             val scope = rememberCoroutineScope()
             org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }
@@ -1158,7 +1162,13 @@ private fun PlaceContent(
 
 /** Where Back goes from [place]: the parent folder, else the top of the library ([root]). */
 private fun upFrom(place: Place, root: Place): Place =
-    if (place is Place.Folder && place.path.isNotEmpty()) Place.Folder(LibraryPaths.parentOf(place.path)) else root
+    if (place is Place.Folder && place.path.isNotEmpty()) {
+        val parent = LibraryPaths.parentOf(place.path)
+        // On a phone a top-level folder opens from the Notes home, so Back returns there (flow 1, `f1_a_pb_folder_phone`).
+        if (parent.isEmpty() && root == Place.Home) root else Place.Folder(parent)
+    } else {
+        root
+    }
 
 @Composable
 private fun placeTitle(place: Place): String = when (place) {
@@ -1380,6 +1390,7 @@ private fun PhoneFrame(
     onSearch: () -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf(PhoneTab.Notes) }
     // A place with its own tab (an app link to Tasks) selects that tab, so the bottom bar does
@@ -1394,12 +1405,15 @@ private fun PhoneFrame(
     val atHome = selected == PhoneTab.Notes && place == Place.Home
     Scaffold(
         topBar = {
-            if (!atHome) {
+            // While the library selects, its own toolbar (3 selected, Select all, Done) takes the bar's place (`f1_select_phone`).
+            if (!atHome && !PhoneBars.selecting) {
                 FrameTopBar(
                     title = if (selected == PhoneTab.Notes) placeTitle(place) else stringResource(selected.label),
                     onBack = if (selected == PhoneTab.Notes) onBack else null,
                     onQuickOpen = onQuickOpen,
                     onSearch = onSearch,
+                    // Flow 1 (`f9_today_phone`): Settings sits on Today's top bar, not on the Notes home.
+                    onSettings = if (selected == PhoneTab.Today) onOpenSettings else null,
                 )
             }
         },
@@ -1451,6 +1465,7 @@ private fun FrameTopBar(
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     TopAppBar(
@@ -1466,6 +1481,9 @@ private fun FrameTopBar(
                 InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch)
             }
             InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
+            if (onSettings != null) {
+                InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
+            }
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ink.surface,

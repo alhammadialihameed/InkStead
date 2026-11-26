@@ -48,7 +48,7 @@
         <item quantity="many">في هذا المجلد، %d عنصرًا معروضًا</item>
         <item quantity="other">في هذا المجلد، %d عنصر معروض</item>
     </plurals>
-    <string name="lib_sort_last_edited">آخر تعديل</string>
+    <string name="lib_sort_last_edited">تاريخ التعديل</string>
     <string name="lib_sort_by">الترتيب حسب %1$s</string>
     <string name="lib_open">فتح %1$s</string>
 

@@ -43,6 +43,7 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
+import kotlinx.coroutines.launch
 
 /** True inside the tablet frame, whose rail has New (P3): the folder toolbar then shows none. */
 val LocalNewInRail = androidx.compose.runtime.staticCompositionLocalOf { false }
@@ -59,8 +60,12 @@ fun RailHeader(
     folder: String,
     onOpenLibraries: (() -> Unit)?,
     onNew: (String) -> Unit,
+    /** M8: the share sheet of the open library, in the library menu (flow 1, Ali 2026-11-26); null hides it. */
+    onShareLibrary: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val current = java.io.File(repository.libraryRoot).absolutePath
     val own = java.io.File(repository.ownLibraryPath).absolutePath == current
     var sharedName by remember { mutableStateOf<String?>(null) }
@@ -75,7 +80,25 @@ fun RailHeader(
             }
         }
     }
+    // Flow 1 (`f1_library_switch`): the row opens the Libraries menu, with the libraries on this device.
+    var switcher by remember { mutableStateOf(false) }
+    var shared by remember { mutableStateOf<List<org.inkstead.app.collab.SharedLibrary>>(emptyList()) }
+    LaunchedEffect(switcher) {
+        if (!switcher) return@LaunchedEffect
+        shared = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = repository.sharedLibrariesDir ?: return@withContext emptyList()
+            runCatching { org.inkstead.app.collab.CollabBridge.support?.librariesIn(dir.absolutePath) }.getOrNull().orEmpty()
+        }
+    }
+    fun open(path: String) {
+        switcher = false
+        scope.launch {
+            runCatching { if (path == repository.ownLibraryPath) repository.openOwnLibrary() else repository.openExisting(path) }
+                .onFailure { android.widget.Toast.makeText(context, R.string.collab_switch_failed, android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
     Column(Modifier.padding(start = Spacing.s3, end = Spacing.s3, top = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Box {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -83,7 +106,7 @@ fun RailHeader(
                 .fillMaxWidth()
                 .heightIn(min = Size.hitTarget)
                 .clip(RoundedCornerShape(12.dp))
-                .then(if (onOpenLibraries != null) Modifier.clickable(role = Role.Button, onClick = onOpenLibraries) else Modifier)
+                .then(if (onOpenLibraries != null) Modifier.clickable(role = Role.Button, onClick = { switcher = true }) else Modifier)
                 .padding(horizontal = Spacing.s2, vertical = Spacing.s1)
                 .testTag("railLibrary"),
         ) {
@@ -109,6 +132,59 @@ fun RailHeader(
             if (onOpenLibraries != null) {
                 Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
             }
+        }
+        InkDropdownMenu(expanded = switcher, onDismissRequest = { switcher = false }, modifier = Modifier.testTag("librarySwitcher")) {
+            Text(
+                stringResource(R.string.collab_libraries),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+            )
+            val check: @Composable (Boolean) -> Unit = { on -> if (on) Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+            DropdownMenuItem(
+                text = { LibraryChoice(stringResource(R.string.collab_my_library), libraryPlace(repository.inCloudFolder)) },
+                trailingIcon = { check(own) },
+                onClick = { open(repository.ownLibraryPath) },
+                modifier = Modifier.testTag("switchOwn"),
+            )
+            shared.forEach { lib ->
+                DropdownMenuItem(
+                    text = { LibraryChoice(lib.name, stringResource(R.string.collab_shared_section)) },
+                    trailingIcon = { check(java.io.File(lib.path).absolutePath == current) },
+                    onClick = { open(lib.path) },
+                    modifier = Modifier.testTag("switch-${lib.name}"),
+                )
+            }
+            androidx.compose.material3.HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.lib_add_library)) },
+                onClick = {
+                    switcher = false
+                    SettingsRequests.openPage(SettingsRequests.LOCATION)
+                },
+                modifier = Modifier.testTag("switchAdd"),
+            )
+            if (onShareLibrary != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.collab_share_library)) },
+                    onClick = {
+                        switcher = false
+                        onShareLibrary()
+                    },
+                    modifier = Modifier.testTag("switchShare"),
+                )
+            }
+            if (onOpenLibraries != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.lib_manage_libraries)) },
+                    onClick = {
+                        switcher = false
+                        onOpenLibraries()
+                    },
+                    modifier = Modifier.testTag("switchManage"),
+                )
+            }
+        }
         }
         var menu by remember { mutableStateOf(false) }
         val newLabel = stringResource(R.string.new_action)
@@ -164,5 +240,14 @@ fun RailHeader(
                 }
             }
         }
+    }
+}
+
+/** A library in the Libraries menu: its name and, under it, where it is. */
+@Composable
+private fun LibraryChoice(name: String, where: String) {
+    Column {
+        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(where, style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

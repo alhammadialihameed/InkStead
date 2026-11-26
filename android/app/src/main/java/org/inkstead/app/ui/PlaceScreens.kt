@@ -34,6 +34,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -57,15 +59,25 @@ private fun <T> rememberLoaded(repository: InkRepository, vararg keys: Any?, loa
     return value
 }
 
-/** Recently opened items, newest first (ORG-13). */
+/**
+ * Recently opened items, newest first (ORG-13), under flow 1's line (`f1_recent`); empty, "Nothing opened yet" with
+ * Go to All notes (`f1_recent_empty`).
+ */
 @Composable
-fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
+fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier, onAllNotes: (() -> Unit)? = null) {
     val items = rememberLoaded(repository) { repository.io { recent(RECENT_LIMIT) } } ?: return
     if (items.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_recent), modifier, icon = R.drawable.ic_recent)
+        EmptyState(
+            stringResource(R.string.empty_recent),
+            modifier,
+            icon = R.drawable.ic_recent,
+            detail = stringResource(R.string.empty_recent_line),
+            primary = onAllNotes?.let { stringResource(R.string.go_to_all_notes) to it },
+        )
         return
     }
     LazyColumn(modifier.fillMaxSize().testTag("recentList")) {
+        item(key = "intro") { PlaceIntro(stringResource(R.string.recent_intro)) }
         items(items, key = { it.path }) { item ->
             ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
             HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
@@ -78,7 +90,7 @@ fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
  * can be unpinned here; Rename and Move are in the folder it is in.
  */
 @Composable
-fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
+fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier, snackbar: SnackbarHostState? = null) {
     val looks = org.inkstead.app.looks.LocalLooks.current
     val items = rememberLoaded(repository, looks) {
         repository.io { looks?.service()?.pinnedItems() ?: emptyList() }
@@ -88,20 +100,38 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
         return
     }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var dialog by remember { mutableStateOf<Pair<String, LibraryItem>?>(null) }
+    val failed: () -> Unit = { scope.launch { snackbar?.showSnackbar(context.getString(R.string.toast_action_failed)) } }
     val actions = ItemActions(
         onOpen = onOpen,
         onRename = { dialog = "rename" to it },
         onMove = { dialog = "move" to it },
-        onTrash = { item -> scope.launch { runCatching { repository.io { trashItem(item.path) } }; repository.changed() } },
+        // As in a folder: moved to Trash with Undo (flow 1, `f1_trashed`).
+        onTrash = { item ->
+            if (snackbar != null) {
+                trashWithUndo(repository, item, snackbar, scope, context, failed)
+            } else {
+                scope.launch { runCatching { repository.io { trashItem(item.path) } }; repository.changed() }
+            }
+        },
     )
+    val compact = WidthClass.of(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp).isCompact
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 150.dp),
+        // Flow 1: three columns on a phone (two at large text), 136 dp columns on a tablet.
+        columns = if (compact) {
+            androidx.compose.foundation.lazy.grid.GridCells.Fixed(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) 2 else 3)
+        } else {
+            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 136.dp)
+        },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.s4),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
         verticalArrangement = Arrangement.spacedBy(Spacing.s6),
         modifier = modifier.fillMaxSize().testTag("pinnedGrid"),
     ) {
+        item(key = "intro", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            PlaceIntro(stringResource(R.string.pinned_intro), inset = false)
+        }
         items(items.size, key = { items[it].path }) { i ->
             val item = items[i]
             ItemTile(item, actions, onClick = { onOpen(item) })
@@ -137,7 +167,9 @@ fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Mod
         return
     }
     val ink = LocalInkColors.current
+    val context = LocalContext.current
     LazyColumn(modifier.fillMaxSize().testTag("tagList")) {
+        item(key = "intro") { PlaceIntro(stringResource(R.string.tags_intro)) }
         items(tags, key = { it.tag }) { t ->
             val depth = t.tag.count { it == '/' }
             Row(
@@ -150,7 +182,8 @@ fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Mod
             ) {
                 Icon(painterResource(R.drawable.ic_tag), contentDescription = null, tint = ink.onSurfaceMuted)
                 Text(
-                    isolate("#" + t.tag.substringAfterLast('/')),
+                    // The whole tag ("#physics/lab"), indented under its parent (flow 1, `f1_tags`).
+                    isolate("#" + t.tag),
                     style = MaterialTheme.typography.bodyLarge,
                     color = ink.onSurface,
                     modifier = Modifier
@@ -158,9 +191,10 @@ fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Mod
                         .padding(horizontal = Spacing.s3),
                 )
                 Text(
-                    pluralStringResource(R.plurals.note_count, t.count, t.count),
-                    style = MaterialTheme.typography.bodySmall,
+                    t.count.toString(),
+                    style = MaterialTheme.typography.labelLarge,
                     color = ink.onSurfaceMuted,
+                    modifier = Modifier.semantics { contentDescription = context.resources.getQuantityString(R.plurals.note_count, t.count, t.count) },
                 )
             }
         }
@@ -304,3 +338,15 @@ private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> U
 }
 
 private const val RECENT_LIMIT = 50
+
+/** The muted line under a place's title that says what the place holds (flow 1: Recent, Pinned, Tags). */
+@Composable
+private fun PlaceIntro(text: String, modifier: Modifier = Modifier, inset: Boolean = true) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        // In a grid with its own padding, no inset of its own.
+        modifier = modifier.fillMaxWidth().padding(horizontal = if (inset) Spacing.s4 else 0.dp, vertical = Spacing.s2).testTag("placeIntro"),
+    )
+}

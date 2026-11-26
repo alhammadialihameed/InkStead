@@ -96,7 +96,6 @@ fun ColumnScope.Sidebar(
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
-    var trashCount by remember { mutableStateOf(0) }
     // Flow 1: counts beside All notes (what its grid shows) and Pinned, from reads made anyway.
     var allCount by remember { mutableStateOf<Int?>(null) }
     var pinnedCount by remember { mutableStateOf(0) }
@@ -104,13 +103,12 @@ fun ColumnScope.Sidebar(
     LaunchedEffect(repository.revision) {
         runCatching {
             repository.io {
-                Triple(listFolder("", SortOrder.Default), tags(), listTrash().size)
+                Triple(listFolder("", SortOrder.Default), tags(), org.inkstead.app.library.AllNotes.collect(SortOrder.Default) { listFolder(it, SortOrder.Default) }.items.size)
             }
-        }.onSuccess { (root, t, n) ->
+        }.onSuccess { (root, t, notes) ->
             folders = root.filter { it.kind == ItemKind.Folder }
-            allCount = root.size
+            allCount = notes
             tags = t
-            trashCount = n
         }
         pinnedCount = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull()
@@ -146,9 +144,12 @@ fun ColumnScope.Sidebar(
         }
         Spacer(Modifier.size(Spacing.s2))
 
+        // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
+        SectionHeader(stringResource(R.string.sidebar_more))
         SidebarItem(SidebarDestination.Tags, place, onPlace)
         TagTree(tags, place, onPlace)
-        if (onOpenLibraries != null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = header == null)
+        // Sharing the library sits in the library menu at the top, not as a row here (Ali, 2026-11-26).
+        if (onOpenLibraries != null && header == null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = true)
         SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
         SidebarItem(SidebarDestination.Study, place, onPlace)
         // Flow 9: Tasks with its open count, and the saved views under it with theirs.
@@ -183,7 +184,8 @@ fun ColumnScope.Sidebar(
             )
         }
         org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
-        SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
+        // No count on Trash (flow 1, Ali 2026-11-26).
+        SidebarItem(SidebarDestination.Trash, place, onPlace)
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
     SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)
