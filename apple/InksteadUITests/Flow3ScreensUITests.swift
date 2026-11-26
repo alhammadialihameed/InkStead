@@ -32,6 +32,16 @@ final class Flow3ScreensUITests: XCTestCase {
 
     @MainActor
     private func openLabNotes(_ app: XCUIApplication) {
+        // On a phone the app opens on the Notes tab's home (design/app-frame.md): the folders are under All notes.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            PhoneLibrary.showNotes(app)
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch
+            for _ in 0..<3 where !anyFolder.exists {
+                if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
+                _ = anyFolder.waitForExistence(timeout: 10)
+            }
+        }
         let school = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH 'School'")).firstMatch
         XCTAssertTrue(school.waitForExistence(timeout: 10), "School not shown")
         school.tap()
