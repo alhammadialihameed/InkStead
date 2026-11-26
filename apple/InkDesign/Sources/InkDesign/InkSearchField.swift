@@ -16,6 +16,8 @@ public struct InkSearchField: View {
     private let cancelLabel: Text
     private let shortcut: Bool
     private let onSubmit: () -> Void
+    private let focus: FocusState<Bool>.Binding?
+    private let fieldIdentifier: String?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
@@ -28,18 +30,31 @@ public struct InkSearchField: View {
     ///   - prompt: what is searched ("Search notes and handwriting"); also what VoiceOver reads.
     ///   - cancelLabel: the word beside the field while typing ("Cancel").
     ///   - shortcut: ⌘K focuses the field (the iPad sidebar).
+    ///   - focus: the screen's own focus for the field (focus on open); nil keeps it inside.
+    ///   - fieldIdentifier: the accessibility identifier of the text field itself, for UI tests that type into it.
     public init(
         _ prompt: Text,
         text: Binding<String>,
         cancelLabel: Text,
         shortcut: Bool = false,
+        focus: FocusState<Bool>.Binding? = nil,
+        fieldIdentifier: String? = nil,
         onSubmit: @escaping () -> Void = {}
     ) {
+        self.focus = focus
+        self.fieldIdentifier = fieldIdentifier
         _text = text
         self.prompt = prompt
         self.cancelLabel = cancelLabel
         self.shortcut = shortcut
         self.onSubmit = onSubmit
+    }
+
+    /// Whether the field has the focus, its own or the screen's.
+    private var isFocused: Bool { focus?.wrappedValue ?? focused }
+
+    private func setFocus(_ value: Bool) {
+        if let focus { focus.wrappedValue = value } else { focused = value }
     }
 
     private var motion: InkElementMotion {
@@ -59,11 +74,11 @@ public struct InkSearchField: View {
                 cancel(look)
             }
         }
-        .animation(motion.change(Tokens.Motion.crossfade), value: focused)
+        .animation(motion.change(Tokens.Motion.crossfade), value: isFocused)
     }
 
     private func field(_ look: InkSearchLook) -> some View {
-        InkSearchBox(look: look, focused: focused) {
+        InkSearchBox(look: look, focused: isFocused) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(look.icon)
                 // The magnifier is not mirrored in right to left.
@@ -73,13 +88,14 @@ public struct InkSearchField: View {
                 .textFieldStyle(.plain)
                 .foregroundStyle(look.value)
                 .tint(SearchFieldTokens.caret(colors))
-                .focused($focused)
+                .focused(focus ?? $focused)
                 .submitLabel(.search)
                 .onSubmit(onSubmit)
                 .autocorrectionDisabled()
                 .accessibilityLabel(prompt)
+                .accessibilityIdentifier(fieldIdentifier ?? "")
                 .accessibilityAddTraits(.isSearchField)
-            if focused, !text.isEmpty {
+            if isFocused, !text.isEmpty {
                 Button {
                     text = ""
                 } label: {
@@ -91,7 +107,7 @@ public struct InkSearchField: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.vertical, -Tokens.Spacing.s2)
-            } else if shortcut, text.isEmpty, !focused {
+            } else if shortcut, text.isEmpty, !isFocused {
                 Text(verbatim: "⌘K")
                     .font(.caption)
                     .foregroundStyle(look.shortcut)
@@ -99,10 +115,10 @@ public struct InkSearchField: View {
             }
         }
         .contentShape(Rectangle())
-        .simultaneousGesture(TapGesture().onEnded { if isEnabled { focused = true } })
+        .simultaneousGesture(TapGesture().onEnded { if isEnabled { setFocus(true) } })
         .background {
             if shortcut {
-                Button("") { focused = true }
+                Button("") { setFocus(true) }
                     .keyboardShortcut("k", modifiers: .command)
                     .opacity(0)
                     .accessibilityHidden(true)
@@ -112,10 +128,10 @@ public struct InkSearchField: View {
 
     @ViewBuilder
     private func cancel(_ look: InkSearchLook) -> some View {
-        if focused {
+        if isFocused {
             Button {
                 text = ""
-                focused = false
+                setFocus(false)
             } label: {
                 cancelLabel
                     .foregroundStyle(look.action)
