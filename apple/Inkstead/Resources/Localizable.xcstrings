@@ -32898,6 +32898,52 @@
           }
         }
       }
+    },
+    "Writing direction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing direction"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijfrichting"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اتجاه الكتابة"
+          }
+        }
+      }
+    },
+    "Vertical: pages below each other; scroll through them. Horizontal: one page at a time, like a book." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical: pages below each other; scroll through them. Horizontal: one page at a time, like a book."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verticaal: pagina's onder elkaar; je scrolt erdoorheen. Horizontaal: één pagina tegelijk, zoals een boek."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمودي: الصفحات تحت بعضها؛ مرّر خلالها. أفقي: صفحة واحدة في كل مرة، مثل الكتاب."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

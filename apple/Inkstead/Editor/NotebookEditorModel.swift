@@ -37,7 +37,8 @@ enum EraserMode: String, CaseIterable, Identifiable {
 
 /// Where a new page goes (PAG-07).
 enum PagePosition: String, CaseIterable, Identifiable {
-    case afterCurrent, beforeCurrent, atEnd
+    /// In the order the Add page sheet shows them: Before, After, At the end (e2-addpage).
+    case beforeCurrent, afterCurrent, atEnd
 
     var id: String { rawValue }
 
