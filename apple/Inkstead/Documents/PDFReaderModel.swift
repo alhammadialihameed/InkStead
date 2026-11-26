@@ -6,6 +6,12 @@ import PDFKit
 import SwiftUI
 import UIKit
 
+/// How long the reader's toasts stay.
+enum ReaderToast {
+    /// Copy toasts (flow 4 pdf-copied).
+    static let copySeconds: Double = 3
+}
+
 /// What a finger or the pencil does on a PDF page.
 enum ReaderTool: Equatable, Hashable {
     /// Select text, tap highlights and form fields; the pencil selects too.
@@ -213,7 +219,11 @@ final class PDFReaderModel {
     private(set) var inkedPages: Set<Int> = []
 
     var errorMessage: String?
-    var toast: String?
+    var toast: String? {
+        didSet { if toast != oldValue { toastSeconds = nil } }
+    }
+    /// How long this toast stays, when not the usual hold: copy toasts stay 3 s (flow 4 pdf-copied).
+    private(set) var toastSeconds: Double?
 
     @ObservationIgnored weak var display: PDFReaderDisplay?
     /// Flow 10: text recognized on scanned pages (ScanOCR.swift).
@@ -642,7 +652,13 @@ final class PDFReaderModel {
         ]]
         textSelection = nil
         display?.clearTextSelection()
+        showCopiedToast(page: page)
+    }
+
+    /// The copy toast, held 3 s.
+    func showCopiedToast(page: Int) {
         toast = copiedToast(page: page)
+        toastSeconds = ReaderToast.copySeconds
     }
 
     /// "Copied with a link to Mechanics, p. 112".

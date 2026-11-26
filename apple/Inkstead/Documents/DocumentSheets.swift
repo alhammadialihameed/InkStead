@@ -134,7 +134,7 @@ struct HighlightEditorSheet: View {
             "public.utf8-plain-text": current.quote,
             "net.daringfireball.markdown": "\(quote)\n> \(model.sourceLink(page: page))",
         ]]
-        model.toast = model.copiedToast(page: page)
+        model.showCopiedToast(page: page)
     }
 
     private func save() {
@@ -267,28 +267,56 @@ struct ExcerptSheet: View {
     }
 }
 
-/// Picks a Markdown note from the library, with search.
+/// Picks a Markdown note from the library, with search (flow 4 pdf-send): the notes opened lately first, New note…
+/// (made in `newNoteFolder`) and, where the reader can show a note beside the pages, "Open side by side".
 struct NotePicker: View {
     let library: LibraryBackend
     var title: LocalizedStringKey = "Send to…"
+    /// Where New note… makes the note; nil leaves New note… out.
+    var newNoteFolder: String?
+    /// The "Open side by side" switch; nil where there is no side by side (iPhone).
+    var openBeside: Binding<Bool>?
     let onPick: (String) -> Void
 
     @State private var query = ""
     @State private var notes: [LibraryEntry] = []
     @Environment(\.inkColors) private var colors
+    /// Absent in previews.
+    @Environment(LibraryStore.self) private var store: LibraryStore?
 
     var body: some View {
-        List(notes) { entry in
-            InkTapArea(inList: true) { onPick(entry.path) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: entry.name)
-                        .foregroundStyle(colors.onSurface)
-                    if !entry.parent.isEmpty {
-                        Text(verbatim: entry.parent)
-                            .font(.caption)
-                            .foregroundStyle(colors.onSurfaceMuted)
+        List {
+            if query.isEmpty, newNoteFolder != nil || openBeside != nil {
+                Section {
+                    if let newNoteFolder {
+                        InkTapArea(inList: true) { newNote(in: newNoteFolder) } label: {
+                            Label("New note…", systemImage: "square.and.pencil")
+                                .foregroundStyle(colors.accent)
+                        }
+                        .accessibilityIdentifier("notePicker.newNote")
+                    }
+                    if let openBeside {
+                        InkToggle(isOn: openBeside) { Text("Open side by side") }
+                            .accessibilityIdentifier("notePicker.openBeside")
                     }
                 }
+            }
+            Section {
+                ForEach(notes) { entry in
+                    InkTapArea(inList: true) { onPick(entry.path) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: entry.name)
+                                .foregroundStyle(colors.onSurface)
+                            if !entry.parent.isEmpty {
+                                Text(verbatim: entry.parent)
+                                    .font(.caption)
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                if query.isEmpty, !notes.isEmpty { Text("Recent") }
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Find a note"))
@@ -312,6 +340,12 @@ struct NotePicker: View {
                 return Array(all.prefix(50))
             }.value
         }
+    }
+
+    /// New note…: an untitled note in the folder, picked at once.
+    private func newNote(in folder: String) {
+        let entry = store?.createNote(in: folder) ?? (try? library.createNote(in: folder, title: L10n.tr("Untitled")))
+        if let entry { onPick(entry.path) }
     }
 }
 
