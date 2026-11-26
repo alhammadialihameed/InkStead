@@ -27,4 +27,7 @@
     <string name="md_callout_more_types">More types…</string>
     <string name="md_link_keys">↑↓ move  ↩ link  # heading  | display text</string>
     <string name="md_placeholder_slash">Start writing, or type / for blocks.</string>
+    <string name="md_daily_none">No note for %1$s</string>
+    <string name="md_daily_none_line">Make it from your Daily note template: plan, log and links.</string>
+    <string name="md_daily_create">Create daily note</string>
 </resources>

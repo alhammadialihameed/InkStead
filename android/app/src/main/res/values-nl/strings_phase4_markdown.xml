@@ -27,4 +27,7 @@
     <string name="md_callout_more_types">Meer soorten…</string>
     <string name="md_link_keys">↑↓ kiezen  ↩ linken  # kop  | weergavetekst</string>
     <string name="md_placeholder_slash">Begin met schrijven, of typ / voor blokken.</string>
+    <string name="md_daily_none">Geen notitie voor %1$s</string>
+    <string name="md_daily_none_line">Maak hem met je sjabloon voor dagnotities: plan, logboek en links.</string>
+    <string name="md_daily_create">Dagnotitie maken</string>
 </resources>

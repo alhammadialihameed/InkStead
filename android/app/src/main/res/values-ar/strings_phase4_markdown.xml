@@ -39,4 +39,7 @@
     <string name="md_callout_more_types">أنواع أخرى…</string>
     <string name="md_link_keys">↑↓ تنقل  ↩ ربط  # عنوان  | نص العرض</string>
     <string name="md_placeholder_slash">ابدأ الكتابة، أو اكتب / للكتل.</string>
+    <string name="md_daily_none">لا ملاحظة ليوم %1$s</string>
+    <string name="md_daily_none_line">أنشئها من قالب الملاحظة اليومية: خطة وسجل وروابط.</string>
+    <string name="md_daily_create">إنشاء ملاحظة يومية</string>
 </resources>
