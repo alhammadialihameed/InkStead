@@ -127,6 +127,22 @@
     {
       "name": "lib4_manage_libraries",
       "value": "إدارة المكتبات…"
+    },
+    {
+      "name": "lib4_name_used",
+      "value": "الاسم «%s» مستخدم"
+    },
+    {
+      "name": "lib4_name_used_line",
+      "value": "يوجد عنصر بهذا الاسم هنا. هل تستخدم «%s» بدلًا منه؟"
+    },
+    {
+      "name": "lib4_use_name",
+      "value": "استخدم «%s»"
+    },
+    {
+      "name": "lib4_choose_another",
+      "value": "اختر اسمًا آخر"
     }
   ]
 }

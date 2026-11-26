@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { ItemKind, LibraryItem } from 'libinkstead_ohos.so';
-import { pinnedFirst } from '../main/ets/components/ItemSource';
+import { freeName, pinnedFirst } from '../main/ets/components/ItemSource';
 
 function item(path: string, kind: ItemKind, pinned: boolean): LibraryItem {
   const i: LibraryItem = {
@@ -19,6 +19,12 @@ export default function libraryFlowTest() {
       const items = [item('Biology', 'folder', false), item('Lab 2', 'notebook', true), item('Essay', 'note', false),
         item('Exam', 'notebook', true)];
       expect(pinnedFirst(items).map((i: LibraryItem) => i.path).join(',')).assertEqual('Lab 2,Exam,Biology,Essay');
+    });
+
+    // Flow 1 `name-clash`: the next free name, whatever the case of the names already there.
+    it('offersTheNextFreeName', 0, () => {
+      expect(freeName('Biology', ['Biology'])).assertEqual('Biology (2)');
+      expect(freeName('Biology', ['biology', 'Biology (2)', 'BIOLOGY (3)'])).assertEqual('Biology (4)');
     });
 
     it('leavesAnUnpinnedFolderAsItIs', 0, () => {

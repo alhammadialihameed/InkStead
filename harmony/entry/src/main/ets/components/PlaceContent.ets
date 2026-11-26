@@ -20,6 +20,10 @@ export struct PlaceContent {
   @Link folderPath: string;
   @Link selectedTag: string;
   @Prop columns: number = 2;
+  /** Tablet: the library draws its own title bar, with Import and New in it (flow 1). */
+  @Prop ownTitleBar: boolean = false;
+  onQuickSwitch: () => void = () => {
+  };
   onOpenItem: (item: LibraryItem) => void = () => {
   };
   onOpenHit: (path: string, line: number) => void = () => {
@@ -36,6 +40,8 @@ export struct PlaceContent {
         LibraryView({
           folderPath: $folderPath,
           columns: this.columns,
+          ownTitleBar: this.ownTitleBar,
+          onQuickSwitch: this.onQuickSwitch,
           onOpenItem: this.onOpenItem,
           onPlace: this.onPlace,
           onOpenSync: this.onOpenSync

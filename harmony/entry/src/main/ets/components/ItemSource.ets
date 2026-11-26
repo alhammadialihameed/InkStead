@@ -8,6 +8,17 @@ export function pinnedFirst(items: LibraryItem[]): LibraryItem[] {
   return pinned.length === 0 ? items : pinned.concat(items.filter((i: LibraryItem) => i.pinned !== true));
 }
 
+/** The next free name for `name` among `taken` (case does not count): "Biology (2)", "Biology (3)"… (flow 1). */
+export function freeName(name: string, taken: string[]): string {
+  const used = taken.map((t: string) => t.toLowerCase());
+  for (let n = 2; ; n++) {
+    const candidate = `${name} (${n})`;
+    if (used.indexOf(candidate.toLowerCase()) < 0) {
+      return candidate;
+    }
+  }
+}
+
 /** Folder contents for LazyForEach, so a folder with thousands of items builds only what shows. */
 export class ItemSource implements IDataSource {
   private items: LibraryItem[] = [];
