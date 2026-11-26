@@ -240,9 +240,13 @@ private struct LibraryChrome: ViewModifier {
             .importSheet(store)
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
+            // A sheet that can fail shows the error itself, on top (StoreErrorHosts).
             .inkAlert(
                 Text("Something went wrong"),
-                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }),
+                isPresented: Binding(
+                    get: { store.errorMessage != nil && StoreErrorHosts.shared.isEmpty(for: store) },
+                    set: { if !$0 { store.errorMessage = nil } }
+                ),
                 message: Text(verbatim: store.errorMessage ?? ""),
                 actions: [InkAlertAction(Text("OK"), role: .cancel)]
             )
