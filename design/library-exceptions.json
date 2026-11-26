@@ -41,16 +41,6 @@
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
       "raw-control": 1
     },
-    "apple/Inkstead/AI/AISettingsView.swift": {
-      "fixed-color": 2,
-      "raw-control": 23
-    },
-    "apple/Inkstead/AI/AIViews.swift": {
-      "raw-control": 22
-    },
-    "apple/Inkstead/AI/LocalModelsSection.swift": {
-      "raw-control": 7
-    },
     "apple/Inkstead/App/FirstRunView.swift": {
       "raw-control": 6
     },
@@ -204,21 +194,6 @@
     "apple/Inkstead/Editor/WetInkLayer.swift": {
       "fixed-color": 1
     },
-    "apple/Inkstead/Encryption/AppLock.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Encryption/EncryptionSettingsView.swift": {
-      "raw-control": 11
-    },
-    "apple/Inkstead/Encryption/LibraryStore+Encryption.swift": {
-      "raw-control": 7
-    },
-    "apple/Inkstead/Encryption/LockScreen.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Encryption/PasswordViews.swift": {
-      "raw-control": 13
-    },
     "apple/Inkstead/InkBlock/InkBlockDebugScreen.swift": {
       "raw-control": 2
     },
@@ -310,51 +285,6 @@
     "apple/Inkstead/Speech/VoiceNotesScreen.swift": {
       "raw-control": 32,
       "token-opacity": 14
-    },
-    "apple/Inkstead/Sync/AddDeviceView.swift": {
-      "fixed-color": 2,
-      "raw-control": 11
-    },
-    "apple/Inkstead/Sync/ChooseSyncView.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Sync/DiagnosticsView.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Sync/HandoffBanner.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Sync/JoinFromCloudView.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Sync/JoinLibraryView.swift": {
-      "raw-control": 15
-    },
-    "apple/Inkstead/Sync/QRScannerView.swift": {
-      "fixed-color": 1,
-      "raw-control": 1
-    },
-    "apple/Inkstead/Sync/SyncOnPage.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/Sync/SyncSettingsView.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Sync/SyncStatusViews.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Sync/SyncWayCard.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Sync/TransportSections.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Sync/TurnOnSyncView.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/Sync/WebDavSync.swift": {
-      "raw-control": 3
     },
     "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
       "raw-control": 21

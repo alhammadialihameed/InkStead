@@ -221,11 +221,9 @@ struct CloudSyncSetupView: View {
 
             if isFirstDevice {
                 Section {
-                    TextField(text: $deviceName) {
-                        Text("Device name")
-                    }
-                    .textInputAutocapitalization(.words)
-                    .accessibilityIdentifier("sync.cloud.deviceName")
+                    InkTextField(Text("Device name"), text: $deviceName)
+                        .textInputAutocapitalization(.words)
+                        .accessibilityIdentifier("sync.cloud.deviceName")
                 } header: {
                     Text("This device's name")
                 } footer: {
@@ -234,7 +232,7 @@ struct CloudSyncSetupView: View {
             }
 
             Section {
-                Button(action: start) {
+                InkButton(variant: .quiet, action: start) {
                     HStack {
                         Text(verbatim: service.isFolder ? L10n.tr("Use \(service.name)") : L10n.tr("Sign in to \(service.name)"))
                         Spacer()
@@ -334,11 +332,9 @@ struct LanOnlySetupView: View {
             }
 
             Section {
-                TextField(text: $deviceName) {
-                    Text("Device name")
-                }
-                .textInputAutocapitalization(.words)
-                .accessibilityIdentifier("sync.lan.deviceName")
+                InkTextField(Text("Device name"), text: $deviceName)
+                    .textInputAutocapitalization(.words)
+                    .accessibilityIdentifier("sync.lan.deviceName")
             } header: {
                 Text("This device's name")
             } footer: {
@@ -346,7 +342,7 @@ struct LanOnlySetupView: View {
             }
 
             Section {
-                Button(action: start) {
+                InkButton(variant: .quiet, action: start) {
                     HStack {
                         Text("Use same Wi-Fi only")
                         Spacer()

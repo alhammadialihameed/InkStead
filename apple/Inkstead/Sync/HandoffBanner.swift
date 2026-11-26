@@ -19,7 +19,7 @@ struct HandoffBanner: View {
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(colors.accentContainer))
                 .accessibilityHidden(true)
-            Button(action: onContinue) {
+            InkTapArea(action: onContinue) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: L10n.tr("Continue in \(LibraryPath.stem(handoff.path))"))
                         .font(.subheadline.weight(.semibold))
@@ -35,16 +35,14 @@ struct HandoffBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("handoff.continue")
-            Button(action: onDismiss) {
+            InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text("Dismiss"))
         }
         .padding(.leading, Tokens.Spacing.s3)

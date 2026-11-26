@@ -17,7 +17,7 @@ struct SyncWayCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Button {
+            InkTapArea {
                 withInkAnimation(Tokens.Motion.disclosure) { choice.pick(way) }
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
@@ -46,7 +46,6 @@ struct SyncWayCard: View {
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(!isAvailable)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -65,7 +64,7 @@ struct SyncWayCard: View {
         .padding(.vertical, Tokens.Spacing.s3)
         .background(
             RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
-                .fill(isSelected ? colors.accentContainer.opacity(0.35) : colors.surfaceRaised)
+                .fill(isSelected ? colors.accentContainer : colors.surfaceRaised)
         )
         .overlay(
             RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
@@ -121,7 +120,7 @@ private struct CloudChip: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 Label {
                     Text(verbatim: service.name)
@@ -150,7 +149,6 @@ private struct CloudChip: View {
             .opacity(isAvailable ? 1 : 0.5)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .disabled(!isAvailable)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
