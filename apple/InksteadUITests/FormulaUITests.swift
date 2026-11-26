@@ -122,6 +122,32 @@ final class FormulaUITests: XCTestCase {
         XCTAssertFalse(app.buttons["selection.backToInk"].firstMatch.exists)
     }
 
+    /// f12-mathsheet, f12-recognize-result, f12-recognize-error: the typed sheet has the symbol keys and a line
+    /// where the formula will show; Evaluate with an unknown says to use Solve or Graph; Solve says what it solved
+    /// for and offers Insert result.
+    @MainActor
+    func testTheTypedSheetHasSymbolsAndSolveSaysWhatItSolvedFor() throws {
+        let (app, _) = try openNotebook()
+        var insert = app.buttons["insert.formula"].firstMatch
+        if !insert.waitForExistence(timeout: 3) {
+            app.buttons["tool.more"].firstMatch.tap()
+            insert = MoreToolsPanel.tile(app, "insert.formula")
+            XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Formula in More tools")
+        }
+        insert.tap()
+        XCTAssertTrue(app.buttons["math.symbol.π"].firstMatch.waitForExistence(timeout: 10), "no symbol keys")
+        XCTAssertTrue(app.staticTexts["The formula shows here as you type."].firstMatch.exists, "no line where the formula will show")
+        let field = formulaField(app, fallback: "2x+1=5")
+        XCTAssertFalse((field.value as? String ?? "").isEmpty)
+        app.buttons["math.evaluate"].firstMatch.tap()
+        let unknowns = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "This has unknowns")).firstMatch
+        XCTAssertTrue(unknowns.waitForExistence(timeout: 5), "Evaluate with an unknown doesn't say what to use")
+        app.buttons["math.solve"].firstMatch.tap()
+        let solved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Solved for")).firstMatch
+        XCTAssertTrue(solved.waitForExistence(timeout: 5), "Solve doesn't say what it solved for")
+        XCTAssertTrue(app.buttons["math.insertResult"].firstMatch.exists, "no Insert result")
+    }
+
     /// T6: a formula read from handwriting goes back to it: the formula goes, the strokes stay
     /// and are selected.
     @MainActor
