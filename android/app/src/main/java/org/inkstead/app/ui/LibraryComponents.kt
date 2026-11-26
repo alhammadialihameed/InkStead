@@ -361,16 +361,29 @@ fun ItemTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = if (item.kind == ItemKind.Folder) {
-                pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
-            } else {
-                formatDate(context, item.modifiedMs)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = ink.onSurfaceMuted,
-            maxLines = 1,
-        )
+        // Flow 1: the meta, then ··· for the item's menu (its own target; the cover opens the item).
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (item.kind == ItemKind.Folder) {
+                    pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
+                } else {
+                    formatDate(context, item.modifiedMs)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            if (menuActions != null) {
+                org.inkstead.inkdesign.InkIconButton(
+                    painterResource(R.drawable.ic_more),
+                    stringResource(R.string.lib_item_more, shownName(item)),
+                    { menu = true },
+                    modifier = Modifier.testTag("itemMore-${item.name}"),
+                    tint = ink.onSurfaceMuted,
+                )
+            }
+        }
     }
 }
 
@@ -631,6 +644,8 @@ fun NameDialog(
     initial: String,
     confirmLabel: String,
     onDismiss: () -> Unit,
+    /** What the field asks for while empty ("Folder name"); the title otherwise. */
+    placeholder: String? = null,
     onConfirm: (String) -> Unit,
 ) {
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
@@ -650,6 +665,7 @@ fun NameDialog(
                     .testTag("nameField"),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
+                placeholder = placeholder,
                 showLabel = false,
             )
         },
