@@ -2,7 +2,7 @@
 
 // Phase 4, flow 1 (Library) on HarmonyOS: the New menu in its groups, a folder that opens with its own name (and opens
 // on Create), a used name offering the next free one, the
-// item menu from the ··· button (rename, move, pin, Move to Trash), Back closing a prompt before the folder
+// item menu from the ··· button (rename, move with the Move sheet and its New folder, pin, Move to Trash), Back closing a prompt before the folder
 // moves, and the import sheet opening and closing. Each test makes its own folders with a unique name and puts them
 // in the Trash at the end.
 
@@ -169,11 +169,32 @@ export default function libraryFlowTest() {
       await openItemMenu(driver, moving);
       await (await find(driver, 'moveItem')).click();
       await find(driver, 'folderPicker');
+      // The folder it is in now can't be chosen; Move waits for a choice.
+      expect(await (await find(driver, 'moveTo-')).isEnabled()).assertFalse();
       await (await find(driver, `moveTo-${target}`)).click();
+      await (await find(driver, 'moveDone')).click();
       await driver.delayMs(400);
       expect(await shows(driver, `item-${moving}`)).assertFalse();
       await (await find(driver, `item-${target}`)).click();
       expect((await find(driver, `item-${target}/${moving}`)) !== undefined).assertTrue();
+    });
+
+    it('theMoveSheetMakesANewFolderAndChoosesIt', 0, async () => {
+      const moving = uniqueName('Week 4');
+      await newFolder(driver, moving);
+      made.push(moving);
+      await openItemMenu(driver, moving);
+      await (await find(driver, 'moveItem')).click();
+      await (await find(driver, 'moveNewFolder')).click();
+      const target = uniqueName('Lab work');
+      await answerPrompt(driver, target);
+      made.push(target);
+      // The new folder is chosen in the sheet; Move takes the item there.
+      await find(driver, `moveTo-${target}`);
+      await (await find(driver, 'moveDone')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, `item-${moving}`)).assertFalse();
+      made.splice(made.indexOf(moving), 1);
     });
 
     it('aPinnedItemSaysPinnedInWords', 0, async () => {
@@ -208,6 +229,8 @@ export default function libraryFlowTest() {
       await (await find(driver, 'newButton')).click();
       await (await find(driver, 'new-import')).click();
       await find(driver, 'importSheet');
+      // "Step 1 of 4" over the apps.
+      expect(await shows(driver, 'importStepOf')).assertTrue();
       await driver.pressBack();
       await driver.delayMs(400);
       expect(await shows(driver, 'importSheet')).assertFalse();
