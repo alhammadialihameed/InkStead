@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
@@ -58,6 +60,13 @@ fun FingerHeldSection(modifier: Modifier = Modifier) {
                     detail = stringResource(R.string.settings_finger_master_hint),
                 )
                 if (current.enabled) {
+                    HorizontalDivider(color = ink.outline)
+                    Text(
+                        stringResource(R.string.settings_finger_per_tool),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3, bottom = Spacing.s1).semantics { heading() },
+                    )
                     val titles = mapOf(
                         "highlighter" to R.string.settings_finger_highlighter,
                         "pen" to R.string.settings_finger_pen,
@@ -68,7 +77,8 @@ fun FingerHeldSection(modifier: Modifier = Modifier) {
                     for (group in FingerModifiers.GROUPS) {
                         // Fill needs the core; without it the highlighter offers a straight line.
                         val choices = FingerModifiers.choices(group).filter { api.isNative || it != FingerModifiers.FILL }
-                        val labels = choices.map { behaviorLabel(it) }
+                        // The eraser's row names its other mode as Settings shows the eraser: "Whole stroke" (`f12_settings`).
+                        val labels = choices.map { if (group == "eraser" && it == FingerModifiers.OTHER_ERASER) stringResource(R.string.eraser_whole) else behaviorLabel(it) }
                         HorizontalDivider(color = ink.outline)
                         SettingMenuRow(
                             stringResource(titles.getValue(group)),

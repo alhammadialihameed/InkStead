@@ -49,4 +49,5 @@
         <item quantity="one">%1$d onderdeel verwijderd</item>
         <item quantity="other">%1$d onderdelen verwijderd</item>
     </plurals>
+    <string name="pen_box_highlighter_hint">Kleurt onder de inkt</string>
 </resources>

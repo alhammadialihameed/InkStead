@@ -49,4 +49,5 @@
         <item quantity="one">%1$d item deleted</item>
         <item quantity="other">%1$d items deleted</item>
     </plurals>
+    <string name="pen_box_highlighter_hint">Paints under the ink</string>
 </resources>

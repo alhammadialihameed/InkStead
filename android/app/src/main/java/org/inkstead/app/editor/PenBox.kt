@@ -145,8 +145,11 @@ fun PenBox(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-                Text(stringResource(R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f, fill = false))
+                // One pen box for every pen; with the highlighter in hand it says what the highlighter does
+                // (flow 12, Ali 2026-11-26: "Highlighter · Paints under the ink").
+                val highlighter = state.tool == EditorTool.Highlighter
+                Text(if (highlighter) stringResource(R.string.tool_highlighter) else title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                Text(stringResource(if (highlighter) R.string.pen_box_highlighter_hint else R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.weight(1f))
                 // Deletes the chosen saved pen (flow 2, Pen settings A4).
                 val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
@@ -337,10 +340,9 @@ private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: 
                 modifier = Modifier.testTag("fillGapSlider"),
             )
         }
-        Text(stringResource(R.string.fill_under_ink), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-    } else {
-        Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
+    // In both modes (`f12_fill`): a held finger fills without this panel.
+    Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
 }
 
 /** Wetness: Dry · Medium · Wet, the core's three steps (PEN-34 T4). */

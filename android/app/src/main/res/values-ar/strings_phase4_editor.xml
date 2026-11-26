@@ -81,4 +81,5 @@
         <item quantity="many">حُذف %1$d عنصر</item>
         <item quantity="other">حُذف %1$d عنصر</item>
     </plurals>
+    <string name="pen_box_highlighter_hint">يلوّن تحت الحبر</string>
 </resources>
