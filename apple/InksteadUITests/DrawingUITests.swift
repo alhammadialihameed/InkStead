@@ -122,6 +122,9 @@ final class DrawingUITests: XCTestCase {
             )
         }
         deleteThePage()
+        // The toast names the page it deleted ("Page 49 deleted").
+        let said = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Page [0-9]+ deleted")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 3), "the toast doesn't name the page")
         let undo = app.buttons["editor.toast.action"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 3), "the toast has no Undo")
         XCTAssertEqual(undo.label, "Undo")

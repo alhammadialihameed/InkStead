@@ -710,11 +710,13 @@ extension NotebookEditorModel {
                 }
             }
             UIPasteboard.general.setItems([item])
+            let count = selectionCountPhrase
             if cut {
                 deleteSelection()
-                toast = EditorToast(message: CanvasL10n.tr("Cut. Hold on the page to paste it back."))
+                toast = EditorToast(message: CanvasL10n.format("Cut %@. Hold the page to paste.", count),
+                                    actionTitle: CanvasL10n.tr("Undo")) { [weak self] in self?.undo() }
             } else {
-                toast = EditorToast(message: CanvasL10n.tr("Copied"))
+                toast = EditorToast(message: CanvasL10n.format("%@ copied", count))
             }
         } catch {
             report(error)
@@ -745,11 +747,13 @@ extension NotebookEditorModel {
     func duplicateSelection() {
         guard let board, !canvasSelection.isEmpty, let box = selectionBounds else { return }
         do {
+            let count = selectionCountPhrase
             let fragment = try board.copy(canvasSelection)
             let change = try board.paste(fragment, x: Float(box.minX + 24), y: Float(box.minY + 24))
             applyCanvasChange(change)
             reselect(InkSelection(strokes: change.added.map(\.id), objects: change.addedObjects.map(\.id)))
-            toast = EditorToast(message: CanvasL10n.tr("Duplicated next to the original"))
+            toast = EditorToast(message: CanvasL10n.format("Duplicated %@", count),
+                                actionTitle: CanvasL10n.tr("Undo")) { [weak self] in self?.undo() }
         } catch {
             report(error)
         }
@@ -881,10 +885,23 @@ extension NotebookEditorModel {
                 "src": src, "alt": "", "opacity": 1, "flipH": false, "flipV": false,
                 "locked": settings.lockImagesOnPlace,
             ])
-            addObject(json)
+            if addObject(json) != nil { addedToast(CanvasL10n.tr("Image added")) }
         } catch {
             report(error)
         }
+    }
+
+    /// "Image added" or "Sticker added", with Undo (flow 2, e2-image-placed and e2-sticker-placed).
+    private func addedToast(_ message: String) {
+        toast = EditorToast(message: message, actionTitle: CanvasL10n.tr("Undo")) { [weak self] in self?.undo() }
+    }
+
+    /// What the lasso holds, as the count tag says it: "14 strokes" or "3 items".
+    var selectionCountPhrase: String {
+        if canvasSelection.objects.isEmpty {
+            return CanvasL10n.format("%lld strokes", max(canvasSelection.strokes.count, selection.count))
+        }
+        return CanvasL10n.format("%lld items", canvasSelection.count)
     }
 
     func flipImage(_ object: InkObject, horizontal: Bool) {
@@ -923,7 +940,7 @@ extension NotebookEditorModel {
             let json = InkObject.json(type: "sticker", rect: CGRect(x: at.x, y: at.y, width: 96, height: 96), extra: [
                 "src": src, "pack": packID, "sticker": sticker.id, "name": sticker.name,
             ])
-            addObject(json)
+            if addObject(json) != nil { addedToast(CanvasL10n.tr("Sticker added")) }
         } catch {
             report(error)
         }

@@ -146,6 +146,30 @@ final class TouchInputUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "deleting a row closed the cell")
     }
 
+    /// Turning Draw with finger on says how to scroll now, and its Turn off turns it off again (e2-finger).
+    @MainActor
+    func testTurningFingerDrawingOnSaysHowToScroll() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        notebook.tap()
+        let toggle = app.buttons["editor.fingerDrawing"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 30), "no Draw with finger in the bar")
+        if toggle.isSelected { toggle.tap() }
+        XCTAssertTrue(wait { !toggle.isSelected }, "the switch did not turn off")
+        toggle.tap()
+        let said = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Finger drawing on")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 5), "no toast after turning finger drawing on")
+        let off = app.buttons["editor.toast.action"].firstMatch
+        XCTAssertEqual(off.label, "Turn off")
+        off.tap()
+        XCTAssertTrue(wait { !toggle.isSelected }, "Turn off didn't turn finger drawing off")
+    }
+
     /// The Draw with finger switch in the bar applies at once: a one-finger
     /// drag draws instead of scrolling, and off again it scrolls (#195).
     @MainActor
