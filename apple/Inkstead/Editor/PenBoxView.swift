@@ -75,7 +75,10 @@ struct PenBoxView: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Text("Pen box")
+            // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
+            Group {
+                if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
+            }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
             // f12_fill: the highlighter says what it does.
