@@ -3,8 +3,8 @@
 import UIKit
 import XCTest
 
-/// The app-only gaps of flows 1, 6, 8 and 11 on iPad: Scan among the empty
-/// library's quick actions, the settings that follow you (text size, tap
+/// The app-only gaps of flows 1, 6, 8 and 11 on iPad: the empty library's
+/// heading and four quick actions (no Scan), the settings that follow you (text size, tap
 /// timeout, the study reminder, Restore defaults), the tips seen, the core's
 /// crates under Licenses, quick mode over the page and tape's "Study them
 /// now". With SCREENSHOT_DIR it saves the screens.
@@ -23,7 +23,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         }
     }
 
-    /// Flow 1: the empty library's quick actions, with Scan.
+    /// Flow 1 `empty`: the heading and the four quick actions; Scan is in New › More, not here (decision 9).
     @MainActor
     func testEmptyLibraryQuickActions() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the library start is checked on iPad")
@@ -37,16 +37,24 @@ final class AppOnlyScreensUITests: XCTestCase {
         let notebook = app.buttons["library.notebook"].firstMatch
         XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
         if english {
-            XCTAssertTrue(app.buttons["Last edited"].firstMatch.exists || app.staticTexts["Last edited"].firstMatch.exists,
-                          "the library is not in the order Last edited")
+            // The sort button says "Date edited" in the design, "Last edited" before.
+            let order = ["Date edited", "Last edited"].contains { app.buttons[$0].firstMatch.exists || app.staticTexts[$0].firstMatch.exists }
+            XCTAssertTrue(order, "the library is not in the order Date edited")
         }
         notebook.press(forDuration: 1.2)
-        let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Delete in the menu")
+        // "Move to trash" in the design's item menu, "Delete" before.
+        let delete = app.buttons.matching(NSPredicate(format: "label IN %@", ["Move to trash", "Delete"])).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "no Move to trash in the menu")
         delete.tap()
         let record = app.buttons["start.record"].firstMatch
         XCTAssertTrue(record.waitForExistence(timeout: 10), "the empty library did not show")
-        XCTAssertTrue(app.buttons["start.scan"].firstMatch.exists, "Scan is not among the quick actions")
+        XCTAssertFalse(app.buttons["start.scan"].firstMatch.exists, "Scan is still among the quick actions")
+        for id in ["start.newNotebook", "start.quickNote", "start.import"] {
+            XCTAssertTrue(app.buttons[id].firstMatch.exists, "\(id) is not among the quick actions")
+        }
+        let heading = app.descendants(matching: .any).matching(identifier: "start.heading").firstMatch
+        XCTAssertTrue(heading.exists, "no heading over the quick actions")
+        if english { XCTAssertTrue(app.staticTexts["Start your library"].firstMatch.exists, "the heading is not Start your library") }
         sleep(1)
         shot("library-empty", app)
 

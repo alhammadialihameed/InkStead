@@ -95,9 +95,9 @@ class NotebookEditorTest {
 
     @Test
     fun tappingTheActivePenOpensThePenBox() {
-        compose.onNodeWithTag("tool-Ballpoint").performClick()
+        compose.tapTool("Ballpoint")
         compose.onNodeWithTag("penBox").assertIsDisplayed()
-        compose.onNodeWithTag("tool-Highlighter").performClick()
+        compose.tapTool("Highlighter")
         compose.runOnUiThread { assertEquals("Highlighter", controller.state.tool.name) }
     }
 }

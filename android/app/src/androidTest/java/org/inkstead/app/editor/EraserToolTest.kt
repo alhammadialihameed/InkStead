@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import org.junit.Assume.assumeTrue
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -71,6 +72,8 @@ class EraserToolTest {
 
     @Test
     fun tappingTheActiveEraserTogglesTheMode() {
+        // The tray's eraser says its mode; a phone picks tools from the fan (A6).
+        assumeTrue("the floating tray", !compose.hasPhoneToolbar())
         val eraser = compose.onNodeWithTag("tool-Eraser")
         eraser.performClick()
         compose.waitForIdle()
@@ -90,7 +93,7 @@ class EraserToolTest {
         for (y in listOf(0.4f, 0.45f, 0.5f)) write(y)
         val drawn = strokeIds()
         assertEquals(before.size + 3, drawn.size)
-        compose.onNodeWithTag("tool-Eraser").performClick()
+        compose.tapTool("Eraser")
         compose.waitForIdle()
         // Precise: down through the middle of all three, each cut in two.
         touches.drag(touches.at(0.5f, 0.36f), touches.at(0.5f, 0.54f), tool = MotionEvent.TOOL_TYPE_STYLUS)
@@ -104,7 +107,7 @@ class EraserToolTest {
     fun clearPageAsksFirstAndIsOneUndo() {
         for (y in listOf(0.4f, 0.45f)) write(y)
         val drawn = strokeIds()
-        compose.onNodeWithTag("tool-Eraser").performClick()
+        compose.tapTool("Eraser")
         compose.waitForIdle()
         val clear = compose.onNodeWithTag("eraser.eraseAll")
         // With no filter the eraser menu offers Clear page, at the end of the filter row, which
