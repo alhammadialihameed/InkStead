@@ -703,6 +703,19 @@ fun NotebookEditorScreen(
                     modifier = Modifier.testTag("pageMenuRead"),
                 )
                 // "Open in read mode" is in Notebook settings (Ali 2026-11-26, A2).
+                // `f12_toggle`: Insert math… and Graph… before Live math.
+                if (org.inkstead.app.math.SearchMathBridge.math != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.math_insert_math_menu)) },
+                        onClick = { close(); open(); screen.math = org.inkstead.app.math.MathRequest.Typed },
+                        modifier = Modifier.testTag("pageMenuInsertMath"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.math_graph_menu)) },
+                        onClick = { close(); open(); org.inkstead.app.math.MathActions.insertGraph(screen, emptyList()) },
+                        modifier = Modifier.testTag("pageMenuGraph"),
+                    )
+                }
                 // M10: Off, This page, Notebook (flow 12, switch A2).
                 if (controller.inkTools.isNative) {
                     androidx.compose.material3.HorizontalDivider()
@@ -1373,6 +1386,14 @@ fun NotebookEditorScreen(
                                         fillGapMm = fillGap,
                                         onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
                                         watercolorWetness = cv?.state?.prefs?.watercolorWetness ?: 0.5f,
+                                        watercolorTexture = cv?.state?.prefs?.watercolorTexture ?: true,
+                                        onWatercolorTexture = cv?.let { screen ->
+                                            { on: Boolean ->
+                                                val next = screen.state.prefs.copy(watercolorTexture = on)
+                                                org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                                                screen.canvas.setPrefs(next)
+                                            }
+                                        },
                                         onWatercolorWetness = cv?.let { screen ->
                                             { w: Float ->
                                                 val next = screen.state.prefs.copy(watercolorWetness = w)
@@ -1431,7 +1452,11 @@ fun NotebookEditorScreen(
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
                         val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
                         if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
-                            CanvasHint(stringResource(R.string.cv_point_shape_hint), Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"))
+                            CanvasHint(
+                                stringResource(R.string.cv_point_shape_hint),
+                                Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"),
+                                onDone = { cv.canvas.finishPointShape() },
+                            )
                         }
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
                         FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) { text, action -> show(text, action) } }
@@ -2087,7 +2112,7 @@ private fun FirstNotebookHint(modifier: Modifier) {
 
 /** A short hint above the page while a tool needs one (PEN-33: "Tap the first point to close"). */
 @Composable
-private fun CanvasHint(text: String, modifier: Modifier) {
+private fun CanvasHint(text: String, modifier: Modifier, onDone: (() -> Unit)? = null) {
     val ink = LocalInkColors.current
     androidx.compose.material3.Surface(
         color = ink.surfaceRaised,
@@ -2096,12 +2121,16 @@ private fun CanvasHint(text: String, modifier: Modifier) {
         border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
         modifier = modifier.padding(horizontal = Spacing.s4),
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            )
+            // `f12_m12_polyline_drawing`: Done ends the shape there (a tap on the first point closes it).
+            onDone?.let { InkButton(stringResource(R.string.done), it, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("pointShapeDone")) }
+        }
     }
 }
 
