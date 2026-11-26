@@ -122,7 +122,8 @@ async function problems(driver: Driver, w: Window): Promise<string[]> {
     for (const c of found) {
       for (const f of crease) {
         const fold: Rect = { left: f.left, top: f.top, right: f.left + f.width, bottom: f.top + f.height };
-        if (overlap(c.bounds, fold) > 0) {
+        // A crease can be a line (0 px wide): reaching over it counts, touching it does not.
+        if (c.bounds.left < fold.right && c.bounds.right > fold.left && c.bounds.top < fold.bottom && c.bounds.bottom > fold.top) {
           out.push(`${c.name} is on the fold (${w})`);
         }
       }
