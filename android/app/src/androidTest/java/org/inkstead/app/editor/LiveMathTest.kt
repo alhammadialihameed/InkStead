@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -194,6 +195,10 @@ class LiveMathTest {
         compose.waitForIdle()
         compose.onNodeWithTag("liveMathCard").assertDoesNotExist()
         compose.onNodeWithTag("liveMathAnswer-1").assertDoesNotExist()
+        // Flow 12 (`hidden_*`): "Answer hidden" with Undo, which brings it back.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(context.getString(R.string.live_math_hidden_toast))).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasText(context.getString(R.string.undo))).performClick()
+        waitForTag("liveMathAnswer-1")
     }
 
     /** T6: a formula using a name that isn't on the page shows "?", and its card names the name. */
@@ -211,8 +216,9 @@ class LiveMathTest {
         waitForTag("liveMathCard")
         compose.onNode(hasText(context.getString(R.string.live_math_missing_title, "q"))).assertExists()
         compose.onNode(hasText(context.getString(R.string.live_math_missing_body, "q"))).assertExists()
-        // An error card has no Keep as ink.
+        // An error card has no Keep as ink, and closes with Done.
         compose.onNodeWithTag("liveMathKeep").assertDoesNotExist()
+        compose.onNodeWithTag("liveMathDone").assertExists()
     }
 
     /** T4: rewriting `p = 7` as `p = 11` updates the three answers and says so in a toast. */

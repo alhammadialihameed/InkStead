@@ -1409,7 +1409,7 @@ fun NotebookEditorScreen(
                             CanvasHint(stringResource(R.string.cv_point_shape_hint), Modifier.align(Alignment.TopCenter).padding(top = 48.dp).testTag("pointShapeHint"))
                         }
                         // AUD-21, card A1: above the tray, so the buttons stay reachable.
-                        FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) }
+                        FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) { text, action -> show(text, action) } }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
                         // Saves are read only with the tape out, so they recompose nothing otherwise.
                         if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact) FollowPage({ page }) { open ->

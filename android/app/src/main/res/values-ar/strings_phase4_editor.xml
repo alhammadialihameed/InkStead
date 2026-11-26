@@ -82,4 +82,10 @@
         <item quantity="other">حُذف %1$d عنصر</item>
     </plurals>
     <string name="pen_box_highlighter_hint">يلوّن تحت الحبر</string>
+    <string name="live_math_problem_loop">حلقة</string>
+    <string name="live_math_answer_title">الإجابة</string>
+    <string name="live_math_problem">مشكلة</string>
+    <string name="live_math_kept_toast">حُفظت كحبر. لن تتحدّث بعد الآن.</string>
+    <string name="live_math_copied_toast">نُسخت الإجابة</string>
+    <string name="live_math_hidden_toast">أُخفيت الإجابة</string>
 </resources>

@@ -50,4 +50,10 @@
         <item quantity="other">%1$d onderdelen verwijderd</item>
     </plurals>
     <string name="pen_box_highlighter_hint">Kleurt onder de inkt</string>
+    <string name="live_math_problem_loop">Lus</string>
+    <string name="live_math_answer_title">Antwoord</string>
+    <string name="live_math_problem">Probleem</string>
+    <string name="live_math_kept_toast">Bewaard als inkt. Het werkt niet meer bij.</string>
+    <string name="live_math_copied_toast">Antwoord gekopieerd</string>
+    <string name="live_math_hidden_toast">Antwoord verborgen</string>
 </resources>
