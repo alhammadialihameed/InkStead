@@ -2,6 +2,8 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -153,6 +155,26 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
         val (x, y) = with(density) {
             chipOffset(shown.x, shown.y, widthPx, 180.dp.toPx(), above = 64.dp.toPx(), below = 36.dp.toPx(), margin = 8.dp.toPx())
         }
+        // The ring round where the finger rests (finger-chip.json: a 2 pt lasso ring on its halo).
+        val ring = 44.dp
+        AnimatedVisibility(
+            visible = chip != null,
+            enter = inkFadeIn(Motion.crossfade),
+            exit = inkFadeOut(Motion.crossfade),
+            modifier = Modifier.absoluteOffset {
+                val r = (ring / 2).roundToPx()
+                IntOffset(shown.x.roundToInt() - r, shown.y.roundToInt() - r)
+            },
+        ) {
+            Box(
+                Modifier
+                    .size(ring)
+                    .border(4.dp, org.inkstead.inkdesign.FingerChipTokens.halo(ink), CircleShape)
+                    .padding(1.dp)
+                    .border(2.dp, org.inkstead.inkdesign.FingerChipTokens.ring(ink), CircleShape)
+                    .testTag("fingerRing"),
+            )
+        }
         AnimatedVisibility(
             visible = chip != null,
             enter = inkFadeIn(Motion.crossfade),
@@ -160,10 +182,11 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
             modifier = Modifier.absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }.width(180.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
+                // finger-chip.json: a lasso-colored pill, its label and icon in the page color, on a page-colored halo.
                 Surface(
-                    color = ink.surfaceRaised,
+                    color = org.inkstead.inkdesign.FingerChipTokens.pill(ink),
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, ink.outline),
+                    border = BorderStroke(2.dp, org.inkstead.inkdesign.FingerChipTokens.halo(ink)),
                     shadowElevation = 6.dp,
                     modifier = Modifier.testTag("fingerChip"),
                 ) {
@@ -172,8 +195,9 @@ fun FingerChipLayer(chip: FingerChip?, modifier: Modifier = Modifier) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
-                        Icon(painterResource(behaviorIcon(shown.behavior)), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
-                        Text(stringResource(chipLabelRes(shown.behavior, shown.eraser)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = ink.onSurface)
+                        val label = org.inkstead.inkdesign.FingerChipTokens.label(ink)
+                        Icon(painterResource(behaviorIcon(shown.behavior)), contentDescription = null, tint = label, modifier = Modifier.size(18.dp))
+                        Text(stringResource(chipLabelRes(shown.behavior, shown.eraser)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = label)
                     }
                 }
             }
