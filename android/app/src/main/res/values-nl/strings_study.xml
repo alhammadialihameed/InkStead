@@ -284,4 +284,6 @@
     <string name="study_newcard_added_to">Toegevoegd aan %s</string>
     <string name="study_newcard_type_typed_detail">Letter voor letter nagekeken</string>
     <string name="study_newcard_type_blank_detail">Woorden in een zin verbergen</string>
+    <string name="study_review_done_line">%1$d van %2$d kaarten klaar</string>
+    <string name="study_suspend_detail">Hij blijft uit de herhalingen tot je hem hervat</string>
 </resources>

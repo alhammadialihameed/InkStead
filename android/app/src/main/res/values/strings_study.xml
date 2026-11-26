@@ -284,4 +284,6 @@
     <string name="study_newcard_added_to">Added to %s</string>
     <string name="study_newcard_type_typed_detail">Checked letter by letter</string>
     <string name="study_newcard_type_blank_detail">Hide words in a sentence</string>
+    <string name="study_review_done_line">%1$d of %2$d cards done</string>
+    <string name="study_suspend_detail">It stays out of reviews until you resume it</string>
 </resources>

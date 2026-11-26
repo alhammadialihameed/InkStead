@@ -356,4 +356,6 @@
     <string name="study_newcard_added_to">أُضيفت إلى %s</string>
     <string name="study_newcard_type_typed_detail">يُدقَّق حرفًا حرفًا</string>
     <string name="study_newcard_type_blank_detail">إخفاء كلمات في جملة</string>
+    <string name="study_review_done_line">أُنجزت %1$d من %2$d بطاقة</string>
+    <string name="study_suspend_detail">تبقى خارج المراجعات حتى تستأنفها</string>
 </resources>

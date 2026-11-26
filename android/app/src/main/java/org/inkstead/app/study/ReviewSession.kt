@@ -122,7 +122,6 @@ import org.inkstead.app.knowledge.KbIconButton
 import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
-import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkReviewButton
 
 /*
@@ -563,26 +562,27 @@ private fun ReviewTopBar(
         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3),
     ) {
         KbIconButton(R.drawable.ic_close, stringResource(R.string.study_close), tag = "studyClose", onClick = onClose)
+        // "12 of 34 cards done" over the deck (`f6_review_question`).
+        val shown = maxOf(model.total, 1)
         Column(Modifier.weight(1f).padding(start = Spacing.s1)) {
-            Text(stringResource(R.string.study), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+            Text(
+                stringResource(R.string.study_review_done_line, minOf(model.done, shown), shown),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.testTag("studyProgress"),
+            )
             Text(model.request.title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        val shown = maxOf(model.total, 1)
-        Text(
-            stringResource(R.string.study_of, minOf(model.done + 1, shown), shown),
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurfaceMuted,
-            modifier = Modifier.padding(horizontal = Spacing.s2),
-        )
         // Source and Focus sit in the bar with their names, as in the prototype.
         if (onSource != null) {
             InkButton(stringResource(R.string.study_source), onSource, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_link), modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen })
         }
         InkButton(stringResource(R.string.timer_focus), { FocusMode.request(true) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("studyFocus"))
+        // Edit card, then Undo (`f6_review_question`).
+        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
         KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
             scope.launch { model.undo() }
         }
-        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
         Box {
             KbIconButton(R.drawable.ic_more, stringResource(R.string.study_more), enabled = model.card != null, tag = "studyMore") { menu = true }
             InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -591,11 +591,23 @@ private fun ReviewTopBar(
                         menu = false
                         scope.launch { model.bury() }
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.study_suspend)) }, modifier = Modifier.testTag("studySuspend"), onClick = {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(stringResource(R.string.study_suspend))
+                                Text(stringResource(R.string.study_suspend_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                            }
+                        },
+                        modifier = Modifier.testTag("studySuspend"),
+                        onClick = {
                         menu = false
                         scope.launch { model.suspendCard() }
                     })
                 }
+                DropdownMenuItem(text = { Text(stringResource(R.string.study_edit_card)) }, modifier = Modifier.testTag("studyMoreEdit"), onClick = {
+                    menu = false
+                    onOpen()
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.study_open_source)) }, onClick = {
                     menu = false
                     onOpen()
@@ -609,12 +621,12 @@ private fun ReviewTopBar(
                 HorizontalDivider(color = ink.outline)
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_scratch)) },
-                    trailingIcon = { InkCheckbox(checked = showScratch, onCheckedChange = null) },
+                    trailingIcon = { org.inkstead.inkdesign.InkSwitch(checked = showScratch, onCheckedChange = null) },
                     onClick = { onScratch(!showScratch) },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_intervals)) },
-                    trailingIcon = { InkCheckbox(checked = showIntervals, onCheckedChange = null) },
+                    trailingIcon = { org.inkstead.inkdesign.InkSwitch(checked = showIntervals, onCheckedChange = null) },
                     onClick = { onIntervals(!showIntervals) },
                 )
             }
