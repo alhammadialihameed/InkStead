@@ -5,11 +5,11 @@ import { ItemKind, LibraryItem } from 'libinkstead_ohos.so';
 import { freeName, moveAllowed, NO_MOVE_TARGET, pinnedFirst } from '../main/ets/components/ItemSource';
 import { IMPORT_APPS, ImportApp, importsIntoOwnFolder, ImportProgress } from '../main/ets/core/ImportFlow';
 import { ImportJob, ImportRunner, showsInterrupted } from '../main/ets/core/ImportRunner';
+import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../main/ets/common/Destinations';
 
 function app(id: string): ImportApp {
   return IMPORT_APPS.find((a: ImportApp) => a.id === id) as ImportApp;
 }
-import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../main/ets/common/Destinations';
 
 function item(path: string, kind: ItemKind, pinned: boolean): LibraryItem {
   const i: LibraryItem = {

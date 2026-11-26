@@ -41,4 +41,14 @@
     <string name="ready_title_banner">مكتبتك جاهزة.</string>
     <string name="lib_add_library">إضافة مكتبة…</string>
     <string name="lib_manage_libraries">إدارة المكتبات…</string>
+    <string name="toast_moved_to">نُقل «%1$s» إلى %2$s</string>
+    <plurals name="select_moved_to">
+        <item quantity="zero">لم يُنقل أي عنصر إلى %2$s</item>
+        <item quantity="one">نُقل عنصر واحد إلى %2$s</item>
+        <item quantity="two">نُقل عنصران إلى %2$s</item>
+        <item quantity="few">نُقلت %1$d عناصر إلى %2$s</item>
+        <item quantity="many">نُقل %1$d عنصرًا إلى %2$s</item>
+        <item quantity="other">نُقل %1$d عنصر إلى %2$s</item>
+    </plurals>
+    <string name="rail_open_menu">فتح القائمة</string>
 </resources>

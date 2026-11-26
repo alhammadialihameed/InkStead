@@ -2,6 +2,7 @@
 
 package org.inkstead.app.a11y
 
+import org.inkstead.app.ui.openSidebar
 import org.inkstead.app.ui.TestWindow
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -135,6 +136,8 @@ class AccessibilityAuditTest {
         tablet()
         waitForTag("library")
         val problems = audit("library").toMutableList()
+        compose.openSidebar()
+        problems += audit("sidebar")
         compose.onNodeWithTag("sidebarSettings").performClick()
         // Settings opens on General, then Accessibility with its TalkBack switches.
         waitForTag("settingsGroup-About")

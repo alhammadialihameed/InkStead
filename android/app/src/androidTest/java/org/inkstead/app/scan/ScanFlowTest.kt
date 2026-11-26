@@ -177,8 +177,8 @@ class ScanFlowTest {
 
     private fun searchFromTheLibrary(word: String) {
         compose.onNodeWithTag("notebookBack").performClick()
-        waitForTag("sidebarSearch")
-        compose.onNodeWithTag("sidebarSearch").performClick()
+        waitForTag("topSearch")
+        compose.onNodeWithTag("topSearch").performClick()
         waitForTag("searchField")
         compose.onNodeWithTag("searchField").performTextInput(word)
     }

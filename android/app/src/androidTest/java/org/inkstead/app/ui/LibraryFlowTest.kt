@@ -27,8 +27,8 @@ import org.junit.runner.RunWith
 /**
  * Phase 4, flow 1 (Library) on the Android phone, walked as the design draws it: the empty library, a folder made
  * from the FAB that opens empty and goes back to the Notes home, All notes with notes and no folders, the count and
- * the sort menu (Sort by, the direction in the field's words, Grid or List), a tile's ··· menu, Move to Trash with
- * Undo, and Recent when nothing was opened.
+ * the sort menu (Sort by, the direction in the field's words, Grid or List), a tile's ··· menu, Move to Trash and Move
+ * with Undo, and Recent when nothing was opened.
  * On the stub core, so every test starts with an empty library. The phone layout is composed at any window width.
  */
 @RunWith(AndroidJUnit4::class)
@@ -146,6 +146,33 @@ class LibraryFlowTest {
         waitForText("moved to Trash")
         compose.onNodeWithText("Undo").performClick()
         waitForTag("item-Physics")
+    }
+
+    @Test
+    fun movedComesBackWithUndo() {
+        allNotesWithNote("Waves")
+        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("notesHome")
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-Folder").performClick()
+        waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement("Physics")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        compose.leaveNewFolder("Physics")
+        // Move Waves into Physics: "“Waves” moved to Physics" with Undo for 10 s (Ali 2026-11-26).
+        waitForTag("item-Waves")
+        compose.onNodeWithTag("item-Waves").performTouchInput { longClick() }
+        compose.onNodeWithText("Move to…").performClick()
+        waitForTag("moveList")
+        compose.onNode(hasText("Physics") and hasAnyAncestor(hasTestTag("moveList"))).performClick()
+        compose.onNodeWithTag("moveHere").performClick()
+        waitForText("moved to")
+        compose.onNodeWithText("Undo").performClick()
+        // Back where it was: Physics is empty again.
+        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("homeFolder-Physics")
+        compose.onNodeWithTag("homeFolder-Physics").performClick()
+        waitForText("New in this folder")
     }
 
     @Test
