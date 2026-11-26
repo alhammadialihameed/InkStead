@@ -46,12 +46,13 @@ enum PhoneTabs {
 enum PhoneLibrary {
     /// Whether the app shows the iPad layout (sidebar and content) rather than the tab bar: on an iPad, and on the
     /// open iPhone Duo, whose inner screen is 951 pt wide (FoldLayout in the app; its cover, 466 × 678, has the tab
-    /// bar). The longer side, so it holds whichever way the window is reported. Ask after launch.
+    /// bar). The width, as the app decides it (FoldLayout.tabletShellMinWidth): a plain iPhone is 874 pt tall but
+    /// only 402 wide, and the open Duo's window is 951 wide. Ask after launch.
     static func usesTabletShell(_ app: XCUIApplication) -> Bool {
         if UIDevice.current.userInterfaceIdiom == .pad { return true }
         let window = app.windows.firstMatch
         guard window.waitForExistence(timeout: 10) else { return false }
-        return max(window.frame.width, window.frame.height) >= 700
+        return window.frame.width >= 700
     }
 
     /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
