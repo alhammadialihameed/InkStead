@@ -32,6 +32,7 @@ final class InkControlViewTests: XCTestCase {
         _ = InkMenuItemButton(role: .destructive) {} label: { Label("Delete", systemImage: "trash") }
         _ = InkBarButton("Quick switcher", systemImage: "arrow.up.forward.square") {}
         _ = InkToggle("Folders first", isOn: .constant(true), kind: .menuItem)
+        _ = InkStepper(Text("Remind"), value: .constant(15), in: 0...120, step: 5, valueText: Text("15 minutes before"))
         _ = InkDatePicker("Remind at", selection: .constant(Date()), kind: .time)
     }
 }
