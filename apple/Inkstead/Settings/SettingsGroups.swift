@@ -92,6 +92,17 @@ enum SettingScope {
         case .thisDevice: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         }
     }
+
+    /// The scope as one line of text, for the hint of an InkSlider or InkStepper row: "Follows you" in the accent.
+    func line(_ colors: Tokens.Color) -> Text {
+        Text("\(Image(systemName: symbol)) \(title)").foregroundColor(self == .followsYou ? colors.accent : colors.onSurfaceMuted)
+    }
+
+    /// A row's explaining line and, under it, the scope.
+    func hint(_ detail: Text?, _ colors: Tokens.Color) -> Text {
+        guard let detail else { return line(colors) }
+        return Text("\(detail)\n\(line(colors))")
+    }
 }
 
 /// "Follows you" in the accent color, or "This iPad only" in muted text,
@@ -129,6 +140,7 @@ struct SettingLabel: View {
     var detail: Text?
     var scope: SettingScope?
     @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
 
     init(_ title: Text, detail: Text? = nil, scope: SettingScope? = nil) {
         self.title = title
@@ -144,7 +156,7 @@ struct SettingLabel: View {
         VStack(alignment: .leading, spacing: 2) {
             title
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(colors.onSurface)
+                .foregroundStyle(isEnabled ? colors.onSurface : colors.onSurfaceDisabled)
             if detail != nil || scope != nil {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) { lineParts }
@@ -159,7 +171,7 @@ struct SettingLabel: View {
         if let detail {
             detail
                 .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
+                .foregroundStyle(isEnabled ? colors.onSurfaceMuted : colors.onSurfaceDisabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let scope { ScopeLabel(scope: scope) }
@@ -280,15 +292,8 @@ struct SettingsSidebar: View {
                 tint: UIColor(colors.accent)
             )
             if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Clear search"))
-                .accessibilityIdentifier("settings.search.clear")
+                InkIconButton("Clear search", systemImage: "xmark.circle.fill") { query = "" }
+                    .accessibilityIdentifier("settings.search.clear")
             }
         }
         .font(.subheadline)
@@ -312,7 +317,7 @@ struct SettingsSidebar: View {
 
     private func groupRow(_ group: SettingsGroup) -> some View {
         let on = selection == group
-        return Button {
+        return InkTapArea {
             select(group)
         } label: {
             HStack(spacing: Tokens.Spacing.s3) {
@@ -343,7 +348,6 @@ struct SettingsSidebar: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(group.identifier)
     }
@@ -466,7 +470,7 @@ private struct GroupSections: View {
 
     @ViewBuilder private var general: some View {
         Section {
-            Picker(selection: Binding(get: { settings.language }, set: { settings.setLanguage($0) })) {
+            InkPicker(selection: Binding(get: { settings.language }, set: { settings.setLanguage($0) })) {
                 ForEach(AppLanguage.allCases) { language in
                     Text(language.title).tag(language)
                 }
@@ -478,8 +482,8 @@ private struct GroupSections: View {
             HStack {
                 SettingLabel("Open at startup", scope: .followsYou)
                 Spacer(minLength: Tokens.Spacing.s3)
-                Menu {
-                    Picker(selection: Binding(get: { settings.startup }, set: { settings.setStartup($0) })) {
+                InkMenuButton {
+                    InkPicker(selection: Binding(get: { settings.startup }, set: { settings.setStartup($0) }), kind: .inline) {
                         ForEach(StartupChoice.allCases) { Text(verbatim: $0.title).tag($0) }
                     } label: { EmptyView() }
                 } label: {
@@ -490,7 +494,7 @@ private struct GroupSections: View {
                 .accessibilityIdentifier("settings.startup")
             }
             .settingsRow("settings.startup")
-            Toggle(isOn: flag(SyncedSetting.resume)) {
+            InkToggle(isOn: flag(SyncedSetting.resume)) {
                 SettingLabel("Resume where you left off", detail: "Same page as when you left the notebook", scope: .followsYou)
             }
             .accessibilityIdentifier("settings.resume")
@@ -511,8 +515,7 @@ private struct GroupSections: View {
                     scope: .thisDevice
                 )
                 Spacer(minLength: Tokens.Spacing.s2)
-                Button("Switch library…") { push(.location) }
-                    .buttonStyle(.inkBar)
+                InkButton("Switch library…", variant: .secondary) { push(.location) }
                 .fixedSize()
                 .accessibilityIdentifier("settings.location")
             }
@@ -528,7 +531,7 @@ private struct GroupSections: View {
         }
         Section {
             // Flow 11: contextual tips, one at a time.
-            Toggle(isOn: Binding(get: { tips.isEnabled }, set: { on in
+            InkToggle(isOn: Binding(get: { tips.isEnabled }, set: { on in
                 tips.setEnabled(on)
                 SettingsNotice.shared.show(on ? L10n.tr("Tips are on. One at a time, when you meet something new.") : L10n.tr("Tips are off"))
             })) {
@@ -539,13 +542,12 @@ private struct GroupSections: View {
             HStack {
                 SettingLabel(Text(verbatim: AO.tr("Show tips again")), detail: Text(verbatim: tips.seenLine))
                 Spacer(minLength: Tokens.Spacing.s3)
-                Button {
+                InkButton(variant: .secondary) {
                     tips.reset()
                     SettingsNotice.shared.show(L10n.tr("Tips reset. They come back one at a time."))
                 } label: {
                     Text("Reset")
                 }
-                .buttonStyle(.inkBar)
                 .fixedSize()
                 .disabled(tips.seen.isEmpty)
                 .accessibilityLabel(Text("Reset tips"))
@@ -553,7 +555,7 @@ private struct GroupSections: View {
             }
             .settingsRow("settings.resetTips")
             // UI-15: the first run again.
-            Button {
+            InkTapArea {
                 close()
                 FirstRun.shared.showAgain()
             } label: {
@@ -566,11 +568,10 @@ private struct GroupSections: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("settings.welcome")
             .settingsRow("settings.welcome")
             // The sample notebook of the first run, as a new copy.
-            Button {
+            InkTapArea {
                 if let entry = store.addWelcomeNotebook() {
                     SettingsNotice.shared.show(CG.tr("“\(entry.name)” is in your library"))
                 }
@@ -585,11 +586,10 @@ private struct GroupSections: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(!store.canAddWelcomeNotebook)
             .accessibilityIdentifier("settings.welcomeNotebook")
             .settingsRow("settings.welcomeNotebook")
-            Button(action: openSystemSettings) {
+            InkTapArea(action: openSystemSettings) {
                 HStack {
                     SettingLabel("Open iOS Settings", detail: "Permissions for the microphone, camera and photos")
                     Spacer()
@@ -598,7 +598,6 @@ private struct GroupSections: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
         } header: {
             SettingsSectionHeader("Tips")
         }
@@ -669,7 +668,7 @@ private struct GroupSections: View {
         }
         eyeComfort
         Section {
-            Toggle(isOn: Binding(get: { display.eink }, set: { display.setEink($0) })) {
+            InkToggle(isOn: Binding(get: { display.eink }, set: { display.setEink($0) })) {
                 SettingLabel(Text(display: "E-ink mode"), detail: Text("No animation, high contrast, larger buttons"), scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.eink")
@@ -713,18 +712,13 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.eyeSchedule")
             .settingsRow("settings.eyeSchedule")
-            HStack {
-                SettingLabel("Warmth", scope: .followsYou)
-                Spacer(minLength: Tokens.Spacing.s3)
-                Slider(value: Binding(get: { value.strength }, set: { s in
-                    var v = settings.eyeComfort
-                    v.strength = s
-                    settings.setEyeComfort(v)
-                }), in: 0.1...1, step: 0.05)
-                .frame(maxWidth: 200)
-                .accessibilityLabel(Text("Warmth"))
-                .accessibilityIdentifier("settings.warmth")
-            }
+            InkSlider(Text("Warmth"), value: Binding(get: { value.strength }, set: { s in
+                var v = settings.eyeComfort
+                v.strength = s
+                settings.setEyeComfort(v)
+            }), in: 0.1...1, step: 0.05, valueText: Text(value.strength, format: .percent.precision(.fractionLength(0))),
+                      hint: SettingScope.followsYou.line(colors))
+            .accessibilityIdentifier("settings.warmth")
             .disabled(!value.on)
             .settingsRow("settings.warmth")
         } header: {
@@ -744,7 +738,7 @@ private struct GroupSections: View {
             gestureRow("Two-finger tap", key: SyncedSetting.twoFingerTap, action: L10n.tr("Undo"), identifier: "settings.twoFingerTap")
             gestureRow("Three-finger tap", key: SyncedSetting.threeFingerTap, action: L10n.tr("Redo"), identifier: "settings.threeFingerTap")
             tapTimeoutRow(identifier: "settings.tapTimeout")
-            Button {
+            InkTapArea {
                 select(.pen)
             } label: {
                 HStack {
@@ -756,7 +750,6 @@ private struct GroupSections: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
         } header: {
             SettingsSectionHeader("Gestures")
         } footer: {
@@ -786,8 +779,8 @@ private struct GroupSections: View {
             SettingLabel(Text(verbatim: AO.tr("Tap timeout")), detail: Text(verbatim: AO.tr("How long a two- or three-finger tap may take")),
                          scope: .followsYou)
             Spacer(minLength: Tokens.Spacing.s3)
-            Menu {
-                Picker(selection: Binding(get: { settings.tapTimeout }, set: { settings.setTapTimeout($0) })) {
+            InkMenuButton {
+                InkPicker(selection: Binding(get: { settings.tapTimeout }, set: { settings.setTapTimeout($0) }), kind: .inline) {
                     ForEach(TapTimeout.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: { EmptyView() }
             } label: {
@@ -804,8 +797,8 @@ private struct GroupSections: View {
         HStack {
             SettingLabel(title, scope: .followsYou)
             Spacer(minLength: Tokens.Spacing.s3)
-            Menu {
-                Picker(selection: flag(key)) {
+            InkMenuButton {
+                InkPicker(selection: flag(key), kind: .inline) {
                     Text(verbatim: action).tag(true)
                     Text("Nothing").tag(false)
                 } label: { EmptyView() }
@@ -823,7 +816,7 @@ private struct GroupSections: View {
 
     @ViewBuilder private var documents: some View {
         Section {
-            Picker(selection: $epubTheme) {
+            InkPicker(selection: $epubTheme) {
                 ForEach(EpubTheme.allCases) { theme in
                     Text(theme.title).tag(theme.rawValue)
                 }
@@ -836,7 +829,7 @@ private struct GroupSections: View {
             }
             .accessibilityIdentifier("settings.epubTheme")
             .settingsRow("settings.epubTheme")
-            Toggle(isOn: $epubScroll) {
+            InkToggle(isOn: $epubScroll) {
                 SettingLabel("Scroll instead of pages", detail: "For books you open for the first time", scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.epubScroll")
@@ -875,19 +868,13 @@ private struct GroupSections: View {
     @ViewBuilder private var study: some View {
         Section {
             if let newPerDay {
-                Stepper(value: Binding(get: { newPerDay }, set: { setNewPerDay($0) }), in: 0...999, step: 5) {
-                    HStack {
-                        SettingLabel("New cards per day", detail: "For decks that use the default preset", scope: .followsYou)
-                        Spacer(minLength: Tokens.Spacing.s2)
-                        Text(verbatim: L10n.number(newPerDay))
-                            .monospacedDigit()
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                }
+                InkStepper(Text("New cards per day"), value: Binding(get: { newPerDay }, set: { setNewPerDay($0) }), in: 0...999, step: 5,
+                           hint: SettingScope.followsYou.hint(Text("For decks that use the default preset"), colors))
+                    .font(.subheadline.weight(.medium))
                 .accessibilityIdentifier("settings.newPerDay")
                 .settingsRow("settings.newPerDay")
             }
-            Toggle(isOn: flag(SyncedSetting.showStreak)) {
+            InkToggle(isOn: flag(SyncedSetting.showStreak)) {
                 SettingLabel("Show streak", detail: "In Study and after a review", scope: .followsYou)
             }
             .accessibilityIdentifier("settings.streak")
@@ -898,10 +885,10 @@ private struct GroupSections: View {
         }
         .task(id: store.backend == nil) { newPerDay = defaultPreset?.newPerDay }
         Section {
-            Toggle(isOn: $showScratch) { SettingLabel(Text(s: "Show scratch area"), scope: .thisDevice) }
+            InkToggle(isOn: $showScratch) { SettingLabel(Text(s: "Show scratch area"), scope: .thisDevice) }
                 .accessibilityIdentifier("settings.studyScratch")
                 .settingsRow("settings.studyScratch")
-            Toggle(isOn: $showIntervals) { SettingLabel(Text(s: "Show next interval on buttons"), scope: .thisDevice) }
+            InkToggle(isOn: $showIntervals) { SettingLabel(Text(s: "Show next interval on buttons"), scope: .thisDevice) }
                 .accessibilityIdentifier("settings.studyIntervals")
                 .settingsRow("settings.studyIntervals")
         } header: {
@@ -932,13 +919,13 @@ private struct GroupSections: View {
     @ViewBuilder private var privacy: some View {
         let value = lock.value
         Section {
-            Toggle(isOn: Binding(get: { value.on }, set: { on in Task { await lock.setOn(on) } })) {
+            InkToggle(isOn: Binding(get: { value.on }, set: { on in Task { await lock.setOn(on) } })) {
                 SettingLabel(Text(verbatim: EL.tr("Lock Inkstead")), detail: Text(verbatim: lockLine), scope: .thisDevice)
             }
             .disabled(!SystemAuth.isAvailable && !value.on)
             .accessibilityIdentifier("applock.toggle")
             .settingsRow("applock.toggle")
-            Toggle(isOn: Binding(get: { value.quickCapture }, set: { lock.setQuickCapture($0) })) {
+            InkToggle(isOn: Binding(get: { value.quickCapture }, set: { lock.setQuickCapture($0) })) {
                 SettingLabel("Allow quick capture while locked", detail: "A new blank note opens, nothing else shows", scope: .thisDevice)
             }
             .disabled(!value.on)
@@ -949,23 +936,11 @@ private struct GroupSections: View {
         }
         Section {
             ForEach(AppLockAfter.allCases) { after in
-                Button {
+                InkChoiceRow(isSelected: value.afterMinutes == after.rawValue) {
                     lock.setAfter(after)
                 } label: {
-                    HStack {
-                        Text(verbatim: AppLockSettingsText.after(after))
-                            .foregroundStyle(colors.onSurface)
-                        Spacer()
-                        if value.afterMinutes == after.rawValue {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(colors.accent)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .contentShape(Rectangle())
+                    Text(verbatim: AppLockSettingsText.after(after))
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(value.afterMinutes == after.rawValue ? .isSelected : [])
                 .accessibilityIdentifier("applock.after.\(after.rawValue)")
                 .settingsRow(after == .immediately ? "applock.after" : "applock.after.\(after.rawValue)")
             }
@@ -983,8 +958,7 @@ private struct GroupSections: View {
             HStack {
                 SettingLabel("See what others see", detail: "The same blank screen shows in the app switcher")
                 Spacer(minLength: Tokens.Spacing.s3)
-                Button("Preview lock screen") { previewsLock = true }
-                    .buttonStyle(.inkBar)
+                InkButton("Preview lock screen", variant: .secondary) { previewsLock = true }
                     .fixedSize()
                     .accessibilityIdentifier("settings.lockPreview")
             }
@@ -1037,7 +1011,7 @@ private struct GroupSections: View {
     @ViewBuilder private var accessibility: some View {
         Section {
             TextSizeRow(identifier: "settings.textSize")
-            Toggle(isOn: Binding(get: { display.increaseContrast }, set: { display.setIncreaseContrast($0) })) {
+            InkToggle(isOn: Binding(get: { display.increaseContrast }, set: { display.setIncreaseContrast($0) })) {
                 SettingLabel("Increase contrast", detail: "Darker text and lines in every theme", scope: .thisDevice)
             }
             .accessibilityIdentifier("settings.contrast")
@@ -1045,8 +1019,8 @@ private struct GroupSections: View {
             HStack {
                 SettingLabel("Reduce motion", scope: .followsYou)
                 Spacer(minLength: Tokens.Spacing.s3)
-                Menu {
-                    Picker(selection: flag(SyncedSetting.reduceMotion)) {
+                InkMenuButton {
+                    InkPicker(selection: flag(SyncedSetting.reduceMotion), kind: .inline) {
                         Text("Follows the system").tag(false)
                         Text("On").tag(true)
                     } label: { EmptyView() }
@@ -1065,12 +1039,12 @@ private struct GroupSections: View {
             Text(verbatim: AO.tr("Text size works on top of the size set in iPadOS Settings › Accessibility. With Reduce motion on, nothing slides or zooms. E-ink mode is under Appearance."))
         }
         Section {
-            Toggle(isOn: flag(SyncedSetting.announceToolChanges)) {
+            InkToggle(isOn: flag(SyncedSetting.announceToolChanges)) {
                 SettingLabel(Text(verbatim: AL.tr("Say the tool when it changes")), scope: .followsYou)
             }
             .accessibilityIdentifier("settings.announceTool")
             .settingsRow("settings.announceTool")
-            Toggle(isOn: flag(SyncedSetting.announceRemoteChanges)) {
+            InkToggle(isOn: flag(SyncedSetting.announceRemoteChanges)) {
                 SettingLabel(
                     Text(verbatim: AL.tr("Say when another device adds to the page")),
                     detail: Text(verbatim: AL.tr("\"New content from …\", at most every 30 seconds")), scope: .followsYou
