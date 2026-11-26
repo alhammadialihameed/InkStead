@@ -143,7 +143,7 @@ class LooksActions(
         val host = snackbar ?: return
         scope.launch {
             val result = host.showSnackbar(
-                context.getString(R.string.looks_unpinned_toast, org.inkstead.app.ui.shownName(item)),
+                context.getString(R.string.looks_unpinned_toast, if (item.titleHidden) context.getString(R.string.applock_locked_notebook) else item.name),
                 actionLabel = context.getString(R.string.undo),
                 duration = androidx.compose.material3.SnackbarDuration.Short,
             )
