@@ -33073,6 +33073,29 @@
           }
         }
       }
+    },
+    "Tap again for its panel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap again for its panel"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik nog eens voor het paneel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط مرة أخرى لفتح لوحته"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

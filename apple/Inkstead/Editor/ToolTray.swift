@@ -213,12 +213,16 @@ private struct ToolOptionsContent: View {
                     }
                 }
                 if model.shapeKind.isPointKind {
-                    // Point by point (PEN-33, shapes T10): the hint above the page on a tablet.
-                    Text(canvas: "Tap the first point to close · Done")
+                    // Point by point (PEN-33, shapes T10): the hint, and Done as a real button once there is a line.
+                    Text(canvas: "Tap the first point to close")
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .lineLimit(2)
                         .frame(maxWidth: 220)
+                    if model.pointShapePoints.count > 1 {
+                        InkButton(CanvasL10n.tr("Done"), variant: .secondary) { model.finishPointShape() }
+                            .accessibilityIdentifier("shape.pointsDone")
+                    }
                 }
             }
             .frame(maxHeight: .infinity)
@@ -332,6 +336,8 @@ struct PhoneToolBar: View {
             PenBoxView(model: model)
                 .inkThemed()
                 .presentationDetents(sheetDetents)
+                // f12_fill_phone: no scrim; the page stays live under the pen box up to its middle height.
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .sheet(isPresented: $model.showsMoreTools) {
             MoreToolsView(model: model) { model.showsMoreTools = false }
@@ -356,6 +362,12 @@ struct PhoneToolBar: View {
             PenBoxButton(model: model)
             separator
             if width { widthButton }
+            // A shape made point by point (shapes T10): Done ends it, on the phone too.
+            if model.canvasDrawsPointShape, model.pointShapePoints.count > 1 {
+                InkButton(CanvasL10n.tr("Done"), variant: .secondary) { model.finishPointShape() }
+                    .fixedSize()
+                    .accessibilityIdentifier("shape.pointsDone")
+            }
             barIcon(model.toolIsOffBar ? model.offBarIcon : .tools, label: CanvasL10n.tr("More tools"), id: "tool.moreTools",
                     isOn: model.toolIsOffBar) {
                 model.showsMoreTools = true
@@ -480,13 +492,32 @@ struct PhoneToolBar: View {
                     .transition(.scale(scale: 0.4).combined(with: .opacity)
                         .animation(InkMotion.movement(Tokens.Motion.select)?.delay(Double(index) * 0.02)))
             }
+            // f12_fan_phone: over the tool in hand, what a second tap does.
+            if let active = zip(fan, spots).first(where: { isActive($0.0) }) {
+                let spot = CGPoint(x: active.1.x, y: active.1.y - Self.item / 2 - Tokens.Spacing.s3)
+                Text("Tap again for its panel")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(colors.surfaceRaised))
+                    .fixedSize()
+                    .position(layoutDirection == .rightToLeft ? CGPoint(x: barWidth - spot.x, y: spot.y) : spot)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
         }
         .frame(width: barWidth, height: 1, alignment: .topLeading)
     }
 
+    /// Whether `item` is the tool in hand (More tools: a tool from there is).
+    private func isActive(_ item: ToolbarTool) -> Bool {
+        item.editorTool == nil ? model.toolIsOffBar : model.tool == item.editorTool
+    }
+
     private func fanItem(_ item: ToolbarTool) -> some View {
         let isMore = item.editorTool == nil
-        let isActive = isMore ? model.toolIsOffBar : model.tool == item.editorTool
+        let isActive = isActive(item)
         let isHovered = hovered == item.accessibilityID
         return InkTapArea {
             pick(item)
@@ -505,6 +536,7 @@ struct PhoneToolBar: View {
         .largeToolbarLabel(item.title)
         .accessibilityIdentifier(item.accessibilityID)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityHint(isActive ? Text("Tap again for its panel") : Text(verbatim: ""))
     }
 
     private func pick(_ item: ToolbarTool) {
