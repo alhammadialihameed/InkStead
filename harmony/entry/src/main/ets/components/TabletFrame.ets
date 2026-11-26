@@ -60,7 +60,12 @@ export struct TabletFrame {
       })
 
       Column() {
-        FrameHeader({ titleId: this.place, showSettings: false, onQuickSwitch: this.onQuickSwitch })
+        FrameHeader({
+          titleId: this.place,
+          folderPath: this.folderPath,
+          showSettings: false,
+          onQuickSwitch: this.onQuickSwitch
+        })
         PlaceContent({
           place: this.place,
           folderPath: $folderPath,

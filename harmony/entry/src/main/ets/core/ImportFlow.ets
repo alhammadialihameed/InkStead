@@ -59,11 +59,11 @@ export const IMPORT_APPS: ImportApp[] = [
   new ImportApp('goodnotes', 'Goodnotes', 'G', 'handwriting', 'files', 'notebookImporter', ['.goodnotes']),
   new ImportApp('notability', 'Notability', 'N', 'handwriting', 'files', 'notebookImporter', ['.note']),
   new ImportApp('onenote', 'OneNote', 'O', 'handwriting', 'appExport', 'exchange', ['.one', '.onepkg', '.mht', '.mhtml']),
-  new ImportApp('noteful', 'Noteful', 'N', 'handwriting', 'files', 'nothing', ['.pdf']),
+  new ImportApp('noteful', 'Noteful', 'Nf', 'handwriting', 'files', 'nothing', ['.pdf']),
   new ImportApp('starnote', 'StarNote', 'S', 'handwriting', 'files', 'nothing', ['.pdf']),
-  new ImportApp('obsidian', 'Obsidian', 'O', 'text', 'folder', 'exchange', []),
+  new ImportApp('obsidian', 'Obsidian', 'Ob', 'text', 'folder', 'exchange', []),
   new ImportApp('evernote', 'Evernote', 'E', 'text', 'appExport', 'exchange', ['.enex']),
-  new ImportApp('niman', 'Niman', 'N', 'text', 'folder', 'exchange', []),
+  new ImportApp('niman', 'Niman', 'Ni', 'text', 'folder', 'exchange', []),
   new ImportApp('other', 'Other files', '+', 'other', 'files', 'nothing', []),
   new ImportApp('inkstead', 'Inkstead', 'I', 'other', 'archive', 'exchange', ['.zip'])
 ];

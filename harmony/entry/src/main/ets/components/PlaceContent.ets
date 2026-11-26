@@ -41,7 +41,7 @@ export struct PlaceContent {
           onOpenSync: this.onOpenSync
         })
       } else if (this.place === 'recent') {
-        RecentView({ onOpenItem: this.onOpenItem })
+        RecentView({ onOpenItem: this.onOpenItem, onPlace: this.onPlace })
       } else if (this.place === 'pinned') {
         PinnedView({ onOpenItem: this.onOpenItem })
       } else if (this.place === 'tags') {

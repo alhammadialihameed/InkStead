@@ -42,6 +42,7 @@ export struct PhoneFrame {
             if (tab.id === 'notes') {
               FrameHeader({
                 titleId: this.place,
+                folderPath: this.folderPath,
                 showSettings: true,
                 showBack: this.canGoBack(),
                 onOpenSettings: this.onOpenSettings,

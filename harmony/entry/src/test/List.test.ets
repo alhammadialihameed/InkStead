@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import libraryFlowTest from './LibraryFlow.test';
 import zoomWindowTest from './ZoomWindow.test';
 import systemSearchSettingTest from './SystemSearchSetting.test';
 import appLockNowTest from './AppLockNow.test';
@@ -193,4 +194,5 @@ export default function testsuite() {
   reminderPrivacyTest();
   waitingIntentsTest();
   foldTest();
+  libraryFlowTest();
 }

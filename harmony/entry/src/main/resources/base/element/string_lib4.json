@@ -1,0 +1,132 @@
+{
+  "string": [
+    {
+      "name": "lib4_library",
+      "value": "Library"
+    },
+    {
+      "name": "lib4_context_root",
+      "value": "Library ›"
+    },
+    {
+      "name": "lib4_recording",
+      "value": "Recording"
+    },
+    {
+      "name": "lib4_recording_hint",
+      "value": "Audio with your notes"
+    },
+    {
+      "name": "lib4_scan_document",
+      "value": "Scan document"
+    },
+    {
+      "name": "lib4_scan_document_hint",
+      "value": "Paper to a page"
+    },
+    {
+      "name": "lib4_import_ellipsis",
+      "value": "Import…"
+    },
+    {
+      "name": "lib4_newest_first",
+      "value": "Newest first"
+    },
+    {
+      "name": "lib4_oldest_first",
+      "value": "Oldest first"
+    },
+    {
+      "name": "lib4_smallest_first",
+      "value": "Smallest first"
+    },
+    {
+      "name": "lib4_largest_first",
+      "value": "Largest first"
+    },
+    {
+      "name": "lib4_a_to_z",
+      "value": "A to Z"
+    },
+    {
+      "name": "lib4_z_to_a",
+      "value": "Z to A"
+    },
+    {
+      "name": "lib4_moved_to",
+      "value": "Moved to %s"
+    },
+    {
+      "name": "lib4_moved_to_library",
+      "value": "Moved to the library"
+    },
+    {
+      "name": "lib4_moved_to_trash",
+      "value": "“%s” moved to Trash"
+    },
+    {
+      "name": "lib4_pinned_badge",
+      "value": "Pinned"
+    },
+    {
+      "name": "lib4_more_for",
+      "value": "More for “%s”"
+    },
+    {
+      "name": "lib4_recent_empty",
+      "value": "Nothing opened yet"
+    },
+    {
+      "name": "lib4_recent_empty_line",
+      "value": "Notebooks, notes and PDFs you open show up here, newest first."
+    },
+    {
+      "name": "lib4_go_all_notes",
+      "value": "Go to All notes"
+    },
+    {
+      "name": "lib4_pinned_empty",
+      "value": "Nothing pinned yet"
+    },
+    {
+      "name": "lib4_pinned_empty_line",
+      "value": "Pin the notebooks you open every day. They stay at the top of your library."
+    },
+    {
+      "name": "lib4_tags_empty",
+      "value": "No tags yet"
+    },
+    {
+      "name": "lib4_tags_empty_line",
+      "value": "Write #exam in a note or on a page and it shows up here, with everything that carries it."
+    },
+    {
+      "name": "lib4_folder_empty_line",
+      "value": "Add a notebook, bring files in, or move things here from your library."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "Quick note"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "One page, right now"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "Got it"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "More"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "Libraries"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "Manage libraries…"
+    }
+  ]
+}

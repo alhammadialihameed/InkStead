@@ -16,7 +16,13 @@ import { ReadingFont } from '../design/ReadingFont';
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
 // overlays inside the screen, over a scrim.
 
-/** Asks for a name (new folder, rename). The text is selected so typing replaces it. */
+/** The HDS dialog shape (PLATFORM-harmony §3): centred, at most 400 vp wide; corners from the design system (xl). */
+const HDS_DIALOG_WIDTH = 400;
+
+/**
+ * Asks for a name (new folder, rename). The text is selected so typing replaces it. In the HDS dialog shape: the title
+ * centred, Cancel and the action as two equal buttons side by side.
+ */
 @Component
 export struct NamePrompt {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -46,14 +52,16 @@ export struct NamePrompt {
 
       Column({ space: Spacing.s4 }) {
         Text(this.heading)
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
+          .textAlign(TextAlign.Center)
           .width('100%')
         if (typeof this.message !== 'string' || this.message.length > 0) {
           Text(this.message)
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurfaceMuted)
+            .textAlign(TextAlign.Center)
             .width('100%')
         }
         InkTextField({
@@ -68,26 +76,35 @@ export struct NamePrompt {
           onDone: () => this.submit()
         })
         Row({ space: Spacing.s2 }) {
-          Blank()
-          InkButton({
-            label: $r('app.string.cancel'),
-            variant: InkButtonVariant.QUIET,
-            onTap: () => this.onCancel()
-          })
-          InkButton({
-            label: this.confirmLabel,
-            variant: InkButtonVariant.PRIMARY,
-            available: this.value.trim().length > 0,
-            controlId: 'namePromptDone',
-            onTap: () => this.submit()
-          })
+          Column() {
+            InkButton({
+              label: $r('app.string.cancel'),
+              variant: InkButtonVariant.QUIET,
+              fill: true,
+              controlId: 'namePromptCancel',
+              onTap: () => this.onCancel()
+            })
+          }
+          .layoutWeight(1)
+          Column() {
+            InkButton({
+              label: this.confirmLabel,
+              variant: InkButtonVariant.PRIMARY,
+              available: this.value.trim().length > 0,
+              fill: true,
+              controlId: 'namePromptDone',
+              onTap: () => this.submit()
+            })
+          }
+          .layoutWeight(1)
         }
         .width('100%')
       }
       .width('90%')
-      .constraintSize({ maxWidth: 420 })
+      .constraintSize({ maxWidth: HDS_DIALOG_WIDTH })
       .padding(Spacing.s6)
       .borderRadius(Radius.xl)
+      .border({ width: 1, color: this.c().outline })
       .backgroundColor(this.c().surfaceRaised)
     }
     .width('100%')
@@ -165,6 +182,7 @@ export struct FolderPicker {
       .borderRadius(Radius.xl)
       .backgroundColor(this.c().surfaceRaised)
       .clip(true)
+      .id('folderPicker')
     }
     .width('100%')
     .height('100%')
@@ -191,6 +209,7 @@ export struct FolderPicker {
     .padding(edges(Spacing.s4 + depth * Spacing.s4, Spacing.s4, 0, 0))
     .enabled(this.allowed(path))
     .onClick(() => this.onPick(path))
+    .id(`moveTo-${path}`)
   }
 
   private allowed(path: string): boolean {
