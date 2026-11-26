@@ -132,6 +132,9 @@ public struct InkCardTypeTile: View {
             }
         }
         .buttonStyle(InkPressButtonStyle())
+        // "Cloze, selected, button": the name is the label, the line under it is the hint.
+        .accessibilityLabel(title)
+        .accessibilityHint(line)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
