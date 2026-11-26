@@ -18,6 +18,12 @@ enum EditorPage {
             .withOffset(CGVector(dx: x * page.width, dy: top - page.minY + y * max(bottom - top, 1)))
     }
 
+    /// The same point for a helper that has only the canvas: the window and the tray are the app under test's.
+    @MainActor
+    static func point(_ canvas: XCUIElement, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        point(XCUIApplication(), canvas, x, y)
+    }
+
     /// Opens a new, empty notebook from the library's New menu: a fresh library's first notebook is the Welcome
     /// notebook, whose text boxes would take a lasso tap.
     @MainActor

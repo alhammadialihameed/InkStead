@@ -85,8 +85,8 @@ final class TextBoxUITests: XCTestCase {
         text.tap()
         // In the upper half: the keyboard covers the lower half, and the page does not yet scroll
         // a box out from under it (on the list for after the Pencil test).
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.38))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.40))
+        let start = EditorPage.point(canvas, 0.2, 0.38)
+        let end = EditorPage.point(canvas, 0.6, 0.40)
         start.press(forDuration: 0.05, thenDragTo: end)
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
@@ -111,8 +111,8 @@ final class TextBoxUITests: XCTestCase {
             XCTAssertTrue(text.waitForExistence(timeout: 5), "no Text in More tools")
         }
         text.tap()
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.74))
-        start.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.76)))
+        let start = EditorPage.point(canvas, 0.2, 0.74)
+        start.press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, 0.76))
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
         let keyboard = app.keyboards.firstMatch

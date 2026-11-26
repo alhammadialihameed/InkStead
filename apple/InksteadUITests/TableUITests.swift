@@ -34,14 +34,14 @@ final class TableUITests: XCTestCase {
         // A table from the long press menu, low on the page; its top left is at the spot and its
         // cells are 96 by 28 pt.
         let spot = CGVector(dx: 0.3, dy: 0.62)
-        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        EditorPage.point(canvas, spot.dx, spot.dy).press(forDuration: 0.8)
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
         table.tap()
         // Leave the new table's selection, so the drag is not a move: tap the empty paper to the
         // right of it. The selection bar sits low on the page, so not there (its Delete is at the
         // bottom right).
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.66)).tap()
+        EditorPage.point(canvas, 0.92, 0.66).tap()
         // The tap on empty paper ends the selection: the selection bar goes.
         XCTAssertTrue(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             !app.otherElements["selectionBar"].firstMatch.exists
@@ -53,7 +53,7 @@ final class TableUITests: XCTestCase {
         let strokes = strokeCount(page)
         let top = page.frame.minY
         let scale = canvas.frame.width / 595.28
-        let start = canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale))
+        let start = EditorPage.point(canvas, spot.dx, spot.dy).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: 600, thenHoldForDuration: 0.1)
         // Scrolled: this page moved up, or left the screen altogether.
         let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !page.exists || page.frame.minY < top - 50 }, object: nil)

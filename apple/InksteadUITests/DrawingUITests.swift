@@ -49,8 +49,8 @@ final class DrawingUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
         let before = strokes(canvas)
 
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25))
+        let start = EditorPage.point(canvas, 0.3, 0.2)
+        let end = EditorPage.point(canvas, 0.7, 0.25)
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(wait(for: canvas, strokes: before + 1), "the stroke was not added")
 

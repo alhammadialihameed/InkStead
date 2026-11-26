@@ -95,8 +95,8 @@ final class LiveMathUITests: XCTestCase {
         XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
         let canvas = app.otherElements["editor.canvas"].firstMatch
         func line(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
-            let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
-            from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+            let from = EditorPage.point(canvas, x0, y0)
+            from.press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, x1, y1))
         }
         // "A = 11" in straight strokes on empty paper below the three lines: an A in three strokes, which
         // the reader takes for nothing else (an x drawn here was read as X or ×, a new name).
