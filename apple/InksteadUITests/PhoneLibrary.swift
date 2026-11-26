@@ -22,12 +22,17 @@ enum PhoneTabs {
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
         let byIdentifier = scope.matching(identifier: symbol).firstMatch
-        if byIdentifier.waitForExistence(timeout: 2) { return byIdentifier }
         // At the largest text sizes the button has no identifier and the symbol is on its image ("book.closed.fill").
-        // Rows can show the same symbol (All notes): the tab is the smallest such button.
-        let candidates = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol)).allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.width > 0 }
-        return candidates.min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height } ?? byIdentifier
+        // Rows can show the same symbol (All notes): the tab is the smallest such button. Right after launch the
+        // tabs may not be there yet, so this looks for either for up to 10 s.
+        let withImage = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol))
+        for _ in 0..<10 {
+            if byIdentifier.exists { return byIdentifier }
+            let candidates = withImage.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 }
+            if let tab = candidates.min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) { return tab }
+            _ = byIdentifier.waitForExistence(timeout: 1)
+        }
+        return byIdentifier
     }
 
     /// The tab named `name` in English ("Notes"), found by its symbol so it works in Arabic and Dutch too.
