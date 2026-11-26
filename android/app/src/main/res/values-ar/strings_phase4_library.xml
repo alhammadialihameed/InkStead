@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 1 (Library): wording from the Android design. -->
+<resources>
+    <string name="sort_heading">الترتيب حسب</string>
+    <string name="sort_newest_first">الأحدث أولًا</string>
+    <string name="sort_oldest_first">الأقدم أولًا</string>
+    <string name="sort_a_to_z">من أ إلى ي</string>
+    <string name="sort_z_to_a">من ي إلى أ</string>
+    <string name="sort_largest_first">الأكبر أولًا</string>
+    <string name="sort_smallest_first">الأصغر أولًا</string>
+    <string name="view_grid">شبكة</string>
+    <string name="view_list">قائمة</string>
+    <string name="lib_items_header">العناصر</string>
+    <string name="looks_unpinned_toast">أُلغي تثبيت «%1$s»</string>
+    <string name="rename_notebook">إعادة تسمية الدفتر</string>
+    <string name="rename_note">إعادة تسمية الملاحظة</string>
+    <string name="rename_folder">إعادة تسمية المجلد</string>
+    <string name="rename_file">إعادة تسمية الملف</string>
+    <string name="name_placeholder_folder">اسم المجلد</string>
+    <string name="name_placeholder_notebook">اسم الدفتر</string>
+    <string name="name_placeholder_note">اسم الملاحظة</string>
+    <string name="name_clear">مسح</string>
+    <string name="recent_intro">آخر ٥٠ عنصرًا فتحتها.</string>
+    <string name="recent_yesterday">أمس</string>
+    <string name="recent_this_week">هذا الأسبوع</string>
+    <string name="recent_earlier">قبل ذلك</string>
+    <string name="empty_recent_line">تظهر هنا الدفاتر والملاحظات وملفات PDF التي تفتحها، الأحدث أولًا.</string>
+    <string name="go_to_all_notes">اذهب إلى كل الملاحظات</string>
+    <string name="pinned_intro">تبقى العناصر المثبتة أعلى «كل الملاحظات» أيضًا.</string>
+    <string name="tags_intro">تأتي الوسوم من الكلمات المسبوقة بـ# في ملاحظاتك وصفحاتك.</string>
+    <string name="empty_folder_line">أضف دفترًا أو استورد ملفات أو انقل عناصر من مكتبتك إلى هنا.</string>
+    <string name="new_in_folder">جديد في هذا المجلد</string>
+    <string name="empty_library_title">ابدأ مكتبتك</string>
+    <string name="empty_library_line">اكتب شيئًا جديدًا، أو انقل ما لديك.</string>
+    <string name="lib_item_more">المزيد لـ«%1$s»</string>
+</resources>

@@ -60,7 +60,7 @@ class LibrarySelectTest {
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement(name)
         compose.onNodeWithTag("nameConfirm").performClick()
-        waitForTag("item-$name")
+        compose.leaveNewFolder(name)
     }
 
     private fun count() = compose.onNodeWithTag("selectCount")

@@ -91,7 +91,7 @@ class PhoneNewFabTest {
     }
 
     @Test
-    fun aFolderFromTheFabShowsInAllNotes() {
+    fun aFolderFromTheFabOpensAndShowsInAllNotes() {
         compose.onNodeWithTag("home-allNotes").performClick()
         waitForTag("library")
         compose.onNodeWithTag("newButton").performClick()
@@ -99,7 +99,7 @@ class PhoneNewFabTest {
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement("Physics")
         compose.onNodeWithTag("nameConfirm").performClick()
-        waitForTag("item-Physics")
+        compose.leaveNewFolder("Physics")
     }
 
     @Test
@@ -131,7 +131,7 @@ class PhoneNewFabTest {
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement("Physics")
         compose.onNodeWithTag("nameConfirm").performClick()
-        waitForTag("item-Physics")
+        compose.leaveNewFolder("Physics")
 
         compose.onNodeWithTag("selectButton").performClick()
         waitForTag("selectionBar")

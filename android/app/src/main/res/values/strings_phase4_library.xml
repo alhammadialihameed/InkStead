@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 1 (Library): wording from the Android design. -->
+<resources>
+    <string name="sort_heading">Sort by</string>
+    <string name="sort_newest_first">Newest first</string>
+    <string name="sort_oldest_first">Oldest first</string>
+    <string name="sort_a_to_z">A to Z</string>
+    <string name="sort_z_to_a">Z to A</string>
+    <string name="sort_largest_first">Largest first</string>
+    <string name="sort_smallest_first">Smallest first</string>
+    <string name="view_grid">Grid</string>
+    <string name="view_list">List</string>
+    <string name="lib_items_header">Items</string>
+    <string name="looks_unpinned_toast">“%1$s” unpinned</string>
+    <string name="rename_notebook">Rename notebook</string>
+    <string name="rename_note">Rename note</string>
+    <string name="rename_folder">Rename folder</string>
+    <string name="rename_file">Rename file</string>
+    <string name="name_placeholder_folder">Folder name</string>
+    <string name="name_placeholder_notebook">Notebook name</string>
+    <string name="name_placeholder_note">Note name</string>
+    <string name="name_clear">Clear</string>
+    <string name="recent_intro">The last 50 things you opened.</string>
+    <string name="recent_yesterday">Yesterday</string>
+    <string name="recent_this_week">This week</string>
+    <string name="recent_earlier">Earlier</string>
+    <string name="empty_recent_line">Notebooks, notes and PDFs you open show up here, newest first.</string>
+    <string name="go_to_all_notes">Go to All notes</string>
+    <string name="pinned_intro">Pinned items also stay on top of All notes.</string>
+    <string name="tags_intro">Tags come from #words in your notes and on your pages.</string>
+    <string name="empty_folder_line">Add a notebook, bring files in, or move things here from your library.</string>
+    <string name="new_in_folder">New in this folder</string>
+    <string name="empty_library_title">Start your library</string>
+    <string name="empty_library_line">Write something new, or bring what you already have.</string>
+    <string name="lib_item_more">More for %1$s</string>
+</resources>

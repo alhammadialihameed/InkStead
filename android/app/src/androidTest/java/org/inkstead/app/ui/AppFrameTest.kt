@@ -368,7 +368,7 @@ class AppFrameTest {
         tablet()
 
         create("Folder")
-        waitForTag("item-New folder")
+        compose.leaveNewFolder("New folder")
         compose.onNodeWithTag("item-New folder").performTouchInput { longClick() }
         compose.onNodeWithTag("menuTrash").performClick()
         waitForTag("emptyState")
