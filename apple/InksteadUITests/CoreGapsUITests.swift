@@ -69,8 +69,12 @@ final class CoreGapsUITests: XCTestCase {
         // The row by its identifier, or by its name where the Form row carries the button (InkTapArea in a List).
         let add = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
                                                    "settings.welcomeNotebook", "Add the Welcome notebook again")).firstMatch
-        for _ in 0..<5 where !(add.exists && add.isHittable) {
-            app.swipeUp()
+        // Swipe the General list itself: on an iPad Settings has two columns, and the app's middle is not the list.
+        // The list makes a row only when it scrolls into view.
+        let generalList = app.collectionViews.containing(NSPredicate(format: "identifier == %@", "settings.language")).firstMatch
+        for _ in 0..<6 where !(add.exists && add.isHittable) {
+            let list: XCUIElement = generalList.exists ? generalList : app
+            list.swipeUp()
         }
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add the Welcome notebook again")
         XCTAssertTrue(add.isEnabled)
