@@ -14,7 +14,7 @@ import XCTest
 enum PhoneTabs {
     /// The tabs in order, as PhoneRootView makes them: Today, Notes, Study, Tasks, Voice. Their symbols come from
     /// the app (PhoneRootView, LibrarySection.systemImage, #772); change them together.
-    static let symbols = ["calendar", "text.book.closed", "book", "checklist", "mic"]
+    static let symbols = ["calendar", "text.book.closed", "graduationcap", "checklist", "mic"]
     static let names = ["Today", "Notes", "Study", "Tasks", "Voice"]
 
     /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.

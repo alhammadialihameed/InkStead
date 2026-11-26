@@ -33,12 +33,19 @@ final class IconRulesTests: XCTestCase {
         XCTAssertEqual(InkIcon.play.systemImage, "play.fill")
     }
 
+    /// Five different glyphs, so the tabs are easy to tell apart (HIG: Tab bars).
+    func testNoTwoTabsShareAGlyph() {
+        let tabs = ["calendar", LibrarySection.allNotes.systemImage, LibrarySection.study.systemImage,
+                    LibrarySection.tasks.systemImage, LibrarySection.voiceNotes.systemImage]
+        XCTAssertEqual(Set(tabs).count, tabs.count, "two tabs share a symbol: \(tabs)")
+    }
+
     func testTheTabIconsAreTheDesignsInSymbols() {
         XCTAssertEqual(LibrarySection.allNotes.systemImage, "text.book.closed")
-        XCTAssertEqual(LibrarySection.study.systemImage, "book")
+        XCTAssertEqual(LibrarySection.study.systemImage, "graduationcap")
         XCTAssertEqual(LibrarySection.tasks.systemImage, "checklist")
         XCTAssertEqual(LibrarySection.voiceNotes.systemImage, "mic")
-        for name in ["calendar", "text.book.closed", "book", "checklist", "mic"] {
+        for name in ["calendar", "text.book.closed", "graduationcap", "checklist", "mic"] {
             XCTAssertNotNil(UIImage(systemName: name), "no SF Symbol named \(name)")
         }
     }

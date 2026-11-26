@@ -48,7 +48,8 @@ enum LibrarySection: String, CaseIterable, Identifiable, Hashable {
         case .allNotes: "text.book.closed"
         case .tags: "tag"
         case .voiceNotes: "mic"
-        case .study: "book"
+        // Not a second book beside Notes: tab icons must be easy to tell apart (HIG: Tab bars).
+        case .study: "graduationcap"
         case .tasks: "checklist"
         case .trash: "trash"
         }
