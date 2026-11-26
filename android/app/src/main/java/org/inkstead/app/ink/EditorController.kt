@@ -565,7 +565,8 @@ class EditorController(
 
     /** Selects the topmost unlocked object at a point, for a finger long press (PAG-19). */
     fun selectObjectAt(x: Float, y: Float): Boolean {
-        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.contains(x, y) } ?: return false
+        // A finger near an object's edge still takes it (flow 2: holding an object opens its menu).
+        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.inset(-HOLD_SLOP_PT).contains(x, y) } ?: return false
         return select(CanvasSelection(emptyList(), listOf(o.id)))
     }
 
@@ -695,6 +696,9 @@ class EditorController(
 
     /** The page Delete page moved to Deleted pages last, for the toast's Undo (PAG-08). */
     var lastDeletedPage: String? = null
+
+    /** The number the last deleted page had, for "Page 48 deleted" (flow 2, `e2_toast`). */
+    var lastDeletedPageNumber: Int = 0
         private set
 
     /** Moves a page to Deleted pages; its ink is saved first, so it comes back as it was. */
@@ -703,6 +707,7 @@ class EditorController(
         openPages[id]?.let { runCatching { it.save() } }
         notebook.deletePage(id)
         lastDeletedPage = id
+        lastDeletedPageNumber = index + 1
         openPages.remove(id)
         canvasPages.remove(id)
         val next = state.pages.getOrNull(index + 1)?.id ?: state.pages.getOrNull(index - 1)?.id
@@ -1270,3 +1275,6 @@ class EditorController(
         recognitionListeners.clear()
     }
 }
+
+/** How far beside an object a held finger still selects it, in page points. */
+private const val HOLD_SLOP_PT = 8f

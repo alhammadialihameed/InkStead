@@ -128,7 +128,7 @@ internal fun DeletedPagesSheet(
 }
 
 @Composable
-private fun DeletedPageTile(
+internal fun DeletedPageTile(
     deleted: DeletedPage,
     loadSvg: (String) -> String,
     assetFile: ((String) -> java.io.File?)?,

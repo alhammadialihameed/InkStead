@@ -135,7 +135,6 @@ fun ToolTray(
                         side = side,
                     )
                 }
-                moreTools?.invoke()
                 Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
                 if (!compact) PenDefaults.trayColors(pen).forEach { c ->
                     ColorSwatch(
@@ -145,6 +144,8 @@ fun ToolTray(
                     )
                 }
                 MoreColorsButton(onClick = onOpenPenBox)
+                // Flow 2 (`e2_write`): More tools comes last, after the colors.
+                moreTools?.invoke()
             }
             return@Surface
         }
@@ -161,7 +162,8 @@ fun ToolTray(
                 )
             }
             extra?.invoke()
-            moreTools?.invoke()
+            // A phone's floating tray has no room for More tools after the colors; it keeps its place after the tools.
+            if (compact) moreTools?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -178,6 +180,8 @@ fun ToolTray(
                     )
                 }
                 MoreColorsButton(onClick = onOpenPenBox)
+                // Flow 2 (`e2_write`): More tools comes last, after the colors.
+                if (!compact) moreTools?.invoke()
                 if (compact) fingerDrawing?.let { (on, toggle) ->
                     Box(Modifier.size(width = 1.dp, height = 28.dp).background(ink.outline))
                     BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
@@ -278,7 +282,8 @@ private fun ToolButton(
         .clickable(onClick = onClick)
         .semantics {
             contentDescription = label
-            role = Role.Button
+            // One pen in hand at a time: the tools are radios (flow 2, `e2_write`).
+            role = Role.RadioButton
             this.selected = selected
             if (tool == EditorTool.Eraser && mode != null) stateDescription = mode
         }
@@ -373,7 +378,7 @@ fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp 
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = label
-                role = Role.Button
+                role = Role.RadioButton
                 this.selected = selected
             },
     ) {

@@ -180,7 +180,7 @@
     <string name="pen_box">Pen box</string>
     <string name="pen_box_hint">Tap to switch, hold to reorder</string>
     <string name="save_current_pen">Save current pen</string>
-    <string name="delete_preset">Delete pen</string>
+    <string name="delete_preset">Delete preset</string>
     <string name="no_presets">Save your favorite pen</string>
     <string name="close">Close</string>
     <string name="width_mm">%1$s mm</string>
