@@ -34,11 +34,11 @@ final class IconRulesTests: XCTestCase {
     }
 
     func testTheTabIconsAreTheDesignsInSymbols() {
-        XCTAssertEqual(LibrarySection.allNotes.systemImage, "notebook")
+        XCTAssertEqual(LibrarySection.allNotes.systemImage, "text.book.closed")
         XCTAssertEqual(LibrarySection.study.systemImage, "book")
         XCTAssertEqual(LibrarySection.tasks.systemImage, "checklist")
         XCTAssertEqual(LibrarySection.voiceNotes.systemImage, "mic")
-        for name in ["calendar", "notebook", "book", "checklist", "mic"] {
+        for name in ["calendar", "text.book.closed", "book", "checklist", "mic"] {
             XCTAssertNotNil(UIImage(systemName: name), "no SF Symbol named \(name)")
         }
     }
