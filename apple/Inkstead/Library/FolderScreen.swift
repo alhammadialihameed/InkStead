@@ -166,8 +166,9 @@ struct FolderScreen: View {
                 isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                 actions: [
                     InkAlertAction(Text("Cancel"), role: .cancel) { renaming = nil },
-                    InkAlertAction(Text("Rename")) {
-                        if let entry = renaming { store.rename(entry, to: renameText) }
+                    // The alert closes (and clears `renaming`) before it runs the action: take the entry now.
+                    InkAlertAction(Text("Rename")) { [entry = renaming] in
+                        if let entry { store.rename(entry, to: renameText) }
                         renaming = nil
                     },
                 ],
