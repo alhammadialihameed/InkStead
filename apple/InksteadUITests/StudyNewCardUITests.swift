@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// New flashcard (#185, flow 6): + in Study's title bar opens the Simple form; two typed sides and Add card make a
+/// card, the sheet stays for the next one with Undo, a card typed and swiped away comes back (F11), and Advanced is
+/// one tap away with its card types. With SCREENSHOT_DIR it saves the screens.
+final class StudyNewCardUITests: XCTestCase {
+    private var outputDir: URL?
+    private var isPad = true
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty {
+            outputDir = URL(fileURLWithPath: dir, isDirectory: true)
+            try FileManager.default.createDirectory(at: outputDir!, withIntermediateDirectories: true)
+        }
+    }
+
+    @MainActor
+    func testSimpleCardWithTwoTypedSides() throws {
+        isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo.seed"]
+        // English, so Simple and Advanced can be found by their words.
+        app.launchArguments += UITestLaunch.fresh(language: "en")
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
+        openStudy(app)
+
+        let plus = app.buttons["study.newCard"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "New flashcard not in Study's title bar")
+        plus.tap()
+        // Simple is the default: start there even when an earlier run left Advanced.
+        let simple = app.buttons["Simple"].firstMatch
+        XCTAssertTrue(simple.waitForExistence(timeout: 5), "Simple / Advanced not shown")
+        simple.tap()
+
+        let front = app.textFields["newCard.front"].firstMatch
+        XCTAssertTrue(front.waitForExistence(timeout: 5), "Front not shown")
+        let add = app.buttons["newCard.add"].firstMatch
+        XCTAssertTrue(add.exists, "Add card not shown")
+        XCTAssertFalse(add.isEnabled, "Add card works with empty sides")
+        front.tap()
+        front.typeText("What does the mitochondrion make?")
+        let back = app.textFields["newCard.back"].firstMatch
+        back.tap()
+        back.typeText("ATP")
+        shot("card-simple", app)
+        XCTAssertTrue(add.isEnabled, "Add card stays off with two sides")
+        add.tap()
+
+        // The sheet stays, cleared, with the count and Undo.
+        let count = app.staticTexts["newCard.count"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 5), "count not shown")
+        XCTAssertTrue(count.label.contains("1 card added"), "count says \(count.label)")
+        XCTAssertTrue(app.otherElements["library.toast"].firstMatch.waitForExistence(timeout: 3)
+            || app.buttons["toast.action"].firstMatch.exists, "no toast after Add card")
+        XCTAssertTrue(isEmpty(front), "Front not cleared")
+        shot("card-simple-next", app)
+
+        // A second card with Return: Front moves to Back, Back adds it.
+        front.tap()
+        front.typeText("Osmosis\n")
+        back.typeText("Water through a membrane\n")
+        XCTAssertTrue(app.staticTexts["newCard.count"].firstMatch.label.contains("2 cards added"),
+                      "Return did not add the card: \(app.staticTexts["newCard.count"].firstMatch.label)")
+
+        // Typed and swiped away: the card comes back with +, until Done (F11).
+        front.tap()
+        front.typeText("Kept")
+        app.swipeDown(velocity: .fast)
+        let sheetFront = app.textFields["newCard.front"].firstMatch
+        if sheetFront.waitForExistence(timeout: 2), sheetFront.isHittable {
+            // The keyboard took the swipe: one more closes the sheet.
+            app.navigationBars.firstMatch.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        plus.tap()
+        XCTAssertTrue(sheetFront.waitForExistence(timeout: 5), "sheet not open again")
+        XCTAssertEqual(sheetFront.value as? String, "Kept", "the typed card was lost")
+
+        // Advanced is one tap away, with its card types.
+        app.buttons["Advanced"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["newCard.type.bothWays"].firstMatch.waitForExistence(timeout: 5), "card types not shown")
+        XCTAssertTrue(app.buttons["newCard.save"].firstMatch.exists, "Save card not shown")
+        shot("card-advanced", app)
+        app.buttons["newCard.type.bothWays"].firstMatch.tap()
+        app.buttons["newCard.cancel"].firstMatch.tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 5), "sheet did not close")
+        // Cancel kept nothing; leave Simple as the remembered choice.
+        plus.tap()
+        XCTAssertTrue(app.buttons["Simple"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(isEmpty(app.textFields["newCard.front"].firstMatch), "Cancel kept the card")
+        app.buttons["Simple"].firstMatch.tap()
+        app.buttons["newCard.done"].firstMatch.tap()
+    }
+
+    /// An empty field reads as nothing or as its placeholder.
+    @MainActor
+    private func isEmpty(_ field: XCUIElement) -> Bool {
+        let value = field.value as? String ?? ""
+        return value.isEmpty || value == field.placeholderValue
+    }
+
+    @MainActor
+    private func openStudy(_ app: XCUIApplication) {
+        if PhoneLibrary.usesTabletShell(app) {
+            let study = app.buttons["sidebar.study"].firstMatch
+            for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
+            XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
+            study.tap()
+        } else {
+            PhoneTabs.tab(app, 2).tap()
+        }
+    }
+
+    @MainActor
+    private func shot(_ name: String, _ app: XCUIApplication) {
+        guard let outputDir else { return }
+        let device = isPad ? "ipad" : "iphone"
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = "\(device)-en-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        try? shot.pngRepresentation.write(to: outputDir.appendingPathComponent("\(device)-en-\(name).png"))
+    }
+}
