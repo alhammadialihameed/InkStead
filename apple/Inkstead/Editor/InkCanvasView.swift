@@ -1152,7 +1152,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var replayHidden: Set<String> = []
     private var replayLooks: [String: InkItemReplay] = [:]
     private var audioMarkIDs: [String] = []
-    var audioAccent: UIColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 1)
+    var audioAccent: UIColor = UIColor(Tokens.Theme.light.colors.accent)
 
     // The dry bitmap and the page rect it covers.
     private var dryContext: CGContext?
@@ -1259,7 +1259,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func setUp() {
         // Multiple touches, so a resting palm never blocks the pencil (PEN-04).
         isMultipleTouchEnabled = true
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.08
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 4)
@@ -1286,19 +1286,19 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         audioMarksLayer.lineDashPattern = [1.5, 3]
         audioMarksLayer.lineCap = .round
         // The yellow highlighter of the design tokens (ink.hlYellow, #FFE14D).
-        searchLayer.fillColor = UIColor(red: 1, green: 0.882, blue: 0.302, alpha: 0.35).cgColor
-        searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor
+        searchLayer.fillColor = UIColor(Tokens.Ink.hlYellow).withAlphaComponent(0.35).cgColor
+        searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor // ink-content: the edge of a found word's highlighter mark on the page
         searchLayer.lineWidth = 1.5
-        currentSearchLayer.fillColor = UIColor(red: 1, green: 0.847, blue: 0.302, alpha: 0.4).cgColor
+        currentSearchLayer.fillColor = UIColor(red: 1, green: 0.847, blue: 0.302, alpha: 0.4).cgColor // ink-content: the current match's warmer highlighter mark on the page
         currentSearchLayer.lineWidth = 2
         cardMarksLayer.fillColor = UIColor.systemBackground.withAlphaComponent(0.9).cgColor
-        cardMarksLayer.strokeColor = UIColor.systemTeal.cgColor
+        cardMarksLayer.strokeColor = UIColor.systemTeal.cgColor // ink-content: the study card marks drawn on the page, one color on every page
         cardMarksLayer.lineWidth = 1.2
         wetLayer.fillRule = .nonZero
         wetMirrorLayer.fillRule = .nonZero
         // The fill's brush width at the pen tip (flow 12, fill A1).
         fillRingLayer.fillColor = nil
-        fillRingLayer.strokeColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.9).cgColor
+        fillRingLayer.strokeColor = UIColor(Tokens.Theme.light.colors.accent).withAlphaComponent(0.9).cgColor
         fillRingLayer.lineWidth = 1.2
         fillRingLayer.lineDashPattern = [4, 4]
         previewLayer.fillColor = nil
@@ -1310,9 +1310,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         selectionBoxLayer.lineWidth = 1.5
         guidesLayer.fillColor = nil
         guidesLayer.lineWidth = 1
-        guidesLayer.strokeColor = UIColor.systemPink.cgColor
+        guidesLayer.strokeColor = UIColor.systemPink.cgColor // ink-content: the alignment guides on the page, magenta as drawing apps show them
         cursorLayer.fillColor = nil
         cursorLayer.lineWidth = 1
+        // ink-content-begin: the ruler lies on the page as a real ruler, the same on every page
         rulerLayer.fillColor = UIColor(white: 0.97, alpha: 0.82).cgColor
         rulerLayer.strokeColor = UIColor(white: 0.45, alpha: 0.9).cgColor
         rulerLayer.lineWidth = 1
@@ -1321,6 +1322,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         rulerLayer.shadowOffset = CGSize(width: 0, height: 2)
         rulerTicksLayer.fillColor = nil
         rulerTicksLayer.strokeColor = UIColor(white: 0.2, alpha: 0.9).cgColor
+        // ink-content-end
         rulerTicksLayer.lineWidth = 0.6
         mirrorLayer.fillColor = nil
         mirrorLayer.lineDashPattern = [8, 6]
@@ -2154,10 +2156,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             var t = CGAffineTransform(translationX: box.maxX - size - 2, y: box.minY + 2).scaledBy(x: size / 24, y: size / 24)
             guard let path = icon.copy(using: &t) else { continue }
             ctx.saveGState()
-            ctx.setFillColor(UIColor(white: 1, alpha: 0.85).cgColor)
+            ctx.setFillColor(UIColor(white: 1, alpha: 0.85).cgColor) // ink-content: the lock badge drawn on a locked item on the page
             ctx.fillEllipse(in: CGRect(x: box.maxX - size - 4, y: box.minY, width: size + 4, height: size + 4))
             ctx.addPath(path)
-            ctx.setStrokeColor(UIColor(white: 0.3, alpha: 1).cgColor)
+            ctx.setStrokeColor(UIColor(white: 0.3, alpha: 1).cgColor) // ink-content: the lock badge drawn on a locked item on the page
             ctx.setLineWidth(1.4)
             ctx.strokePath()
             ctx.restoreGState()
@@ -2224,7 +2226,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             text.string = event.time.isEmpty ? event.title : "\(event.time)  \(event.title)"
             text.fontSize = min(9, max(6, event.rect.height - 3))
             text.font = UIFont.systemFont(ofSize: 9, weight: .medium)
-            text.foregroundColor = UIColor(white: 0.15, alpha: 1).cgColor
+            text.foregroundColor = UIColor(white: 0.15, alpha: 1).cgColor // ink-content: a calendar event printed on the planner page
             text.contentsScale = 4
             text.truncationMode = .end
             text.alignmentMode = AppSettings.shared.isRightToLeft ? .right : .left
@@ -3447,7 +3449,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The laser's color, a lighter tint on a dark page (Laser T7).
     private var laserColor: CGColor {
-        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor)
+        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor) // ink-content: the laser's default red when the setting is unreadable
         return LaserLook.tint(color, darkPage: appearance.page.isDarkColor)
     }
 
@@ -3758,7 +3760,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         label.string = text
         label.fontSize = bold ? 11 : 9
         label.font = UIFont.monospacedDigitSystemFont(ofSize: 9, weight: bold ? .semibold : .regular)
-        label.foregroundColor = UIColor(white: 0.2, alpha: 1).cgColor
+        label.foregroundColor = UIColor(white: 0.2, alpha: 1).cgColor // ink-content: the numbers printed on the ruler, as its ticks
         label.alignmentMode = .center
         label.contentsScale = 4
         label.bounds = CGRect(x: 0, y: 0, width: 60, height: 14)

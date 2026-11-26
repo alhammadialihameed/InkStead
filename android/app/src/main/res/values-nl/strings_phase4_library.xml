@@ -41,4 +41,10 @@
     <string name="ready_title_banner">Je bibliotheek staat klaar.</string>
     <string name="lib_add_library">Bibliotheek toevoegen…</string>
     <string name="lib_manage_libraries">Bibliotheken beheren…</string>
+    <string name="toast_moved_to">“%1$s” naar %2$s verplaatst</string>
+    <plurals name="select_moved_to">
+        <item quantity="one">%1$d onderdeel naar %2$s verplaatst</item>
+        <item quantity="other">%1$d onderdelen naar %2$s verplaatst</item>
+    </plurals>
+    <string name="rail_open_menu">Menu openen</string>
 </resources>

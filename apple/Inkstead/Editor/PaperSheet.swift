@@ -90,7 +90,7 @@ struct TemplatePickerSheet: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Button {
+            InkTapArea {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
@@ -99,7 +99,6 @@ struct TemplatePickerSheet: View {
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel("Close")
             .accessibilityIdentifier("template.close")
             Text(title)
@@ -108,7 +107,7 @@ struct TemplatePickerSheet: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
             if isAdding, let onScan {
-                Button(action: onScan) {
+                InkTapArea(action: onScan) {
                     Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
@@ -117,7 +116,6 @@ struct TemplatePickerSheet: View {
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityHint(Text(scan: "Scan paper into new pages after this one"))
                 .accessibilityIdentifier("template.scan")
             } else {
@@ -176,7 +174,7 @@ struct TemplatePickerSheet: View {
                   spacing: 20) {
             ForEach(papers, id: \.self) { name in
                 let selected = paper.template == name
-                Button {
+                InkTapArea {
                     paper.template = name
                 } label: {
                     VStack(spacing: Tokens.Spacing.s2) {
@@ -194,7 +192,6 @@ struct TemplatePickerSheet: View {
                             .multilineTextAlignment(.center)
                     }
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(PaperTemplate.title(name))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("template.\(name)")
@@ -232,12 +229,11 @@ struct TemplatePickerSheet: View {
                         radio(place)
                     }
                 }
-                Toggle(isOn: $useForNewPages) {
+                InkToggle(isOn: $useForNewPages) {
                     Text("Use for new pages")
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurface)
                 }
-                .tint(colors.accent)
                 .accessibilityIdentifier("template.useForNew")
             }
             Text(note)
@@ -266,19 +262,18 @@ struct TemplatePickerSheet: View {
 
     private func swatch(_ name: String, hex: String) -> some View {
         let selected = (PaperColors.name(paper.color) ?? "white") == name
-        return Button {
+        return InkTapArea {
             paper.color = PaperColors.normalized(name)
         } label: {
             Circle()
                 .fill(Color(uiColor: PaperColors.uiColor(hex)))
-                .overlay(Circle().strokeBorder(colors.outlineStrong.opacity(selected ? 0 : 0.6), lineWidth: 1))
+                .overlay(Circle().strokeBorder(selected ? Color.clear : colors.outline, lineWidth: 1))
                 .frame(width: 30, height: 30)
                 .padding(4)
                 .overlay(Circle().strokeBorder(selected ? colors.accent : Color.clear, lineWidth: 2))
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: PaperColors.label(name)))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("template.color.\(name)")
@@ -286,7 +281,7 @@ struct TemplatePickerSheet: View {
 
     private func radio(_ place: PagePosition) -> some View {
         let selected = position == place
-        return Button {
+        return InkTapArea {
             position = place
         } label: {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -303,7 +298,6 @@ struct TemplatePickerSheet: View {
             .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("template.where.\(place.rawValue)")
     }
@@ -323,7 +317,7 @@ struct TemplatePickerSheet: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("template.summary")
-            Button {
+            InkTapArea {
                 dismiss()
             } label: {
                 Text("Cancel")
@@ -337,8 +331,7 @@ struct TemplatePickerSheet: View {
                     )
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            Button {
+            InkTapArea {
                 switch sheet {
                 case .add: model.addPage(paper: paper, position: position, useForNewPages: useForNewPages)
                 case .change(let ids):
@@ -356,7 +349,6 @@ struct TemplatePickerSheet: View {
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.accent))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("template.confirm")
         }
         .padding(.horizontal, Tokens.Spacing.s6)
@@ -381,7 +373,7 @@ struct FlowChips: View {
     @ViewBuilder private var chips: some View {
         ForEach(items, id: \.self) { item in
             let on = item == selected
-            Button {
+            InkTapArea {
                 pick(item)
             } label: {
                 Text(verbatim: title(item))
@@ -394,7 +386,6 @@ struct FlowChips: View {
                     .overlay(Capsule().strokeBorder(on ? Color.clear : colors.outline, lineWidth: 1))
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier(id(item))
         }

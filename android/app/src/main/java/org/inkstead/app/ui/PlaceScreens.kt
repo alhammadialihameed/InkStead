@@ -152,7 +152,7 @@ fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
         } else {
             MoveDialog(repository, d.second, onDismiss = { dialog = null }) { target ->
                 dialog = null
-                scope.launch { runCatching { repository.io { moveItem(d.second.path, target) } }; repository.changed() }
+                moveWithUndo(repository, listOf(d.second), target, snackbar, scope, context, failed)
             }
         }
     }

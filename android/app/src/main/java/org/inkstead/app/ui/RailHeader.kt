@@ -62,6 +62,8 @@ fun RailHeader(
     onNew: (String) -> Unit,
     /** M8: the share sheet of the open library, in the library menu (flow 1, Ali 2026-11-26); null hides it. */
     onShareLibrary: (() -> Unit)? = null,
+    /** False in the tablet's modal drawer, whose rail already has New (flow 1, Ali 2026-11-26). */
+    showNew: Boolean = true,
 ) {
     val ink = LocalInkColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -186,58 +188,80 @@ fun RailHeader(
             }
         }
         }
-        var menu by remember { mutableStateOf(false) }
-        val newLabel = stringResource(R.string.new_action)
-        Box {
+        if (showNew) RailNewButton(folder, onNew, compact = false)
+    }
+}
+
+/**
+ * New on a tablet (decision P3 A): the extended FAB in the drawer's header, or the 56 dp FAB in the collapsed rail. Its
+ * menu has the items of the library's New menu, in the same order; a pick is made in the folder on screen.
+ */
+@Composable
+fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean) {
+    val ink = LocalInkColors.current
+    var menu by remember { mutableStateOf(false) }
+    val newLabel = stringResource(R.string.new_action)
+    Box {
+        // The same tag as the phone's FAB and the toolbar's New: one New on each screen.
+        // One button named New for TalkBack (the label is also its text).
+        // The tag goes first: clearAndSetSemantics clears what comes after it.
+        val semantics = Modifier
+            .testTag("newButton")
+            .clearAndSetSemantics {
+                contentDescription = newLabel
+                role = androidx.compose.ui.semantics.Role.Button
+                onClick { menu = true; true }
+            }
+        if (compact) {
+            // The collapsed rail's 56 dp FAB (flow 1, Ali 2026-11-26), its menu dropping below it.
+            androidx.compose.material3.FloatingActionButton(
+                onClick = { menu = true },
+                containerColor = ink.accentContainer,
+                contentColor = ink.onAccentContainer,
+                shape = RoundedCornerShape(16.dp),
+                modifier = semantics,
+            ) { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) }
+        } else {
             ExtendedFloatingActionButton(
                 onClick = { menu = true },
                 containerColor = ink.accentContainer,
                 contentColor = ink.onAccentContainer,
                 icon = { Icon(painterResource(R.drawable.ic_plus), contentDescription = null) },
                 text = { Text(stringResource(R.string.new_action), maxLines = 1) },
-                // The same tag as the phone's FAB and the toolbar's New: one New on each screen.
-                // One button named New for TalkBack (the label is also its text).
-                // The tag goes first: clearAndSetSemantics clears what comes after it.
-                modifier = Modifier
-                    .testTag("newButton")
-                    .clearAndSetSemantics {
-                        contentDescription = newLabel
-                        role = androidx.compose.ui.semantics.Role.Button
-                        onClick { menu = true; true }
-                    },
+                modifier = semantics,
             )
-            InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                listOf(
-                    Triple("Notebook", R.string.kind_notebook, R.drawable.ic_notebook),
-                    Triple("Note", R.string.kind_note, R.drawable.ic_note),
-                    Triple("Folder", R.string.kind_folder, R.drawable.ic_folder),
-                ).forEach { (kind, label, icon) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
-                        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-                        onClick = {
-                            menu = false
-                            onNew(kind)
-                        },
-                        modifier = Modifier.testTag("new-$kind"),
-                    )
-                }
-                org.inkstead.app.scan.LocalScan.current?.let { scan ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.scan_new)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
-                        onClick = {
-                            menu = false
-                            scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null)
-                        },
-                        modifier = Modifier.testTag("new-Scan"),
-                    )
-                }
-                org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { menu = false }
-                org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
-                    menu = false
-                    onNew(kind.name)
-                }
+        }
+        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            listOf(
+                Triple("Notebook", R.string.kind_notebook, R.drawable.ic_notebook),
+                Triple("Note", R.string.kind_note, R.drawable.ic_note),
+                Triple("Folder", R.string.kind_folder, R.drawable.ic_folder),
+            ).forEach { (kind, label, icon) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        onNew(kind)
+                    },
+                    modifier = Modifier.testTag("new-$kind"),
+                )
+            }
+            org.inkstead.app.scan.LocalScan.current?.let { scan ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.scan_new)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_scan), contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null)
+                    },
+                    modifier = Modifier.testTag("new-Scan"),
+                )
+            }
+            org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { menu = false }
+            org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
+                menu = false
+                onNew(kind.name)
             }
         }
     }
