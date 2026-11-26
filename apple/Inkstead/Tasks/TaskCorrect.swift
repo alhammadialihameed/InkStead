@@ -160,10 +160,8 @@ struct TaskCorrectView: View {
             }
             HStack {
                 Spacer()
-                Button { onDone(false) } label: { Text(k: "Cancel") }
-                    .buttonStyle(.inkBar)
-                Button(action: save) { Text(verbatim: CG.tr("Save")) }
-                    .buttonStyle(.inkPrimary)
+                InkButton(variant: .secondary) { onDone(false) } label: { Text(k: "Cancel") }
+                InkButton(variant: .primary, action: save) { Text(verbatim: CG.tr("Save")) }
                     .disabled(saving || (words ?? []).isEmpty)
                     .accessibilityIdentifier("tasks.correct.save")
             }

@@ -181,7 +181,7 @@ struct TaskDatePicker: View {
 
     private func quickButton(_ label: String, _ sub: String, day: String) -> some View {
         let on = draft.fields.due == day
-        return Button {
+        return InkTapArea {
             draft.setDue(day)
             month = String(day.prefix(7))
         } label: {
@@ -197,7 +197,6 @@ struct TaskDatePicker: View {
             .overlay(chipShape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
             .contentShape(chipShape)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: label + ", " + sub))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -253,7 +252,7 @@ struct TaskDatePicker: View {
     }
 
     private func timeChip(_ label: String, on: Bool, id: String, icon: String? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: 4) {
                 if let icon { Image(systemName: icon).font(.caption) }
                 Text(verbatim: label).lineLimit(1)
@@ -266,13 +265,12 @@ struct TaskDatePicker: View {
             .overlay(chipShape.strokeBorder(colors.outline, lineWidth: on ? 0 : 1))
             .contentShape(chipShape)
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("tasks.picker.time.\(id)")
     }
 
     private func stepButton(_ icon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: icon)
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 36, height: 36)
@@ -281,7 +279,6 @@ struct TaskDatePicker: View {
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .foregroundStyle(colors.onSurface)
         .accessibilityLabel(Text(label, tableName: KL.table))
     }
@@ -296,9 +293,9 @@ struct TaskDatePicker: View {
                         draft.setRepeat(choice.rule(for: source))
                     }
                 }
-                Menu {
+                InkMenuButton {
                     ForEach(TaskRepeat.customRules(for: source), id: \.self) { rule in
-                        Button { draft.setRepeat(rule) } label: { Text(verbatim: Recurrence.display(rule)) }
+                        InkMenuItemButton(Recurrence.display(rule)) { draft.setRepeat(rule) }
                     }
                 } label: {
                     segmentLabel(current == .custom ? Recurrence.display(draft.fields.recurrence ?? "") : TaskRepeat.custom.title,
@@ -325,8 +322,7 @@ struct TaskDatePicker: View {
     }
 
     private func segment(_ title: String, on: Bool, color: Color?, action: @escaping () -> Void) -> some View {
-        Button(action: action) { segmentLabel(title, on: on, color: color, flag: color != nil) }
-            .buttonStyle(.plain)
+        InkTapArea(action: action) { segmentLabel(title, on: on, color: color, flag: color != nil) }
             .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -369,17 +365,15 @@ struct TaskDatePicker: View {
             } else {
                 Spacer(minLength: 0)
             }
-            Button {
+            InkTapArea {
                 draft.clear()
                 other = false
             } label: { Text(k: "Clear") }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.accent)
                 .frame(minHeight: Tokens.Size.hitTarget)
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("tasks.picker.clear")
-            Button { onDone(draft.fields) } label: { Text(k: "Done") }
-                .buttonStyle(.inkPrimary)
+            InkButton(variant: .primary) { onDone(draft.fields) } label: { Text(k: "Done") }
                 .accessibilityIdentifier("tasks.picker.done")
         }
     }
@@ -460,13 +454,12 @@ private struct MonthGrid: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                 Spacer()
-                Button { step(-1) } label: { Image(systemName: "chevron.backward").frame(width: 32, height: 32) }
+                InkTapArea { step(-1) } label: { Image(systemName: "chevron.backward").frame(width: 32, height: 32) }
                     .disabled(month <= String(today.prefix(7)))
                     .accessibilityLabel(Text(k: "Previous month"))
-                Button { step(1) } label: { Image(systemName: "chevron.forward").frame(width: 32, height: 32) }
+                InkTapArea { step(1) } label: { Image(systemName: "chevron.forward").frame(width: 32, height: 32) }
                     .accessibilityLabel(Text(k: "Next month"))
             }
-            .buttonStyle(.plain)
             .foregroundStyle(colors.onSurface)
             let symbols = calendar.veryShortStandaloneWeekdaySymbols
             let shift = calendar.firstWeekday - 1
@@ -489,7 +482,7 @@ private struct MonthGrid: View {
         let on = day == selected
         let past = day < today
         let number = Int(day.suffix(2)) ?? 0
-        return Button { onPick(day) } label: {
+        return InkTapArea { onPick(day) } label: {
             Text(number, format: .number)
                 .font(.footnote.weight(on || day == today ? .semibold : .regular))
                 .foregroundStyle(on ? colors.onAccent : past ? colors.onSurfaceMuted : colors.onSurface)
@@ -503,7 +496,6 @@ private struct MonthGrid: View {
                 }
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
         .disabled(past)
         .accessibilityLabel(Text(verbatim: TaskDates.weekdayDate(day)))
         .accessibilityAddTraits(on ? .isSelected : [])

@@ -538,28 +538,8 @@
     "apple/Inkstead/Sync/WebDavSync.swift": {
       "raw-control": 3
     },
-    "apple/Inkstead/Tasks/NotebookReminders.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Tasks/ReminderViews.swift": {
-      "raw-control": 9
-    },
     "apple/Inkstead/Tasks/TaskCorrect.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Tasks/TaskDatePicker.swift": {
-      "raw-control": 11
-    },
-    "apple/Inkstead/Tasks/TaskInk.swift": {
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Tasks/TasksScreen.swift": {
-      "raw-control": 34,
-      "token-opacity": 4
-    },
-    "apple/Inkstead/Tasks/TextFileScreens.swift": {
-      "fixed-color": 2,
-      "raw-control": 17
+      "raw-control": 1
     },
     "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
       "raw-control": 21
