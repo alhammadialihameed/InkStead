@@ -141,7 +141,7 @@ struct AppSidebar: View {
                             .font(.caption.weight(.semibold))
                             .rotationEffect(.degrees(showsTags ? 90 : 0))
                             .foregroundStyle(colors.onSurfaceMuted)
-                            .frame(width: 32, height: Tokens.Size.hitTarget)
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
                     }
                     .accessibilityLabel(showsTags ? Text("Hide tags") : Text("Show tags"))
@@ -233,7 +233,7 @@ private struct SidebarFolderRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 24, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .opacity(folder.childCount > 0 ? 1 : 0)
@@ -316,7 +316,7 @@ private struct SidebarTagRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 24, height: Tokens.Size.hitTarget)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .opacity(node.children == nil ? 0 : 1)

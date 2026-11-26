@@ -507,19 +507,11 @@ struct FolderScreen: View {
             .keyboardShortcut("o", modifiers: .command)
             .accessibilityIdentifier("library.quickSwitcher")
 
-            if let service = libraryAI(store.backend), service.isOn {
-                InkMenuItemButton {
-                    asking = .ask(AIAskModel(service: service, notePath: nil, folderPath: path, scope: path.isEmpty ? .library : .folder))
-                } label: {
-                    Label { Text(ai: "Ask about your notes") } icon: { Image(systemName: "questionmark.bubble") }
-                }
-                .accessibilityIdentifier("library.ask")
+            if sizeClass != .compact {
+                askButton
+                layoutControl
+                importMenu
             }
-
-
-            layoutControl
-
-            if sizeClass != .compact { importMenu }
 
             // Decision 3 (2026-11-26): Notebook, Note, Whiteboard, Recording, Folder, then More with Scan document
             // and Import… first and the other kinds after them (owner list 7).
@@ -532,11 +524,28 @@ struct FolderScreen: View {
             .disabled(store.backend == nil)
             .accessibilityIdentifier("library.new")
         }
-        // On an iPhone the bar has no room for all of them, and the system put New in its More
-        // menu: New stays in sight and Import goes there instead (HIG: Toolbars, the most
-        // important action stays visible). New's menu has Import too.
+        // On an iPhone the bar has no room for all of them: New (and the quick switcher) stay in
+        // sight, and Ask, Grid or list and Import go in the bar's More menu (HIG: Toolbars, the
+        // most important action stays visible). New's menu has Import too.
         if sizeClass == .compact {
-            ToolbarItem(placement: .secondaryAction) { importMenu }
+            ToolbarItemGroup(placement: .secondaryAction) {
+                askButton
+                layoutControl
+                importMenu
+            }
+        }
+    }
+
+    /// Ask about the notes here (AUD-17), when AI is on.
+    @ViewBuilder
+    private var askButton: some View {
+        if let service = libraryAI(store.backend), service.isOn {
+            InkMenuItemButton {
+                asking = .ask(AIAskModel(service: service, notePath: nil, folderPath: path, scope: path.isEmpty ? .library : .folder))
+            } label: {
+                Label { Text(ai: "Ask about your notes") } icon: { Image(systemName: "questionmark.bubble") }
+            }
+            .accessibilityIdentifier("library.ask")
         }
     }
 
@@ -810,11 +819,17 @@ struct Breadcrumb: View {
                     InkMenuItemButton {
                         onSelect(folder)
                     } label: {
-                        if folder.isEmpty {
-                            Text("All notes")
-                        } else {
-                            Text(verbatim: LibraryPath.lastComponent(folder))
+                        Group {
+                            if folder.isEmpty {
+                                Text("All notes")
+                            } else {
+                                Text(verbatim: LibraryPath.lastComponent(folder))
+                            }
                         }
+                        // HIG: 44 pt targets; the segment was the height of its text.
+                        .padding(.horizontal, Tokens.Spacing.s1)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                     }
                     .font(.subheadline.weight(folder == path ? .semibold : .regular))
                     .foregroundStyle(folder == path ? colors.onSurface : colors.accent)
