@@ -142,6 +142,40 @@ public struct InkGallery: View {
                 section("Recognition result") { InkGalleryRecognition() }
                 section("Ask card") { InkGalleryAskCard() }
                 section("Note views panel") { InkGalleryNoteViews() }
+                section("Camera controls") { InkGalleryCamera() }
+                section("Crop handles") { InkGalleryCrop() }
+                section("QR pairing") { InkGalleryPairing() }
+                section("Recovery code") { InkGalleryRecovery() }
+                section("Device row") { InkGalleryDevices() }
+                section("Sharing row") { InkGallerySharing() }
+                section("Author colors") { InkGalleryAuthors() }
+                section("App lock") { InkGalleryAppLock() }
+                section("Onboarding step") { InkGalleryOnboarding() }
+                section("Widget") { InkGalleryWidgets() }
+                section("Live Activity") { InkGalleryActivity() }
+                section("Control Center control") { InkGalleryControl() }
+                section("Tool tray") { InkGalleryTray() }
+                section("Pen box") { InkGalleryPenBox() }
+                section("Color picker") { InkGalleryColorPicker() }
+                section("Tool options panel") { InkGalleryToolOptions() }
+                section("Lasso selection") { InkGalleryLasso() }
+                section("Canvas helpers") { InkGalleryCanvasHelpers() }
+                section("Editor blocks") { InkGalleryEditorBlocks() }
+                section("Format bar") { InkGalleryFormatBar() }
+                section("Link suggestions") { InkGalleryLinkSuggestions() }
+                section("Backlinks") { InkGalleryBacklinks() }
+                section("Note info") { InkGalleryNoteInfo() }
+                section("Local graph") { InkGalleryLocalGraph() }
+                section("Table view") { InkGalleryTableView() }
+                section("Kanban board") { InkGalleryKanban() }
+                section("Presenter bar") { InkGalleryPresenter() }
+                section("PDF selection menu") { InkGallerySelectionMenu() }
+                section("Highlight colors") { InkGalleryHighlightColors() }
+                section("Extra margin") { InkGalleryExtraMargin() }
+                section("Excerpt") { InkGalleryExcerpt() }
+                section("PDF form field") { InkGalleryFormFields() }
+                section("ePub reader settings") { InkGalleryReaderSettings() }
+                section("Look up card") { InkGalleryLookUp() }
             }
             .padding(Tokens.Spacing.s4)
         }

@@ -190,19 +190,21 @@ export struct OcclusionPicture {
           Path()
             .commands(scaledPath(m.d, vp2px(this.boxWidth), vp2px(this.boxHeight)))
             .fill(this.maskColor(m))
+            .fillOpacity(0.85)
             .width(this.boxWidth)
             .height(this.boxHeight)
         } else {
           // Tape A3: the covers are numbered, so "Shape 4 of 6" can be found on the picture.
           Stack() {
             if (m.height * this.boxHeight >= 14 && m.width * this.boxWidth >= 14) {
-              Text(`${this.numberOf(m)}`).fontSize(TypeSize.caption).fontWeight(600).fontColor(Color.White)
+              Text(`${this.numberOf(m)}`).fontSize(TypeSize.caption).fontWeight(600).fontColor(this.onMask(m))
             }
           }
           .position({ x: m.x * this.boxWidth, y: m.y * this.boxHeight })
           .width(m.width * this.boxWidth)
           .height(m.height * this.boxHeight)
           .backgroundColor(this.maskColor(m))
+          .opacity(0.85)
           .borderRadius(3)
         }
       }, (m: OcclusionMask) => `${m.id}:${this.revealed}:${this.boxWidth}`)
@@ -226,8 +228,13 @@ export struct OcclusionPicture {
     return this.card.masks.map((x: OcclusionMask) => x.id).sort((a: number, b: number) => a - b).indexOf(m.id) + 1;
   }
 
+  /** The asked cover in danger, the others muted (as Android); drawn at 85 % so the picture's edges show. */
   private maskColor(m: OcclusionMask): string {
-    return m.id === this.card.asked ? '#D9E53935' : '#D9888888';
+    return m.id === this.card.asked ? this.c().danger : this.c().onSurfaceMuted;
+  }
+
+  private onMask(m: OcclusionMask): string {
+    return m.id === this.card.asked ? this.c().onDanger : this.c().surface;
   }
 
   private c(): ThemeColors {

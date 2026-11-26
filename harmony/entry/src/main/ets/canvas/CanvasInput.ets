@@ -51,7 +51,7 @@ import {
 import { linkTargetOf, parseJson, tableCellAt } from './CanvasObjects';
 import { StickyNote } from './StickyNote';
 import { PageVideo } from './PageVideo';
-import { pointInPolygon } from '../editor/InkGeometry';
+import { INK_BLACK_CORE, pointInPolygon } from '../editor/InkGeometry';
 import { CanvasSession } from './CanvasSession';
 import {
   boxHandleDistance,
@@ -244,7 +244,7 @@ export class CanvasInput {
 
   // Set by the canvas before each pen-down.
   tool: string = 'ballpoint';
-  color: string = '#1A1A1AFF';
+  color: string = INK_BLACK_CORE;
   width: number = 2.2;
   eraserPartial: boolean = false;
   eraserRadius: number = 8;
@@ -261,7 +261,7 @@ export class CanvasInput {
 
   mode: InputMode = 'none';
   points: InkPoint[] = [];
-  style: PenStyle = penStyle('ballpoint', '#1A1A1AFF', 2.2);
+  style: PenStyle = penStyle('ballpoint', INK_BLACK_CORE, 2.2);
   /** The shape the stroke snapped to (hold-to-snap or a panel shape), shown instead of the ink. */
   fit: ShapeFit | undefined = undefined;
   lassoPoly: number[] = [];

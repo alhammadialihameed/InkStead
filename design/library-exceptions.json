@@ -8,17 +8,10 @@
     "android/app/src/main/java/org/inkstead/app/display/DisplaySettingsSection.kt": {
       "raw-control": 1
     },
-    "android/app/src/main/java/org/inkstead/app/editor/CanvasEditor.kt": {
-      "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/editor/CanvasPainter.kt": {
-      "fixed-color": 1
-    },
     "android/app/src/main/java/org/inkstead/app/editor/StrokeReplay.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/looks/LooksUi.kt": {
-      "fixed-color": 2,
       "token-opacity": 1
     },
     "android/app/src/main/java/org/inkstead/app/markdown/MarkdownStyle.kt": {
@@ -27,38 +20,13 @@
     "android/app/src/main/java/org/inkstead/app/markdown/ReadingView.kt": {
       "token-opacity": 1
     },
-    "android/app/src/main/java/org/inkstead/app/markdown/RenderService.kt": {
-      "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/markdown/RichBlocks.kt": {
-      "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/reader/EpubReaderScreen.kt": {
-      "fixed-color": 8
-    },
-    "android/app/src/main/java/org/inkstead/app/reader/PdfReaderScreen.kt": {
-      "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/reader/PdfSidebar.kt": {
-      "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/reader/PdfTiles.kt": {
-      "fixed-color": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/reader/ReaderOwnPages.kt": {
-      "fixed-color": 1
-    },
     "android/app/src/main/java/org/inkstead/app/speech/VoiceNotesScreen.kt": {
       "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/study/NotebookCards.kt": {
-      "fixed-color": 3
     },
     "android/app/src/main/java/org/inkstead/app/study/ReviewSession.kt": {
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/ImportSheet.kt": {
-      "fixed-color": 5,
       "raw-control": 1
     },
     "android/app/src/main/java/org/inkstead/app/ui/LibraryScreen.kt": {
@@ -69,9 +37,6 @@
     },
     "android/app/src/main/java/org/inkstead/app/ui/Sidebar.kt": {
       "raw-control": 1
-    },
-    "android/app/src/main/java/org/inkstead/app/ui/sync/SyncDialogs.kt": {
-      "fixed-color": 4
     },
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
       "raw-control": 1
@@ -602,183 +567,17 @@
     "apple/InksteadWidgets/InksteadWidgets.swift": {
       "fixed-color": 1
     },
-    "harmony/entry/src/main/ets/audio/RecordingCapsule.ets": {
-      "fixed-color": 4
-    },
-    "harmony/entry/src/main/ets/canvas/CanvasInput.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/canvas/CanvasObjects.ets": {
-      "fixed-color": 4
-    },
-    "harmony/entry/src/main/ets/canvas/CanvasRenderer.ets": {
-      "fixed-color": 5
-    },
-    "harmony/entry/src/main/ets/canvas/StructurePanels.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/canvas/StubShapes.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/canvas/ToolsMath.ets": {
-      "fixed-color": 20
-    },
-    "harmony/entry/src/main/ets/components/ImportSheet.ets": {
-      "fixed-color": 3
-    },
-    "harmony/entry/src/main/ets/components/SearchView.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/components/SettingsParts.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/components/SettingsView.ets": {
-      "fixed-color": 1
-    },
     "harmony/entry/src/main/ets/components/Sidebar.ets": {
       "raw-control": 1
     },
-    "harmony/entry/src/main/ets/core/StubCore.ets": {
-      "fixed-color": 21
-    },
-    "harmony/entry/src/main/ets/core/StubLooks.ets": {
-      "fixed-color": 12
-    },
-    "harmony/entry/src/main/ets/design/Motion.ets": {
-      "fixed-color": 3
-    },
-    "harmony/entry/src/main/ets/design/SheetStyle.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/document/DocExport.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/document/DocModel.ets": {
-      "fixed-color": 5
-    },
-    "harmony/entry/src/main/ets/document/DocSidebar.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/document/EpubBook.ets": {
-      "fixed-color": 5
-    },
-    "harmony/entry/src/main/ets/document/EpubReader.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/document/InsertedInk.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/document/MarkKinds.ets": {
-      "fixed-color": 3
-    },
     "harmony/entry/src/main/ets/document/PdfCanvas.ets": {
-      "fixed-color": 3,
       "raw-control": 3
-    },
-    "harmony/entry/src/main/ets/document/PdfReader.ets": {
-      "fixed-color": 3
-    },
-    "harmony/entry/src/main/ets/editor/DarkPages.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/editor/PageCanvas.ets": {
-      "fixed-color": 5
-    },
-    "harmony/entry/src/main/ets/editor/PageOverview.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/editor/PageOverviewScreen.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/editor/Paper.ets": {
-      "fixed-color": 6
-    },
-    "harmony/entry/src/main/ets/editor/ToolTray.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/knowledge/Flow3Logic.ets": {
-      "fixed-color": 24
-    },
-    "harmony/entry/src/main/ets/looks/LooksModel.ets": {
-      "fixed-color": 21
-    },
-    "harmony/entry/src/main/ets/looks/LooksViews.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/markdown/BlockPictures.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/markdown/Callouts.ets": {
-      "fixed-color": 24
-    },
-    "harmony/entry/src/main/ets/markdown/CodeStyle.ets": {
-      "fixed-color": 14
-    },
-    "harmony/entry/src/main/ets/markdown/MarkdownEditor.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/markdown/NoteInfo.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/markdown/RenderJobs.ets": {
-      "fixed-color": 9
-    },
-    "harmony/entry/src/main/ets/math/MathModel.ets": {
-      "fixed-color": 11
-    },
-    "harmony/entry/src/main/ets/planner/PlannerCalendar.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/scan/ScanView.ets": {
-      "fixed-color": 7
-    },
-    "harmony/entry/src/main/ets/search/HitInk.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/slides/AudiencePage.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/slides/PresentationView.ets": {
-      "fixed-color": 9
-    },
-    "harmony/entry/src/main/ets/slides/SlideLogic.ets": {
-      "fixed-color": 12
-    },
-    "harmony/entry/src/main/ets/speech/TranscriptView.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/study/CardSide.ets": {
-      "fixed-color": 3
-    },
-    "harmony/entry/src/main/ets/study/FlashcardPanel.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/study/NotebookCards.ets": {
-      "fixed-color": 2
-    },
-    "harmony/entry/src/main/ets/study/OcclusionEditor.ets": {
-      "fixed-color": 5
     },
     "harmony/entry/src/main/ets/study/QuizView.ets": {
       "raw-control": 1
     },
     "harmony/entry/src/main/ets/study/ReviewSession.ets": {
       "raw-control": 1
-    },
-    "harmony/entry/src/main/ets/study/StudyFormat.ets": {
-      "fixed-color": 8
-    },
-    "harmony/entry/src/main/ets/study/StudyPieces.ets": {
-      "fixed-color": 3
-    },
-    "harmony/entry/src/main/ets/study/StudyStatsView.ets": {
-      "fixed-color": 1
-    },
-    "harmony/entry/src/main/ets/sync/SyncPanels.ets": {
-      "fixed-color": 5
-    },
-    "harmony/entry/src/main/ets/tasks/ArrivedTask.ets": {
-      "fixed-color": 1
     }
   }
 }

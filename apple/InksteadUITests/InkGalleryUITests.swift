@@ -81,6 +81,40 @@ final class InkGalleryUITests: XCTestCase {
         "testRecognitionPicksAnAlternativeAndInserts": "Recognition result",
         "testTheAskCardSendsAQuestionAndPutsTheAnswerOnThePage": "Ask card",
         "testViewTabsChooseAndActionItemsCheck": "Note views panel",
+        "testTheCameraFlashSwitchesAndTheShutterTakesAPage": "Camera controls",
+        "testCropRatiosChooseOneAndTheCornerIsNamed": "Crop handles",
+        "testPairingReadsItsDigitsAndTheCameraReadsTheCode": "QR pairing",
+        "testARecoveryWordIsCheckedWhenTypedBack": "Recovery code",
+        "testDeviceRowsReadTheirStateAndOpen": "Device row",
+        "testTheRoleChipChangesARoleAndARequestIsLetIn": "Sharing row",
+        "testAuthorsCanBeHidden": "Author colors",
+        "testTheLockSaysWhyItDidNotUnlock": "App lock",
+        "testOnboardingContinueWaitsForAChoice": "Onboarding step",
+        "testTheWidgetsButtonsAndTodayRead": "Widget",
+        "testTheLiveActivityPausesAndEnds": "Live Activity",
+        "testTheControlReadsItsNameAndApp": "Control Center control",
+        "testTheTrayChoosesPensAndAColorTakesTheBallpoint": "Tool tray",
+        "testThePenBoxChoosesSavesAndMoves": "Pen box",
+        "testTheColorPickerSwitchesTabsAndChooses": "Color picker",
+        "testToolOptionsChooseToggleAndClear": "Tool options panel",
+        "testTheLassoSelectionCountsAndRotates": "Lasso selection",
+        "testTheCanvasHelpersDraw": "Canvas helpers",
+        "testEditorBlocksFoldTickAndCopy": "Editor blocks",
+        "testTheFormatBarTogglesBold": "Format bar",
+        "testLinkSuggestionsReadyAndCreate": "Link suggestions",
+        "testBacklinksOpenAndLink": "Backlinks",
+        "testNoteInfoTypesChooseOne": "Note info",
+        "testTheLocalGraphChoosesANode": "Local graph",
+        "testTableRowsSelect": "Table view",
+        "testKanbanMovesACardByItsAction": "Kanban board",
+        "testThePresenterBarStepsAndEnds": "Presenter bar",
+        "testTheSelectionMenuHighlightsAndActs": "PDF selection menu",
+        "testHighlightColorsChooseOneByName": "Highlight colors",
+        "testTheExtraMarginIsAdjustable": "Extra margin",
+        "testAnExcerptOpensItsSource": "Excerpt",
+        "testAFormFieldKeepsItsText": "PDF form field",
+        "testReaderSettingsChooseAPageColor": "ePub reader settings",
+        "testTheLookUpCardOffersItsWaysOn": "Look up card",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -1023,6 +1057,370 @@ final class InkGalleryUITests: XCTestCase {
         box.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hand in the lab report,'")).firstMatch.tap()
         XCTAssertEqual(app.staticTexts["gallery.task.log"].label, "Task done, opened 1")
+    }
+
+    // MARK: Group 9 Security, devices, sharing and onboarding
+
+    /// Camera controls: Flash is a switch; the shutter takes a page; the waiting shutter is dimmed.
+    func testTheCameraFlashSwitchesAndTheShutterTakesAPage() {
+        let flash = app.descendants(matching: .any)["gallery.camera.flash"]
+        XCTAssertTrue(flash.waitForExistence(timeout: 3))
+        XCTAssertEqual(flash.value as? String, "Off")
+        flash.tap()
+        XCTAssertEqual(flash.value as? String, "On")
+        app.buttons["gallery.camera.shutter"].tap()
+        XCTAssertEqual(app.staticTexts["gallery.camera.log"].label, "Flash on, pages 4, opened 0")
+        XCTAssertEqual(app.buttons["gallery.camera.last"].label, "4 pages, open review")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Take page'")).element(boundBy: 1).isEnabled)
+    }
+
+    /// Crop handles: a corner is named; the ratios choose one.
+    func testCropRatiosChooseOneAndTheCornerIsNamed() {
+        let corner = app.descendants(matching: .any)["gallery.crop.corner"]
+        XCTAssertTrue(corner.waitForExistence(timeout: 3))
+        XCTAssertEqual(corner.label, "Top left corner")
+        XCTAssertTrue(app.buttons["Square"].firstMatch.isSelected)
+        app.buttons["4:3"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["4:3"].firstMatch.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.crop.log"].label, "Corner moved 0, ratio 2")
+    }
+
+    /// QR pairing: the digits are read one by one in two groups; the camera says when the code is read.
+    func testPairingReadsItsDigitsAndTheCameraReadsTheCode() {
+        let digits = app.staticTexts["gallery.pairing.digits"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 3))
+        XCTAssertEqual(digits.label, "4 8 2, 9 1 3")
+        XCTAssertTrue(app.descendants(matching: .any)["Word 1, harbor"].exists)
+        let camera = app.descendants(matching: .any)["gallery.pairing.camera"]
+        camera.tap()
+        XCTAssertEqual(camera.label, "Code read")
+    }
+
+    /// Recovery code: the twelve words read with their numbers; a word typed back is checked.
+    func testARecoveryWordIsCheckedWhenTypedBack() {
+        XCTAssertTrue(app.descendants(matching: .any)["9, ripple"].waitForExistence(timeout: 3))
+        let field = app.textFields.firstMatch
+        field.tap()
+        field.typeText("ripple")
+        XCTAssertEqual(app.staticTexts["gallery.recovery.log"].label, "Word 9 right")
+    }
+
+    /// Device row: the state is read in words; a row opens; a device being revoked is dimmed.
+    func testDeviceRowsReadTheirStateAndOpen() {
+        let phone = app.buttons["gallery.device.phone"]
+        XCTAssertTrue(phone.waitForExistence(timeout: 3))
+        XCTAssertTrue(phone.label.contains("Syncing"), phone.label)
+        phone.tap()
+        XCTAssertEqual(app.staticTexts["gallery.device.log"].label, "Opened iPhone")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mac'")).firstMatch.isEnabled)
+    }
+
+    /// Sharing row: the role chip opens the roles; a join request is let in.
+    func testTheRoleChipChangesARoleAndARequestIsLetIn() {
+        let role = app.buttons["Role"].firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 3))
+        role.tap()
+        app.buttons["Can view"].firstMatch.tap()
+        app.buttons["Let in"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sharing.log"].label, "Noor Can view, request let in")
+    }
+
+    /// Author colors: Hide turns the colors off.
+    func testAuthorsCanBeHidden() {
+        let hide = app.buttons["Hide"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 3))
+        hide.tap()
+        XCTAssertEqual(app.staticTexts["gallery.authors.log"].label, "Authors hidden")
+    }
+
+    /// App lock: a failed Face ID says why and offers the passcode.
+    func testTheLockSaysWhyItDidNotUnlock() {
+        let unlock = app.buttons["Unlock with Face ID"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 3))
+        unlock.tap()
+        XCTAssertEqual(app.staticTexts["gallery.lock.log"].label, "Tries 1")
+        XCTAssertTrue(app.buttons["Use passcode"].firstMatch.exists)
+    }
+
+    /// Onboarding step: Continue waits for a choice, then moves on.
+    func testOnboardingContinueWaitsForAChoice() {
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertFalse(next.isEnabled)
+        app.buttons["Left"].firstMatch.tap()
+        XCTAssertTrue(next.isEnabled)
+        next.tap()
+        XCTAssertEqual(app.staticTexts["gallery.onboarding.log"].label, "Step 3, hand Left")
+    }
+
+    // MARK: Group 10 System
+
+    /// Widget: Write and Type are buttons; an overdue task says so in words.
+    func testTheWidgetsButtonsAndTodayRead() {
+        let write = app.buttons["gallery.widget.write"]
+        XCTAssertTrue(write.waitForExistence(timeout: 3))
+        XCTAssertEqual(write.label, "Write")
+        write.tap()
+        XCTAssertEqual(app.staticTexts["gallery.widget.log"].label, "Opened write")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Overdue'")).firstMatch.exists)
+    }
+
+    /// Live Activity: Pause turns into Resume; Leave focus ends it.
+    func testTheLiveActivityPausesAndEnds() {
+        let pause = app.buttons["gallery.activity.pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        XCTAssertEqual(pause.label, "Resume")
+        app.buttons["Leave focus"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.activity.log"].label, "Timer ended")
+    }
+
+    /// Control Center control: one element with its name and the app.
+    func testTheControlReadsItsNameAndApp() {
+        let control = app.descendants(matching: .any)["gallery.control"]
+        XCTAssertTrue(control.waitForExistence(timeout: 3))
+        XCTAssertTrue(control.label.contains("Quick note") && control.label.contains("Inkstead"), control.label)
+    }
+
+    // MARK: Group 5, batch B
+
+    /// Tool tray: pens are radio-like buttons with their ink; tapping the chosen pen opens its box; a color with the
+    /// lasso takes the ballpoint (the owner's choice).
+    func testTheTrayChoosesPensAndAColorTakesTheBallpoint() {
+        let fountain = app.buttons["Fountain pen, black"].firstMatch
+        XCTAssertTrue(fountain.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Ballpoint pen, black"].firstMatch.isSelected)
+        fountain.tap()
+        XCTAssertTrue(app.buttons["Fountain pen, black"].firstMatch.isSelected)
+        app.buttons["Fountain pen, black"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tray.log"].label, "Tray fountain, black, pen box")
+        app.buttons["Lasso"].firstMatch.tap()
+        app.buttons["Red"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.tray.log"].label, "Tray ballpoint, red, pen box")
+        XCTAssertTrue(app.buttons["More tools"].firstMatch.exists)
+    }
+
+    /// Pen box: a tile per pen with its kind, the pen in hand selected, + saves, Move right is an action.
+    func testThePenBoxChoosesSavesAndMoves() {
+        let notes = app.buttons["Notes, Ballpoint · 0.5"].firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Blue, Fountain · 0.7"].firstMatch.isSelected)
+        notes.tap()
+        XCTAssertTrue(notes.isSelected)
+        app.buttons["Save this pen"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.penBox.log"].label, "Pen notes, saved in ink")
+    }
+
+    /// Color picker: tabs with the chosen one selected, the palette's swatches, the eyedropper as a toggle.
+    func testTheColorPickerSwitchesTabsAndChooses() {
+        let red = app.buttons["Red"].firstMatch
+        XCTAssertTrue(red.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Palette"].firstMatch.isSelected)
+        red.tap()
+        XCTAssertTrue(app.staticTexts["gallery.colorPicker.log"].label.hasPrefix("Color #D62828"), app.staticTexts["gallery.colorPicker.log"].label)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Eyedropper'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["gallery.colorPicker.log"].label.hasSuffix("eyedropper on"))
+        app.buttons["Sliders"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Sliders"].firstMatch.isSelected)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Green'")).firstMatch.waitForExistence(timeout: 3))
+    }
+
+    /// Tool options panel: a choice of two, a check row, Clear page.
+    func testToolOptionsChooseToggleAndClear() {
+        let part = app.buttons["Part"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Whole stroke"].firstMatch.isSelected)
+        part.tap()
+        XCTAssertTrue(part.isSelected)
+        // The toggle trait makes the row a toggle for XCUITest.
+        app.descendants(matching: .any)["gallery.options.ink"].firstMatch.tap()
+        app.buttons["Clear page"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.options.log"].label, "Eraser part, ink off, cleared 1")
+    }
+
+    /// Lasso selection: the count is read; Rotate is adjustable in 15° steps.
+    func testTheLassoSelectionCountsAndRotates() {
+        XCTAssertTrue(app.staticTexts["14 strokes"].waitForExistence(timeout: 3))
+        let rotate = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Rotate'")).firstMatch
+        XCTAssertEqual(rotate.value as? String, "0 degrees")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Resize'")).firstMatch.exists)
+    }
+
+    /// Canvas helpers: the page marks drawn by InkCanvasDraw in the gallery (their colors: InkCanvasHelperTests).
+    func testTheCanvasHelpersDraw() {
+        XCTAssertTrue(app.descendants(matching: .any)["gallery.canvasHelpers"].firstMatch.waitForExistence(timeout: 3))
+    }
+
+    // MARK: Group 6, Notes and reading
+
+    /// Editor blocks: the foldable callout folds, the task ticks as a toggle, Copy copies.
+    func testEditorBlocksFoldTickAndCopy() {
+        let task = app.descendants(matching: .any)["gallery.blocks.task"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 3))
+        XCTAssertEqual(task.value as? String, "0")
+        task.tap()
+        XCTAssertEqual(task.value as? String, "1")
+        app.buttons["Copy"].firstMatch.tap()
+        app.descendants(matching: .any)["gallery.blocks.tip"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.blocks.log"].label, "Done yes, copied 1, tip folded")
+    }
+
+    /// Format bar: Bold is a toggle; a dimmed tool can't be used.
+    func testTheFormatBarTogglesBold() {
+        let bold = app.descendants(matching: .any)["gallery.format.bold"].firstMatch
+        XCTAssertTrue(bold.waitForExistence(timeout: 3))
+        XCTAssertEqual(bold.value as? String, "0")
+        bold.tap()
+        XCTAssertEqual(bold.value as? String, "1")
+        XCTAssertFalse(app.buttons["Code block"].firstMatch.isEnabled)
+        app.buttons["Heading"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.format.log"].label, "Bold on, headings 1")
+    }
+
+    /// Link suggestions: the ready match is selected; a row links; the last row creates.
+    func testLinkSuggestionsReadyAndCreate() {
+        let ready = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pendulum'")).firstMatch
+        XCTAssertTrue(ready.waitForExistence(timeout: 3))
+        XCTAssertTrue(ready.isSelected)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Penicillin'")).firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.links.log"].label, "Linked penicillin")
+        app.buttons["Create note pen"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.links.log"].label, "Linked new")
+    }
+
+    /// Backlinks: a card opens its note; Link turns a mention into a link.
+    func testBacklinksOpenAndLink() {
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lab 5: damping'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        card.tap()
+        XCTAssertEqual(app.staticTexts["gallery.backlinks.log"].label, "Backlinks opened")
+        app.buttons["Link"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.backlinks.log"].label, "Backlinks linked")
+    }
+
+    /// Note info: the property types choose one.
+    func testNoteInfoTypesChooseOne() {
+        let date = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Date'")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 3))
+        XCTAssertTrue(date.isSelected)
+        let text = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Text'")).firstMatch
+        text.tap()
+        XCTAssertTrue(text.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.noteInfo.log"].label, "Type text")
+    }
+
+    /// Local graph: each node is a button with its kind and links; choosing one opens its card.
+    func testTheLocalGraphChoosesANode() {
+        let lab = app.buttons["Lab 3: springs, note, 2 links"].firstMatch
+        XCTAssertTrue(lab.waitForExistence(timeout: 3))
+        lab.tap()
+        XCTAssertTrue(lab.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.graph.log"].label, "Chosen lab3")
+        XCTAssertTrue(app.buttons["Open"].firstMatch.exists)
+    }
+
+    // MARK: Group 6, batch B
+
+    /// Table view: a row is chosen with its selected trait.
+    func testTableRowsSelect() {
+        let springs = app.buttons["gallery.table.springs"].firstMatch
+        XCTAssertTrue(springs.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["gallery.table.pendulum"].firstMatch.isSelected)
+        springs.tap()
+        XCTAssertTrue(springs.isSelected)
+        XCTAssertTrue(app.staticTexts["3 of 5 tasks done"].exists)
+    }
+
+    /// Kanban board: Move to … is a VoiceOver action on the card; New makes a note.
+    func testKanbanMovesACardByItsAction() {
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Exam summary'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Status becomes In progress"].exists)
+        app.buttons["New"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.kanban.log"].label, "Status todo, new 1")
+    }
+
+    /// Presenter bar: next and previous step the slides; the pen is a toggle; End ends.
+    func testThePresenterBarStepsAndEnds() {
+        let next = app.buttons["Next slide"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        next.tap()
+        let pen = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Pen'")).firstMatch
+        pen.tap()
+        app.buttons["End"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.presenter.log"].label, "Slide 5, pen on, ended yes")
+    }
+
+    /// PDF selection menu: the colors are named buttons; the actions act; More opens its menu.
+    func testTheSelectionMenuHighlightsAndActs() {
+        let green = app.buttons["Green highlight"].firstMatch
+        XCTAssertTrue(green.waitForExistence(timeout: 3))
+        green.tap()
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Selection Green")
+        app.buttons["Copy"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Selection copy")
+        app.buttons["More"].firstMatch.tap()
+        let underline = app.buttons["Underline"].firstMatch
+        XCTAssertTrue(underline.waitForExistence(timeout: 3))
+        underline.tap()
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Selection underline")
+    }
+
+    /// Highlight colors: named rows with their position, one chosen.
+    func testHighlightColorsChooseOneByName() {
+        let blue = app.buttons["Blue"].firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 3))
+        XCTAssertEqual(blue.value as? String, "4 of 5")
+        XCTAssertTrue(app.buttons["Yellow"].firstMatch.isSelected)
+        blue.tap()
+        XCTAssertTrue(blue.isSelected)
+        XCTAssertFalse(app.buttons["gallery.highlight.line"].firstMatch.isEnabled)
+    }
+
+    // MARK: Group 6 batch C Notes and reading
+
+    /// Extra margin: the handle is named with its width.
+    func testTheExtraMarginIsAdjustable() {
+        let margin = app.descendants(matching: .any)["gallery.margin"]
+        XCTAssertTrue(margin.waitForExistence(timeout: 3))
+        XCTAssertEqual(margin.label, "Extra margin")
+        XCTAssertEqual(margin.value as? String, "40 percent of the page")
+    }
+
+    /// Excerpt: the source is a link that opens it; a missing source is dimmed.
+    func testAnExcerptOpensItsSource() {
+        let source = app.descendants(matching: .any)["gallery.excerpt"]
+        XCTAssertTrue(source.waitForExistence(timeout: 3))
+        XCTAssertTrue(source.label.contains("From Mechanics, page 112"), source.label)
+        // The excerpt is one element; its footer (the source) is at the bottom.
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        XCTAssertEqual(app.staticTexts["gallery.excerpt.log"].label, "Opened 1")
+    }
+
+    /// PDF form field: the field keeps its own text and editing under our edge.
+    func testAFormFieldKeepsItsText() {
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertEqual(field.value as? String, "Sam de Vries")
+    }
+
+    /// ePub reader settings: a page color is named and chosen; two columns is dimmed.
+    func testReaderSettingsChooseAPageColor() {
+        let night = app.buttons["Night, page color"].firstMatch
+        XCTAssertTrue(night.waitForExistence(timeout: 3))
+        night.tap()
+        XCTAssertTrue(night.isSelected)
+        XCTAssertFalse(app.buttons["Two columns"].firstMatch.isEnabled)
+        XCTAssertEqual(app.staticTexts["gallery.reader.log"].label, "Page 2, face 0")
+    }
+
+    /// Look up card: a way on works; the web is dimmed while offline.
+    func testTheLookUpCardOffersItsWaysOn() {
+        let book = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search this book'")).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 3))
+        book.tap()
+        XCTAssertEqual(app.staticTexts["gallery.lookup.log"].label, "Look up book")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search the web'")).firstMatch.isEnabled)
     }
 }
 

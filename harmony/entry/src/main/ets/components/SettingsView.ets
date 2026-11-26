@@ -60,7 +60,15 @@ import { inkSheet } from '../design/SheetStyle';
 import { LicensesList, PenTestPage, shortcuts, ShortcutsList, SyncDevicesCard, thirdParties, ThemeCards } from './SettingsParts';
 import { promptAction } from '@kit.ArkUI';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkSearchField, InkSlider, InkSwitch, InkToolbarButton } from 'inkdesign';
+import {
+  InkButton,
+  InkButtonVariant,
+  inkPanelShadow,
+  InkSearchField,
+  InkSlider,
+  InkSwitch,
+  InkToolbarButton
+} from 'inkdesign';
 
 function readAppVersion(): string {
   try {
@@ -508,7 +516,7 @@ export struct SettingsView {
     .padding({ left: 10, right: 10 })
     .borderRadius(Radius.m)
     .backgroundColor(this.isOpen(group.id) ? this.c().surfaceRaised : Color.Transparent)
-    .shadow(this.isOpen(group.id) ? { radius: 2, color: '#14102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+    .shadow(inkPanelShadow(!this.isOpen(group.id), 2))
     .accessibilityGroup(true)
     .accessibilitySelected(this.isOpen(group.id))
     .onClick(() => {

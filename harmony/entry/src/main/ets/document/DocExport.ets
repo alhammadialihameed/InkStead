@@ -127,7 +127,7 @@ function drawStrokes(ctx: OffscreenCanvasRenderingContext2D, strokes: StrokeView
 }
 
 function drawFormValues(ctx: OffscreenCanvasRenderingContext2D, fields: FormField[]): void {
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = '#000000'; // ink-content: black ink in the exported PDF, as on paper
   ctx.textBaseline = 'middle';
   for (const f of fields) {
     const r = f.rect;
@@ -137,7 +137,7 @@ function drawFormValues(ctx: OffscreenCanvasRenderingContext2D, fields: FormFiel
     } else if ((f.kind === 'checkbox' && f.value === 'true') ||
       (f.kind === 'radio' && f.value.length > 0 && f.options.length > 0 && f.value === f.options[0])) {
       ctx.lineWidth = Math.max(1, r.height / 8);
-      ctx.strokeStyle = '#000000';
+      ctx.strokeStyle = '#000000'; // ink-content: black ink in the exported PDF, as on paper
       ctx.beginPath();
       ctx.moveTo(r.x + r.width * 0.2, r.y + r.height * 0.55);
       ctx.lineTo(r.x + r.width * 0.42, r.y + r.height * 0.78);

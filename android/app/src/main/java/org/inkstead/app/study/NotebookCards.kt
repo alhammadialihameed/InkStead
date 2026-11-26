@@ -299,7 +299,7 @@ fun strokePicture(strokes: List<StrokeView>): ImageBitmap? {
     val h = ((box.height + 2 * margin) * scale).toInt().coerceAtLeast(1)
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.drawColor(android.graphics.Color.WHITE)
+    canvas.drawColor(android.graphics.Color.WHITE) // ink-content: the card's picture of the page on white paper, as it prints
     canvas.scale(scale, scale)
     canvas.translate(margin - box.x, margin - box.y)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -325,11 +325,11 @@ fun strokePicture(strokes: List<StrokeView>): ImageBitmap? {
 /** `#RRGGBBAA` (or `#RRGGBB`) as an Android color. */
 private fun parseColor(hex: String): Int {
     val h = hex.removePrefix("#")
-    val v = h.toLongOrNull(16) ?: return android.graphics.Color.BLACK
+    val v = h.toLongOrNull(16) ?: return android.graphics.Color.BLACK // ink-content: a stroke color the file can't name is drawn black ink
     return when (h.length) {
         8 -> ((v and 0xFF) shl 24 or (v shr 8)).toInt()
         6 -> (0xFF000000 or v).toInt()
-        else -> android.graphics.Color.BLACK
+        else -> android.graphics.Color.BLACK // ink-content: a stroke color the file can't name is drawn black ink
     }
 }
 
