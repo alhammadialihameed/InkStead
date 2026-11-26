@@ -276,21 +276,6 @@
       "raw-control": 1,
       "token-opacity": 2
     },
-    "apple/Inkstead/Knowledge/BaseViews.swift": {
-      "fixed-color": 3,
-      "raw-control": 59,
-      "token-opacity": 5
-    },
-    "apple/Inkstead/Knowledge/EditorKnowledge.swift": {
-      "raw-control": 27
-    },
-    "apple/Inkstead/Knowledge/KnowledgeShell.swift": {
-      "raw-control": 13
-    },
-    "apple/Inkstead/Knowledge/TemplateGallery.swift": {
-      "raw-control": 9,
-      "token-opacity": 5
-    },
     "apple/Inkstead/Library/AppSidebar.swift": {
       "raw-control": 7
     },
