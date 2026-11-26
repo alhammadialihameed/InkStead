@@ -294,11 +294,15 @@ private fun AppFrameBody(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     // A message from a note that closed (flow 3: "“Lab 4” moved to Trash" with Undo).
-    val appNotice = org.inkstead.app.markdown.AppNotices.pending.value
-    LaunchedEffect(appNotice) {
-        val n = org.inkstead.app.markdown.AppNotices.take() ?: return@LaunchedEffect
-        val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
-        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+    // Watched, not keyed on: taking it clears it, and a key change would cancel the toast it just started.
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { org.inkstead.app.markdown.AppNotices.pending.value }.collect {
+            val n = org.inkstead.app.markdown.AppNotices.take() ?: return@collect
+            launch {
+                val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+            }
+        }
     }
     // Flow 1: unpinning says so on the frame's snackbar, with Undo.
     val looksForSnackbar = org.inkstead.app.looks.LocalLooks.current

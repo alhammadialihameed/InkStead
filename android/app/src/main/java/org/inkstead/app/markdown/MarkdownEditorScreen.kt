@@ -251,12 +251,18 @@ private fun NoteEditor(
     // `f3_md_more`: Rename and Move to… from the note's More.
     var renaming by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<LibraryItem?>(null) }
-    // A message for this note after a rename or move reopened it here (NoteNotices).
-    val noteNotice = NoteNotices.pending.value
-    LaunchedEffect(noteNotice, path) {
-        val n = NoteNotices.takeFor(path) ?: return@LaunchedEffect
-        val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
-        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+    // A message for this note after a rename or move reopened it here (NoteNotices). Watched, not keyed on: taking
+    // it clears it, and a key change would cancel the toast it just started.
+    LaunchedEffect(path) {
+        androidx.compose.runtime.snapshotFlow { NoteNotices.pending.value }.collect {
+            val n = NoteNotices.peekFor(path) ?: return@collect
+            launch {
+                val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+                // Shown to the end here: no other copy of this note shows it again.
+                NoteNotices.done(n)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+            }
+        }
     }
     var view by remember(session) { mutableStateOf(if (editorMode == EditorMode.Simple) NoteView.Live else settings.noteView(path)) }
     var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }

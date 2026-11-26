@@ -23,6 +23,14 @@ object NoteNotices {
         pending.value = notice
     }
 
+    /** The waiting message for the note editor of [path], left waiting until [done] (a reopened note can be composed
+     *  more than once while the workspace settles; the one that shows it to the end clears it). */
+    fun peekFor(path: String): Notice? = pending.value?.takeIf { it.path == path }
+
+    fun done(notice: Notice) {
+        if (pending.value === notice) pending.value = null
+    }
+
     /** The note editor of [path] takes the waiting message, if it is for it. */
     fun takeFor(path: String): Notice? {
         val n = pending.value ?: return null
