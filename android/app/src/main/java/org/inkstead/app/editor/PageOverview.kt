@@ -373,6 +373,9 @@ private fun SelectionBar(
 ) {
     val ink = LocalInkColors.current
     var moveMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    // A phone (Ali 2026-11-26, A4): one Rotate on the bar, Paper, Bookmark and Export under More.
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(28.dp),
@@ -385,6 +388,11 @@ private fun SelectionBar(
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = Spacing.s2),
         ) {
+            if (phone) {
+                // One Rotate, a quarter turn to the right each tap.
+                BarAction(R.drawable.ic_rotate_right, R.string.m12_rotate, "overviewRotate", enabled) { onRotate(1) }
+                BarAction(R.drawable.ic_duplicate, R.string.ov_duplicate, "overviewDuplicate", enabled, onClick = onDuplicate)
+            } else {
             // PAG-28 (`Pages: rotate`): Rotate left and Rotate right come first.
             BarAction(R.drawable.ic_rotate, R.string.m12_rotate_left, "overviewRotateLeft", enabled) { onRotate(-1) }
             BarAction(R.drawable.ic_rotate_right, R.string.m12_rotate_right, "overviewRotateRight", enabled) { onRotate(1) }
@@ -397,6 +405,7 @@ private fun SelectionBar(
                 enabled,
             ) { onBookmark(!allMarked) }
             if (overview.onExport != null) BarAction(R.drawable.ic_share, R.string.ov_export, "overviewExport", enabled, onClick = onExport)
+            }
             if (onMoveTo != null) {
                 Box {
                     BarAction(R.drawable.ic_folder, R.string.ov_move_to, "overviewMoveTo", enabled) { moveMenu = true }
@@ -425,6 +434,21 @@ private fun SelectionBar(
                 }
             }
             BarAction(R.drawable.ic_trash, R.string.delete, "overviewDelete", enabled, danger = true, onClick = onDelete)
+            if (phone) {
+                Box {
+                    BarAction(R.drawable.ic_more, R.string.more, "overviewMore", enabled) { moreMenu = true }
+                    org.inkstead.app.design.InkDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                        @Composable fun item(label: Int, tag: String, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = { moreMenu = false; action() },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+                        )
+                        item(R.string.paper, "overviewPaper", onPaper)
+                        item(if (allMarked) R.string.remove_bookmark else R.string.ov_bookmark, "overviewBookmark") { onBookmark(!allMarked) }
+                        if (overview.onExport != null) item(R.string.ov_export, "overviewExport", onExport)
+                    }
+                }
+            }
         }
     }
 }

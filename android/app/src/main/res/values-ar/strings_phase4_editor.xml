@@ -96,4 +96,5 @@
     <string name="read_only_chip">للقراءة فقط</string>
     <string name="read_mode_line">وضع القراءة. الأقلام متوقفة؛ اسحب لتقليب الصفحات.</string>
     <string name="read_mode_edit">تحرير</string>
+    <string name="m12_rotate">تدوير</string>
 </resources>

@@ -64,6 +64,9 @@ class PageOverviewTest {
 
     private fun page(i: Int) = compose.onNodeWithTag("overviewPage-$i")
 
+    /** The window is phone-sized (under 600 dp): the overview bar's phone form (A4). */
+    private val phone get() = compose.activity.resources.configuration.screenWidthDp < 600
+
     /** PAG-28: a turned page's thumbnail has the turned outline, at once and back again. */
     @Test
     fun aTurnedPageShowsItsTurnedOutline() {
@@ -72,11 +75,20 @@ class PageOverviewTest {
         assertTrue(!wide(1))
         compose.onNodeWithTag("overviewSelect").performClick()
         page(1).performClick()
-        compose.onNodeWithTag("overviewRotateRight").performClick()
+        // A phone has one Rotate, a quarter turn right each tap (A4); a tablet Rotate left and right.
+        compose.onNodeWithTag(if (phone) "overviewRotate" else "overviewRotateRight").performClick()
         compose.waitForIdle()
         assertTrue("page 2 turned shows wide", wide(1))
         assertTrue("page 1 stays upright", !wide(0))
-        compose.onNodeWithTag("overviewRotateLeft").performClick()
+        if (phone) {
+            compose.onNodeWithTag("overviewRotate").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("overviewRotate").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("overviewRotate").performClick()
+        } else {
+            compose.onNodeWithTag("overviewRotateLeft").performClick()
+        }
         compose.waitForIdle()
         assertTrue("page 2 upright again", !wide(1))
     }
@@ -90,7 +102,9 @@ class PageOverviewTest {
         page(0).performClick()
         page(1).performClick()
         compose.onNodeWithTag("overviewTitle", useUnmergedTree = true).assertTextEquals("2 selected")
-        for (tag in listOf("overviewDuplicate", "overviewPaper", "overviewBookmark", "overviewMoveTo", "overviewDelete")) {
+        // On a phone Paper and Bookmark are under More (A4).
+        val onBar = if (phone) listOf("overviewDuplicate", "overviewMoveTo", "overviewDelete", "overviewMore") else listOf("overviewDuplicate", "overviewPaper", "overviewBookmark", "overviewMoveTo", "overviewDelete")
+        for (tag in onBar) {
             val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
             val h = node.size.height
             assertTrue("$tag is $h px high (< 48 dp)", h >= minHeight)
