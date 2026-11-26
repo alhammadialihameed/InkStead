@@ -48,8 +48,9 @@ final class PhoneGateUITests: XCTestCase {
         tile.tap()
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
-        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+        EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
     }
 
     private func wait(_ timeout: TimeInterval = 5, _ condition: @escaping () -> Bool) -> Bool {
@@ -92,7 +93,7 @@ final class PhoneGateUITests: XCTestCase {
         let top = canvas.frame.minY
         let before = strokes(canvas)
         let spot = CGVector(dx: 0.3, dy: 0.62)
-        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        EditorPage.point(canvas, spot.dx, spot.dy).press(forDuration: 0.8)
         let textBox = app.menuItems["Text box"].firstMatch
         XCTAssertTrue(textBox.waitForExistence(timeout: 5), "no menu after a long press")
         XCTAssertTrue(app.menuItems["Table"].firstMatch.exists, "no Table in the menu")
@@ -101,7 +102,7 @@ final class PhoneGateUITests: XCTestCase {
         textBox.tap()
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Text box did not start a text box")
-        let point = canvas.coordinate(withNormalizedOffset: spot).screenPoint
+        let point = EditorPage.point(canvas, spot.dx, spot.dy).screenPoint
         XCTAssertEqual(editor.frame.minX, point.x, accuracy: 24)
     }
 
@@ -111,8 +112,8 @@ final class PhoneGateUITests: XCTestCase {
         let (app, canvas) = open()
         moreTools(app, "tool.text")
         // In the upper half: the keyboard covers the lower half.
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.30))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.32))
+        let start = EditorPage.point(canvas, 0.15, 0.30)
+        let end = EditorPage.point(canvas, 0.75, 0.32)
         start.press(forDuration: 0.05, thenDragTo: end)
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the drag did not make a text box")
@@ -137,8 +138,8 @@ final class PhoneGateUITests: XCTestCase {
         let (app, canvas) = open(["-pen.fingerDrawing", "never"])
         let page = canvas.label
         let before = strokes(canvas)
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let start = EditorPage.point(canvas, 0.5, 0.7)
+        let end = EditorPage.point(canvas, 0.5, 0.5)
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 1.5)
         XCTAssertFalse(app.buttons["editor.undo"].firstMatch.isEnabled, "the scroll changed the page")
         // On a phone the scroll brings the next page into focus, and "editor.canvas" then describes that page
@@ -158,7 +159,7 @@ final class PhoneGateUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
         pick(app, "tool.lasso")
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.665)).tap()
+        EditorPage.point(canvas, 0.45, 0.665).tap()
         let more = app.buttons["selection.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no selection bar after the lasso tap")
         more.tap()
@@ -198,11 +199,11 @@ final class PhoneGateUITests: XCTestCase {
         let strip = app.buttons["page.tape"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 5), "the strip was not kept")
         XCTAssertEqual(strip.value as? String, "Covered")
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66)).tap()
+        EditorPage.point(canvas, 0.45, 0.66).tap()
         XCTAssertTrue(wait { strip.value as? String == "Revealed" }, "a tap did not reveal the strip: \(strip.value ?? "")")
         // Past the double tap window, so this is a second single tap.
         sleep(1)
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.66)).tap()
+        EditorPage.point(canvas, 0.45, 0.66).tap()
         XCTAssertTrue(wait { strip.value as? String == "Covered" }, "a second tap did not cover it: \(strip.value ?? "")")
     }
 
@@ -216,12 +217,12 @@ final class PhoneGateUITests: XCTestCase {
         // Empty paper below the sample's list on a phone (0.55 is its last handwritten line, which a long press
         // selects, as it should), as in testALongPressOnEmptyPaperInsertsThereOnAPhone.
         let spot = CGVector(dx: 0.2, dy: 0.62)
-        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
+        EditorPage.point(canvas, spot.dx, spot.dy).press(forDuration: 0.8)
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
         table.tap()
         // Leave the new table's selection with a tap on the paper beside it.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.45)).tap()
+        EditorPage.point(canvas, 0.92, 0.45).tap()
         XCTAssertTrue(wait { !app.otherElements["selectionBar"].firstMatch.exists }, "a tap on the paper did not end the table's selection")
         sleep(1)
         // Follow this page by its label: after a scroll, "first match" can be the next page.
@@ -230,7 +231,7 @@ final class PhoneGateUITests: XCTestCase {
         let top = page.frame.minY
         // Inside the table's first cells (96 × 28 pt at the page's scale).
         let scale = canvas.frame.width / 595.28
-        let start = canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 60 * scale, dy: 42 * scale))
+        let start = EditorPage.point(canvas, spot.dx, spot.dy).withOffset(CGVector(dx: 60 * scale, dy: 42 * scale))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: 600, thenHoldForDuration: 0.1)
         XCTAssertTrue(wait { !page.exists || page.frame.minY < top - 50 }, "the page did not scroll (top \(top), now \(page.frame.minY))")
         XCTAssertFalse(app.textViews["canvas.textEditor"].firstMatch.exists, "the drag opened a cell")

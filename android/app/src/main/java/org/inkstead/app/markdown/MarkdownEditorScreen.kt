@@ -2,6 +2,8 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.selection.selectableGroup
 import org.inkstead.inkdesign.rememberFoldWatch
 import org.inkstead.inkdesign.LinkSuggestionsTokens
 import org.inkstead.inkdesign.InkToolbarToggle
@@ -131,6 +133,7 @@ import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.knowledge.BaseLook
+import org.inkstead.app.knowledge.BlockInsert
 import org.inkstead.app.knowledge.BlockSegments
 import org.inkstead.app.knowledge.FrontMatter
 import org.inkstead.app.library.NoteSession
@@ -240,7 +243,28 @@ private fun NoteEditor(
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
     var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
     var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    var view by remember(session) { mutableStateOf(settings.noteView(path)) }
+    // #184: Simple (the default) or Advanced; Simple always shows the live view, without marks.
+    var editorMode by remember(session) { mutableStateOf(settings.editorModes.openMode(path)) }
+    var editorSheet by remember { mutableStateOf(false) }
+    // M9: "/" at a line start asks Insert to open.
+    var slashInsert by remember { mutableStateOf(false) }
+    // `f3_md_more`: Rename and Move to… from the note's More.
+    var renaming by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<LibraryItem?>(null) }
+    // A message for this note after a rename or move reopened it here (NoteNotices). Watched, not keyed on: taking
+    // it clears it, and a key change would cancel the toast it just started.
+    LaunchedEffect(path) {
+        androidx.compose.runtime.snapshotFlow { NoteNotices.pending.value }.collect {
+            val n = NoteNotices.peekFor(path) ?: return@collect
+            launch {
+                val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+                // Shown to the end here: no other copy of this note shows it again.
+                NoteNotices.done(n)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+            }
+        }
+    }
+    var view by remember(session) { mutableStateOf(if (editorMode == EditorMode.Simple) NoteView.Live else settings.noteView(path)) }
     var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }
     var canUndo by remember(session) { mutableStateOf(session.canUndo) }
     var canRedo by remember(session) { mutableStateOf(session.canRedo) }
@@ -435,6 +459,15 @@ private fun NoteEditor(
         var next = new
         if (new.text != value.text) {
             val change = MarkdownEditing.diff(value.text, new.text)
+            // M9 (Ali 2026-11-26): "/" at the start of a line opens Insert, in the Advanced editor; the "/" isn't kept.
+            if (change != null && change.len == 0 && change.inserted == "/" && new.selection.collapsed &&
+                editorMode == EditorMode.Advanced && view != NoteView.Reading &&
+                (change.start == 0 || value.text[change.start - 1] == '\n')
+            ) {
+                slashInsert = true
+                value = TextFieldValue(value.text, TextRange(change.start))
+                return
+            }
             if (change != null && change.len == 0 && change.inserted == "\n" && new.selection.collapsed) {
                 MarkdownEditing.continueList(TextEdit(new.text, new.selection.start))?.let { e ->
                     next = TextFieldValue(e.text, TextRange(e.selStart))
@@ -444,6 +477,75 @@ private fun NoteEditor(
             refreshHistory()
         }
         value = next
+    }
+
+    /**
+     * Rename (Ali 2026-11-26, M11): the links to the note follow its name; the toast says how many, from the note's
+     * backlinks, with Undo, which puts the old name back (and the links with it). The question before it waits for
+     * the core's link count.
+     */
+    fun renameNote(name: String) {
+        val oldName = LibraryPaths.stem(path)
+        if (name == oldName) return
+        scope.launch {
+            val refs = runCatching { repository.io { backlinks(path) } }.getOrDefault(emptyList())
+            runCatching { repository.io { renameItem(path, name) } }
+                .onSuccess { item ->
+                    repository.changed()
+                    val notes = refs.map { it.sourcePath }.distinct().size
+                    val text = if (refs.isEmpty()) {
+                        context.getString(R.string.md_renamed)
+                    } else {
+                        context.resources.getQuantityString(R.plurals.md_renamed_links, refs.size, refs.size, notes)
+                    }
+                    NoteNotices.post(Notice(item.path, text, context.getString(R.string.undo)) {
+                        runCatching { repository.io { renameItem(item.path, oldName) } }.onSuccess { back ->
+                            repository.changed()
+                            navigation.onOpenPath(back.path, null)
+                        }
+                    })
+                    navigation.onOpenPath(item.path, null)
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    /** Move to… (`f3_md_more`): the note goes to [target] and reopens there; Undo moves it back. */
+    fun moveNote(target: String) {
+        val from = LibraryPaths.parentOf(path)
+        if (target == from) return
+        scope.launch {
+            runCatching { repository.io { moveItem(path, target) } }
+                .onSuccess { item ->
+                    repository.changed()
+                    val place = if (target.isEmpty()) context.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
+                    NoteNotices.post(Notice(item.path, context.getString(R.string.toast_moved_to, isolate(title), isolate(place)), context.getString(R.string.undo)) {
+                        runCatching { repository.io { moveItem(item.path, from) } }.onSuccess { back ->
+                            repository.changed()
+                            navigation.onOpenPath(back.path, null)
+                        }
+                    })
+                    navigation.onOpenPath(item.path, null)
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    /** Move to trash (`f3_md_more`): the note closes; the library says so, with Undo. */
+    fun trashNote() {
+        session.saveNow()
+        scope.launch {
+            runCatching { repository.io { trashItem(path) } }
+                .onSuccess { entry ->
+                    repository.changed()
+                    AppNotices.post(Notice(path, context.getString(R.string.toast_moved_to_trash, isolate(title)), context.getString(R.string.undo)) {
+                        runCatching { repository.io { restoreTrash(entry.id) } }
+                        repository.changed()
+                    })
+                    navigation.onBack()
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
     }
 
     fun undo() {
@@ -457,9 +559,23 @@ private fun NoteEditor(
     }
 
     fun setView(new: NoteView) {
+        if (editorMode == EditorMode.Simple && new != NoteView.Live) {
+            // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes to
+            // Advanced, which has them (#184).
+            settings.editorModes.choose(EditorMode.Advanced, path, forEveryNote = false)
+            editorMode = EditorMode.Advanced
+        }
         if (new != NoteView.Reading) lastEditView = new
         view = new
         settings.setNoteView(path, new)
+    }
+
+    /** The choice from the mode sheet (#184); Advanced comes back in the view last used for this note. */
+    fun setEditorMode(mode: EditorMode, forEveryNote: Boolean) {
+        settings.editorModes.choose(mode, path, forEveryNote)
+        editorMode = mode
+        view = if (mode == EditorMode.Simple) NoteView.Live else settings.noteView(path)
+        if (view != NoteView.Reading) lastEditView = view
     }
 
     /**
@@ -568,7 +684,7 @@ private fun NoteEditor(
             e.key == Key.Z && e.isShiftPressed -> { redo(); true }
             e.key == Key.Z -> { undo(); true }
             e.key == Key.Y -> { redo(); true }
-            e.key == Key.E -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
+            e.key == Key.E && editorMode == EditorMode.Advanced -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
             view == NoteView.Reading -> false
             e.key == Key.B -> { apply(MarkdownEditing.wrap(current(), "**")); true }
             e.key == Key.I -> { apply(MarkdownEditing.wrap(current(), "*")); true }
@@ -663,8 +779,9 @@ private fun NoteEditor(
         // keep to the halves (InkFold.kt).
         val fold = rememberFoldWatch()
         Column(Modifier.fillMaxSize().then(fold.modifier)) {
+            val phoneBar = width.isCompact || fold.split
             NoteTitleBar(
-                compact = width.isCompact || fold.split,
+                compact = phoneBar,
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
@@ -678,13 +795,24 @@ private fun NoteEditor(
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
+                showsViews = editorMode == EditorMode.Advanced,
+                // `f3_md_live`: Share after Note info, the note's text to another app.
+                onShare = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+                        .putExtra(android.content.Intent.EXTRA_TEXT, value.text)
+                    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+                },
                 insert = {
-                    if (view != NoteView.Reading) {
+                    if (view != NoteView.Reading && editorMode == EditorMode.Advanced) {
                         InsertMenuButton(
                             env = blockEnv,
                             notePath = path,
                             onAction = { action -> apply(action(current())) },
                             onTemplate = { insertingTemplate = true },
+                            openNow = slashInsert,
+                            onOpened = { slashInsert = false },
                         )
                     }
                 },
@@ -692,12 +820,42 @@ private fun NoteEditor(
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
-                        onExportPdf = { scope.launch { SlidesPdf.export(context, repository, path, value.text) } },
-                        aiItems = { close -> org.inkstead.app.ai.AiMenuItems(aiSheets, path, R.string.ai_ask_note, close) },
+                        // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
+                        aiItems = { close -> org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close) },
                         onHistory = {
                             session.saveNow()
                             showsHistory = true
                         },
+                        editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
+                        onEditor = { editorSheet = true },
+                        onRename = { session.saveNow(); renaming = true },
+                        onMove = {
+                            session.saveNow()
+                            scope.launch { moving = runCatching { repository.io { item(path) } }.getOrNull() }
+                        },
+                        onGraph = { graphFullScreen = true },
+                        onTrash = ::trashNote,
+                        // M2: on a phone the views and the outline are here.
+                        phoneItems = if (phoneBar) { close ->
+                            if (editorMode == EditorMode.Advanced) {
+                                listOf(NoteView.Live to R.string.view_live, NoteView.Source to R.string.view_source, NoteView.Reading to R.string.view_reading)
+                                    .forEach { (mode, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(label)) },
+                                            trailingIcon = { if (mode == view) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                            onClick = { close(); setView(mode) },
+                                            modifier = Modifier.semantics { role = Role.RadioButton; selected = mode == view }.testTag("view-${mode.name}"),
+                                        )
+                                    }
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.outline)) },
+                                trailingIcon = { if (outlineOpen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                onClick = { close(); outlineOpen = !outlineOpen },
+                                modifier = Modifier.testTag("toggleOutline"),
+                            )
+                            HorizontalDivider()
+                        } else null,
                     )
                 },
             )
@@ -707,7 +865,7 @@ private fun NoteEditor(
             Row(Modifier.weight(1f)) {
                 AnimatedVisibility(wide && outlineOpen, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
                     Row(Modifier.fillMaxHeight()) {
-                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight())
+                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight(), cursor = value.selection.start)
                         Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                 }
@@ -716,10 +874,12 @@ private fun NoteEditor(
                         ChecklistView(value.text, onText = ::apply, onShowText = { checklistAsText = true }, modifier = Modifier.weight(1f))
                     } else if (view == NoteView.Reading) {
                         if (properties.isNotEmpty()) {
+                            // M1: a chip opens Note info, a tag chip its tag; status cycles only in bases.
                             PropertyChipLine(
                                 properties,
-                                onStatus = ::cycleStatus,
-                                onEdit = ::editYaml,
+                                onStatus = null,
+                                onEdit = { infoTab = InfoTab.Info; infoOpen = true },
+                                onTag = navigation.onTag,
                                 modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp).testTag("propertyChips"),
                             )
                         }
@@ -745,8 +905,8 @@ private fun NoteEditor(
                     } else {
                         val colors = MarkdownColors.from(ink, dark)
                         val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
-                        val styled = remember(value.text, spans, view, selection, colors) {
-                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection)
+                        val styled = remember(value.text, spans, view, selection, colors, editorMode) {
+                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple)
                         }
                         // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
                         val formulas = rememberInlineFormulas(
@@ -777,7 +937,8 @@ private fun NoteEditor(
                         ) {
                             val blocks = noteBlocks.forText(value.text)
                             // Flow 3: in the live view the properties are a line of chips under the title.
-                            val chipLine = view == NoteView.Live && properties.isNotEmpty()
+                            // #184: Simple has no chips; the properties stay in Note info.
+                            val chipLine = view == NoteView.Live && properties.isNotEmpty() && editorMode == EditorMode.Advanced
                             if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine)) {
                                 CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
                                     LiveBlocksField(
@@ -791,7 +952,7 @@ private fun NoteEditor(
                                         cursorBrush = SolidColor(ink.accent),
                                         focus = focus,
                                         properties = if (chipLine) {
-                                            { onEdit -> PropertyChipLine(properties, onStatus = ::cycleStatus, onEdit = onEdit) }
+                                            { _ -> PropertyChipLine(properties, onStatus = null, onEdit = { infoTab = InfoTab.Info; infoOpen = true }, onTag = navigation.onTag) }
                                         } else {
                                             null
                                         },
@@ -827,7 +988,7 @@ private fun NoteEditor(
                                             .peerCursors(peersHere, value.text.length, mapping) { textLayout },
                                     ) {
                                         if (value.text.isEmpty()) {
-                                            Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
+                                            Text(stringResource(if (editorMode == EditorMode.Advanced) R.string.md_placeholder_slash else R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
                                         }
                                         Box(Modifier.padding(end = if (cardMarks.isEmpty()) 0.dp else CardMarkGutter).inlineFormulas(formulas) { textLayout }) { inner() }
                                         // M7: the card icon after each flashcard's first line.
@@ -865,7 +1026,25 @@ private fun NoteEditor(
                                 },
                             )
                         }
-                        FormattingBar(
+                        if (editorMode == EditorMode.Simple) {
+                            SimpleBar(
+                                text = value.text,
+                                cursor = value.selection.start,
+                                onAction = { action -> apply(action(current())) },
+                                onPhoto = {
+                                    imagePicker.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                                onHandwriting = InkBlockHost.create?.let { create ->
+                                    {
+                                        val embed = runCatching { create(path) }.getOrNull()
+                                        if (embed != null) apply(BlockInsert.inkBlock(current(), embed))
+                                    }
+                                },
+                                modifier = Modifier.imePadding(),
+                            )
+                        } else FormattingBar(
                             onAction = { action -> apply(action(current())) },
                             link = MarkdownEditing.wikilinkAt(value.text, value.selection.start),
                             tag = tagAt(value.text, spans, value.selection.start),
@@ -873,8 +1052,28 @@ private fun NoteEditor(
                             onTag = navigation.onTag,
                             headingLevel = headingLevelAt(value.text, value.selection.start),
                             onTask = taskLine != null,
+                            // `f3_md_live`: Bold and Italic show as on while the caret is in bold or italic text.
+                            bold = spans.any { it.kind == org.inkstead.app.library.MdSpanKind.Bold && value.selection.start in it.start..it.end },
+                            italic = spans.any { it.kind == org.inkstead.app.library.MdSpanKind.Italic && value.selection.start in it.start..it.end },
+                            onList = MarkdownEditing.lineStart(value.text, value.selection.start).let { at ->
+                                val line = value.text.substring(at, MarkdownEditing.lineEnd(value.text, at)).trimStart()
+                                (line.startsWith("- ") || line.startsWith("* ")) && !line.startsWith("- [")
+                            },
                             linking = queryText != null,
                             modifier = Modifier.imePadding(),
+                            // M3: on a phone Insert (+) ends the format bar.
+                            insert = if (phoneBar && view != NoteView.Reading) {
+                                {
+                                    InsertMenuButton(
+                                        env = blockEnv,
+                                        notePath = path,
+                                        onAction = { action -> apply(action(current())) },
+                                        onTemplate = { insertingTemplate = true },
+                                        openNow = slashInsert,
+                                        onOpened = { slashInsert = false },
+                                    )
+                                }
+                            } else null,
                             extra = {
                                 org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
                                 // M9: an image embedded at the caret drags out as the image itself.
@@ -914,6 +1113,7 @@ private fun NoteEditor(
                                 onAddProperty = ::setProperty,
                                 onAddTag = ::addTag,
                                 modifier = Modifier.weight(1f),
+                                section = infoTab,
                             )
                         }
                     }
@@ -952,6 +1152,35 @@ private fun NoteEditor(
                 apply(TextEdit(text, at + (result.cursor ?: result.text.length).coerceIn(0, result.text.length)))
             }
         }
+        if (renaming) {
+            org.inkstead.app.ui.NameDialog(
+                title = stringResource(R.string.rename_note),
+                initial = LibraryPaths.stem(path),
+                confirmLabel = stringResource(R.string.action_rename),
+                onDismiss = { renaming = false },
+                placeholder = stringResource(R.string.name_placeholder_note),
+            ) { name ->
+                renaming = false
+                renameNote(name)
+            }
+        }
+        moving?.let { item ->
+            org.inkstead.app.ui.MoveDialog(repository, item, onDismiss = { moving = null }) { target ->
+                moving = null
+                moveNote(target)
+            }
+        }
+        if (editorSheet) {
+            EditorModeSheet(
+                current = editorMode,
+                compact = width.isCompact,
+                onChoose = { mode, forEveryNote ->
+                    editorSheet = false
+                    setEditorMode(mode, forEveryNote)
+                },
+                onDismiss = { editorSheet = false },
+            )
+        }
         if (taskSheet && taskLine != null) {
             TaskDatePicker(
                 title = taskLine.text,
@@ -974,7 +1203,7 @@ private fun NoteEditor(
 
         if (!wide && outlineOpen) {
             InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
-                OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp))
+                OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
             }
         }
         if (!wide && infoOpen && info != null) {
@@ -1007,6 +1236,7 @@ private fun NoteEditor(
                                 onAddProperty = ::setProperty,
                                 onAddTag = ::addTag,
                         modifier = Modifier.heightIn(max = 560.dp),
+                        section = infoTab,
                     )
                 }
             }
@@ -1083,8 +1313,11 @@ private fun rememberNoteInfo(
         intArrayOf(words, done, done + open, links)
     }
     var created by remember(path) { mutableStateOf(0L) }
-    LaunchedEffect(path) { created = runCatching { repository.io { item(path).createdMs } }.getOrDefault(0L) }
-    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created)
+    var modified by remember(path) { mutableStateOf(0L) }
+    LaunchedEffect(path, text) {
+        runCatching { repository.io { item(path) } }.getOrNull()?.let { created = it.createdMs; modified = it.modifiedMs }
+    }
+    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created, modified)
 }
 
 @Composable
@@ -1103,6 +1336,8 @@ private fun NoteTitleBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onView: (NoteView) -> Unit,
+    showsViews: Boolean = true,
+    onShare: (() -> Unit)? = null,
     insert: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -1121,30 +1356,36 @@ private fun NoteTitleBar(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            // 60 high, taller when the text size needs it.
-            .heightIn(min = 60.dp)
+            // 64 high (M3 top app bar), taller when the text size needs it.
+            .heightIn(min = 64.dp)
             .background(ink.surface)
             .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3),
     ) {
-        BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "noteBack")
-        if (!compact) {
-            BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
-        }
+        BarButton(R.drawable.ic_back, R.string.note_back, onClick = onBack, tag = "noteBack")
+        // The title, then where the note is ("Physics / Lab notes") under it (`f3_md_live`); a phone shows the title alone.
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(
-                folderLabel(context, folder),
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-            )
-            Text(
                 title,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = ReadingFont),
+                style = MaterialTheme.typography.titleLarge,
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("noteTitle"),
             )
+            if (!compact) {
+                Text(
+                    if (folder.isEmpty()) folderLabel(context, folder) else folder.replace("/", " / "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("noteFolder"),
+                )
+            }
+        }
+        // Outline follows the title (`f3_md_live`).
+        if (!compact) {
+            BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
         }
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, onClick = onUndo, tag = "noteUndo")
         if (!compact || canRedo) {
@@ -1152,37 +1393,20 @@ private fun NoteTitleBar(
         }
         // The views as a menu on a phone and at the largest text sizes, where the track would
         // push the title out of the bar.
-        if (!compact && LocalDensity.current.fontScale < 1.5f) {
+        if (compact) {
+            // A phone (Ali 2026-11-26, M2): Views, Editor and Outline are in More; Insert ends the format bar (M3).
+        } else if (!showsViews) {
+            // Simple (#184): no views.
+        } else if (LocalDensity.current.fontScale < 1.5f) {
             BarDivider()
-            // The views on a sunken track, the open one raised (flow 3).
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .background(ink.surfaceSunken, RoundedCornerShape(11.dp))
-                    .padding(3.dp)
-                    .testTag("viewMode"),
-            ) {
-                views.forEach { (mode, label) ->
-                    val selected = mode == view
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-                            .clip(shape)
-                            .selectable(selected = selected, role = Role.Tab) { onView(mode) }
-                            .padding(horizontal = Spacing.s3)
-                            .testTag("view-${mode.name}"),
-                    ) {
-                        Text(
-                            stringResource(label),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (selected) ink.accent else ink.onSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
+            // The views as a Material 3 segmented button (`f3_md_live`: Live, Source, Reading).
+            Box(Modifier.testTag("viewMode")) {
+                org.inkstead.inkdesign.InkSegmented(
+                    options = views.map { (_, label) -> stringResource(label) },
+                    selected = views.indexOfFirst { it.first == view }.coerceAtLeast(0),
+                    onSelect = { onView(views[it].first) },
+                    tags = views.map { (mode, _) -> "view-${mode.name}" },
+                )
             }
         } else {
             Box {
@@ -1222,8 +1446,9 @@ private fun NoteTitleBar(
                 }
             }
         }
-        insert()
+        if (!compact) insert()
         BarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, onClick = onInfo, tag = "toggleInfo")
+        if (!compact && onShare != null) BarButton(R.drawable.ic_share, R.string.nb_share, onClick = onShare, tag = "noteShare")
         if (!compact) BarDivider()
         extra()
     }
@@ -1264,14 +1489,7 @@ private fun LinkSuggestions(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("linkSuggestions"),
         ) {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(6.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
-                    Text(stringResource(R.string.link_to_note), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-                    Text(
-                        pluralStringResource(R.plurals.link_matches, items.size, items.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ink.onSurfaceMuted,
-                    )
-                }
+                // No header: the rows start at once (Ali 2026-11-26, M4).
                 items.forEachIndexed { index, item ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1328,7 +1546,14 @@ private fun LinkSuggestions(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
                 ) {
-                    Text(stringResource(R.string.link_tap_hint), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+                    // M4: the keys only with a hardware keyboard; on touch, Cancel alone.
+                    val keyboard = androidx.compose.ui.platform.LocalConfiguration.current.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY
+                    Text(
+                        if (keyboard) stringResource(R.string.md_link_keys) else "",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.weight(1f),
+                    )
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -1378,17 +1603,22 @@ private fun FormattingBar(
     onTask: Boolean,
     linking: Boolean,
     modifier: Modifier = Modifier,
+    bold: Boolean = false,
+    italic: Boolean = false,
+    onList: Boolean = false,
+    insert: (@Composable () -> Unit)? = null,
     extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(18.dp)
+    // A Material 3 floating toolbar (`.fbar`): full corners, raised, no outline.
+    val shape = RoundedCornerShape(28.dp)
     var more by remember { mutableStateOf(false) }
+    var headings by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s2), contentAlignment = Alignment.Center) {
         Surface(
             color = ink.surfaceRaised,
             shape = shape,
-            border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-            shadowElevation = 6.dp,
+            shadowElevation = 3.dp,
             modifier = Modifier.testTag("formattingBar"),
         ) {
             Row(
@@ -1404,20 +1634,54 @@ private fun FormattingBar(
                 if (tag != null) {
                     Chip(isolate("#$tag")) { onTag(tag) }
                 }
-                FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
-                    onAction(MarkdownEditing::cycleHeading)
+                // `f3_md_heading`: Heading opens the level menu (the keyboard still cycles them).
+                Box {
+                    FormatButton(if (headingLevel > 0) "H$headingLevel" else "H", R.string.format_heading, pressed = headingLevel > 0, family = ReadingFont) {
+                        headings = true
+                    }
+                    InkDropdownMenu(expanded = headings, onDismissRequest = { headings = false }, modifier = Modifier.testTag("headingMenu")) {
+                        Text(
+                            stringResource(R.string.md_heading_level),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                        )
+                        (0..4).forEach { level ->
+                            DropdownMenuItem(
+                                text = { Text(if (level == 0) stringResource(R.string.md_heading_body) else stringResource(R.string.md_heading_n, level)) },
+                                trailingIcon = { if (level == headingLevel) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                onClick = {
+                                    headings = false
+                                    onAction { MarkdownEditing.setHeading(it, level) }
+                                },
+                                modifier = Modifier.semantics { role = Role.RadioButton; selected = level == headingLevel }.testTag("heading-$level"),
+                            )
+                        }
+                        if (headingLevel > 0) {
+                            Text(
+                                stringResource(R.string.md_heading_hint, headingLevel, "#".repeat(headingLevel)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                            )
+                        }
+                    }
                 }
-                FormatButton("B", R.string.format_bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
-                FormatButton("I", R.string.format_italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
-                FormatButton("[[ ]]", R.string.format_wikilink, pressed = linking, family = FontFamily.Monospace) {
-                    onAction(MarkdownEditing::insertWikilink)
+                FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
+                FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
+                BarDivider()
+                // List and Checklist: what kind of line this is, one at a time (`f3_md_live`).
+                Row(Modifier.selectableGroup()) {
+                    RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
+                        onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+                    }
+                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
+                        onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+                    }
                 }
                 BarDivider()
-                RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets") {
-                    onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
-                }
-                RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask) {
-                    onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+                RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
+                    onAction(MarkdownEditing::insertWikilink)
                 }
                 RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
                     onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
@@ -1443,6 +1707,7 @@ private fun FormattingBar(
                         }
                     }
                 }
+                insert?.invoke()
             }
         }
     }

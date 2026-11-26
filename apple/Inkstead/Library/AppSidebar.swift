@@ -11,8 +11,8 @@ enum SidebarSelection: Hashable {
     case knowledge(String)
 }
 
-/// The one app sidebar from design/app-frame.md: search field, Recent, Pinned,
-/// All notes, the folder tree, Tags, Voice notes, Study, Tasks, Trash, and the
+/// The one app sidebar from design/app-frame.md and flow 1: the library switcher, search field, Recent, Pinned,
+/// All notes, the folder tree, then under "More" Tags, Voice notes, Study, Tasks, Today and Trash, and the
 /// sync card with the settings gear at the bottom.
 struct AppSidebar: View {
     let selection: SidebarSelection
@@ -38,11 +38,16 @@ struct AppSidebar: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    // Decision 10: the open library on top, its menu switches, adds, shares and manages libraries.
+                    SidebarCollabBlock()
                     SidebarSearchButton(isSelected: selection == .section(.search)) { onSelect(.section(.search)) }
                     group(LibrarySection.libraryGroup)
                     foldersGroup
-                    tagsGroup
-                    SidebarCollabBlock()
+                    // Decision 11: Tags, the tools, Today and Trash under one "More" header.
+                    VStack(alignment: .leading, spacing: 2) {
+                        SidebarHeader(title: "More")
+                        tagsGroup
+                    }
                     VStack(spacing: 2) {
                         group(LibrarySection.toolGroup)
                         // Flow 9: the saved task views under Tasks, with their open tasks.
@@ -63,13 +68,13 @@ struct AppSidebar: View {
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.bottom, Tokens.Spacing.s4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(colors.surfaceSunken)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 BrandHeader()
             }
         }
-        .toolbarBackground(colors.surfaceSunken, for: .navigationBar)
+        // iOS 26 draws the sidebar and its bar in Liquid Glass; iOS 18 gets the sunken token fill.
+        .modifier(SidebarFill(color: colors.surfaceSunken))
         .navigationBarTitleDisplayMode(.inline)
         // A saved task view added or removed counts its tasks too.
         .task(id: "\(store.revision)|" + KnowledgeSettings.shared.savedTaskViews.map(\.id).joined(separator: ",")) {
@@ -428,5 +433,20 @@ private struct SidebarSearchButton: View {
         .accessibilityLabel(Text("Search"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.search")
+    }
+}
+
+/// The sidebar's own fill and bar color before iOS 26; from iOS 26 the system's glass (HIG: Sidebars, Materials).
+private struct SidebarFill: ViewModifier {
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content
+                .background(color)
+                .toolbarBackground(color, for: .navigationBar)
+        }
     }
 }

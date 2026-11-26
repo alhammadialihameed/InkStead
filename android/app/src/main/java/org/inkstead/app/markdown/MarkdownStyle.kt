@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.MarkdownEditing
@@ -65,6 +66,7 @@ fun styleMarkdown(
     colors: MarkdownColors,
     live: Boolean,
     selection: IntRange,
+    hideMarks: Boolean = false,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder(text)
     val activeStart = MarkdownEditing.lineStart(text, selection.first.coerceIn(0, text.length))
@@ -97,7 +99,13 @@ fun styleMarkdown(
             MdSpanKind.Link, MdSpanKind.Url -> SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline)
             MdSpanKind.Wikilink, MdSpanKind.Embed -> SpanStyle(color = colors.accent)
             MdSpanKind.Tag -> SpanStyle(color = colors.tagText, background = colors.tagBackground)
-            MdSpanKind.FrontMatter -> SpanStyle(color = colors.muted, fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
+            MdSpanKind.FrontMatter -> if (hideMarks) {
+                // Simple (#184): the properties stay in Note info; their lines fold away.
+                builder.addStyle(ParagraphStyle(lineHeight = HIDDEN_SIZE), start, MarkdownEditing.lineEnd(text, end - 1))
+                HiddenMark
+            } else {
+                SpanStyle(color = colors.muted, fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
+            }
             MdSpanKind.Rule, MdSpanKind.Comment -> SpanStyle(color = colors.muted)
             MdSpanKind.Table -> SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
             MdSpanKind.MathBlock, MdSpanKind.Mermaid -> code
@@ -108,7 +116,10 @@ fun styleMarkdown(
             MdSpanKind.TaskField -> SpanStyle(color = colors.accent)
             MdSpanKind.Syntax -> {
                 val active = start <= activeEnd && end >= activeStart
-                if (live && !active) {
+                if (hideMarks) {
+                    // Simple (#184): no marks on any line, the cursor's line too.
+                    HiddenMark
+                } else if (live && !active) {
                     SpanStyle(color = colors.muted.copy(alpha = FADED_ALPHA))
                 } else {
                     SpanStyle(color = colors.muted)
@@ -121,6 +132,10 @@ fun styleMarkdown(
 }
 
 private const val FADED_ALPHA = 0.18f
+
+/** A mark Simple hides: still in the text, one to one, drawn clear and almost without width. */
+private val HIDDEN_SIZE = 0.1.sp
+private val HiddenMark = SpanStyle(color = Color.Transparent, fontSize = HIDDEN_SIZE)
 
 private fun headingSize(level: Int) = when (level) {
     1 -> InkTokens.TypeSize.mdH1

@@ -63,10 +63,30 @@ final class LiveMathUITests: XCTestCase {
         for id in ["livemath.keep", "livemath.copy", "livemath.hide"] {
             XCTAssertTrue(app.buttons[id].firstMatch.exists, "\(id) is not on the card")
         }
-        // Hide takes the answer away, and the card with it.
+        // The card is a dialog VoiceOver names "Answer", and it starts with the result.
+        XCTAssertEqual(card.label, "Answer", "the card isn't named Answer")
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "≈ 11")).firstMatch.exists,
+                      "no result line ending in ≈ 11: \(labels(card.staticTexts))")
+        // Hide takes the answer away, and the card with it; the toast's Undo brings it back.
         app.buttons["livemath.hide"].firstMatch.tap()
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the card stayed")
         XCTAssertFalse(answer(app, "11").exists, "the hidden answer is still there")
+        let toast = app.descendants(matching: .any)["editor.toast"].firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 5), "no toast after Hide")
+        app.buttons["editor.toast.action"].firstMatch.tap()
+        XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 5), "Undo didn't show the answer again")
+    }
+
+    /// Copy puts the answer on the clipboard and says so.
+    @MainActor
+    func testCopyingAnAnswerSaysSo() throws {
+        let app = try openLiveMath()
+        let eleven = answer(app, "11")
+        XCTAssertTrue(eleven.waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
+        eleven.tap()
+        app.buttons["livemath.copy"].firstMatch.tap()
+        let copied = app.staticTexts.matching(NSPredicate(format: "label == %@", "Answer copied")).firstMatch
+        XCTAssertTrue(copied.waitForExistence(timeout: 5), "no Answer copied toast")
     }
 
     /// T6: `n + 1 =` uses a name that isn't on the page: "?", and its card names n and says what to write.
@@ -85,6 +105,15 @@ final class LiveMathUITests: XCTestCase {
         XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Write \(name) =")).firstMatch.exists,
                       "the card doesn't say what to write")
         XCTAssertFalse(app.buttons["livemath.keep"].firstMatch.exists, "an error card has no Keep as ink")
+        // A problem card is named "Problem", says the name is missing, and closes with Done (QA-12-5).
+        XCTAssertEqual(card.label, "Problem", "the error card isn't named Problem")
+        XCTAssertTrue(card.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Missing \(name)")).firstMatch.exists,
+                      "no Missing row: \(labels(card.staticTexts))")
+        let done = app.buttons["livemath.done"].firstMatch
+        XCTAssertTrue(done.exists, "no Done on the error card")
+        XCTAssertGreaterThanOrEqual(missing.frame.width, 44, "the ? is narrower than 44 pt")
+        done.tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "Done didn't close the card")
     }
 
     /// T4: a new `A = 11` under `A = 7` (the lowest declaration wins) changes A: the answer of
@@ -95,8 +124,8 @@ final class LiveMathUITests: XCTestCase {
         XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
         let canvas = app.otherElements["editor.canvas"].firstMatch
         func line(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) {
-            let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: x0, dy: y0))
-            from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: x1, dy: y1)))
+            let from = EditorPage.point(canvas, x0, y0)
+            from.press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, x1, y1))
         }
         // "A = 11" in straight strokes on empty paper below the three lines: an A in three strokes, which
         // the reader takes for nothing else (an x drawn here was read as X or ×, a new name).
@@ -111,7 +140,7 @@ final class LiveMathUITests: XCTestCase {
         line(0.31, 0.50, 0.31, 0.56)
         line(0.325, 0.515, 0.34, 0.50)
         line(0.34, 0.50, 0.34, 0.56)
-        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed, 1 answer updated")).firstMatch
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A changed · 1 answer updated")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 20),
                       "no toast; answers: \(labels(answers(app))); the page reads: \(canvas.value as? String ?? "")")
         XCTAssertTrue(answer(app, "15").waitForExistence(timeout: 5), "m = A + 4 = is not 15: \(labels(answers(app)))")

@@ -44,8 +44,8 @@ final class ScanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["scan.thumb.1"].firstMatch.isSelected, "moved page not selected")
         try capture("review", app)
 
-        // Rotate, Greyscale, then the crop: Whole photo, Done.
-        app.buttons["scan.rotate"].firstMatch.tap()
+        // Greyscale, then the crop: Whole photo, Done. ("Results" stays upright: the sample pages are upright, and a
+        // page turned sideways here is read through the sideways pass, which ScanTests covers.)
         app.buttons["scan.filter.greyscale"].firstMatch.tap()
         XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected)
         app.buttons["scan.crop"].firstMatch.tap()
@@ -55,8 +55,9 @@ final class ScanUITests: XCTestCase {
         app.buttons["scan.crop.done"].firstMatch.tap()
         XCTAssertTrue(pill.label.contains("Whole photo"), pill.label)
 
-        // Delete the last page.
+        // Rotate the last page, then delete it.
         app.buttons["scan.thumb.3"].firstMatch.tap()
+        app.buttons["scan.rotate"].firstMatch.tap()
         app.buttons["scan.delete"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Save 2 pages"].waitForExistence(timeout: 5), "page not deleted")
 
@@ -216,8 +217,16 @@ final class ScanUITests: XCTestCase {
         app.buttons["editor.pages"].firstMatch.tap()
 
         // The find bar finds a printed word.
-        app.buttons["editor.findBar"].firstMatch.tap()
-        let field = app.textFields["find.field"].firstMatch
+        // Find in notebook is in More (Ali, 2026-11-26).
+        app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch.tap()
+        app.buttons["editor.find"].firstMatch.tap()
+        // An InkSearchField since #727: a multi-line SwiftUI field with the search trait, so it is a text view or a
+        // search field to XCUITest, not a text field.
+        let field = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND (elementType == %d OR elementType == %d OR elementType == %d)", "find.field",
+            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue,
+            XCUIElement.ElementType.searchField.rawValue
+        )).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar did not open")
         field.tap()
         field.typeText("pendulum")
