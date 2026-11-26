@@ -124,7 +124,9 @@ class AppFrameTest {
         tablet()
 
         // With sync off the status card opens Sync and devices.
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").assertTextContains("On this device")
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
         // Below the ways to sync, so further down than a tablet screen.
@@ -157,9 +159,11 @@ class AppFrameTest {
         compose.onNodeWithTag("syncHero").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("syncDiagnostics").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("syncBack").performClick()
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").assertTextContains("Up to date")
 
         // Flow 7, Status A1: the popover from the sidebar card.
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         waitForTag("syncStatusDialog")
         compose.onNodeWithText("Own server").assertIsDisplayed()
@@ -176,6 +180,7 @@ class AppFrameTest {
         tablet()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, android.Manifest.permission.CAMERA)
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncJoin").performScrollTo().performClick()
         compose.waitUntil(5_000) {
@@ -206,6 +211,7 @@ class AppFrameTest {
     @Test
     fun aDeviceThatScannedTheCodeAsksBesideIt() {
         tablet()
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
         compose.onNodeWithTag("syncTurnOn").performScrollTo().performClick()
@@ -229,6 +235,7 @@ class AppFrameTest {
     fun sameWifiOnlyFindsTheStubPeerAndCanBeTurnedOff() {
         tablet()
 
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncMethod-Wifi").performClick()
         compose.onNodeWithTag("syncMethodTurnOn").performClick()
