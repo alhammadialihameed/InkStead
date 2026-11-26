@@ -405,6 +405,8 @@ struct MarkdownEditorView: View {
                         onOpenInfo: { showsInfo = true },
                         onOpenTag: { tagSheet = $0 }
                     )
+                    .overlay(alignment: .topLeading) { emptyNotePlaceholder }
+                    .overlay { slashPopoverAnchor }
                     .task(id: "\(store.showAuthors)|\(store.authorsRevision)|\(model.text.utf16.count)") {
                         guard store.showAuthors else { return }
                         // Typing changes the text often; who wrote it is read
@@ -461,6 +463,42 @@ struct MarkdownEditorView: View {
                     .inFoldHalf()
                     .inkAnimation(Tokens.Motion.bar, value: model.linkQuery == nil)
                 }
+    }
+
+    /// An empty note says how to start, and that "/" opens the blocks (flow 3, M9).
+    @ViewBuilder
+    private var emptyNotePlaceholder: some View {
+        if model.text.isEmpty && model.mode != .reading {
+            Text(k: "Start writing, or type / for blocks.")
+                .font(.reading(.body))
+                .foregroundStyle(colors.onSurfaceMuted)
+                // The text view's top inset and line padding.
+                .padding(.top, 16)
+                .padding(.horizontal, 5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The Insert popover of "/" (flow 3, M9), its arrow at the caret. The anchor is the caret
+    /// rect the text view reports in its visible frame, which is this overlay's frame.
+    private var slashPopoverAnchor: some View {
+        let shows = Binding(
+            get: { model.slashQuery != nil },
+            set: { if !$0 { model.dismissSlash() } }
+        )
+        return Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .environment(\.layoutDirection, .leftToRight)
+            .popover(isPresented: shows, attachmentAnchor: .rect(.rect(model.slashAnchor)), arrowEdge: .top) {
+                SlashInsertPopover(model: model)
+                    .environment(\.layoutDirection, layoutDirection)
+                    .presentationCompactAdaptation(horizontal: .popover, vertical: .sheet)
+                    .presentationDetents([.medium])
+                    .inkThemed()
+            }
+            .onAppear { model.onSlashTemplate = { showsTemplates = true } }
     }
 
     /// The date and reminder picker for the task on the cursor's line.

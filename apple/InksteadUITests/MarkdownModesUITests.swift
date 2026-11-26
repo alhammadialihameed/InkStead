@@ -118,6 +118,36 @@ final class MarkdownModesUITests: XCTestCase {
         XCTAssertTrue(item.label.contains("Simple"), item.label)
     }
 
+    /// "/" at the start of a line opens Insert at the caret; typing filters it and Return inserts the block in
+    /// place of the "/query" (flow 3, M9).
+    @MainActor
+    func testSlashInsertsABlock() throws {
+        let app = launch()
+        showLibrary(app)
+        newNote(app)
+        XCTAssertTrue(isSimple(app))
+        let text = app.textViews["markdown.text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 5), "no text")
+        text.tap()
+        text.typeText("/")
+        let popover = element(app, "markdown.slash")
+        XCTAssertTrue(popover.waitForExistence(timeout: 5), "/ did not open Insert")
+        XCTAssertTrue(element(app, "markdown.slash.table").exists, "no Table in the popover")
+        XCTAssertTrue(element(app, "markdown.slash.code").exists, "no Code block in the popover")
+        text.typeText("tab")
+        XCTAssertTrue(element(app, "markdown.slash.code").waitForNonExistence(timeout: 5), "typing did not filter")
+        XCTAssertTrue(element(app, "markdown.slash.table").exists, "Table filtered out")
+        text.typeText("\n")
+        XCTAssertTrue(popover.waitForNonExistence(timeout: 5), "the popover stayed open")
+        let value = text.value as? String ?? ""
+        XCTAssertTrue(value.contains("| Column | Column |"), "no table inserted: \(value)")
+        XCTAssertFalse(value.contains("/tab"), "the /query stayed in the text")
+
+        // A space closes it and leaves the text as typed.
+        text.typeText("\n/x ")
+        XCTAssertFalse(element(app, "markdown.slash").exists, "a space did not close Insert")
+    }
+
     @MainActor
     func testAdvancedShowsTheMarkdownAndIsKeptPerNote() throws {
         let app = launch()

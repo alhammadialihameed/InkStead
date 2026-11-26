@@ -365,6 +365,12 @@ struct MarkdownTextView: UIViewRepresentable {
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard !isSyncing else { return true }
             // Keep the model's text equal to the view's before computing helpers.
+            if text == "\n", model.slashQuery != nil {
+                if model.insertSelectedSlashItem() {
+                    syncAfterOwnEdit()
+                    return false
+                }
+            }
             if text == "\n", let edit = model.listContinuation(at: range) {
                 model.apply(edit)
                 syncAfterOwnEdit()
@@ -391,7 +397,7 @@ struct MarkdownTextView: UIViewRepresentable {
             pendingEdit = nil
             restyle()
             model.selection = textView.selectedRange
-            model.updateLinkQuery()
+            updateQueries()
             model.reportCursor()
         }
 
@@ -429,7 +435,7 @@ struct MarkdownTextView: UIViewRepresentable {
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard !isSyncing else { return }
             model.selection = textView.selectedRange
-            model.updateLinkQuery()
+            updateQueries()
             model.reportCursor()
             guard mode == .live else { return }
             if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown {
@@ -528,10 +534,23 @@ struct MarkdownTextView: UIViewRepresentable {
             syncAfterOwnEdit()
         }
 
+        /// The `[[` picker and the "/" popover follow the caret.
+        private func updateQueries() {
+            model.updateLinkQuery()
+            model.updateSlashQuery()
+            guard model.slashQuery != nil, let textView, let range = textView.selectedTextRange else { return }
+            let caret = textView.caretRect(for: range.end)
+            guard caret.minX.isFinite, caret.minY.isFinite else { return }
+            // From the text's coordinates to the text view's visible frame, which is the frame of
+            // this view in SwiftUI.
+            let visible = caret.offsetBy(dx: -textView.bounds.minX, dy: -textView.bounds.minY)
+            if visible != model.slashAnchor { model.slashAnchor = visible }
+        }
+
         private func syncAfterOwnEdit() {
             syncFromModel()
             restyle()
-            model.updateLinkQuery()
+            updateQueries()
         }
 
         // MARK: Links
@@ -579,6 +598,8 @@ struct MarkdownTextView: UIViewRepresentable {
 
         // MARK: MarkdownCommands
 
+        var slashOpen: Bool { model.slashQuery != nil }
+
         func runCommand(_ command: MarkdownCommand) {
             switch command {
             case .undo: model.undo()
@@ -588,6 +609,15 @@ struct MarkdownTextView: UIViewRepresentable {
             case .link: model.format(.link)
             case .indent: model.indent(outdent: false)
             case .outdent: model.indent(outdent: true)
+            case .slashUp:
+                model.moveSlashSelection(by: -1)
+                return
+            case .slashDown:
+                model.moveSlashSelection(by: 1)
+                return
+            case .slashClose:
+                model.dismissSlash()
+                return
             }
             syncFromModel()
             restyle()
@@ -632,11 +662,14 @@ enum MarkdownLinkTarget: Equatable {
 
 enum MarkdownCommand {
     case undo, redo, bold, italic, link, indent, outdent
+    case slashUp, slashDown, slashClose
 }
 
 @MainActor
 protocol MarkdownCommands: AnyObject {
     func runCommand(_ command: MarkdownCommand)
+    /// The "/" popover is open: the arrow keys and Escape are its.
+    var slashOpen: Bool { get }
 }
 
 /// A text view whose undo goes to the core, with the editor's keyboard
@@ -724,8 +757,25 @@ final class MarkdownUITextView: UITextView {
             command.wantsPriorityOverSystemBehavior = true
             return command
         }
-        return (super.keyCommands ?? []) + own
+        var slash: [UIKeyCommand] = []
+        if commands?.slashOpen == true {
+            // The "/" popover (flow 3, M9): arrows choose, Escape closes.
+            slash = [
+                (UIKeyCommand.inputUpArrow, #selector(slashUpCommand)),
+                (UIKeyCommand.inputDownArrow, #selector(slashDownCommand)),
+                (UIKeyCommand.inputEscape, #selector(slashCloseCommand)),
+            ].map { input, action in
+                let command = UIKeyCommand(input: input, modifierFlags: [], action: action)
+                command.wantsPriorityOverSystemBehavior = true
+                return command
+            }
+        }
+        return slash + (super.keyCommands ?? []) + own
     }
+
+    @objc private func slashUpCommand() { commands?.runCommand(.slashUp) }
+    @objc private func slashDownCommand() { commands?.runCommand(.slashDown) }
+    @objc private func slashCloseCommand() { commands?.runCommand(.slashClose) }
 
     @objc private func undoCommand() { commands?.runCommand(.undo) }
     @objc private func redoCommand() { commands?.runCommand(.redo) }

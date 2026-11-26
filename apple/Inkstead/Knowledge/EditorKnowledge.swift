@@ -24,28 +24,61 @@ struct InsertBlockMenu: View {
         StubKnowledge.builtInCallouts.map(\.name).filter { !callouts.contains($0) }
     }
 
+    /// The blocks this menu offers, in its order. The "/" popover (flow 3, M9) shows the same list.
+    static func items(canInk: Bool = InkBlockHost.canCreate) -> [InsertBlockItem] {
+        var items: [InsertBlockItem] = []
+        if canInk {
+            items.append(InsertBlockItem(id: "handwriting", title: "Handwriting block", systemImage: "pencil.tip", kind: .handwriting))
+        }
+        items += [
+            InsertBlockItem(id: "table", title: "Table", systemImage: "tablecells", kind: .table),
+            InsertBlockItem(id: "callout", title: "Callout", systemImage: "text.bubble", kind: .callout),
+            InsertBlockItem(id: "math", title: "Math block", systemImage: "sum", kind: .math),
+            InsertBlockItem(id: "code", title: "Code block", systemImage: "chevron.left.forwardslash.chevron.right", kind: .code),
+            InsertBlockItem(id: "diagram", title: "Diagram", systemImage: "point.3.connected.trianglepath.dotted", kind: .diagram),
+            InsertBlockItem(id: "columns2", title: "Two columns", systemImage: "rectangle.split.2x1", kind: .columns(2)),
+            InsertBlockItem(id: "columns3", title: "Three columns", systemImage: "rectangle.split.3x1", kind: .columns(3)),
+            InsertBlockItem(id: "template", title: "Insert template", systemImage: "doc.on.doc", kind: .template),
+        ]
+        return items
+    }
+
+    /// Inserts `item` at the cursor. The callout of the "/" popover is a note callout; the menu
+    /// offers every type in its Callout submenu.
+    static func perform(_ item: InsertBlockItem, model: MarkdownEditorModel, onTemplate: () -> Void) {
+        switch item.kind {
+        case .handwriting: model.insertInkBlock()
+        case .table: insertTable(model)
+        case .callout:
+            let snippet = "> [!note]\n> \n"
+            model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
+        case .math: insertMath(model)
+        case .code: insertCode(model)
+        case .diagram: model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24)
+        case .columns(let count): insertColumns(count, model)
+        case .template: onTemplate()
+        }
+    }
+
     var body: some View {
         InkMenuButton {
-            if InkBlockHost.canCreate {
-                InkMenuItemButton { model.insertInkBlock() } label: { KLabel("Handwriting block", systemImage: "pencil.tip") }
+            ForEach(Self.items()) { item in
+                switch item.kind {
+                case .callout:
+                    InkMenuButton {
+                        Self.calloutButtons(model)
+                    } label: {
+                        KLabel(item.titleKey, systemImage: item.systemImage)
+                    }
+                case .template:
+                    Divider()
+                    InkMenuItemButton(action: onTemplate) { KLabel(item.titleKey, systemImage: item.systemImage) }
+                default:
+                    InkMenuItemButton { Self.perform(item, model: model, onTemplate: onTemplate) } label: {
+                        KLabel(item.titleKey, systemImage: item.systemImage)
+                    }
+                }
             }
-            InkMenuItemButton { Self.insertTable(model) } label: { KLabel("Table", systemImage: "tablecells") }
-            InkMenuButton {
-                Self.calloutButtons(model)
-            } label: {
-                KLabel("Callout", systemImage: "text.bubble")
-            }
-            InkMenuItemButton { Self.insertMath(model) } label: { KLabel("Math block", systemImage: "sum") }
-            InkMenuItemButton { Self.insertCode(model) } label: {
-                KLabel("Code block", systemImage: "chevron.left.forwardslash.chevron.right")
-            }
-            InkMenuItemButton { model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24) } label: {
-                KLabel("Diagram", systemImage: "point.3.connected.trianglepath.dotted")
-            }
-            InkMenuItemButton { insertColumns(2) } label: { KLabel("Two columns", systemImage: "rectangle.split.2x1") }
-            InkMenuItemButton { insertColumns(3) } label: { KLabel("Three columns", systemImage: "rectangle.split.3x1") }
-            Divider()
-            InkMenuItemButton(action: onTemplate) { KLabel("Insert template", systemImage: "doc.on.doc") }
         } label: {
             Image(systemName: "plus")
                 .foregroundStyle(colors.onSurface)
@@ -100,11 +133,28 @@ struct InsertBlockMenu: View {
     }
 
     /// Pandoc columns (MD-17), with the cursor in the first column.
-    private func insertColumns(_ count: Int) {
+    static func insertColumns(_ count: Int, _ model: MarkdownEditorModel) {
         let column = "::: column\n\n:::\n"
         let snippet = "::::: columns\n" + String(repeating: column, count: count) + ":::::\n"
         model.insertBlock(snippet, caret: ("::::: columns\n::: column\n" as NSString).length)
     }
+}
+
+/// One block of the Insert menu and the "/" popover.
+struct InsertBlockItem: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case handwriting, table, callout, math, code, diagram, columns(Int), template
+    }
+
+    let id: String
+    /// The English title, a key of the Knowledge table.
+    let title: String
+    let systemImage: String
+    let kind: Kind
+
+    var titleKey: LocalizedStringKey { LocalizedStringKey(title) }
+    /// The title in the app's language.
+    var localizedTitle: String { KL.tr(String.LocalizationValue(title)) }
 }
 
 // MARK: - Dates on tasks

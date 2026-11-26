@@ -119,8 +119,53 @@ final class MarkdownEditorModeTests: XCTestCase {
         XCTAssertEqual(applied(.wikilink, "Plan", NSRange(location: 0, length: 4)), "[[Plan]]")
     }
 
+    // MARK: "/" for blocks (flow 3, M9)
+
+    private func slash(_ text: String, at caret: Int? = nil) -> SlashQuery? {
+        SlashTrigger.query(in: text as NSString, caret: caret ?? (text as NSString).length)
+    }
+
+    func testSlashOpensAtTheStartOfALineOrAfterWhitespace() {
+        XCTAssertEqual(slash("/"), SlashQuery(start: 0, query: ""))
+        XCTAssertEqual(slash("/tab"), SlashQuery(start: 0, query: "tab"))
+        XCTAssertEqual(slash("one\n  /ma"), SlashQuery(start: 6, query: "ma"))
+        XCTAssertEqual(slash("\t/"), SlashQuery(start: 1, query: ""))
+        XCTAssertEqual(slash("/tab", at: 2), SlashQuery(start: 0, query: "t"))
+        XCTAssertEqual(SlashQuery(start: 6, query: "ma").range, NSRange(location: 6, length: 3))
+    }
+
+    func testSlashStaysShutInTextAndAfterASpace() {
+        XCTAssertNil(slash("a/"))
+        XCTAssertNil(slash("http://x"))
+        XCTAssertNil(slash("/tab "))
+        XCTAssertNil(slash("/two words"))
+        XCTAssertNil(slash("//"))
+        XCTAssertNil(slash("/\n"))
+        XCTAssertNil(slash(""))
+    }
+
+    @MainActor
+    func testSlashUsesTheInsertMenusItemsInTheirOrder() {
+        let ids = InsertBlockMenu.items(canInk: true).map(\.id)
+        XCTAssertEqual(ids, ["handwriting", "table", "callout", "math", "code", "diagram", "columns2", "columns3", "template"])
+        XCTAssertEqual(InsertBlockMenu.items(canInk: false).first?.id, "table")
+    }
+
+    @MainActor
+    func testSlashFiltersByTitle() {
+        let items = InsertBlockMenu.items(canInk: true)
+        func ids(_ query: String) -> [String] { SlashTrigger.filter(items, query: query, title: \.title).map(\.id) }
+        XCTAssertEqual(ids(""), items.map(\.id))
+        XCTAssertEqual(ids("tab"), ["table"])
+        XCTAssertEqual(ids("BLOCK"), ["handwriting", "math", "code"])
+        XCTAssertEqual(ids("columns"), ["columns2", "columns3"])
+        XCTAssertEqual(ids("temp"), ["template"])
+        XCTAssertEqual(ids("zzz"), [])
+    }
+
     // MARK: Callouts (flow 3, M6)
 
+    @MainActor
     func testTheDesignsSixCalloutsComeFirstAndTheRestUnderMore() {
         XCTAssertEqual(InsertBlockMenu.callouts, ["note", "tip", "warning", "danger", "example", "quote"])
         let more = InsertBlockMenu.moreCallouts
