@@ -51,17 +51,6 @@
     "apple/Inkstead/AI/LocalModelsSection.swift": {
       "raw-control": 7
     },
-    "apple/Inkstead/App/FirstRunView.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/App/HandStep.swift": {
-      "raw-control": 7,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/App/WritingHand.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
     "apple/Inkstead/Audio/AudioSettingsView.swift": {
       "raw-control": 3
     },
@@ -135,15 +124,6 @@
     },
     "apple/Inkstead/Collaboration/ShareLibraryView.swift": {
       "raw-control": 14
-    },
-    "apple/Inkstead/Core/PaperTypes.swift": {
-      "fixed-color": 1
-    },
-    "apple/Inkstead/Core/StubDocument.swift": {
-      "fixed-color": 2
-    },
-    "apple/Inkstead/Design/InkEmptyState.swift": {
-      "raw-control": 2
     },
     "apple/Inkstead/Documents/DocumentImport.swift": {
       "raw-control": 4
@@ -269,13 +249,6 @@
     "apple/Inkstead/History/VersionHistorySheet.swift": {
       "raw-control": 12
     },
-    "apple/Inkstead/InkBlock/InkBlockDebugScreen.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/InkBlock/InkBlockEditor.swift": {
-      "raw-control": 1,
-      "token-opacity": 2
-    },
     "apple/Inkstead/Knowledge/BaseViews.swift": {
       "fixed-color": 3,
       "raw-control": 59,
@@ -365,9 +338,6 @@
     },
     "apple/Inkstead/Math/MathSheet.swift": {
       "raw-control": 10
-    },
-    "apple/Inkstead/Phone/PhoneRootView.swift": {
-      "raw-control": 4
     },
     "apple/Inkstead/Planner/PlannerCalendar.swift": {
       "fixed-color": 2
@@ -557,9 +527,6 @@
     "apple/Inkstead/Tasks/TextFileScreens.swift": {
       "fixed-color": 2,
       "raw-control": 17
-    },
-    "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
-      "raw-control": 21
     },
     "apple/InksteadWidgets/InksteadWidgets.swift": {
       "fixed-color": 1

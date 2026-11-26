@@ -141,7 +141,7 @@ enum PaperColors {
     static func uiColor(_ color: String) -> UIColor {
         let hex = normalized(color)
         guard hex.count == 9, let v = UInt32(hex.dropFirst(), radix: 16) else { return .white }
-        return UIColor(red: CGFloat((v >> 24) & 0xff) / 255, green: CGFloat((v >> 16) & 0xff) / 255,
+        return UIColor(red: CGFloat((v >> 24) & 0xff) / 255, green: CGFloat((v >> 16) & 0xff) / 255, // ink-content: the paper color the file names
                        blue: CGFloat((v >> 8) & 0xff) / 255, alpha: CGFloat(v & 0xff) / 255)
     }
 }

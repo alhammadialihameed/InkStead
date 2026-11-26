@@ -316,19 +316,18 @@ struct InkBlockContent: View {
             toolButton("arrow.uturn.forward", CanvasL10n.tr("Redo"), active: false, action: model.redo)
                 .disabled(!model.canRedo)
         }
-        .background(Capsule().fill(colors.surfaceRaised.opacity(0.92)))
+        .background(Capsule().fill(colors.surfaceRaised))
         .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
     }
 
     private func toolButton(_ symbol: String, _ label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(active ? colors.accent : colors.onSurface)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -336,7 +335,7 @@ struct InkBlockContent: View {
     /// The resize handle (MD-18): drag down for more room, up for less.
     private var handle: some View {
         Capsule()
-            .fill(colors.onSurfaceMuted.opacity(0.5))
+            .fill(colors.outlineStrong)
             .frame(width: 40, height: 5)
             .frame(maxWidth: .infinity)
             .frame(height: 24)

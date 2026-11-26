@@ -49,7 +49,7 @@ enum StubPDF {
         return renderer.pdfData { context in
             for _ in 0..<pageCount {
                 context.beginPage()
-                UIColor.white.setFill()
+                UIColor.white.setFill() // ink-content: a blank page of the stub core is white paper
                 context.fill(bounds)
             }
         }
@@ -61,7 +61,7 @@ enum StubPDF {
         format.scale = max(0.1, min(scale, 4))
         format.opaque = true
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.white.setFill()
+            UIColor.white.setFill() // ink-content: a blank page of the stub core is white paper
             context.fill(CGRect(origin: .zero, size: size))
         }
         return image.pngData() ?? Data()

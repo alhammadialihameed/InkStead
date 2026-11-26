@@ -73,19 +73,13 @@ struct FirstRunView: View {
         VStack(spacing: 0) {
             HStack {
                 if step != .welcome {
-                    Button {
+                    InkIconButton(Text("Back"), systemImage: "chevron.backward") {
                         switch step {
                         case .sync: step = .hand
                         case .hand: step = .place
                         default: step = .welcome
                         }
-                    } label: {
-                        Image(systemName: "chevron.backward")
-                            .font(.title3.weight(.medium))
-                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     }
-                    .foregroundStyle(colors.onSurface)
-                    .accessibilityLabel(Text("Back"))
                     .accessibilityIdentifier("onboarding.back")
                 }
                 Text(verbatim: stepLabel)
@@ -96,26 +90,24 @@ struct FirstRunView: View {
                 Spacer()
                 if step == .sync {
                     // Flow 7: as quiet as Skip, at the top (Choose A4).
-                    Button(action: notNow) {
+                    InkTapArea(action: notNow) {
                         Text("Not now")
                             .font(.body.weight(.semibold))
                             .padding(.horizontal, Tokens.Spacing.s3)
                             .frame(minHeight: Tokens.Size.hitTarget)
                     }
-                    .buttonStyle(.plain)
                     .foregroundStyle(colors.accent)
                     .accessibilityHint(Text("Sync stays off. Settings › Sync and devices turns it on later."))
                     .accessibilityIdentifier("onboarding.notNow")
                 }
                 if step == .hand {
                     // Skip leaves the hand not set, which works as right.
-                    Button(action: afterHand) {
+                    InkTapArea(action: afterHand) {
                         Text("Skip")
                             .font(.body.weight(.semibold))
                             .padding(.horizontal, Tokens.Spacing.s3)
                             .frame(minHeight: Tokens.Size.hitTarget)
                     }
-                    .buttonStyle(.plain)
                     .foregroundStyle(colors.accent)
                     .accessibilityHint(Text("Not set, so right"))
                     .accessibilityIdentifier("onboarding.skip")
@@ -221,7 +213,7 @@ struct FirstRunView: View {
             }
             .padding(.top, Tokens.Spacing.s2)
             .accessibilityIdentifier("onboarding.promise")
-            Button {
+            InkTapArea {
                 FirstRun.shared.newLibraryReady()
                 onFinish(choice.page)
             } label: {
@@ -231,7 +223,6 @@ struct FirstRunView: View {
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accent))
                     .foregroundStyle(colors.onAccent)
             }
-            .buttonStyle(.plain)
             .disabled(choice.page == nil)
             .accessibilityIdentifier("onboarding.continue")
         }
@@ -265,7 +256,7 @@ struct FirstRunView: View {
 
     private func choice(_ value: Place, icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         let selected = place == value
-        return Button { place = value } label: {
+        return InkTapArea { place = value } label: {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: icon)
                     .font(.title3)
@@ -293,21 +284,19 @@ struct FirstRunView: View {
                 .fill(selected ? colors.accentContainer : colors.surfaceRaised))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("onboarding.\(value)")
     }
 
     private func primary(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Text(title)
                 .font(.body.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 4)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accent))
                 .foregroundStyle(colors.onAccent)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
     }
 }

@@ -119,7 +119,7 @@ struct WritingHandCards: View {
 
     private func card(_ hand: WritingHand) -> some View {
         let selected = (setting.hand ?? .right) == hand
-        return Button {
+        return InkTapArea {
             setting.set(hand)
         } label: {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
@@ -146,12 +146,11 @@ struct WritingHandCards: View {
             .padding(Tokens.Spacing.s3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .fill(selected ? colors.accentContainer.opacity(0.5) : colors.surface))
+                .fill(selected ? colors.accentContainer : colors.surface))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                 .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
         .environment(\.layoutDirection, direction)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
