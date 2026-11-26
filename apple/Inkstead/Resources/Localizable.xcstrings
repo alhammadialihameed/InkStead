@@ -32392,6 +32392,167 @@
           }
         }
       }
+    },
+    "Your library is ready." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مكتبتك جاهزة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your library is ready."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je bibliotheek staat klaar."
+          }
+        }
+      }
+    },
+    "It lives in On My iPad › Inkstead, as plain files you can open with other apps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توجد في «على الـ iPad › Inkstead» كملفات عادية يمكن فتحها بتطبيقات أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It lives in On My iPad › Inkstead, as plain files you can open with other apps."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze staat in Op mijn iPad › Inkstead, als gewone bestanden die je ook met andere apps opent."
+          }
+        }
+      }
+    },
+    "It lives in On My iPhone › Inkstead, as plain files you can open with other apps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توجد في «على الـ iPhone › Inkstead» كملفات عادية يمكن فتحها بتطبيقات أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It lives in On My iPhone › Inkstead, as plain files you can open with other apps."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze staat in Op mijn iPhone › Inkstead, als gewone bestanden die je ook met andere apps opent."
+          }
+        }
+      }
+    },
+    "Start your library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ مكتبتك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start your library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begin je bibliotheek"
+          }
+        }
+      }
+    },
+    "Write something new, or bring what you already have." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب شيئًا جديدًا، أو انقل ما لديك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write something new, or bring what you already have."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijf iets nieuws, of breng mee wat je al hebt."
+          }
+        }
+      }
+    },
+    "Goodnotes, Notability, OneNote and more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnotes وNotability وOneNote وغيرها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnotes, Notability, OneNote and more"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goodnotes, Notability, OneNote en meer"
+          }
+        }
+      }
+    },
+    "Done · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done · %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klaar · %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
