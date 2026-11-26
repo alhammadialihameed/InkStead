@@ -34,6 +34,7 @@ public struct InkTextField: View {
     private let optional: Text?
     private let strength: (InkPasswordStrength, Text)?
     private let leftToRight: Bool
+    private let focus: FocusState<Bool>.Binding?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
@@ -47,6 +48,7 @@ public struct InkTextField: View {
     ///   - optional: "Optional", after the label, for a template field that may stay empty.
     ///   - strength: for a new password, its strength and the word for it.
     ///   - leftToRight: a value in a left-to-right script (an address, a password) stays left to right in Arabic.
+    ///   - focus: the screen's own focus for this field, to move from field to field (`.onSubmit`); nil keeps it inside.
     public init(
         _ label: Text,
         text: Binding<String>,
@@ -56,7 +58,8 @@ public struct InkTextField: View {
         kind: Kind = .plain,
         optional: Text? = nil,
         strength: (InkPasswordStrength, Text)? = nil,
-        leftToRight: Bool = false
+        leftToRight: Bool = false,
+        focus: FocusState<Bool>.Binding? = nil
     ) {
         _text = text
         self.label = label
@@ -67,14 +70,18 @@ public struct InkTextField: View {
         self.optional = optional
         self.strength = strength
         self.leftToRight = leftToRight
+        self.focus = focus
     }
+
+    /// Whether the field has the focus, its own or the screen's.
+    private var isFocused: Bool { focus?.wrappedValue ?? focused }
 
     private var motion: InkElementMotion {
         InkElementMotion(reduced: systemReduceMotion || appReduceMotion, eink: eink)
     }
 
     public var body: some View {
-        let look = InkTextFieldLook.of(enabled: isEnabled, focused: focused, error: error != nil, colors)
+        let look = InkTextFieldLook.of(enabled: isEnabled, focused: isFocused, error: error != nil, colors)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s1) {
                 label.font(.subheadline.weight(.semibold)).foregroundStyle(look.label)
@@ -93,8 +100,11 @@ public struct InkTextField: View {
             // A tap anywhere in the box starts typing, not only on the line of text.
             .contentShape(Rectangle())
             // Beside the field's own tap, not instead of it (on the iPad an onTapGesture took the tap away).
-            .simultaneousGesture(TapGesture().onEnded { if isEnabled { focused = true } })
-            .animation(motion.change(Tokens.Motion.crossfade), value: focused)
+            .simultaneousGesture(TapGesture().onEnded {
+                guard isEnabled else { return }
+                if let focus { focus.wrappedValue = true } else { focused = true }
+            })
+            .animation(motion.change(Tokens.Motion.crossfade), value: isFocused)
             .animation(motion.change(Tokens.Motion.crossfade), value: error != nil)
             if let strength, kind == .password {
                 InkPasswordStrengthBar(strength: strength.0, words: strength.1)
@@ -130,7 +140,7 @@ public struct InkTextField: View {
         .textFieldStyle(.plain)
         .foregroundStyle(look.value)
         .tint(TextFieldTokens.caret(colors))
-        .focused($focused)
+        .focused(focus ?? $focused)
         .fixedSize(horizontal: false, vertical: true)
         // The label above is hidden from VoiceOver, so the field carries it: "Server address, text field, …".
         .accessibilityLabel(label)
@@ -153,7 +163,7 @@ public struct InkTextField: View {
         } else if kind == .plain {
             // Always in place, shown while typing with text: inserting it as the field takes the focus dropped that
             // focus again on iOS 18 (found on the iPad simulator), and the text no longer shifts when it appears.
-            let shows = focused && !text.isEmpty
+            let shows = isFocused && !text.isEmpty
             Button {
                 text = ""
             } label: {
