@@ -163,7 +163,7 @@ class WindowLayoutTest {
     fun theAppTakesTheLayoutOfItsWindowClass() {
         app()
         val wide = TestWindow.layout == AppLayout.Sidebar
-        assertEquals("sidebar from 840 dp ($TestWindow)", wide, compose.onAllNodesWithTag("sidebar").fetchSemanticsNodes().isNotEmpty())
+        assertEquals("rail from 840 dp ($TestWindow)", wide, compose.onAllNodesWithTag("rail").fetchSemanticsNodes().isNotEmpty())
         assertEquals("bottom bar under 840 dp ($TestWindow)", !wide, compose.onAllNodesWithTag("bottomBar").fetchSemanticsNodes().isNotEmpty())
     }
 

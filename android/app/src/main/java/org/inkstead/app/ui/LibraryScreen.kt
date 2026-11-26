@@ -169,6 +169,45 @@ fun trashAllWithUndo(
 }
 
 /**
+ * Move (flow 1): the items into `target`, then "“Physics lab” moved to Biology" or "3 items moved to Biology" with
+ * Undo for 10 seconds (Ali 2026-11-26: Undo after trash, unpin or move stays 10 s), which moves them back.
+ * Items already in `target` stay. Without a snackbar host the move is silent.
+ */
+fun moveWithUndo(
+    repository: InkRepository,
+    items: List<LibraryItem>,
+    target: String,
+    snackbar: SnackbarHostState?,
+    scope: CoroutineScope,
+    context: Context,
+    onError: () -> Unit,
+) {
+    val moving = items.filter { it.parent != target }
+    if (moving.isEmpty()) return
+    scope.launch {
+        val moved = runCatching { repository.io { moving.map { moveItem(it.path, target) to it.parent } } }.getOrElse {
+            onError()
+            repository.changed()
+            return@launch
+        }
+        repository.changed()
+        val host = snackbar ?: return@launch
+        val place = isolate(if (target.isEmpty()) context.getString(R.string.collab_my_library) else LibraryPaths.fileName(target))
+        val first = moving.first()
+        val message = if (moving.size == 1) {
+            context.getString(R.string.toast_moved_to, isolate(if (first.titleHidden) context.getString(R.string.applock_locked_notebook) else first.name), place)
+        } else {
+            context.resources.getQuantityString(R.plurals.select_moved_to, moving.size, moving.size, place)
+        }
+        val result = host.showSnackbar(message, actionLabel = context.getString(R.string.undo), duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) {
+            runCatching { repository.io { moved.forEach { (item, from) -> moveItem(item.path, from) } } }.onFailure { onError() }
+            repository.changed()
+        }
+    }
+}
+
+/**
  * A library folder (ORG-01, 03, 04): breadcrumb, sort, grid or list, Import and New, and a
  * context menu on every item. "" is All notes.
  */
@@ -600,16 +639,12 @@ fun LibraryScreen(
         }
         is FolderDialog.Move -> MoveDialog(repository, d.item, onDismiss = { dialog = null }) { target ->
             dialog = null
-            mutate { moveItem(d.item.path, target) }
+            moveWithUndo(repository, listOf(d.item), target, snackbar, scope, context, ::showError)
         }
         is FolderDialog.MoveMany -> MoveDialog(repository, d.items, onDismiss = { dialog = null }) { target ->
             dialog = null
             selection = LibrarySelection()
-            scope.launch {
-                runCatching { repository.io { d.items.filter { it.parent != target }.forEach { moveItem(it.path, target) } } }
-                    .onFailure { showError() }
-                repository.changed()
-            }
+            moveWithUndo(repository, d.items, target, snackbar, scope, context, ::showError)
         }
     }
 }
