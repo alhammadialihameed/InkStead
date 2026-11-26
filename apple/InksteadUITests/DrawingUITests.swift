@@ -144,6 +144,30 @@ final class DrawingUITests: XCTestCase {
         deleteThePage()
     }
 
+    /// e2-panel-pages: the Pages panel has Add page and Overview side by side at its foot and no grid or
+    /// list switch (Ali, 2026-11-26); Overview opens the page overview. iPad.
+    @MainActor
+    func testThePagesPanelHasAddPageAndOverviewAtItsFoot() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("the Pages panel beside the page is on iPad") }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
+        notebook.tap()
+        let pages = app.buttons["editor.pages"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 10), "no Pages in the title bar")
+        if !app.buttons["pages.add"].exists { pages.tap() }
+        let add = app.buttons["pages.add"].firstMatch, overview = app.buttons["pages.overview"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add page at the foot")
+        XCTAssertTrue(overview.exists, "no Overview at the foot")
+        XCTAssertEqual(add.frame.midY, overview.frame.midY, accuracy: 2, "Add page and Overview are not side by side")
+        XCTAssertFalse(app.buttons["pages.layout"].exists, "the grid or list switch is still there")
+        overview.tap()
+        XCTAssertTrue(app.buttons["overview.select"].firstMatch.waitForExistence(timeout: 5), "Overview didn't open the page overview")
+    }
+
     /// PAG-08, #278: More › Page overview shows every page; Select picks pages for the bar at the
     /// bottom (`e2-overview`, `e2-overview-select`). iPad and iPhone.
     @MainActor
