@@ -141,6 +141,9 @@ public struct InkGallery: View {
                 section("Author colors") { InkGalleryAuthors() }
                 section("App lock") { InkGalleryAppLock() }
                 section("Onboarding step") { InkGalleryOnboarding() }
+                section("Widget") { InkGalleryWidgets() }
+                section("Live Activity") { InkGalleryActivity() }
+                section("Control Center control") { InkGalleryControl() }
                 section("Tool tray") { InkGalleryTray() }
                 section("Pen box") { InkGalleryPenBox() }
                 section("Color picker") { InkGalleryColorPicker() }
