@@ -18,29 +18,13 @@ struct TextSizeRow: View {
     var body: some View {
         let stops = TextScale.stops
         let shown = stops[min(max(Int(position.rounded()), 0), stops.count - 1)]
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            HStack(alignment: .firstTextBaseline) {
-                SettingLabel(Text(verbatim: AO.tr("Text size")), detail: Text(verbatim: AO.tr("Interface and markdown text")), scope: .followsYou)
-                Spacer(minLength: Tokens.Spacing.s2)
-                Text(verbatim: AO.percent(shown))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: "textformat.size.smaller")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-                Slider(value: $position, in: 0...Double(stops.count - 1), step: 1) { editing in
-                    if !editing { settings.setTextScale(stops[Int(position.rounded())]) }
-                }
-                .accessibilityLabel(Text(verbatim: AO.tr("Text size")))
-                .accessibilityValue(Text(verbatim: AO.percent(shown)))
-                .accessibilityIdentifier(identifier)
-                Image(systemName: "textformat.size.larger")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-            }
-        }
+        // The Slider element: the name and the size, the stops, and what it changes with where it lives.
+        InkSlider(Text(verbatim: AO.tr("Text size")), value: $position, in: 0...Double(stops.count - 1), step: 1,
+                  valueText: Text(verbatim: AO.percent(shown)),
+                  hint: SettingScope.followsYou.hint(Text(verbatim: AO.tr("Interface and markdown text")), colors),
+                  onValueEnd: { end in settings.setTextScale(stops[min(max(Int(end.rounded()), 0), stops.count - 1)]) })
+        .font(.subheadline.weight(.medium))
+        .accessibilityIdentifier(identifier)
         .padding(.vertical, 2)
         .onAppear { position = Double(stops.firstIndex(of: settings.textScale) ?? 1) }
         .onChange(of: settings.textScale) { _, value in position = Double(stops.firstIndex(of: value) ?? 1) }
@@ -58,7 +42,7 @@ struct StudyReminderRow: View {
     private var settings: AppSettings { AppSettings.shared }
 
     var body: some View {
-        Toggle(isOn: Binding(get: { settings.studyReminder != nil }, set: { on in
+        InkToggle(isOn: Binding(get: { settings.studyReminder != nil }, set: { on in
             let time: StudyReminderTime? = on ? StudyReminderTime.standard : nil
             settings.setStudyReminder(time)
             Task { await plan(time, ask: on) }
@@ -69,11 +53,11 @@ struct StudyReminderRow: View {
         .accessibilityIdentifier("settings.studyReminder")
         .settingsRow("settings.studyReminder")
         if let time = settings.studyReminder {
-            DatePicker(selection: Binding(get: { time.date }, set: { date in
+            InkDatePicker(selection: Binding(get: { time.date }, set: { date in
                 let next = StudyReminderTime(date)
                 settings.setStudyReminder(next)
                 Task { await plan(next, ask: false) }
-            }), displayedComponents: .hourAndMinute) {
+            }), kind: .time) {
                 Text(verbatim: AO.tr("Time"))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(colors.onSurface)
@@ -81,7 +65,7 @@ struct StudyReminderRow: View {
             .accessibilityIdentifier("settings.studyReminder.time")
         }
         if denied, settings.studyReminder != nil {
-            Button {
+            InkTapArea {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             } label: {
                 Label {
@@ -93,7 +77,6 @@ struct StudyReminderRow: View {
                 }
                 .foregroundStyle(colors.warning)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("settings.studyReminder.denied")
         }
     }

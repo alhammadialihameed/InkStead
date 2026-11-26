@@ -68,7 +68,7 @@ struct ToolbarCustomizeView: View {
             if !offBar.isEmpty {
                 Section {
                     ForEach(offBar) { item in
-                        Button {
+                        InkTapArea {
                             var tools = display.toolbar.tools
                             // New tools go before More tools, which stays last.
                             let at = tools.firstIndex(of: ToolbarTool.more.id) ?? tools.endIndex
@@ -94,7 +94,7 @@ struct ToolbarCustomizeView: View {
                 // In Settings the foot of the page restores the toolbar, as
                 // on the other groups (flow 8).
                 if !inSettings {
-                    Button(role: .destructive) {
+                    InkButton(variant: .quietDanger, role: .destructive) {
                         display.resetToolbar()
                     } label: {
                         Text(display: "Back to the default toolbar")
@@ -114,7 +114,7 @@ struct ToolbarCustomizeView: View {
         .toolbar {
             if !inSettings {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    InkBarButton("Done") { dismiss() }
                 }
             }
         }
@@ -154,40 +154,31 @@ struct EyeComfortSettingsView: View {
         let value = settings.eyeComfort
         Form {
             Section {
-                Toggle(isOn: Binding(get: { value.on }, set: { on in update { $0.on = on } })) {
+                InkToggle(isOn: Binding(get: { value.on }, set: { on in update { $0.on = on } })) {
                     Label { Text(display: "Eye comfort") } icon: { Image(systemName: "sun.haze") }
                 }
                 .accessibilityIdentifier("eyeComfort.on")
-                VStack(alignment: .leading) {
-                    HStack {
-                        Text(display: "Strength")
-                        Spacer()
-                        Text(verbatim: "\(Int((value.strength * 100).rounded())) %")
-                            .foregroundStyle(.inkMuted)
-                            .monospacedDigit()
-                    }
-                    Slider(value: Binding(get: { value.strength }, set: { s in update { $0.strength = s } }), in: 0.1...1, step: 0.05)
-                        .accessibilityLabel(Text(display: "Strength"))
-                        .accessibilityIdentifier("eyeComfort.strength")
-                }
-                .disabled(!value.on)
+                InkSlider(Text(display: "Strength"), value: Binding(get: { value.strength }, set: { s in update { $0.strength = s } }),
+                          in: 0.1...1, step: 0.05, valueText: Text(verbatim: "\(Int((value.strength * 100).rounded())) %"))
+                    .accessibilityIdentifier("eyeComfort.strength")
+                    .disabled(!value.on)
             } footer: {
                 Text(display: "A warm tint over the app with less blue light, easier on the eyes in the evening.")
             }
             Section {
-                Toggle(isOn: Binding(get: { value.scheduled }, set: { on in update { $0.scheduled = on } })) {
+                InkToggle(isOn: Binding(get: { value.scheduled }, set: { on in update { $0.scheduled = on } })) {
                     Text(display: "On a schedule")
                 }
                 .accessibilityIdentifier("eyeComfort.scheduled")
                 if value.scheduled {
-                    DatePicker(
+                    InkDatePicker(
                         selection: Binding(get: { time(value.fromMinute) }, set: { d in update { $0.fromMinute = minute(d) } }),
-                        displayedComponents: .hourAndMinute
+                        kind: .time
                     ) { Text(display: "From") }
                     .accessibilityIdentifier("eyeComfort.from")
-                    DatePicker(
+                    InkDatePicker(
                         selection: Binding(get: { time(value.toMinute) }, set: { d in update { $0.toMinute = minute(d) } }),
-                        displayedComponents: .hourAndMinute
+                        kind: .time
                     ) { Text(display: "To") }
                     .accessibilityIdentifier("eyeComfort.to")
                 }

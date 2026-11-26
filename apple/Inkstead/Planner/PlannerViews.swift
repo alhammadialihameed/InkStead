@@ -24,7 +24,7 @@ struct NewCanvasItems: View {
 
     var body: some View {
         if let backend {
-            Button {
+            InkMenuItemButton {
                 do {
                     let entry = try backend.createWhiteboard(in: parent, title: CanvasL10n.tr("Whiteboard"))
                     store.changed()
@@ -36,7 +36,7 @@ struct NewCanvasItems: View {
                 Label { Text(canvas: "Whiteboard") } icon: { Image(systemName: "square.dashed") }
             }
             .accessibilityIdentifier("new.whiteboard")
-            Button {
+            InkMenuItemButton {
                 CanvasLibraryActions.shared.plannerParent = parent
                 CanvasLibraryActions.shared.plannerOrigin = origin
             } label: {
@@ -129,8 +129,8 @@ struct PlannerBuilderSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(CanvasL10n.tr("Name"), text: $title)
-                    Picker(selection: $startMonth) {
+                    InkTextField(Text(verbatim: CanvasL10n.tr("Name")), text: $title)
+                    InkPicker(selection: $startMonth) {
                         ForEach(1...12, id: \.self) { m in
                             Text(verbatim: monthName(m)).tag(m)
                         }
@@ -140,7 +140,7 @@ struct PlannerBuilderSheet: View {
                     Stepper(value: $startYear, in: 2000...2100) {
                         Text(verbatim: String(startYear))
                     }
-                    Picker(selection: $months) {
+                    InkPicker(selection: $months) {
                         Text(canvas: "3 months").tag(3)
                         Text(canvas: "6 months").tag(6)
                         Text(canvas: "12 months").tag(12)
@@ -150,45 +150,45 @@ struct PlannerBuilderSheet: View {
                     }
                 }
                 Section {
-                    Toggle(isOn: $year) { Text(canvas: "Year overview") }
-                    Toggle(isOn: $month) { Text(canvas: "Months") }
-                    Toggle(isOn: $week) { Text(canvas: "Weeks") }
-                    Toggle(isOn: $day) { Text(canvas: "Days") }
+                    InkToggle(isOn: $year) { Text(canvas: "Year overview") }
+                    InkToggle(isOn: $month) { Text(canvas: "Months") }
+                    InkToggle(isOn: $week) { Text(canvas: "Weeks") }
+                    InkToggle(isOn: $day) { Text(canvas: "Days") }
                 } header: {
                     Text(canvas: "Pages")
                 } footer: {
                     Text(verbatim: CanvasL10n.format("About %lld pages, linked to each other.", pageEstimate))
                 }
                 Section {
-                    Picker(selection: $weekStart) {
+                    InkPicker(selection: $weekStart) {
                         Text(canvas: "Monday").tag("monday")
                         Text(canvas: "Sunday").tag("sunday")
                         Text(canvas: "Saturday").tag("saturday")
                     } label: {
                         Text(canvas: "Weeks start on")
                     }
-                    Picker(selection: $weekLayout) {
+                    InkPicker(selection: $weekLayout) {
                         Text(canvas: "Columns").tag("columns")
                         Text(canvas: "Rows").tag("rows")
                     } label: {
                         Text(canvas: "Week layout")
                     }
-                    Picker(selection: $language) {
+                    InkPicker(selection: $language) {
                         Text(verbatim: "English").tag("en")
                         Text(verbatim: "Nederlands").tag("nl")
                         Text(verbatim: "العربية").tag("ar")
                     } label: {
                         Text(canvas: "Language")
                     }
-                    Toggle(isOn: $hijri) { Text(canvas: "Hijri dates") }
-                    Picker(selection: $style) {
+                    InkToggle(isOn: $hijri) { Text(canvas: "Hijri dates") }
+                    InkPicker(selection: $style) {
                         Text(canvas: "Light").tag("light")
                         Text(canvas: "Calm").tag("calm")
                         Text(canvas: "Colorful").tag("colorful")
                     } label: {
                         Text(canvas: "Style")
                     }
-                    Picker(selection: $paper) {
+                    InkPicker(selection: $paper) {
                         Text(verbatim: "A4").tag("a4")
                         Text(verbatim: "A5").tag("a5")
                         Text(verbatim: "Letter").tag("letter")
@@ -204,13 +204,13 @@ struct PlannerBuilderSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(CanvasL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if working {
                         ProgressView()
                     } else {
-                        Button(CanvasL10n.tr("Create")) { create() }
+                        InkBarButton(CanvasL10n.tr("Create")) { create() }
                             .disabled(!(year || month || week || day) || title.trimmingCharacters(in: .whitespaces).isEmpty)
                             .accessibilityIdentifier("planner.create")
                     }
@@ -256,17 +256,17 @@ struct PlannerCalendarMenu: View {
     var body: some View {
         let settings = CanvasSettings.shared
         let shows = settings.showsAppointments(model.notebookID)
-        Menu {
-            Toggle(isOn: Binding(get: { shows }, set: { on in setShows(on) })) {
+        InkMenuButton {
+            InkToggle(isOn: Binding(get: { shows }, set: { on in setShows(on) }), kind: .menuItem) {
                 Text(canvas: "Show appointments")
             }
             if shows {
                 let chosen = Set(settings.plannerCalendars(model.notebookID))
                 ForEach(PlannerCalendar.shared.calendars()) { calendar in
-                    Toggle(isOn: Binding(
+                    InkToggle(isOn: Binding(
                         get: { chosen.isEmpty || chosen.contains(calendar.id) },
                         set: { on in toggle(calendar.id, on: on) }
-                    )) {
+                    ), kind: .menuItem) {
                         Text(verbatim: calendar.title)
                     }
                 }

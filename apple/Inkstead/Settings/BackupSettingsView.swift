@@ -70,8 +70,8 @@ struct BackupSettingsView: View {
             isPresented: $confirmsDisconnect,
             titleVisibility: .visible
         ) {
-            Button("Disconnect", role: .destructive, action: disconnect)
-            Button("Cancel", role: .cancel) {}
+            InkMenuItemButton("Disconnect", role: .destructive, action: disconnect)
+            InkMenuItemButton("Cancel", role: .cancel) {}
         } message: {
             config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay.")
         }
@@ -147,14 +147,14 @@ struct BackupSettingsView: View {
     private var folderSection: some View {
         Section {
             if let iCloud = BackupFolder.iCloudDrive {
-                Button {
+                InkButton(variant: .quiet) {
                     chooseFolder(iCloud, label: "iCloud Drive", picked: nil)
                 } label: {
                     Label("iCloud Drive", systemImage: "icloud")
                 }
                 .accessibilityIdentifier("backup.folder.iCloud")
             }
-            Button {
+            InkButton(variant: .quiet) {
                 picksFolder = true
             } label: {
                 Label(config.isFolder ? "Choose another folder" : "Choose a folder", systemImage: "folder")
@@ -205,7 +205,7 @@ struct BackupSettingsView: View {
                 Image(systemName: config.isFolder ? "folder" : "server.rack")
             }
             .accessibilityIdentifier("backup.server")
-            Button {
+            InkButton(variant: .quiet) {
                 Task { message = await scheduler.backUp() }
             } label: {
                 HStack {
@@ -239,7 +239,7 @@ struct BackupSettingsView: View {
 
     private var scheduleSection: some View {
         Section {
-            Picker(selection: Binding(get: { config.frequency }, set: setFrequency)) {
+            InkPicker(selection: Binding(get: { config.frequency }, set: setFrequency)) {
                 ForEach(BackupFrequency.allCases) { frequency in
                     Text(verbatim: frequency.title).tag(frequency)
                 }
@@ -265,7 +265,7 @@ struct BackupSettingsView: View {
 
     private var encryptSection: some View {
         Section {
-            Toggle(isOn: Binding(get: { config.encrypt }, set: setEncrypt)) {
+            InkToggle(isOn: Binding(get: { config.encrypt }, set: setEncrypt)) {
                 Label("Encrypt backup", systemImage: "lock")
             }
             .accessibilityIdentifier("backup.encrypt")
@@ -308,7 +308,7 @@ struct BackupSettingsView: View {
 
     private var disconnectSection: some View {
         Section {
-            Button("Disconnect", role: .destructive) { confirmsDisconnect = true }
+            InkButton("Disconnect", variant: .quietDanger, role: .destructive) { confirmsDisconnect = true }
                 .accessibilityIdentifier("backup.disconnect")
         }
     }
@@ -350,7 +350,7 @@ struct BackupRestoreView: View {
                 } else {
                     Section {
                         ForEach(items) { item in
-                            Button { chosen = item } label: { row(item) }
+                            InkTapArea { chosen = item } label: { row(item) }
                                 .disabled(isRestoring)
                         }
                     } footer: {
@@ -387,7 +387,7 @@ struct BackupRestoreView: View {
             titleVisibility: .visible,
             presenting: chosen
         ) { item in
-            Button("Restore") {
+            InkMenuItemButton("Restore") {
                 if item.encrypted {
                     // A sheet asked for while the dialog is still closing is dropped.
                     Task {
@@ -398,7 +398,7 @@ struct BackupRestoreView: View {
                     restore(item, backupPassword: nil)
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            InkMenuItemButton("Cancel", role: .cancel) {}
         } message: { _ in
             Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library.")
         }
@@ -504,7 +504,7 @@ struct BackupPasswordView: View {
                             .font(.title2)
                             .foregroundStyle(colors.accent)
                             .frame(width: 56, height: 56)
-                            .background(Circle().fill(colors.accent.opacity(0.12)))
+                            .background(Circle().fill(colors.accentContainer))
                         Text("This backup is encrypted")
                             .font(.headline)
                         Text("Enter the password for encrypted notes of the library it came from, or its recovery code.")
@@ -516,7 +516,7 @@ struct BackupPasswordView: View {
                     .padding(.vertical, Tokens.Spacing.s2)
                 }
                 Section {
-                    SecureField(text: $password) { Text("Password") }
+                    InkTextField(Text("Password"), text: $password, kind: .password, leftToRight: true)
                         .textContentType(.password)
                         .focused($focused)
                         .submitLabel(.go)
@@ -534,10 +534,10 @@ struct BackupPasswordView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel).disabled(isChecking)
+                    InkBarButton("Cancel", action: onCancel).disabled(isChecking)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action: check) {
+                    InkBarButton(action: check) {
                         if isChecking {
                             HStack(spacing: Tokens.Spacing.s2) {
                                 ProgressView()

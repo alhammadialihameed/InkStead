@@ -28,8 +28,8 @@ private struct MarkdownBlockSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: s.binding("markdown.renderMath", true)) { Text(k: "Show formulas") }
-                Toggle(isOn: s.binding("markdown.renderDiagrams", true)) { Text(k: "Show diagrams") }
+                InkToggle(isOn: s.binding("markdown.renderMath", true)) { Text(k: "Show formulas") }
+                InkToggle(isOn: s.binding("markdown.renderDiagrams", true)) { Text(k: "Show diagrams") }
             } footer: {
                 if !RenderService.hasAssets {
                     Text(k: "Formulas and diagrams can't be drawn in this build.")
@@ -38,8 +38,8 @@ private struct MarkdownBlockSettings: View {
                 }
             }
             Section {
-                Toggle(isOn: s.binding("markdown.codeLineNumbers", false)) { Text(k: "Line numbers in code") }
-                Toggle(isOn: s.binding("markdown.codeWrap", false)) { Text(k: "Wrap long code lines") }
+                InkToggle(isOn: s.binding("markdown.codeLineNumbers", false)) { Text(k: "Line numbers in code") }
+                InkToggle(isOn: s.binding("markdown.codeWrap", false)) { Text(k: "Wrap long code lines") }
                 Stepper(value: s.binding("markdown.tabWidth", 4), in: 1...8) {
                     Text(k: "Tab width: \(s.tabWidth)")
                 }
@@ -47,7 +47,7 @@ private struct MarkdownBlockSettings: View {
                 Text(k: "Code")
             }
             Section {
-                Toggle(isOn: s.binding("markdown.stackColumns", true)) { Text(k: "Stack columns on narrow screens") }
+                InkToggle(isOn: s.binding("markdown.stackColumns", true)) { Text(k: "Stack columns on narrow screens") }
             } header: {
                 Text(k: "Columns")
             }
@@ -62,15 +62,15 @@ private struct TemplateSettings: View {
     var body: some View {
         Form {
             Section {
-                TextField(text: s.binding("templates.folder", "Templates")) { Text(k: "Templates folder") }
+                InkTextField(Text(k: "Templates folder"), text: s.binding("templates.folder", "Templates"), leftToRight: true)
             } footer: {
                 Text(k: "Notes in this folder show up when you insert a template (Cmd-T).")
             }
             Section {
-                TextField(text: s.binding("daily.folder", "Daily notes")) { Text(k: "Daily notes folder") }
-                TextField(text: s.binding("daily.format", "YYYY-MM-DD")) { Text(k: "File name format") }
+                InkTextField(Text(k: "Daily notes folder"), text: s.binding("daily.folder", "Daily notes"), leftToRight: true)
+                InkTextField(Text(k: "File name format"), text: s.binding("daily.format", "YYYY-MM-DD"), leftToRight: true)
                     .environment(\.layoutDirection, .leftToRight)
-                Toggle(isOn: s.binding("daily.openOnLaunch", false)) { Text(k: "Open today's note at launch") }
+                InkToggle(isOn: s.binding("daily.openOnLaunch", false)) { Text(k: "Open today's note at launch") }
             } header: {
                 Text(k: "Daily notes")
             } footer: {
@@ -88,24 +88,24 @@ private struct TaskSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding(get: { s.remindersOnThisDevice }, set: { on in
+                InkToggle(isOn: Binding(get: { s.remindersOnThisDevice }, set: { on in
                     UserDefaults.standard.set(on, forKey: "knowledge.tasks.remindersEnabled")
                     s.pull()
                     Task { await ReminderScheduler.shared.reschedule(library: ReminderScheduler.shared.libraryProvider()) }
                 })) { Text(k: "Reminders on this device") }
-                DatePicker(selection: Binding(get: { Self.time(s.defaultReminderTime) }, set: { date in
+                InkDatePicker(selection: Binding(get: { Self.time(s.defaultReminderTime) }, set: { date in
                     let c = Calendar.current.dateComponents([.hour, .minute], from: date)
                     s.set("tasks.defaultReminderTime", String(format: "%02d:%02d", c.hour ?? 9, c.minute ?? 0))
-                }), displayedComponents: .hourAndMinute) { Text(k: "Default reminder time") }
-                Toggle(isOn: s.binding("tasks.timeSensitive", false)) { Text(k: "Time sensitive") }
+                }), kind: .time) { Text(k: "Default reminder time") }
+                InkToggle(isOn: s.binding("tasks.timeSensitive", false)) { Text(k: "Time sensitive") }
             } header: {
                 Text(k: "Reminders")
             } footer: {
                 Text(k: "Inkstead keeps the next 60 reminders scheduled on this device.")
             }
             Section {
-                Toggle(isOn: s.binding("tasks.naturalLanguage", true)) { Text(k: "Recognize dates while typing") }
-                Picker(selection: s.binding("tasks.syntax", "emoji")) {
+                InkToggle(isOn: s.binding("tasks.naturalLanguage", true)) { Text(k: "Recognize dates while typing") }
+                InkPicker(selection: s.binding("tasks.syntax", "emoji")) {
                     Text(k: "Tasks plugin (📅 2026-10-30)").tag("emoji")
                     Text(k: "Dataview ([due:: 2026-10-30])").tag("dataview")
                 } label: { Text(k: "Write dates as") }
@@ -113,9 +113,9 @@ private struct TaskSettings: View {
                 Text(k: "Tasks")
             }
             Section {
-                Toggle(isOn: s.binding("tasks.checklistMoveChecked", true)) { Text(k: "Move checked items to the bottom") }
-                Toggle(isOn: s.binding("tasks.checklistCollapsed", false)) { Text(k: "Collapse checked items") }
-                Toggle(isOn: s.binding("tasks.checklistStrike", true)) { Text(k: "Strike through checked items") }
+                InkToggle(isOn: s.binding("tasks.checklistMoveChecked", true)) { Text(k: "Move checked items to the bottom") }
+                InkToggle(isOn: s.binding("tasks.checklistCollapsed", false)) { Text(k: "Collapse checked items") }
+                InkToggle(isOn: s.binding("tasks.checklistStrike", true)) { Text(k: "Strike through checked items") }
             } header: {
                 Text(k: "Checklists")
             }
@@ -135,30 +135,30 @@ private struct TextFileSettings: View {
     var body: some View {
         Form {
             Section {
-                TextField(text: s.binding("todo.path", "todo.txt")) { Text(k: "File") }
-                TextField(text: s.binding("todo.donePath", "done.txt")) { Text(k: "Done file") }
-                Picker(selection: s.binding("todo.defaultView", "list")) {
+                InkTextField(Text(k: "File"), text: s.binding("todo.path", "todo.txt"), leftToRight: true)
+                InkTextField(Text(k: "Done file"), text: s.binding("todo.donePath", "done.txt"), leftToRight: true)
+                InkPicker(selection: s.binding("todo.defaultView", "list")) {
                     Text(k: "List").tag("list")
                     Text(k: "Text").tag("text")
                 } label: { Text(k: "Open as") }
-                Toggle(isOn: s.binding("todo.creationDate", true)) { Text(k: "Add the creation date") }
-                Toggle(isOn: s.binding("todo.hideFuture", true)) { Text(k: "Hide tasks that start later") }
+                InkToggle(isOn: s.binding("todo.creationDate", true)) { Text(k: "Add the creation date") }
+                InkToggle(isOn: s.binding("todo.hideFuture", true)) { Text(k: "Hide tasks that start later") }
             } header: {
                 Text(verbatim: "todo.txt")
             }
             Section {
-                TextField(text: s.binding("calendar.path", "calendar.txt")) { Text(k: "File") }
-                Picker(selection: s.binding("calendar.defaultView", "list")) {
+                InkTextField(Text(k: "File"), text: s.binding("calendar.path", "calendar.txt"), leftToRight: true)
+                InkPicker(selection: s.binding("calendar.defaultView", "list")) {
                     Text(k: "List").tag("list")
                     Text(k: "Week").tag("week")
                     Text(k: "Month").tag("month")
                     Text(k: "Text").tag("text")
                 } label: { Text(k: "Open as") }
-                Toggle(isOn: s.binding("calendar.reminders", false)) { Text(k: "Remind me of entries with a time") }
+                InkToggle(isOn: s.binding("calendar.reminders", false)) { Text(k: "Remind me of entries with a time") }
                 Stepper(value: s.binding("calendar.leadMinutes", 15), in: 0...120, step: 5) {
                     Text(k: "\(s.calendarLeadMinutes) minutes before")
                 }
-                Toggle(isOn: s.binding("calendar.hijri", false)) { Text(k: "Show Hijri dates") }
+                InkToggle(isOn: s.binding("calendar.hijri", false)) { Text(k: "Show Hijri dates") }
             } header: {
                 Text(verbatim: "calendar.txt")
             }
@@ -176,13 +176,13 @@ private struct SlideSettings: View {
             Stepper(value: s.binding("slides.inkSeconds", 3), in: 1...30) {
                 Text(k: "Ink fades after \(s.slideInkSeconds) seconds")
             }
-            Toggle(isOn: s.binding("slides.pencilDoubleTapNext", true)) { Text(k: "Double tap on the pencil for the next slide") }
-            Picker(selection: s.binding("slides.presentOnExternal", "ask")) {
+            InkToggle(isOn: s.binding("slides.pencilDoubleTapNext", true)) { Text(k: "Double tap on the pencil for the next slide") }
+            InkPicker(selection: s.binding("slides.presentOnExternal", "ask")) {
                 Text(k: "Ask").tag("ask")
                 Text(k: "Always").tag("always")
                 Text(k: "Never").tag("never")
             } label: { Text(k: "Use an external display") }
-            Toggle(isOn: s.binding("slides.autoFit", true)) { Text(k: "Shrink text to fit the slide") }
+            InkToggle(isOn: s.binding("slides.autoFit", true)) { Text(k: "Shrink text to fit the slide") }
         }
         .navigationTitle(Text(k: "Slides"))
     }
@@ -193,11 +193,11 @@ private struct CaptureSettings: View {
 
     var body: some View {
         Form {
-            Picker(selection: s.binding("quickCapture.defaultKind", s.captureKind)) {
+            InkPicker(selection: s.binding("quickCapture.defaultKind", s.captureKind)) {
                 Text(k: "Handwritten note").tag("notebook")
                 Text(k: "Typed note").tag("note")
             } label: { Text(k: "Quick note starts as") }
-            Toggle(isOn: s.binding("quickCapture.openAfterUnlock", true)) { Text(k: "Open the note after unlocking") }
+            InkToggle(isOn: s.binding("quickCapture.openAfterUnlock", true)) { Text(k: "Open the note after unlocking") }
             Section {
                 Text(k: "Add the Quick capture widget to the Home Screen or the Lock Screen, or the Quick note control to Control Center.")
                     .font(.footnote)

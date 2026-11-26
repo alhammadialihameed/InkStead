@@ -45,8 +45,7 @@ struct LibraryLocationView: View {
                             .foregroundStyle(colors.onSurfaceMuted)
                             .accessibilityIdentifier("location.status")
                         Spacer()
-                        Button("Check now") { store.checkFolderNow() }
-                            .buttonStyle(.borderless)
+                        InkButton("Check now", variant: .quiet) { store.checkFolderNow() }
                             .accessibilityIdentifier("location.checkNow")
                     }
                 }
@@ -55,20 +54,20 @@ struct LibraryLocationView: View {
             }
 
             Section {
-                Button {
+                InkButton(variant: .quiet) {
                     pick(.open)
                 } label: {
                     Label("Open a library in a folder…", systemImage: "folder")
                 }
                 .accessibilityIdentifier("location.open")
-                Button {
+                InkButton(variant: .quiet) {
                     pick(.new)
                 } label: {
                     Label("New library in a folder…", systemImage: "folder.badge.plus")
                 }
                 .accessibilityIdentifier("location.new")
                 if LibraryPlace.folder != nil {
-                    Button {
+                    InkButton(variant: .quiet) {
                         store.switchLibrary(to: nil)
                     } label: {
                         Label {
@@ -97,10 +96,10 @@ struct LibraryLocationView: View {
             picked(result)
         }
         .alert(Text("New library"), isPresented: $isNaming) {
-            TextField(text: $newName) { Text("Name") }
+            TextField(text: $newName) { Text("Name") } // ink-native: a system alert takes only a TextField
                 .accessibilityIdentifier("location.newName")
-            Button("Create") { createLibrary() }
-            Button("Cancel", role: .cancel) { parent = nil }
+            InkMenuItemButton("Create") { createLibrary() }
+            InkMenuItemButton("Cancel", role: .cancel) { parent = nil }
         } message: {
             Text("Inkstead makes a folder with this name for the library.")
         }
@@ -109,10 +108,10 @@ struct LibraryLocationView: View {
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
             titleVisibility: .visible
         ) {
-            Button("Open") {
+            InkMenuItemButton("Open") {
                 if let folder = confirming { open(folder) }
             }
-            Button("Cancel", role: .cancel) {}
+            InkMenuItemButton("Cancel", role: .cancel) {}
         } message: {
             Text(verbatim: Self.staysHere)
         }
@@ -189,12 +188,7 @@ struct LibraryLocationView: View {
             }
             .font(.footnote)
             .foregroundStyle(colors.onSurface)
-            Button {
-                pick(.open)
-            } label: {
-                Text("Choose the folder again")
-            }
-            .buttonStyle(.inkBarProminent)
+            InkButton("Choose the folder again") { pick(.open) }
             .accessibilityIdentifier("location.pickAgain")
         }
         .padding(.vertical, Tokens.Spacing.s1)

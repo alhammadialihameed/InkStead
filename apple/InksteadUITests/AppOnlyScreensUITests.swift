@@ -117,7 +117,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         shot("settings-general-tips", app)
         open("settings.group.appearance")
         scrollDown()
-        XCTAssertTrue(app.sliders["settings.appTextSize"].firstMatch.exists, "no Text size in Appearance")
+        XCTAssertTrue(app.sliders["Text size"].firstMatch.exists, "no Text size in Appearance")
         shot("settings-appearance", app)
         open("settings.group.gestures")
         XCTAssertTrue(app.buttons["settings.tapTimeout"].firstMatch.exists, "no Tap timeout")

@@ -251,7 +251,6 @@ struct SettingsSidebar: View {
     let open: (SettingsEntry) -> Void
 
     @Environment(\.inkColors) private var colors
-    @State private var searching = false
     /// The icon's tile, growing with the text.
     @ScaledMetric(relativeTo: .subheadline) private var iconBox: CGFloat = 28
 
@@ -271,7 +270,6 @@ struct SettingsSidebar: View {
                         }
                     } else {
                         SettingsSearchResults(query: query) { entry in
-                            searching = false
                             open(entry)
                         }
                     }
@@ -282,37 +280,10 @@ struct SettingsSidebar: View {
         .padding(EdgeInsets(top: 26, leading: 14, bottom: 14, trailing: 14))
     }
 
+    /// The Search field element: its own clear button, and Cancel while it has the focus.
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(colors.onSurfaceMuted)
-            SettingsSearchField(
-                text: $query, focused: $searching, placeholder: L10n.tr("Search settings"),
-                textColor: UIColor(colors.onSurface), placeholderColor: UIColor(colors.onSurfaceMuted),
-                tint: UIColor(colors.accent)
-            )
-            if !query.isEmpty {
-                InkIconButton("Clear search", systemImage: "xmark.circle.fill") { query = "" }
-                    .accessibilityIdentifier("settings.search.clear")
-            }
-        }
-        .font(.subheadline)
-        .padding(.horizontal, Tokens.Spacing.s3)
-        // The field is a full 44 pt hit target; the sunken capsule around it
-        // stays 40 pt as in flow 8, and so does its place in the column.
-        .background {
-            RoundedRectangle(cornerRadius: 11)
-                .fill(colors.surfaceRaised)
-                .padding(.vertical, 2)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 11)
-                .strokeBorder(searching || !query.isEmpty ? colors.accent : colors.outline, lineWidth: searching || !query.isEmpty ? 2 : 1)
-                .padding(.vertical, 2)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { searching = true }
-        .padding(.vertical, -2)
+        InkSearchField(Text("Search settings"), text: $query, cancelLabel: Text("Cancel"))
+            .accessibilityIdentifier("settings.search")
     }
 
     private func groupRow(_ group: SettingsGroup) -> some View {

@@ -78,7 +78,7 @@ struct WebDavSignInForm: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             .accessibilityIdentifier("webdav.waiting")
-            Button("Cancel", role: .cancel, action: cancel)
+            InkButton("Cancel", variant: .quiet, role: .cancel, action: cancel)
                 .accessibilityIdentifier("webdav.cancel")
         } else {
             TextField(text: $server, prompt: Text(verbatim: "cloud.example.org")) {
@@ -93,7 +93,7 @@ struct WebDavSignInForm: View {
             .submitLabel(.go)
             .onSubmit(startNextcloud)
             .accessibilityIdentifier("webdav.server")
-            Button(action: startNextcloud) {
+            InkButton(variant: .quiet, action: startNextcloud) {
                 HStack {
                     Text("Sign in with Nextcloud")
                     Spacer()
@@ -171,7 +171,7 @@ struct WebDavSignInForm: View {
         .submitLabel(.go)
         .onSubmit(confirm)
         .accessibilityIdentifier("backup.password")
-        Button(action: confirm) {
+        InkButton(variant: .quiet, action: confirm) {
             HStack {
                 Text(confirmTitle)
                 Spacer()
