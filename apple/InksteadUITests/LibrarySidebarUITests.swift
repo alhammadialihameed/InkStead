@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+import XCTest
+
+/// Flow 1's places (Ali's decisions 2, 10 and 11, 2026-11-26). iPad: the sidebar's top row is the library switcher,
+/// whose menu has Add library… and Manage libraries…; Tags and the tools sit under a "More" header, and Share
+/// library… is no longer a row. iPhone: the Notes home has Tags with Recent, Pinned and All notes, and ends with
+/// Trash and My library (the same switcher).
+final class LibrarySidebarUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        return app
+    }
+
+    /// Opens the switcher's menu and checks its library actions, then closes it.
+    @MainActor
+    private func checkSwitcherMenu(_ app: XCUIApplication, _ switcher: XCUIElement) {
+        switcher.tap()
+        let add = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "libraries.add", "Add library…")).firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "the switcher's menu has no Add library…")
+        let manage = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "libraries.manage", "Manage libraries…")).firstMatch
+        XCTAssertTrue(manage.exists, "the switcher's menu has no Manage libraries…")
+        let mine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My library")).firstMatch
+        XCTAssertTrue(mine.exists, "the switcher's menu does not list My library")
+        // A tap outside the menu closes it.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5), "the switcher's menu stayed open")
+    }
+
+    @MainActor
+    func testTheSidebarHasTheSwitcherOnTopAndAMoreHeader() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad sidebar")
+        let app = launch()
+        let switcher = app.descendants(matching: .any).matching(identifier: "sidebar.libraries").firstMatch
+        XCTAssertTrue(switcher.waitForExistence(timeout: 15), "no library switcher in the sidebar")
+        let search = app.descendants(matching: .any).matching(identifier: "sidebar.search").firstMatch
+        XCTAssertTrue(search.exists, "no search in the sidebar")
+        XCTAssertLessThan(switcher.frame.minY, search.frame.minY, "the switcher is not the sidebar's top row")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sidebar.share").firstMatch.exists,
+                       "Share library… is still a sidebar row")
+        let more = app.staticTexts["More"].firstMatch
+        XCTAssertTrue(more.exists, "no More header in the sidebar")
+        let tags = app.descendants(matching: .any).matching(identifier: "sidebar.tags").firstMatch
+        if tags.exists { XCTAssertLessThan(more.frame.minY, tags.frame.minY, "More is not over Tags") }
+        checkSwitcherMenu(app, switcher)
+    }
+
+    @MainActor
+    func testTheNotesHomeEndsWithTrashAndMyLibrary() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone's Notes home")
+        let app = launch()
+        PhoneLibrary.showNotes(app)
+        let allNotes = app.buttons["notes.allNotes"].firstMatch
+        let tags = app.buttons["notes.tags"].firstMatch
+        XCTAssertTrue(tags.waitForExistence(timeout: 5), "no Tags on the Notes home")
+        XCTAssertLessThan(allNotes.frame.minY, tags.frame.minY, "Tags is not under All notes")
+        // The end of the list: scroll down to it.
+        let trash = app.buttons["notes.trash"].firstMatch
+        let switcher = app.descendants(matching: .any).matching(identifier: "sidebar.libraries").firstMatch
+        for _ in 0..<4 where !(switcher.exists && switcher.isHittable) { app.swipeUp() }
+        XCTAssertTrue(trash.exists, "no Trash on the Notes home")
+        XCTAssertTrue(switcher.exists, "no My library on the Notes home")
+        XCTAssertLessThan(tags.frame.minY, trash.frame.minY, "Trash is not after Tags")
+        XCTAssertLessThan(trash.frame.minY, switcher.frame.minY, "My library is not after Trash")
+        if let folder = app.buttons.matching(identifier: "notes.folder").allElementsBoundByIndex.last, folder.exists {
+            XCTAssertLessThan(folder.frame.minY, trash.frame.minY, "Trash and My library are not after the folders")
+        }
+        checkSwitcherMenu(app, switcher)
+    }
+}
