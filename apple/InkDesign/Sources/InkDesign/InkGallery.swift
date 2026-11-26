@@ -131,6 +131,12 @@ public struct InkGallery: View {
                 section("Tool options panel") { InkGalleryToolOptions() }
                 section("Lasso selection") { InkGalleryLasso() }
                 section("Canvas helpers") { InkGalleryCanvasHelpers() }
+                section("Editor blocks") { InkGalleryEditorBlocks() }
+                section("Format bar") { InkGalleryFormatBar() }
+                section("Link suggestions") { InkGalleryLinkSuggestions() }
+                section("Backlinks") { InkGalleryBacklinks() }
+                section("Note info") { InkGalleryNoteInfo() }
+                section("Local graph") { InkGalleryLocalGraph() }
             }
             .padding(Tokens.Spacing.s4)
         }

@@ -70,6 +70,12 @@ final class InkGalleryUITests: XCTestCase {
         "testToolOptionsChooseToggleAndClear": "Tool options panel",
         "testTheLassoSelectionCountsAndRotates": "Lasso selection",
         "testTheCanvasHelpersDraw": "Canvas helpers",
+        "testEditorBlocksFoldTickAndCopy": "Editor blocks",
+        "testTheFormatBarTogglesBold": "Format bar",
+        "testLinkSuggestionsReadyAndCreate": "Link suggestions",
+        "testBacklinksOpenAndLink": "Backlinks",
+        "testNoteInfoTypesChooseOne": "Note info",
+        "testTheLocalGraphChoosesANode": "Local graph",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -897,6 +903,74 @@ final class InkGalleryUITests: XCTestCase {
     /// Canvas helpers: the page marks drawn by InkCanvasDraw in the gallery (their colors: InkCanvasHelperTests).
     func testTheCanvasHelpersDraw() {
         XCTAssertTrue(app.descendants(matching: .any)["gallery.canvasHelpers"].firstMatch.waitForExistence(timeout: 3))
+    }
+
+    // MARK: Group 6, Notes and reading
+
+    /// Editor blocks: the foldable callout folds, the task ticks as a toggle, Copy copies.
+    func testEditorBlocksFoldTickAndCopy() {
+        let task = app.descendants(matching: .any)["gallery.blocks.task"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 3))
+        XCTAssertEqual(task.value as? String, "0")
+        task.tap()
+        XCTAssertEqual(task.value as? String, "1")
+        app.buttons["Copy"].firstMatch.tap()
+        app.descendants(matching: .any)["gallery.blocks.tip"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.blocks.log"].label, "Done yes, copied 1, tip folded")
+    }
+
+    /// Format bar: Bold is a toggle; a dimmed tool can't be used.
+    func testTheFormatBarTogglesBold() {
+        let bold = app.descendants(matching: .any)["gallery.format.bold"].firstMatch
+        XCTAssertTrue(bold.waitForExistence(timeout: 3))
+        XCTAssertEqual(bold.value as? String, "0")
+        bold.tap()
+        XCTAssertEqual(bold.value as? String, "1")
+        XCTAssertFalse(app.buttons["Code block"].firstMatch.isEnabled)
+        app.buttons["Heading"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.format.log"].label, "Bold on, headings 1")
+    }
+
+    /// Link suggestions: the ready match is selected; a row links; the last row creates.
+    func testLinkSuggestionsReadyAndCreate() {
+        let ready = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pendulum'")).firstMatch
+        XCTAssertTrue(ready.waitForExistence(timeout: 3))
+        XCTAssertTrue(ready.isSelected)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Penicillin'")).firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.links.log"].label, "Linked penicillin")
+        app.buttons["Create note pen"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.links.log"].label, "Linked new")
+    }
+
+    /// Backlinks: a card opens its note; Link turns a mention into a link.
+    func testBacklinksOpenAndLink() {
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lab 5: damping'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        card.tap()
+        XCTAssertEqual(app.staticTexts["gallery.backlinks.log"].label, "Backlinks opened")
+        app.buttons["Link"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.backlinks.log"].label, "Backlinks linked")
+    }
+
+    /// Note info: the property types choose one.
+    func testNoteInfoTypesChooseOne() {
+        let date = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Date'")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 3))
+        XCTAssertTrue(date.isSelected)
+        let text = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Text'")).firstMatch
+        text.tap()
+        XCTAssertTrue(text.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.noteInfo.log"].label, "Type text")
+    }
+
+    /// Local graph: each node is a button with its kind and links; choosing one opens its card.
+    func testTheLocalGraphChoosesANode() {
+        let lab = app.buttons["Lab 3: springs, note, 2 links"].firstMatch
+        XCTAssertTrue(lab.waitForExistence(timeout: 3))
+        lab.tap()
+        XCTAssertTrue(lab.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.graph.log"].label, "Chosen lab3")
+        XCTAssertTrue(app.buttons["Open"].firstMatch.exists)
     }
 }
 
