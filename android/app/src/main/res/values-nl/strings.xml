@@ -122,7 +122,7 @@
     <string name="toast_note_save_failed">De notitie kon niet worden bewaard. Je tekst staat er nog.</string>
     <string name="view_mode">Weergave</string>
     <string name="view_source">Bron</string>
-    <string name="view_live">Live voorbeeld</string>
+    <string name="view_live">Live</string>
     <string name="view_reading">Lezen</string>
     <string name="note_info">Notitie-info</string>
     <string name="outline">Overzicht</string>

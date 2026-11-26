@@ -122,7 +122,7 @@
     <string name="toast_note_save_failed">تعذّر حفظ الملاحظة، لكن نصك ما زال هنا.</string>
     <string name="view_mode">طريقة العرض</string>
     <string name="view_source">المصدر</string>
-    <string name="view_live">معاينة مباشرة</string>
+    <string name="view_live">مباشر</string>
     <string name="view_reading">القراءة</string>
     <string name="note_info">معلومات الملاحظة</string>
     <string name="outline">المخطط</string>

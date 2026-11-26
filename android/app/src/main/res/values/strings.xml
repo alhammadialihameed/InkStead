@@ -125,7 +125,7 @@
     <string name="toast_note_save_failed">Could not save the note. Your text is still here.</string>
     <string name="view_mode">View</string>
     <string name="view_source">Source</string>
-    <string name="view_live">Live preview</string>
+    <string name="view_live">Live</string>
     <string name="view_reading">Reading</string>
     <string name="note_info">Note info</string>
     <string name="outline">Outline</string>

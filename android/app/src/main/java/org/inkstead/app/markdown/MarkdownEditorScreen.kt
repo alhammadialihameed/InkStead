@@ -697,6 +697,14 @@ private fun NoteEditor(
                 onRedo = ::redo,
                 onView = ::setView,
                 showsViews = editorMode == EditorMode.Advanced,
+                // `f3_md_live`: Share after Note info, the note's text to another app.
+                onShare = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+                        .putExtra(android.content.Intent.EXTRA_TEXT, value.text)
+                    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
+                },
                 insert = {
                     if (view != NoteView.Reading && editorMode == EditorMode.Advanced) {
                         InsertMenuButton(
@@ -1155,6 +1163,7 @@ private fun NoteTitleBar(
     onRedo: () -> Unit,
     onView: (NoteView) -> Unit,
     showsViews: Boolean = true,
+    onShare: (() -> Unit)? = null,
     insert: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -1173,30 +1182,36 @@ private fun NoteTitleBar(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            // 60 high, taller when the text size needs it.
-            .heightIn(min = 60.dp)
+            // 64 high (M3 top app bar), taller when the text size needs it.
+            .heightIn(min = 64.dp)
             .background(ink.surface)
             .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3),
     ) {
-        BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "noteBack")
-        if (!compact) {
-            BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
-        }
+        BarButton(R.drawable.ic_back, R.string.note_back, onClick = onBack, tag = "noteBack")
+        // The title, then where the note is ("Physics / Lab notes") under it (`f3_md_live`); a phone shows the title alone.
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(
-                folderLabel(context, folder),
-                style = MaterialTheme.typography.labelSmall,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-            )
-            Text(
                 title,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = ReadingFont),
+                style = MaterialTheme.typography.titleLarge,
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("noteTitle"),
             )
+            if (!compact) {
+                Text(
+                    if (folder.isEmpty()) folderLabel(context, folder) else folder.replace("/", " / "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("noteFolder"),
+                )
+            }
+        }
+        // Outline follows the title (`f3_md_live`).
+        if (!compact) {
+            BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
         }
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, onClick = onUndo, tag = "noteUndo")
         if (!compact || canRedo) {
@@ -1211,35 +1226,14 @@ private fun NoteTitleBar(
             }
         } else if (!compact && LocalDensity.current.fontScale < 1.5f) {
             BarDivider()
-            // The views on a sunken track, the open one raised (flow 3).
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .background(ink.surfaceSunken, RoundedCornerShape(11.dp))
-                    .padding(3.dp)
-                    .testTag("viewMode"),
-            ) {
-                views.forEach { (mode, label) ->
-                    val selected = mode == view
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
-                            .clip(shape)
-                            .selectable(selected = selected, role = Role.Tab) { onView(mode) }
-                            .padding(horizontal = Spacing.s3)
-                            .testTag("view-${mode.name}"),
-                    ) {
-                        Text(
-                            stringResource(label),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (selected) ink.accent else ink.onSurface,
-                            maxLines = 1,
-                        )
-                    }
-                }
+            // The views as a Material 3 segmented button (`f3_md_live`: Live, Source, Reading).
+            Box(Modifier.testTag("viewMode")) {
+                org.inkstead.inkdesign.InkSegmented(
+                    options = views.map { (_, label) -> stringResource(label) },
+                    selected = views.indexOfFirst { it.first == view }.coerceAtLeast(0),
+                    onSelect = { onView(views[it].first) },
+                    tags = views.map { (mode, _) -> "view-${mode.name}" },
+                )
             }
         } else {
             Box {
@@ -1281,6 +1275,7 @@ private fun NoteTitleBar(
         }
         insert()
         BarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, onClick = onInfo, tag = "toggleInfo")
+        if (!compact && onShare != null) BarButton(R.drawable.ic_share, R.string.nb_share, onClick = onShare, tag = "noteShare")
         if (!compact) BarDivider()
         extra()
     }

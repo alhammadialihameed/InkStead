@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 3 (Markdown): wording from the Android design. -->
+<resources>
+    <string name="note_back">Terug</string>
+</resources>
