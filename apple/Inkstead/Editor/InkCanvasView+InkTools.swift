@@ -139,6 +139,7 @@ final class ModifierChipView: UIView {
 extension InkCanvasView {
     private static let chipTag = 0x4D31
     private static let cardTag = 0x4D32
+    private static let fingerRingTag = 0x4D33
 
     /// Shows the chip above `point` (canvas coordinates), shifted inward so it
     /// stays whole.
@@ -151,6 +152,7 @@ extension InkCanvasView {
             return chip
         }()
         chip.show(behavior, eraser: eraser)
+        showFingerRing(at: point)
         let size = chip.systemLayoutSizeFitting(CGSize(width: 320, height: 36))
         chip.frame = ModifierChipView.frame(fitting: size.width, above: point, in: bounds, topInset: safeAreaInsets.top)
         bringSubviewToFront(chip)
@@ -160,8 +162,31 @@ extension InkCanvasView {
         }
     }
 
-    /// Fades the chip out (the finger lifted).
+    /// The soft ring under the held finger (f12_chip): 44 pt across, the accent at a quarter, so the hand sees which
+    /// finger the page is reading. Not hittable and hidden from VoiceOver; the chip says it.
+    private func showFingerRing(at point: CGPoint) {
+        let ring = viewWithTag(Self.fingerRingTag) ?? {
+            let ring = UIView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+            ring.tag = Self.fingerRingTag
+            ring.isUserInteractionEnabled = false
+            ring.isAccessibilityElement = false
+            ring.layer.cornerRadius = 22
+            ring.backgroundColor = tintColor.withAlphaComponent(0.25)
+            ring.alpha = 0
+            addSubview(ring)
+            return ring
+        }()
+        ring.center = point
+        if ring.alpha < 1 { InkMotion.animate(Tokens.Motion.crossfade) { ring.alpha = 1 } }
+    }
+
+    /// Fades the chip and the ring out (the finger lifted).
     func hideModifierChip() {
+        if let ring = viewWithTag(Self.fingerRingTag) {
+            InkMotion.animate(Tokens.Motion.crossfade, { ring.alpha = 0 }, completion: {
+                if ring.alpha == 0 { ring.removeFromSuperview() }
+            })
+        }
         guard let chip = viewWithTag(Self.chipTag) else { return }
         InkMotion.animate(Tokens.Motion.crossfade, { chip.alpha = 0 }, completion: {
             if chip.alpha == 0 { chip.removeFromSuperview() }
