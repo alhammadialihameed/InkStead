@@ -683,8 +683,9 @@ private fun NoteEditor(
         // keep to the halves (InkFold.kt).
         val fold = rememberFoldWatch()
         Column(Modifier.fillMaxSize().then(fold.modifier)) {
+            val phoneBar = width.isCompact || fold.split
             NoteTitleBar(
-                compact = width.isCompact || fold.split,
+                compact = phoneBar,
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
@@ -729,6 +730,27 @@ private fun NoteEditor(
                         },
                         editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
                         onEditor = { editorSheet = true },
+                        // M2: on a phone the views and the outline are here.
+                        phoneItems = if (phoneBar) { close ->
+                            if (editorMode == EditorMode.Advanced) {
+                                listOf(NoteView.Live to R.string.view_live, NoteView.Source to R.string.view_source, NoteView.Reading to R.string.view_reading)
+                                    .forEach { (mode, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(label)) },
+                                            trailingIcon = { if (mode == view) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                            onClick = { close(); setView(mode) },
+                                            modifier = Modifier.semantics { role = Role.RadioButton; selected = mode == view }.testTag("view-${mode.name}"),
+                                        )
+                                    }
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.outline)) },
+                                trailingIcon = { if (outlineOpen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                                onClick = { close(); outlineOpen = !outlineOpen },
+                                modifier = Modifier.testTag("toggleOutline"),
+                            )
+                            HorizontalDivider()
+                        } else null,
                     )
                 },
             )
@@ -934,6 +956,17 @@ private fun NoteEditor(
                             },
                             linking = queryText != null,
                             modifier = Modifier.imePadding(),
+                            // M3: on a phone Insert (+) ends the format bar.
+                            insert = if (phoneBar && view != NoteView.Reading) {
+                                {
+                                    InsertMenuButton(
+                                        env = blockEnv,
+                                        notePath = path,
+                                        onAction = { action -> apply(action(current())) },
+                                        onTemplate = { insertingTemplate = true },
+                                    )
+                                }
+                            } else null,
                             extra = {
                                 org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
                                 // M9: an image embedded at the caret drags out as the image itself.
@@ -1235,12 +1268,11 @@ private fun NoteTitleBar(
         }
         // The views as a menu on a phone and at the largest text sizes, where the track would
         // push the title out of the bar.
-        if (!showsViews) {
-            // Simple (#184): no views; on a phone the outline keeps a button of its own.
-            if (compact) {
-                BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
-            }
-        } else if (!compact && LocalDensity.current.fontScale < 1.5f) {
+        if (compact) {
+            // A phone (Ali 2026-11-26, M2): Views, Editor and Outline are in More; Insert ends the format bar (M3).
+        } else if (!showsViews) {
+            // Simple (#184): no views.
+        } else if (LocalDensity.current.fontScale < 1.5f) {
             BarDivider()
             // The views as a Material 3 segmented button (`f3_md_live`: Live, Source, Reading).
             Box(Modifier.testTag("viewMode")) {
@@ -1289,7 +1321,7 @@ private fun NoteTitleBar(
                 }
             }
         }
-        insert()
+        if (!compact) insert()
         BarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, onClick = onInfo, tag = "toggleInfo")
         if (!compact && onShare != null) BarButton(R.drawable.ic_share, R.string.nb_share, onClick = onShare, tag = "noteShare")
         if (!compact) BarDivider()
@@ -1449,6 +1481,7 @@ private fun FormattingBar(
     bold: Boolean = false,
     italic: Boolean = false,
     onList: Boolean = false,
+    insert: (@Composable () -> Unit)? = null,
     extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
@@ -1549,6 +1582,7 @@ private fun FormattingBar(
                         }
                     }
                 }
+                insert?.invoke()
             }
         }
     }

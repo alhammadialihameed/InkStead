@@ -235,11 +235,14 @@ fun NoteMoreMenu(
     onHistory: (() -> Unit)? = null,
     editorLabel: String? = null,
     onEditor: () -> Unit = {},
+    /** A phone's items at the top: the views and the outline (Ali 2026-11-26, M2). */
+    phoneItems: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            phoneItems?.invoke { open = false }
             // #184: "Editor: Simple" or "Editor: Advanced" opens the mode sheet.
             if (editorLabel != null) {
                 DropdownMenuItem(
