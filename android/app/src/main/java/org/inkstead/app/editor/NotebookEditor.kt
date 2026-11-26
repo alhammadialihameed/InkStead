@@ -272,6 +272,8 @@ fun NotebookEditorScreen(
     }
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
+    // Flow 14 (S1): "Turn on AI features" in More while AI is off, also after the library card's Not now.
+    val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(controller.libraryHandle)
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
@@ -858,6 +860,21 @@ fun NotebookEditorScreen(
                 // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
                 pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
                 workItems = { close ->
+                    if (aiTurnOn.showsMenuRow) {
+                        // `f14_notebook_menu_turn_on_ai_features_phone`: the note line over the row on phones.
+                        if (compact) {
+                            Text(
+                                stringResource(R.string.ai_turn_on_card, org.inkstead.app.ai.thisDevice()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LocalInkColors.current.onSurfaceMuted,
+                                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2).widthIn(max = 320.dp),
+                            )
+                        }
+                        MoreItem(R.drawable.ic_ai, stringResource(R.string.ai_turn_on_features), "moreTurnOnAi", close) {
+                            aiTurnOn.turnOn()
+                            org.inkstead.app.ui.SettingsRequests.open()
+                        }
+                    }
                     // Recordings and transcript (`e2-more`): the transcript left the title bar (#252).
                     audio?.takeIf { it.speech != null && it.recordings.isNotEmpty() }?.let { a ->
                         MoreItem(R.drawable.ic_transcript, stringResource(R.string.more_recordings_transcript), "moreTranscript", close) {

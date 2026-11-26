@@ -418,6 +418,14 @@ fun LibraryScreen(
         } else {
             null
         }
+        // Flow 14 (`f14_library_turn_on_ai_features`, S1): the quiet AI card once the ready card is gone.
+        val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(repository.library)
+        val topCard: (@Composable () -> Unit)? = readyCard
+            ?: if (folder.isEmpty() && aiTurnOn.showsCard && list != null && !selecting) {
+                { org.inkstead.app.ai.AiTurnOnCard(aiTurnOn) }
+            } else {
+                null
+            }
         val header: @Composable () -> Unit = {
             ListHeader(folder, list?.size ?: 0, view, compactWidth, ::setView)
         }
@@ -457,7 +465,7 @@ fun LibraryScreen(
                     ?.let { scan -> { scan.start(org.inkstead.app.scan.ScanOrigin.Library(folder), null) } },
                 onImport = startImport,
                 onSetUpSync = onOpenSync,
-                top = readyCard,
+                top = topCard,
             )
             // Flow 1 (`f1_folder_empty`): New in this folder opens the New menu.
             list.isEmpty() -> EmptyState(
@@ -475,7 +483,7 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
-                if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
+                if (topCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
                 if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(list, key = { it.path }) { item ->
@@ -488,7 +496,7 @@ fun LibraryScreen(
                 }
             }
             else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(bottom = if (fabNew || selecting) FabClearance else 0.dp)) {
-                if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(Spacing.s4)) { readyCard() } }
+                if (topCard != null) item(key = "readyCard") { Box(Modifier.padding(Spacing.s4)) { topCard() } }
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(Spacing.s4)) { recentStrip() } }
                 item(key = "allHeader") { Box(Modifier.padding(horizontal = Spacing.s4)) { header() } }
                 items(list, key = { it.path }) { item ->
