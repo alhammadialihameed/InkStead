@@ -434,6 +434,29 @@
         }
       }
     },
+    "Find" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بحث"
+          }
+        }
+      }
+    },
     "Find in this notebook" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -706,6 +729,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Niets gevonden voor ‘%@’."
+          }
+        }
+      }
+    },
+    "Nothing in this notebook matches “%@”. Check the spelling." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing in this notebook matches “%@”. Check the spelling."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niets in dit notitieboek komt overeen met ‘%@’. Controleer de spelling."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء في هذا الدفتر يطابق «%@». تحقّق من الإملاء."
           }
         }
       }
