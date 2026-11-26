@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LibraryItem } from 'libinkstead_ohos.so';
-import { NavItem, PHONE_TABS } from '../common/Destinations';
+import { common } from '@kit.AbilityKit';
+import { NavItem, PHONE_TABS, phoneStartTab, phoneTabIndex } from '../common/Destinations';
+import { DeviceSettings } from '../common/DeviceSettings';
+import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
 import { AppSettings } from '../common/AppSettings';
@@ -10,17 +13,19 @@ import { PlaceholderView } from './Overlays';
 import { PlaceContent } from './PlaceContent';
 import { InkTabBarItem, InkTabBarLook } from 'inkdesign';
 
-const NOTES_TAB = 1;
+const NOTES_TAB = phoneTabIndex('notes');
 
 /**
- * Phone layout: Today, Notes, Study, Tasks and Voice in a bottom tab bar. The Notes tab shows the
+ * Phone layout: Notes, Today, Study, Tasks and Voice in a bottom tab bar. The Notes tab shows the
  * library; its title bar opens search, Recent, Tags, Trash and settings, and Back returns to the
- * parent folder or to All notes.
+ * parent folder or to All notes. The app opens on Notes for a new or empty library and otherwise
+ * on the tab used last; another library becoming the app's library starts on Notes again.
  */
 @Component
 export struct PhoneFrame {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @State currentTab: number = NOTES_TAB;
+  @StorageProp('inkstead.librarySwitched') @Watch('onLibrarySwitched') librarySwitched: number = 0;
   @Link place: string;
   @Link folderPath: string;
   @Link selectedTag: string;
@@ -33,6 +38,26 @@ export struct PhoneFrame {
   };
   onQuickSwitch: () => void = () => {
   };
+
+  aboutToAppear(): void {
+    this.currentTab = phoneTabIndex(phoneStartTab(DeviceSettings.lastPhoneTab(), this.libraryEmpty()));
+  }
+
+  /** True when the library's top level has nothing in it (or cannot be read). */
+  private libraryEmpty(): boolean {
+    try {
+      const api = LibraryApi.of(getContext(this) as common.UIAbilityContext);
+      return api.list('', { field: 'name', ascending: true, foldersFirst: true }).length === 0;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /** A new library: Notes, where its first notebook is made. */
+  onLibrarySwitched(): void {
+    this.currentTab = NOTES_TAB;
+    DeviceSettings.setLastPhoneTab('notes');
+  }
 
   build() {
     Tabs({ barPosition: BarPosition.End, index: this.currentTab }) { // ink-native: HDS tab bar is the system Tabs holding InkTabBarItem (#236)
@@ -106,6 +131,7 @@ export struct PhoneFrame {
     .divider({ strokeWidth: 1, color: InkTabBarLook.of(this.c()).divider })
     .onChange((index: number) => {
       this.currentTab = index;
+      DeviceSettings.setLastPhoneTab(PHONE_TABS[index].id);
     })
     .id('tabBar')
   }

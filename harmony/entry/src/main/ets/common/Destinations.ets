@@ -25,13 +25,31 @@ export const SIDEBAR_BOTTOM: NavItem[] = [
   { id: 'trash', label: $r('app.string.trash'), icon: IconPaths.trash }
 ];
 
+/** The phone's tabs: Notes first and Today second (Ali's start-tab decision, 26 Nov 2026). */
 export const PHONE_TABS: NavItem[] = [
-  { id: 'today', label: $r('app.string.today'), icon: IconPaths.today },
   { id: 'notes', label: $r('app.string.notes'), icon: IconPaths.note },
+  { id: 'today', label: $r('app.string.today'), icon: IconPaths.today },
   { id: 'study', label: $r('app.string.study'), icon: IconPaths.study },
   { id: 'tasks', label: $r('app.string.tasks'), icon: IconPaths.tasks },
   { id: 'voice', label: $r('app.string.voice'), icon: IconPaths.mic }
 ];
+
+/** Where `id` is in the phone's tab bar, or the Notes tab's place when it is not a tab. */
+export function phoneTabIndex(id: string): number {
+  const i = PHONE_TABS.findIndex((tab: NavItem) => tab.id === id);
+  return i < 0 ? PHONE_TABS.findIndex((tab: NavItem) => tab.id === 'notes') : i;
+}
+
+/**
+ * The tab the phone opens on: Notes for a new or empty library (nothing to come back to yet), and
+ * otherwise the tab used last; a stored tab that no longer exists falls back to Notes.
+ */
+export function phoneStartTab(lastTab: string, libraryEmpty: boolean): string {
+  if (libraryEmpty || !PHONE_TABS.some((tab: NavItem) => tab.id === lastTab)) {
+    return 'notes';
+  }
+  return lastTab;
+}
 
 /**
  * Sidebar, below the folder tree and the Tags row with its tag tree, down to Tasks; Trash comes
