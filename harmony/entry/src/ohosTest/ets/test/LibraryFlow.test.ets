@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Phase 4, flow 1 (Library) on HarmonyOS: the New menu in its groups, a folder that opens with its own name, the
-// item menu from the ··· button (rename, move, pin, Move to Trash with Undo), Back closing a prompt before the folder
+// item menu from the ··· button (rename, move, pin, Move to Trash), Back closing a prompt before the folder
 // moves, and the import sheet opening and closing. Each test makes its own folders with a unique name and puts them
 // in the Trash at the end.
 
@@ -72,7 +72,7 @@ export default function libraryFlowTest() {
 
     it('theNewMenuHasTheKindsCaptureAndImport', 0, async () => {
       await (await find(driver, 'newButton')).click();
-      for (const id of ['new-notebook', 'new-note', 'new-whiteboard', 'new-folder', 'new-import']) {
+      for (const id of ['new-notebook', 'new-note', 'new-whiteboard', 'new-folder', 'new-import', 'new-more']) {
         expect(await shows(driver, id)).assertTrue();
       }
       await driver.pressBack();
@@ -153,18 +153,14 @@ export default function libraryFlowTest() {
       await (await find(driver, 'pinItem')).click();
     });
 
-    it('moveToTrashCanBeUndone', 0, async () => {
+    it('moveToTrashTakesTheItemAway', 0, async () => {
+      // HarmonyOS toasts only inform (no Undo in them); the item waits in the Trash.
       const name = uniqueName('Draft');
       await newFolder(driver, name);
-      made.push(name);
       await openItemMenu(driver, name);
       await (await find(driver, 'trashItem')).click();
       await driver.delayMs(400);
       expect(await shows(driver, `item-${name}`)).assertFalse();
-      const undo = await driver.waitForComponent(ON.text(await appString('undo')), 3000);
-      expect(undo !== null && undo !== undefined).assertTrue();
-      await undo.click();
-      expect((await find(driver, `item-${name}`)) !== undefined).assertTrue();
     });
 
     it('theImportSheetOpensFromNewAndBackClosesIt', 0, async () => {

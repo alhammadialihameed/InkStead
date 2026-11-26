@@ -38,8 +38,7 @@ import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkCheckbox, InkSearchField, InkSwitch, InkToolbarButton } from 'inkdesign';
 
-/** HDS sheet (PLATFORM-harmony §3): 32 vp corners; the centre sheet from 600 vp is 480 vp wide. */
-const HDS_SHEET_RADIUS = 32;
+/** HDS sheet (PLATFORM-harmony §3): the centre sheet from 600 vp is 480 vp wide; corners from the design system (xl). */
 const HDS_CENTRE_SHEET_WIDTH = 480;
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
@@ -150,8 +149,8 @@ export struct ImportSheet {
   }
 
   build() {
-    // HDS sheets (PLATFORM-harmony §3): a centre sheet of 480 vp with 32 vp corners from 600 vp; on phones a bottom
-    // sheet across the width with 32 vp top corners.
+    // HDS sheets (PLATFORM-harmony §3): a centre sheet of 480 vp from 600 vp; on phones a bottom sheet across the
+    // width with rounded top corners only.
     Stack({ alignContent: this.onPhone() ? Alignment.Bottom : Alignment.Center }) {
       Column()
         .width('100%')
@@ -176,7 +175,7 @@ export struct ImportSheet {
       .width(this.onPhone() ? '100%' : '92%')
       .constraintSize({ maxWidth: this.onPhone() ? '100%' : HDS_CENTRE_SHEET_WIDTH, maxHeight: '90%' })
       .borderRadius(this.onPhone() ?
-        { topLeft: HDS_SHEET_RADIUS, topRight: HDS_SHEET_RADIUS, bottomLeft: 0, bottomRight: 0 } : HDS_SHEET_RADIUS)
+        { topLeft: Radius.xl, topRight: Radius.xl, bottomLeft: 0, bottomRight: 0 } : Radius.xl)
       .backgroundColor(this.c().surfaceRaised)
       .clip(true)
       .id('importSheet')

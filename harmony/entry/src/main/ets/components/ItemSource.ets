@@ -2,6 +2,12 @@
 
 import { LibraryItem } from 'libinkstead_ohos.so';
 
+/** The pinned items first, each group in its own order (flow 1: pinned items on top of the grid, with a badge). */
+export function pinnedFirst(items: LibraryItem[]): LibraryItem[] {
+  const pinned = items.filter((i: LibraryItem) => i.pinned === true);
+  return pinned.length === 0 ? items : pinned.concat(items.filter((i: LibraryItem) => i.pinned !== true));
+}
+
 /** Folder contents for LazyForEach, so a folder with thousands of items builds only what shows. */
 export class ItemSource implements IDataSource {
   private items: LibraryItem[] = [];

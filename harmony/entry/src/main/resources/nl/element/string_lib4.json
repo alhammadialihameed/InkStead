@@ -103,6 +103,30 @@
     {
       "name": "lib4_folder_empty_line",
       "value": "Voeg een notitieboek toe, haal bestanden binnen of verplaats hier iets naartoe uit je bibliotheek."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "Snelle notitie"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "Eén pagina, nu meteen"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "Begrepen"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "Meer"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "Bibliotheken"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "Bibliotheken beheren…"
     }
   ]
 }

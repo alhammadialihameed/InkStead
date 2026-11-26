@@ -16,8 +16,7 @@ import { ReadingFont } from '../design/ReadingFont';
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
 // overlays inside the screen, over a scrim.
 
-/** The HDS dialog shape (PLATFORM-harmony §3): centred, at most 400 vp wide, corners of 32 vp. */
-const HDS_DIALOG_RADIUS = 32;
+/** The HDS dialog shape (PLATFORM-harmony §3): centred, at most 400 vp wide; corners from the design system (xl). */
 const HDS_DIALOG_WIDTH = 400;
 
 /**
@@ -104,7 +103,7 @@ export struct NamePrompt {
       .width('90%')
       .constraintSize({ maxWidth: HDS_DIALOG_WIDTH })
       .padding(Spacing.s6)
-      .borderRadius(HDS_DIALOG_RADIUS)
+      .borderRadius(Radius.xl)
       .border({ width: 1, color: this.c().outline })
       .backgroundColor(this.c().surfaceRaised)
     }

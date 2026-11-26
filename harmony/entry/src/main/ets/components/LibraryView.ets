@@ -4,7 +4,7 @@ import { WindowCenter } from '../workspace/WindowCenter';
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
+import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, isolate } from '../common/Format';
@@ -24,7 +24,7 @@ import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
-import { ItemSource, itemKey } from './ItemSource';
+import { ItemSource, itemKey, pinnedFirst } from './ItemSource';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
@@ -32,8 +32,7 @@ import { ImportApp, ImportOutcome } from '../core/ImportFlow';
 import { ImportRunner } from '../core/ImportRunner';
 import { SyncCenter } from '../core/SyncCenter';
 import { hasSpeech } from '../speech/SpeechCenter';
-import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
-import { LibraryReadyCard } from './LibraryReadyCard';
+import { EmptyState, FolderPicker, NamePrompt } from './Overlays';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
@@ -54,17 +53,12 @@ import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
-import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
+import { InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
-const UNDO_MS = 10000;
-/** How long the Undo and import toasts stay (flow 1: 6 s). */
-const TOAST_MS = 6000;
 const RECENT_STRIP = 8;
 /** The width of a card on the Recent shelf (flow 1, Library A1). */
 const RECENT_CARD_WIDTH = 236;
-/** Width of a tile in the Pinned section on the library home (M9). */
-const PINNED_TILE_WIDTH = 120;
 
 /**
  * Back closes what the library has open over it first (HDS: system back works on every page, and a sheet or a dialog
@@ -130,6 +124,7 @@ export struct LibraryView {
   /** Flow 11: "Your library is ready" under the library's notebooks after the first run. */
   @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
   /** The sample notebook while it is in the library's root, for the card. */
+  @StorageProp('inkstead.phone') phone: boolean = false;
   @State sampleItem: LibraryItem | null = null;
   /** M8: lock badges and the item menu follow encryption changes (SYN-23). */
   @StorageProp('inkstead.encryptionVersion') @Watch('onEncryptionChange') encryptionVersion: number = 0;
@@ -159,8 +154,6 @@ export struct LibraryView {
   @State moveFolders: LibraryItem[] = [];
   @State movePath: string = '';
   @State moveParent: string = '';
-  @State undoVisible: boolean = false;
-  @State undoMessage: ResourceStr = '';
   /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
   @State webPromptOpen: boolean = false;
   @State plannerOpen: boolean = false;
@@ -177,21 +170,15 @@ export struct LibraryView {
   @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
   /** Flow 11: the first notebook closed with ink under its first name (NotebookEditor sets it). */
   @StorageProp('inkstead.firstNotebookLeft') @Watch('onFirstNotebookLeft') firstNotebookLeft: string = '';
-  @State savedAsPath: string = '';
   @State savedAsText: string = '';
-  private savedAsTimer: number = -1;
   @State importStart: ImportOutcome | null = null;
   @State importApps: ImportApp[] = [];
-  @State toastVisible: boolean = false;
-  @State toastText: string = '';
   @State recent: LibraryItem[] = [];
   private shelfScroller: Scroller = new Scroller();
   @State syncOn: boolean = false;
   private lastOutcome: ImportOutcome | null = null;
-  private toastTimer: number = -1;
-  /** M9: folder colors, covers and pins (a core from M9 on); the pinned items on the library home. */
+  /** M9: folder colors, covers and pins (a core from M9 on). */
   @State looksAvailable: boolean = false;
-  @State pinned: LibraryItem[] = [];
   /** M8: shared items shown in this folder. */
   @State private mounts: Mount[] = [];
   /** M9: the folder whose "Color and symbol" sheet is open, the notebook whose "Cover" sheet is open. */
@@ -201,8 +188,6 @@ export struct LibraryView {
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
   private promptPath: string = '';
-  private lastTrashed: TrashEntry | undefined = undefined;
-  private undoTimer: number = -1;
 
   private readonly closeTop: () => boolean = () => this.closeOverlay();
 
@@ -228,11 +213,8 @@ export struct LibraryView {
     } catch (e) {
       return;
     }
-    this.savedAsPath = path;
-    clearTimeout(this.savedAsTimer);
-    this.savedAsTimer = setTimeout(() => {
-      this.savedAsPath = '';
-    }, UNDO_MS);
+    // Only informs (HDS toasts have no buttons): ··· › Rename renames it.
+    this.toast(this.savedAsText);
   }
 
   /** An import that finished with the sheet closed: the toast, with View report. */
@@ -257,8 +239,6 @@ export struct LibraryView {
     if (LibraryOverlays.closer === this.closeTop) {
       LibraryOverlays.closer = null;
     }
-    clearTimeout(this.undoTimer);
-    clearTimeout(this.toastTimer);
   }
 
   onFolderChange(): void {
@@ -288,14 +268,15 @@ export struct LibraryView {
       this.items = [];
     }
     // A PDF's File.pdf.md and File.pdf.ink/ belong to it and are not shown on their own.
-    this.items = withoutDocSiblings(this.items);
+    // Pinned items stay on top of the one grid, with their badge (decided 26 Nov 2026; no Pinned row of its own).
+    this.items = pinnedFirst(withoutDocSiblings(this.items));
     this.source.setItems(this.items);
     this.itemCount = this.items.length;
     const sample = DeviceSettings.sampleFolder();
     this.sampleItem = this.folderPath.length === 0 && sample.length > 0 ?
       (this.items.find((i: LibraryItem) => i.path === sample) ?? null) : null;
     this.crumbs = this.buildCrumbs();
-    this.reloadPinned(api);
+    this.looksAvailable = libraryHasLooks(api.raw());
     this.importApps = availableImportApps(api);
     this.syncOn = SyncCenter.status().state !== 'off' && SyncCenter.status().state !== 'unavailable';
     let recent: LibraryItem[] = [];
@@ -388,45 +369,24 @@ export struct LibraryView {
   }
 
   /** M9: the Pinned section above the items, on the library home only. */
-  private reloadPinned(api: LibraryApi): void {
-    this.looksAvailable = libraryHasLooks(api.raw());
-    if (!this.looksAvailable || this.folderPath.length > 0) {
-      this.pinned = [];
-      return;
-    }
-    try {
-      this.pinned = withoutDocSiblings(api.pinnedItems());
-    } catch (e) {
-      hilog.warn(0x0000, 'Inkstead', 'pinnedItems failed: %{public}s', errorText(e));
-      this.pinned = [];
-    }
-  }
-
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         this.toolbarRow()
+        if (this.showsReadyCard()) {
+          this.readyBanner()
+        }
         if (this.recent.length > 0 && this.itemCount > 0) {
           this.recentStrip()
-        }
-        if (this.pinned.length > 0 && this.folderPath.length === 0) {
-          this.pinnedSection()
         }
         if (this.mounts.length > 0) {
           this.mountSection()
         }
         if (this.itemCount === 0 && this.mounts.length === 0) {
           if (this.folderPath.length === 0) {
-            if (this.showsReadyCard()) {
-              Column() {
-                this.readyCardView()
-              }
-              .padding(Spacing.s4)
-            }
             EmptyLibrary({
               syncOn: this.syncOn,
               canRecord: hasSpeech(this.api().raw()),
-              canScan: canIUse('SystemCapability.AI.Component.DocScan'),
               place: this.columns >= 3 ? $r('app.string.lib_start_place_tablet') : $r('app.string.lib_start_place_phone'),
               apps: this.importApps,
               wide: this.columns >= 4,
@@ -436,10 +396,7 @@ export struct LibraryView {
                 AppStorage.setOrCreate<boolean>('inkstead.voiceRecordOnOpen', true);
                 this.onPlace('voiceNotes');
               },
-              onScan: () => {
-                AppStorage.setOrCreate<string>('inkstead.scanFolder', this.folderPath);
-                AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
-              },
+              onQuickNote: () => this.newNote(),
               onImport: () => this.openImport(),
               onSetUpSync: () => this.onOpenSync()
             })
@@ -467,13 +424,6 @@ export struct LibraryView {
       .width('100%')
       .height('100%')
 
-      if (this.undoVisible) {
-        UndoBar({
-          message: this.undoMessage,
-          actionLabel: $r('app.string.undo'),
-          onAction: () => this.undoTrash()
-        })
-      }
 
       if (this.promptMode.length > 0) {
         NamePrompt({
@@ -548,30 +498,7 @@ export struct LibraryView {
         })
       }
 
-      if (this.savedAsPath.length > 0) {
-        UndoBar({
-          message: this.savedAsText,
-          actionLabel: $r('app.string.rename'),
-          onAction: () => {
-            const path = this.savedAsPath;
-            this.savedAsPath = '';
-            const cut = path.lastIndexOf('/');
-            this.startPrompt('rename', path, (cut < 0 ? path : path.substring(cut + 1)).replace(/\.[^.]*$/, ''));
-          }
-        })
-      }
 
-      if (this.toastVisible) {
-        UndoBar({
-          message: this.toastText,
-          actionLabel: $r('app.string.imp_view_report'),
-          onAction: () => {
-            this.toastVisible = false;
-            this.importStart = this.lastOutcome;
-            this.importOpen = this.lastOutcome !== null;
-          }
-        })
-      }
 
       if (this.importOpen) {
         ImportSheet({
@@ -917,7 +844,7 @@ export struct LibraryView {
 
   /**
    * New (flow 1 `new-menu`): the kinds of note first, each with one line on what it is; then capture (record, scan);
-   * then a folder, a template and Import; the web and knowledge entries last.
+   * then a folder, a template and Import; More holds what the design doesn't draw (Planner, web pages, knowledge).
    */
   @Builder
   newMenu() {
@@ -932,11 +859,6 @@ export struct LibraryView {
         MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })
           .onClick(() => this.newWhiteboard())
           .id('new-whiteboard')
-        MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
-          .onClick(() => {
-            this.plannerOpen = true;
-          })
-          .id('new-planner')
       }
       MenuItemGroup() {
         // Flow 1: Recording starts a recording in a new voice note.
@@ -970,63 +892,45 @@ export struct LibraryView {
           .onClick(() => this.openImport())
           .id('new-import')
       }
+      // The entries the design doesn't draw wait one level down, under More (decided 26 Nov 2026).
       MenuItemGroup() {
-        MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
-          .onClick(() => {
-            this.webImportFull = false;
-            this.webPromptOpen = true;
-          })
-        MenuItem({ content: $r('app.string.web_import_full'), labelInfo: $r('app.string.web_import_full_hint') })
-          .onClick(() => {
-            this.webImportFull = true;
-            this.webPromptOpen = true;
-          })
-        MenuItem({ content: $r('app.string.kn_new_checklist'), labelInfo: $r('app.string.kn_new_checklist_hint') })
-          .onClick(() => {
-            this.knowledgeAction = 'checklist';
-          })
-        MenuItem({ content: $r('app.string.kn_new_base'), labelInfo: $r('app.string.kn_new_base_hint') })
-          .onClick(() => {
-            this.knowledgeAction = 'base';
-          })
+        MenuItem({ content: $r('app.string.more'), builder: (): void => this.newMoreMenu() })
+          .id('new-more')
       }
+    }
+  }
+
+  /** New › More: Planner, web pages and the knowledge entries. */
+  @Builder
+  newMoreMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
+        .onClick(() => {
+          this.plannerOpen = true;
+        })
+        .id('new-planner')
+      MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
+        .onClick(() => {
+          this.webImportFull = false;
+          this.webPromptOpen = true;
+        })
+      MenuItem({ content: $r('app.string.web_import_full'), labelInfo: $r('app.string.web_import_full_hint') })
+        .onClick(() => {
+          this.webImportFull = true;
+          this.webPromptOpen = true;
+        })
+      MenuItem({ content: $r('app.string.kn_new_checklist'), labelInfo: $r('app.string.kn_new_checklist_hint') })
+        .onClick(() => {
+          this.knowledgeAction = 'checklist';
+        })
+      MenuItem({ content: $r('app.string.kn_new_base'), labelInfo: $r('app.string.kn_new_base_hint') })
+        .onClick(() => {
+          this.knowledgeAction = 'base';
+        })
     }
   }
 
   // Grid and list
-
-  /** M9: the pinned items in pin order, the same tiles as the grid, scrolling sideways. */
-  @Builder
-  pinnedSection() {
-    Column({ space: Spacing.s2 }) {
-      Text($r('app.string.pinned'))
-        .fontSize(TypeSize.footnote)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurfaceMuted)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
-      Scroll() {
-        Row({ space: Spacing.s4 }) {
-          ForEach(this.pinned, (item: LibraryItem) => {
-            Column() {
-              this.tile(item)
-            }
-            .width(PINNED_TILE_WIDTH)
-          }, (item: LibraryItem) => `pin|${itemKey(item)}`)
-        }
-        .alignItems(VerticalAlign.Top)
-        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
-      }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
-      .width('100%')
-      .align(Alignment.Start)
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .padding({ top: Spacing.s2 })
-    .border({ width: { bottom: 1 }, color: this.c().outline })
-    .id('pinnedSection')
-  }
 
   @Builder
   gridView() {
@@ -1036,13 +940,6 @@ export struct LibraryView {
           this.tile(item)
         }
       }, (item: LibraryItem) => itemKey(item))
-      if (this.showsReadyCard()) {
-        GridItem() {
-          this.readyCardView()
-        }
-        .columnStart(0)
-        .columnEnd(Math.max(0, this.columns - 1))
-      }
     }
     .columnsTemplate(this.template())
     .columnsGap(Spacing.s4)
@@ -1201,23 +1098,25 @@ export struct LibraryView {
     return this.folderPath.length === 0 && this.readyCard;
   }
 
+  /**
+   * Flow 1 `ready` (decided 26 Nov 2026): a success banner on top says where the library lives, with Got it. The
+   * sample notebook's actions are in its own item menu (Open, Move to Trash).
+   */
   @Builder
-  readyCardView() {
-    LibraryReadyCard({
-      hasSample: this.sampleItem !== null,
-      onOpenSample: () => {
-        if (this.sampleItem !== null) {
-          this.onOpenItem(this.sampleItem);
-        }
-      },
-      onNewNotebook: () => this.newNotebook(),
-      onDeleteSample: () => {
-        if (this.sampleItem !== null) {
-          this.moveToTrash(this.sampleItem);
-        }
-      },
-      onHide: () => DeviceSettings.setReadyCard(false)
-    })
+  readyBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.SUCCESS,
+        title: $r('app.string.ready_title'),
+        message: this.phone ? $r('app.string.ready_place_phone') : $r('app.string.ready_place_tablet'),
+        actionLabel: $r('app.string.lib4_got_it'),
+        closable: false,
+        controlId: 'libraryReady',
+        onAction: () => DeviceSettings.setReadyCard(false)
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
   }
 
   @Builder
@@ -1229,14 +1128,6 @@ export struct LibraryView {
         }
         .swipeAction({ end: this.swipeDelete(item) })
       }, (item: LibraryItem) => itemKey(item))
-      if (this.showsReadyCard()) {
-        ListItem() {
-          Column() {
-            this.readyCardView()
-          }
-          .padding(Spacing.s4)
-        }
-      }
     }
     .width('100%')
     .layoutWeight(1)
@@ -1605,58 +1496,30 @@ export struct LibraryView {
 
   private moveToTrash(item: LibraryItem): void {
     try {
-      this.lastTrashed = this.api().trash(item.path);
+      this.api().trash(item.path);
       bumpLibrary();
       // "“Physics lab” moved to Trash" (flow 1 `trashed`); a hidden title stays hidden.
-      this.showUndo(item.titleHidden === true ? $r('app.string.toast_moved_to_trash') :
+      // HarmonyOS toasts only inform (HDS: no buttons; the HarmonyOS design hides the toast's Undo): the item comes
+      // back out of the Trash.
+      this.toast(item.titleHidden === true ? $r('app.string.toast_moved_to_trash') :
         $r('app.string.lib4_moved_to_trash', isolate(item.name)));
     } catch (e) {
       this.fail('trashItem', e);
     }
   }
 
-  private undoTrash(): void {
-    const entry = this.lastTrashed;
-    this.undoVisible = false;
-    clearTimeout(this.undoTimer);
-    if (entry === undefined) {
-      return;
-    }
-    this.lastTrashed = undefined;
-    try {
-      this.api().restore(entry.id);
-      bumpLibrary();
-    } catch (e) {
-      this.fail('restoreTrash', e);
-    }
-  }
-
-  private showUndo(message: ResourceStr): void {
-    clearTimeout(this.undoTimer);
-    this.undoMessage = message;
-    this.undoVisible = true;
-    this.undoTimer = setTimeout(() => {
-      this.undoVisible = false;
-    }, TOAST_MS);
-  }
-
   /** Flow 1: the import sheet, at its first step. */
   private openImport(): void {
-    this.toastVisible = false;
     this.importStart = null;
     this.importApps = availableImportApps(this.api());
     this.importOpen = true;
   }
 
-  /** "12 notebooks imported. 2 items need a look." with View report, for a while. */
+  /** "12 notebooks imported. 2 items need a look." */
   private showImportToast(outcome: ImportOutcome): void {
     this.lastOutcome = outcome;
-    clearTimeout(this.toastTimer);
-    this.toastText = importToast(outcome).map((r: Resource) => this.text(r, '')).join(' ');
-    this.toastVisible = true;
-    this.toastTimer = setTimeout(() => {
-      this.toastVisible = false;
-    }, TOAST_MS);
+    // Only informs (HDS toasts have no buttons).
+    this.toast(importToast(outcome).map((r: Resource) => this.text(r, '')).join(' '));
   }
 
   // M8: encrypted notes, notebooks and folders (SYN-23)

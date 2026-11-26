@@ -103,6 +103,30 @@
     {
       "name": "lib4_folder_empty_line",
       "value": "Add a notebook, bring files in, or move things here from your library."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "Quick note"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "One page, right now"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "Got it"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "More"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "Libraries"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "Manage libraries…"
     }
   ]
 }

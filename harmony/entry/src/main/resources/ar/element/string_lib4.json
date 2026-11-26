@@ -103,6 +103,30 @@
     {
       "name": "lib4_folder_empty_line",
       "value": "أضف دفترًا أو استورد ملفات أو انقل عناصر من مكتبتك إلى هنا."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "ملاحظة سريعة"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "صفحة واحدة الآن"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "حسنًا"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "المزيد"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "المكتبات"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "إدارة المكتبات…"
     }
   ]
 }
