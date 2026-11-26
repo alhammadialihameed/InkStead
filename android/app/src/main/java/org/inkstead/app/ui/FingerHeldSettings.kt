@@ -3,6 +3,16 @@
 package org.inkstead.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
@@ -77,17 +87,48 @@ fun FingerHeldSection(modifier: Modifier = Modifier) {
                     for (group in FingerModifiers.GROUPS) {
                         // Fill needs the core; without it the highlighter offers a straight line.
                         val choices = FingerModifiers.choices(group).filter { api.isNative || it != FingerModifiers.FILL }
-                        // The eraser's row names its other mode as Settings shows the eraser: "Whole stroke" (`f12_settings`).
-                        val labels = choices.map { if (group == "eraser" && it == FingerModifiers.OTHER_ERASER) stringResource(R.string.eraser_whole) else behaviorLabel(it) }
                         HorizontalDivider(color = ink.outline)
-                        SettingMenuRow(
-                            stringResource(titles.getValue(group)),
-                            labels,
-                            choices.indexOf(current.of(group)).coerceAtLeast(0),
-                            { save(current.with(group, choices[it])) },
-                            "settingsFinger_$group",
-                        )
+                        // Each tool with its choices and what each does (`f12_held_*`; Ali 2026-11-26, A11).
+                        Column(Modifier.selectableGroup().testTag("settingsFinger_$group")) {
+                            Text(
+                                stringResource(titles.getValue(group)),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = ink.onSurface,
+                                modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3).semantics { heading() },
+                            )
+                            for (choice in choices) {
+                                val chosen = current.of(group) == choice
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .selectable(selected = chosen, role = Role.RadioButton) { save(current.with(group, choice)) }
+                                        .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
+                                        .testTag("settingsFinger_${group}_$choice"),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        // The eraser names its other mode as Settings shows the eraser: "Whole stroke".
+                                        Text(
+                                            if (group == "eraser" && choice == FingerModifiers.OTHER_ERASER) stringResource(R.string.eraser_whole) else behaviorLabel(choice),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = ink.onSurface,
+                                        )
+                                        heldFingerDetail(group, choice)?.let {
+                                            Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                                        }
+                                    }
+                                    org.inkstead.inkdesign.InkRadio(selected = chosen, onClick = null)
+                                }
+                            }
+                        }
                     }
+                    Text(
+                        stringResource(R.string.held_finger_chip_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+                    )
                 }
             }
         }
@@ -97,5 +138,79 @@ fun FingerHeldSection(modifier: Modifier = Modifier) {
             color = ink.onSurfaceMuted,
             modifier = Modifier.padding(horizontal = Spacing.s1, vertical = Spacing.s2).testTag("settingsFingerFooter"),
         )
+    }
+}
+
+/** What a held-finger choice does, under its name (`f12_held_*`); null where the name says it all. */
+private fun heldFingerDetail(group: String, choice: String): Int? = when (choice) {
+    FingerModifiers.FILL -> R.string.held_detail_fill
+    FingerModifiers.STRAIGHT_LINE -> R.string.held_detail_straight
+    FingerModifiers.OTHER_ERASER -> R.string.held_detail_other_eraser
+    FingerModifiers.KEEP_PROPORTIONS -> R.string.held_detail_proportions
+    FingerModifiers.FROM_CENTER -> R.string.held_detail_center
+    FingerModifiers.NOTHING -> when (group) {
+        "highlighter" -> R.string.held_detail_nothing_highlighter
+        "eraser" -> R.string.held_detail_nothing_eraser
+        "lasso" -> R.string.held_detail_nothing_lasso
+        "shapes" -> R.string.held_detail_nothing_shapes
+        else -> R.string.held_detail_nothing_pen
+    }
+    else -> null
+}
+
+/**
+ * Settings → Pen and handwriting → Held finger (Ali 2026-11-26, A11): a row with its state that opens the page, a
+ * full-height sheet with the switch, each tool's choices and the footnotes, and Done.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun HeldFingerRow(modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    var open by remember { mutableStateOf(false) }
+    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(role = Role.Button) { open = true }
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                .testTag("settingsHeldFinger"),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_finger_held), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                Text(stringResource(R.string.settings_finger_held_detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            }
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = ink.onSurfaceMuted,
+            )
+        }
+    }
+    if (open) {
+        org.inkstead.app.design.InkBottomSheet(
+            onDismissRequest = { open = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                Modifier
+                    .navigationBarsPadding()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                    .padding(horizontal = Spacing.s4)
+                    .testTag("heldFingerPage"),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.settings_finger_held),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = ink.onSurface,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    org.inkstead.inkdesign.InkButton(stringResource(R.string.done), { open = false }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("heldFingerDone"))
+                }
+                FingerHeldSection()
+            }
+        }
     }
 }

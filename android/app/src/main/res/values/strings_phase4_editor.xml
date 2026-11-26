@@ -72,4 +72,15 @@
     <string name="math_decimal_places">Decimal places</string>
     <string name="math_angles">Angles</string>
     <string name="math_settings_note">These apply to live math and formulas in every notebook on this device.</string>
+    <string name="held_detail_fill">Paint inside the lines you touch</string>
+    <string name="held_detail_straight">A straight stroke, in 15° steps</string>
+    <string name="held_detail_other_eraser">While your eraser erases part of a stroke</string>
+    <string name="held_detail_proportions">Circles stay round, squares square</string>
+    <string name="held_detail_center">The shape grows out of where you start</string>
+    <string name="held_detail_nothing_highlighter">The highlighter draws as usual</string>
+    <string name="held_detail_nothing_pen">The pen draws as usual</string>
+    <string name="held_detail_nothing_eraser">The eraser erases as usual</string>
+    <string name="held_detail_nothing_lasso">The lasso selects as usual</string>
+    <string name="held_detail_nothing_shapes">Shapes draw as usual</string>
+    <string name="held_finger_chip_note">The chip above your finger shows the choice while you hold.</string>
 </resources>

@@ -72,4 +72,15 @@
     <string name="math_decimal_places">Decimalen</string>
     <string name="math_angles">Hoeken</string>
     <string name="math_settings_note">Deze gelden voor live wiskunde en formules in elk notitieboek op dit apparaat.</string>
+    <string name="held_detail_fill">Kleur binnen de lijnen die je aanraakt</string>
+    <string name="held_detail_straight">Een rechte streek, in stappen van 15°</string>
+    <string name="held_detail_other_eraser">Terwijl je gum een deel van een streek wist</string>
+    <string name="held_detail_proportions">Cirkels blijven rond, vierkanten vierkant</string>
+    <string name="held_detail_center">De vorm groeit vanuit waar je begint</string>
+    <string name="held_detail_nothing_highlighter">De markeerstift tekent zoals altijd</string>
+    <string name="held_detail_nothing_pen">De pen tekent zoals altijd</string>
+    <string name="held_detail_nothing_eraser">De gum wist zoals altijd</string>
+    <string name="held_detail_nothing_lasso">De lasso selecteert zoals altijd</string>
+    <string name="held_detail_nothing_shapes">Vormen tekenen zoals altijd</string>
+    <string name="held_finger_chip_note">Het label boven je vinger toont de keuze zolang je vasthoudt.</string>
 </resources>

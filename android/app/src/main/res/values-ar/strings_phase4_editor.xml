@@ -104,4 +104,15 @@
     <string name="math_decimal_places">المنازل العشرية</string>
     <string name="math_angles">الزوايا</string>
     <string name="math_settings_note">تنطبق على الرياضيات الحية والصيغ في كل دفتر على هذا الجهاز.</string>
+    <string name="held_detail_fill">لوّن داخل الخطوط التي تلمسها</string>
+    <string name="held_detail_straight">خط مستقيم بخطوات من 15°</string>
+    <string name="held_detail_other_eraser">بينما تمحو الممحاة جزءًا من خط</string>
+    <string name="held_detail_proportions">تبقى الدوائر مستديرة والمربعات مربعة</string>
+    <string name="held_detail_center">ينمو الشكل من حيث تبدأ</string>
+    <string name="held_detail_nothing_highlighter">يرسم القلم المميّز كالمعتاد</string>
+    <string name="held_detail_nothing_pen">يرسم القلم كالمعتاد</string>
+    <string name="held_detail_nothing_eraser">تمحو الممحاة كالمعتاد</string>
+    <string name="held_detail_nothing_lasso">يحدد اللاسو كالمعتاد</string>
+    <string name="held_detail_nothing_shapes">تُرسم الأشكال كالمعتاد</string>
+    <string name="held_finger_chip_note">تُظهر الشارة فوق إصبعك الاختيار ما دمت ضاغطًا.</string>
 </resources>
