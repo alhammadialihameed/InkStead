@@ -119,4 +119,7 @@
     <string name="phone_width">العرض %1$s نقطة</string>
     <string name="math_insert_math_menu">إدراج رياضيات…</string>
     <string name="math_graph_menu">رسم بياني…</string>
+    <string name="live_math_step">%1$d / %2$d</string>
+    <string name="live_math_previous">الإجابة السابقة</string>
+    <string name="live_math_next">الإجابة التالية</string>
 </resources>

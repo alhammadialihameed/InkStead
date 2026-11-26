@@ -87,4 +87,7 @@
     <string name="phone_width">Width %1$s pt</string>
     <string name="math_insert_math_menu">Insert math…</string>
     <string name="math_graph_menu">Graph…</string>
+    <string name="live_math_step">%1$d / %2$d</string>
+    <string name="live_math_previous">Previous answer</string>
+    <string name="live_math_next">Next answer</string>
 </resources>

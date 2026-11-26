@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
@@ -489,6 +490,27 @@ private fun LiveMathCard(
                 .testTag("liveMathCard"),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Previous / Next answer and where this one is ("2 / 8"), in line order (card A1).
+                val answers = ui.page.lines.filter { it.isError || ui.visible(it) }.sortedBy { it.line }
+                val at = answers.indexOfFirst { it.line == line.line }
+                if (answers.size > 1 && at >= 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.live_math_step, at + 1, answers.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = LiveMathAnswerTokens.step(ink),
+                            modifier = Modifier.weight(1f).testTag("liveMathStep"),
+                        )
+                        org.inkstead.inkdesign.InkIconButton(
+                            painterResource(R.drawable.ic_chevron_up), stringResource(R.string.live_math_previous), { ui.card = answers[at - 1] },
+                            enabled = at > 0, modifier = Modifier.testTag("liveMathPrevious"),
+                        )
+                        org.inkstead.inkdesign.InkIconButton(
+                            painterResource(R.drawable.ic_chevron_down), stringResource(R.string.live_math_next), { ui.card = answers[at + 1] },
+                            enabled = at < answers.size - 1, modifier = Modifier.testTag("liveMathNext"),
+                        )
+                    }
+                }
                 if (line.isError) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                         Icon(painterResource(R.drawable.ic_help_circle), contentDescription = null, tint = ink.warning, modifier = Modifier.size(22.dp))

@@ -87,4 +87,7 @@
     <string name="phone_width">Breedte %1$s pt</string>
     <string name="math_insert_math_menu">Wiskunde invoegen…</string>
     <string name="math_graph_menu">Grafiek…</string>
+    <string name="live_math_step">%1$d / %2$d</string>
+    <string name="live_math_previous">Vorig antwoord</string>
+    <string name="live_math_next">Volgend antwoord</string>
 </resources>
