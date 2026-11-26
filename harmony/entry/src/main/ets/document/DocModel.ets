@@ -261,7 +261,7 @@ export function sortHighlights(list: Highlight[], rtl: boolean): Highlight[] {
 // Colors
 
 /** DOC-03 highlight colors as "#RRGGBBAA" (the core's order), yellow first. */
-export const HIGHLIGHT_COLORS: string[] = ['#FFE14DFF', '#9BE67AFF', '#8CCBFFFF', '#FF9CCBFF', '#FFB347FF'];
+export const HIGHLIGHT_COLORS: string[] = ['#FFE14DFF', '#9BE67AFF', '#8CCBFFFF', '#FF9CCBFF', '#FFB347FF']; // ink-content: the highlighter colors a person picks, written into the PDF
 
 /** Canvas color for a highlight: its RGB at a fixed strength, so text shows through. */
 export function highlightFill(color: string, strength: number): string {

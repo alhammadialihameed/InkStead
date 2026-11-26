@@ -407,7 +407,7 @@ export struct ImportSheet {
       .width(56)
       .height(56)
       .borderRadius(14)
-      .linearGradient({ angle: 135, colors: [['#18B3C4', 0], ['#00687A', 0.55], ['#00313A', 1]] })
+      .linearGradient({ angle: 135, colors: [['#18B3C4', 0], ['#00687A', 0.55], ['#00313A', 1]] }) // ink-content: the app's brand mark tile (design/logo), the same in every theme
       .accessibilityLevel('no')
       Column({ space: Spacing.s1 }) {
         Text($r('app.string.imp_banner_title'))

@@ -15,7 +15,14 @@ import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
 import { cueText, isRtl, positionAt, WordRef } from './SpeechModel';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import {
-  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkSearchField, InkSidePanelHeader, InkTextField
+  InkBanner,
+  InkBannerKind,
+  InkButton,
+  InkButtonVariant,
+  inkPanelShadow,
+  InkSearchField,
+  InkSidePanelHeader,
+  InkTextField
 } from 'inkdesign';
 
 // The transcript of a notebook recording in the audio panel (AUD-11): the cues with their times
@@ -294,7 +301,7 @@ export struct TranscriptView {
     .borderRadius(16)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 24, color: '#29102022', offsetY: 8 })
+    .shadow(inkPanelShadow(false, 24))
     .id('nameSpeaker')
   }
 

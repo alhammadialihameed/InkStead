@@ -5,7 +5,8 @@ import { image } from '@kit.ImageKit';
 import { common } from '@kit.AbilityKit';
 import { settings } from '@kit.BasicServicesKit';
 import { DisplaySettings } from '../common/DisplaySettings';
-import { Motion, MotionNamed } from './Tokens';
+import { Ink, Motion, MotionNamed } from './Tokens';
+import { DEFAULT_COLOR_MODE, inkColors } from './Theme';
 
 /*
  * Hand-written glue around the named animations in the generated Tokens.ets (design/motion.md).
@@ -363,7 +364,7 @@ export struct RollingCount {
   @Prop label: string = '';
   @Prop fontSize: number = 12;
   @Prop fontWeight: number = 400;
-  @Prop fontColor: ResourceColor = Color.Black;
+  @Prop fontColor: ResourceColor = Ink.inkBlack;
   @State private up: boolean = true;
   private last: number = 0;
 
@@ -397,7 +398,7 @@ export struct RollingCount {
 @Component
 export struct InkLoader {
   @Prop loaderSize: number = 64;
-  @Prop markColor: ResourceColor = '#00687A';
+  @Prop markColor: ResourceColor = inkColors(DEFAULT_COLOR_MODE).accent;
   @State private drawn: number = 0;
   @State private filled: number = 0;
   private timer: number = -1;
@@ -441,7 +442,7 @@ export struct InkLoader {
         .strokeDashOffset(ARCH_LENGTH * (1 - this.drawn))
       Path()
         .commands('M52 96V72A8 8 0 0 1 68 72V96Z')
-        .fill('#FFE14D')
+        .fill(Ink.hlYellow)
         .fillOpacity(this.filled)
     }
     .viewPort({ x: 0, y: 0, width: 120, height: 120 })

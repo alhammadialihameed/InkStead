@@ -49,6 +49,7 @@ import { aiTextMenu } from '../ai/AiTextMenu';
 import {
   InkButton,
   InkButtonVariant,
+  inkPanelShadow,
   InkSearchField,
   InkSwitch,
   InkTextField,
@@ -668,7 +669,7 @@ export struct EpubReader {
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
   }
 
   @Builder
@@ -824,7 +825,7 @@ export struct EpubReader {
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
     .position({ x: Math.max(Spacing.s2, this.popupX - 150), y: Math.max(Spacing.s2, this.popupY - 130) })
   }
 

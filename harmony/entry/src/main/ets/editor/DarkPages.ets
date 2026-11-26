@@ -144,7 +144,7 @@ export function contrastOf(a: string, b: string): number {
 export function rgbaToHex(rgba: string): string {
   const m = /rgba\((\d+),(\d+),(\d+)/.exec(rgba);
   if (m === null) {
-    return '#000000';
+    return '#000000'; // ink-content: an unreadable ink color is read as black ink
   }
   const hex = (v: string) => Number(v).toString(16).padStart(2, '0');
   return `#${hex(m[1])}${hex(m[2])}${hex(m[3])}`.toUpperCase();
@@ -191,7 +191,7 @@ export function inkDisplayColor(coreHex: string, opacity: number, tool: string, 
     result = alpha < 1 ? css(ink, alpha * 0.62) : css(mix(ink, page, 0.62), alpha);
   } else if (chroma < 0.10 && hsl.l >= 0.9) {
     // Rule 2: white ink.
-    result = css(parseRgb('#F4F6F6', false), alpha);
+    result = css(parseRgb('#F4F6F6', false), alpha); // ink-content: white ink on a dark page (dark-pages.md rule 2)
   } else if (chroma < 0.10) {
     // Rule 1: neutral ink flips its lightness onto the page.
     result = css(mix(parseRgb(colors.inkDisplayCap, true), page, hsl.l), alpha);

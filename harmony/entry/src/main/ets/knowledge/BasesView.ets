@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { promptAction } from '@kit.ArkUI';
-import { ConfigurationConstant } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
@@ -1612,8 +1611,7 @@ export struct BasesView {
 
   /** Main's TONE map: [chip background, chip text, kanban dot]; the theme's neutrals for others. */
   private statusTones(v: string): string[] {
-    const dark = this.c().surface === inkColors(ConfigurationConstant.ColorMode.COLOR_MODE_DARK).surface;
-    const tones = statusColors(v, dark);
+    const tones = statusColors(v, this.c());
     return tones.length > 0 ? tones : [this.c().surfaceSunken, this.c().onSurfaceMuted, this.c().outlineStrong];
   }
 

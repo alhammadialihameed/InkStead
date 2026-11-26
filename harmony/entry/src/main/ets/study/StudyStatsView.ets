@@ -17,7 +17,7 @@ import { amountText, plural, str, strArgs, studyLocale } from './StudyText';
 import { subjectName } from './StudyTimer';
 import { inkMenu } from '../design/SheetStyle';
 import { forecastTotals, reviewTotals, STAT_RANGES, statRange } from './StatsMath';
-import { InkButton, InkButtonVariant } from 'inkdesign';
+import { InkButton, InkButtonVariant, inkPanelShadow } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
 class StatTile {
@@ -104,7 +104,7 @@ export struct StatsControls {
             controlId: `studyDays${d}`,
             onTap: () => this.onDays(d)
           })
-            .shadow(this.days === d ? { radius: 3, color: '#14000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+            .shadow(inkPanelShadow(this.days !== d, 3))
             .accessibilitySelected(this.days === d)
         }, (d: number) => `${d}:${this.days}`)
       }
@@ -301,7 +301,7 @@ export struct StudyStatsView {
 
       // Today is marked, in the highlighter's yellow.
       this.barChart(bars(s.rightPerDay.map((r: number, i: number) => r + (s.againPerDay[i] ?? 0)), s.rightPerDay),
-        solidMix(this.c().accent, this.c().surfaceRaised, 0.35), this.c().accent, '', StudyColors.TODAY, this.reviewsLabel(s))
+        solidMix(this.c().accent, this.c().surfaceRaised, 0.35), this.c().accent, '', StudyColors.of(this.c()).today, this.reviewsLabel(s))
       this.axis([-(s.rightPerDay.length - 1), -Math.floor(s.rightPerDay.length / 2), 0])
     }
     .flexGrow(1)
@@ -327,7 +327,7 @@ export struct StudyStatsView {
 
       // The forecast follows the range: the next 7 or 30 days.
       this.barChart(bars(this.forecast(s), []), solidMix(this.c().accent, this.c().surfaceRaised, 0.45), solidMix(this.c().accent, this.c().surfaceRaised, 0.45),
-        StudyColors.TODAY, '', this.forecastLabel(s))
+        StudyColors.of(this.c()).today, '', this.forecastLabel(s))
       this.axis([0, Math.floor((this.forecast(s).length - 1) / 2), Math.max(0, this.forecast(s).length - 1)])
     }
     .flexGrow(1)
