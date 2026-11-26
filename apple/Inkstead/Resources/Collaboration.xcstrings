@@ -116,6 +116,29 @@
         }
       }
     },
+    "Add library…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة مكتبة…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add library…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheek toevoegen…"
+          }
+        }
+      }
+    },
     "Admin": {
       "extractionState": "manual",
       "localizations": {
@@ -714,6 +737,29 @@
         }
       }
     },
+    "Manage libraries…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة المكتبات…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage libraries…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheken beheren…"
+          }
+        }
+      }
+    },
     "My library": {
       "extractionState": "manual",
       "localizations": {
@@ -1262,6 +1308,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gedeeld met mij"
+          }
+        }
+      }
+    },
+    "Shared with you": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشتركة معك"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared with you"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met jou gedeeld"
           }
         }
       }
