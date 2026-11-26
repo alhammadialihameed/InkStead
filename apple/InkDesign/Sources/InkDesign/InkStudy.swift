@@ -80,6 +80,7 @@ public struct InkFlashcard: View {
         .modifier(InkFocusRing(shape: shape, color: FlashcardTokens.focus(colors), isFocused: isFocused))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isButton)
     }
 
     private struct Line: Shape {
