@@ -119,6 +119,7 @@ struct InkChoiceCardBody<Value: Hashable>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var baselineBelowLineCenter: CGFloat = 6
 
     var body: some View {
@@ -134,7 +135,7 @@ struct InkChoiceCardBody<Value: Hashable>: View {
                 if let badge = choice.badge {
                     // The badge sits after the title, and under it from xxLarge text on: squeezed into the title's
                     // line it was cut off. AnyLayout keeps the title and badge the same views as they grow.
-                    let beside = dynamicTypeSize < .xxLarge
+                    let beside = typeSize < .xxLarge
                     let layout = beside
                         ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2))
                         : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
