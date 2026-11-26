@@ -19,12 +19,15 @@ public struct InkStepper: View {
     private let range: ClosedRange<Int>
     private let step: Int
     private let hint: Text?
+    private let valueText: Text?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(_ label: Text, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1, hint: Text? = nil) {
+    /// - Parameter valueText: the value in words, in place of the number ("15 minutes before"), for plural forms.
+    public init(_ label: Text, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1, hint: Text? = nil, valueText: Text? = nil) {
         _value = value
+        self.valueText = valueText
         self.label = label
         self.range = range
         self.step = step
@@ -40,7 +43,7 @@ public struct InkStepper: View {
             }
         }
         let control = HStack(spacing: Tokens.Spacing.s3) {
-            Text(value, format: .number)
+            (valueText ?? Text(value, format: .number))
                 .monospacedDigit()
                 .foregroundStyle(isEnabled ? StepperTokens.value(colors) : StepperTokens.labelDisabled(colors))
             InkStepperButtons(value: $value, range: range, step: step)
@@ -58,7 +61,7 @@ public struct InkStepper: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityValue(Text(value, format: .number))
+        .accessibilityValue(valueText ?? Text(value, format: .number))
         .accessibilityHint(hint ?? Text(verbatim: ""))
         .accessibilityAdjustableAction { direction in
             guard isEnabled else { return }

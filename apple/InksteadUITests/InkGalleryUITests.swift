@@ -99,6 +99,7 @@ final class InkGalleryUITests: XCTestCase {
         "testToolOptionsChooseToggleAndClear": "Tool options panel",
         "testTheLassoSelectionCountsAndRotates": "Lasso selection",
         "testTheCanvasHelpersDraw": "Canvas helpers",
+        "testTheControlsForScreensAct": "Controls for screens",
         "testEditorBlocksFoldTickAndCopy": "Editor blocks",
         "testTheFormatBarTogglesBold": "Format bar",
         "testLinkSuggestionsReadyAndCreate": "Link suggestions",
@@ -153,23 +154,32 @@ final class InkGalleryUITests: XCTestCase {
 
     /// Apple's accessibility audit over the gallery in each theme: contrast, hit areas, labels, Dynamic Type.
     func testTheAuditFindsNothingInAnyTheme() throws {
-        let picker = app.segmentedControls["gallery.theme"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        // The whole gallery is too big to audit in one go (the audit timed out once groups 6-10 joined), so the
+        // sections the tests name are audited a dozen at a time, each batch in all six themes.
+        let titles = Array(Set(Self.sections.values.flatMap { $0.components(separatedBy: "|") })).sorted()
+        let batches = stride(from: 0, to: titles.count, by: 12).map { Array(titles[$0..<min($0 + 12, titles.count)]) }
         var found: [String] = []
-        for theme in ["light", "dark", "paper", "hc-light", "hc-dark", "eink"] {
-            picker.buttons[theme].tap()
-            try app.performAccessibilityAudit { issue in
-                // The segmented theme picker is the gallery's own tool, not an element under test.
-                if issue.element?.elementType == .segmentedControl { return true }
-                // Disabled parts are on-surface-disabled at 3:1 by design (#237); WCAG 1.4.3 exempts inactive
-                // components, and the audit reads them against 4.5:1.
-                if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
-                // On iPad the audit names no element for these (the gallery's picker and state rows are the only
-                // other text); the elements' own large text is checked in testLargeTextGrowsAndStacks.
-                if issue.auditType == .dynamicType, issue.element == nil { return true }
-                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' '\($0.label)'" } ?? "no element"
-                found.append("\(theme): \(issue.compactDescription) on \(element)")
-                return true
+        for batch in batches {
+            app.terminate()
+            app.launchArguments = UITestLaunch.fresh() + ["-design.gallery", batch.joined(separator: "|")]
+            app.launch()
+            let picker = app.segmentedControls["gallery.theme"]
+            XCTAssertTrue(picker.waitForExistence(timeout: 10), batch.joined(separator: ", "))
+            for theme in ["light", "dark", "paper", "hc-light", "hc-dark", "eink"] {
+                picker.buttons[theme].tap()
+                try app.performAccessibilityAudit { issue in
+                    // The segmented theme picker is the gallery's own tool, not an element under test.
+                    if issue.element?.elementType == .segmentedControl { return true }
+                    // Disabled parts are on-surface-disabled at 3:1 by design (#237); WCAG 1.4.3 exempts inactive
+                    // components, and the audit reads them against 4.5:1.
+                    if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
+                    // On iPad the audit names no element for these (the gallery's picker and state rows are the only
+                    // other text); the elements' own large text is checked in testLargeTextGrowsAndStacks.
+                    if issue.auditType == .dynamicType, issue.element == nil { return true }
+                    let element = issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' '\($0.label)'" } ?? "no element"
+                    found.append("\(theme), \(batch.first ?? "")…: \(issue.compactDescription) on \(element)")
+                    return true
+                }
             }
         }
         XCTAssertTrue(found.isEmpty, "audit, \(found.count) issues:\n" + found.joined(separator: "\n"))
@@ -1421,6 +1431,25 @@ final class InkGalleryUITests: XCTestCase {
         book.tap()
         XCTAssertEqual(app.staticTexts["gallery.lookup.log"].label, "Look up book")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search the web'")).firstMatch.isEnabled)
+    }
+
+    /// The views screens use instead of raw controls: a button, a toggle, a menu and a tap area act as the system's.
+    func testTheControlsForScreensAct() {
+        let save = app.buttons["gallery.controls.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        save.tap()
+        XCTAssertEqual(app.staticTexts["gallery.controls.log"].label, "Controls save")
+        let toggle = app.descendants(matching: .any)["gallery.controls.toggle"].firstMatch
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.buttons["Sort"].firstMatch.tap()
+        let date = app.buttons["Date"].firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 3))
+        date.tap()
+        XCTAssertEqual(app.staticTexts["gallery.controls.log"].label, "Controls date")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Physics'")).firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.controls.log"].label, "Controls row")
     }
 }
 

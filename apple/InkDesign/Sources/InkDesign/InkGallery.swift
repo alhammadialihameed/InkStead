@@ -160,6 +160,7 @@ public struct InkGallery: View {
                 section("Tool options panel") { InkGalleryToolOptions() }
                 section("Lasso selection") { InkGalleryLasso() }
                 section("Canvas helpers") { InkGalleryCanvasHelpers() }
+                section("Controls for screens") { InkGalleryControls() }
                 section("Editor blocks") { InkGalleryEditorBlocks() }
                 section("Format bar") { InkGalleryFormatBar() }
                 section("Link suggestions") { InkGalleryLinkSuggestions() }

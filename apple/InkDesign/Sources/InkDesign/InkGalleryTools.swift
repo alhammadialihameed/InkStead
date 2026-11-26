@@ -253,3 +253,28 @@ struct InkGalleryCanvasHelpers: View {
         .accessibilityIdentifier("gallery.canvasHelpers")
     }
 }
+
+struct InkGalleryControls: View {
+    @State private var on = true
+    @State private var sort = 1
+    @State private var day = Date(timeIntervalSince1970: 1_795_600_000)
+    @State private var log = "none"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack {
+                InkButton("Save") { log = "save" }.accessibilityIdentifier("gallery.controls.save")
+                InkIconButton("More", systemImage: "ellipsis") { log = "more" }
+                InkMenuButton("Sort", systemImage: "arrow.up.arrow.down") {
+                    InkMenuItemButton("Name") { log = "name" }
+                    InkMenuItemButton("Date") { log = "date" }
+                }
+            }
+            InkToggle("Show streak", isOn: $on).accessibilityIdentifier("gallery.controls.toggle")
+            InkPicker("Layout", selection: $sort, kind: .segmented) { Text("Grid").tag(1); Text("List").tag(2) }
+            InkDatePicker("Remind at", selection: $day, kind: .time)
+            InkTapArea { log = "row" } label: { InkListRow(Text(verbatim: "Physics"), systemImage: "folder") }
+            Text("Controls \(log)").font(.caption).accessibilityIdentifier("gallery.controls.log")
+        }
+    }
+}
