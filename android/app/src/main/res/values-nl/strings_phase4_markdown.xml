@@ -22,4 +22,5 @@
         <item quantity="one">%d niet-gelinkte vermelding</item>
         <item quantity="other">%d niet-gelinkte vermeldingen</item>
     </plurals>
+    <string name="md_mode_default_badge">Standaard</string>
 </resources>

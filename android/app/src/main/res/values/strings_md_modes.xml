@@ -9,7 +9,7 @@
     <string name="md_simple_link">Link</string>
     <string name="md_simple_link_hint">Link to a note</string>
     <string name="md_simple_more">More</string>
-    <string name="md_simple_text_styles">Text styles</string>
+    <string name="md_simple_text_styles">Text style</string>
     <string name="md_simple_photo">Photo</string>
     <string name="md_simple_handwriting">Handwriting</string>
     <string name="md_style_title">Title</string>
@@ -20,12 +20,12 @@
     <string name="md_mode_title">How do you want to write?</string>
     <string name="md_mode_simple">Simple</string>
     <string name="md_mode_advanced">Advanced</string>
-    <string name="md_mode_simple_detail">Like a notes app. Formatting with buttons.</string>
-    <string name="md_mode_advanced_detail">Markdown with every tool: Live, Source and Reading, properties.</string>
+    <string name="md_mode_simple_detail">Like a plain notes app. Buttons for headings, bold, lists and links; nothing to learn.</string>
+    <string name="md_mode_advanced_detail">Markdown marks, Live, Source and Reading views, properties, templates and bases.</string>
     <string name="md_mode_every_note">Use for every note</string>
     <string name="md_mode_every_note_on">Every note opens in this editor.</string>
     <string name="md_mode_every_note_off">Only this note opens in this editor.</string>
-    <string name="md_mode_same_file">Both edit the same Markdown file.</string>
+    <string name="md_mode_same_file">Both modes keep the same plain file.</string>
     <string name="md_mode_done">Done</string>
     <string name="md_mode_cancel">Cancel</string>
     <string name="md_editor_simple">Editor: Simple</string>

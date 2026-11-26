@@ -34,4 +34,5 @@
         <item quantity="many">%d إشارة غير مرتبطة</item>
         <item quantity="other">%d إشارة غير مرتبطة</item>
     </plurals>
+    <string name="md_mode_default_badge">الافتراضي</string>
 </resources>

@@ -9,7 +9,7 @@
     <string name="md_simple_link">رابط</string>
     <string name="md_simple_link_hint">رابط إلى ملاحظة</string>
     <string name="md_simple_more">المزيد</string>
-    <string name="md_simple_text_styles">أنماط النص</string>
+    <string name="md_simple_text_styles">نمط النص</string>
     <string name="md_simple_photo">صورة</string>
     <string name="md_simple_handwriting">خط اليد</string>
     <string name="md_style_title">عنوان رئيسي</string>
@@ -20,12 +20,12 @@
     <string name="md_mode_title">كيف تريد أن تكتب؟</string>
     <string name="md_mode_simple">بسيط</string>
     <string name="md_mode_advanced">متقدم</string>
-    <string name="md_mode_simple_detail">مثل تطبيق ملاحظات. التنسيق بالأزرار.</string>
-    <string name="md_mode_advanced_detail">Markdown مع كل الأدوات: مباشر والمصدر والقراءة والخصائص.</string>
+    <string name="md_mode_simple_detail">مثل تطبيق ملاحظات عادي. أزرار للعناوين والخط العريض والقوائم والروابط؛ لا شيء لتتعلمه.</string>
+    <string name="md_mode_advanced_detail">علامات ماركداون، وطرق العرض المباشر والمصدر والقراءة، والخصائص، والقوالب، والقواعد.</string>
     <string name="md_mode_every_note">استخدامه لكل الملاحظات</string>
     <string name="md_mode_every_note_on">تُفتح كل الملاحظات في هذا المحرر.</string>
     <string name="md_mode_every_note_off">تُفتح هذه الملاحظة وحدها في هذا المحرر.</string>
-    <string name="md_mode_same_file">كلاهما يحرر ملف Markdown نفسه.</string>
+    <string name="md_mode_same_file">الوضعان يحتفظان بالملف النصي نفسه.</string>
     <string name="md_mode_done">تم</string>
     <string name="md_mode_cancel">إلغاء</string>
     <string name="md_editor_simple">المحرر: بسيط</string>

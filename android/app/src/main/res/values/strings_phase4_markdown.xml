@@ -22,4 +22,5 @@
         <item quantity="one">%d unlinked mention</item>
         <item quantity="other">%d unlinked mentions</item>
     </plurals>
+    <string name="md_mode_default_badge">Default</string>
 </resources>

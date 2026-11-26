@@ -211,7 +211,8 @@ private fun EditorModeContent(
         // The two editors as choice cards (choice-card.json), the chosen one marked.
         InkChoiceCards(
             choices = listOf(
-                InkChoice(stringResource(R.string.md_mode_simple), stringResource(R.string.md_mode_simple_detail)),
+                // Simple is what every note starts in: the "Default" badge (`f3_md_mode`).
+                InkChoice(stringResource(R.string.md_mode_simple), stringResource(R.string.md_mode_simple_detail), badge = stringResource(R.string.md_mode_default_badge)),
                 InkChoice(stringResource(R.string.md_mode_advanced), stringResource(R.string.md_mode_advanced_detail)),
             ),
             selected = if (chosen == EditorMode.Simple) 0 else 1,
