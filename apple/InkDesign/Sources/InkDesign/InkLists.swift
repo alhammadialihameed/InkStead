@@ -588,27 +588,23 @@ struct InkTileCover<Cover: View>: View {
 }
 
 extension InkTileCover {
+    /// Words and icon, or the icon alone with the words kept for VoiceOver.
+    @ViewBuilder
+    private func badgeLabel(_ badge: InkTileBadge, words: Bool) -> some View {
+        if words {
+            Label { Text(badge.label) } icon: { Image(systemName: badge.systemImage) }
+                .labelStyle(.titleAndIcon)
+        } else {
+            Image(systemName: badge.systemImage).accessibilityLabel(Text(badge.label))
+        }
+    }
+
     private func badgeView(_ badge: InkTileBadge, words: Bool) -> some View {
-        Label { Text(badge.label) } icon: { Image(systemName: badge.systemImage) }
-            .labelStyle(InkTileBadgeLabelStyle(words: words))
+        badgeLabel(badge, words: words)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(badge.isNew ? NotebookTileTokens.new(colors) : NotebookTileTokens.badge(colors))
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(Capsule().fill(badge.isNew ? NotebookTileTokens.newFill(colors) : NotebookTileTokens.badgeFill(colors)))
-    }
-}
-
-/// Words and icon, or the icon alone (with the words kept for VoiceOver).
-private struct InkTileBadgeLabelStyle: LabelStyle {
-    let words: Bool
-
-    @ViewBuilder
-    func makeBody(configuration: Configuration) -> some View {
-        if words {
-            Label(configuration).labelStyle(.titleAndIcon)
-        } else {
-            configuration.icon.accessibilityLabel(configuration.title)
-        }
     }
 }
 
