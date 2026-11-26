@@ -4,7 +4,11 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryFolder, LibraryItem, TaskItem } from 'libinkstead_ohos.so';
 import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_END, SIDEBAR_KNOWLEDGE, SIDEBAR_TOP } from '../common/Destinations';
 import { edges, isolate } from '../common/Format';
+import { common } from '@kit.AbilityKit';
+import { AppSettings } from '../common/AppSettings';
+import { bumpLibrary } from '../common/Breakpoints';
 import { TagNode, tagTree } from '../common/TextUtil';
+import { LibraryDrag } from './ItemSource';
 import {
   errorText, homeLibraryPath, isNativeLibrary, libraryRootPath, sharedLibraries, switchLibrary
 } from '../core/CoreBridge';
@@ -75,6 +79,8 @@ export struct Sidebar {
   @State otherLibraries: LibraryFolder[] = [];
   /** The open folders; a new array on every change, so the chevrons follow it. */
   @State expanded: string[] = [];
+  /** The folder a library drag is over (flow 1 `drag-move`). */
+  @State dropTarget: string = '';
   /** Flow 1: counts beside All notes (what its grid shows) and Pinned. */
   @State allCount: number = -1;
   @State pinnedCount: number = 0;
@@ -394,6 +400,18 @@ export struct Sidebar {
       }
     }
     }
+    .borderRadius(Radius.m)
+    .backgroundColor(this.dropTarget === row.item.path ? this.c().accentContainer : Color.Transparent)
+    // Flow 1 `drag-move`: library tiles drop on a folder; the folder under them is highlighted.
+    .onDragEnter(() => {
+      this.dropTarget = LibraryDrag.movableInto(row.item.path).length > 0 ? row.item.path : '';
+    })
+    .onDragLeave(() => {
+      if (this.dropTarget === row.item.path) {
+        this.dropTarget = '';
+      }
+    })
+    .onDrop(() => this.dropInto(row.item))
     .transition(InkMotion.fade(Motion.disclosure))
   }
 
@@ -405,6 +423,39 @@ export struct Sidebar {
       return `${this.openTasks}`;
     }
     return id === 'pinned' && this.pinnedCount > 0 ? `${this.pinnedCount}` : '';
+  }
+
+  /** Moves what was dragged into `folder`; the toast names where it went. */
+  private dropInto(folder: LibraryItem): void {
+    this.dropTarget = '';
+    const paths = LibraryDrag.movableInto(folder.path);
+    LibraryDrag.paths = [];
+    if (paths.length === 0) {
+      return;
+    }
+    const api = LibraryApi.of(getContext(this) as common.UIAbilityContext);
+    let moved = 0;
+    paths.forEach((p: string) => {
+      try {
+        api.move(p, folder.path);
+        moved++;
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'drop move failed: %{public}s', JSON.stringify(e));
+      }
+    });
+    if (moved === 0) {
+      return;
+    }
+    bumpLibrary();
+    AppStorage.setOrCreate<number>('inkstead.libraryDropped', Date.now());
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: moved === 1 ? $r('app.string.lib4_moved_to', isolate(folder.name)) :
+          $r('app.string.lib4_moved_many_to', moved.toLocaleString(AppSettings.localeTag()), isolate(folder.name))
+      });
+    } catch (e) {
+      // Toasts are best effort.
+    }
   }
 
   private isOpen(path: string): boolean {

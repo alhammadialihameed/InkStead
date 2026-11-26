@@ -71,3 +71,22 @@ export function moveAllowed(path: string, movingPaths: string[], currentParent: 
   }
   return !movingPaths.some((m: string) => m.length > 0 && (path === m || path.startsWith(m + '/')));
 }
+
+/** The parent folder of a library path ('' at the top). */
+export function parentOf(path: string): string {
+  const cut = path.lastIndexOf('/');
+  return cut < 0 ? '' : path.substring(0, cut);
+}
+
+/**
+ * Flow 1 `drag-move`: what is being dragged from the library onto a side bar folder (the selection, or the one tile).
+ * Kept here, not in the drag's data, so nothing leaves the app.
+ */
+export class LibraryDrag {
+  static paths: string[] = [];
+
+  /** The dragged paths that `target` can take: not into their own folder, nor into themselves. */
+  static movableInto(target: string): string[] {
+    return LibraryDrag.paths.filter((p: string) => moveAllowed(target, [p], parentOf(p)));
+  }
+}

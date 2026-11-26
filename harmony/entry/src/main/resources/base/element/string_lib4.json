@@ -287,6 +287,26 @@
     {
       "name": "lib4_select_hint",
       "value": "Choose what to move to “%s”, then Move."
+    },
+    {
+      "name": "lib4_moved_many_to",
+      "value": "Moved %s items to %s"
+    },
+    {
+      "name": "lib4_drop_on_folder",
+      "value": "Drop on a folder to move"
+    },
+    {
+      "name": "lib4_cant_reach",
+      "value": "Can't reach the library folder."
+    },
+    {
+      "name": "lib4_cant_reach_line",
+      "value": "Inkstead lost access to it, so the library on this device is open. Your notes in that folder are still there."
+    },
+    {
+      "name": "lib4_grant_again",
+      "value": "Grant access again"
     }
   ]
 }
