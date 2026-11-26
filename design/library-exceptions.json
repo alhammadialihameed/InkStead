@@ -446,17 +446,6 @@
       "fixed-color": 4,
       "raw-control": 10
     },
-    "apple/Inkstead/Speech/SpeechSettingsView.swift": {
-      "raw-control": 22
-    },
-    "apple/Inkstead/Speech/TranscriptPanel.swift": {
-      "raw-control": 29,
-      "token-opacity": 7
-    },
-    "apple/Inkstead/Speech/VoiceNotesScreen.swift": {
-      "raw-control": 32,
-      "token-opacity": 14
-    },
     "apple/Inkstead/Study/FlashcardPanel.swift": {
       "fixed-color": 3,
       "raw-control": 17

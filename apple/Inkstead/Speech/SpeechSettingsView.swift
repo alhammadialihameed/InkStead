@@ -22,12 +22,12 @@ struct SpeechSettingsView: View {
     var body: some View {
         List {
             Section {
-                Picker(selection: $settings.recordMode) {
+                InkPicker(selection: $settings.recordMode) {
                     ForEach(VoiceRecordMode.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
                     Text(speech: "Record by")
                 }
-                Toggle(isOn: $settings.liveTranscript) { Text(speech: "Live transcript while recording") }
+                InkToggle(isOn: $settings.liveTranscript) { Text(speech: "Live transcript while recording") }
                     .accessibilityIdentifier("speech.live")
             } header: {
                 Text(speech: "Voice notes")
@@ -36,18 +36,18 @@ struct SpeechSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.when) {
+                InkPicker(selection: $settings.when) {
                     ForEach(TranscribeWhen.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
                     Text(speech: "Transcribe")
                 }
-                Picker(selection: $settings.language) {
+                InkPicker(selection: $settings.language) {
                     ForEach(SpeechSettings.languages, id: \.self) { Text(verbatim: SpeechSettings.languageName($0)).tag($0) }
                 } label: {
                     Text(speech: "Language")
                 }
-                Toggle(isOn: $settings.translate) { Text(speech: "Translate to English") }
-                Toggle(isOn: $settings.vocabulary) { Text(speech: "Use words from the note") }
+                InkToggle(isOn: $settings.translate) { Text(speech: "Translate to English") }
+                InkToggle(isOn: $settings.vocabulary) { Text(speech: "Use words from the note") }
             } header: {
                 Text(speech: "Transcription")
             } footer: {
@@ -55,8 +55,8 @@ struct SpeechSettingsView: View {
             }
 
             Section {
-                Toggle(isOn: $settings.showsTimes) { Text(speech: "Show the time of every cue") }
-                Picker(selection: $settings.pauseSeconds) {
+                InkToggle(isOn: $settings.showsTimes) { Text(speech: "Show the time of every cue") }
+                InkPicker(selection: $settings.pauseSeconds) {
                     ForEach(SpeechSettings.pauses, id: \.self) { Text(verbatim: SpeechL10n.format("%lld s", $0)).tag($0) }
                 } label: {
                     Text(speech: "New paragraph after a pause of")
@@ -71,7 +71,7 @@ struct SpeechSettingsView: View {
             mathSection
 
             Section {
-                Toggle(isOn: $settings.wifiOnly) { Text(speech: "Download models on Wi-Fi only") }
+                InkToggle(isOn: $settings.wifiOnly) { Text(speech: "Download models on Wi-Fi only") }
             } footer: {
                 Text(verbatim: SpeechL10n.format("This device has %@ of memory.", ByteCountFormatter.string(fromByteCount: Int64(ramMb) * 1_048_576, countStyle: .memory)))
             }
@@ -85,23 +85,24 @@ struct SpeechSettingsView: View {
                 poll()
             }
         }
-        .confirmationDialog(
+        .inkAlert(
             Text(speech: "Delete this model?"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button(SpeechL10n.tr("Delete"), role: .destructive) {
-                if let deleting { delete(deleting) }
-                deleting = nil
-            }
-        } message: {
-            Text(speech: "Recordings stay; you can download the model again.")
-        }
-        .alert(Text(speech: "Speech models"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button(L10n.tr("OK"), role: .cancel) {}
-        } message: {
-            Text(verbatim: message ?? "")
-        }
+            message: Text(speech: "Recordings stay; you can download the model again."),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel) { deleting = nil },
+                InkAlertAction(Text(verbatim: SpeechL10n.tr("Delete")), role: .destructive) {
+                    if let deleting { delete(deleting) }
+                    deleting = nil
+                },
+            ]
+        )
+        .inkAlert(
+            Text(speech: "Speech models"),
+            isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+            message: Text(verbatim: message ?? ""),
+            actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+        )
     }
 
     // MARK: Models
@@ -126,7 +127,7 @@ struct SpeechSettingsView: View {
 
     private var speakerSection: some View {
         Section {
-            Toggle(isOn: $settings.speakers) { Text(speech: "Identify speakers") }
+            InkToggle(isOn: $settings.speakers) { Text(speech: "Identify speakers") }
                 .disabled(!speakerModels.contains { $0.installed })
                 .accessibilityIdentifier("speech.speakers")
             ForEach(speakerModels) { model in
@@ -177,17 +178,11 @@ struct SpeechSettingsView: View {
             }
             Spacer(minLength: 0)
             if downloads[model.id] != nil {
-                Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: model.id) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: model.id) }
             } else if model.installed {
-                Button(role: .destructive) { deleteMath(model) } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(speech: "Delete model"))
+                InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleteMath(model) }
             } else {
-                Button(SpeechL10n.tr("Download")) { downloadMath(model) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Download"), variant: .quiet) { downloadMath(model) }
                     .disabled(!model.available)
                     .accessibilityIdentifier("speech.mathDownload")
             }
@@ -234,17 +229,11 @@ struct SpeechSettingsView: View {
             }
             Spacer(minLength: 0)
             if downloads[model.id] != nil {
-                Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: model.id) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: model.id) }
             } else if model.installed {
-                Button(role: .destructive) { deleteSpeaker(model) } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(speech: "Delete model"))
+                InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleteSpeaker(model) }
             } else {
-                Button(SpeechL10n.tr("Download")) { downloadSpeaker(model) }
-                    .buttonStyle(.borderless)
+                InkButton(SpeechL10n.tr("Download"), variant: .quiet) { downloadSpeaker(model) }
                     .disabled(!model.available)
                     .accessibilityIdentifier("speech.speakerDownload")
             }
@@ -295,7 +284,7 @@ struct SpeechSettingsView: View {
     private func modelRow(id: String, title: String, detail: String, installed: Bool, model: InkSpeechModel?) -> some View {
         let chosen = effectiveModel == id
         return HStack(spacing: Tokens.Spacing.s3) {
-            Button {
+            InkTapArea {
                 choose(id, model: model)
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
@@ -323,22 +312,15 @@ struct SpeechSettingsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(chosen ? .isSelected : [])
             Spacer(minLength: 0)
             if let model {
                 if downloads[id] != nil {
-                    Button(SpeechL10n.tr("Stop")) { library?.stopSpeechModelDownload(id: id) }
-                        .buttonStyle(.borderless)
+                    InkButton(SpeechL10n.tr("Stop"), variant: .quiet) { library?.stopSpeechModelDownload(id: id) }
                 } else if model.installed {
-                    Button(role: .destructive) { deleting = model } label: {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(speech: "Delete model"))
+                    InkIconButton(Text(speech: "Delete model"), systemImage: "trash", role: .destructive) { deleting = model }
                 } else {
-                    Button(SpeechL10n.tr("Download")) { download(model) }
-                        .buttonStyle(.borderless)
+                    InkButton(SpeechL10n.tr("Download"), variant: .quiet) { download(model) }
                         .disabled(!model.fits)
                         .accessibilityIdentifier("speech.download")
                 }
