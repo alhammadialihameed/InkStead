@@ -43,6 +43,21 @@ export class Breakpoints {
     return compact ? own.slice(0, Breakpoints.PHONE_TRAY_TOOLS) : own;
   }
 
+  /**
+   * The library grid's columns (flow 1): on a phone 3 (decided 26 Nov 2026), 2 at the largest text; on a tablet as
+   * many tiles of at least 136 vp as fit with 24 vp between them and 16 vp at the edges (5 in landscape, 4 in
+   * portrait), at least 3. `width` is the grid's width in vp, 0 before it is measured.
+   */
+  static libraryGridColumns(phone: boolean, width: number, fontScale: number, fallback: number): number {
+    if (phone) {
+      return fontScale >= 1.5 ? 2 : 3;
+    }
+    if (width <= 0) {
+      return fallback;
+    }
+    return Math.min(6, Math.max(3, Math.floor((width - 2 * 16 + 24) / (136 + 24))));
+  }
+
   /** Columns of the library grid. */
   static gridColumns(breakpoint: string): number {
     if (breakpoint === Breakpoints.LG) {

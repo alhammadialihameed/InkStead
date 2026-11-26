@@ -396,3 +396,4 @@ export { InkLiveViewPreview, InkWidgetPreview } from './src/main/ets/system/InkS
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
+export { InkRadioRow } from './src/main/ets/InkA11y';

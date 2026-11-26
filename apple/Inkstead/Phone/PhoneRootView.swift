@@ -19,7 +19,8 @@ struct PhoneRootView: View {
     var body: some View {
         // The toast sits inside each tab, so it stays above the tab bar.
         TabView(selection: $tab) {
-            Tab("Today", systemImage: "sun.max", value: PhoneTab.today) {
+            // The design's Today icon is the calendar (chrome.js TABS).
+            Tab("Today", systemImage: "calendar", value: PhoneTab.today) {
                 NavigationStack {
                     TodayView()
                         .toolbar { settingsItem }
@@ -68,6 +69,13 @@ struct PhoneRootView: View {
                 .libraryToast(store)
             }
         }
+        // The system tab bar, as a tab bar (not a sidebar), on every iPhone. On the Duo's cover the system puts it
+        // in a column down the trailing edge, as it does the Dock and Safari's toolbar there; that stays (Ali,
+        // 2026-11-26, design/elements/tab-bar.json, iPhone Duo).
+        .tabViewStyle(.tabBarOnly)
+        .environment(\.horizontalSizeClass, .compact)
+        // iOS 26: the glass tab bar shrinks to the chosen tab while a list scrolls down (tab-bar.json, iPhone tab bar).
+        .modifier(TabBarMinimizes())
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
         // M6: `inkstead://tasks` shows the Tasks tab.
@@ -317,4 +325,15 @@ struct NotesHomeView: View {
 #Preview {
     PhoneRootView()
         .inkThemed()
+}
+
+/// The system's minimize on scroll, where there is one (iOS 26).
+private struct TabBarMinimizes: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            content
+        }
+    }
 }

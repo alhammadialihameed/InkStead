@@ -32,10 +32,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ColumnScope
 import org.inkstead.app.design.LocalInkColors
 
 /** One of the app's sections: its name, its icon, and the filled icon for when it is chosen. */
-class InkSection(val label: String, val icon: Painter, val selectedIcon: Painter = icon, val enabled: Boolean = true)
+class InkSection(
+    val label: String,
+    val icon: Painter,
+    val selectedIcon: Painter = icon,
+    val enabled: Boolean = true,
+    /** A test tag for the section's item, if any. */
+    val tag: String? = null,
+)
 
 /** From this width the sections sit in a navigation rail at the leading edge, below it in a bar at the bottom. */
 val InkRailWidth: Dp = 600.dp
@@ -107,12 +117,25 @@ fun InkNavigationBar(sections: List<InkSection>, selected: Int, onSelect: (Int) 
 
 /** The sections in a rail at the leading edge (tablets, a foldable's inner screen); see [InkSectionScaffold]. */
 @Composable
-fun InkNavigationRail(sections: List<InkSection>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun InkNavigationRail(
+    sections: List<InkSection>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The rail's width; Material 3's collapsed rail is 96 dp, the default keeps the 80 dp rail. */
+    width: Dp = Dp.Unspecified,
+    /** Above the sections: a menu button that opens the drawer, and the FAB. */
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    /** No line at the trailing edge (a rail that sits on the surface, as in the tablet frame). */
+    divider: Boolean = true,
+) {
     val ink = LocalInkColors.current
     Row(modifier.fillMaxHeight()) {
         NavigationRail(
             containerColor = TabBarTokens.bar(ink),
-            modifier = Modifier.semantics { collectionInfo = CollectionInfo(rowCount = sections.size, columnCount = 1) },
+            header = header,
+            modifier = (if (width != Dp.Unspecified) Modifier.width(width) else Modifier)
+                .semantics { collectionInfo = CollectionInfo(rowCount = sections.size, columnCount = 1) },
         ) {
             sections.forEachIndexed { i, section ->
                 NavigationRailItem(
@@ -130,13 +153,13 @@ fun InkNavigationRail(sections: List<InkSection>, selected: Int, onSelect: (Int)
                         disabledIconColor = TabBarTokens.labelDisabled(ink),
                         disabledTextColor = TabBarTokens.labelDisabled(ink),
                     ),
-                    modifier = Modifier.semantics {
+                    modifier = (section.tag?.let { Modifier.testTag(it) } ?: Modifier).semantics {
                         role = Role.Tab
                         collectionItemInfo = CollectionItemInfo(i, 1, 0, 1)
                     },
                 )
             }
         }
-        VerticalDivider(color = TabBarTokens.divider(ink))
+        if (divider) VerticalDivider(color = TabBarTokens.divider(ink))
     }
 }

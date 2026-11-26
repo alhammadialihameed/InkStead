@@ -236,8 +236,13 @@ class EditorLargeTextRtlTest {
         open(rtl)
         compose.runOnUiThread { controller.selectTool(tool) }
         compose.waitForIdle()
-        assumeTrue("${tool.name} is not in this tray", exists("tool-${tool.name}"))
-        compose.onNodeWithTag("tool-${tool.name}").performClick()
+        if (exists("phonePen")) {
+            // A phone's docked toolbar: the pen in hand opens its pen box (A6).
+            compose.onNodeWithTag("phonePen").performClick()
+        } else {
+            assumeTrue("${tool.name} is not in this tray", exists("tool-${tool.name}"))
+            compose.onNodeWithTag("tool-${tool.name}").performClick()
+        }
         waitFor("penBox")
         assertClean(audit("${tool.name} pen box", "penBox"))
     }
@@ -245,7 +250,16 @@ class EditorLargeTextRtlTest {
     private fun shapePanel(rtl: Boolean) {
         open(rtl)
         // Shapes is in the tray on a phone and in the title bar's insert group on a tablet (e2-write).
-        compose.onNodeWithTag(if (exists("tool-Shapes")) "tool-Shapes" else "insertShapes").performClick()
+        // On a phone with the docked toolbar, Shape is in the Insert menu (A6).
+        when {
+            exists("tool-Shapes") -> compose.onNodeWithTag("tool-Shapes").performClick()
+            exists("insertShapes") -> compose.onNodeWithTag("insertShapes").performClick()
+            else -> {
+                compose.onNodeWithTag("insert").performClick()
+                waitFor("insertShape")
+                compose.onNodeWithTag("insertShape").performClick()
+            }
+        }
         waitFor("shapePanel")
         assertClean(audit("shape panel", "shapePanel"))
     }
@@ -272,6 +286,8 @@ class EditorLargeTextRtlTest {
     @Test
     fun theBarsMirrorRightToLeft() {
         open(rtl = true, fontScale = 1f)
+        // A phone docks its tools across the whole width (A6): there is no tray to mirror.
+        assumeTrue("the floating tray", !compose.hasPhoneToolbar())
         waitFor("toolTray")
         val root = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
         val back = compose.onNodeWithTag("notebookBack").fetchSemanticsNode().boundsInRoot

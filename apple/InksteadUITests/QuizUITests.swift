@@ -30,7 +30,7 @@ final class QuizUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
-        if isPad {
+        if PhoneLibrary.usesTabletShell(app) {
             let study = app.buttons["sidebar.study"].firstMatch
             for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
             study.tap()

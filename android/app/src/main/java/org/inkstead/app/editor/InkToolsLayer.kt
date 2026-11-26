@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
@@ -233,6 +234,8 @@ class LiveMathUi {
     var card by mutableStateOf<LiveMathLine?>(null)
     /** Answers hidden with "Hide", by their strokes, while the notebook is open. */
     var hidden by mutableStateOf(setOf<String>())
+    /** Answers kept as ink: the ink stands in their place, so the live answer is not drawn over it. */
+    var kept by mutableStateOf(setOf<String>())
     /** The flash after a change: lines and names, and when it started. */
     var flashLines by mutableStateOf(setOf<Int>())
     var flashNames by mutableStateOf(setOf<String>())
@@ -240,7 +243,7 @@ class LiveMathUi {
 
     fun key(l: LiveMathLine): String = l.strokes.joinToString(",").ifEmpty { "text:${l.text}" }
 
-    fun visible(l: LiveMathLine): Boolean = l.answer.isNotEmpty() && key(l) !in hidden
+    fun visible(l: LiveMathLine): Boolean = l.answer.isNotEmpty() && key(l) !in hidden && key(l) !in kept
 
     /** Where an answer sits on the page, in page points, with a little room around it: for taps and TalkBack. */
     fun answerRect(l: LiveMathLine): InkRect {
@@ -249,17 +252,27 @@ class LiveMathUi {
         return InkRect(l.answerX - 4f, l.answerY - 4f, w + 8f, h + 8f)
     }
 
-    /** The answer at page point ([x], [y]), for a tap. */
+    /** The answer at page point ([x], [y]), for a tap: up to 40 page units beside it count (`f12_math`). */
     fun answerAt(x: Float, y: Float): LiveMathLine? = page.lines.firstOrNull { l ->
         if (!visible(l)) return@firstOrNull false
         val r = answerRect(l)
-        x >= r.x && x <= r.right && y >= r.y && y <= r.bottom
+        x >= r.x - TAP_ROOM && x <= r.right + TAP_ROOM && y >= r.y && y <= r.bottom
     }
 
     /** Opens the card of [l], or closes it when it is open. */
     fun toggleCard(l: LiveMathLine) {
         card = if (card?.line == l.line) null else l
     }
+}
+
+/** How far beside an answer a tap still opens it, in page units (live-math-answer.json). */
+private const val TAP_ROOM = 40f
+
+/** What a problem says on the page, in the app's language: Loop, Undefined, or ? (errors A1). */
+private fun problemWord(context: Context, l: LiveMathLine): String = when (l.status) {
+    "loop" -> context.getString(R.string.live_math_problem_loop)
+    "undefined" -> context.getString(R.string.live_math_undefined_title)
+    else -> l.answer
 }
 
 /** A tap on the page: opens or closes an answer's card. True when it was used. */
@@ -320,11 +333,18 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
     }
     // Live math (live-math-answer.json): the name mark, the answer and its ring, problems in warning.
     val nameMark = LiveMathAnswerTokens.nameMark(ink)
-    val answerColor = LiveMathAnswerTokens.answer(ink)
+    // Ink blue, or the pen's color when Math settings say so (A1).
+    val answerColor = if (org.inkstead.app.math.MathPrefs.answerPenColor) {
+        Color(org.inkstead.app.ink.InkColor.toArgb(controller.state.styles.getValue(controller.state.lastPen).color))
+    } else {
+        LiveMathAnswerTokens.answer(ink)
+    }
     val warning = ink.warning
+    val problemPlate = LiveMathAnswerTokens.problemPlate(ink)
     Canvas(Modifier.fillMaxSize().testTag("liveMathLayer")) {
+        // In the UI font, drawn solid, so an answer never reads as the person's own ink (Ali 2026-11-26).
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL)
+            typeface = android.graphics.Typeface.DEFAULT
         }
         for (l in page.lines) {
             val nameRect = l.nameSpan
@@ -344,15 +364,18 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
             paint.textSize = textSize
             paint.isFakeBoldText = l.isError
             val color = if (l.isError) warning else answerColor
-            paint.color = android.graphics.Color.argb(if (l.isError) 255 else 204, (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
-            val w = paint.measureText(l.answer)
+            paint.color = android.graphics.Color.argb(255, (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+            val shown = if (l.isError) problemWord(context, l) else l.answer
+            val w = paint.measureText(shown)
+            // A problem stands on a warm plate, so it reads on the page in every theme (`problem-plate`).
+            if (l.isError) drawRoundRect(problemPlate, Offset(x - 4f, baseline - textSize - 2f), Size(w + 8f, textSize * 1.35f), CornerRadius(6f))
             val f = if (l.line in ui.flashLines) flash.value else 0f
             if (f > 0f) drawRoundRect(FLASH, Offset(x - 4f, baseline - textSize), Size(w + 8f, textSize * 1.3f), CornerRadius(6f), alpha = 0.35f * f)
             if (ui.card?.line == l.line) {
                 drawRoundRect(LiveMathAnswerTokens.ring(ink), Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f), alpha = 0.10f)
                 drawRoundRect(LiveMathAnswerTokens.ring(ink), Offset(x - 6f, baseline - textSize - 2f), Size(w + 12f, textSize * 1.35f), CornerRadius(6f), style = Stroke(2.dp.toPx()))
             }
-            drawContext.canvas.nativeCanvas.drawText(l.answer, x, baseline, paint)
+            drawContext.canvas.nativeCanvas.drawText(shown, x, baseline, paint)
             if (l.isError) {
                 // Errors A1: a dotted underline in the warning color.
                 drawLine(warning, Offset(x, baseline + 4f), Offset(x + w, baseline + 4f), strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f)))
@@ -374,11 +397,16 @@ private fun LiveMathAnswerNodes(ui: LiveMathUi, t: ViewTransform) {
         for (l in ui.page.lines) {
             if (!ui.visible(l)) continue
             val r = ui.answerRect(l)
-            val label = context.getString(R.string.live_math_answer, l.answer)
+            // A problem is read as what is wrong ("V isn't on this page"), not "Answer ?".
+            val label = if (l.isError) problemTitle(context, l) else context.getString(R.string.live_math_answer, l.answer)
             Box(
                 Modifier
                     .absoluteOffset { t.toScreenRect(r).let { s -> IntOffset(s.x.roundToInt(), s.y.roundToInt()) } }
-                    .size(with(density) { (r.width * t.scale).toDp() }, with(density) { (r.height * t.scale).toDp() })
+                    // At least 48 dp for TalkBack and touch (Material 3).
+                    .size(
+                        maxOf(with(density) { (r.width * t.scale).toDp() }, 48.dp),
+                        maxOf(with(density) { (r.height * t.scale).toDp() }, 48.dp),
+                    )
                     .semantics {
                         contentDescription = label
                         liveRegion = LiveRegionMode.Polite
@@ -393,16 +421,27 @@ private fun LiveMathAnswerNodes(ui: LiveMathUi, t: ViewTransform) {
 
 /** The card of a tapped answer, drawn above the tool tray (call it after the tray). */
 @Composable
-fun LiveMathCardLayer(controller: EditorController, ui: LiveMathUi, transform: ViewTransform?) {
+fun LiveMathCardLayer(
+    controller: EditorController,
+    ui: LiveMathUi,
+    transform: ViewTransform?,
+    onToast: (String, Pair<String, () -> Unit>?) -> Unit = { _, _ -> },
+) {
     val t = transform ?: return
     val open = ui.card ?: return
     if (!ui.page.on) return
-    LiveMathCard(controller, ui, open, t)
+    LiveMathCard(controller, ui, open, t, onToast)
 }
 
 /** The card under a tapped answer (card A1), or what is wrong with it (errors A1). */
 @Composable
-private fun LiveMathCard(controller: EditorController, ui: LiveMathUi, line: LiveMathLine, t: ViewTransform) {
+private fun LiveMathCard(
+    controller: EditorController,
+    ui: LiveMathUi,
+    line: LiveMathLine,
+    t: ViewTransform,
+    onToast: (String, Pair<String, () -> Unit>?) -> Unit,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -417,11 +456,12 @@ private fun LiveMathCard(controller: EditorController, ui: LiveMathUi, line: Liv
         Surface(
             color = ink.surfaceRaised,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, ink.outline),
+            // The lasso edge keeps the card apart from the page in every theme (`card-edge`).
+            border = BorderStroke(1.dp, LiveMathAnswerTokens.cardEdge(ink)),
             shadowElevation = 8.dp,
             modifier = Modifier
                 .widthIn(max = 360.dp)
-                .semantics { contentDescription = context.getString(R.string.live_math_read_as) }
+                .semantics { paneTitle = context.getString(if (line.isError) R.string.live_math_problem else R.string.live_math_answer_title) }
                 .testTag("liveMathCard"),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -433,9 +473,15 @@ private fun LiveMathCard(controller: EditorController, ui: LiveMathUi, line: Liv
                             Text(errorBody(line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                         }
                     }
+                    // Every problem card closes with Done (errors A1).
+                    InkButton(stringResource(R.string.done), { ui.card = null }, style = InkButtonStyle.Secondary, modifier = Modifier.align(Alignment.End).testTag("liveMathDone"))
                 } else {
+                    // The result first, big ("T ≈ 1.79"), then the working with the values filled in (card A1).
+                    line.name?.let { name ->
+                        Text("$name ≈ ${line.answer}", style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr), color = LiveMathAnswerTokens.result(ink), modifier = Modifier.testTag("liveMathResult"))
+                    }
                     val filled = line.filled.removeSuffix(" =") + " = " + line.answer
-                    Text(filled, style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr), color = ink.onSurface)
+                    Text(filled, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), color = LiveMathAnswerTokens.working(ink))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.live_math_read_as), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
                         Text(line.latex, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr, fontSize = 13.sp), color = ink.onSurface)
@@ -444,9 +490,29 @@ private fun LiveMathCard(controller: EditorController, ui: LiveMathUi, line: Liv
                         Text(stringResource(R.string.live_math_uses, joinNames(context, line.uses)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        InkButton(stringResource(R.string.live_math_keep), { keepAsInk(controller, line); ui.card = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("liveMathKeep"))
-                        InkButton(stringResource(R.string.live_math_copy), { copy(context, line.answer); ui.card = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("liveMathCopy"))
-                        InkButton(stringResource(R.string.live_math_hide), { ui.hidden = ui.hidden + ui.key(line); ui.card = null }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("liveMathHide"))
+                        val undo = stringResource(R.string.undo)
+                        // Keep as ink is the card's main action; each says what it did, with Undo where it changed the page.
+                        InkButton(stringResource(R.string.live_math_keep), {
+                            val key = ui.key(line)
+                            val strokes = keepAsInk(controller, line)
+                            ui.kept = ui.kept + key
+                            ui.card = null
+                            onToast(context.getString(R.string.live_math_kept_toast), undo to {
+                                repeat(strokes) { controller.undo() }
+                                ui.kept = ui.kept - key
+                            })
+                        }, style = InkButtonStyle.Primary, modifier = Modifier.testTag("liveMathKeep"))
+                        InkButton(stringResource(R.string.live_math_copy), {
+                            copy(context, line.answer)
+                            ui.card = null
+                            onToast(context.getString(R.string.live_math_copied_toast), null)
+                        }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("liveMathCopy"))
+                        InkButton(stringResource(R.string.live_math_hide), {
+                            val key = ui.key(line)
+                            ui.hidden = ui.hidden + key
+                            ui.card = null
+                            onToast(context.getString(R.string.live_math_hidden_toast), undo to { ui.hidden = ui.hidden - key })
+                        }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("liveMathHide"))
                     }
                 }
             }
@@ -484,7 +550,8 @@ private fun errorBody(l: LiveMathLine): String {
         "missing" -> stringResource(R.string.live_math_missing_body, l.missing.firstOrNull().orEmpty())
         "loop" -> stringResource(R.string.live_math_loop_body, joinNames(context, l.loopLines.map { (it + 1).toString() }))
         "undefined" -> stringResource(R.string.live_math_undefined_body)
-        else -> l.detail.ifEmpty { stringResource(R.string.live_math_syntax_body) }
+        // Always the app's own words: the core's detail is English only.
+        else -> stringResource(R.string.live_math_syntax_body)
     }
 }
 
@@ -500,11 +567,21 @@ private fun copy(context: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("answer", text))
 }
 
-/** "Keep as ink": the answer becomes normal strokes in the current pen, after the `=` (AUD-21). */
-private fun keepAsInk(controller: EditorController, l: LiveMathLine) {
+/** "Keep as ink": the answer becomes normal strokes in the current pen, after the `=` (AUD-21). Returns how many. */
+private fun keepAsInk(controller: EditorController, l: LiveMathLine): Int {
     val h = l.bbox.height.coerceAtLeast(12f) * 0.7f
     val top = l.answerY + l.bbox.height * 0.15f
-    for (stroke in AnswerInk.strokes(l.answer, l.answerX, top, h)) controller.commitStroke(stroke)
+    val strokes = AnswerInk.strokes(l.answer, l.answerX, top, h)
+    for (stroke in strokes) controller.commitStroke(stroke)
+    return strokes.size
+}
+
+/** What is wrong with a line, as its card's title says it; for TalkBack on the page. */
+private fun problemTitle(context: Context, l: LiveMathLine): String = when (l.status) {
+    "missing" -> context.getString(R.string.live_math_missing_title, joinNames(context, l.missing))
+    "loop" -> context.getString(R.string.live_math_loop_title)
+    "undefined" -> context.getString(R.string.live_math_undefined_title)
+    else -> context.getString(R.string.live_math_syntax_title)
 }
 
 /**

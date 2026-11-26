@@ -32,6 +32,12 @@ export default function breakpointsTest() {
       expect(Breakpoints.gridColumns(Breakpoints.SM)).assertEqual(2);
       expect(Breakpoints.gridColumns(Breakpoints.MD)).assertEqual(3);
       expect(Breakpoints.gridColumns(Breakpoints.LG)).assertEqual(4);
+      // Flow 1's library grid: 3 on a phone (2 at the largest text), 5 in a landscape tablet's pane, 4 in portrait.
+      expect(Breakpoints.libraryGridColumns(true, 360, 1, 2)).assertEqual(3);
+      expect(Breakpoints.libraryGridColumns(true, 360, 1.75, 2)).assertEqual(2);
+      expect(Breakpoints.libraryGridColumns(false, 916, 1, 4)).assertEqual(5);
+      expect(Breakpoints.libraryGridColumns(false, 800, 1, 3)).assertEqual(4);
+      expect(Breakpoints.libraryGridColumns(false, 0, 1, 4)).assertEqual(4);
     });
 
     it('treatsOnlyTheSmallBreakpointAsAPhone', 0, () => {

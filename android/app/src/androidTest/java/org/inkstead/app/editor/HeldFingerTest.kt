@@ -128,7 +128,7 @@ class HeldFingerTest {
         var lift = 0L
         for (y in listOf(0.40f, 0.45f, 0.50f)) lift = write(y)
         assertEquals(3, strokeIds().size)
-        compose.onNodeWithTag("tool-Eraser").performClick()
+        compose.tapTool("Eraser")
         compose.waitForIdle()
         var mode: EraserMode? = null
         compose.runOnUiThread { mode = controller.state.eraserMode }
@@ -152,7 +152,7 @@ class HeldFingerTest {
         write(0.35f)
         write(0.50f)
         val (first, second) = strokeIds()
-        compose.onNodeWithTag("tool-Lasso").performClick()
+        compose.tapTool("Lasso")
         compose.waitForIdle()
         val lift = touches.drag(touches.at(0.25f, 0.31f), touches.at(0.75f, 0.39f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         assertEquals(setOf(first), selected())

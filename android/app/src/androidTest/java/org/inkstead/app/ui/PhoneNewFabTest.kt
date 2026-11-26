@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -91,7 +92,7 @@ class PhoneNewFabTest {
     }
 
     @Test
-    fun aFolderFromTheFabShowsInAllNotes() {
+    fun aFolderFromTheFabOpensIt() {
         compose.onNodeWithTag("home-allNotes").performClick()
         waitForTag("library")
         compose.onNodeWithTag("newButton").performClick()
@@ -99,7 +100,9 @@ class PhoneNewFabTest {
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement("Physics")
         compose.onNodeWithTag("nameConfirm").performClick()
-        waitForTag("item-Physics")
+        // Create opens the new, empty folder (flow 1).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("New in this folder").fetchSemanticsNodes().isNotEmpty() }
+        compose.leaveNewFolder("Physics")
     }
 
     @Test
@@ -126,11 +129,14 @@ class PhoneNewFabTest {
     fun selectOnThePhoneTakesTheTabBarsPlace() {
         compose.onNodeWithTag("home-allNotes").performClick()
         waitForTag("library")
+        // A note, since All notes lists notes (flow 1).
         compose.onNodeWithTag("newButton").performClick()
-        compose.onNodeWithTag("new-Folder").performClick()
+        compose.onNodeWithTag("new-Note").performClick()
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement("Physics")
         compose.onNodeWithTag("nameConfirm").performClick()
+        waitForTag("noteBack")
+        compose.onNodeWithTag("noteBack").performClick()
         waitForTag("item-Physics")
 
         compose.onNodeWithTag("selectButton").performClick()

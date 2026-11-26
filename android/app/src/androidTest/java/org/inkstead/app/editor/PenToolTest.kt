@@ -2,6 +2,10 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.MotionEvent
@@ -120,6 +124,8 @@ class PenToolTest {
     fun aPhoneTrayShowsTheDrawnPens() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue("the phone tray", context.resources.configuration.screenWidthDp < 600)
+        // Phones dock the tools and fan the pens out (A6, aPhoneFansOutTheTools); this is the floating tray's look.
+        assumeTrue("the floating tray", !compose.hasPhoneToolbar())
         val density = compose.activity.resources.displayMetrics.density
         val pictures = ArrayList<Bitmap>()
         for (tool in listOf("Ballpoint", "Fountain", "Pencil", "Highlighter")) {
@@ -137,5 +143,21 @@ class PenToolTest {
         val corner = b.getPixel(0, b.height - 1)
         for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) if (b.getPixel(x, y) != corner) return true
         return false
+    }
+
+    /** A6 (Ali 2026-11-26): a phone docks the tools; holding the pen fans them out, and a tap on one picks it. */
+    @Test
+    fun aPhoneFansOutTheTools() {
+        assumeTrue("the docked phone toolbar", compose.hasPhoneToolbar())
+        compose.onNodeWithTag("phonePen").performTouchInput { longClick() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("penFan").fetchSemanticsNodes().isNotEmpty() }
+        for (tool in listOf("Ballpoint", "Fountain", "Highlighter", "Eraser", "Lasso")) {
+            compose.onNodeWithTag("fan-$tool").assertExists()
+        }
+        compose.onNodeWithTag("fan-Highlighter").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("penFan").fetchSemanticsNodes().isEmpty() }
+        var tool: org.inkstead.app.ink.EditorTool? = null
+        compose.runOnUiThread { tool = controller.state.tool }
+        assertEquals(org.inkstead.app.ink.EditorTool.Highlighter, tool)
     }
 }

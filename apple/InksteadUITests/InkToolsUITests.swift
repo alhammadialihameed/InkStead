@@ -49,8 +49,8 @@ final class InkToolsUITests: XCTestCase {
         app.buttons["tool.penBox"].firstMatch.tap()
 
         // Low on the welcome page, where there is only paper.
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.72))
-        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.73))
+        let start = EditorPage.point(canvas, 0.35, 0.72)
+        let end = EditorPage.point(canvas, 0.6, 0.73)
         start.press(forDuration: 0.1, thenDragTo: end)
         let undo = app.buttons["editor.undo"].firstMatch
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: undo)

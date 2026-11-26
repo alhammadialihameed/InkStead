@@ -65,7 +65,7 @@ final class ShapeToolUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.3, dy: 0.75), to: CGVector(dx: 0.6, dy: 0.76))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
         app.buttons["tool.lasso"].firstMatch.tap()
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.755)).tap()
+        EditorPage.point(canvas, 0.45, 0.755).tap()
         let more = app.buttons["selection.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "no menu after the lasso tap")
         more.tap()
@@ -76,8 +76,9 @@ final class ShapeToolUITests: XCTestCase {
         XCTAssertEqual(strokes(canvas), before + 1, "the shape did not replace the stroke")
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
-        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+        EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
     }
 
     private func wait(_ condition: @escaping () -> Bool) -> Bool {
