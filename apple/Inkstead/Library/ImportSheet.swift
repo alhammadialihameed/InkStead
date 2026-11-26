@@ -235,10 +235,9 @@ struct ImportSheet: View {
     }
 
     private var searchField: some View {
-        InkSearchField(Text("Search apps and file types"), text: $query, cancelLabel: Text("Cancel"))
+        InkSearchField(Text("Search apps and file types"), text: $query, cancelLabel: Text("Cancel"), fieldIdentifier: "import.search")
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .accessibilityIdentifier("import.search")
     }
 
     // MARK: Step 2, choose the export
