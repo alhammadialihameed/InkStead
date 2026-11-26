@@ -83,7 +83,7 @@ private struct NoteLoader: View {
                 } description: {
                     Text(verbatim: failure)
                 } actions: {
-                    Button(action: onBack) { backTitle }
+                    InkButton(action: onBack) { backTitle }
                 }
                 .background(colors.surface)
             } else {
@@ -221,28 +221,30 @@ struct MarkdownEditorView: View {
                 TagItemsScreen(tag: item.tag)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { tagSheet = nil }
+                            InkBarButton("Done") { tagSheet = nil }
                         }
                     }
             }
             .environment(store)
             .inkThemed()
         }
-        .alert(Text("Rename note"), isPresented: $renaming) {
-            TextField(text: $renameText) { Text("Name") }
-            Button("Cancel", role: .cancel) {}
-            Button("Rename") {
-                if model.rename(to: renameText) { store.changed() }
-            }
-        }
-        .alert(
+        .inkAlert(
+            Text("Rename note"),
+            isPresented: $renaming,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Rename")) {
+                    if model.rename(to: renameText) { store.changed() }
+                },
+            ],
+            field: AnyView(InkTextField(Text("Name"), text: $renameText).accessibilityIdentifier("markdown.renameField"))
+        )
+        .inkAlert(
             Text("Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .sheet(isPresented: $showsTemplates) {
             NoteTemplatePickerSheet(library: model.library, title: model.title, folder: LibraryPath.parent(model.path)) { choice in
                 if model.mode == .reading { model.setMode(.live) }
@@ -267,7 +269,7 @@ struct MarkdownEditorView: View {
         }
         // Cmd-T inserts a template (MD-11 step 2).
         .background {
-            Button { showsTemplates = true } label: { EmptyView() }
+            InkBarButton { showsTemplates = true } label: { EmptyView() }
                 .keyboardShortcut("t", modifiers: .command)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -320,7 +322,7 @@ struct MarkdownEditorView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showsGraphSheet = false }
+                        InkBarButton("Done") { showsGraphSheet = false }
                             .accessibilityIdentifier("graph.done")
                     }
                 }
@@ -666,7 +668,7 @@ private struct MarkdownTitleBar: View {
                     Image(systemName: "sidebar.leading")
                 }
             }
-            Button(action: onRename) {
+            InkTapArea(action: onRename) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: context)
                         .font(.caption)
@@ -678,7 +680,6 @@ private struct MarkdownTitleBar: View {
                         .lineLimit(1)
                 }
             }
-            .buttonStyle(.plain)
             .padding(.leading, Tokens.Spacing.s1)
             .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
@@ -721,33 +722,31 @@ private struct MarkdownTitleBar: View {
                 }
                 .accessibilityLabel(Text("Share"))
             }
-            Menu {
+            InkMenuButton {
                 if isCompact {
-                    Button { onOutline() } label: { Label("Outline", systemImage: "list.bullet.indent") }
-                    Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
+                    InkMenuItemButton("Outline", systemImage: "list.bullet.indent") { onOutline() }
+                    InkMenuItemButton("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
                         .disabled(!model.canRedo)
                 }
-                Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
-                Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
+                InkMenuItemButton("Rename", systemImage: "pencil") { onRename() }
+                InkMenuItemButton("Move to…", systemImage: "folder") { onMove() }
                 ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
                 Divider()
-                Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
-                Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
-                Button { onHistory() } label: {
-                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
-                }
-                .accessibilityIdentifier("markdown.history")
-                Button { onGraph() } label: { Label("Graph", systemImage: "point.3.connected.trianglepath.dotted") }
+                InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
+                InkMenuItemButton { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+                InkMenuItemButton(Text(history: "Version history"), systemImage: "clock.arrow.circlepath") { onHistory() }
+                    .accessibilityIdentifier("markdown.history")
+                InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }
                     .accessibilityIdentifier("markdown.graph")
                 if aiService?.isOn == true {
                     Divider()
-                    Button { onSummarize() } label: { Label { Text(ai: "Summarize") } icon: { Image(systemName: "sparkles") } }
+                    InkMenuItemButton(Text(ai: "Summarize"), systemImage: "sparkles") { onSummarize() }
                         .accessibilityIdentifier("markdown.summarize")
-                    Button { onAsk() } label: { Label { Text(ai: "Ask about this note") } icon: { Image(systemName: "questionmark.bubble") } }
+                    InkMenuItemButton(Text(ai: "Ask about this note"), systemImage: "questionmark.bubble") { onAsk() }
                         .accessibilityIdentifier("markdown.ask")
                 }
                 Divider()
-                Button(role: .destructive) { onDelete() } label: { Label("Delete", systemImage: "trash") }
+                InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .foregroundStyle(colors.onSurface)
@@ -774,8 +773,8 @@ private struct MarkdownTitleBar: View {
     private var modePicker: some View {
         let selection = Binding(get: { model.mode }, set: { model.setMode($0) })
         if viewsAsMenu {
-            Menu {
-                Picker(selection: selection) {
+            InkMenuButton {
+                InkPicker(selection: selection, kind: .inline) {
                     ForEach(MarkdownMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
@@ -794,7 +793,7 @@ private struct MarkdownTitleBar: View {
             HStack(spacing: 2) {
                 ForEach(MarkdownMode.allCases) { mode in
                     let selected = model.mode == mode
-                    Button {
+                    InkTapArea {
                         withInkAnimation(Tokens.Motion.select) { selection.wrappedValue = mode }
                     } label: {
                         Text(mode.title)
@@ -812,7 +811,6 @@ private struct MarkdownTitleBar: View {
                             }
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? [.isSelected] : [])
                 }
             }
@@ -824,7 +822,7 @@ private struct MarkdownTitleBar: View {
             .accessibilityIdentifier("markdown.mode")
         }
         // Cmd-E switches views (MD-01 step 2).
-        Button { model.setMode(model.mode.next) } label: { EmptyView() }
+        InkBarButton { model.setMode(model.mode.next) } label: { EmptyView() }
             .keyboardShortcut("e", modifiers: .command)
             .frame(width: 0, height: 0)
             .opacity(0)
@@ -843,9 +841,9 @@ private struct TitleBarButton<Content: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             content()
-                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
@@ -853,7 +851,6 @@ private struct TitleBarButton<Content: View>: View {
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
@@ -924,7 +921,7 @@ private struct FormattingBar: View {
             button(.task, Text("Task"), isOn: model.currentTaskLine != nil) { Image(systemName: "checkmark.square") }
             button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
             divider
-            Menu {
+            InkMenuButton {
                 InsertBlockMenu.calloutButtons(model)
             } label: {
                 barLabel { Image(systemName: "text.bubble") }
@@ -969,7 +966,7 @@ private struct FormattingBar: View {
                     Image(systemName: "calendar.badge.clock")
                 }
             }
-            Menu {
+            InkMenuButton {
                 menuButton(.strike, "Strikethrough", "strikethrough")
                 menuButton(.highlight, "Highlight", "highlighter")
                 menuButton(.code, "Code", "chevron.left.forwardslash.chevron.right")
@@ -1005,12 +1002,11 @@ private struct FormattingBar: View {
 
     private func button<Icon: View>(_ action: MarkdownFormatting.Action, _ label: Text, isOn: Bool = false, minWidth: CGFloat = 40,
                                     @ViewBuilder icon: () -> Icon) -> some View {
-        Button {
+        InkTapArea {
             model.format(action)
         } label: {
             barLabel(isOn: isOn, minWidth: minWidth, icon: icon)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier("format.\(action.rawValue)")
@@ -1018,17 +1014,16 @@ private struct FormattingBar: View {
     }
 
     private func blockButton<Icon: View>(_ label: Text, id: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             barLabel(icon: icon)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
     }
 
     private func menuButton(_ action: MarkdownFormatting.Action, _ title: LocalizedStringKey, _ systemImage: String) -> some View {
-        Button { model.format(action) } label: { Label(title, systemImage: systemImage) }
+        InkMenuItemButton(title, systemImage: systemImage) { model.format(action) }
             .accessibilityIdentifier("format.\(action.rawValue)")
     }
 }
@@ -1071,7 +1066,7 @@ private struct LinkPicker: View {
             .padding(.bottom, Tokens.Spacing.s2)
 
             ForEach(Array(model.linkSuggestions.enumerated()), id: \.element.id) { index, entry in
-                Button {
+                InkTapArea {
                     model.completeLink(with: MarkdownEditorModel.linkName(for: entry))
                 } label: {
                     row(icon: entry.kind.systemImage, iconColor: index == 0 ? colors.accent : colors.onSurfaceMuted,
@@ -1079,19 +1074,17 @@ private struct LinkPicker: View {
                         detail: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent),
                         marked: index == 0)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.note")
             }
 
             if canCreate {
-                Rectangle().fill(colors.outline.opacity(0.6)).frame(height: 1)
+                Rectangle().fill(LinkSuggestionsTokens.edge(colors)).frame(height: 1)
                     .padding(.horizontal, Tokens.Spacing.s1)
                     .padding(.vertical, 6)
-                Button(action: create) {
+                InkTapArea(action: create) {
                     row(icon: "plus", iconColor: colors.onSurfaceMuted,
                         title: Text("Create note “\(query)”"), detail: L10n.tr("in \(folderName)"), marked: false)
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.create")
             }
 
@@ -1100,7 +1093,7 @@ private struct LinkPicker: View {
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
                 Spacer(minLength: 0)
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.bar) { model.dismissLinkPicker() }
                 } label: {
                     Text("Cancel")
@@ -1108,11 +1101,10 @@ private struct LinkPicker: View {
                         .foregroundStyle(colors.onSurface)
                         .padding(.horizontal, Tokens.Spacing.s2)
                         .padding(.vertical, 4)
-                        .background(colors.surfaceSunken.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background(LinkSuggestionsTokens.hover(colors), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("linkPicker.cancel")
             }
             .padding(.leading, 10)
@@ -1161,7 +1153,7 @@ private struct LinkPicker: View {
         .frame(minHeight: Tokens.Size.hitTarget)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(marked ? colors.accentContainer.opacity(0.55) : Color.clear)
+                .fill(marked ? LinkSuggestionsTokens.readyFill(colors) : Color.clear)
         )
         .contentShape(Rectangle())
     }
