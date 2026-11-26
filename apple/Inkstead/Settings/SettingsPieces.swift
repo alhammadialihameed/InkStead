@@ -151,7 +151,7 @@ struct ThemeCards: View {
 
     private func card(_ theme: AppTheme) -> some View {
         let on = settings.theme == theme
-        return InkTapArea {
+        return InkTapArea(inList: true) {
             InkMotion.themeSwitch { settings.setTheme(theme) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {

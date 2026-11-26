@@ -68,7 +68,7 @@ struct ToolbarCustomizeView: View {
             if !offBar.isEmpty {
                 Section {
                     ForEach(offBar) { item in
-                        InkTapArea {
+                        InkTapArea(inList: true) {
                             var tools = display.toolbar.tools
                             // New tools go before More tools, which stays last.
                             let at = tools.firstIndex(of: ToolbarTool.more.id) ?? tools.endIndex

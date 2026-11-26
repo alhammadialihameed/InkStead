@@ -65,7 +65,7 @@ struct StudyReminderRow: View {
             .accessibilityIdentifier("settings.studyReminder.time")
         }
         if denied, settings.studyReminder != nil {
-            InkTapArea {
+            InkTapArea(inList: true) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             } label: {
                 Label {

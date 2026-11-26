@@ -240,7 +240,7 @@ struct AboutView: View {
             if AppInfo.isTestBuild {
                 // TestFlight and debug builds only: what the owner's iPad check needs (docs/perf/ipad-check.md).
                 Section {
-                    InkTapArea {
+                    InkTapArea(inList: true) {
                         store?.addPerfNotebook()
                         addedPerfNotebook = true
                     } label: {

@@ -526,7 +526,7 @@ private struct GroupSections: View {
             }
             .settingsRow("settings.resetTips")
             // UI-15: the first run again.
-            InkTapArea {
+            InkTapArea(inList: true) {
                 close()
                 FirstRun.shared.showAgain()
             } label: {
@@ -542,7 +542,7 @@ private struct GroupSections: View {
             .accessibilityIdentifier("settings.welcome")
             .settingsRow("settings.welcome")
             // The sample notebook of the first run, as a new copy.
-            InkTapArea {
+            InkTapArea(inList: true) {
                 if let entry = store.addWelcomeNotebook() {
                     SettingsNotice.shared.show(CG.tr("“\(entry.name)” is in your library"))
                 }
@@ -560,7 +560,7 @@ private struct GroupSections: View {
             .disabled(!store.canAddWelcomeNotebook)
             .accessibilityIdentifier("settings.welcomeNotebook")
             .settingsRow("settings.welcomeNotebook")
-            InkTapArea(action: openSystemSettings) {
+            InkTapArea(inList: true, action: openSystemSettings) {
                 HStack {
                     SettingLabel("Open iOS Settings", detail: "Permissions for the microphone, camera and photos")
                     Spacer()
@@ -709,7 +709,7 @@ private struct GroupSections: View {
             gestureRow("Two-finger tap", key: SyncedSetting.twoFingerTap, action: L10n.tr("Undo"), identifier: "settings.twoFingerTap")
             gestureRow("Three-finger tap", key: SyncedSetting.threeFingerTap, action: L10n.tr("Redo"), identifier: "settings.threeFingerTap")
             tapTimeoutRow(identifier: "settings.tapTimeout")
-            InkTapArea {
+            InkTapArea(inList: true) {
                 select(.pen)
             } label: {
                 HStack {

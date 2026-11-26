@@ -195,7 +195,7 @@ struct CrashReportsSettingsView: View {
                         .foregroundStyle(.inkMuted)
                 }
                 ForEach(reports) { report in
-                    InkTapArea {
+                    InkTapArea(inList: true) {
                         viewing = try? center.backend?.view(report.id)
                     } label: {
                         Text(verbatim: "\u{2066}\(report.title)\u{2069}").lineLimit(2)

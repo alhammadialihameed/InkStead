@@ -350,7 +350,7 @@ struct BackupRestoreView: View {
                 } else {
                     Section {
                         ForEach(items) { item in
-                            InkTapArea { chosen = item } label: { row(item) }
+                            InkTapArea(inList: true) { chosen = item } label: { row(item) }
                                 .disabled(isRestoring)
                         }
                     } footer: {
