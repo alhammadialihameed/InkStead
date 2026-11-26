@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
+import { LengthMetrics } from '@kit.ArkUI';
 import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ImportReport, LibraryItem, NotebookImport, NotebookIssue, OneNoteNotebook } from 'libinkstead_ohos.so';
-import { bumpLibrary } from '../common/Breakpoints';
-import { isolate, lastSegment } from '../common/Format';
+import { AppSettings } from '../common/AppSettings';
+import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
+import { edges, isolate, lastSegment } from '../common/Format';
 import { errorText } from '../core/CoreBridge';
 import { ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
 import { copyTree, freshCacheDir, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
@@ -35,6 +37,10 @@ import { findingDetail, findingTitle } from './ImportReportView';
 import { InkIcon } from './InkIcon';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkCheckbox, InkSearchField, InkSwitch, InkToolbarButton } from 'inkdesign';
+
+/** HDS sheet (PLATFORM-harmony §3): 32 vp corners; the centre sheet from 600 vp is 480 vp wide. */
+const HDS_SHEET_RADIUS = 32;
+const HDS_CENTRE_SHEET_WIDTH = 480;
 
 // Flow 1's import sheet: Choose app A1 (the apps in groups, with a search), Choose backup A1 (how
 // to get the notes out, then the file or folder), Importing A2 (the shelf fills up) and Report A2
@@ -67,6 +73,8 @@ class LookRow {
   open: string = '';
   /** The app whose password is to be removed ("How to unlock"), or ''. */
   unlock: string = '';
+  /** Did not come over at all (failed, unreadable): danger, not a warning. */
+  danger: boolean = false;
 
   constructor(icon: string, title: ResourceStr, detail: ResourceStr, entries: string[]) {
     this.icon = icon;
@@ -82,6 +90,7 @@ export struct ImportSheet {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.fontScale') fontScale: number = 1;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   /** Where Import was pressed; plain files go there. */
   @Prop folderPath: string = '';
   @Prop apps: ImportApp[] = [];
@@ -141,7 +150,9 @@ export struct ImportSheet {
   }
 
   build() {
-    Stack() {
+    // HDS sheets (PLATFORM-harmony §3): a centre sheet of 480 vp with 32 vp corners from 600 vp; on phones a bottom
+    // sheet across the width with 32 vp top corners.
+    Stack({ alignContent: this.onPhone() ? Alignment.Bottom : Alignment.Center }) {
       Column()
         .width('100%')
         .height('100%')
@@ -162,15 +173,20 @@ export struct ImportSheet {
           this.reportStep(this.outcome)
         }
       }
-      .width('92%')
-      .constraintSize({ maxWidth: 640, maxHeight: '90%' })
-      .borderRadius(20)
+      .width(this.onPhone() ? '100%' : '92%')
+      .constraintSize({ maxWidth: this.onPhone() ? '100%' : HDS_CENTRE_SHEET_WIDTH, maxHeight: '90%' })
+      .borderRadius(this.onPhone() ?
+        { topLeft: HDS_SHEET_RADIUS, topRight: HDS_SHEET_RADIUS, bottomLeft: 0, bottomRight: 0 } : HDS_SHEET_RADIUS)
       .backgroundColor(this.c().surfaceRaised)
       .clip(true)
       .id('importSheet')
     }
     .width('100%')
     .height('100%')
+  }
+
+  private onPhone(): boolean {
+    return Breakpoints.isPhone(this.breakpoint);
   }
 
   /** While importing the sheet closes and the import goes on; the toast comes when it is done. */
@@ -383,6 +399,32 @@ export struct ImportSheet {
   @Builder
   banner() {
     Row({ space: 20 }) {
+      // On a phone the art would leave the title about 11 vp: the words alone.
+      if (!this.onPhone()) {
+        this.bannerArt()
+      }
+      Column({ space: Spacing.s1 }) {
+        Text($r('app.string.imp_banner_title'))
+          .fontSize(TypeSize.mdH3)
+          .fontWeight(FontWeights.largeTitle)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.imp_banner_text'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 18, bottom: 18 })
+    .borderRadius(16)
+    .backgroundColor(this.c().surface)
+  }
+
+  /** Other apps' notes moving over to Inkstead; the arrow points the way of reading. */
+  @Builder
+  bannerArt() {
+    Row({ space: 20 }) {
       Stack({ alignContent: Alignment.TopStart }) {
         this.miniTile('N', 0, 14, -8, this.c().onSurfaceMuted)
         this.miniTile('O', 16, 4, 0, this.c().onSurfaceMuted)
@@ -400,6 +442,7 @@ export struct ImportSheet {
         .strokeWidth(2)
         .strokeDashArray([3, 4])
         .strokeLineCap(LineCapStyle.Round)
+        .scale({ x: this.layoutRtl ? -1 : 1 })
         .accessibilityLevel('no')
       Stack() {
         BrandMark({ markHeight: 36 })
@@ -409,22 +452,7 @@ export struct ImportSheet {
       .borderRadius(14)
       .linearGradient({ angle: 135, colors: [['#18B3C4', 0], ['#00687A', 0.55], ['#00313A', 1]] }) // ink-content: the app's brand mark tile (design/logo), the same in every theme
       .accessibilityLevel('no')
-      Column({ space: Spacing.s1 }) {
-        Text($r('app.string.imp_banner_title'))
-          .fontSize(TypeSize.mdH3)
-          .fontWeight(FontWeights.largeTitle)
-          .fontColor(this.c().onSurface)
-        Text($r('app.string.imp_banner_text'))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
     }
-    .width('100%')
-    .padding({ left: 20, right: 20, top: 18, bottom: 18 })
-    .borderRadius(16)
-    .backgroundColor(this.c().surface)
   }
 
   @Builder
@@ -570,7 +598,7 @@ export struct ImportSheet {
             ForEach(this.usesAccount() ? [$r('app.string.import_onenote_step1'), $r('app.string.import_onenote_step2')] :
               this.stepsOf(this.app), (s: Resource, i: number) => {
               Row() {
-                Text(`${i + 1}.`)
+                Text(`${this.num(i + 1)}.`)
                   .fontSize(TypeSize.subhead)
                   .fontColor(this.c().onSurface)
                   .width(20)
@@ -640,7 +668,7 @@ export struct ImportSheet {
                 })
               }
               .width('100%')
-              .padding({ left: 14, right: Spacing.s1, top: Spacing.s1, bottom: Spacing.s1 })
+              .padding(edges(14, Spacing.s1, Spacing.s1, Spacing.s1))
               .borderRadius(14)
               .backgroundColor(this.c().accentContainer)
               .id('importPicked')
@@ -935,7 +963,7 @@ export struct ImportSheet {
     const lines: string[] = [];
     this.apps.forEach((a: ImportApp) => {
       lines.push(a.id === 'other' ? this.text($r('app.string.imp_other_files')) : a.title);
-      this.stepsOf(a).forEach((s: Resource, i: number) => lines.push(`${i + 1}. ${this.text(s)}`));
+      this.stepsOf(a).forEach((s: Resource, i: number) => lines.push(`${this.num(i + 1)}. ${this.text(s)}`));
       if (signsIn(a)) {
         lines.push(this.text($r('app.string.import_onenote_step1')));
       }
@@ -1006,7 +1034,7 @@ export struct ImportSheet {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         if (this.progress.counted()) {
-          Text(`${this.progress.percent()}%`)
+          Text(this.percent(this.progress.percent()))
             .fontSize(30)
             .fontWeight(FontWeights.largeTitle)
             .fontColor(this.c().accent)
@@ -1041,7 +1069,7 @@ export struct ImportSheet {
               Column()
                 .width(52)
                 .height(70)
-                .borderRadius({ topLeft: 4, bottomLeft: 4, topRight: 8, bottomRight: 8 })
+                .borderRadius({ topStart: LengthMetrics.vp(4), bottomStart: LengthMetrics.vp(4), topEnd: LengthMetrics.vp(8), bottomEnd: LengthMetrics.vp(8) })
                 .backgroundColor(this.shelfColor(slot))
                 .border({ width: 1, color: this.c().outline })
             } else {
@@ -1072,7 +1100,7 @@ export struct ImportSheet {
         Flex({ wrap: FlexWrap.Wrap }) {
           if (this.progress.counted()) {
             Column({ space: 2 }) {
-              Text(`${this.progress.done}`)
+              Text(this.num(this.progress.done))
                 .fontSize(TypeSize.mdH2)
                 .fontWeight(FontWeights.largeTitle)
                 .fontColor(this.c().onSurface)
@@ -1087,14 +1115,14 @@ export struct ImportSheet {
             .borderRadius(12)
             .backgroundColor(this.c().surface)
             .width(this.fontScale >= 1.5 ? '100%' : '32%')
-            .margin({ right: 10, bottom: 10 })
+            .margin({ end: LengthMetrics.vp(10), bottom: LengthMetrics.vp(10) })
             .accessibilityGroup(true)
             .id('importDoneTile')
           }
           // Goodnotes and Notability notebooks count their pages as they come in (Importing A2).
           if (this.countsPages()) {
             Column({ space: 2 }) {
-              Text(`${this.pages}`)
+              Text(this.num(this.pages))
                 .fontSize(TypeSize.mdH2)
                 .fontWeight(FontWeights.largeTitle)
                 .fontColor(this.c().onSurface)
@@ -1121,7 +1149,7 @@ export struct ImportSheet {
           .fontColor(this.c().onSurfaceMuted)
           .flexGrow(1)
           .flexBasis(200)
-          .margin({ right: 14, bottom: Spacing.s2 })
+          .margin({ end: LengthMetrics.vp(14), bottom: LengthMetrics.vp(Spacing.s2) })
         InkButton({
           label: $r('app.string.imp_background'),
           variant: InkButtonVariant.SECONDARY,
@@ -1286,13 +1314,19 @@ export struct ImportSheet {
       Column() {
         Stack({ alignContent: Alignment.TopEnd }) {
           Column({ space: 10 }) {
+            // Status as icon and words: the check only when everything came over, a warning when things need a look.
             Stack() {
-              InkIcon({ path: IconPaths.check, color: this.c().onAccent, iconSize: 36 })
+              InkIcon({
+                path: this.lookRows(o).length === 0 ? IconPaths.check : IconPaths.alert,
+                color: this.lookRows(o).length === 0 ? this.c().onAccent : this.c().warning,
+                iconSize: 36
+              })
             }
             .width(68)
             .height(68)
             .borderRadius(Radius.full)
-            .backgroundColor(this.c().accent)
+            .backgroundColor(this.lookRows(o).length === 0 ? this.c().accent : this.c().warningContainer)
+            .id('reportStatus')
             Text(this.headline(o))
               .fontSize(28)
               .fontWeight(FontWeights.largeTitle)
@@ -1323,7 +1357,7 @@ export struct ImportSheet {
           Row({ space: 10 }) {
             ForEach(o.stats().slice(0, 3), (s: ImportStat) => {
               Column({ space: 2 }) {
-                Text(s.count.toLocaleString())
+                Text(this.num(s.count))
                   .fontSize(26)
                   .fontWeight(FontWeights.largeTitle)
                   .fontColor(this.c().onSurface)
@@ -1345,9 +1379,25 @@ export struct ImportSheet {
           .alignItems(VerticalAlign.Top)
 
           if (this.lookRows(o).length === 0) {
-            Text($r('app.string.ex_report_clean'))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.c().onSurfaceMuted)
+            // Flow 1 `import-report-clean`: a success row, icon and words.
+            Row({ space: Spacing.s3 }) {
+              Stack() {
+                InkIcon({ path: IconPaths.check, color: this.c().success, iconSize: 20 })
+              }
+              .width(36)
+              .height(36)
+              .borderRadius(10)
+              .backgroundColor(this.c().successContainer)
+              Text($r('app.string.ex_report_clean'))
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+            }
+            .width('100%')
+            .padding(edges(14, 14, Spacing.s3, Spacing.s3))
+            .borderRadius(14)
+            .backgroundColor(this.c().surface)
+            .id('reportClean')
           } else {
             Column({ space: Spacing.s2 }) {
               Text($r('app.plural.imp_report_look', this.lookRows(o).length, this.lookRows(o).length))
@@ -1372,14 +1422,17 @@ export struct ImportSheet {
           }
 
           Row({ space: Spacing.s3 }) {
-            InkButton({
-              label: $r('app.string.ex_report_save'),
-              variant: InkButtonVariant.SECONDARY,
-              fill: true,
-              controlId: 'reportSave',
-              onTap: () => this.saveReport(o)
-            })
-              .layoutWeight(1)
+            // A clean report has nothing worth saving (flow 1 `import-report-clean`).
+            if (this.lookRows(o).length > 0) {
+              InkButton({
+                label: $r('app.string.ex_report_save'),
+                variant: InkButtonVariant.SECONDARY,
+                fill: true,
+                controlId: 'reportSave',
+                onTap: () => this.saveReport(o)
+              })
+                .layoutWeight(1)
+            }
             InkButton({
               label: $r('app.string.ex_report_show'),
               variant: InkButtonVariant.PRIMARY,
@@ -1412,12 +1465,12 @@ export struct ImportSheet {
   lookRow(row: LookRow, i: number) {
     Row({ space: Spacing.s3 }) {
       Stack() {
-        InkIcon({ path: row.icon, color: this.c().warning, iconSize: 20 })
+        InkIcon({ path: row.icon, color: row.danger ? this.c().danger : this.c().warning, iconSize: 20 })
       }
       .width(36)
       .height(36)
       .borderRadius(10)
-      .backgroundColor(this.c().warningContainer)
+      .backgroundColor(row.danger ? this.c().dangerContainer : this.c().warningContainer)
       Column({ space: 2 }) {
         Text(row.title)
           .fontSize(TypeSize.subhead)
@@ -1498,7 +1551,9 @@ export struct ImportSheet {
       });
     }
     if (o.failed.length > 0) {
-      rows.push(new LookRow(IconPaths.info, $r('app.string.imp_failed_title'), o.failed.join(', '), []));
+      const failed = new LookRow(IconPaths.alert, $r('app.string.imp_failed_title'), o.failed.join(', '), []);
+      failed.danger = true;
+      rows.push(failed);
     }
     if (o.officeNote.length > 0) {
       rows.push(new LookRow(IconPaths.pages, $r('app.string.office_title'), o.officeNote, []));
@@ -1557,6 +1612,23 @@ export struct ImportSheet {
       saveExports(context, [file]).finally(() => removeDir(dir));
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'saveReport failed: %{public}s', errorText(e));
+    }
+  }
+
+  /** A count in the app's language (Arabic-Indic digits in Arabic). */
+  private num(n: number): string {
+    try {
+      return n.toLocaleString(AppSettings.localeTag());
+    } catch (e) {
+      return `${n}`;
+    }
+  }
+
+  private percent(p: number): string {
+    try {
+      return (p / 100).toLocaleString(AppSettings.localeTag(), { style: 'percent' });
+    } catch (e) {
+      return `${p}%`;
     }
   }
 

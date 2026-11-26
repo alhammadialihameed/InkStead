@@ -13,6 +13,7 @@ import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { FirstRunEnd, FirstRunView } from '../components/FirstRunView';
 import { SyncPick } from '../sync/SyncChoice';
+import { LibraryOverlays } from '../components/LibraryView';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
@@ -399,6 +400,10 @@ struct Index {
       } else {
         this.showSettings = false;
       }
+      return true;
+    }
+    // A sheet, picker or prompt over the library closes before the folder under it moves.
+    if (LibraryOverlays.closeTop()) {
       return true;
     }
     if (this.place === 'tags' && this.selectedTag.length > 0) {

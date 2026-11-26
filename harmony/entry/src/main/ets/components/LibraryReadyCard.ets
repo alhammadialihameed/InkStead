@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -63,7 +64,7 @@ export struct LibraryReadyCard {
       }
       .width('100%')
       .alignItems(VerticalAlign.Top)
-      .padding({ left: 22, top: 20, bottom: 20, right: 8 })
+      .padding(edges(22, 8, 20, 20))
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 1, color: this.c().outline, radius: 18 })

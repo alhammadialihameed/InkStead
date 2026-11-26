@@ -2,7 +2,7 @@
 
 import { WindowCenter } from '../workspace/WindowCenter';
 import { common } from '@kit.AbilityKit';
-import { promptAction } from '@kit.ArkUI';
+import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
@@ -58,11 +58,27 @@ import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
 const UNDO_MS = 10000;
+/** How long the Undo and import toasts stay (flow 1: 6 s). */
+const TOAST_MS = 6000;
 const RECENT_STRIP = 8;
 /** The width of a card on the Recent shelf (flow 1, Library A1). */
 const RECENT_CARD_WIDTH = 236;
 /** Width of a tile in the Pinned section on the library home (M9). */
 const PINNED_TILE_WIDTH = 120;
+
+/**
+ * Back closes what the library has open over it first (HDS: system back works on every page, and a sheet or a dialog
+ * closes before the page under it moves). The shown LibraryView registers itself; Index asks it before going up.
+ */
+export class LibraryOverlays {
+  static closer: (() => boolean) | null = null;
+
+  /** Closes the library's top sheet, picker or prompt; false when none was open. */
+  static closeTop(): boolean {
+    const close = LibraryOverlays.closer;
+    return close !== null && close();
+  }
+}
 
 /** A crumb of the breadcrumb: the folder path and its label. */
 class Crumb {
@@ -188,7 +204,10 @@ export struct LibraryView {
   private lastTrashed: TrashEntry | undefined = undefined;
   private undoTimer: number = -1;
 
+  private readonly closeTop: () => boolean = () => this.closeOverlay();
+
   aboutToAppear(): void {
+    LibraryOverlays.closer = this.closeTop;
     this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
     this.onImportTick();
@@ -235,6 +254,9 @@ export struct LibraryView {
   }
 
   aboutToDisappear(): void {
+    if (LibraryOverlays.closer === this.closeTop) {
+      LibraryOverlays.closer = null;
+    }
     clearTimeout(this.undoTimer);
     clearTimeout(this.toastTimer);
   }
@@ -425,6 +447,7 @@ export struct LibraryView {
             EmptyState({
               icon: IconPaths.folder,
               message: $r('app.string.empty_folder'),
+              detail: $r('app.string.lib4_folder_empty_line'),
               big: true,
               primaryLabel: $r('app.string.new_notebook'),
               secondaryLabel: $r('app.string.import'),
@@ -555,16 +578,18 @@ export struct LibraryView {
           folderPath: this.folderPath,
           apps: this.importApps,
           startOutcome: this.importStart,
+          // The report was read: no toast after it. The toast is for an import that finished with the sheet
+          // closed (onImportTick).
           onClose: (outcome: ImportOutcome | null) => {
             this.importOpen = false;
             if (outcome !== null) {
-              this.showImportToast(outcome);
+              this.lastOutcome = outcome;
             }
           },
           onShow: (outcome: ImportOutcome) => {
             this.importOpen = false;
+            this.lastOutcome = outcome;
             this.folderPath = outcome.folder;
-            this.showImportToast(outcome);
           },
           onOpenPath: (path: string) => {
             this.importOpen = false;
@@ -753,7 +778,7 @@ export struct LibraryView {
       .id('sortButton')
     }
     .width('100%')
-    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2 })
+    .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, 0))
   }
 
   private sortLabel(): Resource {
@@ -792,7 +817,7 @@ export struct LibraryView {
               }
               .width(44)
               .height(58)
-              .borderRadius(item.kind === 'notebook' ? { topLeft: 4, bottomLeft: 4, topRight: 8, bottomRight: 8 } : 4)
+              .borderRadius(item.kind === 'notebook' ? { topStart: LengthMetrics.vp(4), bottomStart: LengthMetrics.vp(4), topEnd: LengthMetrics.vp(8), bottomEnd: LengthMetrics.vp(8) } : 4)
               .backgroundColor(item.kind === 'notebook' ? this.tileBackground(item) : this.c().page)
               .border({ width: 1, color: this.c().outline })
               .clip(true)
@@ -843,17 +868,17 @@ export struct LibraryView {
     Menu() {
       MenuItemGroup({ header: $r('app.string.sort_by') }) {
         this.sortItem($r('app.string.sort_name'), 'name')
-        this.sortItem($r('app.string.sort_modified'), 'modified')
+        this.sortItem($r('app.string.lib_sort_last_edited'), 'modified')
         this.sortItem($r('app.string.sort_created'), 'created')
         this.sortItem($r('app.string.sort_size'), 'size')
         this.sortItem($r('app.string.sort_kind'), 'kind')
       }
       MenuItemGroup() {
-        MenuItem({ content: $r('app.string.sort_ascending') })
+        MenuItem({ content: this.directionLabel(true) })
           .selected(this.ascending)
           .selectIcon(true)
           .onClick(() => this.setSort(this.sortField, true, this.foldersFirst))
-        MenuItem({ content: $r('app.string.sort_descending') })
+        MenuItem({ content: this.directionLabel(false) })
           .selected(!this.ascending)
           .selectIcon(true)
           .onClick(() => this.setSort(this.sortField, false, this.foldersFirst))
@@ -867,6 +892,21 @@ export struct LibraryView {
     }
   }
 
+  /** The direction in the field's own words (flow 1 `sort-menu`): Newest first, A to Z, Smallest first. */
+  private directionLabel(ascending: boolean): Resource {
+    switch (this.sortField) {
+      case 'modified':
+      case 'created':
+        return ascending ? $r('app.string.lib4_oldest_first') : $r('app.string.lib4_newest_first');
+      case 'size':
+        return ascending ? $r('app.string.lib4_smallest_first') : $r('app.string.lib4_largest_first');
+      case 'name':
+        return ascending ? $r('app.string.lib4_a_to_z') : $r('app.string.lib4_z_to_a');
+      default:
+        return ascending ? $r('app.string.sort_ascending') : $r('app.string.sort_descending');
+    }
+  }
+
   @Builder
   sortItem(label: Resource, field: SortField) {
     MenuItem({ content: label })
@@ -875,54 +915,81 @@ export struct LibraryView {
       .onClick(() => this.setSort(field, field === 'name' || field === 'kind' ? true : false, this.foldersFirst))
   }
 
+  /**
+   * New (flow 1 `new-menu`): the kinds of note first, each with one line on what it is; then capture (record, scan);
+   * then a folder, a template and Import; the web and knowledge entries last.
+   */
   @Builder
   newMenu() {
     Menu() {
-      MenuItem({ content: $r('app.string.notebook'), labelInfo: $r('app.string.notebook_hint') })
-        .onClick(() => this.newNotebook())
-        .id('new-notebook')
-      MenuItem({ content: $r('app.string.markdown_note'), labelInfo: $r('app.string.markdown_note_hint') })
-        .onClick(() => this.newNote())
-      MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })
-        .onClick(() => this.newWhiteboard())
-      MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
-        .onClick(() => {
-          this.plannerOpen = true;
-        })
-      MenuItem({ content: $r('app.string.folder') })
-        .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
-      // Flow 10: scan paper into this folder (Vision Kit's document scanner), on
-      // devices that have it.
-      if (canIUse('SystemCapability.AI.Component.DocScan')) {
-        MenuItem({ content: $r('app.string.sc_scan'), labelInfo: $r('app.string.sc_scan_hint') })
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.notebook'), labelInfo: $r('app.string.notebook_hint') })
+          .onClick(() => this.newNotebook())
+          .id('new-notebook')
+        MenuItem({ content: $r('app.string.markdown_note'), labelInfo: $r('app.string.markdown_note_hint') })
+          .onClick(() => this.newNote())
+          .id('new-note')
+        MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })
+          .onClick(() => this.newWhiteboard())
+          .id('new-whiteboard')
+        MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
           .onClick(() => {
-            AppStorage.setOrCreate<string>('inkstead.scanFolder', this.folderPath);
-            AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
+            this.plannerOpen = true;
           })
-          .id('newScan')
+          .id('new-planner')
       }
-      MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
-        .onClick(() => {
-          this.webImportFull = false;
-          this.webPromptOpen = true;
-        })
-      MenuItem({ content: $r('app.string.web_import_full'), labelInfo: $r('app.string.web_import_full_hint') })
-        .onClick(() => {
-          this.webImportFull = true;
-          this.webPromptOpen = true;
-        })
-      MenuItem({ content: $r('app.string.kn_new_checklist'), labelInfo: $r('app.string.kn_new_checklist_hint') })
-        .onClick(() => {
-          this.knowledgeAction = 'checklist';
-        })
-      MenuItem({ content: $r('app.string.kn_new_from_template'), labelInfo: $r('app.string.kn_new_from_template_hint') })
-        .onClick(() => {
-          this.knowledgeAction = 'template';
-        })
-      MenuItem({ content: $r('app.string.kn_new_base'), labelInfo: $r('app.string.kn_new_base_hint') })
-        .onClick(() => {
-          this.knowledgeAction = 'base';
-        })
+      MenuItemGroup() {
+        // Flow 1: Recording starts a recording in a new voice note.
+        if (hasSpeech(this.api().raw())) {
+          MenuItem({ content: $r('app.string.lib4_recording'), labelInfo: $r('app.string.lib4_recording_hint') })
+            .onClick(() => {
+              AppStorage.setOrCreate<boolean>('inkstead.voiceRecordOnOpen', true);
+              this.onPlace('voiceNotes');
+            })
+            .id('new-recording')
+        }
+        // Flow 10: scan paper into this folder (Vision Kit's document scanner), on devices that have it.
+        if (canIUse('SystemCapability.AI.Component.DocScan')) {
+          MenuItem({ content: $r('app.string.lib4_scan_document'), labelInfo: $r('app.string.lib4_scan_document_hint') })
+            .onClick(() => {
+              AppStorage.setOrCreate<string>('inkstead.scanFolder', this.folderPath);
+              AppStorage.setOrCreate<number>('inkstead.scanRequest', Date.now());
+            })
+            .id('newScan')
+        }
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.folder') })
+          .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
+          .id('new-folder')
+        MenuItem({ content: $r('app.string.kn_new_from_template'), labelInfo: $r('app.string.kn_new_from_template_hint') })
+          .onClick(() => {
+            this.knowledgeAction = 'template';
+          })
+        MenuItem({ content: $r('app.string.lib4_import_ellipsis') })
+          .onClick(() => this.openImport())
+          .id('new-import')
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
+          .onClick(() => {
+            this.webImportFull = false;
+            this.webPromptOpen = true;
+          })
+        MenuItem({ content: $r('app.string.web_import_full'), labelInfo: $r('app.string.web_import_full_hint') })
+          .onClick(() => {
+            this.webImportFull = true;
+            this.webPromptOpen = true;
+          })
+        MenuItem({ content: $r('app.string.kn_new_checklist'), labelInfo: $r('app.string.kn_new_checklist_hint') })
+          .onClick(() => {
+            this.knowledgeAction = 'checklist';
+          })
+        MenuItem({ content: $r('app.string.kn_new_base'), labelInfo: $r('app.string.kn_new_base_hint') })
+          .onClick(() => {
+            this.knowledgeAction = 'base';
+          })
+      }
     }
   }
 
@@ -990,7 +1057,7 @@ export struct LibraryView {
   @Builder
   tile(item: LibraryItem) {
     Column() {
-      Stack({ alignContent: Alignment.TopStart }) {
+      Stack({ alignContent: Alignment.TopEnd }) {
         Stack({ alignContent: Alignment.BottomStart }) {
           if (item.kind === 'note' && item.encrypted === true) {
             // No preview for an encrypted note: a lock and "Encrypted".
@@ -1065,9 +1132,11 @@ export struct LibraryView {
         .backgroundColor(this.tileBackground(item))
         // Open notebook (design/motion.md): the page grows out of this tile.
         .onAreaChange((_old: Area, area: Area) => InkOpen.place(item.path, area))
+        // Status as icon and words (flow 1 tile): "Pinned" at the top-end corner.
         if (item.pinned === true) {
-          PinBadge()
+          PinBadge({ withWord: true })
             .margin(Spacing.s1 + 2)
+            .id(`pinned-${item.path}`)
         }
       }
       .width('100%')
@@ -1086,10 +1155,12 @@ export struct LibraryView {
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
+          .margin({ top: Spacing.s1 })
+        this.moreButton(item)
       }
       .width('100%')
       .alignItems(VerticalAlign.Top)
-      .margin({ top: Spacing.s2 })
+      .margin({ top: Spacing.s1 })
       this.metaText(item)
     }
     .alignItems(HorizontalAlign.Start)
@@ -1099,6 +1170,18 @@ export struct LibraryView {
     // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
     .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`item-${item.path}`)
+  }
+
+  /** ··· (48 vp) beside the title: the item menu without a long press (flow 1 tile). */
+  @Builder
+  moreButton(item: LibraryItem) {
+    InkToolbarButton({
+      icon: IconPaths.more,
+      label: $r('app.string.lib4_more_for', shownNameText(getContext(this), item)),
+      controlId: `more-${item.path}`,
+      hasMenu: true,
+      menu: (): void => this.itemMenu(item)
+    })
   }
 
   @Builder
@@ -1191,6 +1274,7 @@ export struct LibraryView {
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
       }
+      this.moreButton(item)
     }
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + Spacing.s3 })
@@ -1211,79 +1295,95 @@ export struct LibraryView {
     })
   }
 
+  /**
+   * ··· on a tile, or a long press (flow 1 `item-menu`): the full title on top, then the item's actions in four groups
+   * (open, organize, share, delete), Move to Trash last and in red.
+   */
   @Builder
   itemMenu(item: LibraryItem) {
     Menu() {
-      MenuItem({ content: $r('app.string.open') })
-        .onClick(() => this.onOpenItem(item))
-      // M9: a window of its own, on tablets and 2-in-1 devices.
-      if (item.kind !== 'folder' && WindowCenter.canOpen()) {
-        MenuItem({ content: $r('app.string.tabs_new_window') })
-          .onClick(() => {
-            WindowCenter.open(getContext(this) as common.UIAbilityContext, item.path);
-          })
-          .id('itemNewWindow')
-      }
-      // A hidden title isn't shown in the rename field either (PAG-25).
-      if (item.titleHidden !== true) {
-        MenuItem({ content: $r('app.string.rename') })
-          .onClick(() => this.startPrompt('rename', item.path, item.name))
-      }
-      MenuItem({ content: $r('app.string.move_to_ellipsis') })
-        .onClick(() => this.startMove(item))
-      if (this.looksAvailable) {
-        MenuItem((): void => this.symbolMenuRow($r('sys.symbol.pin_fill'),
-          looksMenuFor(item).pinLabel === 'unpin' ? $r('app.string.looks_unpin') : $r('app.string.looks_pin')))
-          .onClick(() => this.togglePin(item))
-          .id('pinItem')
-        if (looksMenuFor(item).colorAndSymbol) {
-          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.paintpalette'), $r('app.string.looks_color_symbol_menu')))
+      MenuItemGroup({ header: item.titleHidden === true ? undefined : item.name }) {
+        MenuItem({ content: $r('app.string.open') })
+          .onClick(() => this.onOpenItem(item))
+        // M9: a window of its own, on tablets and 2-in-1 devices.
+        if (item.kind !== 'folder' && WindowCenter.canOpen()) {
+          MenuItem({ content: $r('app.string.tabs_new_window') })
             .onClick(() => {
-              this.colorSheetItem = item;
+              WindowCenter.open(getContext(this) as common.UIAbilityContext, item.path);
             })
-            .id('colorSymbolItem')
-        }
-        if (looksMenuFor(item).cover) {
-          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.book_pages'), $r('app.string.looks_cover_menu')))
-            .onClick(() => {
-              this.coverSheetItem = item;
-            })
-            .id('coverItem')
+            .id('itemNewWindow')
         }
       }
-      if (this.exchanges()) {
-        ForEach(exportFormatsOf(item.kind), (format: ExportFormat) => {
-          MenuItem({ content: exportLabel(format) })
-            .onClick(() => this.exportItem(item.path, format))
-            .id(`export-${format}`)
-        }, (format: ExportFormat) => format)
+      MenuItemGroup() {
+        if (this.looksAvailable) {
+          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.pin_fill'),
+            looksMenuFor(item).pinLabel === 'unpin' ? $r('app.string.looks_unpin') : $r('app.string.looks_pin')))
+            .onClick(() => this.togglePin(item))
+            .id('pinItem')
+          if (looksMenuFor(item).colorAndSymbol) {
+            MenuItem((): void => this.symbolMenuRow($r('sys.symbol.paintpalette'), $r('app.string.looks_color_symbol_menu')))
+              .onClick(() => {
+                this.colorSheetItem = item;
+              })
+              .id('colorSymbolItem')
+          }
+          if (looksMenuFor(item).cover) {
+            MenuItem((): void => this.symbolMenuRow($r('sys.symbol.book_pages'), $r('app.string.looks_cover_menu')))
+              .onClick(() => {
+                this.coverSheetItem = item;
+              })
+              .id('coverItem')
+          }
+        }
+        // A hidden title isn't shown in the rename field either (PAG-25).
+        if (item.titleHidden !== true) {
+          MenuItem({ content: $r('app.string.rename') })
+            .onClick(() => this.startPrompt('rename', item.path, item.name))
+            .id('renameItem')
+        }
+        MenuItem({ content: $r('app.string.move_to_ellipsis') })
+          .onClick(() => this.startMove(item))
+          .id('moveItem')
       }
-      if (this.encryptionAvailable && this.encryptionAction(item) === 'encrypt') {
-        MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.enc_encrypt_menu')))
-          .onClick(() => this.startEncrypt(item))
-          .id('encryptItem')
-      } else if (this.encryptionAvailable && this.encryptionAction(item) === 'decrypt') {
-        MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.enc_remove_menu')))
-          .onClick(() => this.startDecrypt(item))
-          .id('decryptItem')
+      MenuItemGroup() {
+        if (this.canShareItem(item)) {
+          MenuItem((): void => this.iconMenuRow(IconPaths.link, $r('app.string.collab_share_item_menu')))
+            .onClick(() => this.confirmShareItem(item))
+            .id('shareItem')
+        }
+        if (this.exchanges()) {
+          ForEach(exportFormatsOf(item.kind), (format: ExportFormat) => {
+            MenuItem({ content: exportLabel(format) })
+              .onClick(() => this.exportItem(item.path, format))
+              .id(`export-${format}`)
+          }, (format: ExportFormat) => format)
+        }
+        if (this.encryptionAvailable && this.encryptionAction(item) === 'encrypt') {
+          MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.enc_encrypt_menu')))
+            .onClick(() => this.startEncrypt(item))
+            .id('encryptItem')
+        } else if (this.encryptionAvailable && this.encryptionAction(item) === 'decrypt') {
+          MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.enc_remove_menu')))
+            .onClick(() => this.startDecrypt(item))
+            .id('decryptItem')
+        }
+        // M9: Lock notebook and Remove lock (PAG-25).
+        if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'lock') {
+          MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.applock_lock_notebook')))
+            .onClick(() => this.startLock(item))
+            .id('lockNotebook')
+        } else if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'removeLock') {
+          MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.applock_remove_lock')))
+            .onClick(() => this.startRemoveLock(item))
+            .id('removeLock')
+        }
       }
-      // M9: Lock notebook and Remove lock (PAG-25).
-      if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'lock') {
-        MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.applock_lock_notebook')))
-          .onClick(() => this.startLock(item))
-          .id('lockNotebook')
-      } else if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'removeLock') {
-        MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.applock_remove_lock')))
-          .onClick(() => this.startRemoveLock(item))
-          .id('removeLock')
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.move_to_trash') })
+          .contentFontColor(this.c().danger)
+          .onClick(() => this.moveToTrash(item))
+          .id('trashItem')
       }
-      if (this.canShareItem(item)) {
-        MenuItem((): void => this.iconMenuRow(IconPaths.link, $r('app.string.collab_share_item_menu')))
-          .onClick(() => this.confirmShareItem(item))
-          .id('shareItem')
-      }
-      MenuItem({ content: $r('app.string.move_to_trash') })
-        .onClick(() => this.moveToTrash(item))
     }
   }
 
@@ -1316,6 +1416,31 @@ export struct LibraryView {
   }
 
   // Actions
+
+  /** The top one of the library's sheets, pickers and prompts closes (Back); false when none is open. */
+  private closeOverlay(): boolean {
+    if (this.movePath.length > 0) {
+      this.movePath = '';
+    } else if (this.coverSheetItem !== null) {
+      this.coverSheetItem = null;
+    } else if (this.colorSheetItem !== null) {
+      this.colorSheetItem = null;
+    } else if (this.importOpen) {
+      // As the sheet's own Close: a running import goes on, and its toast comes when it is done.
+      this.importOpen = false;
+    } else if (this.webPromptOpen) {
+      this.webPromptOpen = false;
+    } else if (this.knowledgeAction.length > 0) {
+      this.knowledgeAction = '';
+    } else if (this.plannerOpen) {
+      this.plannerOpen = false;
+    } else if (this.promptMode.length > 0) {
+      this.promptMode = '';
+    } else {
+      return false;
+    }
+    return true;
+  }
 
   private togglePin(item: LibraryItem): void {
     try {
@@ -1469,7 +1594,10 @@ export struct LibraryView {
     try {
       this.api().move(path, target);
       bumpLibrary();
-      this.toast($r('app.string.toast_moved'));
+      // "Moved to Biology" (flow 1 `move`): the toast names where it went.
+      const cut = target.lastIndexOf('/');
+      this.toast(target.length === 0 ? $r('app.string.lib4_moved_to_library') :
+        $r('app.string.lib4_moved_to', isolate(cut < 0 ? target : target.substring(cut + 1))));
     } catch (e) {
       this.fail('moveItem', e);
     }
@@ -1479,7 +1607,9 @@ export struct LibraryView {
     try {
       this.lastTrashed = this.api().trash(item.path);
       bumpLibrary();
-      this.showUndo($r('app.string.toast_moved_to_trash'));
+      // "“Physics lab” moved to Trash" (flow 1 `trashed`); a hidden title stays hidden.
+      this.showUndo(item.titleHidden === true ? $r('app.string.toast_moved_to_trash') :
+        $r('app.string.lib4_moved_to_trash', isolate(item.name)));
     } catch (e) {
       this.fail('trashItem', e);
     }
@@ -1507,7 +1637,7 @@ export struct LibraryView {
     this.undoVisible = true;
     this.undoTimer = setTimeout(() => {
       this.undoVisible = false;
-    }, UNDO_MS);
+    }, TOAST_MS);
   }
 
   /** Flow 1: the import sheet, at its first step. */
@@ -1526,7 +1656,7 @@ export struct LibraryView {
     this.toastVisible = true;
     this.toastTimer = setTimeout(() => {
       this.toastVisible = false;
-    }, UNDO_MS);
+    }, TOAST_MS);
   }
 
   // M8: encrypted notes, notebooks and folders (SYN-23)
