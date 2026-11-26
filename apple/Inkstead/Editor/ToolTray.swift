@@ -97,9 +97,11 @@ struct ToolTray: View {
         }
     }
 
+    /// The tools of the tray; More tools comes last, after the colors (e2-write), so `more` picks
+    /// either the tools or that one slot.
     @ViewBuilder
-    private func toolButtons(vertical: Bool) -> some View {
-        ForEach(model.toolbarTools) { item in
+    private func toolButtons(vertical: Bool, more: Bool = false) -> some View {
+        ForEach(model.toolbarTools.filter { ($0.editorTool == nil) == more }) { item in
             if item.editorTool == nil {
                 // The editor-specific slot: the M4 pens and tools, and any tool
                 // left off the toolbar (design/app-frame.md).
@@ -138,6 +140,8 @@ struct ToolTray: View {
 
             trailing
                 .frame(height: 60)
+
+            toolButtons(vertical: false, more: true)
         }
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.bottom, Tokens.Spacing.s2)
@@ -158,6 +162,7 @@ struct ToolTray: View {
                 }
             }
             PenBoxButton(model: model)
+            toolButtons(vertical: true, more: true)
         }
         .padding(.vertical, Tokens.Spacing.s4)
         .padding(.horizontal, Tokens.Spacing.s2)
@@ -302,37 +307,19 @@ struct PhoneToolBar: View {
 
     private var fan: [ToolbarTool] { PhoneLayout.fanTools(model.toolbarTools) }
 
+    /// The name of the tool in hand.
+    private var currentTitle: String {
+        model.tool.pen?.name ?? model.toolbarTools.first { $0.editorTool == model.tool }?.title ?? CanvasL10n.tr("More tools")
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
-            penButton
-            separator
-            ForEach(InkPalette.quickColors(for: model.lastPen).prefix(3)) { entry in
-                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil
-                            && InkColor.opaque(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
-                    if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
-                }
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-            }
-            PenBoxButton(model: model)
-            separator
-            widthButton
-            barIcon(model.toolIsOffBar ? model.offBarIcon : .tools, label: CanvasL10n.tr("More tools"), id: "tool.moreTools",
-                    isOn: model.toolIsOffBar) {
-                model.showsMoreTools = true
-            }
-            separator
-            barSymbol("hand.draw", label: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws) {
-                model.toggleFingerDrawing()
-            }
+        // Narrow phones (the iPhone SE, the folded Duo): the width goes first, then the two colors
+        // not in use, so the bar never runs off the screen (flow2.js, e2-phone-write at 400 and 380 pt).
+        ViewThatFits(in: .horizontal) {
+            bar(width: true, allColors: true)
+            bar(width: false, allColors: true)
+            bar(width: false, allColors: false)
         }
-        .padding(.horizontal, Tokens.Spacing.s1)
-        .padding(.vertical, Tokens.Spacing.s1)
-        .background(
-            Capsule()
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
-        )
-        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .overlay(alignment: .topLeading) {
             if fanOpen { fanArc }
@@ -351,6 +338,41 @@ struct PhoneToolBar: View {
                 .inkThemed()
                 .presentationDetents(sheetDetents)
         }
+    }
+
+    private func bar(width: Bool, allColors: Bool) -> some View {
+        let current = InkColor.opaque(model.styles[model.lastPen]?.color ?? "")
+        let quick = Array(InkPalette.quickColors(for: model.lastPen).prefix(3))
+        let shown = allColors ? quick : quick.filter { model.tool.pen != nil && $0.hex == current }
+        return HStack(spacing: 0) {
+            penButton
+            separator
+            ForEach(shown) { entry in
+                ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && current == entry.hex) {
+                    if model.tool == .shape { model.setShapeColor(entry.hex) } else { model.setColor(entry.hex) }
+                }
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
+            PenBoxButton(model: model)
+            separator
+            if width { widthButton }
+            barIcon(model.toolIsOffBar ? model.offBarIcon : .tools, label: CanvasL10n.tr("More tools"), id: "tool.moreTools",
+                    isOn: model.toolIsOffBar) {
+                model.showsMoreTools = true
+            }
+            separator
+            barSymbol("hand.draw", label: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws) {
+                model.toggleFingerDrawing()
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.s1)
+        .padding(.vertical, Tokens.Spacing.s1)
+        .background(
+            Capsule()
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
+        )
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
     }
 
     /// At the accessibility sizes the sheets open full height: the large text needs the room, and
@@ -416,8 +438,9 @@ struct PhoneToolBar: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(fanOpen ? Text("Close tools") : Text("Tools"))
-        .accessibilityHint(Text("Hold and slide to a tool"))
+        // The tool in hand, and how to reach the others: "Ballpoint pen, hold for tools" (e2-phone-write).
+        .accessibilityLabel(fanOpen ? Text("Close the tools") : Text(verbatim: currentTitle))
+        .accessibilityHint(Text("Hold for tools"))
         .accessibilityAction { setFan(!fanOpen) }
         .accessibilityIdentifier("tool.fan")
     }

@@ -11,8 +11,8 @@ enum SidebarSelection: Hashable {
     case knowledge(String)
 }
 
-/// The one app sidebar from design/app-frame.md: search field, Recent, Pinned,
-/// All notes, the folder tree, Tags, Voice notes, Study, Tasks, Trash, and the
+/// The one app sidebar from design/app-frame.md and flow 1: the library switcher, search field, Recent, Pinned,
+/// All notes, the folder tree, then under "More" Tags, Voice notes, Study, Tasks, Today and Trash, and the
 /// sync card with the settings gear at the bottom.
 struct AppSidebar: View {
     let selection: SidebarSelection
@@ -39,6 +39,8 @@ struct AppSidebar: View {
         // Glass. Our rows keep their look and identifiers inside it.
         List {
             Section {
+                // Decision 10: the open library on top, its menu switches, adds, shares and manages libraries.
+                row(SidebarCollabBlock())
                 // Search as a row, as an iOS 26 sidebar shows its search tab; the search page has the field.
                 row(SidebarRow(section: .search, isSelected: selection == .section(.search)) { onSelect(.section(.search)) }
                     .keyboardShortcut("f", modifiers: [.command, .shift]))
@@ -49,16 +51,16 @@ struct AppSidebar: View {
             } header: {
                 Text("Folders")
             }
+            // Decision 11: Tags, the tools, Today and Trash under one "More" header.
             Section {
                 row(tagsGroup)
-                row(SidebarCollabBlock())
-            }
-            Section {
                 rows(LibrarySection.toolGroup)
                 // Flow 9: the saved task views under Tasks, with their open tasks.
                 row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
                 row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect))
                 rows([.trash])
+            } header: {
+                Text("More")
             }
             // At the accessibility text sizes the card scrolls with the rest instead of taking half the column (UI-21).
             if typeSize.isAccessibilitySize {
