@@ -55,6 +55,8 @@ export class Breakpoints {
 /** AppStorage keys. Decorators need literals, so @StorageProp repeats these strings. */
 export class AppKeys {
   static readonly BREAKPOINT: string = 'inkstead.breakpoint';
+  /** The creases that split the window, as FoldState JSON (docs/design-system/folds.md). */
+  static readonly FOLDS: string = 'inkstead.folds';
   static readonly COLOR_MODE: string = 'inkstead.colorMode';
   /** Time the app last went to the background; the editor saves when it changes. */
   static readonly BACKGROUND_AT: string = 'inkstead.backgroundAt';
