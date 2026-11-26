@@ -248,6 +248,16 @@ private fun NoteEditor(
     var editorSheet by remember { mutableStateOf(false) }
     // M9: "/" at a line start asks Insert to open.
     var slashInsert by remember { mutableStateOf(false) }
+    // `f3_md_more`: Rename and Move to… from the note's More.
+    var renaming by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<LibraryItem?>(null) }
+    // A message for this note after a rename or move reopened it here (NoteNotices).
+    val noteNotice = NoteNotices.pending.value
+    LaunchedEffect(noteNotice, path) {
+        val n = NoteNotices.takeFor(path) ?: return@LaunchedEffect
+        val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+    }
     var view by remember(session) { mutableStateOf(if (editorMode == EditorMode.Simple) NoteView.Live else settings.noteView(path)) }
     var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }
     var canUndo by remember(session) { mutableStateOf(session.canUndo) }
@@ -461,6 +471,75 @@ private fun NoteEditor(
             refreshHistory()
         }
         value = next
+    }
+
+    /**
+     * Rename (Ali 2026-11-26, M11): the links to the note follow its name; the toast says how many, from the note's
+     * backlinks, with Undo, which puts the old name back (and the links with it). The question before it waits for
+     * the core's link count.
+     */
+    fun renameNote(name: String) {
+        val oldName = LibraryPaths.stem(path)
+        if (name == oldName) return
+        scope.launch {
+            val refs = runCatching { repository.io { backlinks(path) } }.getOrDefault(emptyList())
+            runCatching { repository.io { renameItem(path, name) } }
+                .onSuccess { item ->
+                    repository.changed()
+                    val notes = refs.map { it.sourcePath }.distinct().size
+                    val text = if (refs.isEmpty()) {
+                        context.getString(R.string.md_renamed)
+                    } else {
+                        context.resources.getQuantityString(R.plurals.md_renamed_links, refs.size, refs.size, notes)
+                    }
+                    NoteNotices.post(Notice(item.path, text, context.getString(R.string.undo)) {
+                        runCatching { repository.io { renameItem(item.path, oldName) } }.onSuccess { back ->
+                            repository.changed()
+                            navigation.onOpenPath(back.path, null)
+                        }
+                    })
+                    navigation.onOpenPath(item.path, null)
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    /** Move to… (`f3_md_more`): the note goes to [target] and reopens there; Undo moves it back. */
+    fun moveNote(target: String) {
+        val from = LibraryPaths.parentOf(path)
+        if (target == from) return
+        scope.launch {
+            runCatching { repository.io { moveItem(path, target) } }
+                .onSuccess { item ->
+                    repository.changed()
+                    val place = if (target.isEmpty()) context.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
+                    NoteNotices.post(Notice(item.path, context.getString(R.string.toast_moved_to, isolate(title), isolate(place)), context.getString(R.string.undo)) {
+                        runCatching { repository.io { moveItem(item.path, from) } }.onSuccess { back ->
+                            repository.changed()
+                            navigation.onOpenPath(back.path, null)
+                        }
+                    })
+                    navigation.onOpenPath(item.path, null)
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    /** Move to trash (`f3_md_more`): the note closes; the library says so, with Undo. */
+    fun trashNote() {
+        session.saveNow()
+        scope.launch {
+            runCatching { repository.io { trashItem(path) } }
+                .onSuccess { entry ->
+                    repository.changed()
+                    AppNotices.post(Notice(path, context.getString(R.string.toast_moved_to_trash, isolate(title)), context.getString(R.string.undo)) {
+                        runCatching { repository.io { restoreTrash(entry.id) } }
+                        repository.changed()
+                    })
+                    navigation.onBack()
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
     }
 
     fun undo() {
@@ -743,6 +822,13 @@ private fun NoteEditor(
                         },
                         editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
                         onEditor = { editorSheet = true },
+                        onRename = { session.saveNow(); renaming = true },
+                        onMove = {
+                            session.saveNow()
+                            scope.launch { moving = runCatching { repository.io { item(path) } }.getOrNull() }
+                        },
+                        onGraph = { graphFullScreen = true },
+                        onTrash = ::trashNote,
                         // M2: on a phone the views and the outline are here.
                         phoneItems = if (phoneBar) { close ->
                             if (editorMode == EditorMode.Advanced) {
@@ -1058,6 +1144,24 @@ private fun NoteEditor(
                 val at = edit.selMin
                 val text = edit.text.substring(0, at) + result.text + edit.text.substring(edit.selMax)
                 apply(TextEdit(text, at + (result.cursor ?: result.text.length).coerceIn(0, result.text.length)))
+            }
+        }
+        if (renaming) {
+            org.inkstead.app.ui.NameDialog(
+                title = stringResource(R.string.rename_note),
+                initial = LibraryPaths.stem(path),
+                confirmLabel = stringResource(R.string.action_rename),
+                onDismiss = { renaming = false },
+                placeholder = stringResource(R.string.name_placeholder_note),
+            ) { name ->
+                renaming = false
+                renameNote(name)
+            }
+        }
+        moving?.let { item ->
+            org.inkstead.app.ui.MoveDialog(repository, item, onDismiss = { moving = null }) { target ->
+                moving = null
+                moveNote(target)
             }
         }
         if (editorSheet) {

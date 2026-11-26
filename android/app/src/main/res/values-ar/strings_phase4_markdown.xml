@@ -42,4 +42,14 @@
     <string name="md_daily_none">لا ملاحظة ليوم %1$s</string>
     <string name="md_daily_none_line">أنشئها من قالب الملاحظة اليومية: خطة وسجل وروابط.</string>
     <string name="md_daily_create">إنشاء ملاحظة يومية</string>
+    <string name="md_renamed">أُعيدت التسمية.</string>
+    <string name="md_local_graph">الرسم البياني المحلي</string>
+    <plurals name="md_renamed_links">
+        <item quantity="zero">أُعيدت التسمية. حُدّثت %1$d روابط في %2$d ملاحظات.</item>
+        <item quantity="one">أُعيدت التسمية. حُدّث %1$d رابط في %2$d ملاحظات.</item>
+        <item quantity="two">أُعيدت التسمية. حُدّثت %1$d روابط في %2$d ملاحظات.</item>
+        <item quantity="few">أُعيدت التسمية. حُدّثت %1$d روابط في %2$d ملاحظات.</item>
+        <item quantity="many">أُعيدت التسمية. حُدّث %1$d رابط في %2$d ملاحظات.</item>
+        <item quantity="other">أُعيدت التسمية. حُدّث %1$d رابط في %2$d ملاحظات.</item>
+    </plurals>
 </resources>

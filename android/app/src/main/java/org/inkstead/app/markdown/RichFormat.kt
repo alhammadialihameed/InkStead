@@ -246,6 +246,11 @@ fun NoteMoreMenu(
     onEditor: () -> Unit = {},
     /** A phone's items at the top: the views and the outline (Ali 2026-11-26, M2). */
     phoneItems: (@Composable (close: () -> Unit) -> Unit)? = null,
+    /** `f3_md_more`: Rename, Move to…, Local graph and Move to trash; null hides each. */
+    onRename: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null,
+    onGraph: (() -> Unit)? = null,
+    onTrash: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -265,6 +270,19 @@ fun NoteMoreMenu(
                 )
                 HorizontalDivider()
             }
+            @Composable
+            fun plain(label: Int, tag: String, icon: Int, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
+                leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = if (danger) LocalInkColors.current.danger else androidx.compose.ui.graphics.Color.Unspecified) },
+                text = { Text(stringResource(label), color = if (danger) LocalInkColors.current.danger else androidx.compose.ui.graphics.Color.Unspecified) },
+                onClick = {
+                    open = false
+                    action()
+                },
+                modifier = Modifier.testTag(tag),
+            )
+            // `f3_md_more`: Rename and Move to… after the editor choice.
+            onRename?.let { plain(R.string.action_rename, "noteRename", R.drawable.ic_pencil, action = it) }
+            onMove?.let { plain(R.string.action_move, "noteMove", R.drawable.ic_folder, action = it) }
             if (onInsertTemplate != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null) },
@@ -297,6 +315,7 @@ fun NoteMoreMenu(
                     modifier = Modifier.testTag("exportSlides"),
                 )
             }
+            onGraph?.let { plain(R.string.md_local_graph, "noteGraph", R.drawable.ic_graph, action = it) }
             if (onHistory != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
@@ -309,6 +328,11 @@ fun NoteMoreMenu(
                 )
             }
             aiItems?.invoke { open = false }
+            // Move to trash last, in the danger color.
+            onTrash?.let {
+                androidx.compose.material3.HorizontalDivider()
+                plain(R.string.action_trash, "noteTrash", R.drawable.ic_trash, danger = true, action = it)
+            }
         }
     }
 }

@@ -30,4 +30,10 @@
     <string name="md_daily_none">Geen notitie voor %1$s</string>
     <string name="md_daily_none_line">Maak hem met je sjabloon voor dagnotities: plan, logboek en links.</string>
     <string name="md_daily_create">Dagnotitie maken</string>
+    <string name="md_renamed">Hernoemd.</string>
+    <string name="md_local_graph">Lokale grafiek</string>
+    <plurals name="md_renamed_links">
+        <item quantity="one">Hernoemd. %1$d link in %2$d notities bijgewerkt.</item>
+        <item quantity="other">Hernoemd. %1$d links in %2$d notities bijgewerkt.</item>
+    </plurals>
 </resources>

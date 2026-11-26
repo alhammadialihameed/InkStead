@@ -293,6 +293,13 @@ private fun AppFrameBody(
     val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    // A message from a note that closed (flow 3: "“Lab 4” moved to Trash" with Undo).
+    val appNotice = org.inkstead.app.markdown.AppNotices.pending.value
+    LaunchedEffect(appNotice) {
+        val n = org.inkstead.app.markdown.AppNotices.take() ?: return@LaunchedEffect
+        val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+    }
     // Flow 1: unpinning says so on the frame's snackbar, with Undo.
     val looksForSnackbar = org.inkstead.app.looks.LocalLooks.current
     androidx.compose.runtime.SideEffect { looksForSnackbar?.snackbar = snackbar }
