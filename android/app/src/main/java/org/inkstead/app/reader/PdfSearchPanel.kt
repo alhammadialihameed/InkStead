@@ -83,10 +83,19 @@ private class SearchRow(val page: Int, val snippet: AnnotatedString, val hit: Do
  * words around the match, and "3 of 27" with previous and next at the foot.
  */
 @Composable
-internal fun PdfSearchPanel(session: PdfSession, compact: Boolean, onClose: () -> Unit, onHighlight: (Highlight) -> Unit, modifier: Modifier = Modifier) {
+internal fun PdfSearchPanel(
+    session: PdfSession,
+    compact: Boolean,
+    onClose: () -> Unit,
+    onHighlight: (Highlight) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Look up's "This book" and "My notes" (P5) open the panel on the words and that scope. */
+    initialQuery: String = "",
+    initialScope: SearchScope = SearchScope.Book,
+) {
     val ink = LocalInkColors.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var scope by rememberSaveable { mutableStateOf(SearchScope.Book) }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var scope by rememberSaveable { mutableStateOf(initialScope) }
     var active by remember { mutableStateOf(-1) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

@@ -85,6 +85,15 @@ class PdfSession(
     val tiles = PdfTiles(context, doc, pageCount, notebook::knownSize)
 
     var tool by mutableStateOf(ReaderTool.Ink)
+
+    /**
+     * P1 (Ali, 2026-11-26): a PDF opens for reading: no pen tray until Annotate, a finger never draws, and the stylus
+     * still writes. A finger long press on words selects them in either state.
+     */
+    var reading by mutableStateOf(true)
+
+    /** Where a finger long press on words landed (page pt); [SelectionOverlay] starts its selection there. */
+    var selectAt by mutableStateOf<Pair<Float, Float>?>(null)
     var outline by mutableStateOf<List<OutlineEntry>>(emptyList())
         private set
     var highlights by mutableStateOf<List<Highlight>>(emptyList())

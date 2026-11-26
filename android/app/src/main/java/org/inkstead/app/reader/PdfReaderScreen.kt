@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.key
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkButton
 import androidx.compose.ui.platform.LocalConfiguration
@@ -268,6 +269,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     val canLookUp = encryption == null ||
         !org.inkstead.app.encryption.EncryptionText.keepsTextOnDevice(encryption.model.status, item)
     var penBoxOpen by remember { mutableStateOf(false) }
+    // P1: a tap in the middle of the page hides the bars while reading, as in the ePub reader.
+    var chromeHidden by remember { mutableStateOf(false) }
+    // P5: the Look up card's words, the web search waiting for its yes, and what search opens on.
+    var lookUpWords by remember { mutableStateOf<String?>(null) }
+    var webAsk by remember { mutableStateOf<String?>(null) }
+    var searchSeed by remember { mutableStateOf<Pair<String, SearchScope>?>(null) }
     // Flow 10: More › Recognize text asks the scan bar to start.
     var recognizeAsk by remember { mutableIntStateOf(0) }
     val canRecognize = remember(session) { org.inkstead.app.scan.canRecognizeScans(session.repository.library) }
@@ -331,6 +338,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
 
     BackHandler {
         when {
+            chromeHidden -> chromeHidden = false
             penBoxOpen -> penBoxOpen = false
             marginOpen -> marginOpen = false
             collectionOpen -> collectionOpen = false
@@ -399,7 +407,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
 
     val pageNumber = session.currentPage
-    val penSettings = remember(context) { PenPrefs(context) { show(context.getString(R.string.toast_pen_only)) } }
+    val penSettings = remember(context) {
+        val base = PenPrefs(context) { show(context.getString(R.string.toast_pen_only)) }
+        // While reading (P1) a finger never draws; the stylus writes as always.
+        object : org.inkstead.app.editor.InkSurfaceView.InputSettings by base {
+            override val fingerWrites: Boolean get() = base.fingerWrites && !session.reading
+        }
+    }
     val canvasColors = CanvasColors(
         desk = ink.surfaceSunken.toArgb(),
         page = ink.page.toArgb(),
@@ -473,9 +487,21 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         // Beside a note (Read A3) the pane is about half the screen: the page field, Extra margin
         // and Share move into More so the title keeps its room.
         val narrow = !compact && maxWidth < NARROW_BAR
-        // Read A1: annotating (the pen tray) is on unless the finger selects text.
-        val annotating = session.tool != ReaderTool.Select
-        val toggleAnnotate = { session.tool = if (annotating) ReaderTool.Select else ReaderTool.Ink }
+        // P1: the PDF opens for reading; Annotate brings out the pen tray (and Undo / Redo, P2).
+        val annotating = !session.reading
+        val toggleAnnotate = {
+            session.reading = !session.reading
+            chromeHidden = false
+            if (session.tool == ReaderTool.Select || session.tool == ReaderTool.Excerpt) session.tool = ReaderTool.Ink
+        }
+        // P3: Share hands a flattened copy to the share sheet in one tap; More › Export as PDF… has the options.
+        val shareCopy = {
+            show(context.getString(R.string.doc_exporting))
+            val choice = ExportChoice(ExportType.Flattened, saveNext = false, share = true)
+            session.run({ runExport(context, session, item, choice) }, failed = { show(context.getString(R.string.doc_export_failed)) }) { (_, file) ->
+                runCatching { shareFile(context, file) }.onFailure { show(failedText) }
+            }
+        }
         val openSearch = { searchOpen = !searchOpen; marginOpen = false }
         val pageTitle = session.doc.title()
         val toggleBookmark = { session.toggleBookmark(pageNumber, session.sectionOf(pageNumber)?.title ?: context.getString(R.string.doc_page_heading, pageNumber + 1)) }
@@ -494,7 +520,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         val chapter = session.chapterOf(pageNumber)?.title
         val pageOf = stringResource(R.string.doc_page_of, pageNumber + 1, session.pageCount)
         Column(Modifier.fillMaxSize()) {
-            Row(
+            if (!chromeHidden) Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s2).guardActivationKeys(keyNav),
@@ -510,13 +536,16 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 val moreItems = buildList {
                     if (compact) {
-                        add(OverflowItem(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, tag = "menuUndo") { guarded { controller.undo() } })
-                        add(OverflowItem(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, tag = "menuRedo") { guarded { controller.redo() } })
+                        // P2: Undo and Redo lead the phone's More while annotating.
+                        if (annotating) {
+                            add(OverflowItem(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, tag = "menuUndo") { guarded { controller.undo() } })
+                            add(OverflowItem(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, tag = "menuRedo") { guarded { controller.redo() } })
+                        }
                         add(OverflowItem(R.drawable.ic_kb_pen, R.string.reader_annotate, checked = annotating, tag = "toolAnnotate", onClick = toggleAnnotate))
                         add(OverflowItem(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, tag = "pdfBookmark", onClick = toggleBookmark))
-                        add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export })
+                        add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy))
                     }
-                    if (narrow) add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export })
+                    if (narrow) add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy))
                     // More in the design's order (`f4_pdf_more`): Go to page…, Note side by side, Extra margin…,
                     // Excerpt collection, Recognize text…, Version history. The excerpt pen is in the tray.
                     add(OverflowItem(R.drawable.ic_search, R.string.reader_go_to_page_menu, tag = "menuGoTo") { sheet = Sheet.GoTo })
@@ -531,6 +560,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     })
                     // Flow 10: recognize the text of a scan (Result A1, "later from More").
                     if (canRecognize) add(OverflowItem(R.drawable.ic_scan, R.string.scan_recognize, tag = "menuRecognize") { recognizeAsk++ })
+                    add(OverflowItem(R.drawable.ic_share, R.string.reader_export_menu, tag = "menuExport") { sheet = Sheet.Export })
                     session.versionHistory?.let {
                         add(OverflowItem(R.drawable.ic_history, R.string.history_menu, tag = "versionHistory") {
                             session.save()
@@ -543,22 +573,25 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         PageField(pageNumber + 1, session.pageCount) { sheet = Sheet.GoTo }
                         BarRule()
                     }
-                    ReaderButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo) { guarded { controller.undo() } }
-                    ReaderButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo) { guarded { controller.redo() } }
-                    BarRule()
+                    // P2: Undo and Redo in the bar only while annotating.
+                    if (annotating) {
+                        ReaderButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo) { guarded { controller.undo() } }
+                        ReaderButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo) { guarded { controller.redo() } }
+                        BarRule()
+                    }
                     ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = toggleAnnotate)
                 }
                 ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", onClick = openSearch)
                 if (!compact) {
                     ReaderButton(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, pressed = bookmarked, tag = "pdfBookmark", onClick = toggleBookmark)
-                    if (!narrow) ReaderButton(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export }
+                    if (!narrow) ReaderButton(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy)
                 }
                 Box {
                     ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "pdfMoreButton") { overflow = true }
                     ReaderOverflowMenu(expanded = overflow, onDismiss = { overflow = false }, items = moreItems)
                 }
             }
-            HorizontalDivider(color = ink.outline)
+            if (!chromeHidden) HorizontalDivider(color = ink.outline)
             org.inkstead.app.scan.ScanTextBar(session, item, recognizeAsk) { show(it) }
             Row(Modifier.weight(1f)) {
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
@@ -606,6 +639,30 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     this.backdrop = backdrop
                                     onTransformChanged = { transform = it }
                                     onSwipePage = { step -> session.goToPage(session.currentPage + step) }
+                                    // P1: a finger long press on words selects them, in reading and in Annotate.
+                                    onFingerLongPress = { x, y ->
+                                        val t = session.pageText
+                                        if (t != null && !t.isEmpty && t.glyphAt(x, y) != null) {
+                                            session.selectAt = x to y
+                                            session.tool = ReaderTool.Select
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    // P1: while reading, a finger tap in the middle of the page hides or shows the bars.
+                                    onPenTap = { _, _ -> false }
+                                    onTap = { x, y ->
+                                        val vx = transform.toScreenX(x)
+                                        val vy = transform.toScreenY(y)
+                                        val middle = vx in width / 3f..width * 2f / 3f && vy in height / 4f..height * 3f / 4f
+                                        if (session.reading && middle && session.tool == ReaderTool.Ink) {
+                                            chromeHidden = !chromeHidden
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
                                     session.tiles.onReady = { refresh() }
                                     bind(controller)
                                     view = this
@@ -638,11 +695,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     sheet = Sheet.NotePicker
                                 },
                                 onSearchFor = { q ->
+                                    searchSeed = q to SearchScope.Book
                                     searchOpen = true
                                     session.search(q)
                                 },
+                                onLookUpWords = { q -> lookUpWords = q },
                                 onFlashcard = { q -> flashcard = q to pageNumber },
                                 canLookUp = canLookUp,
+                                onEnd = { session.tool = ReaderTool.Ink },
                             )
                             ReaderTool.Excerpt -> ExcerptOverlay(
                                 transform = transform,
@@ -715,9 +775,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     onPrevious = { if (count > 0) formFocus = (formFocus - 1 + count) % count },
                                     onNext = { if (count > 0) formFocus = (formFocus + 1) % count },
                                     onDone = { session.tool = ReaderTool.Ink },
+                                    filled = session.fields.count { it.value.isNotBlank() && it.value != "Off" },
+                                    total = session.fields.size,
                                 )
                             }
-                            if (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt) {
+                            if (!session.reading && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)) {
                                 if (penBoxOpen && session.tool == ReaderTool.Ink) AwayFromHandBox(popover) {
                                     PenBox(
                                         state = state,
@@ -766,13 +828,17 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             SelectHint(Modifier.align(Alignment.BottomEnd).padding(Spacing.s4))
                         }
                         if (searchOpen) {
-                            PdfSearchPanel(
-                                session = session,
-                                compact = compact,
-                                onClose = { searchOpen = false },
-                                onHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                                modifier = Modifier.align(cardAlignment).padding(Spacing.s4).fillMaxHeight(),
-                            )
+                            key(searchSeed) {
+                                PdfSearchPanel(
+                                    session = session,
+                                    compact = compact,
+                                    onClose = { searchOpen = false },
+                                    onHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                                    modifier = Modifier.align(cardAlignment).padding(Spacing.s4).fillMaxHeight(),
+                                    initialQuery = searchSeed?.first.orEmpty(),
+                                    initialScope = searchSeed?.second ?: SearchScope.Book,
+                                )
+                            }
                         }
                         if (marginOpen) {
                             MarginPanel(
@@ -807,6 +873,44 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 }
                 if (panelAtEnd) sidePanel()
             }
+        }
+    }
+
+    lookUpWords?.let { words ->
+        val notes = session.highlights.count { it.quote.contains(words, true) || it.note.contains(words, true) }
+        val definer = remember { canDefine(context) }
+        LookUpSheet(
+            words = words,
+            notes = notes,
+            canDefine = definer,
+            onDismiss = { lookUpWords = null },
+            onBook = {
+                lookUpWords = null
+                searchSeed = words to SearchScope.Book
+                searchOpen = true
+                marginOpen = false
+                session.search(words)
+            },
+            onNotes = {
+                lookUpWords = null
+                searchSeed = words to SearchScope.Notes
+                searchOpen = true
+                marginOpen = false
+            },
+            onDefine = {
+                lookUpWords = null
+                if (!define(context, words)) show(failedText)
+            },
+            onWeb = {
+                lookUpWords = null
+                webAsk = words
+            },
+        )
+    }
+    webAsk?.let { words ->
+        WebSearchConfirm(words, onDismiss = { webAsk = null }) {
+            webAsk = null
+            if (!webSearch(context, words)) show(failedText)
         }
     }
 

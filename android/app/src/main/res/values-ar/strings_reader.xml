@@ -145,4 +145,19 @@
     <string name="reader_note_side_by_side">ملاحظة جنبًا إلى جنب</string>
     <string name="reader_margin_menu">هامش إضافي…</string>
     <string name="reader_collection_menu">مجموعة المقتطفات</string>
+    <string name="reader_export_menu">تصدير بصيغة PDF…</string>
+    <string name="reader_notes_show">عرض</string>
+    <string name="reader_notes_all">الكل</string>
+    <string name="reader_notes_highlights">التمييزات</string>
+    <string name="reader_notes_notes">الملاحظات</string>
+    <string name="reader_form_count">يحتوي ملف PDF هذا على نموذج · %1$d من %2$d معبأة في هذه الصفحة</string>
+    <string name="reader_form_highlight_fields">تمييز الحقول</string>
+    <string name="reader_lookup_text">ابحث عنه في هذا الكتاب وفي ملاحظاتك. الويب يسأل أولًا.</string>
+    <string name="reader_lookup_book">البحث في هذا الكتاب</string>
+    <string name="reader_lookup_notes">ملاحظاتي</string>
+    <string name="reader_lookup_define">تعريف</string>
+    <string name="reader_lookup_web">البحث في الويب…</string>
+    <string name="reader_web_confirm_title">البحث في الويب عن «%1$s»؟</string>
+    <string name="reader_web_confirm_text">يفتح متصفحك بمحرك البحث الخاص بك. لا يرسل Inkstead أي شيء آخر.</string>
+    <string name="reader_open_browser">فتح المتصفح</string>
 </resources>

@@ -130,4 +130,19 @@
     <string name="reader_note_side_by_side">Note side by side</string>
     <string name="reader_margin_menu">Extra margin…</string>
     <string name="reader_collection_menu">Excerpt collection</string>
+    <string name="reader_export_menu">Export as PDF…</string>
+    <string name="reader_notes_show">Show</string>
+    <string name="reader_notes_all">All</string>
+    <string name="reader_notes_highlights">Highlights</string>
+    <string name="reader_notes_notes">Notes</string>
+    <string name="reader_form_count">This PDF has a form · %1$d of %2$d filled on this page</string>
+    <string name="reader_form_highlight_fields">Highlight fields</string>
+    <string name="reader_lookup_text">Find it in this book and in your notes. The web asks first.</string>
+    <string name="reader_lookup_book">Search this book</string>
+    <string name="reader_lookup_notes">My notes</string>
+    <string name="reader_lookup_define">Define</string>
+    <string name="reader_lookup_web">Search the web…</string>
+    <string name="reader_web_confirm_title">Search the web for “%1$s”?</string>
+    <string name="reader_web_confirm_text">Your browser opens with your search engine. Inkstead sends nothing else.</string>
+    <string name="reader_open_browser">Open browser</string>
 </resources>

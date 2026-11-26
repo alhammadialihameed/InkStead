@@ -453,3 +453,68 @@ internal fun HideMarginInkDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
 }
+
+/**
+ * Look up (`f4_pdf_lookup`, P5): the words in an InkLookUpCard, then This book, My notes with its count, Define when an
+ * app on the device defines words, and Search the web, which asks first. A dialog on tablets, a sheet on phones.
+ */
+@Composable
+internal fun LookUpSheet(
+    words: String,
+    notes: Int,
+    canDefine: Boolean,
+    onDismiss: () -> Unit,
+    onBook: () -> Unit,
+    onNotes: () -> Unit,
+    onDefine: () -> Unit,
+    onWeb: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    ReaderSheetOrDialog(onDismiss, "lookUpSheet") {
+        Column(Modifier.padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4)) {
+            org.inkstead.inkdesign.InkLookUpCard(
+                word = words.take(80),
+                meta = stringResource(R.string.reader_look_up),
+                text = stringResource(R.string.reader_lookup_text),
+                actions = emptyList(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Column(Modifier.padding(top = Spacing.s2)) {
+                LookUpChoice(stringResource(R.string.reader_lookup_book), "lookUpBook", onClick = onBook)
+                LookUpChoice(stringResource(R.string.reader_lookup_notes), "lookUpNotes", trailing = notes.toString(), onClick = onNotes)
+                if (canDefine) LookUpChoice(stringResource(R.string.reader_lookup_define), "lookUpDefine", onClick = onDefine)
+                LookUpChoice(stringResource(R.string.reader_lookup_web), "lookUpWeb", onClick = onWeb)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookUpChoice(label: String, tag: String, trailing: String? = null, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s3)
+            .testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+    }
+}
+
+/** "Search the web for “…”?" before Inkstead hands the words to the browser (`f4_pdf_link_confirm`, P5). */
+@Composable
+internal fun WebSearchConfirm(words: String, onDismiss: () -> Unit, onOpen: () -> Unit) {
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("webSearchConfirm"),
+        title = { Text(stringResource(R.string.reader_web_confirm_title, words.take(60))) },
+        text = { Text(stringResource(R.string.reader_web_confirm_text)) },
+        confirmButton = { InkButton(stringResource(R.string.reader_open_browser), onOpen, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("webSearchOpen")) },
+        dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
+    )
+}

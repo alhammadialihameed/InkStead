@@ -569,40 +569,29 @@ private fun BookmarkList(session: PdfSession) {
 @Composable
 private fun NotesList(session: PdfSession, item: LibraryItem, onEdit: (Highlight) -> Unit) {
     val ink = LocalInkColors.current
-    var colors by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    // P6 (Ali, 2026-11-26): Show All / Highlights / Notes, by kind as designed (Ink once the core lists ink regions).
+    var show by rememberSaveable { mutableStateOf(0) }
     val all = session.highlights.filter { it.page != null }
-    val byPage = remember(all, colors) {
-        all.filter { colors.isEmpty() || HighlightColor.of(it.color)?.name in colors }
+    val byPage = remember(all, show) {
+        all.filter {
+            when (show) {
+                1 -> it.note.isBlank()
+                2 -> it.note.isNotBlank()
+                else -> true
+            }
+        }
             .sortedWith(compareBy<Highlight>({ it.page }, { it.rects.minOfOrNull { r -> r.y } ?: 0f }))
             .groupBy { it.page!! }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.padding(Spacing.s3),
-        ) {
-            HighlightColor.entries.forEach { c ->
-                val on = c.name in colors
-                val name = stringResource(colorName(c))
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable { colors = if (on) colors - c.name else colors + c.name }
-                        .semantics { contentDescription = name; role = Role.Checkbox; selected = on },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(30.dp)
-                            .then(if (on) Modifier.border(2.5.dp, ink.accent, CircleShape).padding(4.dp) else Modifier)
-                            .clip(CircleShape)
-                            .background(Color(InkColor.toArgb(c.hex))),
-                    )
-                }
-            }
-        }
+        val showLabel = stringResource(R.string.reader_notes_show)
+        org.inkstead.inkdesign.InkSegmented(
+            options = listOf(stringResource(R.string.reader_notes_all), stringResource(R.string.reader_notes_highlights), stringResource(R.string.reader_notes_notes)),
+            selected = show,
+            onSelect = { show = it },
+            modifier = Modifier.fillMaxWidth().padding(Spacing.s3).semantics { contentDescription = showLabel }.testTag("notesShow"),
+            tags = listOf("notesShow-all", "notesShow-highlights", "notesShow-notes"),
+        )
         if (byPage.isEmpty()) {
             Box(Modifier.weight(1f)) {
                 if (all.isEmpty()) {

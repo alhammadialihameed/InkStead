@@ -129,4 +129,19 @@
     <string name="reader_note_side_by_side">Notitie ernaast</string>
     <string name="reader_margin_menu">Extra marge…</string>
     <string name="reader_collection_menu">Fragmentenverzameling</string>
+    <string name="reader_export_menu">Exporteren als pdf…</string>
+    <string name="reader_notes_show">Tonen</string>
+    <string name="reader_notes_all">Alles</string>
+    <string name="reader_notes_highlights">Markeringen</string>
+    <string name="reader_notes_notes">Notities</string>
+    <string name="reader_form_count">Deze pdf heeft een formulier · %1$d van %2$d ingevuld op deze pagina</string>
+    <string name="reader_form_highlight_fields">Velden markeren</string>
+    <string name="reader_lookup_text">Zoek het in dit boek en in je notities. Het web vraagt eerst.</string>
+    <string name="reader_lookup_book">Zoeken in dit boek</string>
+    <string name="reader_lookup_notes">Mijn notities</string>
+    <string name="reader_lookup_define">Definitie</string>
+    <string name="reader_lookup_web">Zoeken op het web…</string>
+    <string name="reader_web_confirm_title">Op het web zoeken naar ‘%1$s’?</string>
+    <string name="reader_web_confirm_text">Je browser opent met je zoekmachine. Inkstead stuurt verder niets.</string>
+    <string name="reader_open_browser">Browser openen</string>
 </resources>
