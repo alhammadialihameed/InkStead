@@ -49,9 +49,10 @@ final class LaserUITests: XCTestCase {
         XCTAssertFalse(undo.isEnabled, "the laser made something to undo")
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, _ from: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat)) {
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: from.0, dy: from.1))
-            .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: to.0, dy: to.1)))
+        EditorPage.point(canvas, from.0, from.1)
+            .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.0, to.1))
     }
 
     private func strokes(_ canvas: XCUIElement) -> Int {

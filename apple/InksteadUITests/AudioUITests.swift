@@ -63,8 +63,8 @@ final class AudioUITests: XCTestCase {
         }
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start")
 
-        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3))
-        start.press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.32)))
+        let start = EditorPage.point(canvas, 0.3, 0.3)
+        start.press(forDuration: 0.1, thenDragTo: EditorPage.point(canvas, 0.6, 0.32))
         sleep(2)
 
         capsule.tap()
