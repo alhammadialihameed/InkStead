@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Phase 4, flow 1 (Library) on HarmonyOS: the New menu in its groups, a folder that opens with its own name, the
+// Phase 4, flow 1 (Library) on HarmonyOS: the New menu in its groups, a folder that opens with its own name (and opens
+// on Create), a used name offering the next free one, the
 // item menu from the ··· button (rename, move, pin, Move to Trash), Back closing a prompt before the folder
 // moves, and the import sheet opening and closing. Each test makes its own folders with a unique name and puts them
 // in the Trash at the end.
 
 import { afterEach, beforeAll, describe, expect, it } from '@ohos/hypium';
-import { Driver, ON } from '@kit.TestKit';
+import { Driver, MatchPattern, ON } from '@kit.TestKit';
 import { appString, find, shows, startApp } from './GateSupport';
 
 /** A name no earlier run left behind. */
@@ -23,12 +24,17 @@ async function answerPrompt(driver: Driver, name: string): Promise<void> {
   await driver.delayMs(400);
 }
 
-/** A new folder in the open folder of the library, through New › Folder. */
-async function newFolder(driver: Driver, name: string): Promise<void> {
+/**
+ * A new folder in the open folder `parent` ('' for the root), through New › Folder. Create opens the new folder;
+ * Back returns to `parent`, where its tile is.
+ */
+async function newFolder(driver: Driver, name: string, parent: string = ''): Promise<void> {
   await (await find(driver, 'newButton')).click();
   await (await find(driver, 'new-folder')).click();
   await answerPrompt(driver, name);
-  await find(driver, `item-${name}`);
+  await driver.pressBack();
+  await driver.delayMs(300);
+  await find(driver, `item-${parent.length === 0 ? name : `${parent}/${name}`}`);
 }
 
 /** Opens the item menu of `path` with its ··· button. */
@@ -47,10 +53,16 @@ async function trash(driver: Driver, path: string): Promise<void> {
   await driver.delayMs(400);
 }
 
-/** Back to the library's root. */
+/** Back to the library's root: whatever is open closes, then the title bar's Back goes up a folder at a time. */
 async function toRoot(driver: Driver): Promise<void> {
-  for (let i = 0; i < 4 && !await shows(driver, 'newButton'); i++) {
-    await driver.pressBack();
+  for (let i = 0; i < 8; i++) {
+    if (!await shows(driver, 'newButton')) {
+      await driver.pressBack();
+    } else if (await shows(driver, 'placeBack')) {
+      await (await find(driver, 'placeBack')).click();
+    } else {
+      return;
+    }
     await driver.delayMs(300);
   }
 }
@@ -96,7 +108,7 @@ export default function libraryFlowTest() {
       made.push(outer);
       await (await find(driver, `item-${outer}`)).click();
       const inner = uniqueName('Biology');
-      await newFolder(driver, inner);
+      await newFolder(driver, inner, outer);
       await openItemMenu(driver, `${outer}/${inner}`);
       await (await find(driver, 'renameItem')).click();
       await find(driver, 'namePromptInput');
@@ -105,6 +117,35 @@ export default function libraryFlowTest() {
       // The prompt closed, and the library is still inside the outer folder.
       expect(await shows(driver, 'namePromptInput')).assertFalse();
       expect(await shows(driver, `item-${outer}/${inner}`)).assertTrue();
+    });
+
+    it('createOpensTheNewFolder', 0, async () => {
+      const name = uniqueName('Physics');
+      await (await find(driver, 'newButton')).click();
+      await (await find(driver, 'new-folder')).click();
+      await answerPrompt(driver, name);
+      made.push(name);
+      // The new folder is open: its name is the title, and it is empty.
+      expect((await driver.waitForComponent(ON.text(name), 4000)) !== null).assertTrue();
+      expect(await shows(driver, 'empty')).assertTrue();
+    });
+
+    it('aUsedNameOffersTheNextFreeOne', 0, async () => {
+      const name = uniqueName('Biology');
+      await newFolder(driver, name);
+      made.push(name);
+      await (await find(driver, 'newButton')).click();
+      await (await find(driver, 'new-folder')).click();
+      await answerPrompt(driver, name);
+      // "Use “Biology (2)”": the folder is made under the free name, and nothing is overwritten.
+      const use = await driver.waitForComponent(ON.text(`${name} (2)`, MatchPattern.CONTAINS), 4000);
+      expect(use !== null && use !== undefined).assertTrue();
+      await use.click();
+      made.push(`${name} (2)`);
+      await driver.delayMs(400);
+      await driver.pressBack();
+      expect((await find(driver, `item-${name} (2)`)) !== undefined).assertTrue();
+      expect(await shows(driver, `item-${name}`)).assertTrue();
     });
 
     it('theItemMenuRenamesAnItem', 0, async () => {

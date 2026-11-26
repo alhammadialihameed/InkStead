@@ -127,6 +127,22 @@
     {
       "name": "lib4_manage_libraries",
       "value": "Bibliotheken beheren…"
+    },
+    {
+      "name": "lib4_name_used",
+      "value": "‘%s’ is al in gebruik"
+    },
+    {
+      "name": "lib4_name_used_line",
+      "value": "Hier staat er al een met deze naam. ‘%s’ gebruiken?"
+    },
+    {
+      "name": "lib4_use_name",
+      "value": "‘%s’ gebruiken"
+    },
+    {
+      "name": "lib4_choose_another",
+      "value": "Andere naam kiezen"
     }
   ]
 }

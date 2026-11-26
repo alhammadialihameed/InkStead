@@ -6,7 +6,7 @@ import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ExportFormat, LibraryFolder, LibraryItem, Mount, SortField } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
-import { bumpLibrary } from '../common/Breakpoints';
+import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, isolate } from '../common/Format';
 import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
 import { exportFormatsOf, libraryExchanges } from '../core/ExchangeBridge';
@@ -24,7 +24,7 @@ import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
-import { ItemSource, itemKey, pinnedFirst } from './ItemSource';
+import { freeName, ItemSource, itemKey, pinnedFirst } from './ItemSource';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
@@ -33,6 +33,7 @@ import { ImportRunner } from '../core/ImportRunner';
 import { SyncCenter } from '../core/SyncCenter';
 import { hasSpeech } from '../speech/SpeechCenter';
 import { EmptyState, FolderPicker, NamePrompt } from './Overlays';
+import { FrameHeader } from './FrameHeader';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
@@ -53,7 +54,9 @@ import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 import { shownName, shownNameText } from '../encryption/AppLockView';
 import { inkContextMenu, inkDialog, inkMenu } from '../design/SheetStyle';
-import { InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
+import {
+  InkBanner, InkBannerKind, InkButton, InkButtonVariant, InkDialog, InkDialogContent, InkToolbarButton
+} from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
 const RECENT_STRIP = 8;
@@ -71,17 +74,6 @@ export class LibraryOverlays {
   static closeTop(): boolean {
     const close = LibraryOverlays.closer;
     return close !== null && close();
-  }
-}
-
-/** A crumb of the breadcrumb: the folder path and its label. */
-class Crumb {
-  path: string;
-  label: string;
-
-  constructor(path: string, label: string) {
-    this.path = path;
-    this.label = label;
   }
 }
 
@@ -112,7 +104,7 @@ export function badgeFor(item: LibraryItem): string {
 }
 
 /**
- * One folder of the library (ORG-01, 03, 04, 05, 15): breadcrumb, sort menu, grid or list
+ * One folder of the library (ORG-01, 03, 04, 05, 15): its title bar on tablets, sort menu, grid or list
  * toggle, the "+" menu (Notebook, Markdown note, Folder, Import), a context menu per item
  * (Open, Rename, Move to..., Move to trash), swipe to delete in the list, and an Undo bar.
  * View and sort are remembered per folder.
@@ -125,6 +117,9 @@ export struct LibraryView {
   @StorageProp('inkstead.readyCard') readyCard: boolean = DeviceSettings.readyCard();
   /** The sample notebook while it is in the library's root, for the card. */
   @StorageProp('inkstead.phone') phone: boolean = false;
+  @StorageProp('inkstead.fontScale') fontScale: number = 1;
+  /** The grid's measured width, for its columns (flow 1). */
+  @State gridWidth: number = 0;
   @State sampleItem: LibraryItem | null = null;
   /** M8: lock badges and the item menu follow encryption changes (SYN-23). */
   @StorageProp('inkstead.encryptionVersion') @Watch('onEncryptionChange') encryptionVersion: number = 0;
@@ -136,6 +131,10 @@ export struct LibraryView {
   /** Flow 1: Record opens Voice notes; "Set up" opens sync. */
   onPlace: (id: string) => void = () => {
   };
+  /** Tablet (flow 1): the title bar is the library's own, with Search, Import and New; Back inside a folder. */
+  @Prop ownTitleBar: boolean = false;
+  onQuickSwitch: () => void = () => {
+  };
   onOpenSync: () => void = () => {
   };
 
@@ -146,7 +145,6 @@ export struct LibraryView {
   @State ascending: boolean = true;
   @State foldersFirst: boolean = true;
   @State itemCount: number = 0;
-  @State crumbs: Crumb[] = [];
 
   // Overlays
   @State promptMode: string = '';
@@ -275,7 +273,6 @@ export struct LibraryView {
     const sample = DeviceSettings.sampleFolder();
     this.sampleItem = this.folderPath.length === 0 && sample.length > 0 ?
       (this.items.find((i: LibraryItem) => i.path === sample) ?? null) : null;
-    this.crumbs = this.buildCrumbs();
     this.looksAvailable = libraryHasLooks(api.raw());
     this.importApps = availableImportApps(api);
     this.syncOn = SyncCenter.status().state !== 'off' && SyncCenter.status().state !== 'unavailable';
@@ -372,7 +369,19 @@ export struct LibraryView {
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
-        this.toolbarRow()
+        if (this.ownTitleBar) {
+          FrameHeader({
+            titleId: 'allNotes',
+            folderPath: this.folderPath,
+            showSettings: false,
+            showBack: this.folderPath.length > 0,
+            onBack: () => this.goUp(),
+            onQuickSwitch: this.onQuickSwitch,
+            libraryActions: (): void => this.titleActions()
+          })
+        } else {
+          this.toolbarRow()
+        }
         if (this.showsReadyCard()) {
           this.readyBanner()
         }
@@ -571,56 +580,49 @@ export struct LibraryView {
     .layoutWeight(1)
   }
 
-  // Toolbar: breadcrumb, sort, view, new
+  // Title bar actions (tablet) and the row under the title bar (phone)
 
+  /** Phone: the view, Import and New under the title bar (the title bar names the folder and goes back). */
   @Builder
   toolbarRow() {
     Row({ space: Spacing.s1 }) {
-      Scroll() {
-        Row() {
-          ForEach(this.crumbs, (crumb: Crumb, i: number) => {
-            if (i > 0) {
-              InkIcon({ path: IconPaths.chevronRight, color: this.c().outlineStrong, iconSize: 16, directional: true })
-            }
-            Text(i === 0 ? $r('app.string.all_notes') : crumb.label)
-              .fontSize(TypeSize.subhead)
-              .fontWeight(i === this.crumbs.length - 1 ? FontWeights.headline : FontWeights.subhead)
-              .fontColor(i === this.crumbs.length - 1 ? this.c().onSurface : this.c().accent)
-              .maxLines(1)
-              .padding(edges(Spacing.s1, Spacing.s1, Spacing.s2, Spacing.s2))
-              .onClick(() => {
-                this.folderPath = crumb.path;
-              })
-              .id(`crumb-${i}`)
-          }, (crumb: Crumb) => crumb.path)
-        }
-      }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
-      .layoutWeight(1)
-      .align(Alignment.Start)
+      Blank()
+      InkToolbarButton({
+        icon: this.grid ? IconPaths.listView : IconPaths.grid,
+        label: this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'),
+        controlId: 'viewToggle',
+        onTap: () => this.toggleView()
+      })
+      InkToolbarButton({
+        icon: IconPaths.importFile,
+        label: $r('app.string.import'),
+        controlId: 'importButton',
+        onTap: () => this.openImport()
+      })
+      InkToolbarButton({
+        icon: IconPaths.plus,
+        label: $r('app.string.new_item'),
+        controlId: 'newButton',
+        hasMenu: true,
+        menu: (): void => this.newMenu()
+      })
+    }
+    .width('100%')
+    .height(Size.hitTarget + Spacing.s2)
+    .padding(edges(Spacing.s3, Spacing.s2, 0, 0))
+  }
 
-      // Flow 1, Library A1: grid or list as two parts, Import and New with their words.
-      if (this.columns >= 3) {
-        Row() {
-          this.layoutPart(true)
-          this.layoutPart(false)
-        }
-        .padding(3)
-        .borderRadius(12)
-        .backgroundColor(this.c().surfaceSunken)
-        .id('viewSwitch')
-      } else {
-        InkToolbarButton({
-          icon: this.grid ? IconPaths.listView : IconPaths.grid,
-          label: this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'),
-          controlId: 'viewToggle',
-          onTap: () => this.toggleView()
-        })
-      }
-
-      // Wide: Import and New with their words; narrow: their icons in the bar.
-      if (this.columns >= 3) {
+  /** Tablet title bar (flow 1 `library`): Search, then Import and New with their words (icons when narrow). */
+  @Builder
+  titleActions() {
+    InkToolbarButton({
+      icon: IconPaths.search,
+      label: $r('app.string.search'),
+      controlId: 'librarySearch',
+      onTap: () => this.onPlace('search')
+    })
+    if (this.columns >= 3) {
+      Row({ space: Spacing.s2 }) {
         InkButton({
           label: $r('app.string.import'),
           variant: InkButtonVariant.SECONDARY,
@@ -642,25 +644,29 @@ export struct LibraryView {
             this.newMenuShown = false;
           }
         }))
-      } else {
-        InkToolbarButton({
-          icon: IconPaths.importFile,
-          label: $r('app.string.import'),
-          controlId: 'importButton',
-          onTap: () => this.openImport()
-        })
-        InkToolbarButton({
-          icon: IconPaths.plus,
-          label: $r('app.string.new_item'),
-          controlId: 'newButton',
-          hasMenu: true,
-          menu: (): void => this.newMenu()
-        })
       }
+      .padding(edges(Spacing.s1, Spacing.s2, 0, 0))
+    } else {
+      InkToolbarButton({
+        icon: IconPaths.importFile,
+        label: $r('app.string.import'),
+        controlId: 'importButton',
+        onTap: () => this.openImport()
+      })
+      InkToolbarButton({
+        icon: IconPaths.plus,
+        label: $r('app.string.new_item'),
+        controlId: 'newButton',
+        hasMenu: true,
+        menu: (): void => this.newMenu()
+      })
     }
-    .width('100%')
-    .height(Size.hitTarget + Spacing.s2)
-    .padding(edges(Spacing.s3, Spacing.s2, 0, 0))
+  }
+
+  /** Up one folder (the title bar's Back in a folder). */
+  private goUp(): void {
+    const i = this.folderPath.lastIndexOf('/');
+    this.folderPath = i < 0 ? '' : this.folderPath.substring(0, i);
   }
 
   @Builder
@@ -703,6 +709,18 @@ export struct LibraryView {
       .accessibilityGroup(true)
       .accessibilityText($r('app.string.lib_sort_by', this.text(this.sortLabel(), '')))
       .id('sortButton')
+      // Flow 1: Grid / List beside the sort, as two parts (the phone has its toggle under the title bar).
+      if (this.ownTitleBar) {
+        Row() {
+          this.layoutPart(true)
+          this.layoutPart(false)
+        }
+        .padding(3)
+        .margin({ start: LengthMetrics.vp(Spacing.s2) })
+        .borderRadius(12)
+        .backgroundColor(this.c().surfaceSunken)
+        .id('viewSwitch')
+      }
     }
     .width('100%')
     .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, 0))
@@ -942,8 +960,15 @@ export struct LibraryView {
       }, (item: LibraryItem) => itemKey(item))
     }
     .columnsTemplate(this.template())
-    .columnsGap(Spacing.s4)
-    .rowsGap(Spacing.s6)
+    // Flow 1: 24 / 32 vp between tiles on a tablet, 16 / 24 on a phone.
+    .columnsGap(this.columns >= 3 ? Spacing.s6 : Spacing.s4)
+    .rowsGap(this.columns >= 3 ? Spacing.s8 : Spacing.s6)
+    .onAreaChange((_old: Area, area: Area) => {
+      const w = Number(area.width);
+      if (Math.abs(w - this.gridWidth) >= 1) {
+        this.gridWidth = w;
+      }
+    })
     .padding(Spacing.s4)
     .width('100%')
     .layoutWeight(1)
@@ -1446,27 +1471,60 @@ export struct LibraryView {
       this.shareItem(this.promptPath, name.trim());
       return;
     }
-    const api = this.api();
     try {
-      if (mode === 'rename') {
-        const current = this.items.find((i: LibraryItem) => i.path === this.promptPath);
-        if (current !== undefined && current.name === name) {
-          return;
-        }
-        const clash = this.items.find((i: LibraryItem) => i.path !== this.promptPath &&
-          i.name.toLowerCase() === name.toLowerCase() && current !== undefined && i.kind === current.kind);
-        if (clash !== undefined) {
-          this.toast($r('app.string.name_taken', name));
-          return;
-        }
-        api.rename(this.promptPath, name);
-      } else {
-        api.createFolder(this.folderPath, name);
+      const current = mode === 'rename' ? this.items.find((i: LibraryItem) => i.path === this.promptPath) : undefined;
+      if (mode === 'rename' && current !== undefined && current.name === name) {
+        return;
       }
-      bumpLibrary();
+      const kind = current !== undefined ? current.kind : 'folder';
+      const others = this.items.filter((i: LibraryItem) => i.path !== this.promptPath && i.kind === kind);
+      if (others.some((i: LibraryItem) => i.name.toLowerCase() === name.toLowerCase())) {
+        this.askNameClash(mode, name, freeName(name, others.map((i: LibraryItem) => i.name)));
+        return;
+      }
+      this.applyName(mode, name);
     } catch (e) {
       this.fail(mode === 'rename' ? 'renameItem' : 'createFolder', e);
     }
+  }
+
+  /** Renames, or makes the folder and opens it (flow 1 `new-folder`: Create opens the new folder). */
+  private applyName(mode: string, name: string): void {
+    const api = this.api();
+    if (mode === 'rename') {
+      api.rename(this.promptPath, name);
+      bumpLibrary();
+      return;
+    }
+    api.createFolder(this.folderPath, name);
+    bumpLibrary();
+    this.folderPath = this.folderPath.length === 0 ? name : `${this.folderPath}/${name}`;
+  }
+
+  /**
+   * Flow 1 `name-clash`: the name is used here already; offer the next free one ("Biology (2)"), or go back to the
+   * prompt to choose another. Nothing is overwritten.
+   */
+  private askNameClash(mode: string, name: string, free: string): void {
+    const content = new InkDialogContent();
+    content.title = $r('app.string.lib4_name_used', isolate(name));
+    content.message = $r('app.string.lib4_name_used_line', isolate(free));
+    content.actions = [$r('app.string.lib4_use_name', isolate(free))];
+    content.cancel = $r('app.string.lib4_choose_another');
+    const path = this.promptPath;
+    content.onAnswer = (index: number) => {
+      if (index === 0) {
+        this.promptPath = path;
+        try {
+          this.applyName(mode, free);
+        } catch (e) {
+          this.fail(mode === 'rename' ? 'renameItem' : 'createFolder', e);
+        }
+      } else {
+        this.startPrompt(mode, path, name);
+      }
+    };
+    InkDialog.show(this.getUIContext(), content);
   }
 
   private startMove(item: LibraryItem): void {
@@ -1773,22 +1831,10 @@ export struct LibraryView {
 
   // Helpers
 
-  private buildCrumbs(): Crumb[] {
-    const crumbs: Crumb[] = [new Crumb('', '')];
-    if (this.folderPath.length === 0) {
-      return crumbs;
-    }
-    let path = '';
-    for (const part of this.folderPath.split('/')) {
-      path = path.length === 0 ? part : `${path}/${part}`;
-      crumbs.push(new Crumb(path, part));
-    }
-    return crumbs;
-  }
-
   private template(): string {
     const parts: string[] = [];
-    for (let i = 0; i < this.columns; i++) {
+    const n = Breakpoints.libraryGridColumns(this.columns <= 2, this.gridWidth, this.fontScale, this.columns);
+    for (let i = 0; i < n; i++) {
       parts.push('1fr');
     }
     return parts.join(' ');

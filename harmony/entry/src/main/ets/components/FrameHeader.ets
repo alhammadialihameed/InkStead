@@ -27,6 +27,12 @@ export struct FrameHeader {
   };
   onBack: () => void = () => {
   };
+  /** The library's own actions at the end of the bar (tablet: Search, Import, New; flow 1 title bar). */
+  @BuilderParam libraryActions: () => void = this.noActions;
+
+  @Builder
+  noActions() {
+  }
 
   build() {
     InkToolbar({
@@ -44,6 +50,7 @@ export struct FrameHeader {
         controlId: 'openSwitcher',
         onTap: () => this.onQuickSwitch()
       })
+      this.libraryActions()
       if (this.showSettings) {
         InkToolbarButton({
           icon: IconPaths.search,
@@ -92,8 +99,11 @@ export struct FrameHeader {
     return parts[parts.length - 1];
   }
 
-  /** "Library ›", or "Library › Physics ›" in a folder inside a folder. */
+  /** "Library" over All notes; "Library ›", or "Library › Physics ›" in a folder inside a folder. */
   private context(): ResourceStr {
+    if (this.titleId === 'allNotes' && this.folderPath.length === 0) {
+      return $r('app.string.lib4_library');
+    }
     if (!this.inFolder()) {
       return '';
     }

@@ -127,6 +127,22 @@
     {
       "name": "lib4_manage_libraries",
       "value": "Manage libraries…"
+    },
+    {
+      "name": "lib4_name_used",
+      "value": "“%s” is already used"
+    },
+    {
+      "name": "lib4_name_used_line",
+      "value": "There is already one with this name here. Use “%s” instead?"
+    },
+    {
+      "name": "lib4_use_name",
+      "value": "Use “%s”"
+    },
+    {
+      "name": "lib4_choose_another",
+      "value": "Choose another name"
     }
   ]
 }
