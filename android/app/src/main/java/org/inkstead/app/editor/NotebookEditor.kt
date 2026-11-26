@@ -316,13 +316,23 @@ fun NotebookEditorScreen(
             // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
             val deleted = controller.lastDeletedPage.takeIf { message == EditorMessage.PageDeleted }
             show(
-                messages.getValue(message),
+                // Flow 2 (`e2_toast`): "Page 48 deleted".
+                if (deleted != null && controller.lastDeletedPageNumber > 0) {
+                    context.getString(R.string.toast_page_n_deleted, controller.lastDeletedPageNumber)
+                } else {
+                    messages.getValue(message)
+                },
                 deleted?.let { id ->
                     context.getString(R.string.undo) to {
                         runCatching { controller.restorePage(id) }
                             .onFailure { show(context.getString(R.string.toast_edit_failed)) }
                         Unit
                     }
+                } ?: if (message == EditorMessage.Undone) {
+                    // `e2_undo_toast`: Undone, with Redo.
+                    context.getString(R.string.redo) to { controller.redo(); Unit }
+                } else {
+                    null
                 },
             )
         }
@@ -435,7 +445,12 @@ fun NotebookEditorScreen(
     LaunchedEffect(canvasNotice) {
         val st = cv?.state ?: return@LaunchedEffect
         val n = st.notice ?: return@LaunchedEffect
-        show(noticeText(context, n, st.noticeCount))
+        // Cut and Duplicate can be undone from the toast (flow 2, `e2_lasso_cut`).
+        val undoable = n == org.inkstead.app.canvas.CanvasNotice.Cut || n == org.inkstead.app.canvas.CanvasNotice.Duplicated
+        show(
+            noticeText(context, n, st.noticeCount, st.noticeStrokes),
+            if (undoable) context.getString(R.string.undo) to { controller.undo(); Unit } else null,
+        )
         // The circle to lasso tip counts per device (PEN-35 T15).
         if (n == org.inkstead.app.canvas.CanvasNotice.CircleSelectTip) org.inkstead.app.canvas.CanvasPrefsStore(context).save(st.prefs)
         cv.canvas.noticeShown()
@@ -605,8 +620,17 @@ fun NotebookEditorScreen(
     var fingerDraws by remember { mutableStateOf(false) }
     val penSettings = remember(context) {
         PenPrefs(context) {
-            show(context.getString(R.string.toast_pen_only))
+            // Flow 2 (`e2_pen_seen`): the first pen turns finger drawing off, with a way back.
             fingerDraws = false
+            show(
+                context.getString(if (compactWindow(context)) R.string.toast_pen_found_phone else R.string.toast_pen_found_tablet),
+                context.getString(R.string.toast_turn_back_on) to {
+                    val on = org.inkstead.app.ui.FingerDrawing.Always
+                    appSettings?.updateFingerDrawing(on)
+                        ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, on.stored).apply()
+                    fingerDraws = true
+                },
+            )
         }
     }
     LaunchedEffect(appSettings?.fingerDrawing) { fingerDraws = penSettings.fingerWrites }
@@ -615,6 +639,18 @@ fun NotebookEditorScreen(
         appSettings?.updateFingerDrawing(next)
             ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, next.stored).apply()
         fingerDraws = !fingerDraws
+        // Flow 2 (`e2_finger`): turning finger drawing on says how to scroll now, with Turn off.
+        if (fingerDraws) {
+            show(
+                context.getString(if (compactWindow(context)) R.string.toast_finger_on_phone else R.string.toast_finger_on_tablet),
+                context.getString(R.string.toast_turn_off) to {
+                    val off = org.inkstead.app.ui.FingerDrawing.Never
+                    appSettings?.updateFingerDrawing(off)
+                        ?: org.inkstead.app.ui.AppSettings.prefs(context).edit().putString(org.inkstead.app.ui.AppSettings.KEY_FINGER, off.stored).apply()
+                    fingerDraws = false
+                },
+            )
+        }
     }
     // The open page's paper color: this scope reads it only when it changes, not with each page.
     val paperColor by remember(controller) {
@@ -1071,7 +1107,10 @@ fun NotebookEditorScreen(
                                     onCopy = { guarded { clipObject(cv.canvas.copy()) } },
                                     onDelete = {
                                         guarded { controller.deleteSelection() }
-                                        show(context.getString(R.string.cv_notice_deleted))
+                                        show(
+                                            context.resources.getQuantityString(R.plurals.cv_n_items_deleted, 1, 1),
+                                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                                        )
                                     },
                                     onEditLink = { cv.dialog = CanvasDialog.Link },
                                     onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
@@ -1243,7 +1282,11 @@ fun NotebookEditorScreen(
                                                 actions = SelectionActions(
                                                     onDelete = {
                                                         guarded { controller.deleteSelection() }
-                                                        show(context.getString(R.string.cv_notice_deleted))
+                                                        // `e2_lasso_deleted`: "14 strokes deleted", with Undo.
+                                                        show(
+                                                            org.inkstead.app.canvas.selectionCount(context, sel.size, sel.objects.isEmpty(), R.plurals.cv_n_strokes_deleted, R.plurals.cv_n_items_deleted),
+                                                            context.getString(R.string.undo) to { controller.undo(); Unit },
+                                                        )
                                                     },
                                                     onShareImage = {
                                                         if (!shareSelectionImage(context, controller)) show(context.getString(R.string.toast_edit_failed))
@@ -2098,3 +2141,6 @@ private fun TipBubble(
         }
     }
 }
+
+/** A phone-sized window (under 600 dp at its smallest), for messages that name the device. */
+private fun compactWindow(context: Context): Boolean = context.resources.configuration.smallestScreenWidthDp < 600

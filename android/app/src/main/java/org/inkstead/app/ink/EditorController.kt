@@ -695,6 +695,9 @@ class EditorController(
 
     /** The page Delete page moved to Deleted pages last, for the toast's Undo (PAG-08). */
     var lastDeletedPage: String? = null
+
+    /** The number the last deleted page had, for "Page 48 deleted" (flow 2, `e2_toast`). */
+    var lastDeletedPageNumber: Int = 0
         private set
 
     /** Moves a page to Deleted pages; its ink is saved first, so it comes back as it was. */
@@ -703,6 +706,7 @@ class EditorController(
         openPages[id]?.let { runCatching { it.save() } }
         notebook.deletePage(id)
         lastDeletedPage = id
+        lastDeletedPageNumber = index + 1
         openPages.remove(id)
         canvasPages.remove(id)
         val next = state.pages.getOrNull(index + 1)?.id ?: state.pages.getOrNull(index - 1)?.id

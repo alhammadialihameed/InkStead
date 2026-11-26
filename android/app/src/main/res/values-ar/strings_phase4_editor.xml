@@ -10,4 +10,75 @@
     <string name="find_placeholder">بحث</string>
     <string name="find_clear">مسح</string>
     <string name="find_none_line">لا شيء في هذا الدفتر يطابق «%1$s». تحقّق من الإملاء.</string>
+    <string name="toast_page_n_deleted">حُذفت الصفحة %1$d</string>
+    <string name="toast_turn_back_on">إعادة التشغيل</string>
+    <string name="toast_turn_off">إيقاف</string>
+    <string name="toast_finger_on_tablet">الرسم بالإصبع مفعّل على هذا الجهاز اللوحي. مرّر بإصبعين.</string>
+    <string name="toast_finger_on_phone">الرسم بالإصبع مفعّل على هذا الهاتف. مرّر بإصبعين.</string>
+    <string name="toast_pen_found_tablet">وُجد قلم. الرسم بالإصبع متوقف الآن على هذا الجهاز اللوحي: إصبع واحد يمرّر، والقلم يكتب.</string>
+    <string name="toast_pen_found_phone">وُجد قلم. الرسم بالإصبع متوقف الآن على هذا الهاتف: إصبع واحد يمرّر، والقلم يكتب.</string>
+    <plurals name="cv_n_strokes_copied">
+        <item quantity="zero">نُسخ %1$d خطًا</item>
+        <item quantity="one">نُسخ خط واحد</item>
+        <item quantity="two">نُسخ خطان</item>
+        <item quantity="few">نُسخت %1$d خطوط</item>
+        <item quantity="many">نُسخ %1$d خطًا</item>
+        <item quantity="other">نُسخ %1$d خطًا</item>
+    </plurals>
+    <plurals name="cv_n_items_copied">
+        <item quantity="zero">نُسخ %1$d عنصر</item>
+        <item quantity="one">نُسخ عنصر واحد</item>
+        <item quantity="two">نُسخ عنصران</item>
+        <item quantity="few">نُسخت %1$d عناصر</item>
+        <item quantity="many">نُسخ %1$d عنصر</item>
+        <item quantity="other">نُسخ %1$d عنصر</item>
+    </plurals>
+    <plurals name="cv_n_strokes_cut">
+        <item quantity="zero">قُصّ %1$d خطًا. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="one">قُصّ خط واحد. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="two">قُصّ خطان. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="few">قُصّت %1$d خطوط. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="many">قُصّ %1$d خطًا. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="other">قُصّ %1$d خطًا. اضغط مطولًا على الصفحة للصق.</item>
+    </plurals>
+    <plurals name="cv_n_items_cut">
+        <item quantity="zero">قُصّ %1$d عنصر. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="one">قُصّ عنصر واحد. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="two">قُصّ عنصران. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="few">قُصّت %1$d عناصر. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="many">قُصّ %1$d عنصر. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="other">قُصّ %1$d عنصر. اضغط مطولًا على الصفحة للصق.</item>
+    </plurals>
+    <plurals name="cv_n_strokes_duplicated">
+        <item quantity="zero">كُرر %1$d خطًا</item>
+        <item quantity="one">كُرر خط واحد</item>
+        <item quantity="two">كُرر خطان</item>
+        <item quantity="few">كُررت %1$d خطوط</item>
+        <item quantity="many">كُرر %1$d خطًا</item>
+        <item quantity="other">كُرر %1$d خطًا</item>
+    </plurals>
+    <plurals name="cv_n_items_duplicated">
+        <item quantity="zero">كُرر %1$d عنصر</item>
+        <item quantity="one">كُرر عنصر واحد</item>
+        <item quantity="two">كُرر عنصران</item>
+        <item quantity="few">كُررت %1$d عناصر</item>
+        <item quantity="many">كُرر %1$d عنصر</item>
+        <item quantity="other">كُرر %1$d عنصر</item>
+    </plurals>
+    <plurals name="cv_n_strokes_deleted">
+        <item quantity="zero">حُذف %1$d خطًا</item>
+        <item quantity="one">حُذف خط واحد</item>
+        <item quantity="two">حُذف خطان</item>
+        <item quantity="few">حُذفت %1$d خطوط</item>
+        <item quantity="many">حُذف %1$d خطًا</item>
+        <item quantity="other">حُذف %1$d خطًا</item>
+    </plurals>
+    <plurals name="cv_n_items_deleted">
+        <item quantity="zero">حُذف %1$d عنصر</item>
+        <item quantity="one">حُذف عنصر واحد</item>
+        <item quantity="two">حُذف عنصران</item>
+        <item quantity="few">حُذفت %1$d عناصر</item>
+        <item quantity="many">حُذف %1$d عنصر</item>
+        <item quantity="other">حُذف %1$d عنصر</item>
+    </plurals>
 </resources>

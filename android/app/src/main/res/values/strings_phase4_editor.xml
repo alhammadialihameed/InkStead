@@ -10,4 +10,43 @@
     <string name="find_placeholder">Find</string>
     <string name="find_clear">Clear</string>
     <string name="find_none_line">Nothing in this notebook matches “%1$s”. Check the spelling.</string>
+    <string name="toast_page_n_deleted">Page %1$d deleted</string>
+    <string name="toast_turn_back_on">Turn back on</string>
+    <string name="toast_turn_off">Turn off</string>
+    <string name="toast_finger_on_tablet">Finger drawing on for this tablet. Scroll with two fingers.</string>
+    <string name="toast_finger_on_phone">Finger drawing on for this phone. Scroll with two fingers.</string>
+    <string name="toast_pen_found_tablet">Pen found. Finger drawing is off on this tablet now: one finger scrolls, the pen writes.</string>
+    <string name="toast_pen_found_phone">Pen found. Finger drawing is off on this phone now: one finger scrolls, the pen writes.</string>
+    <plurals name="cv_n_strokes_copied">
+        <item quantity="one">%1$d stroke copied</item>
+        <item quantity="other">%1$d strokes copied</item>
+    </plurals>
+    <plurals name="cv_n_items_copied">
+        <item quantity="one">%1$d item copied</item>
+        <item quantity="other">%1$d items copied</item>
+    </plurals>
+    <plurals name="cv_n_strokes_cut">
+        <item quantity="one">Cut %1$d stroke. Hold the page to paste.</item>
+        <item quantity="other">Cut %1$d strokes. Hold the page to paste.</item>
+    </plurals>
+    <plurals name="cv_n_items_cut">
+        <item quantity="one">Cut %1$d item. Hold the page to paste.</item>
+        <item quantity="other">Cut %1$d items. Hold the page to paste.</item>
+    </plurals>
+    <plurals name="cv_n_strokes_duplicated">
+        <item quantity="one">Duplicated %1$d stroke</item>
+        <item quantity="other">Duplicated %1$d strokes</item>
+    </plurals>
+    <plurals name="cv_n_items_duplicated">
+        <item quantity="one">Duplicated %1$d item</item>
+        <item quantity="other">Duplicated %1$d items</item>
+    </plurals>
+    <plurals name="cv_n_strokes_deleted">
+        <item quantity="one">%1$d stroke deleted</item>
+        <item quantity="other">%1$d strokes deleted</item>
+    </plurals>
+    <plurals name="cv_n_items_deleted">
+        <item quantity="one">%1$d item deleted</item>
+        <item quantity="other">%1$d items deleted</item>
+    </plurals>
 </resources>

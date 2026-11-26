@@ -199,6 +199,10 @@ fun CanvasSelectionBar(
     }
 }
 
+/** "14 strokes …" when the selection was strokes alone, "3 items …" when it held objects too. */
+fun selectionCount(context: Context, count: Int, strokes: Boolean, strokesRes: Int, itemsRes: Int): String =
+    context.resources.getQuantityString(if (strokes) strokesRes else itemsRes, count, count)
+
 /** An icon over its name, 58 dp wide at least, as in the prototype. */
 @Composable
 private fun LabeledAction(icon: Int, label: Int, tint: Color? = null, on: Boolean = false, tag: String? = null, onClick: () -> Unit) {
@@ -564,8 +568,9 @@ fun ReadModePill(onExit: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** The text for a canvas notice, or null when it needs none. */
-fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = when (notice) {
-    CanvasNotice.Copied -> context.getString(R.string.cv_notice_copied)
+fun noticeText(context: Context, notice: CanvasNotice, count: Int, strokes: Boolean = false): String = when (notice) {
+    // Flow 2: what was copied, cut or duplicated, counted (`e2_lasso_*`).
+    CanvasNotice.Copied -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_copied, R.plurals.cv_n_items_copied) else context.getString(R.string.cv_notice_copied)
     CanvasNotice.Pasted -> context.getString(R.string.cv_notice_pasted)
     CanvasNotice.Erased -> context.resources.getQuantityString(R.plurals.cv_notice_erased, count, count)
     CanvasNotice.NothingToErase -> context.getString(R.string.cv_notice_nothing_to_erase)
@@ -582,8 +587,8 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.Scribbled -> context.getString(R.string.cv_notice_scribbled)
     CanvasNotice.ShapesConverted -> context.resources.getQuantityString(R.plurals.cv_notice_shapes_converted, count, count)
     CanvasNotice.NoShape -> context.getString(R.string.cv_notice_no_shape)
-    CanvasNotice.Cut -> context.getString(R.string.cv_notice_cut)
-    CanvasNotice.Duplicated -> context.getString(R.string.cv_notice_duplicated)
+    CanvasNotice.Cut -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_cut, R.plurals.cv_n_items_cut) else context.getString(R.string.cv_notice_cut)
+    CanvasNotice.Duplicated -> if (count > 0) selectionCount(context, count, strokes, R.plurals.cv_n_strokes_duplicated, R.plurals.cv_n_items_duplicated) else context.getString(R.string.cv_notice_duplicated)
     CanvasNotice.Straightened -> context.getString(R.string.cv_notice_straightened)
     CanvasNotice.MovedToLayer -> context.getString(R.string.cv_notice_moved_to_layer, count)
     CanvasNotice.SpaceAbove -> context.getString(R.string.cv_notice_space_above)

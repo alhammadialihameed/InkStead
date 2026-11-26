@@ -10,4 +10,43 @@
     <string name="find_placeholder">Zoeken</string>
     <string name="find_clear">Wissen</string>
     <string name="find_none_line">Niets in dit notitieboek komt overeen met “%1$s”. Kijk de spelling na.</string>
+    <string name="toast_page_n_deleted">Pagina %1$d verwijderd</string>
+    <string name="toast_turn_back_on">Weer aanzetten</string>
+    <string name="toast_turn_off">Uitzetten</string>
+    <string name="toast_finger_on_tablet">Tekenen met je vinger staat aan op deze tablet. Scroll met twee vingers.</string>
+    <string name="toast_finger_on_phone">Tekenen met je vinger staat aan op deze telefoon. Scroll met twee vingers.</string>
+    <string name="toast_pen_found_tablet">Pen gevonden. Tekenen met je vinger staat nu uit op deze tablet: één vinger scrollt, de pen schrijft.</string>
+    <string name="toast_pen_found_phone">Pen gevonden. Tekenen met je vinger staat nu uit op deze telefoon: één vinger scrollt, de pen schrijft.</string>
+    <plurals name="cv_n_strokes_copied">
+        <item quantity="one">%1$d streek gekopieerd</item>
+        <item quantity="other">%1$d streken gekopieerd</item>
+    </plurals>
+    <plurals name="cv_n_items_copied">
+        <item quantity="one">%1$d onderdeel gekopieerd</item>
+        <item quantity="other">%1$d onderdelen gekopieerd</item>
+    </plurals>
+    <plurals name="cv_n_strokes_cut">
+        <item quantity="one">%1$d streek geknipt. Houd de pagina vast om te plakken.</item>
+        <item quantity="other">%1$d streken geknipt. Houd de pagina vast om te plakken.</item>
+    </plurals>
+    <plurals name="cv_n_items_cut">
+        <item quantity="one">%1$d onderdeel geknipt. Houd de pagina vast om te plakken.</item>
+        <item quantity="other">%1$d onderdelen geknipt. Houd de pagina vast om te plakken.</item>
+    </plurals>
+    <plurals name="cv_n_strokes_duplicated">
+        <item quantity="one">%1$d streek gedupliceerd</item>
+        <item quantity="other">%1$d streken gedupliceerd</item>
+    </plurals>
+    <plurals name="cv_n_items_duplicated">
+        <item quantity="one">%1$d onderdeel gedupliceerd</item>
+        <item quantity="other">%1$d onderdelen gedupliceerd</item>
+    </plurals>
+    <plurals name="cv_n_strokes_deleted">
+        <item quantity="one">%1$d streek verwijderd</item>
+        <item quantity="other">%1$d streken verwijderd</item>
+    </plurals>
+    <plurals name="cv_n_items_deleted">
+        <item quantity="one">%1$d onderdeel verwijderd</item>
+        <item quantity="other">%1$d onderdelen verwijderd</item>
+    </plurals>
 </resources>
