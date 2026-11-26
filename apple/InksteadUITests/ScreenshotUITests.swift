@@ -51,7 +51,7 @@ final class ScreenshotUITests: XCTestCase {
             // The keyboard from the search field covers the tab bar on iPhone.
             field.typeText(XCUIKeyboardKey.return.rawValue)
             // Today has the settings button on iPhone.
-            app.tabBars.buttons.element(boundBy: 0).tap()
+            PhoneTabs.tab(app, 0).tap()
         }
         app.buttons["settings.open"].firstMatch.tap()
         let about = app.buttons["settings.about"].firstMatch
@@ -99,7 +99,7 @@ final class ScreenshotUITests: XCTestCase {
     private func showLibrary(_ app: XCUIApplication, isPad: Bool) {
         if !isPad {
             // Tabs by position, so this works in every language.
-            app.tabBars.buttons.element(boundBy: 1).tap()
+            PhoneTabs.tab(app, 1).tap()
             let allNotes = app.buttons["notes.allNotes"].firstMatch
             XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
             allNotes.tap()

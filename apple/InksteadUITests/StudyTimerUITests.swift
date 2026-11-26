@@ -36,7 +36,7 @@ final class StudyTimerUITests: XCTestCase {
             for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
             study.tap()
         } else {
-            app.tabBars.buttons.element(boundBy: 2).tap()
+            PhoneTabs.tab(app, 2).tap()
         }
         let timerButton = app.buttons["study.timer"].firstMatch
         XCTAssertTrue(timerButton.waitForExistence(timeout: 10), "Study timer button not shown")

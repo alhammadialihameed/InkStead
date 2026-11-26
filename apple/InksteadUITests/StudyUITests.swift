@@ -88,7 +88,7 @@ final class StudyUITests: XCTestCase {
             study.tap()
         } else {
             // Tabs by position, so this works in every language.
-            app.tabBars.buttons.element(boundBy: 2).tap()
+            PhoneTabs.tab(app, 2).tap()
         }
     }
 

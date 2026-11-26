@@ -32,7 +32,7 @@ final class LargeTextRTLUITests: XCTestCase {
         app.launch()
         if !isPad {
             // The Notes tab by its symbol: its title follows the language.
-            let notes = app.tabBars.buttons["book.closed"].firstMatch
+            let notes = PhoneTabs.tab(app, "Notes")
             if notes.waitForExistence(timeout: 10) { notes.tap() }
             let all = app.buttons["notes.allNotes"].firstMatch
             if all.waitForExistence(timeout: 5) { all.tap() }

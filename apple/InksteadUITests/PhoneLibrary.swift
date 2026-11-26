@@ -7,6 +7,28 @@ import XCTest
 /// this replaces lost under load (15 and over): tabs that open over the library at launch came after the test's 3 s
 /// look for them and covered All notes, and a tap sent while a screen was still sliding in was dropped by UIKit
 /// ("no notebook in All notes", "canvas not shown").
+/// The phone's tabs, found wherever the system draws them. In a tab bar they are `app.tabBars.buttons`; where the
+/// window is wider than a phone's (the iPhone Duo open), iOS draws the same tabs as a column at the side, and there
+/// is no TabBar element. Each tab button carries its symbol as its identifier, so the tab is found by that.
+@MainActor
+enum PhoneTabs {
+    /// The tabs in order, as PhoneRootView makes them: Today, Notes, Study, Tasks, Voice.
+    static let symbols = ["sun.max", "book.closed", "rectangle.on.rectangle", "checkmark.square", "mic"]
+    static let names = ["Today", "Notes", "Study", "Tasks", "Voice"]
+
+    /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.
+    static func tab(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
+        let bar = app.tabBars.firstMatch
+        return (bar.exists ? bar.buttons : app.buttons).matching(identifier: symbols[index]).firstMatch
+    }
+
+    /// The tab named `name` in English ("Notes"), found by its symbol so it works in Arabic and Dutch too.
+    static func tab(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        guard let index = names.firstIndex(of: name) else { return app.buttons[name] }
+        return tab(app, index)
+    }
+}
+
 @MainActor
 enum PhoneLibrary {
     /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
@@ -26,7 +48,7 @@ enum PhoneLibrary {
     /// The Notes tab of the library, past any tabs over it.
     static func showNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let allNotes = app.buttons["notes.allNotes"].firstMatch
-        XCTAssertTrue(tap(app.tabBars.buttons["Notes"], until: allNotes, in: app),
+        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: allNotes, in: app),
                       "no All notes on the Notes tab", file: file, line: line)
     }
 

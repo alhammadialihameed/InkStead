@@ -35,7 +35,7 @@ final class QuizUITests: XCTestCase {
             for _ in 0..<4 where !(study.exists && study.isHittable) { app.swipeUp() }
             study.tap()
         } else {
-            app.tabBars.buttons.element(boundBy: 2).tap()
+            PhoneTabs.tab(app, 2).tap()
         }
         // Quiz is in the Study header's More menu (flow 6: the plan's third
         // button is Make cards).
