@@ -30,6 +30,7 @@ final class InkGalleryUITests: XCTestCase {
         "testTheStepperIsAdjustable": "Stepper",
         "testTheTextFieldClearsAndReadsItsError": "Text field",
         "testTheSearchFieldClearsAndCancels": "Search field",
+        "testANarrowSearchFieldKeepsTheFocus": "Narrow search field",
         "testChipsToggleAndRemove": "Tag chip",
         "testTheFilterChipSetsAndClears": "Filter menu chip",
         "testChoiceCardsChooseOne": "Choice card",
@@ -302,6 +303,19 @@ final class InkGalleryUITests: XCTestCase {
         cancel.tap()
         XCTAssertFalse(app.buttons["Clear text"].exists)
         XCTAssertNotEqual(field.value as? String, "lab")
+    }
+
+    /// Narrow search field: a whole word goes in, and the field keeps the focus while Clear and Cancel appear
+    /// (the PDF reader's search took one letter, then lost the focus).
+    func testANarrowSearchFieldKeepsTheFocus() {
+        let field = app.searchFields["gallery.search.narrow.field"].firstMatch
+        scrollTo(field)
+        field.tap()
+        field.typeText("pendulum")
+        XCTAssertEqual(app.staticTexts["gallery.search.narrow.log"].label, "Narrow search: pendulum")
+        XCTAssertEqual(field.value as? String, "pendulum")
+        XCTAssertTrue(app.buttons["Clear text"].exists, "Clear gone: the field lost the focus")
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.exists, "Cancel gone: the field lost the focus")
     }
 
     /// Tag chip: a filter toggles and reads selected; × removes the chip and is read as "Remove …".

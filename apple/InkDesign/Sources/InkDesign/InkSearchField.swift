@@ -24,6 +24,7 @@ public struct InkSearchField: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
     @Environment(\.inkEInk) private var eink
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focused: Bool
 
     /// - Parameters:
@@ -63,18 +64,22 @@ public struct InkSearchField: View {
 
     public var body: some View {
         let look = InkSearchLook.of(enabled: isEnabled, colors)
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                field(look)
-                cancel(look)
-            }
-            // At large text sizes Cancel moves under the field.
-            VStack(alignment: .trailing, spacing: Tokens.Spacing.s2) {
-                field(look)
-                cancel(look)
-            }
+        // One layout around one text field. ViewThatFits held two copies of the field, and when Clear appeared
+        // after the first letter in a narrow place (the PDF reader's search panel) it changed to the other copy,
+        // whose text field took over without the focus: typing stopped after one letter.
+        let layout = Self.layout(for: typeSize)
+        layout {
+            field(look)
+            cancel(look)
         }
         .animation(motion.change(Tokens.Motion.crossfade), value: isFocused)
+    }
+
+    /// Cancel beside the field; at large text sizes under it.
+    static func layout(for typeSize: DynamicTypeSize) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
     }
 
     private func field(_ look: InkSearchLook) -> some View {
