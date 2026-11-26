@@ -21,7 +21,7 @@ struct RecordingCapsule: View {
     private var ink: Color { recorder.isPaused ? colors.surface : colors.onDanger }
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s2) {
                 PulsingDot(color: ink, size: 8, pulses: !recorder.isPaused && !reduceMotion && !AppSettings.shared.reduceMotion)
                 Text(verbatim: AudioTime.clock(recorder.elapsedMs))
@@ -40,7 +40,6 @@ struct RecordingCapsule: View {
             .contentShape(Capsule())
             .fixedSize()
         }
-        .buttonStyle(.plain)
         // It lives in the title bar, which keeps its height.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .layoutPriority(1)
@@ -125,18 +124,23 @@ struct RecordingCard: View {
             ScrollView { card }
         }
         .frame(width: large ? 520 : 380)
-        .alert(Text(audio: "Name this moment"), isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } })) {
-            TextField(AudioL10n.tr("Name"), text: $name)
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-            Button(AudioL10n.tr("Save")) {
-                let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let mark = naming {
-                    recorder.rename(mark, to: label)
-                } else {
-                    _ = recorder.mark(label: label)
-                }
-            }
-        }
+        .inkAlert(
+            Text(audio: "Name this moment"),
+            isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } }),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                // The alert clears `naming` as it closes, before the action runs: the mark is taken here.
+                InkAlertAction(Text(verbatim: AudioL10n.tr("Save"))) { [mark = naming] in
+                    let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let mark {
+                        recorder.rename(mark, to: label)
+                    } else {
+                        _ = recorder.mark(label: label)
+                    }
+                },
+            ],
+            field: AnyView(InkTextField(Text(verbatim: AudioL10n.tr("Name")), text: $name))
+        )
     }
 
     private var card: some View {
@@ -154,14 +158,13 @@ struct RecordingCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button(action: onClose) {
+                InkTapArea(action: onClose) {
                     Image(systemName: "chevron.up")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: 34, height: 34)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(audio: "Hide"))
             }
             .padding([.horizontal, .top], 4)
@@ -173,7 +176,9 @@ struct RecordingCard: View {
                     .monospacedDigit()
                     .frame(minWidth: 76, alignment: .leading)
                     .accessibilityIdentifier("audio.elapsed")
-                LevelBars(levels: recorder.levels, color: colors.danger.opacity(0.45), width: 3, maxHeight: 34, minHeight: 6)
+                // The level bars in the recording red at 45 %.
+                LevelBars(levels: recorder.levels, color: colors.danger, width: 3, maxHeight: 34, minHeight: 6)
+                    .opacity(0.45)
                     .frame(height: 34)
                     .opacity(recorder.isPaused ? 0.3 : 1)
                 Spacer(minLength: 0)
@@ -213,7 +218,7 @@ struct RecordingCard: View {
                     .padding(.vertical, 4)
                 timelineRow(time: 0, label: AudioL10n.tr("Recording started"), weight: .regular, color: colors.onSurface)
                 ForEach(Array(recorder.marks.enumerated()), id: \.element.id) { index, mark in
-                    Button {
+                    InkTapArea {
                         name = mark.label
                         naming = mark
                     } label: {
@@ -222,7 +227,6 @@ struct RecordingCard: View {
                             weight: .semibold, color: colors.danger
                         )
                     }
-                    .buttonStyle(.plain)
                     .accessibilityHint(Text(audio: "Rename"))
                 }
                 timelineRow(
@@ -246,7 +250,7 @@ struct RecordingCard: View {
     private func cardButton(
         _ title: String, icon: String?, fill: Color, ink: Color, id: String, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: 6) {
                 if let icon { Image(systemName: icon).accessibilityHidden(true) }
                 Text(verbatim: title).lineLimit(wrappingAtLargeSizes: 1)
@@ -258,7 +262,6 @@ struct RecordingCard: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 

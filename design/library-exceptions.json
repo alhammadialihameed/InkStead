@@ -62,25 +62,6 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "apple/Inkstead/Audio/AudioSettingsView.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Audio/EditorAudioViews.swift": {
-      "fixed-color": 1,
-      "raw-control": 5,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Audio/PlayerViews.swift": {
-      "raw-control": 28,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Audio/RecordingViews.swift": {
-      "raw-control": 7,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Audio/SelectionAudio.swift": {
-      "raw-control": 1
-    },
     "apple/Inkstead/Canvas/CanvasEditorSheets.swift": {
       "raw-control": 2
     },
