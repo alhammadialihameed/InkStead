@@ -85,4 +85,6 @@
     <string name="phone_pen_hold">%1$s, hold for tools</string>
     <string name="phone_fan_hint">Slide to a tool and lift</string>
     <string name="phone_width">Width %1$s pt</string>
+    <string name="math_insert_math_menu">Insert math…</string>
+    <string name="math_graph_menu">Graph…</string>
 </resources>

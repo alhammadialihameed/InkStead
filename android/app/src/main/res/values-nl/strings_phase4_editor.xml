@@ -85,4 +85,6 @@
     <string name="phone_pen_hold">%1$s, vasthouden voor gereedschap</string>
     <string name="phone_fan_hint">Schuif naar een gereedschap en til op</string>
     <string name="phone_width">Breedte %1$s pt</string>
+    <string name="math_insert_math_menu">Wiskunde invoegen…</string>
+    <string name="math_graph_menu">Grafiek…</string>
 </resources>

@@ -117,4 +117,6 @@
     <string name="phone_pen_hold">%1$s، اضغط مطولًا للأدوات</string>
     <string name="phone_fan_hint">اسحب إلى أداة ثم ارفع إصبعك</string>
     <string name="phone_width">العرض %1$s نقطة</string>
+    <string name="math_insert_math_menu">إدراج رياضيات…</string>
+    <string name="math_graph_menu">رسم بياني…</string>
 </resources>
