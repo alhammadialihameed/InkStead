@@ -65,7 +65,7 @@ struct DocumentSidebar: View {
     private func tabRow(equal: Bool) -> some View {
         HStack(spacing: equal ? 0 : Tokens.Spacing.s1) {
             ForEach(DocumentSidebarTab.allCases) { item in
-                Button { tab = item } label: {
+                InkTapArea { tab = item } label: {
                     Text(item.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
@@ -80,7 +80,6 @@ struct DocumentSidebar: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == item ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("pdf.sidebar.\(item.rawValue)")
             }
@@ -98,21 +97,12 @@ private struct GoToPageField: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-                TextField("Go to page", text: $entry)
-                    .keyboardType(.numbersAndPunctuation)
-                    .submitLabel(.go)
-                    .autocorrectionDisabled()
-                    .onSubmit(go)
-                    .accessibilityIdentifier("pdf.goToPage")
-            }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            // The Search field element, for a page number.
+            InkSearchField(Text("Go to page"), text: $entry, cancelLabel: Text("Cancel"), onSubmit: go)
+                .keyboardType(.numbersAndPunctuation)
+                .submitLabel(.go)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("pdf.goToPage")
             Text("of \(model.pageCount)")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -221,7 +211,7 @@ private struct OutlineList: View {
         let isOpen = open.contains(item.index)
         return HStack(spacing: Tokens.Spacing.s2) {
             if folds {
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.select) {
                         if isOpen { open.remove(item.index) } else { open.insert(item.index) }
                     }
@@ -234,13 +224,12 @@ private struct OutlineList: View {
                         .frame(width: 28, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: item.title.replacingOccurrences(of: "  ", with: " ")))
                 .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
             } else {
                 Color.clear.frame(width: 28, height: 1)
             }
-            Button {
+            InkTapArea {
                 if let page = item.page { model.jump(toPage: page) }
             } label: {
                 HStack(spacing: Tokens.Spacing.s2) {
@@ -268,7 +257,6 @@ private struct OutlineList: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             // DOC-04: an entry that points nowhere is grayed out.
             .disabled(item.page == nil)
             .accessibilityAddTraits(current ? .isSelected : [])
@@ -370,7 +358,7 @@ private struct PageGrid: View {
     @ViewBuilder
     private var chapterFilter: some View {
         if let chapter {
-            Button { filter = filter == .chapter ? .all : .chapter } label: {
+            InkTapArea { filter = filter == .chapter ? .all : .chapter } label: {
                 Text(verbatim: PDFReaderModel.chapterName(chapter.title))
                     .font(.subheadline.weight(filter == .chapter ? .semibold : .regular))
                     .foregroundStyle(filter == .chapter ? colors.accent : colors.onSurfaceMuted)
@@ -378,14 +366,13 @@ private struct PageGrid: View {
                     .fixedSize()
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.plain)
             .accessibilityAddTraits(filter == .chapter ? .isSelected : [])
             .accessibilityIdentifier("pdf.pages.chapter")
         }
     }
 
     private func chip(_ title: LocalizedStringKey, _ value: Filter) -> some View {
-        Button { filter = value } label: {
+        InkTapArea { filter = value } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(filter == value ? colors.accent : colors.onSurface)
@@ -401,13 +388,12 @@ private struct PageGrid: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(filter == value ? .isSelected : [])
     }
 
     private func thumbnail(_ index: Int) -> some View {
         let current = index == model.currentPage && model.insertedPageShown == nil
-        return Button {
+        return InkTapArea {
             model.insertedPageShown = nil
             model.jump(toPage: index)
         } label: {
@@ -431,21 +417,20 @@ private struct PageGrid: View {
                     .foregroundStyle(current ? colors.accent : colors.onSurfaceMuted)
             }
         }
-        .buttonStyle(.plain)
         .id(index)
         .accessibilityLabel(Text("Page \(index + 1)"))
         .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
-            Button { model.toggleBookmark(page: index) } label: {
+            InkMenuItemButton { model.toggleBookmark(page: index) } label: {
                 Label(model.isBookmarked(index) ? "Remove bookmark" : "Bookmark page",
                       systemImage: model.isBookmarked(index) ? "bookmark.slash" : "bookmark")
             }
-            Button { model.insertPage(after: index) } label: {
+            InkMenuItemButton { model.insertPage(after: index) } label: {
                 Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }
-            Button { model.copyPageImage(index) } label: { Label("Copy page as image", systemImage: "photo.on.rectangle") }
-            Button {
+            InkMenuItemButton { model.copyPageImage(index) } label: { Label("Copy page as image", systemImage: "photo.on.rectangle") }
+            InkMenuItemButton {
                 if let url = model.exportPage(index) { shared = SharedFile(url: url) }
             } label: {
                 Label("Export page", systemImage: "square.and.arrow.up")
@@ -469,7 +454,7 @@ struct PDFPageThumbnail: View {
     var body: some View {
         let ratio = aspect
         ZStack {
-            Color.white
+            Color.white // ink-content: the paper of a PDF page
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
             }
@@ -518,7 +503,7 @@ private struct BookmarkList: View {
                 List {
                     ForEach(model.bookmarks) { bookmark in
                         let page = bookmark.page ?? 0
-                        Button { model.jump(toPage: page) } label: {
+                        InkTapArea(inList: true) { model.jump(toPage: page) } label: {
                             HStack(spacing: Tokens.Spacing.s3) {
                                 BookmarkRibbon(width: 12)
                                 Text(verbatim: bookmark.title)
@@ -534,14 +519,13 @@ private struct BookmarkList: View {
                             .frame(minHeight: Tokens.Size.hitTarget)
                             .wholeRowTappable()
                         }
-                        .buttonStyle(.plain)
                         .listRowBackground(Color.clear)
                         .accessibilityLabel(Text(verbatim: bookmark.title) + Text(verbatim: ", ") + Text("Page \(page + 1)"))
                         .swipeActions {
-                            Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
+                            InkBarButton("Remove bookmark", systemImage: "bookmark.slash", role: .destructive) { model.remove(bookmark) }
                         }
                         .contextMenu {
-                            Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
+                            InkMenuItemButton("Remove bookmark", systemImage: "bookmark.slash", role: .destructive) { model.remove(bookmark) }
                         }
                     }
                 }
@@ -581,7 +565,7 @@ private struct AnnotationList: View {
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(HighlightPalette.all) { entry in
                     let on = colorsShown.contains(entry.hex)
-                    Button {
+                    InkTapArea {
                         if on { colorsShown.remove(entry.hex) } else { colorsShown.insert(entry.hex) }
                     } label: {
                         Circle()
@@ -592,12 +576,11 @@ private struct AnnotationList: View {
                             .frame(width: 40, height: Tokens.Size.hitTarget)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("\(entry.title) highlight"))
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Spacer(minLength: Tokens.Spacing.s1)
-                Button { showsInk.toggle() } label: {
+                InkTapArea { showsInk.toggle() } label: {
                     Label("Ink", systemImage: "pencil")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(showsInk ? colors.onSurface : colors.onSurfaceMuted)
@@ -607,7 +590,6 @@ private struct AnnotationList: View {
                         .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.s + 2).strokeBorder(showsInk ? colors.outlineStrong : colors.outline, lineWidth: 1))
                         .frame(minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(showsInk ? .isSelected : [])
                 .accessibilityIdentifier("pdf.notes.ink")
             }
@@ -649,7 +631,7 @@ private struct AnnotationList: View {
     }
 
     private func card(_ highlight: DocHighlight) -> some View {
-        Button { model.show(highlight) } label: {
+        InkTapArea { model.show(highlight) } label: {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(HighlightPalette.entry(for: highlight.color)?.color ?? InkColor(hex: highlight.color)?.color ?? .yellow)
@@ -677,15 +659,14 @@ private struct AnnotationList: View {
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .contextMenu {
-            Button { model.activeHighlight = highlight } label: { Label("Edit", systemImage: "pencil") }
-            Button(role: .destructive) { model.delete(highlight) } label: { Label("Delete", systemImage: "trash") }
+            InkMenuItemButton("Edit", systemImage: "pencil") { model.activeHighlight = highlight }
+            InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { model.delete(highlight) }
         }
     }
 
     private func inkCard(_ page: Int) -> some View {
-        Button { model.jump(toPage: page) } label: {
+        InkTapArea { model.jump(toPage: page) } label: {
             HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(colors.accent)
@@ -704,7 +685,6 @@ private struct AnnotationList: View {
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
     /// "Mechanics.pdf.md · 23 notes, kept next to the PDF · Open".
@@ -725,9 +705,7 @@ private struct AnnotationList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let onOpenNotesFile {
-                Button("Open", action: onOpenNotesFile)
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.inkSecondary)
+                InkButton("Open", variant: .secondary, action: onOpenNotesFile)
                     .accessibilityIdentifier("pdf.notes.open")
             }
         }
@@ -835,28 +813,15 @@ struct DocumentSearchPanel: View {
                         }
                         .accessibilityIdentifier("pdf.search.field")
                     if !model.searchQuery.isEmpty {
-                        Button { model.clearSearch() } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(colors.onSurfaceMuted)
-                                .frame(width: 32, height: Tokens.Size.hitTarget)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("Clear"))
+                        InkIconButton("Clear", systemImage: "xmark.circle.fill") { model.clearSearch() }
                     }
                 }
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
                 if let onClose {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(colors.onSurface)
-                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Close"))
-                    .accessibilityIdentifier("pdf.search.close")
+                    InkIconButton("Close", systemImage: "xmark", action: onClose)
+                        .accessibilityIdentifier("pdf.search.close")
                 }
             }
             .padding([.horizontal, .top], Tokens.Spacing.s3)
@@ -889,7 +854,7 @@ struct DocumentSearchPanel: View {
                                 ForEach(group.rows) { row in
                                     resultRow(row)
                                         .id(row.id)
-                                        .listRowBackground(focused == row.id ? colors.accentContainer.opacity(0.5) : Color.clear)
+                                        .listRowBackground(focused == row.id ? colors.surface.mix(with: colors.accentContainer, by: 0.5) : Color.clear)
                                 }
                             } header: {
                                 HStack {
@@ -926,7 +891,7 @@ struct DocumentSearchPanel: View {
     }
 
     private func resultRow(_ row: Row) -> some View {
-        Button { show(row) } label: {
+        InkTapArea(inList: true) { show(row) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
                 Text(verbatim: model.pageLabel(row.page))
                     .font(.footnote.weight(.semibold))
@@ -940,7 +905,6 @@ struct DocumentSearchPanel: View {
             }
             .wholeRowTappable()
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(row.page + 1)") + Text(verbatim: ", " + DocSnippet.plain(row.snippet)))
     }
 
@@ -953,29 +917,18 @@ struct DocumentSearchPanel: View {
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurface)
             Spacer()
-            Button {
+            InkIconButton("Previous result", systemImage: "chevron.up") {
                 let i = ((index ?? 0) - 1 + rows.count) % rows.count
                 show(rows[i])
-            } label: {
-                Image(systemName: "chevron.up")
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Previous result"))
             .accessibilityIdentifier("pdf.search.previous")
-            Button {
+            InkIconButton("Next result", systemImage: "chevron.down") {
                 let i = index.map { ($0 + 1) % rows.count }
                     ?? rows.firstIndex { $0.page >= model.currentPage } ?? 0
                 show(rows[i])
-            } label: {
-                Image(systemName: "chevron.down")
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Next result"))
             .accessibilityIdentifier("pdf.search.next")
         }
-        .buttonStyle(.plain)
         .foregroundStyle(colors.onSurface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s1)
