@@ -309,9 +309,12 @@ struct PDFReaderView: View {
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
                 // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).
+                // A tap outside the excerpt pen's menu closes it.
                 .simultaneousGesture(
-                    SpatialTapGesture().onEnded { middleTap(at: $0.location) },
-                    including: annotating ? .subviews : .all
+                    SpatialTapGesture().onEnded {
+                        if model.excerptArea?.fromPen == true { closeExcerpt() } else { middleTap(at: $0.location) }
+                    },
+                    including: annotating && model.excerptArea?.fromPen != true ? .subviews : .all
                 )
                 .accessibilityAction(named: barsHidden ? Text("Show controls") : Text("Hide controls")) { toggleBars() }
             // Main: a page inserted after a PDF page, over the PDF.
@@ -797,8 +800,11 @@ struct PDFReaderView: View {
         guard model.pageCount > 0 else { return "" }
         let page: String
         let label = model.pdf.page(at: model.currentPage)?.label
+        let inserted = model.pageEntries.count - model.pageCount
         if let label, label != String(model.currentPage + 1) {
             page = L10n.tr("Page \(label) · \(model.currentPage + 1) of \(model.pageCount)")
+        } else if inserted > 0 {
+            page = L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount) · \(inserted) inserted page")
         } else {
             page = L10n.tr("Page \(model.currentPage + 1) of \(model.pageCount)")
         }

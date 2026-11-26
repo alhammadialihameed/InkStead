@@ -230,7 +230,7 @@ final class CoreGapsUITests: XCTestCase {
         // The underline is among the notes.
         app.buttons["pdf.sidebar.notes"].firstMatch.tap()
         sleep(1)
-        XCTAssertFalse(app.staticTexts["No notes yet"].firstMatch.exists, "the underline is not among the notes")
+        XCTAssertFalse(app.descendants(matching: .any)["pdf.notes.none"].firstMatch.exists, "the underline is not among the notes")
         shot("pdf-notes", app)
     }
 

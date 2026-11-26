@@ -34,6 +34,10 @@ extension DemoContent {
         if ProcessInfo.processInfo.arguments.contains("-demo.readerStates") {
             seedReaderStates(backend)
         }
+        // PDFPanelsUITests: an empty excerpt collection for Mechanics.
+        if ProcessInfo.processInfo.arguments.contains("-demo.emptyCollection"), (try? backend.item("Excerpts - Mechanics.md")) == nil {
+            _ = try? backend.createNote(in: "", title: "Excerpts - Mechanics")
+        }
     }
 
     static func seedReaderStates(_ backend: LibraryBackend) {
