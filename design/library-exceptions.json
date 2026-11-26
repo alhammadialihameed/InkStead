@@ -538,9 +538,6 @@
     "apple/Inkstead/Sync/WebDavSync.swift": {
       "raw-control": 3
     },
-    "apple/Inkstead/Tasks/TaskCorrect.swift": {
-      "raw-control": 1
-    },
     "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
       "raw-control": 21
     },

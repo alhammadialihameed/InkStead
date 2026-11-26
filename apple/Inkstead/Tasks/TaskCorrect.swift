@@ -135,7 +135,7 @@ struct TaskCorrectView: View {
                         .accessibilityIdentifier("tasks.correct.none")
                 } else {
                     ForEach(Array(words.indices), id: \.self) { index in
-                        TextField(text: binding(index)) {
+                        TextField(text: binding(index)) { // ink-native: per-word fields step focus by index (FocusState<Int?>), which InkTextField's Bool focus can't express yet
                             Text(verbatim: CG.tr("Word \(index + 1)"))
                         }
                         .textFieldStyle(.roundedBorder)
