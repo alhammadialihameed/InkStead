@@ -953,7 +953,7 @@ internal fun InksteadMark(modifier: Modifier) {
     Canvas(modifier) {
         val k = size.minDimension / 120f
         drawRoundRect(
-            Brush.linearGradient(listOf(Color(0xFF18B3C4), Color(0xFF00687A), Color(0xFF00313A)), Offset.Zero, Offset(size.width, size.height)),
+            Brush.linearGradient(listOf(Color(0xFF18B3C4), Color(0xFF00687A), Color(0xFF00313A)), Offset.Zero, Offset(size.width, size.height)), // ink-content: the Inkstead mark in its brand colors (design/logo/inkstead-mark.svg)
             cornerRadius = CornerRadius(27 * k),
         )
         val arch = androidx.compose.ui.graphics.Path().apply {
@@ -963,7 +963,7 @@ internal fun InksteadMark(modifier: Modifier) {
             lineTo(88 * k, 96 * k)
             close()
         }
-        drawPath(arch, Color.White)
+        drawPath(arch, Color.White) // ink-content: the Inkstead mark in its brand colors (design/logo/inkstead-mark.svg)
         val door = androidx.compose.ui.graphics.Path().apply {
             moveTo(52 * k, 96 * k)
             lineTo(52 * k, 72 * k)
@@ -972,7 +972,7 @@ internal fun InksteadMark(modifier: Modifier) {
             close()
         }
         drawPath(door, InkTokens.Ink.hlYellow)
-        drawCircle(Color(0xFF00687A), 5 * k, Offset(60 * k, 46 * k))
+        drawCircle(Color(0xFF00687A), 5 * k, Offset(60 * k, 46 * k)) // ink-content: the Inkstead mark in its brand colors (design/logo/inkstead-mark.svg)
     }
 }
 

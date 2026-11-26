@@ -333,7 +333,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             val page = session.currentPage
             val size = session.notebook.pageSize(page)
             val look = PageLook(
-                paper = android.graphics.Color.WHITE,
+                paper = android.graphics.Color.WHITE, // ink-content: a PDF page renders on white paper, as the file draws it
                 marginWidth = session.notebook.margin(page),
                 marginLine = lookColors.marginLine,
                 highlights = session.highlights.filter { it.page == page },

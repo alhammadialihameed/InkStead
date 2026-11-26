@@ -317,7 +317,7 @@ class PageLook(
     /** Text values, checkmarks and radio dots of [formValues], in black like the form overlay. */
     fun drawFieldValues(canvas: Canvas, p: Paint) {
         if (formValues.isEmpty()) return
-        p.color = android.graphics.Color.BLACK
+        p.color = android.graphics.Color.BLACK // ink-content: page content in black, as the PDF draws it
         for (f in formValues) {
             val r = f.rect
             when (f.kind) {

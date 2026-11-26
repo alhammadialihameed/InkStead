@@ -93,7 +93,7 @@ fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
             .semantics { contentDescription = description }
             .testTag("pairingQr"),
     ) {
-        drawRect(Color.White)
+        drawRect(Color.White) // ink-content: a QR code is black on white so every camera reads it
         val m = matrix ?: return@Canvas
         val quiet = 4
         val cell = size.minDimension / (m.size + 2 * quiet)
@@ -101,7 +101,7 @@ fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
             for (x in 0 until m.size) {
                 if (m[x, y]) {
                     // A hair of overlap so no seams show between modules.
-                    drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell + 0.5f, cell + 0.5f))
+                    drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell + 0.5f, cell + 0.5f)) // ink-content: a QR code is black on white so every camera reads it
                 }
             }
         }
@@ -377,7 +377,7 @@ private fun PairingWords(words: List<String>, modifier: Modifier = Modifier) {
 @Composable
 private fun QrCard(payload: String, modifier: Modifier = Modifier) {
     Surface(
-        color = Color.White,
+        color = Color.White, // ink-content: a QR code is black on white so every camera reads it
         shape = MaterialTheme.shapes.large,
         border = androidx.compose.foundation.BorderStroke(1.dp, LocalInkColors.current.outline),
         modifier = modifier,
@@ -389,7 +389,7 @@ private fun QrCard(payload: String, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth(0.2f)
                     .aspectRatio(1f)
-                    .background(Color.White, MaterialTheme.shapes.small),
+                    .background(Color.White, MaterialTheme.shapes.small), // ink-content: a QR code is black on white so every camera reads it
             ) {
                 org.inkstead.app.ui.BrandMark(Modifier.fillMaxSize(0.7f))
             }
