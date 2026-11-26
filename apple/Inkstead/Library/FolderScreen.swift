@@ -11,7 +11,7 @@ struct FolderViewOptions: Codable, Equatable {
     }
 
     var layout: Layout = .grid
-    /// Flow 1: "Last edited", newest first, until a folder gets its own order.
+    /// Flow 1: "Date edited", newest first, until a folder gets its own order.
     var sort = SortSpec(key: .modified, ascending: false, foldersFirst: true)
 
     private static func key(_ path: String) -> String { "library.view." + path }
@@ -32,20 +32,36 @@ struct FolderViewOptions: Codable, Equatable {
 }
 
 extension SortKey {
-    /// The order's name over the items ("Last edited ⌄", flow 1).
-    var headingTitle: LocalizedStringKey {
-        self == .modified ? "Last edited" : title
-    }
+    /// The order's name on the sort button over the items: the same word as in its menu ("Date edited", flow 1).
+    var headingTitle: LocalizedStringKey { title }
 
     var title: LocalizedStringKey {
         switch self {
         case .name: "Name"
-        case .modified: "Date modified"
+        case .modified: "Date edited"
         case .created: "Date created"
         case .size: "Size"
         case .kind: "Kind"
         }
     }
+
+    /// The direction in the field's own words (flow 1 `sort-menu`): the first is the descending one for dates and
+    /// sizes ("Newest first"), the ascending one for words ("A to Z").
+    var directions: [SortDirection] {
+        switch self {
+        case .name, .kind: [SortDirection(ascending: true, title: "A to Z"), SortDirection(ascending: false, title: "Z to A")]
+        case .modified, .created:
+            [SortDirection(ascending: false, title: "Newest first"), SortDirection(ascending: true, title: "Oldest first")]
+        case .size: [SortDirection(ascending: false, title: "Largest first"), SortDirection(ascending: true, title: "Smallest first")]
+        }
+    }
+}
+
+/// One direction of a sort, in the sort menu.
+struct SortDirection: Identifiable {
+    let ascending: Bool
+    let title: LocalizedStringKey
+    var id: Bool { ascending }
 }
 
 /// The file types Import accepts in M2: Markdown, plain text and images.
@@ -73,8 +89,9 @@ struct FolderScreen: View {
 
     @State private var items: [LibraryEntry] = []
     @State private var recents: [LibraryEntry] = []
-    /// M9: pinned items, on the library home.
-    @State private var pinned: [LibraryEntry] = []
+    /// All notes: whether the library has folders, so an All notes without notes says so instead of showing the
+    /// empty library.
+    @State private var hasFolders = false
     /// M8: shared items shown in this folder (mounts).
     @State private var mounts: [CollabMount] = []
     /// When each recent item was opened or edited here, read with the list
@@ -209,7 +226,7 @@ struct FolderScreen: View {
                     .listRowBackground(colors.surface)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         InkMenuItemButton(role: .destructive) { store.trash(entry) } label: {
-                            Label("Delete", systemImage: "trash")
+                            Label("Move to trash", systemImage: "trash")
                         }
                     }
                     .contextMenu { menu(for: entry) }
@@ -254,9 +271,6 @@ struct FolderScreen: View {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
             IndexBanner()
-            if path.isEmpty, !pinned.isEmpty {
-                PinnedStrip(items: pinned) { activate($0) }
-            }
             if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     Text("Recent")
@@ -280,7 +294,20 @@ struct FolderScreen: View {
                 }
             }
             if isLoaded, items.isEmpty, mounts.isEmpty {
-                if path.isEmpty {
+                if path.isEmpty, hasFolders {
+                    // Decision 4: All notes lists notes only; the folders are in the sidebar / on the Notes home.
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                        Text("No notes yet")
+                            .font(.headline)
+                            .foregroundStyle(colors.onSurface)
+                        Text("The notes in your folders show up here, newest first.")
+                            .font(.subheadline)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("library.noNotes")
+                } else if path.isEmpty {
                     // Flow 1, Empty library A1.
                     LibraryStart(
                         onNotebook: { newNotebook() },
@@ -306,7 +333,7 @@ struct FolderScreen: View {
         }
     }
 
-    /// Flow 1: "All notes, 16 shown" over the items, with the order beside it.
+    /// Flow 1: "All notes  128" over the items, with the order beside it.
     /// At the accessibility text sizes the order goes under the heading (HIG: Typography, larger
     /// text sizes); beside it the heading was squeezed into a narrow column on an iPhone.
     private var sectionHeading: some View {
@@ -314,10 +341,17 @@ struct FolderScreen: View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3))
         return layout {
-            Text("\(title), \(items.count) shown")
-                .font(.headline)
-                .foregroundStyle(colors.onSurface)
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                Text(verbatim: title)
+                    .font(.headline)
+                    .foregroundStyle(colors.onSurface)
+                Text(items.count, format: .number)
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("library.heading")
             if !stacked { Spacer() }
             InkMenuButton {
                 InkPicker(selection: $options.sort.key, kind: .inline) {
@@ -328,8 +362,9 @@ struct FolderScreen: View {
                     Text("Sort by")
                 }
                 InkPicker(selection: $options.sort.ascending, kind: .inline) {
-                    Text("Ascending").tag(true)
-                    Text("Descending").tag(false)
+                    ForEach(options.sort.key.directions) { direction in
+                        Text(direction.title).tag(direction.ascending)
+                    }
                 } label: {
                     Text("Order")
                 }
@@ -338,8 +373,8 @@ struct FolderScreen: View {
                 }
             } label: {
                 HStack(spacing: Tokens.Spacing.s1) {
+                    Image(systemName: "arrow.up.arrow.down").font(.caption.weight(.semibold))
                     Text(options.sort.key.headingTitle)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(colors.accent)
@@ -386,25 +421,35 @@ struct FolderScreen: View {
 
             if sizeClass != .compact { importMenu }
 
+            // Decision 3 (2026-11-26): Notebook, Note, Whiteboard, Recording, Folder, then More with Scan document
+            // and Import… first and the other kinds after them (owner list 7).
             InkMenuButton {
                 InkMenuItemButton { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
                     .accessibilityIdentifier("new.notebook")
-                InkMenuItemButton { newNote() } label: { Label("Markdown note", systemImage: "doc.text") }
+                InkMenuItemButton { newNote() } label: { Label("Note", systemImage: "doc.text") }
                     .accessibilityIdentifier("new.note")
-                NewCanvasItems(parent: path, origin: title)
+                NewCanvasItems(parent: path, origin: title, show: .whiteboard)
+                InkMenuItemButton { newRecording() } label: { Label("Recording", systemImage: "mic") }
+                    .accessibilityIdentifier("new.recording")
                 InkMenuItemButton { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
                     .accessibilityIdentifier("new.folder")
-                Divider()
-                KnowledgeNewMenuItems(parent: path)
-                Divider()
-                InkMenuItemButton { store.openImport(into: path) } label: { Label("Import", systemImage: "square.and.arrow.down") }
-                // Flow 10: scan paper into this folder.
-                InkMenuItemButton { store.startScan(in: path) } label: {
-                    Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
+                InkMenuButton {
+                    // Flow 10: scan paper into this folder.
+                    InkMenuItemButton { store.startScan(in: path) } label: {
+                        Label("Scan document", systemImage: "doc.viewfinder")
+                    }
+                    .accessibilityIdentifier("new.scan")
+                    InkMenuItemButton { store.openImport(into: path) } label: { Label("Import…", systemImage: "square.and.arrow.down") }
+                        .accessibilityIdentifier("new.import")
+                    Divider()
+                    NewCanvasItems(parent: path, origin: title, show: .planner)
+                    KnowledgeNewMenuItems(parent: path)
+                    InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
+                        .accessibilityIdentifier("new.webPage")
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
                 }
-                .accessibilityIdentifier("new.scan")
-                InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
-                    .accessibilityIdentifier("new.webPage")
+                .accessibilityIdentifier("new.more")
             } label: {
                 ToolbarWordButton(title: "New", systemImage: "plus", iconOnly: typeSize.isAccessibilitySize)
             }
@@ -518,7 +563,8 @@ struct FolderScreen: View {
             .accessibilityIdentifier("item.shareWithPeople")
         }
         Divider()
-        InkMenuItemButton(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
+        InkMenuItemButton(role: .destructive) { store.trash(entry) } label: { Label("Move to trash", systemImage: "trash") }
+            .accessibilityIdentifier("item.trash")
     }
 
     private func startRename(_ entry: LibraryEntry) {
@@ -549,6 +595,12 @@ struct FolderScreen: View {
         if let entry = store.createNotebook(in: path) { store.open(entry, from: title) }
     }
 
+    /// Flow 1: a recording starts in a new voice note.
+    private func newRecording() {
+        VoiceNotesRequest.recordOnOpen = true
+        store.sectionRequest = .voiceNotes
+    }
+
     private func newNote() {
         // A folder with a default template starts its notes from it (MD-11 step 7).
         if let template = KnowledgeSettings.shared.folderTemplate(path) {
@@ -571,17 +623,19 @@ struct FolderScreen: View {
         let path = path
         let sort = options.sort
         let isRoot = path.isEmpty
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], [LibraryEntry]) in
-            let items = (try? backend.listFolder(path, sort: sort)) ?? []
+        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], Bool) in
+            // Decision 4: All notes is every note across the folders; a folder is its own items. Pinned first in
+            // both (decision 5: no separate Pinned section, the badge says it).
+            let all: (notes: [LibraryEntry], hasFolders: Bool)? = isRoot ? AllNotes.list(backend, sort: sort) : nil
+            let items = all?.notes ?? AllNotes.pinnedFirst((try? backend.listFolder(path, sort: sort)) ?? [], foldersFirst: sort.foldersFirst)
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []
-            let pinned = isRoot ? ((try? backend.pinnedItems()) ?? []) : []
-            return (items, recents, pinned)
+            return (items, recents, all?.hasFolders ?? false)
         }.value
         items = result.0
         recents = result.1
-        pinned = result.2
+        hasFolders = result.2
         mounts = store.mounts(in: path)
         isLoaded = true
     }
@@ -700,7 +754,7 @@ struct ItemActions: ViewModifier {
             .accessibilityAction(named: Text(verbatim: LK.tr(entry.pinned ? "Unpin" : "Pin"))) { store.togglePin(entry) }
             .accessibilityAction(named: Text("Rename")) { rename(entry) }
             .accessibilityAction(named: Text("Move to…")) { move(entry) }
-            .accessibilityAction(named: Text("Delete")) { store.trash(entry) }
+            .accessibilityAction(named: Text("Move to trash")) { store.trash(entry) }
     }
 }
 

@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+
+/// All notes is every note in the library, across its folders, with no folder tiles (flow 1, decision 4,
+/// 2026-11-26), pinned ones first (decision 5). The core lists one folder at a time, so the app walks the folders,
+/// within bounds so a huge library never makes the home slow (as `TodayItems`). Runs off the main thread.
+enum AllNotes {
+    static let folderLimit = 500
+    static let entryLimit = 10_000
+
+    /// Every note, notebook and file under the library's top, sorted as `sort` asks, pinned first.
+    static func list(_ backend: LibraryBackend, sort: SortSpec) -> (notes: [LibraryEntry], hasFolders: Bool) {
+        var notes: [LibraryEntry] = []
+        var folders = [""]
+        var visited = 0
+        var hasFolders = false
+        while !folders.isEmpty, visited < folderLimit, notes.count < entryLimit {
+            let folder = folders.removeFirst()
+            visited += 1
+            for entry in (try? backend.listFolder(folder, sort: SortSpec())) ?? [] {
+                if entry.kind == .folder {
+                    hasFolders = true
+                    folders.append(entry.path)
+                } else if notes.count < entryLimit {
+                    notes.append(entry)
+                }
+            }
+        }
+        return (sorted(notes, by: sort), hasFolders)
+    }
+
+    /// How many notes All notes lists, for the sidebar's count.
+    static func count(_ backend: LibraryBackend) -> Int {
+        list(backend, sort: SortSpec()).notes.count
+    }
+
+    /// `entries` in the order `sort` asks, then pinned first (keeping that order within each group). Folders first
+    /// where `sort.foldersFirst`, as the core orders one folder.
+    static func sorted(_ entries: [LibraryEntry], by sort: SortSpec) -> [LibraryEntry] {
+        let ordered = entries.sorted { a, b in
+            let order = compare(a, b, key: sort.key)
+            if order == .orderedSame { return a.name.localizedStandardCompare(b.name) == .orderedAscending }
+            return sort.ascending ? order == .orderedAscending : order == .orderedDescending
+        }
+        return pinnedFirst(ordered, foldersFirst: sort.foldersFirst)
+    }
+
+    /// Pinned items first, each group in the order it came in; folders lead each group when asked.
+    static func pinnedFirst(_ entries: [LibraryEntry], foldersFirst: Bool = true) -> [LibraryEntry] {
+        func rank(_ entry: LibraryEntry) -> Int {
+            (entry.pinned ? 0 : 2) + (foldersFirst && entry.kind != .folder ? 1 : 0)
+        }
+        return entries.enumerated()
+            .sorted { rank($0.element) != rank($1.element) ? rank($0.element) < rank($1.element) : $0.offset < $1.offset }
+            .map(\.element)
+    }
+
+    private static func compare(_ a: LibraryEntry, _ b: LibraryEntry, key: SortKey) -> ComparisonResult {
+        func order<T: Comparable>(_ x: T, _ y: T) -> ComparisonResult { x < y ? .orderedAscending : x > y ? .orderedDescending : .orderedSame }
+        switch key {
+        case .name: return a.name.localizedStandardCompare(b.name)
+        case .modified: return order(a.modifiedMs, b.modifiedMs)
+        case .created: return order(a.createdMs, b.createdMs)
+        case .size: return order(a.size, b.size)
+        case .kind: return order(a.kind.rawValue, b.kind.rawValue)
+        }
+    }
+}

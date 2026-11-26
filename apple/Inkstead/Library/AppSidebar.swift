@@ -81,7 +81,8 @@ struct AppSidebar: View {
                 let open = ((try? box.value.knowledge?.tasks(TaskQuery())) ?? []).filter { !$0.done }
                 var counts: [LibrarySection: Int] = [
                     .pinned: (try? box.value.pinnedItems().count) ?? 0,
-                    .allNotes: (try? box.value.listFolder("", sort: SortSpec()).count) ?? 0,
+                    // Decision 4: every note across the folders, as All notes lists them.
+                    .allNotes: AllNotes.count(box.value),
                 ]
                 if box.value.knowledge != nil { counts[.tasks] = open.count }
                 var perView: [String: Int] = [:]
@@ -260,6 +261,15 @@ private struct SidebarFolderRow: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                // All notes has no folder tiles now (decision 4), so a folder's own actions are here, as in Files.
+                .contextMenu {
+                    LooksMenuItems(entry: folder)
+                    Divider()
+                    InkMenuItemButton(role: .destructive) { store.trash(folder) } label: {
+                        Label("Move to trash", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("item.trash")
+                }
                 .accessibilityIdentifier("sidebar.folder")
             }
             .padding(.leading, CGFloat(depth) * Tokens.Spacing.s4)
