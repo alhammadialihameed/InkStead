@@ -67,7 +67,8 @@ public struct InkSearchField: View {
         // One layout around one text field. ViewThatFits held two copies of the field, and when Clear appeared
         // after the first letter in a narrow place (the PDF reader's search panel) it changed to the other copy,
         // whose text field took over without the focus: typing stopped after one letter.
-        Self.layout(for: typeSize) {
+        let layout = Self.layout(for: typeSize)
+        layout {
             field(look)
             cancel(look)
         }
