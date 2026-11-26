@@ -284,24 +284,6 @@
     "apple/Inkstead/Library/TrashScreen.swift": {
       "raw-control": 9
     },
-    "apple/Inkstead/Markdown/BlockOverlays.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/Markdown/MarkdownEditorView.swift": {
-      "raw-control": 34,
-      "token-opacity": 4
-    },
-    "apple/Inkstead/Markdown/NoteGraphPanel.swift": {
-      "raw-control": 9,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Markdown/NoteInfoPanel.swift": {
-      "raw-control": 15,
-      "token-opacity": 3
-    },
-    "apple/Inkstead/Markdown/PropertiesOverlay.swift": {
-      "raw-control": 3
-    },
     "apple/Inkstead/Math/CanvasRenderer+Math.swift": {
       "fixed-color": 3
     },

@@ -116,17 +116,14 @@ struct NotePropertyChips: View {
             ForEach(properties) { property in
                 if PropertyChip.isTags(property) {
                     ForEach(property.listValues, id: \.self) { tag in
-                        Button(action: onOpenInfo) { TagChip(tag: tag) }
-                            .buttonStyle(.plain)
+                        InkTapArea(action: onOpenInfo) { TagChip(tag: tag) }
                     }
                 } else if property.key.lowercased() == "status" {
-                    Button(action: onCycleStatus) { PropertyChip(property: property) }
-                        .buttonStyle(.plain)
+                    InkTapArea(action: onCycleStatus) { PropertyChip(property: property) }
                         .accessibilityLabel(Text(k: "Status \(property.displayValue), tap to change"))
                         .accessibilityIdentifier("note.status")
                 } else if !property.displayValue.isEmpty {
-                    Button(action: onOpenInfo) { PropertyChip(property: display(property)) }
-                        .buttonStyle(.plain)
+                    InkTapArea(action: onOpenInfo) { PropertyChip(property: display(property)) }
                 }
             }
         }
