@@ -3,7 +3,7 @@
 import { ItemReplay, Rect, WatercolorPaint } from 'libinkstead_ohos.so';
 import { ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint } from '../editor/DarkPages';
-import { canvasColor } from '../editor/InkGeometry';
+import { canvasColor, INK_BLACK_CORE } from '../editor/InkGeometry';
 import { ArtText, CanvasObject, LayerInfo, StrokeViewM4, TemplateArt } from './CanvasApi';
 import {
   checkboxOf,
@@ -572,7 +572,7 @@ function drawFill(ctx: CanvasRenderingContext2D, o: CanvasObject, json: Json): v
     }
   }
   path.closePath();
-  const color = jStr(json, 'color', '#FFD633').substring(0, 7);
+  const color = jStr(json, 'color', '#FFD633').substring(0, 7); // ink-content: a sticky note's default yellow, part of the page
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, jNum(json, 'opacity', 0.6)));
   ctx.fillStyle = color;
@@ -616,7 +616,7 @@ export function drawObject(ctx: CanvasRenderingContext2D, o: CanvasObject, env: 
     default:
       // Formulas and graphs (M5) come from the canvas API as unknown kinds.
       if (!drawMathObject(ctx, json, r.x, r.y, r.width, r.height,
-        inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), env.hair()) &&
+        inkDisplayColor(INK_BLACK_CORE, 1, 'text', env.paint, env.colors), env.hair()) &&
         !withRotationDone(ctx, o, r, () => drawStickyNote(ctx, o, env.hair(), env.editing, env.fontFamily)) &&
         !withRotationDone(ctx, o, r, () => drawVideoFrame(ctx, o, (src: string, x: number, y: number, w: number,
           h: number) => env.drawImage(ctx, src, x, y, w, h, [])))) {
@@ -785,7 +785,7 @@ export function drawTable(ctx: CanvasRenderingContext2D, o: CanvasObject, t: Tab
         ctx.rect(x, y, t.cols[c].w, row.h);
         ctx.clip();
         drawMarkdown(ctx, row.header ? `**${md}**` : md, x + 4, y + 2, t.cols[c].w - 8, 12,
-          inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), t.rtl ? 'end' : 'start', env.fontFamily,
+          inkDisplayColor(INK_BLACK_CORE, 1, 'text', env.paint, env.colors), t.rtl ? 'end' : 'start', env.fontFamily,
           env.colors.accent);
         ctx.restore();
       }
@@ -1009,7 +1009,7 @@ export function midpointOf(p: number[]): number[] {
 
 function drawCheckbox(ctx: CanvasRenderingContext2D, r: Rect, checked: boolean, env: RenderEnv): void {
   const s = Math.min(r.width, r.height);
-  const ink = inkDisplayColor('#1A1A1AFF', 1, 'ballpoint', env.paint, env.colors);
+  const ink = inkDisplayColor(INK_BLACK_CORE, 1, 'ballpoint', env.paint, env.colors);
   ctx.strokeStyle = ink;
   ctx.lineWidth = Math.max(1, s / 12);
   roundRect(ctx, r.x, r.y, s, s, s * 0.18);
@@ -1056,7 +1056,7 @@ export function drawTemplateArt(ctx: CanvasRenderingContext2D, art: TemplateArt,
 
 function drawArtText(ctx: CanvasRenderingContext2D, t: ArtText, env: RenderEnv, family: string): void {
   ctx.font = `${t.weight >= 600 ? 'bold ' : ''}${t.size}px ${family}`;
-  ctx.fillStyle = inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors);
+  ctx.fillStyle = inkDisplayColor(INK_BLACK_CORE, 1, 'text', env.paint, env.colors);
   const align = t.align === 'center' ? 'center' : ((t.align === 'end') !== t.rtl ? 'right' : 'left');
   ctx.textAlign = align;
   ctx.fillText(t.text, t.x, t.y);

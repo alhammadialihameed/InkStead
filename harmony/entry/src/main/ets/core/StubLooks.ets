@@ -22,6 +22,7 @@ function cover(id: string, name: string, color: string): BuiltinCover {
 }
 
 const STUB_COVERS: BuiltinCover[] = [
+  // ink-content-begin: the built-in cover art colors (stub of the core's covers)
   cover('navy-linen', 'Navy linen', '#1F3A5F'),
   cover('forest-linen', 'Forest linen', '#2F5D46'),
   cover('coral-dots', 'Coral dots', '#E06A55'),
@@ -34,6 +35,7 @@ const STUB_COVERS: BuiltinCover[] = [
   cover('mint-blocks', 'Mint blocks', '#8CC7AE'),
   cover('ink-marble', 'Ink marble', '#22252B'),
   cover('kraft', 'Kraft', '#B88A5A')
+  // ink-content-end
 ];
 
 export function stubBuiltinCovers(): BuiltinCover[] {

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.collab
 
+import org.inkstead.app.design.onSwatch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +40,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -198,19 +198,8 @@ fun Modifier.peerCursors(peers: List<Peer>, textLength: Int, mapping: OffsetMapp
     }
 }
 
-/**
- * The words on a collaborator's own [color]: the ink palette's black or the light theme's page white, whichever
- * contrasts more, so a light person color (yellow, light green) gets dark words and a deep one light words.
- */
-internal fun onPeerColor(color: Color): Color {
-    val dark = InkTokens.Ink.inkBlack
-    val light = InkTokens.Theme.LIGHT.colors.page
-    fun ratio(a: Color, b: Color): Float {
-        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (hi + 0.05f) / (lo + 0.05f)
-    }
-    return if (ratio(color, dark) >= ratio(color, light)) dark else light
-}
+/** The words on a collaborator's own [color]: black or white by contrast ([onSwatch]). */
+internal fun onPeerColor(color: Color): Color = onSwatch(color)
 
 /** A small name tag in [color] whose bottom-left corner is at [at]. */
 private fun DrawScope.nameLabel(measurer: TextMeasurer, name: String, color: Color, at: Offset) {

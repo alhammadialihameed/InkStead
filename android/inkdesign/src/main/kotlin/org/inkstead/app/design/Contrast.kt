@@ -2,6 +2,8 @@
 
 package org.inkstead.app.design
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
 /**
@@ -39,3 +41,20 @@ fun InkTokens.Colors.withMoreContrast(): InkTokens.Colors = InkTokens.Colors(
     lasso = lasso,
     scrim = scrim,
 )
+
+/**
+ * The mark or words on a color that isn't a theme pair (a swatch, a folder color, a collaborator's color): the ink
+ * palette's black or the light theme's page white, whichever contrasts more. A light color (yellow, light green)
+ * gets black, a deep one white; the same rule as HarmonyOS's onSwatch.
+ */
+fun onSwatch(color: Color): Color {
+    val dark = InkTokens.Ink.inkBlack
+    val light = InkTokens.Theme.LIGHT.colors.page
+    return if (contrastRatio(color, dark) >= contrastRatio(color, light)) dark else light
+}
+
+/** WCAG contrast ratio between two colors, 1 to 21. */
+fun contrastRatio(a: Color, b: Color): Float {
+    val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (hi + 0.05f) / (lo + 0.05f)
+}

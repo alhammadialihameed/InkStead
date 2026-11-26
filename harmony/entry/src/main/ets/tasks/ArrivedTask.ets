@@ -19,7 +19,7 @@ import { AppSettings } from '../common/AppSettings';
 import { SearchJump, setSearchJump } from '../search/SearchModel';
 import { ReminderScheduler } from './ReminderScheduler';
 import { Arrival, ARRIVED_KEY, arrivalFor, decodeArrival, encodeArrival } from './ArrivedRules';
-import { InkButton, InkButtonVariant, InkToolbarButton } from 'inkdesign';
+import { InkButton, InkButtonVariant, inkPanelShadow, InkToolbarButton } from 'inkdesign';
 
 export { ARRIVED_KEY } from './ArrivedRules';
 
@@ -141,7 +141,7 @@ export struct ArrivedTaskBar {
       .borderRadius(18)
       .backgroundColor(this.c().surfaceRaised)
       .border({ width: 1, color: this.c().outline })
-      .shadow({ radius: 16, color: '#22102022', offsetY: 4 })
+      .shadow(inkPanelShadow(false, 16))
       .id('arrivedBar')
     }
   }

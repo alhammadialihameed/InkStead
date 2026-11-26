@@ -87,17 +87,18 @@ export struct OcclusionEditor {
             .objectFit(ImageFit.Fill)
             .width('100%')
             .aspectRatio(Math.max(0.1, this.draft.box.width / Math.max(1, this.draft.box.height)))
-            .backgroundColor(Color.White)
+            .backgroundColor(Color.White) // ink-content: the picture's own white behind its transparent parts
           ForEach(this.draft.shapes, (m: OcclusionMask, i: number) => {
             Text(`${i + 1}`)
               .fontSize(TypeSize.footnote)
               .fontWeight(FontWeights.title)
-              .fontColor(Color.White)
+              .fontColor(i === this.selected ? this.c().onDanger : this.c().onAccent)
               .textAlign(TextAlign.Center)
               .position({ x: m.x * this.boxW, y: m.y * this.boxH })
               .width(m.width * this.boxW)
               .height(m.height * this.boxH)
-              .backgroundColor(i === this.selected ? '#E6E53935' : '#CC2C8C99')
+              .backgroundColor(i === this.selected ? this.c().danger : this.c().accent)
+              .opacity(0.85)
               .borderRadius(3)
               .onClick(() => {
                 this.selected = this.selected === i ? -1 : i;
@@ -108,7 +109,7 @@ export struct OcclusionEditor {
               .position({ x: Math.min(this.drag[0], this.drag[2]), y: Math.min(this.drag[1], this.drag[3]) })
               .width(Math.abs(this.drag[2] - this.drag[0]))
               .height(Math.abs(this.drag[3] - this.drag[1]))
-              .border({ width: 2, color: '#2C8C99', style: BorderStyle.Dashed })
+              .border({ width: 2, color: this.c().accent, style: BorderStyle.Dashed })
           }
         }
         .width('100%')

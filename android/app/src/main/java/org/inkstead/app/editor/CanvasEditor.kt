@@ -739,7 +739,7 @@ fun shareSelectionImage(context: android.content.Context, editor: org.inkstead.a
     val h = ((b.height + 2 * pad) * k).toInt().coerceIn(1, 4096)
     val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bitmap)
-    c.drawColor(android.graphics.Color.WHITE)
+    c.drawColor(android.graphics.Color.WHITE) // ink-content: exported picture of the selection on white paper, as it prints
     c.scale(k, k)
     c.translate(pad - b.x, pad - b.y)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL }

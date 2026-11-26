@@ -20,7 +20,7 @@ import { isStatusKey, statusColors } from '../knowledge/Flow3Logic';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
 import { cleanTag, propertyKey } from './PropertyLine';
 import { aiTextMenu } from '../ai/AiTextMenu';
-import { InkButton, InkButtonVariant, InkTextField, InkToolbarButton } from 'inkdesign';
+import { InkButton, InkButtonVariant, inkPanelShadow, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** The Details of the info panel and the note's tags, read from the text and its spans. */
 export class NoteStats {
@@ -183,7 +183,7 @@ export struct NoteInfo {
       label: label,
       variant: InkButtonVariant.QUIET
     })
-      .shadow(this.tab === value ? { radius: 3, color: '#1F000000', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .shadow(inkPanelShadow(this.tab !== value, 3))
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .accessibilitySelected(this.tab === value)
@@ -553,7 +553,7 @@ export struct NoteInfo {
   }
 
   private statusTone(value: string): string[] {
-    const tones = statusColors(value, this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+    const tones = statusColors(value, this.c());
     return tones.length > 0 ? tones : [this.c().surfaceSunken, this.c().onSurfaceMuted];
   }
 

@@ -2,6 +2,7 @@
 
 package org.inkstead.inkdesign
 
+import org.inkstead.app.design.onSwatch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -147,7 +148,8 @@ fun InkSwatchPicker(
                     .border(1.dp, CoverPickerTokens.edge(ink), shape),
             ) {
                 pick.art?.invoke()
-                if (chosen) Icon(painterResource(InkIcon.Check.res), contentDescription = null, tint = CoverPickerTokens.check(ink), modifier = Modifier.size(20.dp))
+                // The check on the swatch's own color: black or white, whichever reads (a yellow swatch gets black).
+                if (chosen) Icon(painterResource(InkIcon.Check.res), contentDescription = null, tint = onSwatch(pick.fill ?: CoverPickerTokens.page(ink)), modifier = Modifier.size(20.dp))
             }
         }
     }

@@ -17,8 +17,8 @@ export const MARK_UNDERLINE = 'underline';
 export const MARK_STRIKETHROUGH = 'strikethrough';
 
 /** The line colors of the board: an underline in the blue highlighter's ink, a strikethrough in red. */
-export const UNDERLINE_HEX = '#3B7DD8FF';
-export const STRIKETHROUGH_HEX = '#C2412DFF';
+export const UNDERLINE_HEX = '#3B7DD8FF'; // ink-content: the underline, strike-through and highlight colors written into the PDF
+export const STRIKETHROUGH_HEX = '#C2412DFF'; // ink-content: the underline, strike-through and highlight colors written into the PDF
 
 export function markColorOf(kind: string): string {
   return kind === MARK_STRIKETHROUGH ? STRIKETHROUGH_HEX : UNDERLINE_HEX;
@@ -34,7 +34,7 @@ export function markKindOf(h: Highlight): string {
 export const SWITCHABLE_KINDS: string[] = [MARK_HIGHLIGHT, MARK_UNDERLINE, MARK_STRIKETHROUGH];
 
 /** The yellow marker a line becomes when it turns into a highlight. */
-export const DEFAULT_HIGHLIGHT_HEX = '#FFE14DFF';
+export const DEFAULT_HIGHLIGHT_HEX = '#FFE14DFF'; // ink-content: the underline, strike-through and highlight colors written into the PDF
 
 /**
  * The color a mark takes when it becomes [kind] (Mark A2): a line keeps its own red or blue, a
