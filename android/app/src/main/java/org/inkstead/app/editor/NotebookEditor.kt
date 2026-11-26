@@ -212,6 +212,8 @@ fun NotebookEditorScreen(
     var showsHistory by remember { mutableStateOf(false) }
     // The page overview (PAG-08, `e2-overview`), full screen.
     var showsOverview by remember { mutableStateOf(false) }
+    // Live math settings from the page menu (A1).
+    var mathSettingsOpen by remember { mutableStateOf(false) }
     // Replay strokes (flow 2 `e2-replay`): null when not replaying.
     var strokeReplay by remember { mutableStateOf<StrokeReplayState?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
@@ -704,6 +706,12 @@ fun NotebookEditorScreen(
                 if (controller.inkTools.isNative) {
                     androidx.compose.material3.HorizontalDivider()
                     LiveMathMenuItem(controller, close)
+                    // A1: decimals, angles and the answer color in one sheet.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.math_settings_menu)) },
+                        onClick = { close(); mathSettingsOpen = true },
+                        modifier = Modifier.testTag("pageMenuMathSettings"),
+                    )
                 }
             }
         },
@@ -1619,6 +1627,12 @@ fun NotebookEditorScreen(
                 onChoosePaper = { paper = PaperRequest(forNewPage = false, pageIndex = controller.state.currentIndex, defaults = true) },
                 onDismiss = { notebookSettings = false },
             )
+        }
+        if (mathSettingsOpen) {
+            org.inkstead.app.math.MathSettingsSheet(onDone = {
+                mathSettingsOpen = false
+                controller.refreshLiveMath()
+            })
         }
         val history = controller.versionHistory
         if (showsHistory && history != null) {

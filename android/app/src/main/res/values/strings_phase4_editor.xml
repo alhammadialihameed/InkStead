@@ -65,4 +65,11 @@
     <string name="read_mode_line">Reading. Pens are off; swipe to turn pages.</string>
     <string name="read_mode_edit">Edit</string>
     <string name="m12_rotate">Rotate</string>
+    <string name="math_settings_menu">Math settings…</string>
+    <string name="math_answer_color">Answer color</string>
+    <string name="math_ink_blue">Ink blue</string>
+    <string name="math_pen_color">Pen color</string>
+    <string name="math_decimal_places">Decimal places</string>
+    <string name="math_angles">Angles</string>
+    <string name="math_settings_note">These apply to live math and formulas in every notebook on this device.</string>
 </resources>

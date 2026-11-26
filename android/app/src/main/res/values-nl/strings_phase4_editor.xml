@@ -65,4 +65,11 @@
     <string name="read_mode_line">Lezen. De pennen staan uit; veeg om te bladeren.</string>
     <string name="read_mode_edit">Bewerken</string>
     <string name="m12_rotate">Draaien</string>
+    <string name="math_settings_menu">Wiskunde-instellingen…</string>
+    <string name="math_answer_color">Kleur van antwoorden</string>
+    <string name="math_ink_blue">Inktblauw</string>
+    <string name="math_pen_color">Penkleur</string>
+    <string name="math_decimal_places">Decimalen</string>
+    <string name="math_angles">Hoeken</string>
+    <string name="math_settings_note">Deze gelden voor live wiskunde en formules in elk notitieboek op dit apparaat.</string>
 </resources>

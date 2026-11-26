@@ -333,7 +333,12 @@ fun LiveMathLayer(controller: EditorController, ui: LiveMathUi, transform: ViewT
     }
     // Live math (live-math-answer.json): the name mark, the answer and its ring, problems in warning.
     val nameMark = LiveMathAnswerTokens.nameMark(ink)
-    val answerColor = LiveMathAnswerTokens.answer(ink)
+    // Ink blue, or the pen's color when Math settings say so (A1).
+    val answerColor = if (org.inkstead.app.math.MathPrefs.answerPenColor) {
+        Color(org.inkstead.app.ink.InkColor.toArgb(controller.state.styles.getValue(controller.state.lastPen).color))
+    } else {
+        LiveMathAnswerTokens.answer(ink)
+    }
     val warning = ink.warning
     val problemPlate = LiveMathAnswerTokens.problemPlate(ink)
     Canvas(Modifier.fillMaxSize().testTag("liveMathLayer")) {

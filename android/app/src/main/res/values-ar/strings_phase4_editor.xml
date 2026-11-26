@@ -97,4 +97,11 @@
     <string name="read_mode_line">وضع القراءة. الأقلام متوقفة؛ اسحب لتقليب الصفحات.</string>
     <string name="read_mode_edit">تحرير</string>
     <string name="m12_rotate">تدوير</string>
+    <string name="math_settings_menu">إعدادات الرياضيات…</string>
+    <string name="math_answer_color">لون الإجابات</string>
+    <string name="math_ink_blue">أزرق الحبر</string>
+    <string name="math_pen_color">لون القلم</string>
+    <string name="math_decimal_places">المنازل العشرية</string>
+    <string name="math_angles">الزوايا</string>
+    <string name="math_settings_note">تنطبق على الرياضيات الحية والصيغ في كل دفتر على هذا الجهاز.</string>
 </resources>
