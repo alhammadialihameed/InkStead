@@ -526,6 +526,7 @@ public struct InkColorPicker: View {
     private let palette: [InkNamedColor]
     private let recent: [InkNamedColor]
     private let labels: Labels
+    private let showsOpacity: Bool
     @State private var tab: Tab = .palette
 
     @Environment(\.inkColors) private var colors
@@ -551,9 +552,13 @@ public struct InkColorPicker: View {
         }
     }
 
-    /// - Parameter eyedropper: on while the eyedropper picks from the page; nil leaves it out (no page to pick from).
-    public init(color: Binding<InkRGBA>, eyedropper: Binding<Bool>?, title: Text, palette: [InkNamedColor], recent: [InkNamedColor], labels: Labels) {
+    /// - Parameters:
+    ///   - eyedropper: on while the eyedropper picks from the page; nil leaves it out (no page to pick from).
+    ///   - showsOpacity: false where the screen has its own opacity control (the pen box).
+    public init(color: Binding<InkRGBA>, eyedropper: Binding<Bool>?, title: Text, palette: [InkNamedColor], recent: [InkNamedColor],
+                showsOpacity: Bool = true, labels: Labels) {
         _color = color
+        self.showsOpacity = showsOpacity
         self.eyedropper = eyedropper
         self.title = title
         self.palette = palette
@@ -580,8 +585,10 @@ public struct InkColorPicker: View {
                 }
             }
             .transition(.opacity)
-            InkSlider(labels.opacity, value: $color.alpha, in: 0.1...1,
-                      valueText: Text(color.alpha, format: .percent.precision(.fractionLength(0))))
+            if showsOpacity {
+                InkSlider(labels.opacity, value: $color.alpha, in: 0.1...1,
+                          valueText: Text(color.alpha, format: .percent.precision(.fractionLength(0))))
+            }
             if !recent.isEmpty {
                 labels.recent.font(.footnote.weight(.semibold)).foregroundStyle(ColorPickerTokens.label(colors))
                 InkPaletteGrid(color: $color, colors: recent)
@@ -600,14 +607,16 @@ public struct InkColorWell: View {
     private let palette: [InkNamedColor]
     private let recent: [InkNamedColor]
     private let labels: InkColorPicker.Labels
+    private let showsOpacity: Bool
     @State private var isOpen = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
 
     public init(_ label: Text, color: Binding<InkRGBA>, title: Text, palette: [InkNamedColor], recent: [InkNamedColor] = [],
-                labels: InkColorPicker.Labels) {
+                showsOpacity: Bool = true, labels: InkColorPicker.Labels) {
         _color = color
+        self.showsOpacity = showsOpacity
         self.label = label
         self.title = title
         self.palette = palette
@@ -635,8 +644,12 @@ public struct InkColorWell: View {
         .accessibilityLabel(label)
         .accessibilityShowsLargeContentViewer { label }
         .popover(isPresented: $isOpen) {
-            InkColorPicker(color: $color, eyedropper: nil, title: title, palette: palette, recent: recent, labels: labels)
+            InkColorPicker(color: $color, eyedropper: nil, title: title, palette: palette, recent: recent,
+                           showsOpacity: showsOpacity, labels: labels)
                 .frame(minWidth: 320)
+                // The popover is as tall as the picker (no empty band above the title); as a sheet, it sits at the top.
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .presentationDetents([.medium, .large])
         }
     }

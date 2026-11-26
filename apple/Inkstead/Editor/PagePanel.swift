@@ -386,7 +386,9 @@ private struct StripCell: View {
     private var isCurrent: Bool { model.currentPage?.id == page.id }
 
     var body: some View {
-        InkTapArea {
+        // The plain style keeps the cell one button for VoiceOver and the audit: under a style of its own the
+        // page number showed through as its own text (the "4" contrast fault on the iPad).
+        InkTapArea(inList: true) {
             model.go(toPage: page.id)
         } label: {
             VStack(spacing: Tokens.Spacing.s2) {
@@ -458,7 +460,9 @@ private struct PageCell: View {
     private var number: Int { (model.pages.firstIndex { $0.id == page.id } ?? page.index) + 1 }
 
     var body: some View {
-        InkTapArea {
+        // The plain style keeps the cell one button for VoiceOver and the audit: under a style of its own the
+        // page number showed through as its own text (the "4" contrast fault on the iPad).
+        InkTapArea(inList: true) {
             model.go(toPage: page.id)
         } label: {
             VStack(spacing: Tokens.Spacing.s1) {
@@ -484,6 +488,7 @@ private struct PageCell: View {
                     .font(.caption.weight(isCurrent ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(isCurrent ? colors.accent : colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
             }
         }
         .accessibilityLabel("Page \(number)")

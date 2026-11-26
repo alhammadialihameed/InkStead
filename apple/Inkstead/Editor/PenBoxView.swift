@@ -163,12 +163,15 @@ struct PenBoxView: View {
             InkTextField(Text("Pen name"), text: $name, prompt: Text(verbatim: preset.name), focus: $nameFocused, labelHidden: true)
                 .font(.subheadline.weight(.semibold))
                 .submitLabel(.done)
-                .frame(width: 150)
+                // Room for a default name ("Black ballpoint") beside the clear button's hit area.
+                .frame(width: 196)
             .onSubmit { model.renamePreset(preset.id, to: name) }
             .onChange(of: nameFocused) { _, focused in
                 if !focused { model.renamePreset(preset.id, to: name) }
             }
             .onChange(of: preset.id, initial: true) { _, _ in name = preset.name }
+            // On the field's group, so the clear button inside doesn't carry the same identifier.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("penBox.name")
         } else {
             Text(pen.name)
@@ -322,7 +325,7 @@ struct PenBoxView: View {
                 }
             ), title: Text("Color"), palette: palette.compactMap { entry in
                 InkColor(hex: entry.hex).map { InkNamedColor(entry.title, InkRGBA(red: $0.red, green: $0.green, blue: $0.blue)) }
-            }, labels: .init(tabs: [Text("Palette"), Text("Spectrum"), Text("Sliders")], eyedropper: Text("Eyedropper"),
+            }, showsOpacity: false, labels: .init(tabs: [Text("Palette"), Text("Spectrum"), Text("Sliders")], eyedropper: Text("Eyedropper"),
                              opacity: Text("Opacity"), recent: Text("Recent"), red: Text("Red"), green: Text("Green"),
                              blue: Text("Blue"), spectrum: Text("Spectrum")))
             .accessibilityIdentifier("penBox.wheel")
@@ -354,7 +357,9 @@ private struct PresetButton: View {
                 Text(preset.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 68)
             .padding(.vertical, 6)
