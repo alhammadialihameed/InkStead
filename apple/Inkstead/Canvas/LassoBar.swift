@@ -128,7 +128,7 @@ struct LassoBar: View {
 
     private func modeItem(_ title: String, rectangle: Bool) -> some View {
         let selected = settings.lassoRectangle == rectangle
-        return Button {
+        return InkTapArea {
             withInkAnimation(Tokens.Motion.select) { settings.lassoRectangle = rectangle }
         } label: {
             Text(verbatim: title)
@@ -146,7 +146,6 @@ struct LassoBar: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
@@ -174,10 +173,9 @@ struct LassoBar: View {
     private func barButton(
         _ title: String, symbol: String, id: String, tint: Color? = nil, isOn: Bool = false, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             barLabel(title, symbol: symbol, tint: tint, isOn: isOn)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
         .accessibilityShowsLargeContentViewer {
@@ -188,15 +186,17 @@ struct LassoBar: View {
     }
 
     private var colorMenu: some View {
-        Menu {
+        InkMenuButton {
             ForEach(InkPalette.pens) { entry in
-                Button(entry.title) { model.recolorSelection(entry.hex) }
+                InkMenuItemButton(entry.title) { model.recolorSelection(entry.hex) }
             }
             Divider()
-            Menu(CanvasL10n.tr("Line width")) {
+            InkMenuButton {
                 ForEach([0.3, 0.5, 0.8, 1.2, 2.0], id: \.self) { mm in
-                    Button(String(format: "%.1f mm", mm)) { model.setSelectionWidth(Units.mm(mm)) }
+                    InkMenuItemButton(String(format: "%.1f mm", mm)) { model.setSelectionWidth(Units.mm(mm)) }
                 }
+            } label: {
+                Text(canvas: "Line width")
             }
         } label: {
             barLabel(CanvasL10n.tr("Color"), symbol: "paintpalette")
@@ -270,7 +270,7 @@ private struct LassoMoreMenu: View {
         if !live.isEmpty {
             menuRow(CanvasL10n.tr("Move to layer"), "square.3.layers.3d.down.right") {
                 ForEach(live) { layer in
-                    Button(layer.displayName) { act { model.moveSelection(toLayer: layer.id) } }
+                    InkMenuItemButton(layer.displayName) { act { model.moveSelection(toLayer: layer.id) } }
                 }
             }
         }
@@ -281,20 +281,20 @@ private struct LassoMoreMenu: View {
         }
         row(CanvasL10n.tr("Move to page…"), "arrow.right.doc.on.clipboard") { model.canvasSheet = .moveToPage }
         menuRow(CanvasL10n.tr("Arrange"), "square.3.layers.3d") {
-            Button(CanvasL10n.tr("Bring to front"), systemImage: "square.3.layers.3d.top.filled") { act { model.reorderSelection("front") } }
-            Button(CanvasL10n.tr("Bring forward"), systemImage: "square.2.layers.3d.top.filled") { act { model.reorderSelection("forward") } }
-            Button(CanvasL10n.tr("Send backward"), systemImage: "square.2.layers.3d.bottom.filled") { act { model.reorderSelection("backward") } }
-            Button(CanvasL10n.tr("Send to back"), systemImage: "square.3.layers.3d.bottom.filled") { act { model.reorderSelection("back") } }
+            InkMenuItemButton(CanvasL10n.tr("Bring to front"), systemImage: "square.3.layers.3d.top.filled") { act { model.reorderSelection("front") } }
+            InkMenuItemButton(CanvasL10n.tr("Bring forward"), systemImage: "square.2.layers.3d.top.filled") { act { model.reorderSelection("forward") } }
+            InkMenuItemButton(CanvasL10n.tr("Send backward"), systemImage: "square.2.layers.3d.bottom.filled") { act { model.reorderSelection("backward") } }
+            InkMenuItemButton(CanvasL10n.tr("Send to back"), systemImage: "square.3.layers.3d.bottom.filled") { act { model.reorderSelection("back") } }
         }
         if model.canvasSelection.count > 1 {
             menuRow(CanvasL10n.tr("Align"), "align.horizontal.left") {
                 ForEach(AlignMode.allCases) { mode in
-                    Button(mode.title) { act { model.align(mode) } }
+                    InkMenuItemButton(mode.title) { act { model.align(mode) } }
                 }
                 if model.canvasSelection.count > 2 {
                     Divider()
-                    Button(CanvasL10n.tr("Space evenly across"), systemImage: "distribute.horizontal.center") { act { model.distribute(horizontally: true) } }
-                    Button(CanvasL10n.tr("Space evenly down"), systemImage: "distribute.vertical.center") { act { model.distribute(horizontally: false) } }
+                    InkMenuItemButton(CanvasL10n.tr("Space evenly across"), systemImage: "distribute.horizontal.center") { act { model.distribute(horizontally: true) } }
+                    InkMenuItemButton(CanvasL10n.tr("Space evenly down"), systemImage: "distribute.vertical.center") { act { model.distribute(horizontally: false) } }
                 }
             }
         }
@@ -330,7 +330,7 @@ private struct LassoMoreMenu: View {
             }
             menuRow(CanvasL10n.tr("Opacity"), "circle.lefthalf.filled") {
                 ForEach([1.0, 0.75, 0.5, 0.25], id: \.self) { value in
-                    Button {
+                    InkMenuItemButton {
                         act { model.updateObject(image.id, ["opacity": value]) }
                     } label: {
                         Text(verbatim: "\(Int(value * 100)) %")
@@ -382,18 +382,17 @@ private struct LassoMoreMenu: View {
     }
 
     private func row(_ title: String, _ symbol: String, id: String? = nil, action: @escaping () -> Void) -> some View {
-        Button {
+        InkTapArea {
             onClose()
             action()
         } label: {
             rowLabel(title, symbol)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id ?? "selection.more.\(symbol)")
     }
 
     private func menuRow<Content: View>(_ title: String, _ symbol: String, @ViewBuilder content: () -> Content) -> some View {
-        Menu {
+        InkMenuButton {
             content()
         } label: {
             rowLabel(title, symbol)

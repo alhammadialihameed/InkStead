@@ -85,7 +85,7 @@ struct CanvasOutlinePanel: View {
                     .scrollContentBackground(.hidden)
                 }
                 HStack(spacing: Tokens.Spacing.s2) {
-                    Button {
+                    InkTapArea {
                         title = ""
                         adding = true
                     } label: {
@@ -95,12 +95,11 @@ struct CanvasOutlinePanel: View {
                             .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
                             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("outline.add")
-                    Menu {
-                        Button(CanvasL10n.tr("Sort by page"), systemImage: "arrow.up.arrow.down") { model.sortOutline() }
-                        Button(CanvasL10n.tr("Expand all"), systemImage: "chevron.down") { collapsed = [] }
-                        Button(CanvasL10n.tr("Collapse all"), systemImage: "chevron.forward") {
+                    InkMenuButton {
+                        InkMenuItemButton(CanvasL10n.tr("Sort by page"), systemImage: "arrow.up.arrow.down") { model.sortOutline() }
+                        InkMenuItemButton(CanvasL10n.tr("Expand all"), systemImage: "chevron.down") { collapsed = [] }
+                        InkMenuItemButton(CanvasL10n.tr("Collapse all"), systemImage: "chevron.forward") {
                             collapsed = Set(model.outline.map(\.parent).filter { !$0.isEmpty })
                         }
                     } label: {
@@ -115,27 +114,35 @@ struct CanvasOutlinePanel: View {
                 applyLevels()
                 model.refreshHandwritingHeadings()
             }
-            .alert(CanvasL10n.tr("Add heading"), isPresented: $adding) {
-                TextField(CanvasL10n.tr("Title"), text: $title)
-                Button(CanvasL10n.tr("Add")) {
-                    let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !text.isEmpty { model.addOutlineItem(title: text) }
-                }
-                Button(CanvasL10n.tr("Cancel"), role: .cancel) {}
-            } message: {
-                Text(canvas: "It points at the top of what you see now.")
-            }
-            .alert(CanvasL10n.tr("Rename heading"), isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-                TextField(CanvasL10n.tr("Title"), text: $title)
-                Button(CanvasL10n.tr("Rename")) {
-                    if var item = editing, !title.trimmingCharacters(in: .whitespaces).isEmpty {
-                        item.title = title
-                        model.updateOutlineItem(item)
-                    }
-                    editing = nil
-                }
-                Button(CanvasL10n.tr("Cancel"), role: .cancel) { editing = nil }
-            }
+            .inkAlert(
+                Text(canvas: "Add heading"),
+                isPresented: $adding,
+                message: Text(canvas: "It points at the top of what you see now."),
+                actions: [
+                    InkAlertAction(Text(canvas: "Cancel"), role: .cancel),
+                    InkAlertAction(Text(canvas: "Add")) {
+                        let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !text.isEmpty { model.addOutlineItem(title: text) }
+                    },
+                ],
+                field: AnyView(InkTextField(Text(canvas: "Title"), text: $title))
+            )
+            .inkAlert(
+                Text(canvas: "Rename heading"),
+                isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }),
+                actions: [
+                    InkAlertAction(Text(canvas: "Cancel"), role: .cancel) { editing = nil },
+                    // The heading is taken when the dialog is built: closing it clears `editing` first.
+                    InkAlertAction(Text(canvas: "Rename")) { [item = editing] in
+                        if var item, !title.trimmingCharacters(in: .whitespaces).isEmpty {
+                            item.title = title
+                            model.updateOutlineItem(item)
+                        }
+                        editing = nil
+                    },
+                ],
+                field: AnyView(InkTextField(Text(canvas: "Title"), text: $title))
+            )
         }
     }
 
@@ -144,19 +151,15 @@ struct CanvasOutlinePanel: View {
         let pageNumber = (model.pages.firstIndex { $0.id == item.pageID }).map { $0 + 1 }
         return HStack(spacing: Tokens.Spacing.s2) {
             if row.hasChildren {
-                Button {
+                InkIconButton(collapsed.contains(item.id) ? CanvasL10n.tr("Expand") : CanvasL10n.tr("Collapse"),
+                              systemImage: collapsed.contains(item.id) ? "chevron.forward" : "chevron.down") {
                     if collapsed.contains(item.id) { collapsed.remove(item.id) } else { collapsed.insert(item.id) }
-                } label: {
-                    Image(systemName: collapsed.contains(item.id) ? "chevron.forward" : "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 20, height: 28)
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(collapsed.contains(item.id) ? CanvasL10n.tr("Expand") : CanvasL10n.tr("Collapse"))
+                .font(.caption.weight(.semibold))
             } else {
                 Spacer().frame(width: 20)
             }
-            Button {
+            InkTapArea(inList: true) {
                 model.open(item)
             } label: {
                 HStack {
@@ -174,32 +177,31 @@ struct CanvasOutlinePanel: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
         }
         // Leading padding: from the right in a right-to-left layout.
         .padding(.leading, CGFloat(row.depth) * Tokens.Spacing.s4)
         .listRowBackground(Color.clear)
         .contextMenu {
-            Button(CanvasL10n.tr("Rename"), systemImage: "pencil") {
+            InkMenuItemButton(CanvasL10n.tr("Rename"), systemImage: "pencil") {
                 title = item.title
                 editing = item
             }
             if let previous = previousSibling(of: item) {
-                Button(CanvasL10n.tr("Indent"), systemImage: "increase.indent") {
+                InkMenuItemButton(CanvasL10n.tr("Indent"), systemImage: "increase.indent") {
                     var next = item
                     next.parent = previous.id
                     model.updateOutlineItem(next)
                 }
             }
             if !item.parent.isEmpty {
-                Button(CanvasL10n.tr("Outdent"), systemImage: "decrease.indent") {
+                InkMenuItemButton(CanvasL10n.tr("Outdent"), systemImage: "decrease.indent") {
                     var next = item
                     next.parent = model.outline.first { $0.id == item.parent }?.parent ?? ""
                     model.updateOutlineItem(next)
                 }
             }
             Divider()
-            Button(CanvasL10n.tr("Delete heading"), systemImage: "trash", role: .destructive) { model.deleteOutlineItem(item.id) }
+            InkMenuItemButton(CanvasL10n.tr("Delete heading"), systemImage: "trash", role: .destructive) { model.deleteOutlineItem(item.id) }
         }
         .accessibilityIdentifier("outline.row")
     }
@@ -237,7 +239,7 @@ struct CanvasOutlinePanel: View {
     /// heading is raised in the accent.
     private func foundRow(_ heading: HandwritingHeadingInfo) -> some View {
         let current = heading.level == 0 && model.currentPage?.id == heading.pageID
-        return Button {
+        return InkTapArea(inList: true) {
             model.open(heading)
         } label: {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -256,7 +258,6 @@ struct CanvasOutlinePanel: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(current ? colors.surfaceRaised : Color.clear))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 1, leading: Tokens.Spacing.s3, bottom: 1, trailing: Tokens.Spacing.s3))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)

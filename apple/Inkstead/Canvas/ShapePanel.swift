@@ -35,7 +35,7 @@ struct ShapePanel: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(CanvasL10n.tr("Done")) { dismiss() }
+                    InkBarButton(CanvasL10n.tr("Done")) { dismiss() }
                 }
             }
         }
@@ -44,7 +44,7 @@ struct ShapePanel: View {
     private func grid(_ kinds: [InkShapeKind]) -> some View {
         LazyVGrid(columns: columns, spacing: Tokens.Spacing.s2) {
             ForEach(kinds) { kind in
-                Button {
+                InkTapArea {
                     model.shapeKind = kind
                     model.selectTool(.shape)
                     dismiss()
@@ -65,7 +65,6 @@ struct ShapePanel: View {
                     )
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(kind.title)
                 .accessibilityIdentifier("shape.\(kind.rawValue)")
                 .accessibilityAddTraits(model.shapeKind == kind ? .isSelected : [])
@@ -86,18 +85,17 @@ struct ShapeOptions: View {
                 .foregroundStyle(colors.onSurfaceMuted)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Tokens.Spacing.s2) {
-                    Button {
+                    InkTapArea {
                         model.shapeFill = nil
                     } label: {
                         Image(systemName: "circle.slash")
                             .frame(width: 36, height: 36)
                             .background(Circle().strokeBorder(model.shapeFill == nil ? colors.accent : colors.outline, lineWidth: 2))
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(CanvasL10n.tr("No fill"))
                     ForEach(InkPalette.pens) { entry in
                         let fill = InkColor.normalized(String(entry.hex.prefix(7)) + "55")
-                        Button {
+                        InkTapArea {
                             model.shapeFill = fill
                         } label: {
                             Circle()
@@ -106,12 +104,11 @@ struct ShapeOptions: View {
                                 .padding(3)
                                 .overlay(Circle().strokeBorder(model.shapeFill == fill ? colors.accent : Color.clear, lineWidth: 2))
                         }
-                        .buttonStyle(.plain)
                         .accessibilityLabel(entry.title)
                     }
                 }
             }
-            Picker(selection: $model.shapeHeads) {
+            InkPicker(selection: $model.shapeHeads) {
                 Text(canvas: "No arrowheads").tag("none")
                 Text(canvas: "At the start").tag("start")
                 Text(canvas: "At the end").tag("end")
@@ -119,7 +116,6 @@ struct ShapeOptions: View {
             } label: {
                 Text(canvas: "Arrowheads")
             }
-            .pickerStyle(.menu)
             InkSegmentedControl(Text(canvas: "Line"), selection: $model.shapeLineStyle,
                 segments: InkLineStyle.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
             InkSegmentedControl(Text(canvas: "Connectors"), selection: $model.connectorRoute, segments: [

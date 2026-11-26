@@ -228,7 +228,7 @@ struct CanvasSettingsView: View {
     }
 
     private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) { Text(canvas: key) }
+        InkToggle(isOn: value) { Text(canvas: key) }
     }
 
     var body: some View {
@@ -262,14 +262,13 @@ struct CanvasSettingsView: View {
                     SettingLabel(Text(verbatim: L10n.tr("Draw with finger")),
                                  detail: Text(verbatim: L10n.tr("Fingers draw until a pen is used, then only the pen writes")), scope: .thisDevice)
                     Spacer(minLength: Tokens.Spacing.s3)
-                    Picker(selection: $fingerDrawing) {
+                    InkPicker(selection: $fingerDrawing) {
                         Text(verbatim: L10n.tr("Automatic")).tag("automatic")
                         Text(verbatim: L10n.tr("Always")).tag("always")
                         Text(verbatim: L10n.tr("Never")).tag("never")
                     } label: {
                         Text(verbatim: L10n.tr("Draw with finger"))
                     }
-                    .pickerStyle(.menu)
                     .labelsHidden()
                     .fixedSize()
                     .accessibilityIdentifier("settings.finger")
@@ -284,7 +283,7 @@ struct CanvasSettingsView: View {
                     .accessibilityIdentifier("settings.palm")
                 }
                 .settingsRow("settings.palm")
-                Picker(selection: $settings.doubleTapAction) {
+                InkPicker(selection: $settings.doubleTapAction) {
                     Text(canvas: "Follow system").tag("system")
                     Text(canvas: "Switch to eraser").tag("eraser")
                     Text(canvas: "Switch to previous tool").tag("previous")
@@ -296,7 +295,7 @@ struct CanvasSettingsView: View {
                 }
                 .accessibilityIdentifier("settings.doubleTap")
                 .settingsRow("settings.doubleTap")
-                Picker(selection: $settings.squeezeAction) {
+                InkPicker(selection: $settings.squeezeAction) {
                     Text(canvas: "Context palette").tag("palette")
                     Text(canvas: "Switch to eraser").tag("eraser")
                     Text(canvas: "Switch to previous tool").tag("previous")
@@ -324,12 +323,11 @@ struct CanvasSettingsView: View {
                                  detail: Text(verbatim: L10n.tr("Write on a page and see pressure and tilt as you go.")
                                      + " " + L10n.tr("Pressure now: \((PenPressure.choice ?? .standard).title)")))
                     Spacer(minLength: Tokens.Spacing.s2)
-                    Button {
+                    InkButton(variant: .primary) {
                         push(.penTest)
                     } label: {
                         Text(verbatim: L10n.tr("Open test page"))
                     }
-                    .buttonStyle(.inkBarProminent)
                     .fixedSize()
                     .accessibilityIdentifier("settings.penTest")
                 }
@@ -338,7 +336,7 @@ struct CanvasSettingsView: View {
                 SettingsSectionHeader(Text(verbatim: L10n.tr("Check your pen")))
             }
             Section {
-                Picker(selection: $settings.holdToShape) {
+                InkPicker(selection: $settings.holdToShape) {
                     ForEach(HoldToShape.allCases) { Text(verbatim: $0.title).tag($0) }
                 } label: {
                     Text(canvas: "Hold to shape")
@@ -351,7 +349,7 @@ struct CanvasSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.lassoMostly) {
+                InkPicker(selection: $settings.lassoMostly) {
                     Text(canvas: "Mostly inside the loop").tag(true)
                     Text(canvas: "Fully inside the loop").tag(false)
                 } label: {
@@ -367,13 +365,13 @@ struct CanvasSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.rulerImperial) {
+                InkPicker(selection: $settings.rulerImperial) {
                     Text(canvas: "Centimeters").tag(false)
                     Text(canvas: "Inches").tag(true)
                 } label: {
                     Text(canvas: "Ruler unit")
                 }
-                Picker(selection: $settings.rulerScale) {
+                InkPicker(selection: $settings.rulerScale) {
                     Text(verbatim: "1:1").tag(1.0)
                     Text(verbatim: "1:10").tag(10.0)
                     Text(verbatim: "1:50").tag(50.0)
@@ -389,20 +387,20 @@ struct CanvasSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.laserTrail) {
+                InkPicker(selection: $settings.laserTrail) {
                     Text(canvas: "Trail").tag(true)
                     Text(canvas: "Dot").tag(false)
                 } label: {
                     Text(canvas: "Laser pointer")
                 }
-                Picker(selection: $settings.laserFade) {
+                InkPicker(selection: $settings.laserFade) {
                     Text(verbatim: "1 s").tag(1.0)
                     Text(verbatim: "1.5 s").tag(1.5)
                     Text(verbatim: "3 s").tag(3.0)
                 } label: {
                     Text(canvas: "Fade after")
                 }
-                Picker(selection: $settings.zoomMagnification) {
+                InkPicker(selection: $settings.zoomMagnification) {
                     ForEach([2.0, 3.0, 4.0, 5.0, 6.0], id: \.self) { value in
                         Text(verbatim: "\(Int(value))×").tag(value)
                     }
@@ -419,14 +417,14 @@ struct CanvasSettingsView: View {
                 toggle("Follow links with the pen while writing", $settings.penFollowsLinks)
                 toggle("New layer above the active layer", $settings.newLayerAboveActive)
                 toggle("Push to the next page when inserting space", $settings.insertSpacePushes)
-                Picker(selection: $settings.reflowDirection) {
+                InkPicker(selection: $settings.reflowDirection) {
                     Text(canvas: "From the app language").tag("auto")
                     Text(canvas: "Left to right").tag("ltr")
                     Text(canvas: "Right to left").tag("rtl")
                 } label: {
                     Text(canvas: "Reflow direction")
                 }
-                Picker(selection: $settings.outlineLevels) {
+                InkPicker(selection: $settings.outlineLevels) {
                     Text(verbatim: "1").tag(1)
                     Text(verbatim: "2").tag(2)
                     Text(canvas: "All").tag(6)
@@ -439,7 +437,7 @@ struct CanvasSettingsView: View {
             }
 
             Section {
-                Picker(selection: $settings.imageOriginal) {
+                InkPicker(selection: $settings.imageOriginal) {
                     Text(canvas: "Optimized").tag(false)
                     Text(canvas: "Original").tag(true)
                 } label: {
@@ -453,7 +451,7 @@ struct CanvasSettingsView: View {
 
             Section {
                 toggle("Start a block when the pen touches the text", $settings.inkBlockAutostart)
-                Picker(selection: $settings.inkBlockBackground) {
+                InkPicker(selection: $settings.inkBlockBackground) {
                     Text(canvas: "Blank").tag("blank")
                     Text(canvas: "Lined").tag("lined")
                     Text(canvas: "Grid").tag("grid")
@@ -494,7 +492,7 @@ struct FingerHeldSection: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { settings.enabled }, set: { settings.enabled = $0; save() })) {
+            InkToggle(isOn: Binding(get: { settings.enabled }, set: { settings.enabled = $0; save() })) {
                 SettingLabel(Text(canvas: "Finger modifiers"),
                              detail: Text(canvas: "Hold one finger on the page and the pen does something else until you lift it."),
                              scope: .followsYou)
@@ -506,14 +504,13 @@ struct FingerHeldSection: View {
                     HStack {
                         Label { Text(canvas: group.title) } icon: { Image(systemName: group.symbol) }
                         Spacer(minLength: Tokens.Spacing.s3)
-                        Picker(selection: Binding(get: { settings[group] }, set: { settings[group] = $0; save() })) {
+                        InkPicker(selection: Binding(get: { settings[group] }, set: { settings[group] = $0; save() })) {
                             ForEach(group.choices, id: \.self) { behavior in
                                 Text(verbatim: behavior.title(eraser: .precise)).tag(behavior)
                             }
                         } label: {
                             Text(canvas: group.title)
                         }
-                        .pickerStyle(.menu)
                         .labelsHidden()
                         .fixedSize()
                         .accessibilityIdentifier("settings.fingerHeld.\(group.rawValue)")
