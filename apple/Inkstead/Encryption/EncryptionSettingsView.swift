@@ -37,7 +37,7 @@ struct EncryptionSettingsView: View {
                     Text(verbatim: EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
-                    Button(EL.tr("Choose a password")) { sheet = .setUp }
+                    InkButton(EL.tr("Choose a password"), variant: .quiet) { sheet = .setUp }
                         .accessibilityIdentifier("encryption.choose")
                 }
             } else {
@@ -49,16 +49,16 @@ struct EncryptionSettingsView: View {
                         )
                         Spacer()
                         if info.isUnlocked {
-                            Button(EL.tr("Lock now")) { store.lockEncryptionNow() }
+                            InkButton(EL.tr("Lock now"), variant: .quiet) { store.lockEncryptionNow() }
                                 .accessibilityIdentifier("encryption.lockNow")
                         } else {
-                            Button(EL.tr("Unlock")) { sheet = .unlock }
+                            InkButton(EL.tr("Unlock"), variant: .quiet) { sheet = .unlock }
                                 .accessibilityIdentifier("encryption.unlock")
                         }
                     }
                 }
                 Section {
-                    Picker(EL.tr("Lock after"), selection: Binding(
+                    InkPicker(EL.tr("Lock after"), selection: Binding(
                         get: { AutoLock(rawValue: info.autoLockMinutes) ?? .fiveMinutes },
                         set: { choice in
                             run { try store.backend?.setEncryptionAutoLock(minutes: choice.rawValue) }
@@ -67,12 +67,12 @@ struct EncryptionSettingsView: View {
                         ForEach(AutoLock.allCases) { Text(verbatim: $0.title).tag($0) }
                     }
                     .accessibilityIdentifier("encryption.autoLock")
-                    Button(EL.tr("Change password")) { sheet = .change }
+                    InkButton(EL.tr("Change password"), variant: .quiet) { sheet = .change }
                 } footer: {
                     Text(verbatim: EL.tr("Encrypted notes lock again when you haven't used them for this long."))
                 }
                 Section {
-                    Toggle(EL.tr("Show titles of locked notebooks"), isOn: Binding(
+                    InkToggle(EL.tr("Show titles of locked notebooks"), isOn: Binding(
                         get: { info.showLockedTitles },
                         set: { on in run { try store.backend?.setShowLockedTitles(on) } }
                     ))
@@ -82,7 +82,7 @@ struct EncryptionSettingsView: View {
                 }
                 if BiometricKey.kind != nil {
                     Section {
-                        Toggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(
+                        InkToggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(
                             get: { biometricsOn },
                             set: { on in Task { await setBiometrics(on) } }
                         ))
@@ -101,10 +101,10 @@ struct EncryptionSettingsView: View {
                         Text(verbatim: info.hasRecoveryCode ? EL.tr("On") : EL.tr("Off"))
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    Button(EL.tr("Make a new recovery code")) { newCode() }
+                    InkButton(EL.tr("Make a new recovery code"), variant: .quiet) { newCode() }
                         .disabled(!info.isUnlocked)
                     if info.hasRecoveryCode {
-                        Button(EL.tr("Remove recovery code"), role: .destructive) { confirmsRemoveCode = true }
+                        InkButton(EL.tr("Remove recovery code"), variant: .quietDanger, role: .destructive) { confirmsRemoveCode = true }
                             .disabled(!info.isUnlocked)
                     }
                 } header: {
@@ -142,14 +142,17 @@ struct EncryptionSettingsView: View {
             .environment(store)
             .inkThemed()
         }
-        .alert(Text(verbatim: EL.tr("Remove the recovery code?")), isPresented: $confirmsRemoveCode) {
-            Button(EL.tr("Remove recovery code"), role: .destructive) {
-                run { try store.backend?.removeEncryptionRecoveryCode() }
-            }
-            Button(EL.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(verbatim: EL.tr("Without it, a forgotten password can't be recovered."))
-        }
+        .inkAlert(
+            Text(verbatim: EL.tr("Remove the recovery code?")),
+            isPresented: $confirmsRemoveCode,
+            message: Text(verbatim: EL.tr("Without it, a forgotten password can't be recovered.")),
+            actions: [
+                InkAlertAction(Text(verbatim: EL.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: EL.tr("Remove recovery code")), role: .destructive) {
+                    run { try store.backend?.removeEncryptionRecoveryCode() }
+                },
+            ]
+        )
     }
 
     private var notebooksCount: String {

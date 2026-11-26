@@ -193,20 +193,32 @@ struct InkGallerySearchResults: View {
 struct InkGalleryTrashRows: View {
     @State private var log = "none"
 
+    @Environment(\.inkColors) private var colors
+
     var body: some View {
-        List {
+        // A VStack in the gallery's scroll view, not a fixed-height List: the rows must be free to grow with large text
+        // (the audit read a 300 pt List as text that can't grow). In the app the row sits in a List and draws its own
+        // listRowBackground.
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            rows
+            Text("Trash \(log)").font(.caption).accessibilityIdentifier("gallery.trash.log")
+        }
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 0) {
             InkTrashRow(Text(verbatim: "Lab draft"), systemImage: "book.closed", detail: Text("from Physics, deleted 12 November on iPhone"),
                         daysLeft: Text("24 days left"), isSoon: false, restoreLabel: Text("Restore"), deleteLabel: Text("Delete permanently"),
                         onRestore: { log = "restored" }, onDelete: { log = "asks to delete" })
                 .accessibilityIdentifier("gallery.trash.row")
+                .padding(.horizontal, Tokens.Spacing.s4)
+            Rectangle().fill(TrashRowTokens.divider(colors)).frame(height: 1).padding(.leading, Tokens.Spacing.s4)
             InkTrashRow(Text(verbatim: "Old scans"), systemImage: "folder", detail: Text("from My library, 6 items"),
                         daysLeft: Text("5 days left"), isSoon: true, restoreLabel: Text("Restore"), deleteLabel: Text("Delete permanently"),
                         onRestore: {}, onDelete: {})
-            Text("Trash \(log)").font(.caption).accessibilityIdentifier("gallery.trash.log")
+                .padding(.horizontal, Tokens.Spacing.s4)
         }
-        .listStyle(.plain)
-        .scrollDisabled(true)
-        .frame(height: 300)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(TrashRowTokens.fill(colors)))
     }
 }
 

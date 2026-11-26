@@ -82,7 +82,8 @@ import kotlin.math.roundToInt
 /** Actions of the pen box; the screen passes the controller's methods. */
 class PenBoxActions(
     val onPreset: (PenPreset) -> Unit,
-    val onSavePreset: () -> Unit,
+    /** Saves the pen in hand as a preset under the name the person gave it (Ali 2026-11-26, A9). */
+    val onSavePreset: (String) -> Unit,
     val onDeletePreset: (String) -> Unit,
     val onPenType: (PenTool) -> Unit,
     val onWidth: (Float) -> Unit,
@@ -108,6 +109,10 @@ class PenBoxActions(
     val watercolorWetness: Float = 0.5f,
     val onWatercolorWetness: ((Float) -> Unit)? = null,
 )
+
+/** Width in pt, whole or with one decimal. */
+internal fun ptLabel(pt: Float): String =
+    String.format(Locale.ROOT, "%.1f", pt).trimEnd('0').trimEnd('.')
 
 /** Width in pt shown in mm with one or two decimals. */
 internal fun mmLabel(pt: Float): String {
@@ -145,11 +150,34 @@ fun PenBox(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-                Text(stringResource(R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f, fill = false))
+                // One pen box for every pen; with the highlighter in hand it says what the highlighter does
+                // (flow 12, Ali 2026-11-26: "Highlighter · Paints under the ink").
+                val highlighter = state.tool == EditorTool.Highlighter
+                Text(if (highlighter) stringResource(R.string.tool_highlighter) else title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                Text(stringResource(if (highlighter) R.string.pen_box_highlighter_hint else R.string.pen_box_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.weight(1f))
-                // Deletes the chosen saved pen (flow 2, Pen settings A4).
+                // Renames or deletes the chosen saved pen (flow 2, Pen settings A4; the name is no longer a field, A9).
                 val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
+                var renaming by remember { mutableStateOf(false) }
+                org.inkstead.inkdesign.InkToolbarButton(
+                    painterResource(R.drawable.ic_pencil),
+                    stringResource(R.string.rename_preset),
+                    { renaming = true },
+                    enabled = chosen != null,
+                    modifier = Modifier.testTag("renamePreset"),
+                )
+                if (renaming && chosen != null) {
+                    org.inkstead.app.ui.NameDialog(
+                        title = stringResource(R.string.rename_preset),
+                        initial = chosen.name,
+                        confirmLabel = stringResource(R.string.action_rename),
+                        onDismiss = { renaming = false },
+                        placeholder = stringResource(R.string.pen_name),
+                    ) { name ->
+                        renaming = false
+                        actions.onRenamePreset(chosen.id, name.take(24))
+                    }
+                }
                 org.inkstead.inkdesign.InkToolbarButton(
                     painterResource(R.drawable.ic_trash),
                     stringResource(R.string.delete_preset),
@@ -157,7 +185,7 @@ fun PenBox(
                     enabled = chosen != null,
                     modifier = Modifier.testTag("deletePreset"),
                 )
-                org.inkstead.inkdesign.InkToolbarButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), actions.onClose)
+                // No Close: the pen again, Back, or picking a tool puts the box away (A9).
             }
             PresetRow(state, actions)
             HorizontalDivider(color = ink.outline)
@@ -241,13 +269,27 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
             }
         }
         val saveLabel = stringResource(R.string.save_current_pen)
+        var naming by remember { mutableStateOf(false) }
+        if (naming) {
+            val suggested = stringResource(R.string.preset_name, state.presets.size + 1)
+            org.inkstead.app.ui.NameDialog(
+                title = saveLabel,
+                initial = suggested,
+                confirmLabel = stringResource(R.string.collab_save_name),
+                onDismiss = { naming = false },
+                placeholder = stringResource(R.string.pen_name),
+            ) { name ->
+                naming = false
+                actions.onSavePreset(name.take(24))
+            }
+        }
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(width = 52.dp, height = 52.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .border(1.5.dp, org.inkstead.inkdesign.PenBoxTokens.tileEdge(ink), RoundedCornerShape(12.dp))
-                .clickable(onClick = actions.onSavePreset)
+                .clickable { naming = true }
                 .semantics { contentDescription = saveLabel; role = Role.Button },
         ) {
             Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted)
@@ -265,9 +307,6 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
-        // The pen's name before its kinds, as in the prototype (flow 2, Pen settings A2): the chosen
-        // saved pen's name to edit, or the kind's name while no saved pen is chosen.
-        PenNameField(state, stringResource(pen.label), actions)
         PenTool.entries.filter { it != PenTool.Tape && (extraPens || it.ordinal <= PenTool.Highlighter.ordinal) }.forEach { t ->
             Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
         }
@@ -277,11 +316,18 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val widths = PenDefaults.widthOptions(pen)
         org.inkstead.inkdesign.InkWidthPicker(
-            names = widths.map { stringResource(R.string.width_option, mmLabel(it)) },
+            // "3 pt", "5 pt", "8 pt", with the width in hand in mm under them (A9).
+            names = widths.map { stringResource(R.string.width_pt, ptLabel(it)) },
             dots = listOf(6.dp, 10.dp, 16.dp),
             selected = widths.indexOfFirst { abs(it - style.width) < 0.05f },
             onSelect = { actions.onWidth(widths[it]) },
             modifier = Modifier.align(Alignment.CenterVertically).testTag("widthPicker"),
+        )
+        Text(
+            stringResource(R.string.width_mm, mmLabel(style.width)),
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalInkColors.current.onSurfaceMuted,
+            modifier = Modifier.align(Alignment.CenterVertically).testTag("widthMm"),
         )
         val opacity = actions.opacity
         val onOpacity = actions.onOpacity
@@ -337,10 +383,9 @@ private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: 
                 modifier = Modifier.testTag("fillGapSlider"),
             )
         }
-        Text(stringResource(R.string.fill_under_ink), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-    } else {
-        Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
+    // In both modes (`f12_fill`): a held finger fills without this panel.
+    Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
 }
 
 /** Wetness: Dry · Medium · Wet, the core's three steps (PEN-34 T4). */
@@ -438,33 +483,6 @@ fun StrokeSample(color: String, width: Float, tool: PenTool, modifier: Modifier 
             ),
         )
     }
-}
-
-@Composable
-private fun PenNameField(state: EditorState, kindName: String, actions: PenBoxActions) {
-    val ink = LocalInkColors.current
-    val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
-    var text by remember(chosen?.id, chosen?.name) { mutableStateOf(chosen?.name ?: kindName) }
-    val label = stringResource(R.string.pen_name)
-    androidx.compose.foundation.text.BasicTextField(
-        value = if (chosen != null) text else kindName,
-        onValueChange = { v ->
-            text = v.take(24)
-            chosen?.let { actions.onRenamePreset(it.id, text) }
-        },
-        enabled = chosen != null,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.labelLarge.copy(color = ink.onSurface),
-        cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.accent),
-        modifier = Modifier
-            .width(110.dp)
-            .heightIn(min = 34.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.5.dp, if (chosen != null) ink.accent else ink.outline, RoundedCornerShape(8.dp))
-            .semantics { contentDescription = label }
-            .testTag("penName"),
-        decorationBox = { inner -> Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) { inner() } },
-    )
 }
 
 private fun isDarkNeutral(c: Color): Boolean {

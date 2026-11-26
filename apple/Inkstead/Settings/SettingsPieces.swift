@@ -106,38 +106,26 @@ struct RestoreDefaultsButton: View {
     @State private var asking = false
 
     var body: some View {
-        Button {
+        InkButton(L10n.tr("Restore \(group.title) defaults"), systemImage: "arrow.counterclockwise", variant: .quiet) {
             asking = true
-        } label: {
-            Label {
-                Text(verbatim: L10n.tr("Restore \(group.title) defaults"))
-            } icon: {
-                Image(systemName: "arrow.counterclockwise")
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(colors.accent)
-            .frame(minHeight: Tokens.Size.hitTarget)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("settings.restore.\(group.rawValue)")
-        .confirmationDialog(
+        // The Dialog element: Cancel and Restore.
+        .inkAlert(
             Text(verbatim: AO.tr("Restore \(group.title) defaults?")),
             isPresented: $asking,
-            titleVisibility: .visible
-        ) {
-            Button(AO.tr("Restore")) {
-                withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
-                onRestored()
-                let done = AO.tr("Defaults restored for \(group.title)")
-                SettingsNotice.shared.show(done)
-                UIAccessibility.post(notification: .announcement, argument: done)
-            }
-            .accessibilityIdentifier("settings.restore.confirm")
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are."))
-        }
+            message: Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are.")),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: AO.tr("Restore"))) {
+                    withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
+                    onRestored()
+                    let done = AO.tr("Defaults restored for \(group.title)")
+                    SettingsNotice.shared.show(done)
+                    UIAccessibility.post(notification: .announcement, argument: done)
+                },
+            ]
+        )
     }
 }
 
@@ -163,7 +151,7 @@ struct ThemeCards: View {
 
     private func card(_ theme: AppTheme) -> some View {
         let on = settings.theme == theme
-        return Button {
+        return InkTapArea(inList: true) {
             InkMotion.themeSwitch { settings.setTheme(theme) }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -189,7 +177,6 @@ struct ThemeCards: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("settings.theme.\(theme.rawValue)")
@@ -243,7 +230,7 @@ private struct ThemePreview: View {
                 .stroke(colors.onSurface, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 ForEach(0..<3) { i in
                     Capsule()
-                        .fill(colors.onSurfaceMuted.opacity(0.55))
+                        .fill(colors.surfaceRaised.mix(with: colors.onSurfaceMuted, by: 0.55))
                         .frame(width: w * (i == 2 ? 0.4 : 0.66), height: 2)
                         .offset(x: w * 0.14, y: h * (0.42 + Double(i) * 0.14))
                 }
@@ -306,7 +293,7 @@ struct PenTestView: View {
                 Text(verbatim: L10n.tr("A finger draws without pressure or tilt. Pressure and tilt need Apple Pencil."))
             }
             Section {
-                Button(role: .destructive) {
+                InkButton(variant: .quietDanger, role: .destructive) {
                     clear += 1
                     meter = PenMeter()
                 } label: {
@@ -321,7 +308,7 @@ struct PenTestView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button {
+                InkBarButton {
                     dismiss()
                 } label: {
                     Label {
@@ -532,7 +519,7 @@ struct LockScreenPreview: View {
             .frame(maxWidth: 400)
             VStack {
                 Spacer()
-                Button {
+                InkTapArea {
                     dismiss()
                 } label: {
                     Text(verbatim: L10n.tr("Preview · tap to go back"))
@@ -542,7 +529,6 @@ struct LockScreenPreview: View {
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .background(colors.surfaceSunken, in: Capsule())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("lockPreview.back")
                 .padding(.bottom, Tokens.Spacing.s8)
             }

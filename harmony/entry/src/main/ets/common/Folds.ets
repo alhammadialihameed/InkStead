@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { display } from '@kit.ArkUI';
+import { FoldRect, InkFold } from 'inkdesign';
+
+/**
+ * The folds of the window (docs/design-system/folds.md): the ability writes them to AppStorage under
+ * AppKeys.FOLDS as JSON, in window vp, with the window's width; a flat or closed screen has none.
+ */
+export class FoldState {
+  windowWidth: number = 0;
+  folds: FoldRect[] = [];
+
+  static parse(json: string): FoldState {
+    const state = new FoldState();
+    try {
+      const raw = JSON.parse(json) as FoldJson;
+      state.windowWidth = raw.windowWidth ?? 0;
+      state.folds = raw.folds ?? [];
+    } catch (e) {
+      // Nothing stored yet: no folds.
+    }
+    return state;
+  }
+
+  /**
+   * The creases of a half-folded screen in window vp: display px minus the window's place, over the density.
+   * `creases` are the display's crease rectangles (left, top, width, height).
+   */
+  static fromCreases(creases: display.Rect[], windowLeft: number, windowTop: number, windowWidth: number,
+    density: number): FoldState {
+    const state = new FoldState();
+    state.windowWidth = windowWidth / density;
+    state.folds = creases.map((c: display.Rect): FoldRect => ({
+      left: (c.left - windowLeft) / density,
+      top: (c.top - windowTop) / density,
+      right: (c.left - windowLeft + c.width) / density,
+      bottom: (c.top - windowTop + c.height) / density
+    }));
+    return state;
+  }
+
+  /** Whether a fold splits the element at `box` (window vp): a bar across it then takes its compact form. */
+  splits(box: FoldRect): boolean {
+    return InkFold.across(box, this.folds) !== undefined;
+  }
+
+  /** How far a floating bar at `box` moves to be wholly in one half. */
+  shift(box: FoldRect): number {
+    return InkFold.shiftFor(box, this.folds, this.windowWidth);
+  }
+}
+
+/** What AppStorage holds. */
+interface FoldJson {
+  windowWidth?: number;
+  folds?: FoldRect[];
+}
+
+/** An element's box in window vp from its area (onAreaChange). */
+export function boxOf(area: Area): FoldRect {
+  const x = area.globalPosition.x as number;
+  const y = area.globalPosition.y as number;
+  return { left: x, top: y, right: x + (area.width as number), bottom: y + (area.height as number) };
+}

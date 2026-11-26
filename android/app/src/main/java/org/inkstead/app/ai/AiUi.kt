@@ -131,6 +131,18 @@ fun AiMenuItems(sheets: AiSheets, path: String, askLabel: Int, close: () -> Unit
     )
 }
 
+/** One AI item for a note (Ali 2026-11-26, M12): "Summarize and ask", the summary sheet, where questions follow. */
+@Composable
+fun AiSummarizeAndAskItem(sheets: AiSheets, path: String, close: () -> Unit) {
+    if (!sheets.available || path.isEmpty()) return
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.ai_summarize_and_ask)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_ai), contentDescription = null) },
+        onClick = { close(); sheets.summarize(path) },
+        modifier = Modifier.testTag("aiSummarizeAsk"),
+    )
+}
+
 /** Shows the open AI sheet. [insertInEditor] puts a summary into the note open in the editor. */
 @Composable
 fun AiSheetsHost(sheets: AiSheets, onOpen: (Passage) -> Unit, insertInEditor: ((String) -> Unit)? = null) {

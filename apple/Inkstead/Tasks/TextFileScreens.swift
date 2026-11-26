@@ -165,11 +165,11 @@ enum TextSpanStyle {
         let accent = UIColor(colors.accent), muted = UIColor(colors.onSurfaceMuted), danger = UIColor(colors.danger)
         switch span.kind {
         case "priority":
-            let palette = [danger, UIColor.systemOrange, accent]
+            let palette = [danger, UIColor(colors.warning), accent]
             return [.foregroundColor: span.level < palette.count ? palette[span.level] : muted,
                     .font: UIFont.monospacedSystemFont(ofSize: Tokens.TypeSize.code, weight: .bold)]
         case "project", "tag", "time", "due": return [.foregroundColor: accent]
-        case "context": return [.foregroundColor: UIColor.systemPurple]
+        case "context": return [.foregroundColor: UIColor(Tokens.Ink.inkPurple)]
         case "overdue": return [.foregroundColor: danger]
         case "done": return [.foregroundColor: muted, .strikethroughStyle: NSUnderlineStyle.single.rawValue]
         case "today": return [.backgroundColor: UIColor(colors.accentContainer)]
@@ -243,9 +243,9 @@ struct TodoTxtScreen: View {
                     InkSegment(false, Text(k: "List")), InkSegment(true, Text(k: "Text")),
                 ])
                 .fixedSize()
-                Menu {
-                    Toggle(isOn: $showsDone) { Text(k: "Show done") }
-                    Button {
+                InkMenuButton {
+                    InkToggle(isOn: $showsDone, kind: .menuItem) { Text(k: "Show done") }
+                    InkMenuItemButton {
                         model?.change { _ = try $0.todoArchive(path, donePath: KnowledgeSettings.shared.donePath) }
                     } label: { KLabel("Move done tasks to done.txt", systemImage: "archivebox") }
                 } label: {
@@ -285,12 +285,11 @@ struct TodoTxtScreen: View {
         List {
             Section {
                 HStack {
-                    TextField(text: $newText) { Text(k: "Add a task, like “(A) Call Sam +work due:2026-11-02”") }
+                    InkTextField(Text(k: "Add task"), text: $newText,
+                                 prompt: Text(k: "Add a task, like “(A) Call Sam +work due:2026-11-02”"), leftToRight: true)
                         .onSubmit(add)
-                        .environment(\.layoutDirection, .leftToRight)
-                    Button(action: add) { Image(systemName: "plus.circle.fill") }
+                    InkIconButton(Text(k: "Add task"), systemImage: "plus.circle.fill", action: add)
                         .disabled(newText.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityLabel(Text(k: "Add task"))
                 }
             }
             ForEach(lines) { line in
@@ -320,12 +319,12 @@ struct TodoTxtScreen: View {
             }
         }
         .listStyle(.plain)
-        .alert(Text(k: "Something went wrong"),
-               isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button(role: .cancel) {} label: { Text(k: "OK") }
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+        .inkAlert(
+            Text(k: "Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+        )
     }
 
     private func add() {
@@ -367,13 +366,13 @@ struct CalendarTxtScreen: View {
                     InkSegment(Mode.month, Text(k: "Month")), InkSegment(Mode.text, Text(k: "Text")),
                 ])
                 .fixedSize()
-                Menu {
-                    Button { adding = DayString.today } label: { KLabel("Add an entry", systemImage: "plus") }
-                    Button {
+                InkMenuButton {
+                    InkMenuItemButton { adding = DayString.today } label: { KLabel("Add an entry", systemImage: "plus") }
+                    InkMenuItemButton {
                         model?.change { try $0.calendarGenerateYear(path, year: Calendar.current.component(.year, from: anchor)) }
                         load()
                     } label: { KLabel("Add every day of this year", systemImage: "calendar.badge.plus") }
-                    Button {
+                    InkMenuItemButton {
                         model?.change { try $0.calendarSortMerge(path) }
                         load()
                     } label: { KLabel("Sort and merge days", systemImage: "arrow.up.arrow.down") }
@@ -386,13 +385,11 @@ struct CalendarTxtScreen: View {
             .padding(.vertical, Tokens.Spacing.s3)
             if mode == .week || mode == .month {
                 HStack {
-                    Button { move(-1) } label: { Image(systemName: "chevron.backward") }
-                        .accessibilityLabel(Text(k: "Previous"))
+                    InkIconButton(Text(k: "Previous"), systemImage: "chevron.backward") { move(-1) }
                     Spacer()
                     Text(verbatim: periodTitle).font(.headline)
                     Spacer()
-                    Button { move(1) } label: { Image(systemName: "chevron.forward") }
-                        .accessibilityLabel(Text(k: "Next"))
+                    InkIconButton(Text(k: "Next"), systemImage: "chevron.forward") { move(1) }
                 }
                 .padding(.horizontal, Tokens.Spacing.s6)
                 .padding(.bottom, Tokens.Spacing.s2)
@@ -419,20 +416,24 @@ struct CalendarTxtScreen: View {
         .onChange(of: mode) { _, _ in load() }
         .onChange(of: anchor) { _, _ in load() }
         .onDisappear { model?.save() }
-        .alert(Text(k: "New entry"), isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } })) {
-            TextField(text: $newText) { Text(k: "10:00-11:00 Dentist @clinic") }
-            Button(role: .cancel) { newText = "" } label: { Text(k: "Cancel") }
-            Button {
-                if let date = adding {
-                    let text = newText
-                    model?.change { try $0.calendarAdd(path, date: date, text: text) }
-                    load()
-                }
-                newText = ""
-            } label: { Text(k: "Add") }
-        } message: {
-            Text(verbatim: adding.map(TaskDates.display) ?? "")
-        }
+        .inkAlert(
+            Text(k: "New entry"),
+            isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } }),
+            message: Text(verbatim: adding.map(TaskDates.display) ?? ""),
+            actions: [
+                InkAlertAction(Text(k: "Cancel"), role: .cancel) { newText = "" },
+                // The alert clears `adding` as it closes, before the action runs: the day is taken here.
+                InkAlertAction(Text(k: "Add")) { [date = adding] in
+                    if let date {
+                        let text = newText
+                        model?.change { try $0.calendarAdd(path, date: date, text: text) }
+                        load()
+                    }
+                    newText = ""
+                },
+            ],
+            field: AnyView(InkTextField(Text(k: "New entry"), text: $newText, prompt: Text(k: "10:00-11:00 Dentist @clinic"), leftToRight: true))
+        )
     }
 
     private var range: (from: String, to: String) {
@@ -490,8 +491,10 @@ struct CalendarTxtScreen: View {
                             }
                         }
                     }
-                    Button { adding = day.date } label: { KLabel("Add an entry", systemImage: "plus") }
-                        .font(.footnote)
+                    InkTapArea(inList: true) { adding = day.date } label: {
+                        KLabel("Add an entry", systemImage: "plus").foregroundStyle(colors.accent)
+                    }
+                    .font(.footnote)
                 } header: {
                     HStack {
                         let hijri = KnowledgeSettings.shared.calendarHijri ? day.hijri : nil
@@ -527,7 +530,7 @@ struct CalendarTxtScreen: View {
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                     if let cell {
                         let entry = byDate[cell]
-                        Button { adding = cell } label: {
+                        InkTapArea { adding = cell } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: String(cell.suffix(2)).replacingOccurrences(of: "^0", with: "", options: .regularExpression))
                                     .font(.footnote.weight(cell == DayString.today ? .bold : .regular))
@@ -541,7 +544,6 @@ struct CalendarTxtScreen: View {
                             .padding(6)
                             .background(RoundedRectangle(cornerRadius: Tokens.Radius.s).fill(colors.surfaceRaised))
                         }
-                        .buttonStyle(.plain)
                     } else {
                         Color.clear.frame(minHeight: 72)
                     }

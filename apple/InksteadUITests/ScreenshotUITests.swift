@@ -31,15 +31,17 @@ final class ScreenshotUITests: XCTestCase {
 
         // English, with the sample library.
         let app = launch(language: nil)
-        showLibrary(app, isPad: isPad)
+        // The open iPhone Duo has the iPad layout.
+        let tablet = PhoneLibrary.usesTabletShell(app)
+        showLibrary(app, isPad: tablet)
         try capture("library", app: app)
 
         openNote(app, query: "pendulum")
         try capture("markdown", app: app)
         app.buttons["markdown.back"].firstMatch.tap()
 
-        showSearch(app, isPad: isPad)
-        let field = app.textFields["search.field"].firstMatch
+        showSearch(app, isPad: tablet)
+        let field = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "search field not found")
         field.tap()
         field.typeText("pendulum")
@@ -47,11 +49,11 @@ final class ScreenshotUITests: XCTestCase {
         sleep(1)
         try capture("search", app: app)
 
-        if !isPad {
+        if !tablet {
             // The keyboard from the search field covers the tab bar on iPhone.
             field.typeText(XCUIKeyboardKey.return.rawValue)
             // Today has the settings button on iPhone.
-            app.tabBars.buttons.element(boundBy: 0).tap()
+            PhoneTabs.tab(app, 0).tap()
         }
         app.buttons["settings.open"].firstMatch.tap()
         let about = app.buttons["settings.about"].firstMatch
@@ -69,7 +71,7 @@ final class ScreenshotUITests: XCTestCase {
 
         // Arabic: the mirrored library and the Arabic sample note.
         let arabic = launch(language: "ar")
-        showLibrary(arabic, isPad: isPad)
+        showLibrary(arabic, isPad: tablet)
         try capture("ar-library", app: arabic)
 
         // The only note at the top level of the sample library is the Arabic one.
@@ -99,7 +101,7 @@ final class ScreenshotUITests: XCTestCase {
     private func showLibrary(_ app: XCUIApplication, isPad: Bool) {
         if !isPad {
             // Tabs by position, so this works in every language.
-            app.tabBars.buttons.element(boundBy: 1).tap()
+            PhoneTabs.tab(app, 1).tap()
             let allNotes = app.buttons["notes.allNotes"].firstMatch
             XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
             allNotes.tap()
@@ -114,7 +116,7 @@ final class ScreenshotUITests: XCTestCase {
         let switcher = app.buttons["library.quickSwitcher"].firstMatch
         XCTAssertTrue(switcher.waitForExistence(timeout: 5), "quick switcher button not found")
         switcher.tap()
-        let field = app.textFields["switcher.field"].firstMatch
+        let field = app.searchFields["switcher.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "quick switcher not shown")
         field.typeText(query)
         let item = app.buttons["switcher.item"].firstMatch

@@ -137,9 +137,9 @@ struct ExportMenu: View {
     var body: some View {
         let formats = ExportFormat.formats(for: kind)
         if !formats.isEmpty, store.backend is ExchangeBackend {
-            Menu {
+            InkMenuButton {
                 ForEach(formats) { format in
-                    Button {
+                    InkMenuItemButton {
                         beforeExport()
                         controller.export(path, as: format, store: store)
                     } label: {
@@ -192,7 +192,7 @@ private struct ExchangeProgress: View {
 
     var body: some View {
         ZStack {
-            colors.scrim.opacity(0.4).ignoresSafeArea()
+            colors.scrim.ignoresSafeArea()
             HStack(spacing: Tokens.Spacing.s3) {
                 InkLoader(size: 32)
                 Text(message)

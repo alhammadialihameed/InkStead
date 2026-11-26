@@ -79,7 +79,7 @@ final class StudyUITests: XCTestCase {
 
     @MainActor
     private func openStudy(_ app: XCUIApplication) {
-        if isPad {
+        if PhoneLibrary.usesTabletShell(app) {
             let study = app.buttons["sidebar.study"].firstMatch
             for _ in 0..<4 where !(study.exists && study.isHittable) {
                 app.swipeUp()
@@ -88,7 +88,7 @@ final class StudyUITests: XCTestCase {
             study.tap()
         } else {
             // Tabs by position, so this works in every language.
-            app.tabBars.buttons.element(boundBy: 2).tap()
+            PhoneTabs.tab(app, 2).tap()
         }
     }
 

@@ -15,13 +15,7 @@ struct LassoBar: View {
 
     @Environment(\.inkColors) private var colors
 
-    private var countText: String {
-        let selection = model.canvasSelection
-        if selection.objects.isEmpty {
-            return CanvasL10n.format("%lld strokes", max(selection.strokes.count, model.selection.count))
-        }
-        return CanvasL10n.format("%lld items", selection.count)
-    }
+    private var countText: String { model.selectionCountPhrase }
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.s2) {

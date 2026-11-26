@@ -1,0 +1,312 @@
+{
+  "string": [
+    {
+      "name": "lib4_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "lib4_context_root",
+      "value": "Bibliotheek ›"
+    },
+    {
+      "name": "lib4_recording",
+      "value": "Opname"
+    },
+    {
+      "name": "lib4_recording_hint",
+      "value": "Geluid bij je notities"
+    },
+    {
+      "name": "lib4_scan_document",
+      "value": "Document scannen"
+    },
+    {
+      "name": "lib4_scan_document_hint",
+      "value": "Van papier naar een pagina"
+    },
+    {
+      "name": "lib4_import_ellipsis",
+      "value": "Importeren…"
+    },
+    {
+      "name": "lib4_newest_first",
+      "value": "Nieuwste eerst"
+    },
+    {
+      "name": "lib4_oldest_first",
+      "value": "Oudste eerst"
+    },
+    {
+      "name": "lib4_smallest_first",
+      "value": "Kleinste eerst"
+    },
+    {
+      "name": "lib4_largest_first",
+      "value": "Grootste eerst"
+    },
+    {
+      "name": "lib4_a_to_z",
+      "value": "A tot Z"
+    },
+    {
+      "name": "lib4_z_to_a",
+      "value": "Z tot A"
+    },
+    {
+      "name": "lib4_moved_to",
+      "value": "Verplaatst naar %s"
+    },
+    {
+      "name": "lib4_moved_to_library",
+      "value": "Verplaatst naar de bibliotheek"
+    },
+    {
+      "name": "lib4_moved_to_trash",
+      "value": "‘%s’ naar de prullenbak verplaatst"
+    },
+    {
+      "name": "lib4_pinned_badge",
+      "value": "Vastgezet"
+    },
+    {
+      "name": "lib4_more_for",
+      "value": "Meer voor ‘%s’"
+    },
+    {
+      "name": "lib4_recent_empty",
+      "value": "Nog niets geopend"
+    },
+    {
+      "name": "lib4_recent_empty_line",
+      "value": "Notitieboeken, notities en pdf's die je opent komen hier, de nieuwste eerst."
+    },
+    {
+      "name": "lib4_go_all_notes",
+      "value": "Naar Alle notities"
+    },
+    {
+      "name": "lib4_pinned_empty",
+      "value": "Nog niets vastgezet"
+    },
+    {
+      "name": "lib4_pinned_empty_line",
+      "value": "Zet de notitieboeken vast die je elke dag opent. Ze blijven boven in je bibliotheek."
+    },
+    {
+      "name": "lib4_tags_empty",
+      "value": "Nog geen tags"
+    },
+    {
+      "name": "lib4_tags_empty_line",
+      "value": "Schrijf #toets in een notitie of op een pagina en die verschijnt hier, met alles wat hem draagt."
+    },
+    {
+      "name": "lib4_folder_empty_line",
+      "value": "Voeg een notitieboek toe, haal bestanden binnen of verplaats hier iets naartoe uit je bibliotheek."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "Snelle notitie"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "Eén pagina, nu meteen"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "Begrepen"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "Meer"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "Bibliotheken"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "Bibliotheken beheren…"
+    },
+    {
+      "name": "lib4_name_used",
+      "value": "‘%s’ is al in gebruik"
+    },
+    {
+      "name": "lib4_name_used_line",
+      "value": "Hier staat er al een met deze naam. ‘%s’ gebruiken?"
+    },
+    {
+      "name": "lib4_use_name",
+      "value": "‘%s’ gebruiken"
+    },
+    {
+      "name": "lib4_choose_another",
+      "value": "Andere naam kiezen"
+    },
+    {
+      "name": "lib4_move_title",
+      "value": "‘%s’ verplaatsen"
+    },
+    {
+      "name": "lib4_search_folders",
+      "value": "Zoek in mappen"
+    },
+    {
+      "name": "lib4_here_now",
+      "value": "Staat hier nu"
+    },
+    {
+      "name": "lib4_move",
+      "value": "Verplaatsen"
+    },
+    {
+      "name": "lib4_show_all",
+      "value": "Alles tonen"
+    },
+    {
+      "name": "lib4_step_of",
+      "value": "Stap %s van %s"
+    },
+    {
+      "name": "lib4_ready_to_import",
+      "value": "Klaar om te importeren"
+    },
+    {
+      "name": "lib4_goes_into",
+      "value": "Ze komen in een nieuwe map, ‘%s’."
+    },
+    {
+      "name": "lib4_imported_from",
+      "value": "Geïmporteerd uit %s"
+    },
+    {
+      "name": "lib4_stop_import",
+      "value": "Import stoppen"
+    },
+    {
+      "name": "lib4_import_unfinished",
+      "value": "De import is niet afgemaakt."
+    },
+    {
+      "name": "lib4_import_came_over",
+      "value": "%s van %s uit %s zijn binnengekomen."
+    },
+    {
+      "name": "lib4_keep_what_came",
+      "value": "Houden wat binnen is"
+    },
+    {
+      "name": "lib4_try_again",
+      "value": "Opnieuw proberen"
+    },
+    {
+      "name": "lib4_cant_import",
+      "value": "Dit bestand kan niet worden geïmporteerd"
+    },
+    {
+      "name": "lib4_cant_import_line",
+      "value": "‘%s’ is vergrendeld, beschadigd of geen back-up die Inkstead kan lezen. Er is niets veranderd."
+    },
+    {
+      "name": "lib4_what_to_try",
+      "value": "Wat je kunt proberen"
+    },
+    {
+      "name": "lib4_try_export_again",
+      "value": "Exporteer opnieuw uit de app en wacht tot de download klaar is."
+    },
+    {
+      "name": "lib4_try_no_password",
+      "value": "Exporteer zonder wachtwoord, of als pdf, en importeer dat."
+    },
+    {
+      "name": "lib4_try_opens",
+      "value": "Kijk of het bestand opent in de app waar het vandaan komt."
+    },
+    {
+      "name": "lib4_how_to_export",
+      "value": "Zo exporteer je"
+    },
+    {
+      "name": "lib4_choose_another_file",
+      "value": "Ander bestand kiezen"
+    },
+    {
+      "name": "lib4_back",
+      "value": "Terug"
+    },
+    {
+      "name": "lib4_select",
+      "value": "Selecteren"
+    },
+    {
+      "name": "lib4_selected",
+      "value": "%s geselecteerd"
+    },
+    {
+      "name": "lib4_select_all",
+      "value": "Alles selecteren"
+    },
+    {
+      "name": "lib4_pin",
+      "value": "Vastzetten"
+    },
+    {
+      "name": "lib4_unpin",
+      "value": "Losmaken"
+    },
+    {
+      "name": "lib4_color",
+      "value": "Kleur"
+    },
+    {
+      "name": "lib4_export",
+      "value": "Exporteren"
+    },
+    {
+      "name": "lib4_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "lib4_new_in_folder",
+      "value": "Nieuw in deze map"
+    },
+    {
+      "name": "lib4_move_here",
+      "value": "Hierheen verplaatsen"
+    },
+    {
+      "name": "lib4_move_many",
+      "value": "%s items verplaatsen"
+    },
+    {
+      "name": "lib4_many_to_trash",
+      "value": "%s items naar de prullenbak verplaatst"
+    },
+    {
+      "name": "lib4_select_hint",
+      "value": "Kies wat naar ‘%s’ moet en tik dan op Verplaatsen."
+    },
+    {
+      "name": "lib4_moved_many_to",
+      "value": "%s items verplaatst naar %s"
+    },
+    {
+      "name": "lib4_drop_on_folder",
+      "value": "Zet neer op een map om te verplaatsen"
+    },
+    {
+      "name": "lib4_cant_reach",
+      "value": "De bibliotheekmap is niet bereikbaar."
+    },
+    {
+      "name": "lib4_cant_reach_line",
+      "value": "Inkstead heeft er geen toegang meer toe, dus de bibliotheek op dit apparaat is open. Je notities in die map staan er nog."
+    },
+    {
+      "name": "lib4_grant_again",
+      "value": "Opnieuw toegang geven"
+    }
+  ]
+}

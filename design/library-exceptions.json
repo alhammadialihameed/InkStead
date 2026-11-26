@@ -41,16 +41,6 @@
     "android/app/src/main/java/org/inkstead/app/ui/sync/SyncSettingsScreen.kt": {
       "raw-control": 1
     },
-    "apple/Inkstead/AI/AISettingsView.swift": {
-      "fixed-color": 2,
-      "raw-control": 23
-    },
-    "apple/Inkstead/AI/AIViews.swift": {
-      "raw-control": 22
-    },
-    "apple/Inkstead/AI/LocalModelsSection.swift": {
-      "raw-control": 7
-    },
     "apple/Inkstead/App/FirstRunView.swift": {
       "raw-control": 6
     },
@@ -62,30 +52,11 @@
       "raw-control": 1,
       "token-opacity": 1
     },
-    "apple/Inkstead/Audio/AudioSettingsView.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Audio/EditorAudioViews.swift": {
-      "fixed-color": 1,
-      "raw-control": 5,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Audio/PlayerViews.swift": {
-      "raw-control": 28,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Audio/RecordingViews.swift": {
-      "raw-control": 7,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Audio/SelectionAudio.swift": {
-      "raw-control": 1
-    },
     "apple/Inkstead/Collaboration/JoinInviteView.swift": {
       "raw-control": 13
     },
     "apple/Inkstead/Collaboration/PresenceViews.swift": {
-      "raw-control": 8
+      "raw-control": 7
     },
     "apple/Inkstead/Collaboration/ShareLibraryView.swift": {
       "raw-control": 14
@@ -99,212 +70,12 @@
     "apple/Inkstead/Design/InkEmptyState.swift": {
       "raw-control": 2
     },
-    "apple/Inkstead/Documents/DocumentImport.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Documents/DocumentReaderScreen.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Documents/DocumentSheets.swift": {
-      "raw-control": 18
-    },
-    "apple/Inkstead/Documents/DocumentSidebar.swift": {
-      "fixed-color": 1,
-      "raw-control": 27,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Documents/EpubNavigatorController.swift": {
-      "fixed-color": 3
-    },
-    "apple/Inkstead/Documents/EpubReaderScreen.swift": {
-      "fixed-color": 2,
-      "raw-control": 30
-    },
-    "apple/Inkstead/Documents/PDFExcerptViews.swift": {
-      "fixed-color": 1,
-      "raw-control": 3
-    },
-    "apple/Inkstead/Documents/PDFKitContainer.swift": {
-      "fixed-color": 3
-    },
-    "apple/Inkstead/Documents/PDFPageOverlayView.swift": {
-      "fixed-color": 2,
-      "raw-control": 2
-    },
-    "apple/Inkstead/Documents/PDFReaderModel.swift": {
-      "fixed-color": 4
-    },
-    "apple/Inkstead/Documents/PDFReaderParts.swift": {
-      "fixed-color": 1,
-      "raw-control": 17
-    },
-    "apple/Inkstead/Documents/PDFReaderUI.swift": {
-      "raw-control": 25,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Documents/ReaderOutlineAndPages.swift": {
-      "fixed-color": 2,
-      "raw-control": 15
-    },
-    "apple/Inkstead/Editor/DeletedPages.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/EditorMoreMenu.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/InkCanvasView+InkTools.swift": {
-      "fixed-color": 6,
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/InkCanvasView+PageFlow.swift": {
-      "fixed-color": 1
-    },
-    "apple/Inkstead/Editor/InkCanvasView.swift": {
-      "fixed-color": 16
-    },
-    "apple/Inkstead/Editor/NotebookEditorView.swift": {
-      "fixed-color": 3,
-      "raw-control": 12,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Editor/NotebookFind.swift": {
-      "fixed-color": 1,
-      "raw-control": 6,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/NotebookSettingsSheet.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Editor/PageOverview.swift": {
-      "raw-control": 9
-    },
-    "apple/Inkstead/Editor/PagePanel.swift": {
-      "fixed-color": 1,
-      "raw-control": 23
-    },
-    "apple/Inkstead/Editor/PaperSheet.swift": {
-      "raw-control": 9,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Editor/PenBoxView.swift": {
-      "raw-control": 10,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/StrokeReplay.swift": {
-      "fixed-color": 1,
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/TipBubble.swift": {
-      "raw-control": 3,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/ToolTray.swift": {
-      "fixed-color": 24,
-      "raw-control": 13
-    },
-    "apple/Inkstead/Editor/WetInkLayer.swift": {
-      "fixed-color": 1
-    },
-    "apple/Inkstead/Encryption/AppLock.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Encryption/EncryptionSettingsView.swift": {
-      "raw-control": 11
-    },
-    "apple/Inkstead/Encryption/LibraryStore+Encryption.swift": {
-      "raw-control": 7
-    },
-    "apple/Inkstead/Encryption/LockScreen.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Encryption/PasswordViews.swift": {
-      "raw-control": 13
-    },
-    "apple/Inkstead/History/VersionHistorySheet.swift": {
-      "raw-control": 12
-    },
     "apple/Inkstead/InkBlock/InkBlockDebugScreen.swift": {
       "raw-control": 2
     },
     "apple/Inkstead/InkBlock/InkBlockEditor.swift": {
       "raw-control": 1,
       "token-opacity": 2
-    },
-    "apple/Inkstead/Knowledge/BaseViews.swift": {
-      "fixed-color": 3,
-      "raw-control": 59,
-      "token-opacity": 5
-    },
-    "apple/Inkstead/Knowledge/EditorKnowledge.swift": {
-      "raw-control": 27
-    },
-    "apple/Inkstead/Knowledge/KnowledgeShell.swift": {
-      "raw-control": 13
-    },
-    "apple/Inkstead/Knowledge/TemplateGallery.swift": {
-      "raw-control": 9,
-      "token-opacity": 5
-    },
-    "apple/Inkstead/Library/AppSidebar.swift": {
-      "raw-control": 7
-    },
-    "apple/Inkstead/Library/ExchangeViews.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/ImportSheet.swift": {
-      "raw-control": 21,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/LibraryChrome.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Library/LibraryReadyCard.swift": {
-      "raw-control": 4,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/LibraryStart.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/LibraryTiles.swift": {
-      "fixed-color": 2,
-      "raw-control": 1,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Library/LooksViews.swift": {
-      "raw-control": 11,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/MoveSheet.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Library/RecentShelf.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Library/TagsScreen.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Library/TrashScreen.swift": {
-      "raw-control": 9
-    },
-    "apple/Inkstead/Markdown/BlockOverlays.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/Markdown/MarkdownEditorView.swift": {
-      "raw-control": 34,
-      "token-opacity": 4
-    },
-    "apple/Inkstead/Markdown/NoteGraphPanel.swift": {
-      "raw-control": 9,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Markdown/NoteInfoPanel.swift": {
-      "raw-control": 15,
-      "token-opacity": 3
-    },
-    "apple/Inkstead/Markdown/PropertiesOverlay.swift": {
-      "raw-control": 3
     },
     "apple/Inkstead/Math/CanvasRenderer+Math.swift": {
       "fixed-color": 3
@@ -323,12 +94,6 @@
     "apple/Inkstead/Phone/PhoneRootView.swift": {
       "raw-control": 4
     },
-    "apple/Inkstead/Planner/PlannerCalendar.swift": {
-      "fixed-color": 2
-    },
-    "apple/Inkstead/Planner/PlannerViews.swift": {
-      "raw-control": 21
-    },
     "apple/Inkstead/Scan/DocumentScanner.swift": {
       "fixed-color": 3
     },
@@ -343,180 +108,8 @@
       "fixed-color": 3,
       "raw-control": 11
     },
-    "apple/Inkstead/Search/HandwritingQueue.swift": {
-      "fixed-color": 1
-    },
-    "apple/Inkstead/Search/QuickSwitcher.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Search/SearchScreen.swift": {
-      "raw-control": 9,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Settings/AppOnlySettingsRows.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Settings/BackupSettingsView.swift": {
-      "raw-control": 14,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/CrashReportsView.swift": {
-      "raw-control": 14
-    },
-    "apple/Inkstead/Settings/DisplaySettingsView.swift": {
-      "raw-control": 8
-    },
-    "apple/Inkstead/Settings/KnowledgeSettingsSection.swift": {
-      "raw-control": 34
-    },
-    "apple/Inkstead/Settings/LibraryLocationView.swift": {
-      "raw-control": 10
-    },
-    "apple/Inkstead/Settings/SettingsGroups.swift": {
-      "raw-control": 34
-    },
-    "apple/Inkstead/Settings/SettingsPieces.swift": {
-      "raw-control": 7,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/SettingsSearch.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/SettingsSearchField.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Settings/SettingsView.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/WebDavSignInForm.swift": {
-      "raw-control": 7
-    },
-    "apple/Inkstead/Slides/SlideShow.swift": {
-      "fixed-color": 4,
-      "raw-control": 10
-    },
-    "apple/Inkstead/Speech/SpeechSettingsView.swift": {
-      "raw-control": 22
-    },
-    "apple/Inkstead/Speech/TranscriptPanel.swift": {
-      "raw-control": 29,
-      "token-opacity": 7
-    },
-    "apple/Inkstead/Speech/VoiceNotesScreen.swift": {
-      "raw-control": 32,
-      "token-opacity": 14
-    },
-    "apple/Inkstead/Study/FlashcardPanel.swift": {
-      "fixed-color": 3,
-      "raw-control": 17
-    },
-    "apple/Inkstead/Study/MadeHere.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Study/QuizView.swift": {
-      "raw-control": 22
-    },
-    "apple/Inkstead/Study/ReviewSession.swift": {
-      "fixed-color": 4,
-      "raw-control": 24,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Study/SourcePage.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Study/StudyScreen.swift": {
-      "fixed-color": 1,
-      "raw-control": 13,
-      "token-opacity": 6
-    },
-    "apple/Inkstead/Study/StudyStatsView.swift": {
-      "raw-control": 4,
-      "token-opacity": 5
-    },
-    "apple/Inkstead/Study/StudyStrings.swift": {
-      "fixed-color": 7
-    },
-    "apple/Inkstead/Study/StudyTimer.swift": {
-      "raw-control": 6,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Sync/AddDeviceView.swift": {
-      "fixed-color": 2,
-      "raw-control": 11
-    },
-    "apple/Inkstead/Sync/ChooseSyncView.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Sync/DiagnosticsView.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Sync/HandoffBanner.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Sync/JoinFromCloudView.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Sync/JoinLibraryView.swift": {
-      "raw-control": 15
-    },
-    "apple/Inkstead/Sync/QRScannerView.swift": {
-      "fixed-color": 1,
-      "raw-control": 1
-    },
-    "apple/Inkstead/Sync/SyncOnPage.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/Sync/SyncSettingsView.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Sync/SyncStatusViews.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Sync/SyncWayCard.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Sync/TransportSections.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Sync/TurnOnSyncView.swift": {
-      "raw-control": 6
-    },
-    "apple/Inkstead/Sync/WebDavSync.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Tasks/NotebookReminders.swift": {
-      "raw-control": 5
-    },
-    "apple/Inkstead/Tasks/ReminderViews.swift": {
-      "raw-control": 9
-    },
-    "apple/Inkstead/Tasks/TaskCorrect.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Tasks/TaskDatePicker.swift": {
-      "raw-control": 11
-    },
-    "apple/Inkstead/Tasks/TaskInk.swift": {
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Tasks/TasksScreen.swift": {
-      "raw-control": 34,
-      "token-opacity": 4
-    },
-    "apple/Inkstead/Tasks/TextFileScreens.swift": {
-      "fixed-color": 2,
-      "raw-control": 17
-    },
     "apple/Inkstead/Workspace/WorkspaceScreen.swift": {
       "raw-control": 21
-    },
-    "apple/InksteadWidgets/InksteadWidgets.swift": {
-      "fixed-color": 1
     },
     "harmony/entry/src/main/ets/components/Sidebar.ets": {
       "raw-control": 1

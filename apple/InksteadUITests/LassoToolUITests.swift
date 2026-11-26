@@ -43,7 +43,7 @@ final class LassoToolUITests: XCTestCase {
         drag(canvas, from: CGVector(dx: 0.3, dy: 0.75), to: CGVector(dx: 0.6, dy: 0.75))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
         app.buttons["tool.lasso"].firstMatch.tap()
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.75)).tap()
+        EditorPage.point(canvas, 0.45, 0.75).tap()
         XCTAssertTrue(app.otherElements["selectionBar"].firstMatch.waitForExistence(timeout: 5), "no menu after the lasso tap")
         return before + 1
     }
@@ -67,7 +67,7 @@ final class LassoToolUITests: XCTestCase {
         XCTAssertTrue(wait { self.strokes(canvas) == count + 1 }, "Duplicate: \(strokes(canvas))")
         app.buttons["selection.cut"].firstMatch.tap()
         XCTAssertTrue(wait { self.strokes(canvas) == count }, "Cut: \(strokes(canvas))")
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.75)).tap()
+        EditorPage.point(canvas, 0.45, 0.75).tap()
         XCTAssertTrue(app.buttons["selection.delete"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["selection.delete"].firstMatch.tap()
         XCTAssertTrue(wait { self.strokes(canvas) == count - 1 }, "Delete: \(strokes(canvas))")
@@ -111,8 +111,9 @@ final class LassoToolUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Rectangle"].firstMatch.isSelected, "the bar does not show the rectangle mode")
     }
 
+    @MainActor
     private func drag(_ canvas: XCUIElement, from: CGVector, to: CGVector) {
-        canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+        EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
     }
 
     private func wait(_ condition: @escaping () -> Bool) -> Bool {

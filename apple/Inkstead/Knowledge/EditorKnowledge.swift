@@ -20,27 +20,27 @@ struct InsertBlockMenu: View {
     static let callouts = ["note", "tip", "info", "warning", "question", "success", "danger", "quote"]
 
     var body: some View {
-        Menu {
+        InkMenuButton {
             if InkBlockHost.canCreate {
-                Button { model.insertInkBlock() } label: { KLabel("Handwriting block", systemImage: "pencil.tip") }
+                InkMenuItemButton { model.insertInkBlock() } label: { KLabel("Handwriting block", systemImage: "pencil.tip") }
             }
-            Button { Self.insertTable(model) } label: { KLabel("Table", systemImage: "tablecells") }
-            Menu {
+            InkMenuItemButton { Self.insertTable(model) } label: { KLabel("Table", systemImage: "tablecells") }
+            InkMenuButton {
                 Self.calloutButtons(model)
             } label: {
                 KLabel("Callout", systemImage: "text.bubble")
             }
-            Button { Self.insertMath(model) } label: { KLabel("Math block", systemImage: "sum") }
-            Button { Self.insertCode(model) } label: {
+            InkMenuItemButton { Self.insertMath(model) } label: { KLabel("Math block", systemImage: "sum") }
+            InkMenuItemButton { Self.insertCode(model) } label: {
                 KLabel("Code block", systemImage: "chevron.left.forwardslash.chevron.right")
             }
-            Button { model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24) } label: {
+            InkMenuItemButton { model.insertBlock("```mermaid\nflowchart LR\n  A --> B\n```\n", caret: 24) } label: {
                 KLabel("Diagram", systemImage: "point.3.connected.trianglepath.dotted")
             }
-            Button { insertColumns(2) } label: { KLabel("Two columns", systemImage: "rectangle.split.2x1") }
-            Button { insertColumns(3) } label: { KLabel("Three columns", systemImage: "rectangle.split.3x1") }
+            InkMenuItemButton { insertColumns(2) } label: { KLabel("Two columns", systemImage: "rectangle.split.2x1") }
+            InkMenuItemButton { insertColumns(3) } label: { KLabel("Three columns", systemImage: "rectangle.split.3x1") }
             Divider()
-            Button(action: onTemplate) { KLabel("Insert template", systemImage: "doc.on.doc") }
+            InkMenuItemButton(action: onTemplate) { KLabel("Insert template", systemImage: "doc.on.doc") }
         } label: {
             Image(systemName: "plus")
                 .foregroundStyle(colors.onSurface)
@@ -55,7 +55,7 @@ struct InsertBlockMenu: View {
     @ViewBuilder
     static func calloutButtons(_ model: MarkdownEditorModel) -> some View {
         ForEach(callouts, id: \.self) { type in
-            Button {
+            InkMenuItemButton {
                 let snippet = "> [!\(type)]\n> \n"
                 model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
             } label: {
@@ -104,7 +104,7 @@ struct DateSuggestionChip: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s2) {
-            Button(action: onAccept) {
+            InkTapArea(action: onAccept) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     Image(systemName: match.time == nil ? "calendar" : "bell")
                     Text(verbatim: label).lineLimit(1)
@@ -115,15 +115,13 @@ struct DateSuggestionChip: View {
                 .frame(minHeight: 36)
                 .background(Capsule().fill(colors.accentContainer))
             }
-            .buttonStyle(.plain)
             .accessibilityHint(Text(k: "Adds the date to the task"))
-            Button(action: onDismiss) {
+            InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: 36, height: 36)
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(k: "Keep as text"))
         }
         .transition(.inkSlide(.bottom))
@@ -183,11 +181,11 @@ struct DailyNoteBar: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
-            Button { step(-1) } label: {
+            InkTapArea { step(-1) } label: {
                 Image(systemName: "chevron.backward").frame(width: Tokens.Size.hitTarget, height: 36)
             }
             .accessibilityLabel(Text(k: "Previous day"))
-            Button { showsCalendar = true } label: {
+            InkTapArea { showsCalendar = true } label: {
                 Label {
                     Text(verbatim: LibraryPath.stem(model.path))
                 } icon: {
@@ -198,16 +196,14 @@ struct DailyNoteBar: View {
             .accessibilityLabel(Text(k: "Choose a day"))
             .popover(isPresented: $showsCalendar) {
                 VStack(spacing: Tokens.Spacing.s2) {
-                    DatePicker(selection: $picked, displayedComponents: .date) { Text(k: "Day") }
-                        .datePickerStyle(.graphical)
+                    InkDatePicker(selection: $picked, kind: .graphical) { Text(k: "Day") }
                         .environment(\.locale, AppSettings.shared.locale)
                     if !marked.isEmpty {
                         Text(k: "\(marked.count) daily notes this month")
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    Button { open(DayString.make(picked)) } label: { Text(k: "Open") }
-                        .buttonStyle(.inkPrimary)
+                    InkButton { open(DayString.make(picked)) } label: { Text(k: "Open") }
                 }
                 .padding()
                 .frame(minWidth: 320)
@@ -217,12 +213,12 @@ struct DailyNoteBar: View {
                     marked = Set((try? model.library.knowledge?.dailyNoteDates(month: month)) ?? [])
                 }
             }
-            Button { step(1) } label: {
+            InkTapArea { step(1) } label: {
                 Image(systemName: "chevron.forward").frame(width: Tokens.Size.hitTarget, height: 36)
             }
             .accessibilityLabel(Text(k: "Next day"))
             Spacer(minLength: 0)
-            Button { open(DayString.today) } label: { Text(k: "Today") }
+            InkTapArea { open(DayString.today) } label: { Text(k: "Today") }
                 .font(.subheadline)
         }
         .foregroundStyle(colors.accent)
@@ -291,9 +287,9 @@ struct NoteTemplatePickerSheet: View {
                     Form {
                         ForEach(asking.prompts) { prompt in
                             if prompt.options.isEmpty {
-                                TextField(text: binding(prompt.key)) { Text(verbatim: prompt.question) }
+                                InkTextField(Text(verbatim: prompt.question), text: binding(prompt.key))
                             } else {
-                                Picker(selection: binding(prompt.key)) {
+                                InkPicker(selection: binding(prompt.key), kind: .menu) {
                                     ForEach(prompt.options, id: \.self) { Text(verbatim: $0).tag($0) }
                                 } label: {
                                     Text(verbatim: prompt.question)
@@ -303,7 +299,7 @@ struct NoteTemplatePickerSheet: View {
                     }
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button { expand(asking.path) } label: { Text(k: "Continue") }
+                            InkBarButton { expand(asking.path) } label: { Text(k: "Continue") }
                         }
                     }
                 } else if loaded && templates.isEmpty {
@@ -314,7 +310,7 @@ struct NoteTemplatePickerSheet: View {
                     }
                 } else {
                     List(templates) { entry in
-                        Button { expand(entry.path) } label: {
+                        InkTapArea(inList: true) { expand(entry.path) } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: entry.name).foregroundStyle(colors.onSurface)
@@ -326,17 +322,17 @@ struct NoteTemplatePickerSheet: View {
                                     }
                                 }
                             } icon: {
-                                Image(systemName: entry.path == folderDefault ? "star.fill" : "doc.text")
+                                Image(systemName: entry.path == folderDefault ? "star.fill" : "doc.text").foregroundStyle(colors.accent)
                             }
                         }
                         // MD-11 step 7: every new note in the folder starts from it.
                         .contextMenu {
                             if entry.path == folderDefault {
-                                Button { setDefault(nil) } label: {
+                                InkMenuItemButton { setDefault(nil) } label: {
                                     KLabel("Stop using for new notes here", systemImage: "star.slash")
                                 }
                             } else {
-                                Button { setDefault(entry.path) } label: {
+                                InkMenuItemButton { setDefault(entry.path) } label: {
                                     KLabel("Use for new notes in this folder", systemImage: "star")
                                 }
                             }
@@ -348,14 +344,15 @@ struct NoteTemplatePickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Text(k: "Cancel") }
+                    InkBarButton { dismiss() } label: { Text(k: "Cancel") }
                 }
             }
-            .alert(Text(k: "This template can't be used"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button(role: .cancel) {} label: { Text(k: "OK") }
-            } message: {
-                Text(verbatim: failure ?? "")
-            }
+            .inkAlert(
+                Text(k: "This template can't be used"),
+                isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+                message: Text(verbatim: failure ?? ""),
+                actions: [InkAlertAction(Text(k: "OK"), role: .cancel)]
+            )
         }
         .task {
             templates = (try? library.knowledge?.templates()) ?? []

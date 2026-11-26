@@ -8,6 +8,7 @@ export { InkIcon } from './src/main/ets/InkIcon';
 export { InkDesign } from './src/main/ets/InkDesign';
 export { InkStickyPaper } from './src/main/ets/InkStickyPaper';
 export { InkMediaFrame } from './src/main/ets/InkMediaFrame';
+export { FoldRect, InkFold } from './src/main/ets/InkFold';
 
 // Group 1, Controls.
 export { InkSwitch, InkSwitchLook, InkSwitchRow } from './src/main/ets/controls/InkSwitch';
@@ -395,3 +396,4 @@ export { InkLiveViewPreview, InkWidgetPreview } from './src/main/ets/system/InkS
 
 // The component gallery.
 export { InkGallery, InkGalleryCatalog, InkGalleryDevice, InkGalleryEntry } from './src/main/ets/gallery/InkGallery';
+export { InkRadioRow } from './src/main/ets/InkA11y';

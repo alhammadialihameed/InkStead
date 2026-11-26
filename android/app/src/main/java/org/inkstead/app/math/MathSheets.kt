@@ -97,9 +97,20 @@ object MathPrefs {
     var settings = MathSettings()
         private set
 
+    /** Live math answers in the pen's color instead of ink blue (A1). */
+    @Volatile
+    var answerPenColor = false
+        private set
+
     fun load(context: Context, locale: Locale) {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         settings = MathSettings(p.getInt("decimals", 4).coerceIn(0, 10), p.getBoolean("degrees", false), separatorFor(locale))
+        answerPenColor = p.getBoolean("answerPenColor", false)
+    }
+
+    fun saveAnswerPenColor(context: Context, on: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("answerPenColor", on).apply()
+        answerPenColor = on
     }
 
     fun save(context: Context, value: MathSettings) {
@@ -349,10 +360,15 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             }, style = InkButtonStyle.Secondary, enabled = latex != null)
         }
         outcome?.let { o -> OutcomeView(o, settings) }
-        SettingsRow(settings) { next ->
-            settings = next
-            MathPrefs.save(context, next)
-            outcome = null
+        // Decimals and angles live in Math settings (Ali 2026-11-26, A1), linked from here.
+        var mathSettings by remember { mutableStateOf(false) }
+        InkButton(stringResource(R.string.math_settings_menu), { mathSettings = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("formulaMathSettings"))
+        if (mathSettings) {
+            MathSettingsSheet(onDone = {
+                mathSettings = false
+                settings = MathPrefs.settings
+                outcome = null
+            })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.align(Alignment.End)) {
             InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet)
@@ -393,20 +409,6 @@ private fun OutcomeView(outcome: MathOutcome, settings: MathSettings) {
                 }
                 is MathOutcome.Failed -> Text(failureText(outcome.code, outcome.detail), color = ink.danger)
             }
-        }
-    }
-}
-
-@Composable
-private fun SettingsRow(settings: MathSettings, onChange: (MathSettings) -> Unit) {
-    val ink = LocalInkColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        Text(stringResource(R.string.math_decimals, settings.decimals), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-        InkButton("−", { onChange(settings.copy(decimals = settings.decimals - 1)) }, style = InkButtonStyle.Quiet, enabled = settings.decimals > 0)
-        InkButton("+", { onChange(settings.copy(decimals = settings.decimals + 1)) }, style = InkButtonStyle.Quiet, enabled = settings.decimals < 10)
-        Spacer(Modifier.size(Spacing.s2))
-        listOf(false to R.string.math_radians, true to R.string.math_degrees).forEach { (degrees, label) ->
-            InkFilterChip(stringResource(label), settings.degrees == degrees, { onChange(settings.copy(degrees = degrees)) })
         }
     }
 }

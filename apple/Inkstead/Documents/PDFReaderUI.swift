@@ -95,7 +95,7 @@ struct PDFReaderView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showsSidebar = false }
+                            InkBarButton("Done") { showsSidebar = false }
                         }
                     }
             }
@@ -126,7 +126,7 @@ struct PDFReaderView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { excerptPick = nil }
+                        InkBarButton("Cancel") { excerptPick = nil }
                     }
                 }
             }
@@ -148,7 +148,7 @@ struct PDFReaderView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { pickingNote = false }
+                        InkBarButton("Cancel") { pickingNote = false }
                     }
                 }
             }
@@ -164,22 +164,23 @@ struct PDFReaderView: View {
             }
             .inkThemed()
         }
-        .alert("Go to page", isPresented: $askingPage) {
-            TextField("Page number or label", text: $pageEntry)
-                .keyboardType(.numbersAndPunctuation)
-            Button("Go") { goToEnteredPage() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Page \(model.currentPage + 1) of \(model.pageCount)")
-        }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+        // The Dialog element with its Text field.
+        .inkAlert(
+            Text("Go to page"),
+            isPresented: $askingPage,
+            message: Text("Page \(model.currentPage + 1) of \(model.pageCount)"),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Go")) { goToEnteredPage() },
+            ],
+            field: AnyView(InkTextField(Text("Page number or label"), text: $pageEntry).keyboardType(.numbersAndPunctuation))
+        )
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
@@ -574,7 +575,7 @@ struct PDFReaderView: View {
 
     /// "112 / 486": opens Go to page.
     private var pageField: some View {
-        Button {
+        InkTapArea {
             pageEntry = ""
             askingPage = true
         } label: {
@@ -589,7 +590,6 @@ struct PDFReaderView: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(model.currentPage + 1) of \(model.pageCount)"))
         .accessibilityHint(Text("Go to page"))
         .accessibilityIdentifier("pdf.pageNumber")
@@ -612,22 +612,22 @@ struct PDFReaderView: View {
     }
 
     private var moreMenu: some View {
-        Menu {
+        InkMenuButton {
             if isCompact {
-                Button(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
+                InkMenuItemButton(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
                     .disabled(!model.canRedo)
-                Button {
+                InkMenuItemButton {
                     showsSearch = true
                 } label: { Label("Search", systemImage: "magnifyingglass") }
-                Button { showsExport = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                Button { model.toggleBookmark(page: model.currentPage) } label: {
+                InkMenuItemButton { showsExport = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                InkMenuItemButton { model.toggleBookmark(page: model.currentPage) } label: {
                     Label(model.isBookmarked(model.currentPage) ? "Remove bookmark" : "Bookmark this page",
                           systemImage: model.isBookmarked(model.currentPage) ? "bookmark.fill" : "bookmark")
                 }
             }
-            Button { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
+            InkMenuItemButton { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
             if !isCompact {
-                Button {
+                InkMenuItemButton {
                     if splitNote != nil { closeSplit() } else { pickingNote = true }
                 } label: {
                     Label(splitNote == nil ? "Note side by side" : "Close note", systemImage: "rectangle.split.2x1")
@@ -635,19 +635,19 @@ struct PDFReaderView: View {
                 .accessibilityIdentifier("pdf.more.split")
             }
             if ocr.canRecognize {
-                Button { withInkAnimation(Tokens.Motion.bar) { ocr.start() } } label: {
+                InkMenuItemButton { withInkAnimation(Tokens.Motion.bar) { ocr.start() } } label: {
                     Label { Text(scan: "Recognize text") } icon: { Image(systemName: "text.viewfinder") }
                 }
                 .accessibilityIdentifier("pdf.more.recognize")
             }
-            Button { model.showsMarginSheet = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
+            InkMenuItemButton { model.showsMarginSheet = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
             if !isCompact, model.existingCollectionPath() != nil {
-                Button { showCollection() } label: { Label("Excerpt collection", systemImage: "square.grid.2x2") }
+                InkMenuItemButton { showCollection() } label: { Label("Excerpt collection", systemImage: "square.grid.2x2") }
                     .accessibilityIdentifier("pdf.more.collection")
             }
-            Button { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
+            InkMenuItemButton { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
             if model.hasHistory {
-                Button {
+                InkMenuItemButton {
                     model.flushSaves()
                     showsHistory = true
                 } label: {
@@ -656,22 +656,25 @@ struct PDFReaderView: View {
                 .accessibilityIdentifier("reader.history")
             }
             if model.hasForm {
-                Toggle(isOn: Binding(get: { model.showsFormFields }, set: {
+                InkToggle(isOn: Binding(get: { model.showsFormFields }, set: {
                     model.showsFormFields = $0
                     model.display?.refreshOverlays(pages: nil)
-                })) {
+                }), kind: .menuItem) {
                     Label("Highlight fields", systemImage: "rectangle.and.pencil.and.ellipsis")
                 }
             }
-            Toggle(isOn: Binding(get: { model.fingerDraws }, set: {
-                model.fingerDraws = $0
+            // A button with a check, not a toggle: SwiftUI keeps a menu open after a toggle, and on the iPad the open
+            // menu took the next tap (Annotate), so the finger then wrote nothing. A button closes it like any item.
+            InkMenuItemButton {
+                model.fingerDraws.toggle()
                 model.display?.applyToolMode()
-            })) {
-                Label("Draw with finger", systemImage: "hand.draw")
+            } label: {
+                Label("Draw with finger", systemImage: model.fingerDraws ? "checkmark" : "hand.draw")
             }
+            .accessibilityAddTraits(model.fingerDraws ? .isSelected : [])
             if let store, let entry = try? store.backend?.item(model.path + ".md") {
                 Divider()
-                Button {
+                InkMenuItemButton {
                     close()
                     store.open(entry, from: model.title)
                 } label: {
@@ -742,7 +745,7 @@ private struct FormBar: View {
             Text("This PDF has a form")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurface)
-            Toggle(isOn: Binding(get: { model.showsFormFields }, set: {
+            InkToggle(isOn: Binding(get: { model.showsFormFields }, set: {
                 model.showsFormFields = $0
                 model.display?.refreshOverlays(pages: nil)
             })) {
@@ -807,9 +810,9 @@ struct DocBarButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             content()
-                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
@@ -817,7 +820,6 @@ struct DocBarButton<Label: View>: View {
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])

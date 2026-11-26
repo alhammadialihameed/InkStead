@@ -88,6 +88,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         if (prefs != null) prefs.edit().putString(key, value).apply() else memory[key] = value
     }
 
+    private fun remove(key: String) {
+        if (prefs != null) prefs.edit().remove(key).apply() else memory.remove(key)
+    }
+
+    /** Simple or Advanced in the Markdown editor, per note and for this device (#184). */
+    val editorModes = org.inkstead.app.markdown.MarkdownEditorModeStore(::read) { key, value ->
+        if (value == null) remove(key) else write(key, value)
+    }
+
     var theme: ThemeChoice by mutableStateOf(ThemeChoice.entries.firstOrNull { it.name == read(KEY_THEME) } ?: ThemeChoice.System)
         private set
 
@@ -504,6 +513,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
     /** The folder of the sample notebook in this device's library, if it was put there. */
     val sampleFolder: String? get() = read(KEY_SAMPLE)
 
+    /** The phone tab last shown (a [PhoneTab] name), where the app opens next time unless the library is empty. */
+    var phoneTab: String?
+        get() = read(KEY_PHONE_TAB)
+        set(value) = write(KEY_PHONE_TAB, value.orEmpty())
+
     fun folderView(path: String): FolderView = FolderView.decode(read(KEY_FOLDER + path))
 
     fun setFolderView(path: String, view: FolderView) = write(KEY_FOLDER + path, view.encode())
@@ -522,6 +536,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_SYNC_STOP_NOTIFIED = "sync.stopNotified"
         private const val KEY_SAMPLE = "library.sample"
         private const val KEY_FOLDER = "folderView:"
+        private const val KEY_PHONE_TAB = "phone.lastTab"
         private const val KEY_STARTUP = "general.openAtStartup"
         private const val KEY_RESUME = "general.resume"
         const val KEY_FINGER = "pen.fingerDrawing"

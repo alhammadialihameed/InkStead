@@ -118,10 +118,11 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
                 }
             }
         }
+        // M3 FAB menu: the open FAB (Close) turns to the primary color.
         FloatingActionButton(
             onClick = { if (single != null) single.onClick() else open = !open },
-            containerColor = ink.accentContainer,
-            contentColor = ink.onAccentContainer,
+            containerColor = if (open) ink.accent else ink.accentContainer,
+            contentColor = if (open) ink.onAccent else ink.onAccentContainer,
             modifier = Modifier.testTag("newButton"),
         ) {
             Icon(

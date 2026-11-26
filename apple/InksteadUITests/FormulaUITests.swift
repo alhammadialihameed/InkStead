@@ -39,7 +39,7 @@ final class FormulaUITests: XCTestCase {
     @MainActor
     private func lassoAndMath(_ app: XCUIApplication, _ canvas: XCUIElement) {
         func line(_ from: CGVector, _ to: CGVector) {
-            canvas.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: to))
+            EditorPage.point(canvas, from.dx, from.dy).press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, to.dx, to.dy))
         }
         // x
         line(CGVector(dx: 0.30, dy: 0.72), CGVector(dx: 0.34, dy: 0.77))

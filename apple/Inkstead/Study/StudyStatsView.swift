@@ -60,10 +60,10 @@ struct StudyStatsFilters: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Menu {
-                Button { model.set(deck: "") } label: { Text(s: "All decks") }
+            InkMenuButton {
+                InkMenuItemButton { model.set(deck: "") } label: { Text(s: "All decks") }
                 ForEach(model.decks) { deck in
-                    Button(deck.deck.replacingOccurrences(of: "/", with: " / ")) { model.set(deck: deck.deck) }
+                    InkMenuItemButton(deck.deck.replacingOccurrences(of: "/", with: " / ")) { model.set(deck: deck.deck) }
                 }
             } label: {
                 Text(model.deck.isEmpty ? SL.tr("All decks") : model.deck.replacingOccurrences(of: "/", with: " / "))
@@ -77,7 +77,7 @@ struct StudyStatsFilters: View {
             HStack(spacing: 2) {
                 ForEach(StudyStatsFigures.ranges, id: \.self) { days in
                     let selected = model.days == days
-                    Button {
+                    InkTapArea {
                         withInkAnimation(Tokens.Motion.select) { model.set(days: days) }
                     } label: {
                         Text(SL.tr("\(days) days"))
@@ -94,7 +94,6 @@ struct StudyStatsFilters: View {
                             }
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? [.isSelected] : [])
                     .accessibilityIdentifier("stats.range.\(days)")
                 }
@@ -194,7 +193,7 @@ struct StudyStatsView: View {
                 Spacer()
                 Text(SL.tr("\(t.minutes) min in \(t.blocks) blocks")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
             }
-            DayBars(values: t.minutesPerDay.map { [$0] }, colors: [colors.accent.opacity(0.7)], highlightLast: false)
+            DayBars(values: t.minutesPerDay.map { [$0] }, colors: [StudyStatisticsTokens.card(colors).mix(with: colors.accent, by: 0.7)], highlightLast: false)
                 .frame(height: 90)
                 .accessibilityHidden(true)
             ForEach(Array(t.subjects.prefix(5).enumerated()), id: \.offset) { _, subject in
@@ -228,9 +227,9 @@ struct StudyStatsView: View {
                 Text(s: "Reviews a day").font(.subheadline.weight(.semibold))
                 Spacer()
                 legend(colors.accent, "Right")
-                legend(colors.accent.opacity(0.35), "Again")
+                legend(StudyStatisticsTokens.again(colors), "Again")
             }
-            DayBars(values: values, colors: [colors.accent, colors.accent.opacity(0.35)], highlightLast: true)
+            DayBars(values: values, colors: [StudyStatisticsTokens.right(colors), StudyStatisticsTokens.again(colors)], highlightLast: true)
                 .frame(height: 150)
             axis(StudyStatsFigures.axisDays(values.count))
         }
@@ -249,7 +248,7 @@ struct StudyStatsView: View {
                 Spacer()
                 Text(s: "Cards due").font(.caption).foregroundStyle(colors.onSurfaceMuted)
             }
-            DayBars(values: forecast.map { [$0] }, colors: [colors.accent.opacity(0.4)], highlightFirst: true)
+            DayBars(values: forecast.map { [$0] }, colors: [StudyStatisticsTokens.card(colors).mix(with: colors.accent, by: 0.4)], highlightFirst: true)
                 .frame(height: 150)
             axis(forecast.count > 1 ? [0, forecast.count / 2, forecast.count - 1] : [0])
         }
@@ -310,7 +309,7 @@ struct DayBars: View {
                     VStack(spacing: 0) {
                         ForEach(Array(parts.enumerated().reversed()), id: \.offset) { p, v in
                             Rectangle()
-                                .fill(today ? (p == 0 ? Tokens.Ink.hlYellow : Tokens.Ink.hlYellow.opacity(0.5)) : colors[min(p, colors.count - 1)])
+                                .fill(today ? (p == 0 ? Tokens.Ink.hlYellow : StudyStatisticsTokens.card(ink).mix(with: Tokens.Ink.hlYellow, by: 0.5)) : colors[min(p, colors.count - 1)])
                                 .frame(height: geo.size.height * CGFloat(v) / CGFloat(top))
                         }
                     }

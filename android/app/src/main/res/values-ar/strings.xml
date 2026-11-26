@@ -64,7 +64,7 @@
     <string name="library_retry">حاول مرة أخرى</string>
     <string name="empty_library">لا شيء هنا بعد. ابدأ الكتابة.</string>
     <string name="empty_folder">هذا المجلد فارغ.</string>
-    <string name="empty_recent">تظهر هنا الملاحظات التي تفتحها.</string>
+    <string name="empty_recent">لم تفتح شيئًا بعد</string>
     <string name="empty_pinned">ثبّت الملاحظات لتراها هنا.</string>
     <string name="empty_tags">استخدم #الوسوم في ملاحظاتك.</string>
     <string name="empty_trash">سلة المهملات فارغة.</string>
@@ -83,11 +83,11 @@
     <string name="action_rename">إعادة تسمية</string>
     <string name="action_move">نقل إلى…</string>
     <string name="action_trash">نقل إلى المهملات</string>
-    <string name="move_title">نقل %1$s</string>
+    <string name="move_title">نقل «%1$s»</string>
     <string name="move_here">النقل إلى هنا</string>
     <string name="move_up">مجلد واحد للأعلى</string>
     <string name="move_no_folders">لا توجد مجلدات بعد.</string>
-    <string name="toast_moved_to_trash">نُقل %1$s إلى المهملات</string>
+    <string name="toast_moved_to_trash">نُقل «%1$s» إلى المهملات</string>
     <string name="toast_action_failed">لم ينجح ذلك، ولم يتغير شيء.</string>
     <string name="toast_cannot_open">لا يستطيع Inkstead فتح هذا العنصر بعد.</string>
     <string name="toast_import_failed">تعذّر استيراد بعض الملفات (%1$d).</string>
@@ -122,7 +122,7 @@
     <string name="toast_note_save_failed">تعذّر حفظ الملاحظة، لكن نصك ما زال هنا.</string>
     <string name="view_mode">طريقة العرض</string>
     <string name="view_source">المصدر</string>
-    <string name="view_live">معاينة مباشرة</string>
+    <string name="view_live">مباشر</string>
     <string name="view_reading">القراءة</string>
     <string name="note_info">معلومات الملاحظة</string>
     <string name="outline">المخطط</string>
@@ -144,9 +144,9 @@
     <string name="format_highlight">تمييز</string>
     <string name="format_code">شيفرة</string>
     <string name="format_link">رابط</string>
-    <string name="format_wikilink">ربط بملاحظة</string>
-    <string name="format_task">قائمة مهام</string>
-    <string name="format_bullets">قائمة نقطية</string>
+    <string name="format_wikilink">رابط</string>
+    <string name="format_task">قائمة تحقق</string>
+    <string name="format_bullets">قائمة</string>
     <string name="format_numbers">قائمة مرقّمة</string>
     <string name="format_quote">اقتباس</string>
 

@@ -87,7 +87,7 @@ final class ModifierChipView: UIView {
         layer.cornerCurve = .continuous
         layer.borderWidth = 1
         layer.borderColor = UIColor.separator.cgColor
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 6)
@@ -197,7 +197,8 @@ extension InkCanvasView {
     /// live math (flow 12, card A1). A tap elsewhere closes it.
     func showCard<Content: View>(_ content: Content, under pageRect: CGRect) {
         closeCard()
-        let host = UIHostingController(rootView: content)
+        // The card lives outside the SwiftUI tree: it gets the app's theme here (light, dark, contrast, e-ink).
+        let host = UIHostingController(rootView: content.inkThemed())
         host.view.backgroundColor = .clear
         host.view.tag = Self.cardTag
         let anchor = pageView.convert(pageRect, to: self)
@@ -232,10 +233,14 @@ final class LiveMathLayer: CALayer {
     private(set) var answerRects: [(line: LiveMathLine, rect: CGRect)] = []
     private var reading = LiveMathReading()
 
+    // ink-content-begin: live math writes its answers, names and warnings on the page, the same on every page
     static let accentTint = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 0.14)
-    static let answerBlue = UIColor(red: 0.27, green: 0.5, blue: 0.86, alpha: 1)
-    static let warning = UIColor(red: 0.62, green: 0.38, blue: 0, alpha: 1)
-    static let warm = UIColor(red: 1, green: 0.84, blue: 0.2, alpha: 0.55)
+    // The answers in ink blue #1F5FBF and problems in #7D4F00 on a warm plate #FBEFD6: 4.5:1 or more on white paper
+    // (flow 12, live math A1). With Increase Contrast, #17478F and #553300.
+    static var answerBlue: UIColor { highContrast ? UIColor(hexValue: 0x17478F) : UIColor(hexValue: 0x1F5FBF) }
+    static var warning: UIColor { highContrast ? UIColor(hexValue: 0x553300) : UIColor(hexValue: 0x7D4F00) }
+    static let warmPlate = UIColor(hexValue: 0xFBEFD6)
+    // ink-content-end
 
     override init() {
         super.init()
@@ -247,6 +252,8 @@ final class LiveMathLayer: CALayer {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    private static var highContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
 
     /// The answer font: light and handwriting-like.
     static func font(size: CGFloat) -> UIFont {
@@ -264,7 +271,9 @@ final class LiveMathLayer: CALayer {
         let names = CAShapeLayer()
         names.fillColor = Self.accentTint.cgColor
         let namePath = CGMutablePath()
+        // What changed: the changed name in a dashed ring, the answers it updated in solid rings (flow 12, what changed).
         let flashPath = CGMutablePath()
+        let updatedPath = CGMutablePath()
         for line in reading.lines {
             if let span = line.nameSpan {
                 namePath.addRoundedRect(in: span.insetBy(dx: -3, dy: -1), cornerWidth: 5, cornerHeight: 5)
@@ -293,7 +302,14 @@ final class LiveMathLayer: CALayer {
                                           : CGPoint(x: line.bbox.maxX + 10, y: line.bbox.minY)
             let rect = CGRect(origin: origin, size: CGSize(width: ceil(size.width) + 2, height: height))
             if flash, reading.updated.contains(line.line) {
-                flashPath.addRoundedRect(in: rect.insetBy(dx: -3, dy: -1), cornerWidth: 5, cornerHeight: 5)
+                updatedPath.addRoundedRect(in: rect.insetBy(dx: -4, dy: -2), cornerWidth: 6, cornerHeight: 6)
+            }
+            if line.isError {
+                // "?", "Loop" and "Undefined" sit on a warm plate (live-math-answer.json).
+                let plate = CAShapeLayer()
+                plate.path = UIBezierPath(roundedRect: rect.insetBy(dx: -4, dy: -1), cornerRadius: 5).cgPath
+                plate.fillColor = Self.warmPlate.cgColor
+                addSublayer(plate)
             }
             let textLayer = CATextLayer()
             textLayer.string = attributed
@@ -317,28 +333,41 @@ final class LiveMathLayer: CALayer {
         }
         names.path = namePath
         insertSublayer(names, at: 0)
-        if !flashPath.isEmpty {
-            let warm = CAShapeLayer()
-            warm.path = flashPath
-            warm.fillColor = Self.warm.cgColor
-            insertSublayer(warm, at: 1)
-            if UIAccessibility.isReduceMotionEnabled {
-                warm.opacity = 0
-            } else {
-                let fade = CABasicAnimation(keyPath: "opacity")
-                fade.fromValue = 1
-                fade.toValue = 0
-                fade.duration = 1.4
-                fade.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                warm.opacity = 0
-                warm.add(fade, forKey: "flash")
-            }
+        if !flashPath.isEmpty || !updatedPath.isEmpty {
+            let rings = CALayer()
+            let changed = CAShapeLayer()
+            changed.path = flashPath
+            changed.fillColor = nil
+            changed.strokeColor = Self.warning.cgColor
+            changed.lineWidth = 1.5
+            changed.lineDashPattern = [3, 2]
+            let updated = CAShapeLayer()
+            updated.path = updatedPath
+            updated.fillColor = nil
+            updated.strokeColor = Self.answerBlue.cgColor
+            updated.lineWidth = 1.5
+            rings.addSublayer(changed)
+            rings.addSublayer(updated)
+            addSublayer(rings)
+            // About 2.5 s, then they fade. A fade, no pulse, so it shows under Reduce Motion too.
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [1, 1, 0]
+            fade.keyTimes = [0, 0.8, 1]
+            fade.duration = 2.5
+            rings.opacity = 0
+            rings.add(fade, forKey: "changed")
         }
     }
 
     /// The answer at a page point, if any.
     func answer(at point: CGPoint) -> (line: LiveMathLine, rect: CGRect)? {
-        answerRects.first { $0.rect.insetBy(dx: -6, dy: -6).contains(point) }
+        answerRects.first { Self.tapRect($0.rect).contains(point) }
+    }
+
+    /// An answer's tap area: at least 44 points wide and high, even for "?" (QA-12-1).
+    static func tapRect(_ rect: CGRect) -> CGRect {
+        let grown = rect.insetBy(dx: -6, dy: -6)
+        return grown.insetBy(dx: min(0, (grown.width - 44) / 2), dy: min(0, (grown.height - 44) / 2))
     }
 
     /// Rings the tapped answer (answer card A1).
@@ -361,7 +390,7 @@ enum LiveMathInk {
     static func strokes(_ text: String, at origin: CGPoint, height: CGFloat, step: CGFloat) -> [[InkSample]] {
         let font = LiveMathLayer.font(size: height * 0.78)
         let scale = max(1, 1 / max(step, 0.25))
-        let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black])
+        let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black]) // ink-content: the answer drawn in black only to find its dark runs, never shown
         let size = attributed.size()
         let width = Int(ceil(size.width * scale)), rows = Int(ceil(size.height * scale))
         guard width > 0, rows > 0,
@@ -406,6 +435,12 @@ struct LiveMathCard: View {
     var keep: () -> Void
     var copy: () -> Void
     var hide: () -> Void
+    /// Closes a problem card (QA-12-5).
+    var done: () -> Void = {}
+    /// Opens the formula sheet to type a line that can't be read.
+    var typeInstead: () -> Void = {}
+
+    @Environment(\.inkColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -419,9 +454,31 @@ struct LiveMathCard: View {
                         Text(title).font(.headline)
                         Text(explanation).font(.subheadline).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if line.status == "missing", let name = line.missing.first {
+                            Text(MathL10n.format("Missing %@ · each page keeps its own names", name))
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
+                HStack(spacing: 8) {
+                    if !["missing", "loop", "undefined"].contains(line.status) {
+                        InkButton(variant: .secondary, action: typeInstead) {
+                            Text(math: "Type it instead").frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("livemath.typeInstead")
+                    }
+                    InkButton(variant: .secondary, action: done) { Text(math: "Done").frame(maxWidth: .infinity) }
+                        .accessibilityIdentifier("livemath.done")
+                }
+                .controlSize(.large)
             } else {
+                if let name = line.name {
+                    // The result first: "g ≈ 9.86" (flow 12, card A1).
+                    Text(verbatim: "\(name) ≈ \(line.answer)")
+                        .font(.title2.weight(.semibold))
+                        .environment(\.layoutDirection, .leftToRight)
+                }
                 Text(line.filled.isEmpty ? line.text : line.filled)
                     .font(.system(.title3, design: .serif).italic())
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -440,24 +497,22 @@ struct LiveMathCard: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 8) {
-                    Button(action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
-                        .buttonStyle(.inkPrimary)
+                    InkButton(variant: .primary, action: keep) { Text(math: "Keep as ink").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.keep")
-                    Button(action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
-                        .buttonStyle(.inkSecondary)
+                    InkButton(variant: .secondary, action: copy) { Text(math: "Copy").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.copy")
-                    Button(action: hide) { Text(math: "Hide").frame(maxWidth: .infinity) }
-                        .buttonStyle(.inkSecondary)
+                    InkButton(variant: .secondary, action: hide) { Text(math: "Hide").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("livemath.hide")
                 }
                 .controlSize(.large)
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(.separator)))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
+        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.lasso, lineWidth: 1))
+        .shadow(color: .black.opacity(0.14), radius: 12, y: 6) // ink-native: the card's lift shadow, as the other floating cards
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(math: line.isError ? "Problem" : "Answer"))
         .accessibilityIdentifier("livemath.card")
     }
 
@@ -479,7 +534,9 @@ struct LiveMathCard: View {
         case "missing":
             MathL10n.format("Write %@ = … anywhere on this page and the answer fills in.", line.missing.first ?? "?")
         case "loop":
-            lines.filter { line.loopLines.contains($0.line) }.map(\.text).joined(separator: "\n")
+            (lines.filter { line.loopLines.contains($0.line) }.map(\.text)
+                + [MathL10n.tr("Give one of them a number, or change one line so it doesn't use the other.")])
+                .joined(separator: "\n")
         case "undefined":
             MathL10n.tr("A division by zero or a value outside the function's range.")
         default:

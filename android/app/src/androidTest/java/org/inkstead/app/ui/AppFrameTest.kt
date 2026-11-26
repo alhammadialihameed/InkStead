@@ -84,12 +84,15 @@ class AppFrameTest {
     fun tabletShowsSidebarEmptyLibraryAndCoreVersionInSettings() {
         tablet()
 
-        compose.onNodeWithTag("sidebar").assertIsDisplayed()
+        // Flow 1 (decision 6): the 96 dp rail with Today, All notes, Study, Tasks and Voice notes; the sidebar is a drawer.
+        compose.onNodeWithTag("rail").assertIsDisplayed()
         compose.onNodeWithTag("library").assertIsDisplayed()
         waitForTag("emptyState")
         compose.onNodeWithText("Voice notes").assertIsDisplayed()
+        compose.onNodeWithTag("rail-Today").assertIsDisplayed()
 
         // Settings opens on General; the core version is in the last of the fourteen groups.
+        compose.openSidebar()
         compose.onNodeWithTag("sidebarSettings").performClick()
         compose.onNodeWithTag("settingsGroup-About").performScrollTo().performClick()
         waitForTag("coreVersion")
@@ -121,7 +124,9 @@ class AppFrameTest {
         tablet()
 
         // With sync off the status card opens Sync and devices.
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").assertTextContains("On this device")
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
         // Below the ways to sync, so further down than a tablet screen.
@@ -154,9 +159,11 @@ class AppFrameTest {
         compose.onNodeWithTag("syncHero").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("syncDiagnostics").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("syncBack").performClick()
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").assertTextContains("Up to date")
 
         // Flow 7, Status A1: the popover from the sidebar card.
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         waitForTag("syncStatusDialog")
         compose.onNodeWithText("Own server").assertIsDisplayed()
@@ -173,6 +180,7 @@ class AppFrameTest {
         tablet()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, android.Manifest.permission.CAMERA)
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncJoin").performScrollTo().performClick()
         compose.waitUntil(5_000) {
@@ -203,6 +211,7 @@ class AppFrameTest {
     @Test
     fun aDeviceThatScannedTheCodeAsksBesideIt() {
         tablet()
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
         compose.onNodeWithTag("syncTurnOn").performScrollTo().performClick()
@@ -226,6 +235,7 @@ class AppFrameTest {
     fun sameWifiOnlyFindsTheStubPeerAndCanBeTurnedOff() {
         tablet()
 
+        compose.openSidebar()
         compose.onNodeWithTag("syncStatus").performClick()
         compose.onNodeWithTag("syncMethod-Wifi").performClick()
         compose.onNodeWithTag("syncMethodTurnOn").performClick()
@@ -251,7 +261,7 @@ class AppFrameTest {
 
         compose.onNodeWithTag("bottomBar").assertIsDisplayed()
         // Today is also the title of the Today screen, so look inside the bar.
-        listOf("Today", "Notes", "Study", "Tasks", "Voice").forEach {
+        listOf("Notes", "Today", "Study", "Tasks", "Voice").forEach {
             compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
         }
         // The Notes tab opens on its home (#255), with no drawer (decision P8 A).
@@ -295,9 +305,9 @@ class AppFrameTest {
         create("Note", "Lecture notes on waves")
         waitForTag("markdownEditor")
         assertTrue("the title is squeezed", widthDp("noteTitle") >= 100f)
-        // Nothing to redo yet, and the outline is in the view menu.
+        // Nothing to redo yet, and the outline is in More (M2).
         assertTrue(compose.onAllNodesWithTag("noteRedo").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithTag("viewMode").performClick()
+        compose.onNodeWithTag("noteMore").performClick()
         compose.onNodeWithTag("toggleOutline").assertIsDisplayed()
     }
 
@@ -306,8 +316,12 @@ class AppFrameTest {
         tablet()
         waitForTag("library")
 
-        // #253: "My library · On this tablet" and the extended FAB New head the rail (P3), and
-        // the folder toolbar has no second New.
+        // Decision 6: New is the rail's 56 dp FAB, and the folder toolbar has no second New.
+        compose.onNode(hasTestTag("newButton") and hasAnyAncestor(hasTestTag("rail"))).assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("newButton").fetchSemanticsNodes().size == 1)
+        // #253: the drawer opens over the screen with "My library · On this tablet" and the extended FAB New (P3),
+        // which takes the rail's place: still one New.
+        compose.openSidebar()
         compose.onNode(hasTestTag("railLibrary") and hasAnyAncestor(hasTestTag("sidebar"))).assertIsDisplayed()
         compose.onNode(hasText("On this tablet") and hasAnyAncestor(hasTestTag("railLibrary")), useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(hasTestTag("newButton") and hasAnyAncestor(hasTestTag("sidebar"))).assertIsDisplayed()
@@ -367,18 +381,23 @@ class AppFrameTest {
     fun newFolderGoesToTheTrashAndComesBack() {
         tablet()
 
+        // All notes lists notes only (flow 1), so the folder is made inside another one, which then shows it.
+        create("Folder", "Box")
+        compose.waitForFolder("Box")
         create("Folder")
-        waitForTag("item-New folder")
+        compose.leaveNewFolder("New folder", backTo = "Box")
         compose.onNodeWithTag("item-New folder").performTouchInput { longClick() }
         compose.onNodeWithTag("menuTrash").performClick()
         waitForTag("emptyState")
 
         // Trash is the last place in the sidebar, under Tasks and the knowledge entries.
+        compose.openSidebar()
         compose.onNodeWithText("Trash").performScrollTo().performClick()
         waitForTag("trash-New folder")
         compose.onNodeWithTag("restore").performClick()
 
-        compose.onNodeWithText("All notes").performScrollTo().performClick()
+        compose.openSidebar()
+        compose.onNode(hasText("Box") and hasAnyAncestor(hasTestTag("sidebar"))).performScrollTo().performClick()
         waitForTag("item-New folder")
     }
 
@@ -391,7 +410,8 @@ class AppFrameTest {
         compose.onNodeWithTag("noteText").performTextInput("Photosynthesis needs light. ")
         compose.onNodeWithTag("noteBack").performClick()
 
-        compose.onNodeWithTag("sidebarSearch").performClick()
+        // Search is in the top bar while the sidebar is a drawer.
+        compose.onNodeWithTag("topSearch").performClick()
         waitForTag("searchField")
         compose.onNodeWithTag("searchField").performTextInput("photosynthesis")
         waitForTag("hit-Plants")
@@ -406,8 +426,8 @@ class AppFrameTest {
         }
 
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val sidebar = compose.onNodeWithTag("sidebar").fetchSemanticsNode().boundsInRoot
-        assertTrue("sidebar should touch the right edge", sidebar.right >= root.right - 1f)
+        val rail = compose.onNodeWithTag("rail").fetchSemanticsNode().boundsInRoot
+        assertTrue("the rail should touch the right edge", rail.right >= root.right - 1f)
     }
 
     /**

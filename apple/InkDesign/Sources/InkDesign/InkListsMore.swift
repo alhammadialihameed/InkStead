@@ -200,6 +200,7 @@ public struct InkTrashRow: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - detail: "from Physics, deleted 12 November on iPhone".
@@ -225,11 +226,21 @@ public struct InkTrashRow: View {
     }
 
     public var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s3) { words; Spacer(minLength: Tokens.Spacing.s2); buttons }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { words; HStack { Spacer(minLength: 0); buttons } }
+        // Large text: the buttons move under the words, then stack, Restore first (trash-row.json large_text). One
+        // AnyLayout keyed on the text size, not a ViewThatFits: the texts stay the same views as they grow (the audit
+        // read the texts a ViewThatFits rebuilt as text that can't grow).
+        let row = typeSize < .xxLarge
+        let layout = row
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Spacing.s3))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
+        layout {
+            words
+            buttons(stacked: typeSize.isAccessibilitySize)
+                .frame(maxWidth: row ? nil : .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .frame(minHeight: 56)
+        // In a List the row draws on its own fill, not the system's row color (which stays light in the dark themes).
+        .listRowBackground(TrashRowTokens.fill(colors))
     }
 
     private var words: some View {
@@ -237,23 +248,29 @@ public struct InkTrashRow: View {
             Image(systemName: systemImage).foregroundStyle(isEnabled ? TrashRowTokens.icon(colors) : TrashRowTokens.disabled(colors))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                name.foregroundStyle(isEnabled ? TrashRowTokens.name(colors) : TrashRowTokens.disabled(colors)).lineLimit(1)
+                name.foregroundStyle(isEnabled ? TrashRowTokens.name(colors) : TrashRowTokens.disabled(colors)).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 detail.font(.footnote).foregroundStyle(TrashRowTokens.meta(colors)).fixedSize(horizontal: false, vertical: true)
                 daysLeft.font(.footnote.weight(isSoon ? .semibold : .regular))
                     .foregroundStyle(isSoon ? TrashRowTokens.daysSoon(colors) : TrashRowTokens.days(colors))
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: restoreLabel, onRestore)
         .accessibilityAction(named: deleteLabel, onDelete)
     }
 
-    private var buttons: some View {
-        HStack(spacing: Tokens.Spacing.s1) {
-            Button(action: onRestore) { restoreLabel }
+    private func buttons(stacked: Bool) -> some View {
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s1))
+        return layout {
+            Button(action: onRestore) { restoreLabel.fixedSize(horizontal: false, vertical: true) }
                 .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.restore(colors), disabledFill: nil,
                                                  disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
-            Button(action: onDelete) { deleteLabel }
+            Button(action: onDelete) { deleteLabel.fixedSize(horizontal: false, vertical: true) }
                 .buttonStyle(InkTokenButtonStyle(fill: nil, label: TrashRowTokens.delete(colors), disabledFill: nil,
                                                  disabledLabel: TrashRowTokens.disabled(colors), focus: TrashRowTokens.focus(colors)))
         }

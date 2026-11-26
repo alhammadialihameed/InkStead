@@ -128,20 +128,22 @@ public struct InkFontCatalogRow: View {
         HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: font.name).font(face.weight(.semibold)).foregroundStyle(FontPickerTokens.name(colors))
-                preview.font(face).foregroundStyle(FontPickerTokens.preview(colors)).lineLimit(2)
+                // The preview wraps rather than cutting the person's own words off (the app passes one short line).
+                preview.font(face).foregroundStyle(FontPickerTokens.preview(colors))
                 details.font(.footnote).foregroundStyle(FontPickerTokens.meta(colors))
             }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Tokens.Spacing.s2)
             if let progress {
                 InkFontProgress(progress: progress)
                     .accessibilityLabel(Text(verbatim: font.name))
                     .accessibilityValue(Text(Double(progress), format: .percent.precision(.fractionLength(0))))
             } else if let onGet {
-                Button(action: onGet) {
-                    getLabel.font(.subheadline.weight(.semibold)).foregroundStyle(FontPickerTokens.get(colors))
-                        .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                }
-                .buttonStyle(.plain)
+                // The token button style gives Get its 44 pt (56 in e-ink) target, focus ring and disabled color; as a
+                // plain button only its glyphs counted (the audit measured a target far under 44 pt).
+                Button(action: onGet) { getLabel }
+                    .buttonStyle(InkTokenButtonStyle(fill: nil, label: FontPickerTokens.get(colors), disabledFill: nil,
+                                                     disabledLabel: FontPickerTokens.disabled(colors), focus: FontPickerTokens.focus(colors)))
             }
         }
         .padding(.vertical, Tokens.Spacing.s2)

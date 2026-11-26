@@ -98,14 +98,11 @@ struct SourcePageView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Button(action: onOpen) { Image(systemName: "arrow.up.right.square") }
-                    .accessibilityLabel(Text(s: "Open source"))
+                InkIconButton(Text(s: "Open source"), systemImage: "arrow.up.right.square", action: onOpen)
                     .accessibilityIdentifier("study.source.open")
-                Button(action: onClose) { Image(systemName: "xmark") }
-                    .accessibilityLabel(Text(s: "Close"))
+                InkIconButton(Text(s: "Close"), systemImage: "xmark", action: onClose)
                     .accessibilityIdentifier("study.source.close")
             }
-            .buttonStyle(.plain)
             .foregroundStyle(colors.onSurface)
             .frame(minHeight: 54)
             .padding(.horizontal, Tokens.Spacing.s4)
@@ -122,7 +119,7 @@ struct SourcePageView: View {
                                     ForEach(Array(info.marks.enumerated()), id: \.offset) { _, r in
                                         RoundedRectangle(cornerRadius: 6)
                                             .stroke(colors.accent, lineWidth: 2)
-                                            .background(RoundedRectangle(cornerRadius: 6).fill(colors.accent.opacity(0.08)))
+                                            .background(RoundedRectangle(cornerRadius: 6).fill(colors.accentContainer))
                                             .frame(width: r.width * k + 12, height: r.height * k + 12)
                                             .offset(x: r.minX * k - 6, y: r.minY * k - 6)
                                     }

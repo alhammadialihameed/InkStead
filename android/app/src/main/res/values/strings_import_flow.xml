@@ -39,7 +39,7 @@
         <item quantity="one">In this folder, %d shown</item>
         <item quantity="other">In this folder, %d shown</item>
     </plurals>
-    <string name="lib_sort_last_edited">Last edited</string>
+    <string name="lib_sort_last_edited">Date edited</string>
     <string name="lib_sort_by">Sort by %1$s</string>
     <string name="lib_open">Open %1$s</string>
 

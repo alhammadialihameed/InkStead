@@ -69,11 +69,16 @@ struct TranscriptPanel: View {
                     .presentationDetents([.medium, .large])
             }
         }
-        .alert(Text(speech: "Edit cue"), isPresented: Binding(get: { editingCue != nil }, set: { if !$0 { editingCue = nil } })) {
-            TextField(SpeechL10n.tr("Text"), text: $editText, axis: .vertical)
-            Button(SpeechL10n.tr("Save")) { saveCue() }
-            Button(L10n.tr("Cancel"), role: .cancel) {}
-        }
+        .inkAlert(
+            Text(speech: "Edit cue"),
+            isPresented: Binding(get: { editingCue != nil }, set: { if !$0 { editingCue = nil } }),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                // The alert clears `editingCue` as it closes, before the action runs: the cue is taken here.
+                InkAlertAction(Text(verbatim: SpeechL10n.tr("Save"))) { [cue = editingCue] in saveCue(cue) },
+            ],
+            field: AnyView(InkTextField(Text(verbatim: SpeechL10n.tr("Text")), text: $editText, kind: .multiline))
+        )
     }
 
     // MARK: Header
@@ -106,7 +111,7 @@ struct TranscriptPanel: View {
         .padding(.trailing, 10)
         .padding(.vertical, 6)
         .frame(minHeight: 52)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
     }
 
     private var subtitle: String {
@@ -129,7 +134,7 @@ struct TranscriptPanel: View {
     }
 
     private func headerButton(icon: String, label: String, on: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Image(systemName: icon)
                 .font(.body)
                 .foregroundStyle(on ? colors.onAccentContainer : colors.onSurface)
@@ -137,7 +142,6 @@ struct TranscriptPanel: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? colors.accentContainer : .clear))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -145,19 +149,19 @@ struct TranscriptPanel: View {
     }
 
     private var exportMenu: some View {
-        Menu {
+        InkMenuButton {
             if model.audio.recordings.count > 1 {
-                Picker(selection: Binding(get: { recording?.id ?? "" }, set: { recordingID = $0 })) {
+                // A submenu with the recordings.
+                InkPicker(selection: Binding(get: { recording?.id ?? "" }, set: { recordingID = $0 }), kind: .menu) {
                     ForEach(model.audio.recordings) { Text(verbatim: $0.title).tag($0.id) }
                 } label: {
                     Text(speech: "Recording")
                 }
-                .pickerStyle(.menu)
                 Divider()
             }
-            Menu {
+            InkMenuButton {
                 ForEach(InkTranscriptFormat.allCases) { format in
-                    Button(title(format)) { export(format) }
+                    InkMenuItemButton(title(format)) { export(format) }
                 }
             } label: {
                 Label { Text(speech: "Export") } icon: { Image(systemName: "square.and.arrow.up") }
@@ -170,7 +174,7 @@ struct TranscriptPanel: View {
                 }
             }
             if let job, job.state.transcriptState.isPending {
-                Button(SpeechL10n.tr("Stop transcribing"), role: .destructive) { queue.cancel(job) }
+                InkMenuItemButton(SpeechL10n.tr("Stop transcribing"), role: .destructive) { queue.cancel(job) }
             }
         } label: {
             Image(systemName: "square.and.arrow.up")
@@ -185,12 +189,14 @@ struct TranscriptPanel: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-            TextField(SpeechL10n.tr("Search the transcript"), text: $query)
-                .textFieldStyle(.plain)
-                .submitLabel(.search)
-                .accessibilityIdentifier("transcript.query")
+        VStack(alignment: .trailing, spacing: 4) {
+            InkSearchField(
+                Text(verbatim: SpeechL10n.tr("Search the transcript")),
+                text: $query,
+                cancelLabel: Text(verbatim: L10n.tr("Cancel")),
+                fieldIdentifier: "transcript.query"
+            )
+            .submitLabel(.search)
             if !query.isEmpty {
                 Text(verbatim: SpeechL10n.format("%lld found", matches.count))
                     .font(.caption)
@@ -198,9 +204,6 @@ struct TranscriptPanel: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(colors.surfaceSunken))
         .padding(.horizontal, 16)
         .padding(.top, 10)
     }
@@ -258,7 +261,7 @@ struct TranscriptPanel: View {
                 progressCard(job)
             case .waitingModel:
                 noticeCard(SpeechL10n.tr("Transcription is waiting for a speech model")) {
-                    Button(SpeechL10n.tr("Open settings")) { openSettings = true }
+                    InkButton(SpeechL10n.tr("Open settings"), variant: .quiet) { openSettings = true }
                 }
             case .noSpeech:
                 noticeCard(SpeechL10n.tr("No speech found in this recording.")) { EmptyView() }
@@ -298,7 +301,7 @@ struct TranscriptPanel: View {
             .padding(.bottom, 10)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(colors.accent.opacity(0.15))
+                    Capsule().fill(TranscriptTokens.card(colors))
                     Capsule().fill(colors.accent).frame(width: geo.size.width * CGFloat(pct) / 100)
                 }
             }
@@ -310,13 +313,13 @@ struct TranscriptPanel: View {
                 ? "Paused while the device is hot or the battery is low. It goes on by itself."
                 : "Nothing leaves the device. You can read what is ready.")
                 .font(.caption)
-                .foregroundStyle(colors.onAccentContainer.opacity(0.85))
+                .foregroundStyle(colors.onAccentContainer)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.accentContainer.opacity(0.55)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(TranscriptTokens.current(colors)))
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 2)
@@ -353,7 +356,8 @@ struct TranscriptPanel: View {
     }
 
     private func transcribeButton(again: Bool) -> some View {
-        Button {
+        // A menu item in the export menu, and the action of a notice card.
+        InkMenuItemButton {
             guard let audioPath else { return }
             queue.queue(audioPath: audioPath, options: settings.jobOptions(again: again), user: true)
         } label: {
@@ -365,7 +369,7 @@ struct TranscriptPanel: View {
     /// Labels the speakers of the transcript there is (AUD-10), with the
     /// speaker model.
     private var identifySpeakersButton: some View {
-        Button {
+        InkMenuItemButton {
             guard let audioPath else { return }
             queue.queue(audioPath: audioPath, options: settings.jobOptions(speakersOnly: true), user: true)
         } label: {
@@ -422,7 +426,7 @@ struct TranscriptPanel: View {
         ForEach(transcript.speakers) { speaker in
             let tint = speakerColor(speaker.key, in: transcript)
             let on = naming?.key == speaker.key
-            Button {
+            InkTapArea {
                 newName = speaker.name.hasPrefix("Speaker") || speaker.name.hasPrefix(SpeechL10n.tr("Speaker")) ? "" : speaker.name
                 naming = speaker
             } label: {
@@ -439,7 +443,6 @@ struct TranscriptPanel: View {
                 .overlay(Capsule().strokeBorder(on ? colors.accent : colors.outline, lineWidth: on ? 2 : 1))
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: speaker.name))
             .accessibilityHint(Text(speech: "Tap to name"))
             .accessibilityIdentifier("transcript.speaker")
@@ -556,7 +559,7 @@ struct TranscriptPanel: View {
 
     private func markChip(_ mark: NumberedMark) -> some View {
         let name = MarkLabel.text(index: mark.number - 1, label: mark.event.detail)
-        return Button {
+        return InkTapArea {
             if let recording { model.play(recording, from: mark.event.atMs) }
         } label: {
             HStack(spacing: 3) {
@@ -568,7 +571,6 @@ struct TranscriptPanel: View {
             .frame(minHeight: 22)
             .background(Capsule().fill(colors.dangerContainer))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: AudioL10n.format("%@, %@", name, AudioTime.clock(mark.event.atMs))))
         .accessibilityHint(Text(speech: "Plays from here"))
         .accessibilityIdentifier("transcript.mark")
@@ -595,9 +597,9 @@ struct TranscriptPanel: View {
             },
             speakers: [], filtered: 0
         )
-        let background: Color = selected ? colors.accent.opacity(0.12)
-            : hit ? colors.warningContainer
-            : isCurrent ? colors.accentContainer.opacity(0.45) : .clear
+        let background: Color = selected ? TranscriptTokens.current(colors)
+            : hit ? TranscriptTokens.match(colors)
+            : isCurrent ? TranscriptTokens.card(colors) : .clear
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: Tokens.Spacing.s2) {
                 if let name = passage.speakerName {
@@ -651,7 +653,7 @@ struct TranscriptPanel: View {
         // The marked moments in the passage, by their numbers.
         .accessibilityActions {
             ForEach(marks, id: \.self) { mark in
-                Button(AudioL10n.format(
+                Button(AudioL10n.format( // ink-native: an accessibility action, which SwiftUI takes only as a Button
                     "%@, %@", MarkLabel.text(index: mark.number - 1, label: mark.event.detail), AudioTime.clock(mark.event.atMs)
                 )) {
                     if let recording { model.play(recording, from: mark.event.atMs) }
@@ -665,16 +667,14 @@ struct TranscriptPanel: View {
     private func passageMenu(_ passage: Passage, text: String, transcript: InkTranscript) -> some View {
         let cues = Array(transcript.cues[passage.cues])
         if cues.count == 1, let cue = cues.first {
-            Button {
+            InkMenuItemButton(Text(speech: "Edit"), systemImage: "pencil") {
                 editText = cue.text
                 editingCue = cue
-            } label: {
-                Label { Text(speech: "Edit") } icon: { Image(systemName: "pencil") }
             }
         } else {
-            Menu {
+            InkMenuButton {
                 ForEach(cues) { cue in
-                    Button("\(AudioTime.clock(cue.startMs))  \(cue.text.prefix(40))") {
+                    InkMenuItemButton("\(AudioTime.clock(cue.startMs))  \(cue.text.prefix(40))") {
                         editText = cue.text
                         editingCue = cue
                     }
@@ -683,23 +683,19 @@ struct TranscriptPanel: View {
                 Label { Text(speech: "Edit") } icon: { Image(systemName: "pencil") }
             }
         }
-        Button {
+        InkMenuItemButton(Text(speech: "Copy text"), systemImage: "doc.on.doc") {
             UIPasteboard.general.string = text
-        } label: {
-            Label { Text(speech: "Copy text") } icon: { Image(systemName: "doc.on.doc") }
         }
         if let recording {
-            Button {
+            InkMenuItemButton(Text(speech: "Insert as text box"), systemImage: "textformat") {
                 model.insertTranscriptText(text, recording: recording, fromMs: passage.startMs, toMs: passage.endMs)
-            } label: {
-                Label { Text(speech: "Insert as text box") } icon: { Image(systemName: "textformat") }
             }
         }
-        Menu {
+        InkMenuButton {
             ForEach(transcript.speakers) { speaker in
-                Button(speaker.name) { assign(cues, key: speaker.key) }
+                InkMenuItemButton(speaker.name) { assign(cues, key: speaker.key) }
             }
-            Button(SpeechL10n.tr("New speaker")) { assign(cues, key: "") }
+            InkMenuItemButton(SpeechL10n.tr("New speaker")) { assign(cues, key: "") }
         } label: {
             Label { Text(speech: "Speaker") } icon: { Image(systemName: "person") }
         }
@@ -728,7 +724,7 @@ struct TranscriptPanel: View {
         .padding(.top, 12)
         .padding(.bottom, 16)
         .background(colors.surfaceRaised)
-        .overlay(alignment: .top) { Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("transcript.selection")
     }
@@ -755,7 +751,7 @@ struct TranscriptPanel: View {
     }
 
     private func selectionButton(_ title: String, icon: String, filled: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Label(title, systemImage: icon)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
@@ -766,7 +762,6 @@ struct TranscriptPanel: View {
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(filled ? .clear : colors.outline))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 
@@ -809,8 +804,8 @@ struct TranscriptPanel: View {
         if let first = matches.first, let recording { model.play(recording, from: first.atMs) }
     }
 
-    private func saveCue() {
-        guard let cue = editingCue, let library = model.speechLibrary, let audioPath else { return }
+    private func saveCue(_ cue: InkTranscriptCue?) {
+        guard let cue, let library = model.speechLibrary, let audioPath else { return }
         do {
             transcript = try library.editTranscriptCue(audioPath: audioPath, cue: cue.index, text: editText, pauseMs: settings.pauseMs)
         } catch {
@@ -880,23 +875,13 @@ private struct SpeakerNamer: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 12)
-            HStack(spacing: 8) {
-                Image(systemName: "person")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
-                TextField(SpeechL10n.tr("Speaker name"), text: $name)
-                    .textFieldStyle(.plain)
-                    .focused($focused)
-                    .submitLabel(.done)
-                    .onSubmit(onRename)
-                    .accessibilityIdentifier("transcript.speakerName")
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 40)
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(colors.accent, lineWidth: 1.5))
+            InkTextField(Text(verbatim: SpeechL10n.tr("Speaker name")), text: $name, focus: $focused)
+                .submitLabel(.done)
+                .onSubmit(onRename)
+                .accessibilityIdentifier("transcript.speakerName")
             WordFlow(spacing: 6, lineSpacing: 6) {
                 ForEach([SpeechL10n.tr("Teacher"), SpeechL10n.tr("Me"), SpeechL10n.tr("Guest")], id: \.self) { suggestion in
-                    Button { name = suggestion } label: {
+                    InkTapArea { name = suggestion } label: {
                         Text(verbatim: suggestion)
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(colors.onSurface)
@@ -904,14 +889,13 @@ private struct SpeakerNamer: View {
                             .frame(minHeight: 26)
                             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(colors.surfaceSunken))
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(.top, 12)
             .padding(.bottom, 14)
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
-                Button(action: onCancel) {
+                InkTapArea(action: onCancel) {
                     Text(verbatim: L10n.tr("Cancel"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
@@ -919,8 +903,7 @@ private struct SpeakerNamer: View {
                         .frame(minHeight: 38)
                         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(colors.outline))
                 }
-                .buttonStyle(.plain)
-                Button(action: onRename) {
+                InkTapArea(action: onRename) {
                     Text(verbatim: SpeechL10n.format("Rename all %lld", parts))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onAccent)
@@ -928,7 +911,6 @@ private struct SpeakerNamer: View {
                         .frame(minHeight: 38)
                         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(colors.accent))
                 }
-                .buttonStyle(.plain)
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("transcript.renameAll")
             }

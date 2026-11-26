@@ -243,7 +243,7 @@ private struct CoverLabel: View {
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, Tokens.Spacing.s2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(Color.white.opacity(0.92)))
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(Color.white.opacity(0.92))) // ink-content: the label sits on the page's white paper, under the page's black ink
             .padding(.leading, Tokens.Spacing.s6)
             .padding(.trailing, Tokens.Spacing.s4)
             .padding(.top, Tokens.Spacing.s6)
@@ -317,7 +317,8 @@ private struct SamplePageArt: View {
     /// "#RRGGBB" as a color; the ink black without one.
     private static func color(_ hex: String?) -> UIColor {
         guard let hex, hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else { return .black }
-        return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, // ink-content: a text color the page preview itself stores
+                        green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
     /// The `<text>` elements of a page preview, with their place, size and face.
@@ -361,7 +362,7 @@ private struct FileArt: View {
                 } else {
                     Image(systemName: entry.isImage ? "photo" : "doc")
                         .font(.system(size: 36))
-                        .foregroundStyle(colors.onSurfaceMuted.opacity(0.6))
+                        .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -459,7 +460,7 @@ struct EntryRow: View {
         }
         .frame(minHeight: Tokens.Size.hitTarget)
         .contentShape(Rectangle())
-        .background(isDropTarget ? colors.accentContainer.opacity(0.6) : Color.clear)
+        .background(isDropTarget ? colors.accentContainer : Color.clear)
         .accessibilityElement(children: .combine)
     }
 
@@ -566,14 +567,16 @@ struct ToastBar: View {
             Text(verbatim: toast.message)
                 .font(.subheadline)
             if let title = toast.actionTitle, let action = toast.action {
-                Button {
+                InkTapArea {
                     action()
                     onDismiss()
                 } label: {
                     Text(verbatim: title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accentContainer)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accentContainer)
                 .accessibilityIdentifier("toast.action")
             }
         }
@@ -615,6 +618,7 @@ extension View {
     func libraryToast(_ store: LibraryStore) -> some View {
         overlay(alignment: .bottom) {
             LibraryToastHost(store: store)
+                .clearOfFold()
         }
     }
 }

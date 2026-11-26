@@ -111,17 +111,7 @@ struct QuickModeBar: View {
                 .frame(minHeight: 32)
                 .background(colors.accentContainer, in: Capsule())
                 .accessibilityIdentifier("quick.count")
-            Button { model.endCards() } label: {
-                Text(s: "Done")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onAccent)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 40)
-                    .background(colors.accent, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .frame(minHeight: Tokens.Size.hitTarget)
+            InkButton(Text(s: "Done")) { model.endCards() }
             .accessibilityIdentifier("quick.done")
         }
         .padding(.leading, 18)
@@ -170,7 +160,7 @@ struct QuickModeBar: View {
             .padding(.horizontal, Tokens.Spacing.s3)
             .padding(.vertical, Tokens.Spacing.s2)
         }
-        .background(colors.surfaceRaised.opacity(0.94), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline))
         .frame(maxWidth: 900)
         .accessibilityElement(children: .contain)

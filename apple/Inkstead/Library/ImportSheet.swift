@@ -98,7 +98,7 @@ struct ImportSheet: View {
         HStack(spacing: Tokens.Spacing.s2) {
             Group {
                 if canBack {
-                    Button {
+                    InkTapArea {
                         goingBack = true
                         withInkAnimation(Tokens.Motion.crossfade) {
                             step = .pick
@@ -116,7 +116,6 @@ struct ImportSheet: View {
                         .padding(.horizontal, Tokens.Spacing.s2)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("import.back")
                 }
             }
@@ -129,14 +128,13 @@ struct ImportSheet: View {
                 .accessibilityIdentifier("import.title")
             Group {
                 if canClose {
-                    Button { dismiss() } label: {
+                    InkTapArea { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.body.weight(.semibold))
                             .foregroundStyle(colors.onSurfaceMuted)
                             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("Close"))
                     .accessibilityIdentifier("import.close")
                 }
@@ -182,14 +180,13 @@ struct ImportSheet: View {
                         }
                     }
                 }
-                Button { showHowTo = true } label: {
+                InkTapArea { showHowTo = true } label: {
                     Label("How to export from each app", systemImage: "info.circle")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("import.howTo")
             }
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
@@ -238,20 +235,9 @@ struct ImportSheet: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
-            TextField(text: $query) { Text("Search apps and file types") }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityLabel(Text("Search apps"))
-                .accessibilityIdentifier("import.search")
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: Tokens.Size.hitTarget)
-        .background(colors.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
+        InkSearchField(Text("Search apps and file types"), text: $query, cancelLabel: Text("Cancel"), fieldIdentifier: "import.search")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
     }
 
     // MARK: Step 2, choose the export
@@ -281,7 +267,7 @@ struct ImportSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionTitle(L10n.tr("2. Choose the export"))
                     if picked.isEmpty {
-                        Button { picking = true } label: {
+                        InkTapArea { picking = true } label: {
                             VStack(spacing: 6) {
                                 Image(systemName: "folder")
                                     .font(.title3)
@@ -303,14 +289,13 @@ struct ImportSheet: View {
                             )
                             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("import.choose")
                     } else {
                         pickedRow
                     }
                     if app.signsIn {
-                        Button {
+                        InkTapArea {
                             withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = false }
                         } label: {
                             Text("Sign in with Microsoft instead")
@@ -318,7 +303,6 @@ struct ImportSheet: View {
                                 .foregroundStyle(colors.accent)
                                 .frame(minHeight: Tokens.Size.hitTarget)
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("import.onenote.useAccount")
                     }
                 }
@@ -327,7 +311,7 @@ struct ImportSheet: View {
                     optionsStep(app)
                 }
                 let ready = canStart(app)
-                Button { start(app) } label: {
+                InkTapArea { start(app) } label: {
                     Text("Start import")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(ready ? colors.onAccent : colors.onSurfaceMuted)
@@ -337,7 +321,6 @@ struct ImportSheet: View {
                                 .fill(ready ? colors.accent : colors.outline)
                         )
                 }
-                .buttonStyle(.plain)
                 .disabled(!ready)
                 .accessibilityIdentifier("import.start")
             }
@@ -359,14 +342,13 @@ struct ImportSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { picking = true } label: {
+            InkTapArea { picking = true } label: {
                 Text("Change")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 10)
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("import.change")
         }
         .foregroundStyle(colors.onAccentContainer)
@@ -421,7 +403,7 @@ struct ImportSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             sectionTitle(L10n.tr("3. Options"))
             ForEach(app.options) { option in
-                Toggle(isOn: Binding(
+                InkToggle(isOn: Binding(
                     get: { option.isOn(choices) },
                     set: { _ in choices = option.toggled(choices) }
                 )) {
@@ -458,7 +440,7 @@ struct ImportSheet: View {
             }
             if oneNote == nil {
                 let configured = OneNoteConfig.isConfigured()
-                Button { Task { await signInToMicrosoft() } } label: {
+                InkTapArea { Task { await signInToMicrosoft() } } label: {
                     HStack(spacing: Tokens.Spacing.s2) {
                         if signingIn {
                             ProgressView().tint(colors.onAccent)
@@ -475,7 +457,6 @@ struct ImportSheet: View {
                             .fill(configured ? colors.accent : colors.outline)
                     )
                 }
-                .buttonStyle(.plain)
                 .disabled(!configured || signingIn)
                 .accessibilityIdentifier("import.onenote.signIn")
                 if !configured {
@@ -491,7 +472,7 @@ struct ImportSheet: View {
             } else {
                 notebookList
             }
-            Button {
+            InkTapArea {
                 withInkAnimation(Tokens.Motion.crossfade) { oneNoteFile = true }
             } label: {
                 Text("Or choose a OneNote file (.one, .onepkg, .mht)")
@@ -499,7 +480,6 @@ struct ImportSheet: View {
                     .foregroundStyle(colors.accent)
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("import.onenote.useFile")
         }
     }
@@ -511,7 +491,7 @@ struct ImportSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                 Spacer()
-                Button("Sign out") {
+                InkButton("Sign out", variant: .quiet) {
                     oneNote?.signOut()
                     withInkAnimation(Tokens.Motion.crossfade) {
                         oneNote = nil
@@ -519,9 +499,6 @@ struct ImportSheet: View {
                         chosenBooks = []
                     }
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.accent)
-                .frame(minHeight: Tokens.Size.hitTarget)
                 .accessibilityIdentifier("import.onenote.signOut")
             }
             .padding(.horizontal, 14)
@@ -533,7 +510,7 @@ struct ImportSheet: View {
             }
             ForEach(oneNoteBooks) { book in
                 let on = chosenBooks.contains(book.id)
-                Button {
+                InkTapArea {
                     if on { chosenBooks.remove(book.id) } else { chosenBooks.insert(book.id) }
                 } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
@@ -555,7 +532,6 @@ struct ImportSheet: View {
                     .frame(minHeight: 56)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .overlay(alignment: .top) { Rectangle().fill(colors.outline).frame(height: 1) }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -631,7 +607,7 @@ private struct AppGrid: View {
         let count = typeSize.isAccessibilitySize || width < 440 ? 1 : 2
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: count), spacing: 10) {
             ForEach(apps) { app in
-                Button { onPick(app) } label: {
+                InkTapArea { onPick(app) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Text(verbatim: app.initial)
                             .font(.callout.weight(.bold))
@@ -661,7 +637,6 @@ private struct AppGrid: View {
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("import.app.\(app.rawValue)")
             }
@@ -719,7 +694,7 @@ private struct ImportProgressView: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button(action: onBackground) {
+                    InkTapArea(action: onBackground) {
                         Text("Continue in background")
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
@@ -728,7 +703,6 @@ private struct ImportProgressView: View {
                             .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
                     }
-                    .buttonStyle(.plain)
                     .fixedSize()
                     .accessibilityIdentifier("import.background")
                 }
@@ -889,14 +863,12 @@ struct ImportReportView: View {
         .sheet(item: $savedReport) { shared in
             ShareSheet(items: shared.urls).ignoresSafeArea()
         }
-        .alert(
+        .inkAlert(
             Text("How to unlock"),
-            isPresented: Binding(get: { unlockHelp != nil }, set: { if !$0 { unlockHelp = nil } })
-        ) {
-            Button("OK", role: .cancel) { unlockHelp = nil }
-        } message: {
-            Text(verbatim: unlockHelp ?? "")
-        }
+            isPresented: Binding(get: { unlockHelp != nil }, set: { if !$0 { unlockHelp = nil } }),
+            message: Text(verbatim: unlockHelp ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
     }
 
     private func perform(_ action: ImportSummary.Action) {
@@ -938,7 +910,7 @@ struct ImportReportView: View {
         .background { DottedPaper(dot: colors.outline, spacing: 22) }
         .overlay(alignment: .bottom) { Rectangle().fill(colors.surfaceSunken).frame(height: 1) }
         .overlay(alignment: .topTrailing) {
-            Button(action: onClose) {
+            InkTapArea(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -946,7 +918,6 @@ struct ImportReportView: View {
                     .background(Circle().fill(colors.surfaceRaised))
                     .overlay(Circle().strokeBorder(colors.surfaceSunken))
             }
-            .buttonStyle(.plain)
             .padding(14)
             .accessibilityLabel(Text("Close"))
             .accessibilityIdentifier("report.close")
@@ -986,7 +957,7 @@ struct ImportReportView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityElement(children: .combine)
                             if let action = issue.action, let title = issue.actionTitle {
-                                Button { perform(action) } label: {
+                                InkTapArea { perform(action) } label: {
                                     Text(verbatim: title)
                                         .font(.footnote.weight(.semibold))
                                         .foregroundStyle(colors.onSurface)
@@ -995,7 +966,6 @@ struct ImportReportView: View {
                                         .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(colors.outline))
                                 }
-                                .buttonStyle(.plain)
                                 .fixedSize()
                                 .accessibilityIdentifier("report.finding.action.\(issue.id)")
                             }
@@ -1009,7 +979,7 @@ struct ImportReportView: View {
                         .accessibilityIdentifier("report.finding.\(issue.id)")
                     }
                 }
-                .background(colors.warningContainer.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(colors.warningContainer, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.warningContainer))
             }
         }
@@ -1020,7 +990,7 @@ struct ImportReportView: View {
             ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s3))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
         return layout {
-            Button(action: saveReport) {
+            InkTapArea(action: saveReport) {
                 Text("Save full report")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -1028,9 +998,8 @@ struct ImportReportView: View {
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("report.save")
-            Button {
+            InkTapArea {
                 store.folderRequest = summary.folder
                 onClose()
             } label: {
@@ -1040,7 +1009,6 @@ struct ImportReportView: View {
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(colors.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("report.show")
         }
         .padding(EdgeInsets(top: 4, leading: 24, bottom: 22, trailing: 24))
@@ -1122,7 +1090,7 @@ struct HowToExportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    InkBarButton("Done") { dismiss() }
                         .accessibilityIdentifier("howTo.done")
                 }
             }

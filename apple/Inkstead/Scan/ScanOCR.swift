@@ -52,18 +52,23 @@ enum ScanOpenRequests {
 }
 
 /// Recognized lines per page, read from the core once and kept while the
-/// reader is open.
+/// reader is open. A search reads pages off the main thread while recognition
+/// goes on: a read that started before a page was recognized (and forgotten)
+/// must not put the old, empty lines back, so each page has a generation that
+/// `forget` raises, and a read from an older generation is not kept.
 final class ScanWordCache {
     private var pages: [Int: [ScanWord]] = [:]
+    private var generations: [Int: Int] = [:]
     private let lock = NSLock()
 
     func words(page: Int, read: () -> [ScanWord]) -> [ScanWord] {
         lock.lock()
         if let cached = pages[page] { lock.unlock(); return cached }
+        let generation = generations[page, default: 0]
         lock.unlock()
         let words = read()
         lock.lock()
-        pages[page] = words
+        if generations[page, default: 0] == generation { pages[page] = words }
         lock.unlock()
         return words
     }
@@ -71,6 +76,7 @@ final class ScanWordCache {
     func forget(page: Int) {
         lock.lock()
         pages[page] = nil
+        generations[page, default: 0] += 1
         lock.unlock()
     }
 }

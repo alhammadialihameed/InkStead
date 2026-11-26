@@ -169,13 +169,14 @@ struct StudyScreen: View {
                     .inkThemed()
             }
         }
-        .alert(Text(s: "New deck"), isPresented: $naming) {
-            TextField(SL.tr("Name"), text: $newName)
-            Button(SL.tr("Create")) { createDeck() }
-            Button(SL.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(s: "A deck is a note tagged #flashcards. Write a card as Question::Answer.")
-        }
+        // The Dialog element with its Text field.
+        .inkAlert(Text(s: "New deck"), isPresented: $naming,
+                  message: Text(s: "A deck is a note tagged #flashcards. Write a card as Question::Answer."),
+                  actions: [
+                      InkAlertAction(Text(verbatim: SL.tr("Cancel")), role: .cancel),
+                      InkAlertAction(Text(verbatim: SL.tr("Create")), isEnabled: !newName.trimmingCharacters(in: .whitespaces).isEmpty) { createDeck() },
+                  ],
+                  field: AnyView(InkTextField(Text(verbatim: SL.tr("Name")), text: $newName)))
     }
 
     private func makeCards() {
@@ -229,10 +230,10 @@ struct StudyScreen: View {
     }
 
     private func moreMenu(_ model: StudyModel) -> some View {
-        Menu {
-            Button { naming = true } label: { SLabel("New deck", systemImage: "plus") }
+        InkMenuButton {
+            InkMenuItemButton { naming = true } label: { SLabel("New deck", systemImage: "plus") }
                 .accessibilityIdentifier("study.newDeck")
-            Button { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
+            InkMenuItemButton { settingUpQuiz = true } label: { SLabel("Quiz", systemImage: "questionmark.square") }
                 .disabled(model.overview.decks.isEmpty)
                 .accessibilityIdentifier("study.quiz")
         } label: {
@@ -256,8 +257,7 @@ struct StudyScreen: View {
             } description: {
                 Text(s: "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.")
             } actions: {
-                Button { naming = true } label: { Text(s: "New deck") }
-                    .buttonStyle(.inkPrimary)
+                InkButton(Text(s: "New deck")) { naming = true }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -329,33 +329,29 @@ struct StudyScreen: View {
 
     @ViewBuilder
     private func actions(_ model: StudyModel) -> some View {
-        Button {
+        InkButton(variant: .primary) {
             session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
         } label: {
             SLabel("Start studying", systemImage: "play")
         }
-        .buttonStyle(StudyActionStyle(prominent: true))
         .disabled(model.overview.waiting == 0)
         .accessibilityIdentifier("study.start")
-        Button { StudyTimer.shared.start("focus", subject: "") } label: {
+        InkButton(variant: .secondary) { StudyTimer.shared.start("focus", subject: "") } label: {
             SLabel("Study timer", systemImage: "timer")
         }
-        .buttonStyle(StudyActionStyle())
         .accessibilityIdentifier("study.timer")
         // "Make cards" opens the last notebook with the lasso picking
         // cards, or a new deck when there is no notebook to lasso in.
-        Button { makeCards() } label: {
+        InkButton(variant: .secondary) { makeCards() } label: {
             SLabel("Make cards", systemImage: "lasso")
         }
-        .buttonStyle(StudyActionStyle())
         .accessibilityIdentifier("study.makeCards")
         if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
-            Button {
+            InkButton(variant: .secondary) {
                 session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
             } label: {
                 SLabel("Practice more", systemImage: "arrow.clockwise")
             }
-            .buttonStyle(StudyActionStyle())
         }
     }
 
@@ -401,9 +397,9 @@ struct StudyScreen: View {
 
     private func color(of card: FlashcardEntry, _ model: StudyModel) -> Color {
         switch model.phases[card.id] {
-        case "new": StudyColors.new
-        case "learning", "relearning": StudyColors.learning
-        default: StudyColors.due
+        case "new": StudyColors.of(colors).new
+        case "learning", "relearning": StudyColors.of(colors).learning
+        default: StudyColors.of(colors).due
         }
     }
 
@@ -422,7 +418,7 @@ struct StudyScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 if model.overview.dailyGoal > 0 {
                     GoalCard(done: model.overview.studiedToday, goal: model.overview.dailyGoal)
-                    Rectangle().fill(colors.outline.opacity(0.5)).frame(height: 1).padding(.vertical, 14)
+                    Rectangle().fill(colors.outline).frame(height: 1).padding(.vertical, 14)
                 }
                 WeekCard(days: Array(model.stats.rightPerDay.indices.map { model.stats.rightPerDay[$0] + model.stats.againPerDay[$0] }), best: model.overview.bestStreak)
             }
@@ -447,12 +443,11 @@ struct StudyScreen: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 26)], spacing: 22) {
                 ForEach(model.shelf) { deck in
-                    Button {
+                    InkTapArea {
                         session = StudySessionRequest(deck: deck.deck, title: deck.deck.replacingOccurrences(of: "/", with: " / "))
                     } label: {
                         DeckTile(deck: deck, parent: deck.parent, sample: model.samples[deck.deck], library: model.library)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("study.deck.\(deck.deck)")
                 }
             }
@@ -486,9 +481,9 @@ struct CountLegend: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            dot(StudyColors.new, "New")
-            dot(StudyColors.learning, "Learning")
-            dot(StudyColors.due, "Due")
+            dot(StudyColors.of(colors).new, "New")
+            dot(StudyColors.of(colors).learning, "Learning")
+            dot(StudyColors.of(colors).due, "Due")
         }
         .font(.caption)
         .foregroundStyle(colors.onSurfaceMuted)
@@ -510,12 +505,12 @@ struct DeckCounts: View {
         if deck.waiting == 0 {
             Label { Text(s: "All done today") } icon: { Image(systemName: "checkmark") }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(StudyColors.due)
+                .foregroundStyle(StudyColors.of(colors).due)
         } else {
             HStack(spacing: 10) {
-                count(deck.new, StudyColors.new)
-                count(deck.learning, StudyColors.learning)
-                count(deck.due, StudyColors.due)
+                count(deck.new, StudyColors.of(colors).new)
+                count(deck.learning, StudyColors.of(colors).learning)
+                count(deck.due, StudyColors.of(colors).due)
             }
             .font(.footnote.monospacedDigit().weight(.semibold))
             .accessibilityElement(children: .ignore)
@@ -542,13 +537,13 @@ struct DeckTile: View {
                 // A small stack of three cards, 128 high, as in the prototype.
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline.opacity(0.7)))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
                     .frame(height: 110)
                     .padding(.horizontal, 18)
                     .frame(maxHeight: .infinity, alignment: .top)
                 RoundedRectangle(cornerRadius: Tokens.Radius.l)
                     .fill(colors.surfaceRaised)
-                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline.opacity(0.7)))
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
                     .frame(height: 110)
                     .padding(.horizontal, 9)
                     .padding(.top, 7)
@@ -582,7 +577,7 @@ struct DeckTile: View {
                         .frame(minWidth: 12)
                         .padding(.horizontal, 7)
                         .frame(height: 22)
-                        .background(StudyColors.due, in: Capsule())
+                        .background(StudyColors.of(colors).due, in: Capsule())
                         .foregroundStyle(.white)
                         .padding(.top, 26)
                         .padding(.trailing, 10)
@@ -670,7 +665,7 @@ struct WeekDots: View {
                             Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: today ? 2 : 1.2, dash: [3, 2]))
                         } else {
                             Image(systemName: "checkmark").font(.caption2.bold())
-                                .foregroundStyle(today ? Color(hex: 0x3D2F00) : colors.onAccent)
+                                .foregroundStyle(today ? Tokens.Ink.inkBlack : colors.onAccent)
                         }
                     }
                     .frame(width: 30, height: 30)
@@ -733,9 +728,9 @@ struct Heatmap: View {
     static func color(level: Int, colors: Tokens.Color) -> Color {
         switch level {
         case 0: colors.surfaceSunken
-        case 1: colors.accent.opacity(0.25)
-        case 2: colors.accent.opacity(0.45)
-        case 3: colors.accent.opacity(0.7)
+        case 1: colors.surfaceSunken.mix(with: colors.accent, by: 0.25)
+        case 2: colors.surfaceSunken.mix(with: colors.accent, by: 0.45)
+        case 3: colors.surfaceSunken.mix(with: colors.accent, by: 0.7)
         default: colors.accent
         }
     }
@@ -780,7 +775,7 @@ struct StudyTabs: View {
 
     private func item(_ value: StudyScreen.Tab, _ key: LocalizedStringKey, id: String) -> some View {
         let selected = tab == value
-        return Button {
+        return InkTapArea {
             withInkAnimation(Tokens.Motion.select) { tab = value }
         } label: {
             Text(s: key)
@@ -797,34 +792,8 @@ struct StudyTabs: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier(id)
-    }
-}
-
-/// The buttons of today's plan: 40 high with 11 corners, the first filled
-/// with the accent, the others raised with an outline.
-struct StudyActionStyle: ButtonStyle {
-    var prominent = false
-    @Environment(\.inkColors) private var colors
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(1)
-            .foregroundStyle(prominent ? colors.onAccent : colors.onSurface)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 40)
-            .background(prominent ? colors.accent : colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 11))
-            .overlay {
-                if !prominent {
-                    RoundedRectangle(cornerRadius: 11).strokeBorder(colors.outline)
-                }
-            }
-            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-            .contentShape(RoundedRectangle(cornerRadius: 11))
     }
 }
 

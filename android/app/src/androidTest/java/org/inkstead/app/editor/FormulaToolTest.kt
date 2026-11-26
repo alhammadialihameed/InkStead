@@ -111,7 +111,7 @@ class FormulaToolTest {
         touches.drag(touches.at(0.46f, y0), touches.at(0.46f, y1), tool = MotionEvent.TOOL_TYPE_STYLUS)
         var strokes = emptyList<String>()
         compose.runOnUiThread { strokes = controller.scene.strokes().takeLast(4).map { it.id } }
-        compose.onNodeWithTag("tool-Lasso").performClick()
+        compose.tapTool("Lasso")
         touches.drag(touches.at(0.27f, 0.32f), touches.at(0.50f, 0.44f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         compose.onNodeWithTag("selectionMore").performClick()
         // The More menu scrolls on a tablet; on a phone it is short enough not to.

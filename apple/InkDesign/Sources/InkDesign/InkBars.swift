@@ -213,6 +213,7 @@ public struct InkEditBar<Content: View>: View {
     private let content: Content
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ label: Text, @ViewBuilder content: () -> Content) {
         self.label = label
@@ -220,8 +221,11 @@ public struct InkEditBar<Content: View>: View {
     }
 
     public var body: some View {
-        let shape = Capsule()
-        HStack(spacing: 2) { content }
+        // One capsule; when the items no longer fit across they wrap to a second row (edit-bar.json large_text), in a
+        // rounded rectangle at the accessibility sizes. One flow layout, not a ViewThatFits: the items stay the same
+        // views as they grow (the audit read the items a ViewThatFits rebuilt as text that can't grow).
+        let shape = RoundedRectangle(cornerRadius: typeSize.isAccessibilitySize ? Tokens.Radius.l : 1000, style: .continuous)
+        InkFlowLayout(spacing: 2, hugs: true) { content }
             .padding(.horizontal, Tokens.Spacing.s2)
             .background(shape.fill(EditBarTokens.bar(colors)))
             .overlay(shape.strokeBorder(EditBarTokens.edge(colors), lineWidth: 1))
@@ -254,7 +258,8 @@ public struct InkEditBarItem: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: systemImage).font(.body)
-                label.font(.caption2)
+                // Labels grow and wrap to two lines; the item widens (edit-bar.json large_text).
+                label.font(.caption2).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(color)
             .padding(.horizontal, Tokens.Spacing.s2)

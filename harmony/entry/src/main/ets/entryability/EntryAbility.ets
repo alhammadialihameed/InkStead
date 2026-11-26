@@ -8,6 +8,7 @@ import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { AppKeys, Breakpoints } from '../common/Breakpoints';
+import { FoldState } from '../common/Folds';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
 import { isOneNoteRedirect } from '../core/ImportOptions';
@@ -132,9 +133,16 @@ export default class EntryAbility extends UIAbility {
       // M9: the task view hides the window while the app lock is on (UI-26).
       AppLockCenter.setWindow(win);
       this.storeBreakpoint(win.getWindowProperties().windowRect.width);
+      this.storeFolds(win);
       win.on('windowSizeChange', (size: window.Size) => {
         this.storeBreakpoint(size.width);
+        this.storeFolds(win);
       });
+      // A foldable opened, half folded or closed: the creases change without the window's size.
+      if (display.isFoldable()) {
+        display.on('foldStatusChange', () => this.storeFolds(win));
+        display.on('foldDisplayModeChange', () => this.storeFolds(win));
+      }
     }).catch((err: BusinessError) => {
       hilog.error(DOMAIN, TAG, 'getMainWindow failed: %{public}s', JSON.stringify(err));
     });
@@ -156,6 +164,26 @@ export default class EntryAbility extends UIAbility {
       AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE, system);
     }
     AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, AppSettings.effectiveColorMode(system));
+  }
+
+  /**
+   * The creases that split the window (docs/design-system/folds.md): on a half-folded screen, the crease region
+   * in window vp; none on a flat, open or closed screen.
+   */
+  private storeFolds(win: window.Window): void {
+    let state = new FoldState();
+    try {
+      if (display.isFoldable() && display.getFoldStatus() === display.FoldStatus.FOLD_STATUS_HALF_FOLDED) {
+        const rect = win.getWindowProperties().windowRect;
+        state = FoldState.fromCreases(display.getCurrentFoldCreaseRegion().creaseRects, rect.left, rect.top, rect.width,
+          display.getDefaultDisplaySync().densityPixels);
+      } else {
+        state.windowWidth = win.getWindowProperties().windowRect.width / display.getDefaultDisplaySync().densityPixels;
+      }
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'folds: %{public}s', JSON.stringify(e));
+    }
+    AppStorage.setOrCreate<string>(AppKeys.FOLDS, JSON.stringify(state));
   }
 
   /** Window sizes arrive in px; breakpoints are in vp. */

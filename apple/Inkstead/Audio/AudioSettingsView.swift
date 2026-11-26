@@ -31,7 +31,7 @@ struct AudioSettingsSections: View {
                 InkSegmentedControl(Text(audio: "Resume after a call"), selection: $settings.resumeAfterCall,
                     segments: ResumeChoice.allCases.map { InkSegment($0, Text(verbatim: $0.title)) })
             }
-            Toggle(isOn: $settings.longRecordings) {
+            InkToggle(isOn: $settings.longRecordings) {
                 SettingLabel(Text(audio: "Long recordings"), detail: Text(audio: "Goes on in the background, up to 8 hours"))
             }
             .accessibilityIdentifier("audio.settings.long")
@@ -43,7 +43,7 @@ struct AudioSettingsSections: View {
         }
 
         Section {
-            Picker(selection: $settings.defaultSpeed) {
+            InkPicker(selection: $settings.defaultSpeed) {
                 ForEach(AudioSettings.speeds, id: \.self) { Text(verbatim: AudioSettings.speedLabel($0)).tag($0) }
             } label: {
                 Text(audio: "Default speed")
@@ -52,7 +52,7 @@ struct AudioSettingsSections: View {
                 InkSegmentedControl(Text(audio: "Skip step"), selection: $settings.skipSeconds,
                     segments: AudioSettings.skipChoices.map { InkSegment($0, Text(verbatim: AudioL10n.format("%lld s", $0))) })
             }
-            Toggle(isOn: $settings.keepPlaying) { Text(audio: "Keep playing after leaving the notebook") }
+            InkToggle(isOn: $settings.keepPlaying) { Text(audio: "Keep playing after leaving the notebook") }
         } header: {
             SettingsSectionHeader(Text(audio: "Playback"), scope: .thisDevice)
         }

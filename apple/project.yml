@@ -164,6 +164,9 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.org.inkstead.app
+    # The widget, Live Activity and control draw with the design system's System elements (InkSystem).
+    dependencies:
+      - package: InkDesign
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app.widgets
