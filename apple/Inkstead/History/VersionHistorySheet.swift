@@ -65,20 +65,18 @@ struct VersionHistorySheet: View {
                 }
             }
         }
-        .alert(
+        .inkAlert(
             Text("Something went wrong"),
-            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: failure ?? "")
-        }
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+            message: Text(verbatim: failure ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .task { await load() }
     }
 
     private var doneButton: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { dismiss() }
+            InkBarButton("Done") { dismiss() }
                 .accessibilityIdentifier("history.done")
         }
     }
@@ -103,7 +101,7 @@ struct VersionHistorySheet: View {
                         Section {
                             ForEach(day.versions) { version in
                                 if sizeClass == .compact {
-                                    Button { selection = version.id } label: { VersionRow(version: version) }
+                                    InkTapArea(inList: true) { selection = version.id } label: { VersionRow(version: version) }
                                         .listRowBackground(colors.surface)
                                 } else {
                                     VersionRow(version: version)
@@ -337,29 +335,37 @@ private struct VersionPreview: View {
         }
         .background(colors.surface)
         .task(id: showsChanges) { await load() }
-        .alert(Text(history: "Restore this version?"), isPresented: $confirmsRestore) {
-            Button("Cancel", role: .cancel) {}
-            Button { onRestore() } label: { Text(history: "Restore") }
-                .accessibilityIdentifier("history.confirmRestore")
-        } message: {
-            switch version.part {
-            case .note:
-                Text(history: "The note's text becomes this version. The text it has now is kept as a version, and Undo takes the restore back.")
-            case .page:
-                Text(history: "The page becomes this version. What it has now is kept as a version, and Undo takes the restore back.")
-            case .annotations:
-                Text(history: "The highlights, notes and bookmarks become this version. What they are now is kept as a version.")
-            }
-        }
-        .alert(Text(history: "Name version"), isPresented: $naming) {
-            TextField(text: $nameText) { Text(history: "Name") }
-            Button("Cancel", role: .cancel) {}
-            Button { onRename(nameText) } label: { Text(history: "Save") }
-        } message: {
-            switch version.part {
-            case .note: Text(history: "Named versions are kept until you delete the note.")
-            default: Text(history: "Named versions are kept until you delete it.")
-            }
+        .inkAlert(
+            Text(history: "Restore this version?"),
+            isPresented: $confirmsRestore,
+            message: restoreMessage,
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text(history: "Restore")) { onRestore() },
+            ]
+        )
+        .inkAlert(
+            Text(history: "Name version"),
+            isPresented: $naming,
+            message: version.part == .note
+                ? Text(history: "Named versions are kept until you delete the note.")
+                : Text(history: "Named versions are kept until you delete it."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text(history: "Save")) { onRename(nameText) },
+            ],
+            field: AnyView(InkTextField(Text(history: "Name"), text: $nameText).accessibilityIdentifier("history.nameField"))
+        )
+    }
+
+    private var restoreMessage: Text {
+        switch version.part {
+        case .note:
+            Text(history: "The note's text becomes this version. The text it has now is kept as a version, and Undo takes the restore back.")
+        case .page:
+            Text(history: "The page becomes this version. What it has now is kept as a version, and Undo takes the restore back.")
+        case .annotations:
+            Text(history: "The highlights, notes and bookmarks become this version. What they are now is kept as a version.")
         }
     }
 
@@ -385,16 +391,13 @@ private struct VersionPreview: View {
                 .lineLimit(1)
             }
             HStack(spacing: Tokens.Spacing.s2) {
-                Toggle(isOn: $showsChanges) { Text(history: "Show changes").lineLimit(1) }
-                    .toggleStyle(.button)
+                InkChip(Text(history: "Show changes"), isOn: $showsChanges)
                     .fixedSize()
                     .accessibilityIdentifier("history.showChanges")
-                Menu {
-                    Button {
+                InkMenuButton {
+                    InkMenuItemButton(Text(history: "Name version"), systemImage: "tag") {
                         nameText = version.name ?? ""
                         naming = true
-                    } label: {
-                        Label { Text(history: "Name version") } icon: { Image(systemName: "tag") }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -403,9 +406,7 @@ private struct VersionPreview: View {
                 .accessibilityLabel(Text("More"))
                 .accessibilityIdentifier("history.more")
                 Spacer(minLength: Tokens.Spacing.s2)
-                Button { confirmsRestore = true } label: { Text(history: "Restore this version").lineLimit(1) }
-                    .buttonStyle(.inkPrimary)
-                    .tint(colors.accent)
+                InkButton { confirmsRestore = true } label: { Text(history: "Restore this version").lineLimit(1) }
                     .fixedSize()
                     .disabled(isNewest && version.reason != .beforeChange)
                     .accessibilityIdentifier("history.restore")

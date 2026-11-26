@@ -39,7 +39,7 @@ final class ScreenshotUITests: XCTestCase {
         app.buttons["markdown.back"].firstMatch.tap()
 
         showSearch(app, isPad: isPad)
-        let field = app.textFields["search.field"].firstMatch
+        let field = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "search field not found")
         field.tap()
         field.typeText("pendulum")
@@ -114,7 +114,7 @@ final class ScreenshotUITests: XCTestCase {
         let switcher = app.buttons["library.quickSwitcher"].firstMatch
         XCTAssertTrue(switcher.waitForExistence(timeout: 5), "quick switcher button not found")
         switcher.tap()
-        let field = app.textFields["switcher.field"].firstMatch
+        let field = app.searchFields["switcher.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "quick switcher not shown")
         field.typeText(query)
         let item = app.buttons["switcher.item"].firstMatch

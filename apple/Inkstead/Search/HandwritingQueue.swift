@@ -480,7 +480,7 @@ extension DemoContent {
     /// drawn in a bold font becomes one stroke.
     static func inkRows(_ word: String, at origin: CGPoint, size: CGFloat = 64) -> [[InkSample]] {
         let font = UIFont.systemFont(ofSize: size, weight: .bold)
-        let text = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: UIColor.black])
+        let text = NSAttributedString(string: word, attributes: [.font: font, .foregroundColor: UIColor.black]) // ink-content: a word drawn in black only to find its dark runs, never shown
         let bounds = text.size()
         let width = Int(ceil(bounds.width)), height = Int(ceil(bounds.height))
         guard width > 0, height > 0,
