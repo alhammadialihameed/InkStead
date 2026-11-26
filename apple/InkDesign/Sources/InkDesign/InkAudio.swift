@@ -521,9 +521,9 @@ public struct InkTranscriptPassage: View {
         }
         .buttonStyle(InkPressButtonStyle())
         .modifier(InkFocusRing(shape: shape, color: TranscriptTokens.focus(colors), isFocused: isFocused))
-        // The Button is already one element; its own label replaces the children, so it stays a button.
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
     }
 
     private func passageText(_ color: Color) -> Text {
