@@ -4,7 +4,9 @@ import XCTest
 
 /// The editor's page as a test touches it. The `editor.canvas` element is the whole page: an A4 page at the width of an
 /// iPad in landscape is taller than the window (1396 pt in 688), so its normalized offsets past the middle land on
-/// the tool tray or below the screen. These points are fractions of the part of the page on screen, above the tray.
+/// the tool tray or below the screen. These points are fractions of the part of the page on screen, above the tray:
+/// for "somewhere on the page" (a stroke, a scroll). A spot of the page's own content (empty paper under the welcome
+/// text, a tape strip, a table cell) keeps `canvas.coordinate(withNormalizedOffset:)`, which is a fraction of the page.
 enum EditorPage {
     @MainActor
     static func point(_ app: XCUIApplication, _ canvas: XCUIElement, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {

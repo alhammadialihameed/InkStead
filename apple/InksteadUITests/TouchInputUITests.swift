@@ -98,8 +98,9 @@ final class TouchInputUITests: XCTestCase {
         let (app, canvas) = try openNotebook()
         let top = canvas.frame.minY
         let strokesBefore = strokes(canvas)
-        // Low on the page, under the welcome text: empty paper.
-        EditorPage.point(canvas, 0.3, 0.62).press(forDuration: 0.8)
+        // Low on the page, under the welcome text: empty paper. A spot of the page itself, so the page's own
+        // coordinate, not EditorPage.point (which maps onto the visible part).
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.62)).press(forDuration: 0.8)
         let textBox = app.menuItems["Text box"].firstMatch
         XCTAssertTrue(textBox.waitForExistence(timeout: 5), "no menu after a long press")
         XCTAssertTrue(app.menuItems["Table"].firstMatch.exists)
@@ -110,7 +111,7 @@ final class TouchInputUITests: XCTestCase {
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Text box did not start a text box")
         // At the spot: the editor's top left is where the finger rested.
-        let spot = EditorPage.point(canvas, 0.3, 0.62).screenPoint
+        let spot = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.62)).screenPoint
         XCTAssertEqual(editor.frame.minX, spot.x, accuracy: 24)
         XCTAssertEqual(editor.frame.minY, spot.y, accuracy: 24)
     }
@@ -121,14 +122,15 @@ final class TouchInputUITests: XCTestCase {
     @MainActor
     func testATableIsEditedWithAFingerAlone() throws {
         let (app, canvas) = try openNotebook()
+        // A spot of the page itself (empty paper under the welcome text): the page's own coordinate.
         let spot = CGVector(dx: 0.3, dy: 0.62)
-        EditorPage.point(canvas, spot.dx, spot.dy).press(forDuration: 0.8)
+        canvas.coordinate(withNormalizedOffset: spot).press(forDuration: 0.8)
         let table = app.menuItems["Table"].firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 5), "no menu after a long press")
         table.tap()
         // The table's top left is at the spot; its cells are 96 by 28 pt.
         let scale = canvas.frame.width / 595.28
-        EditorPage.point(canvas, spot.dx, spot.dy).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale)).tap()
+        canvas.coordinate(withNormalizedOffset: spot).withOffset(CGVector(dx: 144 * scale, dy: 42 * scale)).tap()
         let editor = app.textViews["canvas.textEditor"].firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "a finger tap on a cell did not edit it")
         editor.typeText("Hi")

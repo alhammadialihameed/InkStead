@@ -35,17 +35,16 @@ final class TapeUITests: XCTestCase {
         let tool = app.buttons["tool.tape"].firstMatch
         XCTAssertTrue(tool.waitForExistence(timeout: 5), "no Tape in More tools")
         tool.tap()
-        EditorPage.point(canvas, 0.3, 0.75)
-            .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, 0.75))
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75)))
         let strip = app.buttons["page.tape"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 5), "the strip was not kept")
         XCTAssertEqual(strip.value as? String, "Covered")
         return (app, canvas, strip)
     }
 
-    @MainActor
     private func tapTheStrip(_ canvas: XCUIElement) {
-        EditorPage.point(canvas, 0.45, 0.75).tap()
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.75)).tap()
     }
 
     @MainActor
