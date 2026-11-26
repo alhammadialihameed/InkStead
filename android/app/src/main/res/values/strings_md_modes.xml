@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Markdown: the Simple and Advanced editors (#184). -->
+<resources>
+    <string name="md_simple_formatting">Formatting</string>
+    <string name="md_simple_bold">Bold</string>
+    <string name="md_simple_list">List</string>
+    <string name="md_simple_checklist">Checklist</string>
+    <string name="md_simple_link">Link</string>
+    <string name="md_simple_link_hint">Link to a note</string>
+    <string name="md_simple_more">More</string>
+    <string name="md_simple_text_styles">Text styles</string>
+    <string name="md_simple_photo">Photo</string>
+    <string name="md_simple_handwriting">Handwriting</string>
+    <string name="md_style_title">Title</string>
+    <string name="md_style_heading">Heading</string>
+    <string name="md_style_subheading">Subheading</string>
+    <string name="md_style_body">Body</string>
+    <string name="md_style_quote">Quote</string>
+    <string name="md_mode_title">How do you want to write?</string>
+    <string name="md_mode_simple">Simple</string>
+    <string name="md_mode_advanced">Advanced</string>
+    <string name="md_mode_simple_detail">Like a notes app. Formatting with buttons.</string>
+    <string name="md_mode_advanced_detail">Markdown with every tool: Live, Source and Reading, properties.</string>
+    <string name="md_mode_every_note">Use for every note</string>
+    <string name="md_mode_every_note_on">Every note opens in this editor.</string>
+    <string name="md_mode_every_note_off">Only this note opens in this editor.</string>
+    <string name="md_mode_same_file">Both edit the same Markdown file.</string>
+    <string name="md_mode_done">Done</string>
+    <string name="md_mode_cancel">Cancel</string>
+    <string name="md_editor_simple">Editor: Simple</string>
+    <string name="md_editor_advanced">Editor: Advanced</string>
+    <string name="md_settings_editor">Editor</string>
+    <string name="md_settings_editor_for">Editor for new and opened notes</string>
+    <string name="md_settings_editor_detail">Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice.</string>
+</resources>

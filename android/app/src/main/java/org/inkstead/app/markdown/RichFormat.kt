@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -205,11 +206,26 @@ fun NoteMoreMenu(
     onExportPdf: () -> Unit,
     aiItems: (@Composable (close: () -> Unit) -> Unit)? = null,
     onHistory: (() -> Unit)? = null,
+    editorLabel: String? = null,
+    onEditor: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            // #184: "Editor: Simple" or "Editor: Advanced" opens the mode sheet.
+            if (editorLabel != null) {
+                DropdownMenuItem(
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_text), contentDescription = null) },
+                    text = { Text(editorLabel) },
+                    onClick = {
+                        open = false
+                        onEditor()
+                    },
+                    modifier = Modifier.testTag("editorMode"),
+                )
+                HorizontalDivider()
+            }
             if (onInsertTemplate != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null) },
