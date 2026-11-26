@@ -16,6 +16,40 @@ enum InkIcon: String {
     /// Filled as well as stroked, as its design file is.
     var isFilled: Bool { self == .play }
 
+    /// On Apple a generic action is the SF Symbol Apple's own apps use for it; our line icons stay for Inkstead's
+    /// own concepts: the pens, eraser, lasso, ruler, tape, laser, space, connector and mirror
+    /// (docs/spec/09-interface.md, icons rule 3; HIG: SF Symbols). Nil keeps the line icon.
+    var systemImage: String? {
+        switch self {
+        case .undo: "arrow.uturn.backward"
+        case .redo: "arrow.uturn.forward"
+        case .sidebar: "sidebar.leading"
+        case .plus: "plus"
+        case .more: "ellipsis"
+        case .shapes: "square.on.circle"
+        case .text: "textformat"
+        case .image: "photo"
+        case .lock: "lock"
+        case .layers: "square.3.layers.3d"
+        case .outline: "list.bullet.indent"
+        case .sticker: "face.smiling"
+        case .table: "tablecells"
+        case .checkbox: "checkmark.square"
+        case .link: "link"
+        case .zoom: "plus.magnifyingglass"
+        case .tools: "square.grid.2x2"
+        // Filled, as Ali chose for play (#650), and the player's other buttons with it.
+        case .play: "play.fill"
+        case .pause: "pause.fill"
+        case .stop: "stop.fill"
+        case .send: "arrow.up"
+        case .tablet: "ipad"
+        case .phone: "iphone"
+        case .laptop: "laptopcomputer"
+        default: nil
+        }
+    }
+
     var pathData: String {
         switch self {
         case .pen: "M17.5 3.6a2.1 2.1 0 0 1 3 3L9 18.1l-4 1 1-4z M15.4 5.7l3 3"
@@ -102,8 +136,21 @@ struct InkIconView: View {
     var size: CGFloat = 22
 
     var body: some View {
+        if let symbol = icon.systemImage {
+            // One weight and scale in every bar: regular, at the size of the line icon it stands in for.
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.82, weight: .regular))
+                .imageScale(.medium)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            lineIcon
+        }
+    }
+
+    private var lineIcon: some View {
         let shape = IconShape(cgPath: SVGPath.parse(icon.pathData))
-        shape
+        return shape
             .stroke(style: StrokeStyle(
                 lineWidth: icon.lineWidth * size / 24, lineCap: .round, lineJoin: .round
             ))
