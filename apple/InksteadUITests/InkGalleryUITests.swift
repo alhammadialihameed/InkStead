@@ -64,6 +64,16 @@ final class InkGalleryUITests: XCTestCase {
         "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
         "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
         "testTheQuickPalettePicksAndCloses": "Quick palette",
+        "testTheFlashcardTurnsAndATypeIsChosen": "Flashcard",
+        "testReviewButtonsReadTheirIntervals": "Review buttons",
+        "testTheRatingsCardReadsItsSummary": "Study statistics",
+        "testTheStreakIsOneElementWithTheWeek": "Streak",
+        "testTheTimerPillOpensAndAPresetIsChosen": "Study timer",
+        "testADeckTileStudiesItsDeck": "Deck tile",
+        "testTheQuizMarksTheRightAndTheWrongAnswerInWords": "Quiz",
+        "testTheCardMarkOpensItsPanel": "Card mark",
+        "testTheWritingPadClears": "Writing pad",
+        "testATaskIsCheckedByItsBox": "Task row",
         "testTheRecordingCapsuleOpensItsCardAndPauses": "Recording bar",
         "testThePlayerPlaysAndSkips": "Audio player",
         "testATranscriptPassagePlaysFromHere": "Transcript",
@@ -963,6 +973,100 @@ final class InkGalleryUITests: XCTestCase {
         app.buttons["gallery.views.item"].tap()
         app.buttons["Update"].firstMatch.tap()
         XCTAssertEqual(app.staticTexts["gallery.views.log"].label, "Tab 1, item done, updated 1")
+    }
+
+    // MARK: Group 7 Study and tasks
+
+    /// Flashcard: one element that turns to its answer; card types choose one.
+    func testTheFlashcardTurnsAndATypeIsChosen() {
+        let card = app.buttons["gallery.flashcard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertTrue(card.label.hasPrefix("Card 4 of 7. Question:"), card.label)
+        card.tap()
+        XCTAssertTrue(card.label.hasPrefix("Card 4 of 7. Answer:"), card.label)
+        app.buttons["Cloze"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Cloze"].firstMatch.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.flashcard.log"].label, "Card turned, type 2")
+    }
+
+    /// Review buttons: each reads its word and interval; a dimmed one is not enabled.
+    func testReviewButtonsReadTheirIntervals() {
+        let good = app.buttons["Good, again in 1 day"].firstMatch
+        XCTAssertTrue(good.waitForExistence(timeout: 3))
+        good.tap()
+        XCTAssertEqual(app.staticTexts["gallery.review.log"].label, "Rated good")
+        XCTAssertFalse(app.buttons["Good, dimmed"].firstMatch.isEnabled)
+    }
+
+    /// Study statistics: the card's title and summary are read together.
+    func testTheRatingsCardReadsItsSummary() {
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '40 cards, 82 % right'")).firstMatch
+            .waitForExistence(timeout: 3))
+    }
+
+    /// Streak: one element that reads the count and the week.
+    func testTheStreakIsOneElementWithTheWeek() {
+        let streak = app.descendants(matching: .any)["gallery.streak"]
+        XCTAssertTrue(streak.waitForExistence(timeout: 3))
+        XCTAssertTrue(streak.label.hasPrefix("12 days in a row. This week:"), streak.label)
+    }
+
+    /// Study timer: the pill is a button with the time left; a preset is chosen.
+    func testTheTimerPillOpensAndAPresetIsChosen() {
+        let pill = app.buttons["gallery.timer.pill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 3))
+        XCTAssertTrue(pill.label.contains("18 minutes 42 seconds left"), pill.label)
+        pill.tap()
+        app.buttons["Free"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Free"].firstMatch.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.timer.log"].label, "Preset 2, opened 1")
+    }
+
+    /// Deck tile: one button with what waits; a downloading deck is dimmed.
+    func testADeckTileStudiesItsDeck() {
+        let physics = app.buttons["gallery.deck.physics"]
+        XCTAssertTrue(physics.waitForExistence(timeout: 3))
+        XCTAssertTrue(physics.label.contains("17 due"), physics.label)
+        physics.tap()
+        XCTAssertEqual(app.staticTexts["gallery.deck.log"].label, "Studied Physics")
+        XCTAssertFalse(app.buttons["Arabic verbs, downloading"].firstMatch.isEnabled)
+    }
+
+    /// Quiz: a wrong pick and the right answer are told in words.
+    func testTheQuizMarksTheRightAndTheWrongAnswerInWords() {
+        let length = app.buttons["gallery.quiz.option0"]
+        XCTAssertTrue(length.waitForExistence(timeout: 3))
+        length.tap()
+        XCTAssertTrue(length.label.contains("Your answer, wrong"), length.label)
+        XCTAssertTrue(app.buttons["gallery.quiz.option1"].label.contains("Right answer"))
+        XCTAssertEqual(app.staticTexts["gallery.quiz.log"].label, "Chosen 0")
+    }
+
+    /// Card mark: a tap opens its panel with Review now.
+    func testTheCardMarkOpensItsPanel() {
+        let mark = app.buttons["gallery.cardMark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 3))
+        XCTAssertEqual(mark.label, "Flashcard, Physics, due tomorrow")
+        mark.tap()
+        app.buttons["Review now"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.cardMark.log"].label, "Mark open, reviewed yes")
+    }
+
+    /// Writing pad: Clear empties it and is dimmed while empty.
+    func testTheWritingPadClears() {
+        let clear = app.buttons["Clear"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 3))
+        clear.tap()
+        XCTAssertFalse(clear.isEnabled)
+    }
+
+    /// Task row: the box checks the task; the words open it.
+    func testATaskIsCheckedByItsBox() {
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Hand in the lab report'")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 3))
+        box.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hand in the lab report,'")).firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.task.log"].label, "Task done, opened 1")
     }
 
     // MARK: Group 9 Security, devices, sharing and onboarding

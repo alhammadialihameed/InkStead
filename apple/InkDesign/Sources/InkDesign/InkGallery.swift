@@ -125,6 +125,16 @@ public struct InkGallery: View {
                 section("Width picker, Width slider") { InkGalleryWidths() }
                 section("Tool button") { InkGalleryToolButtons() }
                 section("Quick palette") { InkGalleryQuickPalette() }
+                section("Flashcard") { InkGalleryFlashcards() }
+                section("Review buttons") { InkGalleryReviewButtons() }
+                section("Study statistics") { InkGalleryStatistics() }
+                section("Streak") { InkGalleryStreak() }
+                section("Study timer") { InkGalleryTimer() }
+                section("Deck tile") { InkGalleryDecks() }
+                section("Quiz") { InkGalleryQuiz() }
+                section("Card mark") { InkGalleryCardMark() }
+                section("Writing pad") { InkGalleryWritingPad() }
+                section("Task row") { InkGalleryTaskRows() }
                 section("Recording bar") { InkGalleryRecordingBar() }
                 section("Audio player") { InkGalleryAudioPlayer() }
                 section("Transcript") { InkGalleryTranscript() }

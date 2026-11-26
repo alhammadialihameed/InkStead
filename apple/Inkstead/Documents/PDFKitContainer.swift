@@ -112,7 +112,8 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         tap.cancelsTouchesInView = false
         tap.delegate = self
         pdfView.addGestureRecognizer(tap)
-        recognizedTint.fillColor = UIColor.systemBlue.withAlphaComponent(0.22).cgColor
+        // The accent from the theme, as the excerpt loop on the page uses it.
+        recognizedTint.fillColor = Self.accent.withAlphaComponent(0.22).cgColor
         recognizedTint.isHidden = true
         recognizedTint.actions = ["path": NSNull(), "hidden": NSNull()]
         layer.addSublayer(recognizedTint)
@@ -637,7 +638,7 @@ final class MarginEdgeHandle: UIView {
         layer.cornerRadius = 9
         layer.borderWidth = 1
         layer.borderColor = UIColor.separator.cgColor
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.12
         layer.shadowRadius = 5
         layer.shadowOffset = CGSize(width: 0, height: 3)
@@ -688,7 +689,7 @@ final class MarginPullTip: UIView {
         layer.cornerRadius = 12
         layer.borderWidth = 1
         layer.borderColor = UIColor.separator.cgColor
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 14
         layer.shadowOffset = CGSize(width: 0, height: 10)

@@ -125,7 +125,7 @@ final class BlockOverlayHost {
             foldButtons[start] = nil
         }
         for start in foldStarts where foldButtons[start] == nil {
-            let button = UIButton(type: .system)
+            let button = UIButton(type: .system) // ink-native: a UIKit button over the text view; the block overlays are UIKit, with no SwiftUI there
             button.accessibilityLabel = KL.tr("Fold or unfold")
             button.addAction(UIAction { [weak self] _ in self?.delegate?.overlayToggleFold(blockStart: start) }, for: .touchUpInside)
             textView.addSubview(button)
@@ -134,7 +134,7 @@ final class BlockOverlayHost {
 
         checkedStart = mode == .live ? checked?.range.location : nil
         if checkedStart != nil, checkedButton == nil {
-            let button = UIButton(type: .system)
+            let button = UIButton(type: .system) // ink-native: a UIKit button over the text view; the block overlays are UIKit, with no SwiftUI there
             button.accessibilityLabel = KL.tr("Show or hide checked items")
             button.addAction(UIAction { [weak self] _ in self?.delegate?.overlayToggleChecked() }, for: .touchUpInside)
             textView.addSubview(button)
@@ -198,7 +198,7 @@ final class BlockOverlayHost {
         }
         for card in cards {
             let button = cardButtons[card.mark.id]?.button ?? {
-                let b = UIButton(type: .system)
+                let b = UIButton(type: .system) // ink-native: a UIKit button over the text view; the block overlays are UIKit, with no SwiftUI there
                 b.showsMenuAsPrimaryAction = true
                 textView.addSubview(b)
                 return b
@@ -717,7 +717,7 @@ struct DiagramViewer: View {
             .background(Color(uiColor: .systemBackground))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Text(k: "Done") }
+                    InkBarButton { dismiss() } label: { Text(k: "Done") }
                 }
                 if let svg, let url = DiagramExport.file(svg: svg) {
                     ToolbarItem(placement: .primaryAction) {
@@ -734,7 +734,7 @@ struct DiagramViewer: View {
 
 final class CodeOverlayView: BlockOverlayView {
     private let header = UILabel()
-    private let copyButton = UIButton(type: .system)
+    private let copyButton = UIButton(type: .system) // ink-native: a UIKit button over the text view; the block overlays are UIKit, with no SwiftUI there
     private let numbers = UILabel()
     private let scroll = UIScrollView()
     private let code = UILabel()
@@ -900,7 +900,7 @@ final class CodeOverlayView: BlockOverlayView {
 final class ColumnsOverlayView: BlockOverlayView, UITextViewDelegate {
     private var editors: [UITextView] = []
     private var dividers: [UIView] = []
-    private let sourceButton = UIButton(type: .system)
+    private let sourceButton = UIButton(type: .system) // ink-native: a UIKit button over the text view; the block overlays are UIKit, with no SwiftUI there
     private var columns: [MarkdownColumn] = []
     private var stacked = false
     private var rightToLeft = false

@@ -79,7 +79,7 @@ final class ScanUITests: XCTestCase {
 
         // The recognized text is found in the reader.
         app.buttons["pdf.search"].firstMatch.tap()
-        let field = app.textFields["pdf.search.field"].firstMatch
+        let field = app.searchFields["pdf.search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Results")
@@ -232,7 +232,7 @@ final class ScanUITests: XCTestCase {
         sleep(1)
         try capture("library-tile", app)
         app.buttons["sidebar.search"].firstMatch.tap()
-        let query = app.textFields["search.field"].firstMatch
+        let query = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
         query.tap()
         query.typeText("pendulum")
@@ -272,7 +272,7 @@ final class ScanUITests: XCTestCase {
         app.buttons["editor.back"].firstMatch.tap()
 
         app.buttons["sidebar.search"].firstMatch.tap()
-        let query = app.textFields["search.field"].firstMatch
+        let query = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(query.waitForExistence(timeout: 5), "search field not found")
         query.tap()
         query.typeText("pendulum")

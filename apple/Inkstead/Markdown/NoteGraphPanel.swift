@@ -93,24 +93,16 @@ struct NoteGraphPanel: View {
             .accessibilityIdentifier("graph.depth")
             Spacer(minLength: 0)
             filterMenu
-            Button {
+            InkIconButton(Text("Fit graph"), systemImage: "scope") {
                 withInkAnimation(Tokens.Motion.crossfade) {
                     zoom = 1
                     pan = .zero
                 }
-            } label: {
-                Image(systemName: "scope")
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             }
-            .accessibilityLabel(Text("Fit graph"))
             .accessibilityIdentifier("graph.fit")
             if !expanded, let onExpand {
-                Button(action: onExpand) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                }
-                .accessibilityLabel(Text("Full screen"))
-                .accessibilityIdentifier("graph.expand")
+                InkIconButton(Text("Full screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onExpand)
+                    .accessibilityIdentifier("graph.expand")
             }
         }
         .foregroundStyle(colors.onSurface)
@@ -123,14 +115,14 @@ struct NoteGraphPanel: View {
     }
 
     private var filterMenu: some View {
-        Menu {
-            Toggle(isOn: Binding(get: { options.showMissing }, set: { on in setOptions { $0.showMissing = on } })) {
+        InkMenuButton {
+            InkToggle(isOn: Binding(get: { options.showMissing }, set: { on in setOptions { $0.showMissing = on } }), kind: .menuItem) {
                 Label("Notes that don't exist yet", systemImage: "circle.dashed")
             }
             if let tags = graph?.tags, !tags.isEmpty {
                 Section("Tags") {
                     ForEach(tags, id: \.self) { tag in
-                        Toggle(isOn: chosen(tag, in: \.tags)) {
+                        InkToggle(isOn: chosen(tag, in: \.tags), kind: .menuItem) {
                             Text(verbatim: "#" + tag)
                         }
                     }
@@ -139,7 +131,7 @@ struct NoteGraphPanel: View {
             if let folders = graph?.folders, !folders.isEmpty {
                 Section("Folders") {
                     ForEach(folders, id: \.self) { folder in
-                        Toggle(isOn: chosen(folder, in: \.folders)) {
+                        InkToggle(isOn: chosen(folder, in: \.folders), kind: .menuItem) {
                             if folder.isEmpty {
                                 Text("Top level")
                             } else {
@@ -150,11 +142,9 @@ struct NoteGraphPanel: View {
                 }
             }
             if !options.tags.isEmpty || !options.folders.isEmpty {
-                Button {
+                InkMenuItemButton("Clear filters", systemImage: "xmark.circle") {
                     options.tags = []
                     options.folders = []
-                } label: {
-                    Label("Clear filters", systemImage: "xmark.circle")
                 }
             }
         } label: {
@@ -202,13 +192,16 @@ struct NoteGraphPanel: View {
         let showLabels = graph.nodes.count <= 40 || view.scale >= 0.9
         ZStack {
             Canvas { context, _ in
+                // The edges at 70 %, so the nodes over them stay the stronger shapes.
+                var edges = context
+                edges.opacity = 0.7
                 for edge in graph.edges {
                     guard edge.from < graph.nodes.count, edge.to < graph.nodes.count else { continue }
                     let a = graph.nodes[edge.from], b = graph.nodes[edge.to]
                     let central = a.depth == 0 || b.depth == 0
-                    let color = central ? colors.accent.opacity(0.7) : colors.outlineStrong.opacity(0.7)
+                    let color = central ? colors.accent : colors.outlineStrong
                     drawEdge(
-                        in: context, from: view.point(a.position), to: view.point(b.position),
+                        in: edges, from: view.point(a.position), to: view.point(b.position),
                         radii: (radius(a), radius(b)), both: edge.both, color: color
                     )
                 }
@@ -287,7 +280,7 @@ struct NoteGraphPanel: View {
 
     private func nodeButton(_ node: NoteGraphNode, showLabel: Bool) -> some View {
         let r = radius(node)
-        return Button {
+        return InkTapArea {
             onOpen(node)
         } label: {
             VStack(spacing: 2) {
@@ -305,11 +298,10 @@ struct NoteGraphPanel: View {
             // Keep the circle on the node's point; the label hangs below.
             .offset(y: showLabel ? 8 : 0)
         }
-        .buttonStyle(.plain)
         .contextMenu {
             Text(verbatim: node.shownTitle)
             Text(node.links == 1 ? "1 link" : "\(node.links) links")
-            Button {
+            InkMenuItemButton {
                 onOpen(node)
             } label: {
                 Label(node.kind == .missing ? "Create note" : "Open", systemImage: node.kind == .missing ? "plus" : "arrow.up.forward")
