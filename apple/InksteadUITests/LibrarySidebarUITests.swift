@@ -30,10 +30,23 @@ final class LibrarySidebarUITests: XCTestCase {
     /// Opens the switcher's menu and checks its library actions, then closes it.
     @MainActor
     private func checkSwitcherMenu(_ app: XCUIApplication, _ switcher: XCUIElement) {
-        switcher.tap()
-        let add = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "libraries.add", "Add library…")).firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "the switcher's menu has no Add library…")
-        let manage = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "libraries.manage", "Manage libraries…")).firstMatch
+        let add = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "libraries.add", "Add library")).firstMatch
+        // After a swipe the list may still glide: a tap then only stops it. Tap once the row is still, and again
+        // if the menu did not open.
+        for _ in 0..<2 where !add.exists {
+            var last = CGRect.null
+            let deadline = Date().addingTimeInterval(5)
+            while Date() < deadline {
+                let now = switcher.frame
+                if now == last, switcher.isHittable { break }
+                last = now
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+            switcher.tap()
+            _ = add.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(add.exists, "the switcher's menu has no Add library…")
+        let manage = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "libraries.manage", "Manage libraries")).firstMatch
         XCTAssertTrue(manage.exists, "the switcher's menu has no Manage libraries…")
         let mine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My library")).firstMatch
         XCTAssertTrue(mine.exists, "the switcher's menu does not list My library")
