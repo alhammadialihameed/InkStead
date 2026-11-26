@@ -11,6 +11,7 @@ function t(name: string, aliases: string[], icon: string, color: string): Callou
 }
 
 export const BUILTIN_CALLOUTS: CalloutType[] = [
+  // ink-content-begin: Obsidian callout colors, part of the note's Markdown
   t('note', [], 'pencil', '#027AFF'),
   t('abstract', ['summary', 'tldr'], 'clipboard', '#2DB8B5'),
   t('info', [], 'info', '#027AFF'),
@@ -24,12 +25,13 @@ export const BUILTIN_CALLOUTS: CalloutType[] = [
   t('bug', [], 'bug', '#D9304A'),
   t('example', [], 'list', '#8A63E8'),
   t('quote', ['cite'], 'quote', '#8E8E8E')
+  // ink-content-end
 ];
 
 /** Color names `[!note|yellow]` may use as metadata. */
 const NAMED_COLORS: Map<string, string> = new Map<string, string>([
-  ['red', '#D9304A'], ['orange', '#D86A00'], ['yellow', '#C9A100'], ['green', '#2E9E57'], ['cyan', '#2DB8B5'],
-  ['blue', '#027AFF'], ['purple', '#8A63E8'], ['pink', '#D94F9B'], ['gray', '#8E8E8E'], ['grey', '#8E8E8E']
+  ['red', '#D9304A'], ['orange', '#D86A00'], ['yellow', '#C9A100'], ['green', '#2E9E57'], ['cyan', '#2DB8B5'], // ink-content: Obsidian callout colors, part of the note's Markdown
+  ['blue', '#027AFF'], ['purple', '#8A63E8'], ['pink', '#D94F9B'], ['gray', '#8E8E8E'], ['grey', '#8E8E8E'] // ink-content: Obsidian callout colors, part of the note's Markdown
 ]);
 
 export class ResolvedCallout {
@@ -109,7 +111,7 @@ export function parseCustomCallouts(json: string): CalloutType[] {
         name: c.name.trim().toLowerCase(),
         aliases: aliases,
         icon: typeof c.icon === 'string' && c.icon.length > 0 ? c.icon : 'pencil',
-        color: typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color) ? c.color : '#8E8E8E'
+        color: typeof c.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.color) ? c.color : '#8E8E8E' // ink-content: Obsidian callout colors, part of the note's Markdown
       });
     }
   } catch (e) {

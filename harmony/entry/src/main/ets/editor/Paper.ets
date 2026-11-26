@@ -14,9 +14,9 @@ export const ENDLESS = 'endless-v';
 export const PAPER_SIZES: string[] = ['A4', 'Letter', 'A5', ENDLESS];
 /** White first, as the core's PAPER_COLORS. */
 export const PAPER_COLOR_NAMES: string[] = ['white', 'cream', 'gray', 'dark'];
-const PAPER_COLOR_HEX: string[] = ['#FFFFFFFF', '#FBF6EAFF', '#EEF1F1FF', '#1E2526FF'];
+const PAPER_COLOR_HEX: string[] = ['#FFFFFFFF', '#FBF6EAFF', '#EEF1F1FF', '#1E2526FF']; // ink-content: the paper colors a person picks for a page
 /** Template lines on dark paper (the core's DARK_LINE_COLOR). */
-export const DARK_LINE = '#46575A';
+export const DARK_LINE = '#46575A'; // ink-content: the paper colors a person picks for a page
 
 export function plainPaper(template: string = 'lined'): PagePaper {
   const p: PagePaper = { template: template, size: 'A4', orientation: 'portrait', color: '' };
@@ -65,7 +65,7 @@ export function paperColorHex(name: string): string {
 export function arkColor(color: string): string {
   const hex = normalizedPaperColor(color);
   if (hex.length !== 9) {
-    return '#FFFFFFFF';
+    return '#FFFFFFFF'; // ink-content: the paper colors a person picks for a page
   }
   return '#' + hex.substring(7, 9) + hex.substring(1, 7);
 }

@@ -27,7 +27,7 @@ import {
   COVER_SHEET_PX,
   coverChoiceOf,
   folderColorHex,
-  ON_COLOR
+  onSwatch
 } from './LooksModel';
 import { colorLabel, coverLabel, FolderArt, isDark, symbolLabel, symbolResource } from './LooksViews';
 import { InkButton, InkButtonVariant } from 'inkdesign';
@@ -134,7 +134,7 @@ export struct ColorSymbolSheet {
         if (this.color === name) {
           SymbolGlyph($r('sys.symbol.checkmark'))
             .fontSize(SWATCH * 0.5)
-            .fontColor([ON_COLOR])
+            .fontColor([onSwatch(folderColorHex(name, isDark(this.colorMode)) ?? this.c().outline)])
         }
       }
     }

@@ -618,9 +618,9 @@ export struct QuizRun {
       return '';
     }
     if (right) {
-      return StudyColors.GOOD;
+      return StudyColors.of(this.c()).good;
     }
-    return this.model.chosen === index ? StudyColors.AGAIN : '';
+    return this.model.chosen === index ? StudyColors.of(this.c()).again : '';
   }
 
   @Builder
@@ -644,7 +644,7 @@ export struct QuizRun {
     .backgroundColor(paired ? this.c().accentContainer : this.c().surfaceRaised)
     .border({
       width: selected ? 2 : 1,
-      color: wrong ? StudyColors.AGAIN : (selected ? this.c().accent : this.c().outline),
+      color: wrong ? StudyColors.of(this.c()).again : (selected ? this.c().accent : this.c().outline),
       radius: Radius.m
     })
     .enabled(this.model.checked === UNCHECKED)
@@ -661,12 +661,12 @@ export struct QuizRun {
         Row({ space: Spacing.s2 }) {
           InkIcon({
             path: this.model.checked === RIGHT ? KIcons.check : IconPaths.close,
-            color: this.model.checked === RIGHT ? StudyColors.GOOD : StudyColors.AGAIN,
+            color: this.model.checked === RIGHT ? StudyColors.of(this.c()).good : StudyColors.of(this.c()).again,
             iconSize: 22
           })
           Text(this.model.checked === RIGHT ? $r('app.string.study_right') : $r('app.string.study_wrong'))
             .fontSize(TypeSize.headline)
-            .fontColor(this.model.checked === RIGHT ? StudyColors.GOOD : StudyColors.AGAIN)
+            .fontColor(this.model.checked === RIGHT ? StudyColors.of(this.c()).good : StudyColors.of(this.c()).again)
         }
         .id('quizVerdict')
 
@@ -757,7 +757,7 @@ export struct QuizRun {
               }
               Text(this.answerOf(a))
                 .fontSize(TypeSize.body)
-                .fontColor(StudyColors.GOOD)
+                .fontColor(StudyColors.of(this.c()).good)
                 .width('100%')
                 .textAlign(TextAlign.Start)
             }

@@ -357,7 +357,7 @@ export class ThemeColorsPair {
 }
 
 /** The book's text color, before a tinted page adjusts it. */
-export const READER_TEXT: string = '#121212';
+export const READER_TEXT: string = '#121212'; // ink-content: the ePub reader's page colors (paper, sepia, night), the book's look
 
 /**
  * Page and text colors per theme (readium-css defaults for sepia and night, black for OLED).
@@ -367,9 +367,9 @@ export const READER_TEXT: string = '#121212';
 export function readerThemeColors(theme: string): ThemeColorsPair {
   switch (theme) {
     case 'sepia':
-      return new ThemeColorsPair('#faf4e8', READER_TEXT);
+      return new ThemeColorsPair('#faf4e8', READER_TEXT); // ink-content: the ePub reader's page colors (paper, sepia, night), the book's look
     case 'black':
-      return new ThemeColorsPair('#000000', '#fefefe');
+      return new ThemeColorsPair('#000000', '#fefefe'); // ink-content: the ePub reader's page colors (paper, sepia, night), the book's look
     // Dark is the tinted page of dark-pages.md, like on iPad and Android.
     case 'dark':
     case 'tinted': {
@@ -378,7 +378,7 @@ export function readerThemeColors(theme: string): ThemeColorsPair {
       return new ThemeColorsPair(dark.pageTinted.toLowerCase(), text);
     }
     default:
-      return new ThemeColorsPair('#ffffff', READER_TEXT);
+      return new ThemeColorsPair('#ffffff', READER_TEXT); // ink-content: the ePub reader's page colors (paper, sepia, night), the book's look
   }
 }
 

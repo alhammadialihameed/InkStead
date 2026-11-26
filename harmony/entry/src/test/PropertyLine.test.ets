@@ -4,6 +4,7 @@ import { describe, expect, it } from '@ohos/hypium';
 import { NoteProperty } from 'libinkstead_ohos.so';
 import { parseSeen } from '../main/ets/common/Onboarding';
 import { statusColors } from '../main/ets/knowledge/Flow3Logic';
+import { DEFAULT_COLOR_MODE, inkColors } from '../main/ets/design/Theme';
 import { setFrontmatterList } from '../main/ets/knowledge/TextEdits';
 import {
   chipLineAt,
@@ -64,9 +65,11 @@ export default function propertyLineTest() {
       expect(r[0].indexOf('course: Physics 2\n') >= 0).assertTrue();
       expect(cycleStatus(NOTE, 'Done')[1]).assertEqual('Planned');
       expect(cycleStatus('# T\n', 'doing')[0]).assertEqual('---\nstatus: Done\n---\n# T\n');
-      const light = statusColors('In review', false);
-      expect(light.length).assertEqual(3);
-      expect(statusColors('Waiting', false).length).assertEqual(0);
+      const c = inkColors(DEFAULT_COLOR_MODE);
+      const review = statusColors('In review', c);
+      expect(review.length).assertEqual(3);
+      expect(review[2]).assertEqual(c.accent);
+      expect(statusColors('Waiting', c).length).assertEqual(0);
     });
 
     it('noteInfoAddsTagsAndProperties', 0, () => {
