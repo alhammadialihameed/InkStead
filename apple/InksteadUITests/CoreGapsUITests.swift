@@ -182,7 +182,12 @@ final class CoreGapsUITests: XCTestCase {
         let finger = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Draw with finger")).firstMatch
         XCTAssertTrue(finger.waitForExistence(timeout: 5), "no Draw with finger")
         finger.tap()
-        app.buttons["pdf.annotate"].firstMatch.tap()
+        // The menu closes, and Annotate is on, before the finger writes: a tap that only closed the menu left the
+        // reader in select, so the stroke went nowhere (iPad).
+        let annotate = app.buttons["pdf.annotate"].firstMatch
+        XCTAssertTrue(finger.waitForNonExistence(timeout: 3), "the More menu stayed open after Draw with finger")
+        annotate.tap()
+        XCTAssertTrue(annotate.waitForSelection(true), "Annotate did not turn on")
         let paper = app.descendants(matching: .any)["pdf.inserted.page"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))

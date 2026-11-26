@@ -669,6 +669,9 @@ struct PDFReaderView: View {
             }), kind: .menuItem) {
                 Label("Draw with finger", systemImage: "hand.draw")
             }
+            // The menu closes once it is switched, as after any other item: on the iPad it stayed open over the bar,
+            // so the next tap (Annotate) only closed it and the finger then wrote nothing.
+            .menuActionDismissBehavior(.enabled)
             if let store, let entry = try? store.backend?.item(model.path + ".md") {
                 Divider()
                 InkMenuItemButton {
