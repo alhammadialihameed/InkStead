@@ -96,10 +96,10 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         hitLayer.compositingFilter = "multiplyBlendMode"
         focusLayer.fillColor = yellow.withAlphaComponent(0.9).cgColor
         focusLayer.compositingFilter = "multiplyBlendMode"
-        focusLayer.strokeColor = UIColor(red: 0.85, green: 0.64, blue: 0.0, alpha: 1).cgColor
+        focusLayer.strokeColor = UIColor(red: 0.85, green: 0.64, blue: 0.0, alpha: 1).cgColor // ink-content: the edge of the current search hit, drawn on the page with the highlighter yellow
         focusLayer.lineWidth = 1
         trailLayer.fillColor = nil
-        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor
+        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor // ink-content: the faint trail of a selection stroke on the page
         trailLayer.lineCap = .round
         trailLayer.lineJoin = .round
         // The loop of Margin A3: a dashed line in the accent over a faint wash.
@@ -282,7 +282,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
     private func rebuildNoteButtons() {
         noteButtons.forEach { $0.removeFromSuperview() }
         noteButtons = highlights.filter { !$0.note.isEmpty }.map { highlight in
-            let button = UIButton(type: .system)
+            let button = UIButton(type: .system) // ink-native: a note badge placed on the PDF page at its highlight (UIKit overlay)
             button.setImage(UIImage(systemName: "text.bubble.fill"), for: .normal)
             button.tintColor = UIColor(cgColor: HighlightPalette.fill(for: highlight.color)).withAlphaComponent(1)
             button.accessibilityLabel = L10n.tr("Note")
@@ -339,7 +339,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
                 }, for: .editingDidEnd)
                 view = text
             case .checkbox, .radio:
-                let button = UIButton(type: .custom)
+                let button = UIButton(type: .custom) // ink-native: a PDF form checkbox or radio in the form's own rectangle
                 let on = field.kind == .checkbox ? "checkmark.square.fill" : "largecircle.fill.circle"
                 let off = field.kind == .checkbox ? "square" : "circle"
                 button.setImage(UIImage(systemName: field.isChecked ? on : off), for: .normal)

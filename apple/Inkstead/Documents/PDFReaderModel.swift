@@ -748,7 +748,7 @@ final class PDFReaderModel {
         format.opaque = true
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             let ctx = context.cgContext
-            UIColor.white.setFill()
+            UIColor.white.setFill() // ink-content: the paper of a PDF page is white
             ctx.fill(CGRect(origin: .zero, size: size))
             base?.draw(in: CGRect(origin: .zero, size: size))
             ctx.scaleBy(x: scale, y: scale)
@@ -775,7 +775,7 @@ final class PDFReaderModel {
         format.opaque = true
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let ctx = context.cgContext
-            UIColor.white.setFill()
+            UIColor.white.setFill() // ink-content: the paper of a PDF page is white
             ctx.fill(CGRect(origin: .zero, size: size))
             ctx.scaleBy(x: scale, y: scale)
             ctx.translateBy(x: -area.rect.minX, y: -area.rect.minY)
@@ -1091,8 +1091,8 @@ final class MarginTable: @unchecked Sendable {
 final class MarginPDFPage: PDFPage {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var tables: [ObjectIdentifier: MarginTable] = [:]
-    nonisolated(unsafe) static var paperColor = UIColor.white
-    nonisolated(unsafe) static var lineColor = UIColor(white: 0.85, alpha: 1)
+    nonisolated(unsafe) static var paperColor = UIColor.white // ink-content: the margin's paper, as the PDF page
+    nonisolated(unsafe) static var lineColor = UIColor(white: 0.85, alpha: 1) // ink-content: the faint line where the page meets its margin
 
     /// Connects a document to the margins its pages read.
     static func register(_ table: MarginTable, for document: PDFDocument) {

@@ -213,7 +213,7 @@ final class CoreGapsUITests: XCTestCase {
         let addOutline = app.buttons["pdf.ownOutline.add"].firstMatch
         XCTAssertTrue(addOutline.waitForExistence(timeout: 5), "no Your outline")
         addOutline.tap()
-        let save = app.alerts.buttons["Save"].firstMatch
+        let save = app.buttons["Save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 5), "no title to give")
         save.tap()
         XCTAssertTrue(app.buttons["pdf.ownOutline.entry"].firstMatch.waitForExistence(timeout: 5), "the entry is not listed")

@@ -21,7 +21,7 @@ final class HandwritingQueueUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
         app.buttons["sidebar.search"].firstMatch.tap()
-        let field = app.textFields["search.field"].firstMatch
+        let field = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "search field not found")
         field.tap()
         field.typeText("Forest")

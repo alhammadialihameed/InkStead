@@ -64,7 +64,7 @@ struct ExcerptMenu: View {
     }
 
     private func action(_ title: LocalizedStringKey, symbol: String, id: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) {
+        InkTapArea(action: run) {
             VStack(spacing: 3) {
                 Image(systemName: symbol)
                     .font(.body)
@@ -80,7 +80,6 @@ struct ExcerptMenu: View {
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget + 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 }
@@ -185,7 +184,7 @@ struct ExcerptCollectionPane: View {
     }
 
     private func card(_ entry: ExcerptCollection.Entry) -> some View {
-        Button { go(to: entry) } label: {
+        InkTapArea { go(to: entry) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ExcerptPicture(model: model, entry: entry, notePath: path)
                     .frame(height: 150)
@@ -200,14 +199,14 @@ struct ExcerptCollectionPane: View {
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text("Goes to the page"))
         .accessibilityIdentifier("pdf.collection.entry")
     }
 
     private func row(_ entry: ExcerptCollection.Entry) -> some View {
-        Button { go(to: entry) } label: {
+        InkTapArea { go(to: entry) } label: {
             HStack(spacing: Tokens.Spacing.s3) {
                 ExcerptPicture(model: model, entry: entry, notePath: path)
                     .frame(width: 96, height: 64)
@@ -221,8 +220,8 @@ struct ExcerptCollectionPane: View {
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text("Goes to the page"))
         .accessibilityIdentifier("pdf.collection.entry")
     }
@@ -284,7 +283,7 @@ private struct ExcerptPicture: View {
             } else if !entry.quote.isEmpty {
                 Text(verbatim: "“\(entry.quote)”")
                     .font(.system(.body, design: .serif).italic())
-                    .foregroundStyle(Color.black.opacity(0.85))
+                    .foregroundStyle(Tokens.Ink.inkBlack)
                     .lineLimit(4)
                     .padding(Tokens.Spacing.s3)
             } else {

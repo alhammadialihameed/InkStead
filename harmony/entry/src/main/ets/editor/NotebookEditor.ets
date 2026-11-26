@@ -54,6 +54,8 @@ import { AudioPrefs } from '../audio/AudioPrefs';
 import { defaultRuler } from '../canvas/ToolsMath';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
+import { boxOf, FoldState } from '../common/Folds';
+import { FoldRect } from 'inkdesign';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { panelAtEnd, popoverSide, PopoverSide, TipId, WritingHand } from '../common/Onboarding';
 import { i18n } from '@kit.LocalizationKit';
@@ -211,6 +213,8 @@ interface MoreRow {
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
+  @StorageProp('inkstead.folds') foldsJson: string = '';
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
   // M8: Follow (SYN-26): turn to the page the person followed has open; PageCanvas shows the part
   // of it they see.
@@ -389,6 +393,11 @@ export struct NotebookEditor {
   @State editY: number = 0;
   @State editW: number = 240;
   @State viewW: number = 400;
+  /** The page area in window vp, and the width of a centered tray: where the folds are measured from. */
+  @State pageBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
+  @State centeredTrayW: number = 0;
+  @State centeredTrayTop: number = 0;
+  @State centeredTrayH: number = 0;
 
   // Audio (M5, AUD-01 to AUD-06)
   @State audioPanelOpen: boolean = false;
@@ -1466,7 +1475,11 @@ export struct NotebookEditor {
                 if (this.replayOn) {
                   this.replayBar()
                 } else if (this.trayPosition() === 'floating') {
-                  this.tray(false)
+                  Column() {
+                    this.tray(false)
+                  }
+                  .onAreaChange((o: Area, n: Area) => this.measureCenteredTray(n))
+                  .translate({ x: this.trayFoldShift() })
                 }
               }
               .alignItems(HorizontalAlign.Center)
@@ -1487,6 +1500,12 @@ export struct NotebookEditor {
                 })
                 .margin({ right: this.trayPosition() === 'right' ? Spacing.s3 : 0 }) // physical: the side the person put the tray on
                 .constraintSize({ maxHeight: '90%', maxWidth: '96%' })
+                .onAreaChange((o: Area, n: Area) => {
+                  if (this.trayPosition() === 'top') {
+                    this.measureCenteredTray(n);
+                  }
+                })
+                .translate({ x: this.trayPosition() === 'top' ? this.trayFoldShift() : 0 })
               }
             }
           }
@@ -1494,6 +1513,7 @@ export struct NotebookEditor {
           .height('100%')
           .onAreaChange((oldArea: Area, newArea: Area) => {
             this.viewW = newArea.width as number;
+            this.pageBox = boxOf(newArea);
             // PEN-26: the zoom window comes back on when the notebook opens with it on.
             if (this.settings.zoomWindow && this.zoomFrame.length === 0) {
               this.setZoomWindow(true);
@@ -3714,7 +3734,8 @@ export struct NotebookEditor {
     ToolTray({
       tool: this.tool,
       penColors: this.penColors,
-      compact: this.breakpoint === Breakpoints.SM,
+      // A fold splits the page: each half holds the phone tray (docs/design-system/folds.md).
+      compact: this.breakpoint === Breakpoints.SM || this.foldSplitsPage(),
       canvasTools: this.canvasTools,
       artPen: this.artPen,
       rulerOn: this.rulerOn,
@@ -3729,6 +3750,28 @@ export struct NotebookEditor {
         this.toolPanel = '';
       }
     })
+  }
+
+  /** Whether a fold splits the page area: the tray then takes its phone form. */
+  private foldSplitsPage(): boolean {
+    return FoldState.parse(this.foldsJson).splits(this.pageBox);
+  }
+
+  /** A centered tray's width, top and height; its sides come from the page's center, so moving it changes nothing. */
+  private measureCenteredTray(area: Area): void {
+    this.centeredTrayW = area.width as number;
+    this.centeredTrayTop = area.globalPosition.y as number;
+    this.centeredTrayH = area.height as number;
+  }
+
+  /** How far the centered tray moves to sit wholly in one half of a split window; 0 on a flat screen. */
+  private trayFoldShift(): number {
+    const center = (this.pageBox.left + this.pageBox.right) / 2;
+    const box: FoldRect = {
+      left: center - this.centeredTrayW / 2, top: this.centeredTrayTop,
+      right: center + this.centeredTrayW / 2, bottom: this.centeredTrayTop + this.centeredTrayH
+    };
+    return this.centeredTrayW > 0 ? FoldState.parse(this.foldsJson).shift(box) : 0;
   }
 
   /** Where this device keeps the toolbar (M9); phones keep the floating tray. */

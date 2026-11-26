@@ -22,6 +22,8 @@ import {
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
+import { boxOf, FoldState } from '../common/Folds';
+import { FoldRect } from 'inkdesign';
 import { edges, firstStrongIsRtl, folderOf, isolate } from '../common/Format';
 import { lastSegment } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
@@ -248,6 +250,12 @@ export struct MarkdownEditor {
   @StorageProp('inkstead.colorMode') @Watch('onLook') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  // Folds (docs/design-system/folds.md): the creases that split the window, in window vp.
+  @StorageProp('inkstead.folds') foldsJson: string = '';
+  /** The editor in window vp, the row the format bar is centered in, and the bar's width. */
+  @State editorBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
+  @State formatRowBox: FoldRect = { left: 0, top: 0, right: 0, bottom: 0 };
+  @State formatBarW: number = 0;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @StorageProp('inkstead.libraryVersion') @Watch('loadCardMarks') libraryVersion: number = 0;
   /** The note's card blocks (LRN-03), read again after each save. */
@@ -569,6 +577,9 @@ export struct MarkdownEditor {
         })
       }
     }
+    .onAreaChange((o: Area, n: Area) => {
+      this.editorBox = boxOf(n);
+    })
     .width('100%')
     .height('100%')
   }
@@ -612,7 +623,7 @@ export struct MarkdownEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'noteRedo', this.canRedo && this.mode !== 'reading',
         () => this.undoRedo(false))
 
-      if (this.usesSidePanel()) {
+      if (this.wideTitleBar()) {
         this.barDivider()
         // The views on a sunken track, the open one raised (flow 3).
         Row({ space: 2 }) {
@@ -673,7 +684,7 @@ export struct MarkdownEditor {
         onTap: () => this.toggleInfo()
       })
 
-      if (this.usesSidePanel()) {
+      if (this.wideTitleBar()) {
         this.barDivider()
       }
 
@@ -980,10 +991,18 @@ export struct MarkdownEditor {
         }
       }
       .constraintSize({ maxWidth: '100%' })
+      .onAreaChange((o: Area, n: Area) => {
+        this.formatBarW = n.width as number;
+      })
+      // Clear of a fold: the shorter way to the half it fits in (docs/design-system/folds.md).
+      .translate({ x: this.formatBarFoldShift() })
     }
     .width('100%')
     .justifyContent(FlexAlign.Center)
     .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+    .onAreaChange((o: Area, n: Area) => {
+      this.formatRowBox = boxOf(n);
+    })
   }
 
   /**
@@ -2623,6 +2642,24 @@ export struct MarkdownEditor {
 
   private usesSidePanel(): boolean {
     return this.breakpoint === Breakpoints.LG;
+  }
+
+  /** The wide title bar (the views on a track); while a fold splits the editor, the compact one with a menu. */
+  private wideTitleBar(): boolean {
+    return this.usesSidePanel() && !FoldState.parse(this.foldsJson).splits(this.editorBox);
+  }
+
+  /** How far the floating format bar moves to sit wholly in one half of a split window; 0 on a flat screen. */
+  private formatBarFoldShift(): number {
+    if (this.formatBarW <= 0) {
+      return 0;
+    }
+    const center = (this.formatRowBox.left + this.formatRowBox.right) / 2;
+    const box: FoldRect = {
+      left: center - this.formatBarW / 2, top: this.formatRowBox.top,
+      right: center + this.formatBarW / 2, bottom: this.formatRowBox.bottom
+    };
+    return FoldState.parse(this.foldsJson).shift(box);
   }
 
   // Flow 3: the property chips, Note info's additions and the image button
