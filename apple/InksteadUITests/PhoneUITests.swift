@@ -141,6 +141,8 @@ final class PhoneUITests: XCTestCase {
             from.press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.14)))
             let bar = app.otherElements["selectionBar"].firstMatch
             XCTAssertTrue(bar.waitForExistence(timeout: 5), "no selection bar at \(size)")
+            // The selection bar takes the tray's place (e2-phone-lasso).
+            XCTAssertFalse(app.descendants(matching: .any)["phoneTray"].firstMatch.exists, "the tray stayed under the selection bar")
             let window = app.windows.firstMatch.frame
             for id in ["selection.cut", "selection.copy", "selection.duplicate", "selection.color", "selection.delete", "selection.more"] {
                 let button = app.buttons[id].firstMatch
@@ -168,6 +170,8 @@ final class PhoneUITests: XCTestCase {
 
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
+        // The pen button names the tool in hand (e2-phone-write).
+        XCTAssertEqual(fan.label, "Ballpoint", "the pen button doesn't name the pen in hand")
         // The ballpoint is in hand at the start, and picking the pen in hand opens its settings
         // (flow 2, Writing A2), so it comes last, when another tool is in hand.
         let tools = [("tool.fountain", "Fountain pen"), ("tool.pencil", "Pencil"), ("tool.highlighter", "Highlighter"),
