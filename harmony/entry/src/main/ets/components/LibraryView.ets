@@ -33,6 +33,7 @@ import { ImportRunner, showsInterrupted } from '../core/ImportRunner';
 import { SyncCenter } from '../core/SyncCenter';
 import { hasSpeech } from '../speech/SpeechCenter';
 import { EmptyState, FolderPicker, NamePrompt } from './Overlays';
+import { NotesHome } from './NotesHome';
 import { FrameHeader } from './FrameHeader';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
@@ -128,6 +129,10 @@ export struct LibraryView {
   };
   /** Flow 1: Record opens Voice notes; "Set up" opens sync. */
   onPlace: (id: string) => void = () => {
+  };
+  /** Phone: the Notes tab's root shows the Notes home list in place of the grid (flow 1 `library-phone`). */
+  @Prop home: boolean = false;
+  onOpenLibraries: () => void = () => {
   };
   /** Tablet (flow 1): the title bar is the library's own, with Search, Import and New; Back inside a folder. */
   @Prop ownTitleBar: boolean = false;
@@ -394,6 +399,15 @@ export struct LibraryView {
         if (this.showsReadyCard()) {
           this.readyBanner()
         }
+        if (this.home && this.folderPath.length === 0 && (this.itemCount > 0 || this.mounts.length > 0)) {
+          NotesHome({
+            onPlace: this.onPlace,
+            onOpenFolder: (path: string) => {
+              this.folderPath = path;
+            },
+            onOpenLibraries: this.onOpenLibraries
+          })
+        } else {
         if (this.recent.length > 0 && this.itemCount > 0) {
           this.recentStrip()
         }
@@ -437,6 +451,7 @@ export struct LibraryView {
           } else {
             this.listView()
           }
+        }
         }
       }
       .width('100%')

@@ -33,6 +33,9 @@ export struct PlaceContent {
   };
   onOpenSync: () => void = () => {
   };
+  /** Phone: the Notes home's My library row. */
+  onOpenLibraries: () => void = () => {
+  };
 
   build() {
     Column() {
@@ -44,7 +47,9 @@ export struct PlaceContent {
           onQuickSwitch: this.onQuickSwitch,
           onOpenItem: this.onOpenItem,
           onPlace: this.onPlace,
-          onOpenSync: this.onOpenSync
+          onOpenSync: this.onOpenSync,
+          home: this.place === 'notes',
+          onOpenLibraries: this.onOpenLibraries
         })
       } else if (this.place === 'recent') {
         RecentView({ onOpenItem: this.onOpenItem, onPlace: this.onPlace })
