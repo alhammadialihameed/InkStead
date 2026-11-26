@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 2: the object menus (decision 9, Ali 2026-11-26). -->
+<resources>
+    <string name="cv_edit_link">Link bewerken…</string>
+    <string name="cv_copy_link">Link kopiëren</string>
+    <string name="cv_remove_link">Link verwijderen</string>
+    <string name="cv_check">Aanvinken</string>
+    <string name="cv_uncheck">Uitvinken</string>
+</resources>

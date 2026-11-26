@@ -970,6 +970,8 @@ fun NotebookEditorScreen(
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         // A long press on an empty spot: paste, text box, image or table there (#194).
                                         onLongPressMenu = { x, y -> if (!screen.state.readMode) screen.longPressAt = x to y }
+                                        // A long press on an object: that object's menu at the spot (flow 2, decision 9).
+                                        onObjectMenu = { x, y -> if (!screen.state.readMode) screen.objectMenuAt = x to y }
                                         // What a finger tap would act on, for the touch model (#193).
                                         hasTapTarget = { x, y -> canvasTapTarget(screen, x, y) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
@@ -1061,6 +1063,20 @@ fun NotebookEditorScreen(
                             // The long press menu at the finger (#194), over the page.
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
+                            val clipObject = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
+                            ObjectMenu(
+                                cv,
+                                ObjectMenuActions(
+                                    onCut = { guarded { clipObject(cv.canvas.cut()) } },
+                                    onCopy = { guarded { clipObject(cv.canvas.copy()) } },
+                                    onDelete = {
+                                        guarded { controller.deleteSelection() }
+                                        show(context.getString(R.string.cv_notice_deleted))
+                                    },
+                                    onEditLink = { cv.dialog = CanvasDialog.Link },
+                                    onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
+                                ),
+                            )
                         }
                         // A video playing in place (PAG-27).
                         if (cv != null) VideoOverlay(cv)

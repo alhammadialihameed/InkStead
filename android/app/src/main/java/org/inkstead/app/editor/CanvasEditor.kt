@@ -110,6 +110,9 @@ class CanvasScreenState(val canvas: CanvasController) {
     /** Where the long press menu opened (#194), page coordinates; null while it is closed. */
     var longPressAt by mutableStateOf<Pair<Float, Float>?>(null)
 
+    /** Where a long press selected an object and opened its menu (flow 2, decision 9); null while closed. */
+    var objectMenuAt by mutableStateOf<Pair<Float, Float>?>(null)
+
     /** The spot the next insertion goes to, when the long press menu chose it. */
     var insertAt: Pair<Float, Float>? = null
 
@@ -296,6 +299,115 @@ fun LongPressMenu(screen: CanvasScreenState, pickers: CanvasPickers) {
             item(R.string.cv_insert_text, "longPress-text") { canvas.addTextBox(at.first, at.second) }
             item(R.string.cv_insert_photos, "longPress-image") { screen.insertAt = at; pickers.photos() }
             item(R.string.cv_insert_table, "longPress-table") { screen.insertAt = at; screen.dialog = CanvasDialog.Table }
+        }
+    }
+}
+
+/** What an object's menu does that the screen owns: the clipboard, Delete's toast and the dialogs. */
+class ObjectMenuActions(
+    val onCut: () -> Unit,
+    val onCopy: () -> Unit,
+    val onDelete: () -> Unit,
+    val onEditLink: () -> Unit,
+    val onCrop: (String) -> Unit,
+)
+
+/**
+ * The menu of the object a long press selected (flow 2, `e2-longpress-obj`, decision 14 = A; Ali 2026-11-26, decision
+ * 9): the object's own actions first, Delete last in red, anchored at the spot. Text box: Edit text, Copy, Duplicate.
+ * Table: Add row, Add column, Copy. Link: Open, Edit link…, Copy link, Remove link (the words stay as ink). Checkbox:
+ * Check or Uncheck. Sticker: Copy, Duplicate, Bring to front. Image: Cut, Copy, Duplicate, Crop, Add link, Bring to
+ * front. Other objects: Cut, Copy, Duplicate. Cut, Duplicate and Lock for any selection stay in the lasso bar and its
+ * More. The object stays selected when the menu closes.
+ */
+@Composable
+fun ObjectMenu(screen: CanvasScreenState, actions: ObjectMenuActions) {
+    val at = screen.objectMenuAt ?: return
+    val canvas = screen.canvas
+    val context = LocalContext.current
+    val close = { screen.objectMenuAt = null }
+    val id = canvas.editor.state.selection?.objects?.singleOrNull()
+    val o = id?.let { canvas.editor.scene.objectOf(it) }
+    if (o == null) {
+        // The selection went (a tap elsewhere, Undo): no menu for it.
+        LaunchedEffect(Unit) { close() }
+        return
+    }
+    val (sx, sy) = screen.transform.toScreen(at.first, at.second)
+    Box(
+        androidx.compose.ui.Modifier
+            .absoluteOffset { androidx.compose.ui.unit.IntOffset(sx.toInt(), sy.toInt()) }
+            .testTag("objectMenu"),
+    ) {
+        InkDropdownMenu(expanded = true, onDismissRequest = close) {
+            @Composable fun item(label: Int, tag: String, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(label),
+                        color = if (danger) org.inkstead.app.design.LocalInkColors.current.danger else androidx.compose.ui.graphics.Color.Unspecified,
+                    )
+                },
+                onClick = { close(); action() },
+                modifier = androidx.compose.ui.Modifier.testTag("objectMenu-$tag"),
+            )
+            val json = org.inkstead.app.ink.Json.obj(o.json)
+            when (o.kind) {
+                ObjectKind.Text -> {
+                    item(R.string.cv_edit_text, "editText") { canvas.editor.clearSelection(); canvas.startEditing(o.id) }
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                }
+                ObjectKind.Table -> {
+                    val t = org.inkstead.app.canvas.TableLayout.of(o)
+                    item(R.string.cv_add_row, "addRow") {
+                        canvas.tableEdit(o.id, "insertRow", t.rows.size)
+                        canvas.editor.clearSelection()
+                        canvas.editor.scene.objectOf(o.id)?.let { org.inkstead.app.canvas.TableLayout.of(it) }?.let { n ->
+                            if (n.rows.isNotEmpty() && n.cols.isNotEmpty()) canvas.startEditing(o.id, n.key(n.rows.size - 1, 0))
+                        }
+                    }
+                    item(R.string.cv_add_column, "addColumn") {
+                        canvas.tableEdit(o.id, "insertCol", t.cols.size)
+                        canvas.editor.clearSelection()
+                        canvas.editor.scene.objectOf(o.id)?.let { org.inkstead.app.canvas.TableLayout.of(it) }?.let { n ->
+                            if (n.rows.isNotEmpty() && n.cols.isNotEmpty()) canvas.startEditing(o.id, n.key(0, n.cols.size - 1))
+                        }
+                    }
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                }
+                ObjectKind.Link -> {
+                    val target = o.link ?: (json["target"] as? String)
+                    if (target != null) item(R.string.action_open, "open") { canvas.followLink(target) }
+                    item(R.string.cv_edit_link, "editLink", action = actions.onEditLink)
+                    if (target != null) item(R.string.cv_copy_link, "copyLink") { copyToClipboard(context, target, "link") }
+                    // The link goes; the words under it stay as ink (`e2-objects-unlinked`).
+                    item(R.string.cv_remove_link, "removeLink") { canvas.removeObject(o.id) }
+                }
+                ObjectKind.Checkbox -> {
+                    val checked = json["checked"] as? Boolean ?: false
+                    item(if (checked) R.string.cv_uncheck else R.string.cv_check, "check") { canvas.toggleCheckbox(o.id) }
+                }
+                ObjectKind.Sticker -> {
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                    item(R.string.cv_bring_front, "front") { canvas.reorder("front") }
+                }
+                ObjectKind.Image -> {
+                    item(R.string.cv_cut, "cut", action = actions.onCut)
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                    item(R.string.cv_crop, "crop") { actions.onCrop(o.id) }
+                    item(R.string.cv_add_link, "addLink", action = actions.onEditLink)
+                    item(R.string.cv_bring_front, "front") { canvas.reorder("front") }
+                }
+                else -> {
+                    item(R.string.cv_cut, "cut", action = actions.onCut)
+                    item(R.string.cv_copy, "copy", action = actions.onCopy)
+                    item(R.string.cv_duplicate, "duplicate") { canvas.duplicate() }
+                }
+            }
+            // A link is removed with Remove link; every other object ends with Delete in red.
+            if (o.kind != ObjectKind.Link) item(R.string.delete, "delete", danger = true, action = actions.onDelete)
         }
     }
 }
