@@ -422,8 +422,9 @@ struct CalendarTxtScreen: View {
             message: Text(verbatim: adding.map(TaskDates.display) ?? ""),
             actions: [
                 InkAlertAction(Text(k: "Cancel"), role: .cancel) { newText = "" },
-                InkAlertAction(Text(k: "Add")) {
-                    if let date = adding {
+                // The alert clears `adding` as it closes, before the action runs: the day is taken here.
+                InkAlertAction(Text(k: "Add")) { [date = adding] in
+                    if let date {
                         let text = newText
                         model?.change { try $0.calendarAdd(path, date: date, text: text) }
                         load()
