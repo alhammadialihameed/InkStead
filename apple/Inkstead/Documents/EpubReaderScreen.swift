@@ -1002,26 +1002,15 @@ struct EpubContentsPanel: View {
         return line
     }
 
+    /// The Search field element, with the focus when the search opens.
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
-            TextField("Search in this book", text: $model.searchQuery)
-                .focused($searchFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .onChange(of: model.searchQuery) { _, _ in model.search() }
-                .accessibilityIdentifier("epub.search.field")
-            if !model.searchQuery.isEmpty {
-                InkIconButton("Clear", systemImage: "xmark.circle.fill") { model.searchQuery = "" }
-            }
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: Tokens.Size.hitTarget)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-        .padding(Tokens.Spacing.s4)
+        InkSearchField(Text("Search in this book"), text: $model.searchQuery, cancelLabel: Text("Cancel"), focus: $searchFocused,
+                       fieldIdentifier: "epub.search.field")
+            .submitLabel(.search)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .onChange(of: model.searchQuery) { _, _ in model.search() }
+            .padding(Tokens.Spacing.s4)
     }
 
     private var chapters: some View {

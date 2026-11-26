@@ -799,26 +799,16 @@ struct DocumentSearchPanel: View {
         let rows = rows
         VStack(spacing: 0) {
             HStack(spacing: Tokens.Spacing.s2) {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityHidden(true)
-                    TextField("Search in this document", text: $model.searchQuery)
-                        .focused($fieldFocused)
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                        .onChange(of: model.searchQuery) { _, _ in
-                            focused = nil
-                            model.search()
-                        }
-                        .accessibilityIdentifier("pdf.search.field")
-                    if !model.searchQuery.isEmpty {
-                        InkIconButton("Clear", systemImage: "xmark.circle.fill") { model.clearSearch() }
+                // The Search field element, with the focus when the search opens; clearing it clears the hits too.
+                InkSearchField(Text("Search in this document"), text: $model.searchQuery, cancelLabel: Text("Cancel"),
+                               focus: $fieldFocused, fieldIdentifier: "pdf.search.field")
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onChange(of: model.searchQuery) { _, query in
+                        focused = nil
+                        if query.isEmpty { model.clearSearch() } else { model.search() }
                     }
-                }
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
                 if let onClose {
                     InkIconButton("Close", systemImage: "xmark", action: onClose)
                         .accessibilityIdentifier("pdf.search.close")
