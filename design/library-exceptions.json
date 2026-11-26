@@ -301,12 +301,6 @@
     "apple/Inkstead/Phone/PhoneRootView.swift": {
       "raw-control": 4
     },
-    "apple/Inkstead/Planner/PlannerCalendar.swift": {
-      "fixed-color": 2
-    },
-    "apple/Inkstead/Planner/PlannerViews.swift": {
-      "raw-control": 21
-    },
     "apple/Inkstead/Scan/DocumentScanner.swift": {
       "fixed-color": 3
     },
@@ -320,46 +314,6 @@
     "apple/Inkstead/Scan/ScanViews.swift": {
       "fixed-color": 3,
       "raw-control": 11
-    },
-    "apple/Inkstead/Settings/AppOnlySettingsRows.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Settings/BackupSettingsView.swift": {
-      "raw-control": 14,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/CrashReportsView.swift": {
-      "raw-control": 14
-    },
-    "apple/Inkstead/Settings/DisplaySettingsView.swift": {
-      "raw-control": 8
-    },
-    "apple/Inkstead/Settings/KnowledgeSettingsSection.swift": {
-      "raw-control": 34
-    },
-    "apple/Inkstead/Settings/LibraryLocationView.swift": {
-      "raw-control": 10
-    },
-    "apple/Inkstead/Settings/SettingsGroups.swift": {
-      "raw-control": 34
-    },
-    "apple/Inkstead/Settings/SettingsPieces.swift": {
-      "raw-control": 7,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/SettingsSearch.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/SettingsSearchField.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Settings/SettingsView.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Settings/WebDavSignInForm.swift": {
-      "raw-control": 7
     },
     "apple/Inkstead/Speech/SpeechSettingsView.swift": {
       "raw-control": 22

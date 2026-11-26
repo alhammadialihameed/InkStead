@@ -223,14 +223,14 @@ struct SettingsSearchResults: View {
                 .padding(EdgeInsets(top: 2, leading: 4, bottom: 6, trailing: 4))
                 .accessibilityIdentifier("settings.search.count")
             ForEach(hits) { hit in
-                Button {
+                InkTapArea {
                     open(hit.entry)
                 } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: hit.entry.place)
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
-                        Text(SettingsSearchResults.title(hit))
+                        Text(SettingsSearchResults.title(hit, colors))
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(colors.onSurface)
                         if let synonym = hit.synonym {
@@ -244,19 +244,20 @@ struct SettingsSearchResults: View {
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("settings.search.hit")
             }
         }
     }
 
     /// The name with the matched part on the search highlight.
-    static func title(_ hit: SettingsHit) -> AttributedString {
+    static func title(_ hit: SettingsHit, _ colors: Tokens.Color) -> AttributedString {
         var text = AttributedString(hit.entry.title)
         if let mark = hit.mark,
            let lower = AttributedString.Index(mark.lowerBound, within: text),
            let upper = AttributedString.Index(mark.upperBound, within: text) {
-            text[lower..<upper].backgroundColor = Tokens.Ink.hlYellow.opacity(0.45)
+            // The Search result element's match colors.
+            text[lower..<upper].backgroundColor = SearchResultTokens.matchFill(colors)
+            text[lower..<upper].foregroundColor = SearchResultTokens.match(colors)
         }
         return text
     }

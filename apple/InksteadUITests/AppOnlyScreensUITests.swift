@@ -117,7 +117,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         shot("settings-general-tips", app)
         open("settings.group.appearance")
         scrollDown()
-        XCTAssertTrue(app.sliders["settings.appTextSize"].firstMatch.exists, "no Text size in Appearance")
+        XCTAssertTrue(app.sliders["Text size"].firstMatch.exists, "no Text size in Appearance")
         shot("settings-appearance", app)
         open("settings.group.gestures")
         XCTAssertTrue(app.buttons["settings.tapTimeout"].firstMatch.exists, "no Tap timeout")
@@ -127,7 +127,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(restore.waitForExistence(timeout: 5), "no Restore Markdown defaults")
         shot("settings-markdown", app)
         restore.tap()
-        let confirm = app.buttons["settings.restore.confirm"].firstMatch
+        let confirm = app.buttons["Restore"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Restore asks first")
         shot("settings-markdown-restore", app)
         confirm.tap()

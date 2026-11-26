@@ -179,19 +179,11 @@ struct SettingsView: View {
         ToolbarItem(placement: .topBarTrailing) { closeIcon }
     }
 
+    /// A toolbar item: the system draws it (Liquid Glass on iOS 26).
     private var closeIcon: some View {
-        Button {
-            dismiss()
-        } label: {
-            Image(systemName: "xmark")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(colors.surfaceSunken, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Done"))
-        .accessibilityIdentifier("settings.done")
+        InkBarButton("Done", systemImage: "xmark") { dismiss() }
+            .labelStyle(.iconOnly)
+            .accessibilityIdentifier("settings.done")
     }
 
     /// Opens a group: beside the list, or on top of it on a phone.
@@ -248,7 +240,7 @@ struct AboutView: View {
             if AppInfo.isTestBuild {
                 // TestFlight and debug builds only: what the owner's iPad check needs (docs/perf/ipad-check.md).
                 Section {
-                    Button {
+                    InkTapArea(inList: true) {
                         store?.addPerfNotebook()
                         addedPerfNotebook = true
                     } label: {
@@ -337,10 +329,12 @@ extension View {
 private struct SettingsRowMark: ViewModifier {
     let id: String
     @Environment(\.settingsHighlight) private var highlight
+    @Environment(\.inkColors) private var colors
 
     func body(content: Content) -> some View {
         content
             .id(id)
-            .listRowBackground(highlight == id ? Tokens.Ink.hlYellow.opacity(0.25) : nil)
+            // The highlighter's yellow, mixed into the row as one solid color.
+            .listRowBackground(highlight == id ? colors.surfaceRaised.mix(with: Tokens.Ink.hlYellow, by: 0.25) : nil)
     }
 }
