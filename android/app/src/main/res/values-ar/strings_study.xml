@@ -340,12 +340,12 @@
     <string name="study_newcard_return_hint">زر الإدخال ينقلك إلى الظهر، ثم يضيف البطاقة</string>
     <string name="study_newcard_card_type">نوع البطاقة</string>
     <string name="study_newcard_type_qa">سؤال وجواب</string>
-    <string name="study_newcard_type_qa_detail">الوجه، ثم الظهر</string>
+    <string name="study_newcard_type_qa_detail">الوجه والظهر</string>
     <string name="study_newcard_type_both_detail">يسأل عن الظهر أيضًا</string>
     <string name="study_newcard_type_blank">املأ الفراغ</string>
     <string name="study_newcard_type_typed">اكتب الجواب</string>
     <string name="study_newcard_type_picture">صورة بأغطية</string>
-    <string name="study_newcard_type_picture_detail">شريط على صفحة</string>
+    <string name="study_newcard_type_picture_detail">تغطية التسميات على مخطط</string>
     <string name="study_newcard_type_ink">من خط اليد</string>
     <string name="study_newcard_type_ink_detail">حدّد الحبر بالحبل في صفحة</string>
     <string name="study_newcard_not_yet">غير متاح بعد</string>
@@ -354,4 +354,6 @@
     <string name="study_newcard_none_yet">لا بطاقات في %s بعد</string>
     <string name="study_newcard_in_deck">%1$s في %2$s</string>
     <string name="study_newcard_added_to">أُضيفت إلى %s</string>
+    <string name="study_newcard_type_typed_detail">يُدقَّق حرفًا حرفًا</string>
+    <string name="study_newcard_type_blank_detail">إخفاء كلمات في جملة</string>
 </resources>

@@ -20,7 +20,8 @@ enum class NewCardMode { Simple, Advanced }
 
 /** The card types of the Advanced tiles. Only the first two are made here. */
 enum class NewCardType {
-    QuestionAnswer, BothWays, FillBlank, TypeAnswer, PictureCovers, Handwriting;
+    // The design's order (`f6_card_advanced`).
+    QuestionAnswer, BothWays, TypeAnswer, FillBlank, PictureCovers, Handwriting;
 
     /** The core can make it from two text sides. */
     val isBuilt: Boolean get() = this == QuestionAnswer || this == BothWays

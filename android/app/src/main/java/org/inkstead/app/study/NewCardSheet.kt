@@ -122,13 +122,14 @@ fun NewCardSheet(repository: InkRepository, onDismiss: () -> Unit) {
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             modifier = Modifier.testTag("newCardSheet"),
         ) {
-            model?.let { NewCardContent(repository, it, onDismiss, Modifier.imePadding()) }
+            model?.let { NewCardContent(repository, it, onDismiss, Modifier.imePadding(), compact = true) }
         }
     } else {
         InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            // A Material 3 dialog: 28 dp corners on the raised surface.
             Surface(
-                shape = RoundedCornerShape(Radius.l),
-                color = LocalInkColors.current.surface,
+                shape = RoundedCornerShape(28.dp),
+                color = LocalInkColors.current.surfaceRaised,
                 modifier = Modifier.padding(Spacing.s6).widthIn(max = 600.dp).fillMaxWidth().testTag("newCardSheet"),
             ) {
                 model?.let { NewCardContent(repository, it, onDismiss, Modifier) }
@@ -138,7 +139,7 @@ fun NewCardSheet(repository: InkRepository, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClose: () -> Unit, modifier: Modifier) {
+private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClose: () -> Unit, modifier: Modifier, compact: Boolean = false) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -186,13 +187,24 @@ private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClo
     }
 
     Column(modifier.fillMaxWidth()) {
-        Text(
-            stringResource(R.string.study_new_flashcard),
-            style = MaterialTheme.typography.titleLarge,
-            color = ink.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s6, vertical = Spacing.s2).semantics { heading() },
-        )
+        // "New flashcard" with Close: leading on a phone with the title centred, trailing on a tablet (`f6_card_simple`).
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s2)) {
+            val close: @Composable () -> Unit = {
+                org.inkstead.inkdesign.InkIconButton(
+                    painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose,
+                    modifier = Modifier.testTag("newCardClose"),
+                )
+            }
+            if (compact) close()
+            Text(
+                stringResource(R.string.study_new_flashcard),
+                style = MaterialTheme.typography.titleLarge,
+                color = ink.onSurface,
+                textAlign = if (compact) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.weight(1f).padding(horizontal = Spacing.s4, vertical = Spacing.s2).semantics { heading() },
+            )
+            if (compact) Spacer(Modifier.size(48.dp)) else close()
+        }
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.s6, vertical = Spacing.s3),
@@ -204,7 +216,15 @@ private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClo
                 modifier = Modifier.fillMaxWidth().testTag("newCardMode"),
                 tags = listOf("newCardSimple", "newCardAdvanced"),
             )
-            if (model.mode == NewCardMode.Advanced) TypeTiles(model)
+            if (model.mode == NewCardMode.Advanced) {
+                Text(
+                    stringResource(R.string.study_newcard_card_type),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.semantics { heading() },
+                )
+                TypeTiles(model)
+            }
             InkTextField(
                 value = model.front,
                 onValueChange = { model.front = it },
@@ -261,36 +281,47 @@ private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClo
         }
         SnackbarHost(snackbar, Modifier.fillMaxWidth())
         HorizontalDivider(color = ink.outline)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-        ) {
+        // On a phone the count has its own line over two equal buttons (`f6_card_simple_phone`).
+        val count: @Composable (Modifier) -> Unit = { m ->
+            Text(countLine(model), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = m.testTag("newCardCount"))
+        }
+        val buttons: @Composable (Modifier) -> Unit = { m ->
             if (model.mode == NewCardMode.Simple) {
-                Text(
-                    countLine(model),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.onSurfaceMuted,
-                    modifier = Modifier.weight(1f).testTag("newCardCount"),
-                )
-                InkButton(stringResource(R.string.study_done), onClick = onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("newCardDone"))
+                InkButton(stringResource(R.string.study_done), onClick = onClose, style = InkButtonStyle.Secondary, modifier = m.testTag("newCardDone"))
                 InkButton(
                     stringResource(R.string.study_newcard_add_card),
                     onClick = { add(thenClose = false) },
                     style = InkButtonStyle.Primary,
                     enabled = model.canAdd,
-                    modifier = Modifier.testTag("newCardAdd"),
+                    modifier = m.testTag("newCardAdd"),
                 )
             } else {
-                Spacer(Modifier.weight(1f))
-                InkButton(stringResource(R.string.study_cancel), onClick = onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("newCardCancel"))
+                InkButton(stringResource(R.string.study_cancel), onClick = onClose, style = InkButtonStyle.Secondary, modifier = m.testTag("newCardCancel"))
                 InkButton(
                     stringResource(R.string.study_save_card),
                     onClick = { add(thenClose = true) },
                     style = InkButtonStyle.Primary,
                     enabled = model.canAdd,
-                    modifier = Modifier.testTag("newCardSave"),
+                    modifier = m.testTag("newCardSave"),
                 )
+            }
+        }
+        if (compact) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            ) {
+                if (model.mode == NewCardMode.Simple) count(Modifier)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) { buttons(Modifier.weight(1f)) }
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            ) {
+                if (model.mode == NewCardMode.Simple) count(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                buttons(Modifier)
             }
         }
     }
@@ -336,8 +367,8 @@ private fun TypeTile(model: NewCardModel, type: NewCardType, modifier: Modifier)
     val (title, detail, icon) = when (type) {
         NewCardType.QuestionAnswer -> Triple(R.string.study_newcard_type_qa, R.string.study_newcard_type_qa_detail, R.drawable.ic_study)
         NewCardType.BothWays -> Triple(R.string.study_both_ways, R.string.study_newcard_type_both_detail, R.drawable.ic_study)
-        NewCardType.FillBlank -> Triple(R.string.study_newcard_type_blank, R.string.study_newcard_not_yet, R.drawable.ic_study)
-        NewCardType.TypeAnswer -> Triple(R.string.study_newcard_type_typed, R.string.study_newcard_not_yet, R.drawable.ic_study)
+        NewCardType.FillBlank -> Triple(R.string.study_newcard_type_blank, R.string.study_newcard_type_blank_detail, R.drawable.ic_study)
+        NewCardType.TypeAnswer -> Triple(R.string.study_newcard_type_typed, R.string.study_newcard_type_typed_detail, R.drawable.ic_study)
         NewCardType.PictureCovers -> Triple(R.string.study_newcard_type_picture, R.string.study_newcard_type_picture_detail, R.drawable.ic_study)
         NewCardType.Handwriting -> Triple(R.string.study_newcard_type_ink, R.string.study_newcard_type_ink_detail, R.drawable.ic_lasso_plus)
     }
@@ -364,6 +395,10 @@ private fun TypeTile(model: NewCardModel, type: NewCardType, modifier: Modifier)
                 color = if (type.isBuilt) ink.onSurface else ink.onSurfaceMuted,
             )
             Text(stringResource(detail), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            // What isn't made here yet says so, in words (no dimming).
+            if (type == NewCardType.FillBlank || type == NewCardType.TypeAnswer) {
+                Text(stringResource(R.string.study_newcard_not_yet), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+            }
         }
     }
 }
