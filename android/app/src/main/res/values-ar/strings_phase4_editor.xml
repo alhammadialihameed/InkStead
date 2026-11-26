@@ -7,7 +7,7 @@
     <string name="cv_remove_link">إزالة الرابط</string>
     <string name="cv_check">وضع علامة</string>
     <string name="cv_uncheck">إزالة العلامة</string>
-    <string name="find_placeholder">بحث</string>
+    <string name="find_short">بحث</string>
     <string name="find_clear">مسح</string>
     <string name="find_none_line">لا شيء في هذا الدفتر يطابق «%1$s». تحقّق من الإملاء.</string>
     <string name="toast_page_n_deleted">حُذفت الصفحة %1$d</string>
@@ -92,7 +92,6 @@
     <string name="open_in_read_hint">يُفتح والأقلام متوقفة، للقراءة. «تحرير» في الشريط يشغّلها.</string>
     <string name="rename_preset">إعادة تسمية القلم</string>
     <string name="width_pt">%1$s نقطة</string>
-    <string name="width_mm">%1$s مم</string>
     <string name="read_only_chip">للقراءة فقط</string>
     <string name="read_mode_line">وضع القراءة. الأقلام متوقفة؛ اسحب لتقليب الصفحات.</string>
     <string name="read_mode_edit">تحرير</string>

@@ -7,7 +7,7 @@
     <string name="cv_remove_link">Link verwijderen</string>
     <string name="cv_check">Aanvinken</string>
     <string name="cv_uncheck">Uitvinken</string>
-    <string name="find_placeholder">Zoeken</string>
+    <string name="find_short">Zoeken</string>
     <string name="find_clear">Wissen</string>
     <string name="find_none_line">Niets in dit notitieboek komt overeen met “%1$s”. Kijk de spelling na.</string>
     <string name="toast_page_n_deleted">Pagina %1$d verwijderd</string>
@@ -60,7 +60,6 @@
     <string name="open_in_read_hint">Opent met de pennen uit, om te lezen. Bewerken in de balk zet ze aan.</string>
     <string name="rename_preset">Pen hernoemen</string>
     <string name="width_pt">%1$s pt</string>
-    <string name="width_mm">%1$s mm</string>
     <string name="read_only_chip">Alleen lezen</string>
     <string name="read_mode_line">Lezen. De pennen staan uit; veeg om te bladeren.</string>
     <string name="read_mode_edit">Bewerken</string>

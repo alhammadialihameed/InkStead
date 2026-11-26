@@ -188,7 +188,7 @@ fun NotebookFindBar(
     Column(Modifier.fillMaxWidth().background(ink.surfaceRaised).testTag("findBar")) {
         val field: @Composable (Modifier) -> Unit = { m ->
             val label = stringResource(R.string.find_this_notebook)
-            val placeholder = stringResource(R.string.find_placeholder)
+            val placeholder = stringResource(R.string.find_short)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
