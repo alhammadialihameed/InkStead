@@ -454,42 +454,6 @@
       "raw-control": 32,
       "token-opacity": 14
     },
-    "apple/Inkstead/Study/FlashcardPanel.swift": {
-      "fixed-color": 3,
-      "raw-control": 17
-    },
-    "apple/Inkstead/Study/MadeHere.swift": {
-      "raw-control": 1,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Study/QuizView.swift": {
-      "raw-control": 22
-    },
-    "apple/Inkstead/Study/ReviewSession.swift": {
-      "fixed-color": 4,
-      "raw-control": 24,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Study/SourcePage.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Study/StudyScreen.swift": {
-      "fixed-color": 1,
-      "raw-control": 13,
-      "token-opacity": 6
-    },
-    "apple/Inkstead/Study/StudyStatsView.swift": {
-      "raw-control": 4,
-      "token-opacity": 5
-    },
-    "apple/Inkstead/Study/StudyStrings.swift": {
-      "fixed-color": 7
-    },
-    "apple/Inkstead/Study/StudyTimer.swift": {
-      "raw-control": 6,
-      "token-opacity": 1
-    },
     "apple/Inkstead/Sync/AddDeviceView.swift": {
       "fixed-color": 2,
       "raw-control": 11

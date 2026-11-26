@@ -245,7 +245,7 @@ struct StudyTimerOverlay: ViewModifier {
                     ZStack {
                         Circle().stroke(colors.outline, lineWidth: 3)
                         Circle().trim(from: 0, to: progress(seconds))
-                            .stroke(s.phase == "focus" ? colors.accent : StudyColors.good, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .stroke(s.phase == "focus" ? colors.accent : StudyColors.of(colors).good, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
                     .frame(width: 26, height: 26)
@@ -254,18 +254,15 @@ struct StudyTimerOverlay: ViewModifier {
                             .font(.headline.monospacedDigit())
                         Text(subtitle(s)).font(.caption2).foregroundStyle(colors.onSurfaceMuted).lineLimit(1)
                     }
-                    Button { s.paused ? timer.resume() : timer.pause() } label: {
-                        Image(systemName: s.paused ? "play.fill" : "pause.fill")
+                    InkIconButton(Text(s.paused ? SL.tr("Resume") : SL.tr("Pause")), systemImage: s.paused ? "play.fill" : "pause.fill") {
+                        s.paused ? timer.resume() : timer.pause()
                     }
-                    .accessibilityLabel(Text(s.paused ? SL.tr("Resume") : SL.tr("Pause")))
                     .accessibilityIdentifier("timer.pause")
                 } else {
                     Image(systemName: "timer")
                     Text(SL.tr("\(StudyTimer.phaseTitle(s.next)) next"))
                         .font(.subheadline)
-                    Button { timer.start(s.next, subject: s.subject) } label: { Text(s: "Start") }
-                        .buttonStyle(.inkPrimary)
-                        .controlSize(.small)
+                    InkButton(Text(s: "Start")) { timer.start(s.next, subject: s.subject) }
                 }
             }
             .onChange(of: seconds) { _, value in
@@ -279,10 +276,10 @@ struct StudyTimerOverlay: ViewModifier {
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
         .contextMenu {
             if s.running {
-                Button { timer.skip() } label: { SLabel("Skip to the next phase", systemImage: "forward.end") }
+                InkMenuItemButton { timer.skip() } label: { SLabel("Skip to the next phase", systemImage: "forward.end") }
             }
-            Button(role: .destructive) { timer.stop() } label: { SLabel("Stop timer", systemImage: "stop") }
-            Button { FocusMode.shared.isActive.toggle() } label: {
+            InkMenuItemButton(role: .destructive) { timer.stop() } label: { SLabel("Stop timer", systemImage: "stop") }
+            InkMenuItemButton { FocusMode.shared.isActive.toggle() } label: {
                 SLabel(FocusMode.shared.isActive ? "Leave focus" : "Focus", systemImage: "scope")
             }
         }
@@ -318,16 +315,15 @@ struct LeaveFocusButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button {
+        InkTapArea {
             withInkAnimation(Tokens.Motion.bar) { FocusMode.shared.isActive = false }
         } label: {
             Label { Text(s: "Leave focus") } icon: { Image(systemName: "scope") }
                 .font(.caption.weight(.medium))
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .padding(.vertical, Tokens.Spacing.s2)
-                .background(colors.surfaceRaised.opacity(0.9), in: Capsule())
+                .background(colors.surfaceRaised, in: Capsule())
         }
-        .buttonStyle(.plain)
         .foregroundStyle(colors.onSurfaceMuted)
         .accessibilityIdentifier("focus.leave")
         .accessibilityAction(named: Text(s: "Show toolbar")) { FocusMode.shared.isActive = false }
