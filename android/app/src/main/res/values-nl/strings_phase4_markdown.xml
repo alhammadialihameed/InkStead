@@ -7,4 +7,19 @@
     <string name="md_heading_body">Gewone tekst</string>
     <string name="md_heading_n">Kop %1$d</string>
     <string name="md_heading_hint">Kop %1$d · %2$s aan het begin van de regel</string>
+    <string name="md_links_tab">Links</string>
+    <string name="md_links_none">Nog geen links</string>
+    <string name="md_links_none_line">Linkt een andere notitie hierheen, of link je hem met de knop Link, dan staat hij in deze lijst.</string>
+    <plurals name="md_n_headings">
+        <item quantity="one">%d kop</item>
+        <item quantity="other">%d koppen</item>
+    </plurals>
+    <plurals name="md_n_backlinks">
+        <item quantity="one">%d backlink</item>
+        <item quantity="other">%d backlinks</item>
+    </plurals>
+    <plurals name="md_n_mentions">
+        <item quantity="one">%d niet-gelinkte vermelding</item>
+        <item quantity="other">%d niet-gelinkte vermeldingen</item>
+    </plurals>
 </resources>

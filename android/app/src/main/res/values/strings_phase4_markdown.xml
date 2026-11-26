@@ -7,4 +7,19 @@
     <string name="md_heading_body">Body</string>
     <string name="md_heading_n">Heading %1$d</string>
     <string name="md_heading_hint">Heading %1$d · %2$s at the start of the line</string>
+    <string name="md_links_tab">Links</string>
+    <string name="md_links_none">No links yet</string>
+    <string name="md_links_none_line">When another note links here, or you link it with the Link button, it shows up in this list.</string>
+    <plurals name="md_n_headings">
+        <item quantity="one">%d heading</item>
+        <item quantity="other">%d headings</item>
+    </plurals>
+    <plurals name="md_n_backlinks">
+        <item quantity="one">%d backlink</item>
+        <item quantity="other">%d backlinks</item>
+    </plurals>
+    <plurals name="md_n_mentions">
+        <item quantity="one">%d unlinked mention</item>
+        <item quantity="other">%d unlinked mentions</item>
+    </plurals>
 </resources>

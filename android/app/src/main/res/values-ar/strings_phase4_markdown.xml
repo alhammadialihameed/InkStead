@@ -7,4 +7,31 @@
     <string name="md_heading_body">نص عادي</string>
     <string name="md_heading_n">عنوان %1$d</string>
     <string name="md_heading_hint">عنوان %1$d · %2$s في بداية السطر</string>
+    <string name="md_links_tab">الروابط</string>
+    <string name="md_links_none">لا روابط بعد</string>
+    <string name="md_links_none_line">عندما ترتبط ملاحظة أخرى بهذه، أو تربطها بزر «رابط»، تظهر في هذه القائمة.</string>
+    <plurals name="md_n_headings">
+        <item quantity="zero">%d عناوين</item>
+        <item quantity="one">%d عنوان</item>
+        <item quantity="two">%d عناوين</item>
+        <item quantity="few">%d عناوين</item>
+        <item quantity="many">%d عنوان</item>
+        <item quantity="other">%d عنوان</item>
+    </plurals>
+    <plurals name="md_n_backlinks">
+        <item quantity="zero">%d روابط واردة</item>
+        <item quantity="one">%d رابط وارد</item>
+        <item quantity="two">%d روابط واردة</item>
+        <item quantity="few">%d روابط واردة</item>
+        <item quantity="many">%d رابط وارد</item>
+        <item quantity="other">%d رابط وارد</item>
+    </plurals>
+    <plurals name="md_n_mentions">
+        <item quantity="zero">%d إشارات غير مرتبطة</item>
+        <item quantity="one">%d إشارة غير مرتبطة</item>
+        <item quantity="two">%d إشارات غير مرتبطة</item>
+        <item quantity="few">%d إشارات غير مرتبطة</item>
+        <item quantity="many">%d إشارة غير مرتبطة</item>
+        <item quantity="other">%d إشارة غير مرتبطة</item>
+    </plurals>
 </resources>

@@ -738,7 +738,7 @@ private fun NoteEditor(
             Row(Modifier.weight(1f)) {
                 AnimatedVisibility(wide && outlineOpen, enter = inkSlideIn(InkEdge.Start, Motion.panel), exit = inkSlideOut(InkEdge.Start, Motion.panel)) {
                     Row(Modifier.fillMaxHeight()) {
-                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight())
+                        OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight(), cursor = value.selection.start)
                         Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     }
                 }
@@ -971,6 +971,7 @@ private fun NoteEditor(
                                 onAddProperty = ::setProperty,
                                 onAddTag = ::addTag,
                                 modifier = Modifier.weight(1f),
+                                section = infoTab,
                             )
                         }
                     }
@@ -1042,7 +1043,7 @@ private fun NoteEditor(
 
         if (!wide && outlineOpen) {
             InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
-                OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp))
+                OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
             }
         }
         if (!wide && infoOpen && info != null) {
@@ -1075,6 +1076,7 @@ private fun NoteEditor(
                                 onAddProperty = ::setProperty,
                                 onAddTag = ::addTag,
                         modifier = Modifier.heightIn(max = 560.dp),
+                        section = infoTab,
                     )
                 }
             }
