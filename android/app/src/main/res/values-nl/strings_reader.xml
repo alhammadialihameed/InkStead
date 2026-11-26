@@ -3,7 +3,7 @@
 <resources>
     <string name="reader_context">%1$s · %2$s</string>
     <string name="reader_page_field_label">Pagina %1$d van %2$d, naar pagina gaan</string>
-    <string name="reader_sidebar">Zijbalk</string>
+    <string name="reader_sidebar">Inhoud en pagina’s</string>
     <string name="reader_annotate">Aantekenen</string>
     <string name="reader_bookmark">Bladwijzer</string>
     <string name="reader_remove_bookmark">Bladwijzer verwijderen</string>
@@ -120,4 +120,13 @@
     <string name="reader_export_subline">Een nieuw bestand. %1$s zelf verandert niet.</string>
     <string name="reader_export_save">Opslaan</string>
     <string name="reader_export_share_choice">Delen…</string>
+    <string name="reader_opening">%1$s openen</string>
+    <string name="reader_cant_open_title">%1$s kan niet worden geopend</string>
+    <string name="reader_cant_open_line">Inkstead kon %1$s niet lezen. Notities die je er eerder bij maakte zijn veilig in %2$s.</string>
+    <string name="reader_cant_open_again">Heb je het bestand ergens anders, importeer het dan opnieuw.</string>
+    <string name="reader_try_again">Opnieuw proberen</string>
+    <string name="reader_go_to_page_menu">Naar pagina…</string>
+    <string name="reader_note_side_by_side">Notitie ernaast</string>
+    <string name="reader_margin_menu">Extra marge…</string>
+    <string name="reader_collection_menu">Fragmentenverzameling</string>
 </resources>

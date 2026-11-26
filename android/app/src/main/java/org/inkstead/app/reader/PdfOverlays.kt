@@ -504,11 +504,11 @@ internal fun ExcerptOverlay(
                         } else {
                             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                         }
-                        SegmentedTrack(
+                        org.inkstead.inkdesign.InkSegmented(
                             options = listOf(stringResource(R.string.reader_excerpt_loop), stringResource(R.string.reader_excerpt_rectangle)),
                             selected = if (shape == ExcerptShape.Loop) 0 else 1,
                             onSelect = { onShape(if (it == 0) ExcerptShape.Loop else ExcerptShape.Rectangle) },
-                            modifier = Modifier.width(200.dp).testTag("excerptShape"),
+                            modifier = Modifier.width(240.dp).testTag("excerptShape"),
                         )
                     }
                 }

@@ -4,7 +4,7 @@
 <resources>
     <string name="reader_context">%1$s · %2$s</string>
     <string name="reader_page_field_label">Page %1$d of %2$d, go to page</string>
-    <string name="reader_sidebar">Sidebar</string>
+    <string name="reader_sidebar">Contents and pages</string>
     <string name="reader_annotate">Annotate</string>
     <string name="reader_bookmark">Bookmark</string>
     <string name="reader_remove_bookmark">Remove bookmark</string>
@@ -121,4 +121,13 @@
     <string name="reader_export_subline">A new file. %1$s itself is not changed.</string>
     <string name="reader_export_save">Save</string>
     <string name="reader_export_share_choice">Share…</string>
+    <string name="reader_opening">Opening %1$s</string>
+    <string name="reader_cant_open_title">%1$s can\'t be opened</string>
+    <string name="reader_cant_open_line">Inkstead couldn\'t read %1$s. Notes you made on it before are safe in %2$s.</string>
+    <string name="reader_cant_open_again">If you have the file somewhere else, import it again.</string>
+    <string name="reader_try_again">Try again</string>
+    <string name="reader_go_to_page_menu">Go to page…</string>
+    <string name="reader_note_side_by_side">Note side by side</string>
+    <string name="reader_margin_menu">Extra margin…</string>
+    <string name="reader_collection_menu">Excerpt collection</string>
 </resources>

@@ -3,7 +3,7 @@
 <resources>
     <string name="reader_context">%1$s · %2$s</string>
     <string name="reader_page_field_label">صفحة %1$d من %2$d، الانتقال إلى صفحة</string>
-    <string name="reader_sidebar">الشريط الجانبي</string>
+    <string name="reader_sidebar">المحتويات والصفحات</string>
     <string name="reader_annotate">التعليق</string>
     <string name="reader_bookmark">إشارة مرجعية</string>
     <string name="reader_remove_bookmark">إزالة الإشارة المرجعية</string>
@@ -136,4 +136,13 @@
     <string name="reader_export_subline">ملف جديد. لا يتغير %1$s نفسه.</string>
     <string name="reader_export_save">الحفظ</string>
     <string name="reader_export_share_choice">مشاركة…</string>
+    <string name="reader_opening">جارٍ فتح %1$s</string>
+    <string name="reader_cant_open_title">لا يمكن فتح %1$s</string>
+    <string name="reader_cant_open_line">تعذّر على Inkstead قراءة %1$s. الملاحظات التي كتبتها عليه من قبل محفوظة في %2$s.</string>
+    <string name="reader_cant_open_again">إن كان الملف لديك في مكان آخر، فاستورده مرة أخرى.</string>
+    <string name="reader_try_again">حاول مرة أخرى</string>
+    <string name="reader_go_to_page_menu">انتقال إلى صفحة…</string>
+    <string name="reader_note_side_by_side">ملاحظة جنبًا إلى جنب</string>
+    <string name="reader_margin_menu">هامش إضافي…</string>
+    <string name="reader_collection_menu">مجموعة المقتطفات</string>
 </resources>

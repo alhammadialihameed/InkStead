@@ -39,6 +39,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkButton
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -100,7 +107,10 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
     val context = LocalContext.current
     var session by remember(item.path) { mutableStateOf<PdfSession?>(null) }
     var failed by remember(item.path) { mutableStateOf(false) }
-    LaunchedEffect(item.path) {
+    // Try again on the "can't be opened" card opens the file once more (`f4_pdf_damaged`).
+    var attempt by remember(item.path) { mutableStateOf(0) }
+    LaunchedEffect(item.path, attempt) {
+        failed = false
         val opened = runCatching {
             withContext(Dispatchers.IO) {
                 val t0 = ReaderTrace.now()
@@ -134,8 +144,8 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
     val s = session
     when {
         s != null -> PdfReader(s, item, onBack)
-        failed -> ReaderMessage(stringResource(R.string.doc_open_failed), onBack)
-        else -> ReaderMessage(null, onBack)
+        failed -> ReaderOpenFailed(item.path, onBack) { attempt++ }
+        else -> ReaderOpening(item.path, onBack)
     }
 }
 
@@ -150,6 +160,86 @@ internal fun ReaderMessage(text: String?, onBack: () -> Unit) {
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (text == null) CircularProgressIndicator() else Text(text, color = ink.onSurfaceMuted, modifier = Modifier.padding(Spacing.s6))
+        }
+    }
+}
+
+/** The bar with Library and the file's name over [content] (`f4_pdf_loading`, `f4_pdf_damaged`). */
+@Composable
+private fun ReaderStateFrame(path: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val ink = LocalInkColors.current
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.height(64.dp).padding(horizontal = Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
+            ReaderButton(R.drawable.ic_back, R.string.back, onClick = onBack)
+            Text(
+                LibraryPaths.fileName(path),
+                style = MaterialTheme.typography.titleLarge,
+                color = ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = Spacing.s2),
+            )
+        }
+        Box(Modifier.fillMaxSize().padding(Spacing.s4), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Surface(
+                color = ink.surfaceRaised,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) { content() }
+            }
+        }
+    }
+}
+
+/** "Opening Lecture 4.pdf" with a progress bar while the file opens (`f4_pdf_loading`). */
+@Composable
+internal fun ReaderOpening(path: String, onBack: () -> Unit) {
+    ReaderStateFrame(path, onBack) {
+        Text(
+            stringResource(R.string.reader_opening, LibraryPaths.fileName(path)),
+            style = MaterialTheme.typography.titleMedium,
+            color = LocalInkColors.current.onSurface,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("readerOpening"),
+        )
+        androidx.compose.material3.LinearProgressIndicator(
+            color = LocalInkColors.current.accent,
+            trackColor = LocalInkColors.current.outline,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * "Lecture 4.pdf can't be opened" (`f4_pdf_damaged`): what happened, that the notes made on it are safe, and Close
+ * and Try again (stacked full width on phones).
+ */
+@Composable
+internal fun ReaderOpenFailed(path: String, onBack: () -> Unit, onRetry: () -> Unit) {
+    val ink = LocalInkColors.current
+    val name = LibraryPaths.fileName(path)
+    val compact = org.inkstead.app.ui.WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact
+    ReaderStateFrame(path, onBack) {
+        Text(
+            stringResource(R.string.reader_cant_open_title, name),
+            style = MaterialTheme.typography.titleMedium,
+            color = ink.onSurface,
+            modifier = Modifier.semantics { heading() }.testTag("readerOpenFailed"),
+        )
+        Text(stringResource(R.string.reader_cant_open_line, name, LibraryPaths.fileName(DocFiles.annotationPath(path))), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        Text(stringResource(R.string.reader_cant_open_again), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        if (compact) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkButton(stringResource(R.string.reader_try_again), onRetry, modifier = Modifier.fillMaxWidth().testTag("readerRetry"))
+                InkButton(stringResource(R.string.close), onBack, style = InkButtonStyle.Secondary, modifier = Modifier.fillMaxWidth().testTag("readerClose"))
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                InkButton(stringResource(R.string.close), onBack, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("readerClose"))
+                InkButton(stringResource(R.string.reader_try_again), onRetry, modifier = Modifier.testTag("readerRetry"))
+            }
         }
     }
 }
@@ -410,13 +500,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s2).guardActivationKeys(keyNav),
             ) {
                 ReaderButton(R.drawable.ic_back, R.string.ws_library, tag = "pdfBack", onClick = exit::close)
-                ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 ReaderTitleBlock(
                     context = if (chapter != null) stringResource(R.string.reader_context, chapter, pageOf) else pageOf,
                     title = pageTitle,
                     onContextClick = { sheet = Sheet.GoTo },
                     modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 )
+                // "Contents and pages" after the title (`f4_pdf_reader`).
+                ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 val moreItems = buildList {
                     if (compact) {
                         add(OverflowItem(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, tag = "menuUndo") { guarded { controller.undo() } })
@@ -425,13 +516,15 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         add(OverflowItem(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, tag = "pdfBookmark", onClick = toggleBookmark))
                         add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export })
                     }
-                    if (narrow) {
-                        add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export })
-                        add(OverflowItem(R.drawable.ic_search, R.string.doc_go_to_page, tag = "menuGoTo") { sheet = Sheet.GoTo })
+                    if (narrow) add(OverflowItem(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export })
+                    // More in the design's order (`f4_pdf_more`): Go to page…, Note side by side, Extra margin…,
+                    // Excerpt collection, Recognize text…, Version history. The excerpt pen is in the tray.
+                    add(OverflowItem(R.drawable.ic_search, R.string.reader_go_to_page_menu, tag = "menuGoTo") { sheet = Sheet.GoTo })
+                    if (besideOk) {
+                        add(OverflowItem(R.drawable.ic_kb_columns, if (split?.besideNote == true) R.string.reader_close_note else R.string.reader_note_side_by_side, checked = split?.besideNote == true, tag = "pdfSideBySide", onClick = sideBySide))
                     }
-                    add(OverflowItem(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginMenu") { marginOpen = true; searchOpen = false })
-                    add(OverflowItem(R.drawable.ic_scissors, R.string.doc_tool_excerpt, checked = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt") { toggleExcerpt() })
-                    add(OverflowItem(R.drawable.ic_grid, R.string.reader_collection, checked = collectionOpen, tag = "menuCollection") {
+                    add(OverflowItem(R.drawable.ic_margin, R.string.reader_margin_menu, checked = session.notebook.margin(pageNumber) > 0f, tag = "marginMenu") { marginOpen = true; searchOpen = false })
+                    add(OverflowItem(R.drawable.ic_grid, R.string.reader_collection_menu, checked = collectionOpen, tag = "menuCollection") {
                         collectionOpen = !collectionOpen
                         searchOpen = false
                         marginOpen = false
@@ -458,15 +551,6 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", onClick = openSearch)
                 if (!compact) {
                     ReaderButton(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, pressed = bookmarked, tag = "pdfBookmark", onClick = toggleBookmark)
-                    if (!narrow) {
-                        ReaderButton(R.drawable.ic_margin, R.string.doc_margin_title, pressed = marginOpen || session.notebook.margin(pageNumber) > 0f, tag = "marginButton") {
-                            marginOpen = !marginOpen
-                            searchOpen = false
-                        }
-                    }
-                    if (besideOk) {
-                        ReaderButton(R.drawable.ic_kb_columns, if (split?.besideNote == true) R.string.reader_close_note else R.string.reader_side_by_side, pressed = split?.besideNote == true, tag = "pdfSideBySide", onClick = sideBySide)
-                    }
                     if (!narrow) ReaderButton(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen") { sheet = Sheet.Export }
                 }
                 Box {

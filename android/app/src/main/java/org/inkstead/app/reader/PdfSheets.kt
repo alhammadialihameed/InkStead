@@ -216,7 +216,8 @@ internal fun MarginPanel(current: Float, onApply: (fraction: Float, allPages: Bo
                     color = ink.onSurface,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                androidx.compose.material3.Switch(
+                // Kept: with no "None" width, this is the way to take the margin off here (the edge pull is the other).
+                org.inkstead.inkdesign.InkSwitch(
                     checked = on,
                     onCheckedChange = {
                         on = it
@@ -225,29 +226,28 @@ internal fun MarginPanel(current: Float, onApply: (fraction: Float, allPages: Bo
                     modifier = Modifier.testTag("marginSwitch").semantics { contentDescription = title },
                 )
             }
-            Row(Modifier.fillMaxWidth()) {
-                PanelLabel(stringResource(R.string.doc_margin_width), Modifier.weight(1f))
-                Text(stringResource(R.string.reader_percent, (fraction * 100).toInt()), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
-            }
-            androidx.compose.material3.Slider(
-                value = fraction,
-                onValueChange = { fraction = (it * 20).toInt() / 20f },
-                onValueChangeFinished = {
-                    on = true
-                    onApply(fraction, all)
-                },
-                valueRange = Margins.MIN_FRACTION..Margins.MAX_FRACTION,
-                modifier = Modifier.testTag("marginWidth"),
-            )
+            // Apply to, then Width, as in `f4_pdf_margin`, on the InkDesign controls.
             PanelLabel(stringResource(R.string.doc_margin_apply_to))
-            SegmentedTrack(
+            org.inkstead.inkdesign.InkSegmented(
                 options = listOf(stringResource(R.string.doc_margin_this_page), stringResource(R.string.doc_margin_all_pages)),
                 selected = if (all) 1 else 0,
                 onSelect = {
                     all = it == 1
                     if (on) onApply(fraction, all)
                 },
-                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+            )
+            org.inkstead.inkdesign.InkSlider(
+                label = stringResource(R.string.doc_margin_width),
+                value = fraction,
+                onValue = { fraction = (it * 20).toInt() / 20f },
+                valueText = stringResource(R.string.reader_percent, (fraction * 100).toInt()),
+                valueRange = Margins.MIN_FRACTION..Margins.MAX_FRACTION,
+                onValueEnd = {
+                    on = true
+                    onApply(fraction, all)
+                },
+                modifier = Modifier.padding(bottom = 10.dp).testTag("marginWidth"),
             )
             Text(stringResource(R.string.doc_margin_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
