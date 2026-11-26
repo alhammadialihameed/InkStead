@@ -34,4 +34,11 @@
     <string name="empty_library_title">Begin je bibliotheek</string>
     <string name="empty_library_line">Schrijf iets nieuws, of haal binnen wat je al hebt.</string>
     <string name="lib_item_more">Meer voor %1$s</string>
+    <string name="lib_new_import">Importeren…</string>
+    <string name="sidebar_more">Meer</string>
+    <string name="all_notes_empty">Nog geen notities</string>
+    <string name="all_notes_empty_line">Notitieboeken, notities en bestanden uit al je mappen verschijnen hier.</string>
+    <string name="ready_title_banner">Je bibliotheek staat klaar.</string>
+    <string name="lib_add_library">Bibliotheek toevoegen…</string>
+    <string name="lib_manage_libraries">Bibliotheken beheren…</string>
 </resources>

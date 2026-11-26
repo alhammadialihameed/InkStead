@@ -34,4 +34,11 @@
     <string name="empty_library_title">Start your library</string>
     <string name="empty_library_line">Write something new, or bring what you already have.</string>
     <string name="lib_item_more">More for %1$s</string>
+    <string name="lib_new_import">Import…</string>
+    <string name="sidebar_more">More</string>
+    <string name="all_notes_empty">No notes yet</string>
+    <string name="all_notes_empty_line">Notebooks, notes and files from all your folders show up here.</string>
+    <string name="ready_title_banner">Your library is ready.</string>
+    <string name="lib_add_library">Add library…</string>
+    <string name="lib_manage_libraries">Manage libraries…</string>
 </resources>

@@ -34,4 +34,11 @@
     <string name="empty_library_title">ابدأ مكتبتك</string>
     <string name="empty_library_line">اكتب شيئًا جديدًا، أو انقل ما لديك.</string>
     <string name="lib_item_more">المزيد لـ«%1$s»</string>
+    <string name="lib_new_import">استيراد…</string>
+    <string name="sidebar_more">المزيد</string>
+    <string name="all_notes_empty">لا توجد ملاحظات بعد</string>
+    <string name="all_notes_empty_line">تظهر هنا الدفاتر والملاحظات والملفات من كل مجلداتك.</string>
+    <string name="ready_title_banner">مكتبتك جاهزة.</string>
+    <string name="lib_add_library">إضافة مكتبة…</string>
+    <string name="lib_manage_libraries">إدارة المكتبات…</string>
 </resources>

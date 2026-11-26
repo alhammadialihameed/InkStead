@@ -43,7 +43,9 @@ class LibrarySelectTest {
         assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
         compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
         waitForTag("library")
-        listOf("Alpha", "Beta", "Gamma").forEach(::newFolder)
+        // All notes lists notes only (flow 1), so the folders to pick are made in a folder of their own.
+        newFolder("Class", backTo = null)
+        listOf("Alpha", "Beta", "Gamma").forEach { newFolder(it, backTo = "Class") }
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
@@ -54,13 +56,14 @@ class LibrarySelectTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()
     }
 
-    private fun newFolder(name: String) {
+    /** Makes the folder [name] where the library is, which opens it; then back up to [backTo] unless null. */
+    private fun newFolder(name: String, backTo: String?) {
         compose.onNodeWithTag("newButton").performClick()
         compose.onNodeWithTag("new-Folder").performClick()
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement(name)
         compose.onNodeWithTag("nameConfirm").performClick()
-        compose.leaveNewFolder(name)
+        if (backTo != null) compose.leaveNewFolder(name, backTo) else compose.waitForFolder(name)
     }
 
     private fun count() = compose.onNodeWithTag("selectCount")
@@ -120,7 +123,8 @@ class LibrarySelectTest {
         waitGone("item-Alpha")
         waitGone("item-Gamma")
         compose.onNodeWithText("2 items moved to Trash").assertIsDisplayed()
-        count().assertTextEquals("0 selected")
+        // Delete ends Select (flow 1, `f1_deleted`).
+        waitGone("selectToolbar")
 
         compose.onNodeWithText("Undo").performClick()
         waitForTag("item-Alpha")

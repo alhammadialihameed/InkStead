@@ -2,7 +2,6 @@
 
 package org.inkstead.app.ui
 
-import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,15 +62,15 @@ import org.inkstead.app.ui.sync.syncTitle
 import org.inkstead.inkdesign.InkIconButton
 
 /** What the FAB menu of the Notes home makes (#255, Android design `aHome`, decision P3 A). */
-enum class HomeNew { Notebook, Note, Whiteboard, Recording, Scan, More }
+enum class HomeNew { Notebook, Note, Whiteboard, Recording, Folder, Scan, More }
 
 /**
  * The phone's Notes tab (#255, Phase 4 flow 1): the Android drawing of `f1_library_phone`. The top
  * app bar with Search (P11; Settings lives on Today's bar), the large "Notes" title with the sync
- * chip under it, Continue (the item last worked in), then one rounded group with Recent, Pinned,
+ * chip under it, then one rounded group with Recent, Pinned,
  * All notes and Tags (their counts and a chevron), "Folders" and a group of folders with their color
  * dot and count. The FAB opens the New menu (M3 FAB menu, P3 A). Trash and the open library are
- * not drawn on Android; with no drawer (decision P8 A) they sit last, in a group of their own.
+ * not drawn on Android; with no drawer (decision P8 A) they sit last, in a group of their own (Ali, 2026-11-26).
  */
 @Composable
 fun NotesHome(
@@ -91,20 +90,18 @@ fun NotesHome(
     var tagCount by remember { mutableStateOf<Int?>(null) }
     var trashCount by remember { mutableStateOf(0) }
     var pinnedCount by remember { mutableStateOf<Int?>(null) }
-    var last by remember { mutableStateOf<LibraryItem?>(null) }
     val looks = org.inkstead.app.looks.LocalLooks.current
     LaunchedEffect(repository.revision) {
         runCatching {
             repository.io {
                 val root = listFolder("", SortOrder.Default)
-                HomeCounts(root, tags().size, listTrash().size, recent(1).firstOrNull())
+                HomeCounts(root, tags().size, listTrash().size, org.inkstead.app.library.AllNotes.collect(SortOrder.Default) { listFolder(it, SortOrder.Default) }.items.size)
             }
         }.onSuccess { c ->
             folders = c.root.filter { it.kind == ItemKind.Folder }
-            allCount = c.root.size
+            allCount = c.notes
             tagCount = c.tags
             trashCount = c.trash
-            last = c.last
         }
         pinnedCount = withContext(Dispatchers.IO) { runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull() }
     }
@@ -114,10 +111,6 @@ fun NotesHome(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
             HomeTopBar(onSearch = { onPlace(Place.Search) })
             HomeTitle(repository, onOpenSync)
-            last?.let { item ->
-                HomeSection(stringResource(R.string.home_continue))
-                ContinueCard(item, onOpen = { onOpen(item) })
-            }
             HomeGroup(Modifier.padding(top = Spacing.s4)) {
                 HomeRow(R.drawable.ic_recent, stringResource(R.string.recent), null, "home-recent") { onPlace(Place.Recent) }
                 HomeRow(R.drawable.ic_pin, stringResource(R.string.pinned), pinnedCount, "home-pinned") { onPlace(Place.Pinned) }
@@ -150,14 +143,15 @@ fun NotesHome(
             add(Triple(HomeNew.Note, R.string.home_new_note, R.drawable.ic_note))
             add(Triple(HomeNew.Whiteboard, R.string.cv_whiteboard_default_title, R.drawable.ic_kb_pen))
             if (canRecord) add(Triple(HomeNew.Recording, R.string.home_new_recording, R.drawable.ic_mic))
-            if (canScan) add(Triple(HomeNew.Scan, R.string.home_new_scan, R.drawable.ic_scan))
+            // Ali, 2026-11-26: six at most (M3), so Scan document and Import… sit under More.
+            add(Triple(HomeNew.Folder, R.string.kind_folder, R.drawable.ic_folder))
             add(Triple(HomeNew.More, R.string.home_new_more, R.drawable.ic_more))
         }.map { (kind, label, icon) -> NewFabItem(icon, stringResource(label), "new-${kind.name}") { onNew(kind) } }
         NewFab(entries, menuTag = "homeNewMenu")
     }
 }
 
-private class HomeCounts(val root: List<LibraryItem>, val tags: Int, val trash: Int, val last: LibraryItem?)
+private class HomeCounts(val root: List<LibraryItem>, val tags: Int, val trash: Int, val notes: Int)
 
 /**
  * The home's top app bar (64 dp, as on every Android screen of the design): no title in the bar (the large
@@ -246,39 +240,6 @@ private fun HomeSection(text: String) {
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s4, bottom = Spacing.s2).semantics { heading() },
     )
-}
-
-/** The item last worked in, with its cover, name and when; a tap opens it where it was. */
-@Composable
-private fun ContinueCard(item: LibraryItem, onOpen: () -> Unit) {
-    val ink = LocalInkColors.current
-    val context = LocalContext.current
-    val name = shownName(item)
-    val whenText = if (item.modifiedMs > 0) {
-        DateUtils.getRelativeTimeSpanString(item.modifiedMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-    } else {
-        ""
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-        modifier = Modifier
-            .padding(horizontal = Spacing.s4)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, ink.outline, RoundedCornerShape(16.dp))
-            .background(ink.surfaceRaised)
-            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.home_continue_open, name), onClick = onOpen)
-            .padding(Spacing.s3)
-            .testTag("homeContinue"),
-    ) {
-        MiniCover(item, Modifier.size(width = 64.dp, height = 84.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (whenText.isNotEmpty()) Text(whenText, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 1)
-            Text(folderLabel(context, item.parent), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }
 
 /** An M3 list item: icon, label, the count and a chevron at the end. */

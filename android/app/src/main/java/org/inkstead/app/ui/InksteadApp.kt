@@ -869,6 +869,7 @@ private fun AppFrameBody(
                         LibraryNewRequest.pending = kind
                         if (place !is Place.Folder) go(Place.AllNotes)
                     },
+                    onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
                 )
             },
         )

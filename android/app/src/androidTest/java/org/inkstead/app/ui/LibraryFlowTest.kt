@@ -26,8 +26,9 @@ import org.junit.runner.RunWith
 
 /**
  * Phase 4, flow 1 (Library) on the Android phone, walked as the design draws it: the empty library, a folder made
- * from the FAB that opens empty, back to All notes, the count and the sort menu (Sort by, the direction in the
- * field's words, Grid or List), a tile's ··· menu, Move to Trash with Undo, and Recent when nothing was opened.
+ * from the FAB that opens empty and goes back to the Notes home, All notes with notes and no folders, the count and
+ * the sort menu (Sort by, the direction in the field's words, Grid or List), a tile's ··· menu, Move to Trash with
+ * Undo, and Recent when nothing was opened.
  * On the stub core, so every test starts with an empty library. The phone layout is composed at any window width.
  */
 @RunWith(AndroidJUnit4::class)
@@ -52,19 +53,52 @@ class LibraryFlowTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** All notes, with one folder made from the FAB (which opens it, empty) and left again. */
-    private fun allNotesWithFolder(name: String) {
+    /** All notes with one note made from the FAB; the note opens, and Back leaves it. */
+    private fun allNotesWithNote(name: String) {
+        compose.onNodeWithTag("home-allNotes").performClick()
+        waitForTag("library")
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-Note").performClick()
+        waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement(name)
+        compose.onNodeWithTag("nameConfirm").performClick()
+        waitForTag("noteBack")
+        compose.onNodeWithTag("noteBack").performClick()
+        waitForTag("item-$name")
+    }
+
+    @Test
+    fun aFolderFromTheFabOpensEmptyAndBackIsTheNotesHome() {
         compose.onNodeWithTag("home-allNotes").performClick()
         waitForTag("library")
         compose.onNodeWithTag("newButton").performClick()
         compose.onNodeWithTag("new-Folder").performClick()
         waitForTag("nameField")
-        compose.onNodeWithTag("nameField").performTextReplacement(name)
+        compose.onNodeWithTag("nameField").performTextReplacement("Physics")
         compose.onNodeWithTag("nameConfirm").performClick()
         // `f1_folder_empty`: the line and New in this folder.
         waitForText("New in this folder")
         compose.onNodeWithText("Add a notebook, bring files in", substring = true).assertIsDisplayed()
-        compose.leaveNewFolder(name)
+        // A top-level folder goes back to the Notes home (`f1_a_pb_folder_phone`), which lists it.
+        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("notesHome")
+        waitForTag("homeFolder-Physics")
+    }
+
+    @Test
+    fun allNotesListsNotesNotFolders() {
+        allNotesWithNote("Waves")
+        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("notesHome")
+        // A folder from the home's FAB menu, made in All notes, opens; All notes still lists the note alone.
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-Folder").performClick()
+        waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement("Physics")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        compose.leaveNewFolder("Physics")
+        waitForTag("item-Waves")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("item-Physics").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
@@ -77,7 +111,7 @@ class LibraryFlowTest {
 
     @Test
     fun theCountAndTheSortMenuAreAsDrawn() {
-        allNotesWithFolder("Physics")
+        allNotesWithNote("Physics")
         // A phone says "1 item"; a wider window "All notes" with the count.
         if (TestWindow.layout == AppLayout.BottomBar) compose.onNodeWithTag("shownHeader").assertTextEquals("1 item")
 
@@ -97,7 +131,7 @@ class LibraryFlowTest {
 
     @Test
     fun aTilesMoreButtonOpensItsMenu() {
-        allNotesWithFolder("Physics")
+        allNotesWithNote("Physics")
         compose.onNodeWithTag("itemMore-Physics").performClick()
         waitForTag("menuTrash")
         compose.onNodeWithText("Move to…").assertIsDisplayed()
@@ -105,7 +139,7 @@ class LibraryFlowTest {
 
     @Test
     fun movedToTrashComesBackWithUndo() {
-        allNotesWithFolder("Physics")
+        allNotesWithNote("Physics")
         compose.onNodeWithTag("item-Physics").performTouchInput { longClick() }
         compose.onNodeWithTag("menuTrash").performClick()
         // `f1_trashed`: "“Physics” moved to Trash" with Undo.
@@ -123,12 +157,4 @@ class LibraryFlowTest {
         waitForTag("library")
     }
 
-    @Test
-    fun backFromATopLevelFolderIsTheNotesHome() {
-        allNotesWithFolder("Physics")
-        compose.onNodeWithTag("item-Physics").performClick()
-        waitForText("New in this folder")
-        compose.onNodeWithTag("placeBack").performClick()
-        waitForTag("notesHome")
-    }
 }
