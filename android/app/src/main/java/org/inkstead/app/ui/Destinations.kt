@@ -9,8 +9,9 @@ import org.inkstead.app.R
 
 /** Tabs in the phone bottom bar. */
 enum class PhoneTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
-    Today(R.string.today, R.drawable.ic_today),
+    // Notes first, Today second (Ali 2026-11-26, as on the iPhone).
     Notes(R.string.notes, R.drawable.ic_note),
+    Today(R.string.today, R.drawable.ic_today),
     Study(R.string.study, R.drawable.ic_study),
     Tasks(R.string.tasks, R.drawable.ic_tasks),
     Voice(R.string.voice, R.drawable.ic_mic),

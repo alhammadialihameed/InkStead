@@ -145,7 +145,8 @@ class LooksActions(
             val result = host.showSnackbar(
                 context.getString(R.string.looks_unpinned_toast, if (item.titleHidden) context.getString(R.string.applock_locked_notebook) else item.name),
                 actionLabel = context.getString(R.string.undo),
-                duration = androidx.compose.material3.SnackbarDuration.Short,
+                // Ali 2026-11-26: Undo after trash, unpin or move stays 10 s (Long).
+                duration = androidx.compose.material3.SnackbarDuration.Long,
             )
             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) run(item) { setPinned(item.path, true) }
         }
