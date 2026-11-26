@@ -92,6 +92,8 @@ struct NotebookEditorView: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// On the open iPhone Duo: where the hinge is.
+    @Environment(\.foldOffset) private var foldOffset
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.layoutDirection) private var direction
     @State private var tips = Tips.shared
@@ -146,6 +148,7 @@ struct NotebookEditorView: View {
             // Flow 5: search inside this notebook, under the title bar (Search A3).
             if model.find.isOpen, !focused {
                 NotebookFindBar(model: model, isCompact: isCompact)
+                    .inFoldHalf()
                     .transition(.inkSlide(.top))
             }
             // Flow 9, Notify A4: opened from the reminder of a handwritten task.
@@ -158,6 +161,7 @@ struct NotebookEditorView: View {
                 }
                 .padding(.top, Tokens.Spacing.s2)
                 .padding(.horizontal, Tokens.Spacing.s4)
+                .inFoldHalf()
                 .transition(.inkSlide(.top))
             }
             HStack(spacing: 0) {
@@ -393,6 +397,13 @@ struct NotebookEditorView: View {
         }
     }
 
+    /// On the open Duo, the half the floating tray sits in: the left one for a right hand, the right one for a
+    /// left hand, whatever the language's direction.
+    private var trayHalf: HorizontalAlignment {
+        let physicalLeft = hand.hand != .left
+        return physicalLeft == (direction == .leftToRight) ? .leading : .trailing
+    }
+
     /// Where this device keeps the toolbar (M9); it floats on a phone.
     private var placement: ToolbarPlacement {
         PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
@@ -405,6 +416,7 @@ struct NotebookEditorView: View {
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
                 FirstOpenHint()
+                    .inFoldHalf()
                     .padding(.top, Tokens.Spacing.s8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .transition(.inkFade)
@@ -418,7 +430,8 @@ struct NotebookEditorView: View {
             }
             if model.showsTapeCard, !focused {
                 TapeCard(model: model)
-                    .frame(maxWidth: isCompact ? .infinity : 340)
+                    // Full width on a phone; on the open Duo the card stays in the trailing half.
+                    .frame(maxWidth: isCompact && foldOffset == nil ? .infinity : 340)
                     .padding(Tokens.Spacing.s4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .transition(.inkFade)
@@ -494,6 +507,9 @@ struct NotebookEditorView: View {
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)
+            // The open Duo: the tray and its bars in the half away from the writing hand, so the hand doesn't
+            // cover them and they are off the hinge (docs/design-system/folds.md, step 3).
+            .inFoldHalf(trayHalf)
             .inkAnimation(Tokens.Motion.popover, value: model.selection.isEmpty)
             .inkAnimation(Tokens.Motion.popover, value: model.showsPenBox)
             // The pen box panel is for pens: another tool or a selection closes it.
@@ -654,6 +670,8 @@ private struct EditorTitleBar: View {
 
     private var content: some View {
         HStack(spacing: Tokens.Spacing.s1) {
+            // Back, Pages and the title; on the open Duo they end before the hinge.
+            HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
                 Image(systemName: "chevron.left").font(.body.weight(.semibold))
             }
@@ -675,6 +693,9 @@ private struct EditorTitleBar: View {
                     .accessibilityIdentifier("editor.title")
             }
             .padding(.leading, Tokens.Spacing.s1)
+            .layoutPriority(1)
+            }
+            .beforeFold()
             .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
