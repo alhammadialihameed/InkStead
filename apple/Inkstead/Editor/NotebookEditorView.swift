@@ -226,14 +226,12 @@ struct NotebookEditorView: View {
                 .inkThemed()
             }
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            InkMenuItemButton("OK", role: .cancel) {}
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }

@@ -237,7 +237,7 @@ struct StrokeReplayBar: View {
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
-                Slider(value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }), // ink-native: no room for InkSlider's label row; it has no bare track yet
+                Slider(value: Binding(get: { replay.time }, set: { model.seekStrokeReplay(to: $0) }), // ink-native: the bar has no room for InkSlider's label row and InkSlider has no bare track yet
                        in: 0...max(replay.timeline.total, 0.01))
                     .tint(colors.accent)
                     .accessibilityLabel(Text("Timeline"))

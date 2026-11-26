@@ -192,34 +192,8 @@
       "fixed-color": 2,
       "raw-control": 15
     },
-    "apple/Inkstead/Editor/DeletedPages.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/EditorMoreMenu.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Editor/NotebookFind.swift": {
-      "fixed-color": 1,
-      "raw-control": 6,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/NotebookSettingsSheet.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Editor/PageOverview.swift": {
-      "raw-control": 9
-    },
-    "apple/Inkstead/Editor/PaperSheet.swift": {
-      "raw-control": 9,
-      "token-opacity": 1
-    },
     "apple/Inkstead/Editor/PenBoxView.swift": {
-      "raw-control": 10,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Editor/TipBubble.swift": {
-      "raw-control": 3,
-      "token-opacity": 2
+      "raw-control": 2
     },
     "apple/Inkstead/Encryption/AppLock.swift": {
       "raw-control": 4
