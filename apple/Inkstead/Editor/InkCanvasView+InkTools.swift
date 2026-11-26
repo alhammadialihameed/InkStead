@@ -255,8 +255,15 @@ final class LiveMathLayer: CALayer {
 
     private static var highContrast: Bool { UIAccessibility.isDarkerSystemColorsEnabled }
 
-    /// The answer font: light and handwriting-like.
+    /// The answer font on the page.
     static func font(size: CGFloat) -> UIFont {
+        // The UI font, not a handwriting one: an answer is the app's, not the user's ink (Ali, live math (5);
+        // live-math-answer.json). Medium weight keeps it solid beside handwriting.
+        .systemFont(ofSize: size, weight: .medium)
+    }
+
+    /// The handwriting look Keep as ink turns an answer into: then it is ink on the page.
+    static func inkFont(size: CGFloat) -> UIFont {
         UIFont(name: "Noteworthy-Light", size: size) ?? .italicSystemFont(ofSize: size)
     }
 
@@ -388,7 +395,7 @@ enum LiveMathInk {
     /// The answer as strokes in a handwriting font: each dark run of each row
     /// becomes one stroke of a thin pen (Keep as ink, AUD-21 step 6).
     static func strokes(_ text: String, at origin: CGPoint, height: CGFloat, step: CGFloat) -> [[InkSample]] {
-        let font = LiveMathLayer.font(size: height * 0.78)
+        let font = LiveMathLayer.inkFont(size: height * 0.78)
         let scale = max(1, 1 / max(step, 0.25))
         let attributed = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: UIColor.black]) // ink-content: the answer drawn in black only to find its dark runs, never shown
         let size = attributed.size()
