@@ -305,9 +305,9 @@ class AppFrameTest {
         create("Note", "Lecture notes on waves")
         waitForTag("markdownEditor")
         assertTrue("the title is squeezed", widthDp("noteTitle") >= 100f)
-        // Nothing to redo yet, and the outline is in the view menu.
+        // Nothing to redo yet, and the outline is in More (M2).
         assertTrue(compose.onAllNodesWithTag("noteRedo").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithTag("viewMode").performClick()
+        compose.onNodeWithTag("noteMore").performClick()
         compose.onNodeWithTag("toggleOutline").assertIsDisplayed()
     }
 
