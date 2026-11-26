@@ -111,7 +111,6 @@ internal fun PageOverview(
     var askNewNotebook by remember { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
-    var showsDeleted by remember { mutableStateOf(false) }
     val chosen = state.pages.map { it.id }.filter { it in selected }
     val phone = LocalConfiguration.current.screenWidthDp < 600
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -215,9 +214,21 @@ internal fun PageOverview(
                             }
                         }
                         val restore = actions.onRestore
+                        // Deleted pages inline at the end of the overview, each with Restore (Ali 2026-11-26, A3).
                         if (!selecting && restore != null && state.deletedPages.isNotEmpty()) {
-                            item(key = "deleted", span = { GridItemSpan(maxLineSpan) }) {
-                                DeletedPagesRow(state.deletedPages.size, onClick = { showsDeleted = true })
+                            item(key = "deletedHeader", span = { GridItemSpan(maxLineSpan) }) {
+                                Column(Modifier.padding(top = Spacing.s4).testTag("overviewDeleted")) {
+                                    Text(
+                                        stringResource(R.string.deleted_pages),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ink.onSurface,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    Text(stringResource(R.string.deleted_pages_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                                }
+                            }
+                            items(state.deletedPages.size, key = { "deleted-" + state.deletedPages[it].id }) { i ->
+                                DeletedPageTile(state.deletedPages[i], actions.loadSvg, actions.assetFile, restore)
                             }
                         }
                     }
@@ -296,19 +307,6 @@ internal fun PageOverview(
                     }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("overviewNewNotebookMove"))
                 },
                 dismissButton = { InkButton(stringResource(R.string.cancel), { askNewNotebook = false }, style = InkButtonStyle.Quiet) },
-            )
-        }
-        val restore = actions.onRestore
-        if (showsDeleted && restore != null) {
-            DeletedPagesSheet(
-                pages = state.deletedPages,
-                loadSvg = actions.loadSvg,
-                assetFile = actions.assetFile,
-                onRestore = { id ->
-                    restore(id)
-                    if (state.deletedPages.size <= 1) showsDeleted = false
-                },
-                onDismiss = { showsDeleted = false },
             )
         }
     }
