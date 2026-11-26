@@ -340,27 +340,24 @@ struct InsertedPageView: View {
     var body: some View {
         VStack(spacing: Tokens.Spacing.s3) {
             HStack(spacing: Tokens.Spacing.s2) {
-                Button { model.closeInsertedPage() } label: {
+                InkButton(variant: .secondary) { model.closeInsertedPage() } label: {
                     Label { Text(verbatim: CG.tr("Back to page \(model.pageLabel(after))")) } icon: {
                         Image(systemName: "chevron.backward")
                     }
-                    .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.inkBar)
                 .accessibilityIdentifier("pdf.inserted.back")
                 Spacer()
-                Button(role: .destructive) { confirmsDelete = true } label: {
+                InkButton(variant: .secondary, role: .destructive) { confirmsDelete = true } label: {
                     Label { Text(verbatim: CG.tr("Delete page")) } icon: { Image(systemName: "trash") }
-                        .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.inkBar)
                 .accessibilityIdentifier("pdf.inserted.delete")
-                .confirmationDialog(Text(verbatim: CG.tr("Delete this inserted page?")), isPresented: $confirmsDelete,
-                                    titleVisibility: .visible) {
-                    Button(role: .destructive) { model.deleteInsertedPage(id) } label: { Text(verbatim: CG.tr("Delete page")) }
-                } message: {
-                    Text(verbatim: CG.tr("The PDF file stays the same."))
-                }
+                // The Dialog element, destructive: Cancel first.
+                .inkAlert(Text(verbatim: CG.tr("Delete this inserted page?")), isPresented: $confirmsDelete,
+                          message: Text(verbatim: CG.tr("The PDF file stays the same.")),
+                          actions: [
+                              InkAlertAction(Text("Cancel"), role: .cancel),
+                              InkAlertAction(Text(verbatim: CG.tr("Delete page")), role: .destructive) { model.deleteInsertedPage(id) },
+                          ])
             }
             // Its own ink page: the reader's pens and eraser write on it.
             let page = model.insertedPaper(id)
@@ -393,7 +390,7 @@ struct InsertedPageTile: View {
 
     var body: some View {
         let current = model.insertedPageShown == id
-        Button { model.showInsertedPage(id) } label: {
+        InkTapArea { model.showInsertedPage(id) } label: {
             VStack(spacing: Tokens.Spacing.s1) {
                 let page = model.insertedPaper(id)
                 InsertedPaper(size: page.size, paper: page.paper)
@@ -412,12 +409,11 @@ struct InsertedPageTile: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: CG.tr("Page inserted after \(model.pageLabel(after))")))
         .accessibilityAddTraits(current ? .isSelected : [])
         .accessibilityIdentifier("pdf.inserted.tile")
         .contextMenu {
-            Button(role: .destructive) { model.deleteInsertedPage(id) } label: {
+            InkMenuItemButton(role: .destructive) { model.deleteInsertedPage(id) } label: {
                 Label { Text(verbatim: CG.tr("Delete page")) } icon: { Image(systemName: "trash") }
             }
         }
@@ -431,7 +427,7 @@ struct InsertPageButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button {
+        InkTapArea {
             model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage)
         } label: {
             Image(systemName: "plus")
@@ -440,7 +436,6 @@ struct InsertPageButton: View {
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(colors.accentContainer))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: CG.tr("Insert a page after this one")))
         .accessibilityIdentifier("pdf.insertPage")
     }
@@ -485,7 +480,7 @@ struct OwnOutlineSection<Host: OwnOutlineHost>: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button {
+                InkTapArea {
                     draft = model.suggestedOutlineTitle
                     naming = .add
                 } label: {
@@ -493,7 +488,6 @@ struct OwnOutlineSection<Host: OwnOutlineHost>: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.plain)
                 .foregroundStyle(colors.accent)
                 .accessibilityIdentifier("pdf.ownOutline.add")
             }
@@ -509,26 +503,30 @@ struct OwnOutlineSection<Host: OwnOutlineHost>: View {
                 .padding(.top, Tokens.Spacing.s1)
         }
         .padding(.top, Tokens.Spacing.s3)
-        .alert(Text(verbatim: isAdding ? CG.tr("Add to your outline") : CG.tr("Rename")),
-               isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
-            TextField(text: $draft) { Text(verbatim: CG.tr("Title")) }
-                .accessibilityIdentifier("pdf.ownOutline.title")
-            Button(role: .cancel) { naming = nil } label: { Text("Cancel") }
-            Button {
+        // The Dialog element with its Text field.
+        .inkAlert(Text(verbatim: isAdding ? CG.tr("Add to your outline") : CG.tr("Rename")),
+                  isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+                  actions: namingActions(naming),
+                  field: AnyView(InkTextField(Text(verbatim: CG.tr("Title")), text: $draft).accessibilityIdentifier("pdf.ownOutline.title")))
+    }
+
+    /// The Dialog's actions, made while it shows: closing it clears `naming` before an action runs.
+    private func namingActions(_ naming: Naming?) -> [InkAlertAction] {
+        [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text(verbatim: CG.tr("Save"))) {
                 let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !title.isEmpty, let naming {
-                    switch naming {
-                    case .add: model.addOwnOutlineEntry(title: title)
-                    case .rename(let entry): model.updateOwnOutlineEntry(entry, title: title, level: nil)
-                    }
+                guard !title.isEmpty, let naming else { return }
+                switch naming {
+                case .add: model.addOwnOutlineEntry(title: title)
+                case .rename(let entry): model.updateOwnOutlineEntry(entry, title: title, level: nil)
                 }
-                naming = nil
-            } label: { Text(verbatim: CG.tr("Save")) }
-        }
+            },
+        ]
     }
 
     private func row(_ entry: DocOwnOutlineEntry) -> some View {
-        Button {
+        InkTapArea {
             model.show(entry)
             onPicked()
         } label: {
@@ -555,23 +553,22 @@ struct OwnOutlineSection<Host: OwnOutlineHost>: View {
             .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("pdf.ownOutline.entry")
         .contextMenu {
-            Button {
+            InkMenuItemButton {
                 draft = entry.title
                 naming = .rename(entry)
             } label: { Label { Text(verbatim: CG.tr("Rename")) } icon: { Image(systemName: "pencil") } }
             if entry.level <= 1 {
-                Button { model.updateOwnOutlineEntry(entry, title: nil, level: 2) } label: {
+                InkMenuItemButton { model.updateOwnOutlineEntry(entry, title: nil, level: 2) } label: {
                     Label { Text(verbatim: CG.tr("Make it a subheading")) } icon: { Image(systemName: "increase.indent") }
                 }
             } else {
-                Button { model.updateOwnOutlineEntry(entry, title: nil, level: 1) } label: {
+                InkMenuItemButton { model.updateOwnOutlineEntry(entry, title: nil, level: 1) } label: {
                     Label { Text(verbatim: CG.tr("Make it a heading")) } icon: { Image(systemName: "decrease.indent") }
                 }
             }
-            Button(role: .destructive) { model.removeOwnOutlineEntry(entry) } label: {
+            InkMenuItemButton(role: .destructive) { model.removeOwnOutlineEntry(entry) } label: {
                 Label { Text(verbatim: CG.tr("Remove from your outline")) } icon: { Image(systemName: "trash") }
             }
         }
@@ -672,7 +669,7 @@ final class InsertedInkCanvas: UIView {
     var key: Int
     var paper = ReaderPages.paper { didSet { if paper != oldValue { setNeedsDisplay() } } }
     var pageSize = Units.a4 { didSet { if pageSize != oldValue { setNeedsLayout(); setNeedsDisplay() } } }
-    var paperColor = UIColor.white { didSet { if paperColor != oldValue { setNeedsDisplay() } } }
+    var paperColor = UIColor.white { didSet { if paperColor != oldValue { setNeedsDisplay() } } } // ink-content: an inserted page's paper, as the PDF page
     var lineColor = UIColor.systemGray4 { didSet { if lineColor != oldValue { setNeedsDisplay() } } }
 
     private let content = CALayer()
@@ -703,7 +700,7 @@ final class InsertedInkCanvas: UIView {
         }
         wetLayer.fillRule = .nonZero
         trailLayer.fillColor = nil
-        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor
+        trailLayer.strokeColor = UIColor.systemGray.withAlphaComponent(0.35).cgColor // ink-content: the faint trail of a selection stroke on the page
         trailLayer.lineCap = .round
         trailLayer.lineJoin = .round
         isAccessibilityElement = true
