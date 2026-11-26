@@ -143,9 +143,18 @@ fun InsertMenuButton(
     notePath: String,
     onAction: ((TextEdit) -> TextEdit) -> Unit,
     onTemplate: () -> Unit,
+    /** Opens the menu as if tapped ("/" at the start of a line, M9); [onOpened] clears the request. */
+    openNow: Boolean = false,
+    onOpened: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
     var callouts by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openNow) {
+        if (openNow) {
+            open = true
+            onOpened()
+        }
+    }
     Box {
         RichButton(R.drawable.ic_plus, stringResource(R.string.insert_menu), "insertMenu") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {

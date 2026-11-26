@@ -38,4 +38,5 @@
     <string name="ai_summarize_and_ask">تلخيص وسؤال</string>
     <string name="md_callout_more_types">أنواع أخرى…</string>
     <string name="md_link_keys">↑↓ تنقل  ↩ ربط  # عنوان  | نص العرض</string>
+    <string name="md_placeholder_slash">ابدأ الكتابة، أو اكتب / للكتل.</string>
 </resources>

@@ -246,6 +246,8 @@ private fun NoteEditor(
     // #184: Simple (the default) or Advanced; Simple always shows the live view, without marks.
     var editorMode by remember(session) { mutableStateOf(settings.editorModes.openMode(path)) }
     var editorSheet by remember { mutableStateOf(false) }
+    // M9: "/" at a line start asks Insert to open.
+    var slashInsert by remember { mutableStateOf(false) }
     var view by remember(session) { mutableStateOf(if (editorMode == EditorMode.Simple) NoteView.Live else settings.noteView(path)) }
     var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }
     var canUndo by remember(session) { mutableStateOf(session.canUndo) }
@@ -441,6 +443,15 @@ private fun NoteEditor(
         var next = new
         if (new.text != value.text) {
             val change = MarkdownEditing.diff(value.text, new.text)
+            // M9 (Ali 2026-11-26): "/" at the start of a line opens Insert, in the Advanced editor; the "/" isn't kept.
+            if (change != null && change.len == 0 && change.inserted == "/" && new.selection.collapsed &&
+                editorMode == EditorMode.Advanced && view != NoteView.Reading &&
+                (change.start == 0 || value.text[change.start - 1] == '\n')
+            ) {
+                slashInsert = true
+                value = TextFieldValue(value.text, TextRange(change.start))
+                return
+            }
             if (change != null && change.len == 0 && change.inserted == "\n" && new.selection.collapsed) {
                 MarkdownEditing.continueList(TextEdit(new.text, new.selection.start))?.let { e ->
                     next = TextFieldValue(e.text, TextRange(e.selStart))
@@ -715,6 +726,8 @@ private fun NoteEditor(
                             notePath = path,
                             onAction = { action -> apply(action(current())) },
                             onTemplate = { insertingTemplate = true },
+                            openNow = slashInsert,
+                            onOpened = { slashInsert = false },
                         )
                     }
                 },
@@ -883,7 +896,7 @@ private fun NoteEditor(
                                             .peerCursors(peersHere, value.text.length, mapping) { textLayout },
                                     ) {
                                         if (value.text.isEmpty()) {
-                                            Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
+                                            Text(stringResource(if (editorMode == EditorMode.Advanced) R.string.md_placeholder_slash else R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
                                         }
                                         Box(Modifier.padding(end = if (cardMarks.isEmpty()) 0.dp else CardMarkGutter).inlineFormulas(formulas) { textLayout }) { inner() }
                                         // M7: the card icon after each flashcard's first line.
@@ -964,6 +977,8 @@ private fun NoteEditor(
                                         notePath = path,
                                         onAction = { action -> apply(action(current())) },
                                         onTemplate = { insertingTemplate = true },
+                                        openNow = slashInsert,
+                                        onOpened = { slashInsert = false },
                                     )
                                 }
                             } else null,
