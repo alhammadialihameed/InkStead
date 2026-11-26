@@ -57,8 +57,10 @@ public struct InkSegmentedControl<Value: Hashable>: View {
     }
 
     public var body: some View {
-        // At the largest text sizes four segments no longer fit: the choice becomes a menu.
-        if dynamicTypeSize.isAccessibilitySize && segments.count > 3 {
+        // At the accessibility sizes three or more segments no longer fit: each word broke in the middle and the
+        // longest was cut ("Boo|km…" on iPhone), so the choice becomes a menu. Two segments still fit, wrapping to two
+        // lines (segmented-control.json large_text).
+        if dynamicTypeSize.isAccessibilitySize && segments.count > 2 {
             Picker(selection: $selection) {
                 ForEach(segments) { segment in segment.title.tag(segment.value) }
             } label: {
