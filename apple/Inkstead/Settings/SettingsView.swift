@@ -181,9 +181,16 @@ struct SettingsView: View {
 
     /// A toolbar item: the system draws it (Liquid Glass on iOS 26).
     private var closeIcon: some View {
-        InkBarButton("Done", systemImage: "xmark") { dismiss() }
-            .labelStyle(.iconOnly)
-            .accessibilityIdentifier("settings.done")
+        InkBarButton {
+            dismiss()
+        } label: {
+            Label("Done", systemImage: "xmark")
+                .labelStyle(.iconOnly)
+                // The bar draws the glass; the button still needs a 44 pt hit area of its own.
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("settings.done")
     }
 
     /// Opens a group: beside the list, or on top of it on a phone.
