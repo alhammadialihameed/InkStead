@@ -143,6 +143,98 @@
     {
       "name": "lib4_choose_another",
       "value": "Choose another name"
+    },
+    {
+      "name": "lib4_move_title",
+      "value": "Move “%s”"
+    },
+    {
+      "name": "lib4_search_folders",
+      "value": "Search folders"
+    },
+    {
+      "name": "lib4_here_now",
+      "value": "It's here now"
+    },
+    {
+      "name": "lib4_move",
+      "value": "Move"
+    },
+    {
+      "name": "lib4_show_all",
+      "value": "Show all"
+    },
+    {
+      "name": "lib4_step_of",
+      "value": "Step %s of %s"
+    },
+    {
+      "name": "lib4_ready_to_import",
+      "value": "Ready to import"
+    },
+    {
+      "name": "lib4_goes_into",
+      "value": "They go into a new folder, “%s”."
+    },
+    {
+      "name": "lib4_imported_from",
+      "value": "Imported from %s"
+    },
+    {
+      "name": "lib4_stop_import",
+      "value": "Stop import"
+    },
+    {
+      "name": "lib4_import_unfinished",
+      "value": "The import didn't finish."
+    },
+    {
+      "name": "lib4_import_came_over",
+      "value": "%s of %s from %s came over."
+    },
+    {
+      "name": "lib4_keep_what_came",
+      "value": "Keep what came over"
+    },
+    {
+      "name": "lib4_try_again",
+      "value": "Try again"
+    },
+    {
+      "name": "lib4_cant_import",
+      "value": "This file can't be imported"
+    },
+    {
+      "name": "lib4_cant_import_line",
+      "value": "“%s” is locked, damaged, or not a backup Inkstead can read. Nothing was changed."
+    },
+    {
+      "name": "lib4_what_to_try",
+      "value": "What you can try"
+    },
+    {
+      "name": "lib4_try_export_again",
+      "value": "Export again from the app, and wait until the download has finished."
+    },
+    {
+      "name": "lib4_try_no_password",
+      "value": "Export without a password, or as PDF, and import that."
+    },
+    {
+      "name": "lib4_try_opens",
+      "value": "Check that the file opens in the app it came from."
+    },
+    {
+      "name": "lib4_how_to_export",
+      "value": "How to export"
+    },
+    {
+      "name": "lib4_choose_another_file",
+      "value": "Choose another file"
+    },
+    {
+      "name": "lib4_back",
+      "value": "Back"
     }
   ]
 }

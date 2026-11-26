@@ -143,6 +143,98 @@
     {
       "name": "lib4_choose_another",
       "value": "Andere naam kiezen"
+    },
+    {
+      "name": "lib4_move_title",
+      "value": "‘%s’ verplaatsen"
+    },
+    {
+      "name": "lib4_search_folders",
+      "value": "Zoek in mappen"
+    },
+    {
+      "name": "lib4_here_now",
+      "value": "Staat hier nu"
+    },
+    {
+      "name": "lib4_move",
+      "value": "Verplaatsen"
+    },
+    {
+      "name": "lib4_show_all",
+      "value": "Alles tonen"
+    },
+    {
+      "name": "lib4_step_of",
+      "value": "Stap %s van %s"
+    },
+    {
+      "name": "lib4_ready_to_import",
+      "value": "Klaar om te importeren"
+    },
+    {
+      "name": "lib4_goes_into",
+      "value": "Ze komen in een nieuwe map, ‘%s’."
+    },
+    {
+      "name": "lib4_imported_from",
+      "value": "Geïmporteerd uit %s"
+    },
+    {
+      "name": "lib4_stop_import",
+      "value": "Import stoppen"
+    },
+    {
+      "name": "lib4_import_unfinished",
+      "value": "De import is niet afgemaakt."
+    },
+    {
+      "name": "lib4_import_came_over",
+      "value": "%s van %s uit %s zijn binnengekomen."
+    },
+    {
+      "name": "lib4_keep_what_came",
+      "value": "Houden wat binnen is"
+    },
+    {
+      "name": "lib4_try_again",
+      "value": "Opnieuw proberen"
+    },
+    {
+      "name": "lib4_cant_import",
+      "value": "Dit bestand kan niet worden geïmporteerd"
+    },
+    {
+      "name": "lib4_cant_import_line",
+      "value": "‘%s’ is vergrendeld, beschadigd of geen back-up die Inkstead kan lezen. Er is niets veranderd."
+    },
+    {
+      "name": "lib4_what_to_try",
+      "value": "Wat je kunt proberen"
+    },
+    {
+      "name": "lib4_try_export_again",
+      "value": "Exporteer opnieuw uit de app en wacht tot de download klaar is."
+    },
+    {
+      "name": "lib4_try_no_password",
+      "value": "Exporteer zonder wachtwoord, of als pdf, en importeer dat."
+    },
+    {
+      "name": "lib4_try_opens",
+      "value": "Kijk of het bestand opent in de app waar het vandaan komt."
+    },
+    {
+      "name": "lib4_how_to_export",
+      "value": "Zo exporteer je"
+    },
+    {
+      "name": "lib4_choose_another_file",
+      "value": "Ander bestand kiezen"
+    },
+    {
+      "name": "lib4_back",
+      "value": "Terug"
     }
   ]
 }

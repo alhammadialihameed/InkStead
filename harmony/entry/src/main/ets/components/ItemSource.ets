@@ -57,3 +57,14 @@ export function itemKey(item: LibraryItem): string {
   return `${item.path}|${item.name}|${item.modifiedMs}|${item.childCount}|${item.encrypted === true}|` +
     `${item.color ?? ''}|${item.symbol ?? ''}|${item.cover ?? ''}|${item.pinned === true}`;
 }
+
+/** No folder chosen yet in the Move sheet (no path starts with '/'). */
+export const NO_MOVE_TARGET: string = '/';
+
+/** Whether `path` can take the item at `movingPath` from `currentParent`: not where it is now, nor into itself. */
+export function moveAllowed(path: string, movingPath: string, currentParent: string): boolean {
+  if (path === NO_MOVE_TARGET || path === currentParent) {
+    return false;
+  }
+  return !(movingPath.length > 0 && (path === movingPath || path.startsWith(movingPath + '/')));
+}
