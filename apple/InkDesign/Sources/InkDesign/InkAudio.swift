@@ -523,7 +523,7 @@ public struct InkTranscriptPassage: View {
         .modifier(InkFocusRing(shape: shape, color: TranscriptTokens.focus(colors), isFocused: isFocused))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
     }
 
     private func passageText(_ color: Color) -> Text {
