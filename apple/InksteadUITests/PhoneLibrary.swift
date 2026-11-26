@@ -19,7 +19,20 @@ enum PhoneTabs {
     /// The tab at `index` (0 is Today), by its symbol: the same in a tab bar and in the side column, in every language.
     static func tab(_ app: XCUIApplication, _ index: Int) -> XCUIElement {
         let bar = app.tabBars.firstMatch
-        return (bar.exists ? bar.buttons : app.buttons).matching(identifier: symbols[index]).firstMatch
+        let scope = bar.exists ? bar.buttons : app.buttons
+        let symbol = symbols[index]
+        let byIdentifier = scope.matching(identifier: symbol).firstMatch
+        // At the largest text sizes the button has no identifier and the symbol is on its image ("book.closed.fill").
+        // Rows can show the same symbol (All notes): the tab is the smallest such button. Right after launch the
+        // tabs may not be there yet, so this looks for either for up to 10 s.
+        let withImage = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol))
+        for _ in 0..<10 {
+            if byIdentifier.exists { return byIdentifier }
+            let candidates = withImage.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 }
+            if let tab = candidates.min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) { return tab }
+            _ = byIdentifier.waitForExistence(timeout: 1)
+        }
+        return byIdentifier
     }
 
     /// The tab named `name` in English ("Notes"), found by its symbol so it works in Arabic and Dutch too.
