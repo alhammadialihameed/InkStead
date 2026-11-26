@@ -23,4 +23,5 @@
         <item quantity="other">%d unlinked mentions</item>
     </plurals>
     <string name="md_mode_default_badge">Default</string>
+    <string name="ai_summarize_and_ask">Summarize and ask</string>
 </resources>

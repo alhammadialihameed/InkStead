@@ -195,6 +195,8 @@ class NoteInfo(
     val linksOut: Int = 0,
     /** When the note was made, in Unix milliseconds; 0 when unknown. */
     val createdMs: Long = 0,
+    /** When the note was last changed, in Unix milliseconds; 0 when unknown. */
+    val modifiedMs: Long = 0,
 )
 
 /**
@@ -319,16 +321,14 @@ fun InfoPanel(
         item { CapsLabel(stringResource(R.string.info_details)) }
         item {
             InfoCard {
+                // Words, Created, Modified (Ali 2026-11-26, M7); the links are counted in the Links tab.
                 InfoRow(stringResource(R.string.info_words), info.words.toString())
-                if (info.tasks > 0) InfoRow(stringResource(R.string.tasks), stringResource(R.string.info_tasks_done, info.tasksDone, info.tasks))
-                InfoRow(stringResource(R.string.info_links_out), info.linksOut.toString())
-                if (info.createdMs > 0) {
-                    InfoRow(
-                        stringResource(R.string.f3_info_created),
-                        java.time.Instant.ofEpochMilli(info.createdMs).atZone(java.time.ZoneId.systemDefault())
-                            .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)),
-                    )
+                val when_ = { ms: Long ->
+                    java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT))
                 }
+                if (info.createdMs > 0) InfoRow(stringResource(R.string.f3_info_created), when_(info.createdMs))
+                if (info.modifiedMs > 0) InfoRow(stringResource(R.string.info_modified), when_(info.modifiedMs))
             }
         }
         item {

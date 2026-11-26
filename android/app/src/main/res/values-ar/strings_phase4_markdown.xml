@@ -35,4 +35,5 @@
         <item quantity="other">%d إشارة غير مرتبطة</item>
     </plurals>
     <string name="md_mode_default_badge">الافتراضي</string>
+    <string name="ai_summarize_and_ask">تلخيص وسؤال</string>
 </resources>

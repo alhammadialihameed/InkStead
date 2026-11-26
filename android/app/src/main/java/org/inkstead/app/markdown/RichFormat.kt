@@ -206,7 +206,7 @@ fun NaturalDateChip(date: org.inkstead.app.knowledge.NaturalDate, onApply: () ->
 fun NoteMoreMenu(
     onInsertTemplate: (() -> Unit)?,
     onPresent: () -> Unit,
-    onExportPdf: () -> Unit,
+    onExportPdf: (() -> Unit)? = null,
     aiItems: (@Composable (close: () -> Unit) -> Unit)? = null,
     onHistory: (() -> Unit)? = null,
     editorLabel: String? = null,
@@ -249,15 +249,18 @@ fun NoteMoreMenu(
                 },
                 modifier = Modifier.testTag("present"),
             )
-            DropdownMenuItem(
-                leadingIcon = { Icon(painterResource(R.drawable.ic_kb_export), contentDescription = null) },
-                text = { Text(stringResource(R.string.kb_export_slides)) },
-                onClick = {
-                    open = false
-                    onExportPdf()
-                },
-                modifier = Modifier.testTag("exportSlides"),
-            )
+            // Export as PDF lives in Present (Ali 2026-11-26, M8).
+            onExportPdf?.let { export ->
+                DropdownMenuItem(
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_kb_export), contentDescription = null) },
+                    text = { Text(stringResource(R.string.kb_export_slides)) },
+                    onClick = {
+                        open = false
+                        export()
+                    },
+                    modifier = Modifier.testTag("exportSlides"),
+                )
+            }
             if (onHistory != null) {
                 DropdownMenuItem(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },

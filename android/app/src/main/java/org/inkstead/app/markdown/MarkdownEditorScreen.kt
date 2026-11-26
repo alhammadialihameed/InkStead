@@ -721,8 +721,8 @@ private fun NoteEditor(
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
-                        onExportPdf = { scope.launch { SlidesPdf.export(context, repository, path, value.text) } },
-                        aiItems = { close -> org.inkstead.app.ai.AiMenuItems(aiSheets, path, R.string.ai_ask_note, close) },
+                        // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
+                        aiItems = { close -> org.inkstead.app.ai.AiSummarizeAndAskItem(aiSheets, path, close) },
                         onHistory = {
                             session.saveNow()
                             showsHistory = true
@@ -1155,8 +1155,11 @@ private fun rememberNoteInfo(
         intArrayOf(words, done, done + open, links)
     }
     var created by remember(path) { mutableStateOf(0L) }
-    LaunchedEffect(path) { created = runCatching { repository.io { item(path).createdMs } }.getOrDefault(0L) }
-    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created)
+    var modified by remember(path) { mutableStateOf(0L) }
+    LaunchedEffect(path, text) {
+        runCatching { repository.io { item(path) } }.getOrNull()?.let { created = it.createdMs; modified = it.modifiedMs }
+    }
+    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created, modified)
 }
 
 @Composable

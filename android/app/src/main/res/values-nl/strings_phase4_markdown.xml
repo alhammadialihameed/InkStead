@@ -23,4 +23,5 @@
         <item quantity="other">%d niet-gelinkte vermeldingen</item>
     </plurals>
     <string name="md_mode_default_badge">Standaard</string>
+    <string name="ai_summarize_and_ask">Samenvatten en vragen</string>
 </resources>
