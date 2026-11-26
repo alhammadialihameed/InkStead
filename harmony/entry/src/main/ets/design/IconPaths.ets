@@ -13,6 +13,7 @@ export class IconPaths {
   static readonly synced: string = 'M 7 18.5 L 17 18.5 C 19.209 18.666 21.134 17.009 21.3 14.8 C 21.466 12.591 19.809 10.666 17.6 10.5 C 16.501 8.076 13.937 6.666 11.302 7.036 C 8.666 7.406 6.589 9.467 6.2 12.1 C 4.735 12.615 3.827 14.082 4.02 15.622 C 4.213 17.163 5.453 18.361 7 18.5 Z M 9.5 14.2 L 11.5 16.2 L 15 12.7';
   static readonly plus: string = 'M 12 5 L 12 19 M 5 12 L 19 12';
   static readonly check: string = 'M 5 12.5 L 9.5 17 L 19 7.5';
+  static readonly alert: string = 'M 12 4 L 21 20 L 3 20 Z M 12 10 L 12 14 M 12 17 L 12.01 17';
   static readonly sidebar: string = 'M 4 5 L 20 5 L 20 19 L 4 19 Z M 9.5 5 L 9.5 19';
   static readonly ballpoint: string = 'M 17.5 3.6 C 18.328 2.772 19.672 2.772 20.5 3.6 C 21.328 4.428 21.328 5.772 20.5 6.6 L 9 18.1 L 5 19.1 L 6 15.1 Z M 15.4 5.7 L 18.4 8.7';
   static readonly fountainPen: string = 'M 12 3 L 17 9 L 15 18 L 9 18 L 7 9 Z M 12 3 L 12 10.5 M 12 12.2 C 11.997 11.483 11.415 10.904 10.698 10.905 C 9.981 10.906 9.4 11.488 9.4 12.205 C 9.4 12.922 9.981 13.504 10.698 13.505 C 11.415 13.506 11.997 12.927 12 12.21 M 9 18 L 15 18 L 15 20.5 L 9 20.5 Z';

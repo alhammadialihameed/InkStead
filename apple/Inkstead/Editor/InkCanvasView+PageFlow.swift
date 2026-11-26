@@ -339,7 +339,7 @@ final class PageSlotView: UIImageView {
         // A palm resting on the picture must not keep the pen out (PEN-04).
         isMultipleTouchEnabled = true
         contentMode = .scaleToFill
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.08
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 4)

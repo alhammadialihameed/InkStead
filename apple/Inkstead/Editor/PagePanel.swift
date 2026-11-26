@@ -52,7 +52,7 @@ struct PagePanel: View {
             }
 
             if tab == .pages || tab == .bookmarks {
-            Button(action: onAddPage) {
+            InkTapArea(action: onAddPage) {
                 Label("Add page", systemImage: "plus")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
@@ -66,7 +66,6 @@ struct PagePanel: View {
                             .strokeBorder(colors.outline, lineWidth: 1)
                     )
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("pages.add")
             .padding(Tokens.Spacing.s3 + 2)
             .overlay(alignment: .top) { Rectangle().fill(colors.surfaceSunken).frame(height: 1) }
@@ -87,7 +86,7 @@ struct PagePanel: View {
         HStack(spacing: 2) {
             ForEach(PanelTab.allCases) { item in
                 let selected = tab == item
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.select) { tab = item }
                 } label: {
                     Text(verbatim: item.title)
@@ -105,7 +104,6 @@ struct PagePanel: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? [.isSelected] : [])
                 .accessibilityIdentifier("pages.tab.\(item.rawValue)")
             }
@@ -128,7 +126,7 @@ struct PagePanel: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("pages.line")
-            Button {
+            InkTapArea {
                 withInkAnimation(Tokens.Motion.select) { asList.toggle() }
             } label: {
                 Image(systemName: asList ? "square.grid.2x2" : "list.bullet")
@@ -137,18 +135,16 @@ struct PagePanel: View {
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(asList ? Text("Show as grid") : Text("Show as list"))
             .accessibilityIdentifier("pages.layout")
             if let onOverview {
-                Button(action: onOverview) {
+                InkTapArea(action: onOverview) {
                     Image(systemName: "rectangle.expand.vertical")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text("Page overview"))
                 .accessibilityIdentifier("pages.overview")
             }
@@ -231,7 +227,7 @@ struct PagePanel: View {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
                         let current = model.currentPage?.id == page.id
-                        Button {
+                        InkTapArea {
                             model.go(toPage: page.id)
                         } label: {
                             HStack(spacing: Tokens.Spacing.s3) {
@@ -261,7 +257,6 @@ struct PagePanel: View {
                                 .fill(current ? colors.surfaceRaised : Color.clear))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
                         .accessibilityAddTraits(current ? .isSelected : [])
                         .accessibilityIdentifier("pages.row.\(index + 1)")
                         .id(page.id)
@@ -290,7 +285,7 @@ struct PagePanel: View {
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(model.bookmarkedPages) { page in
-                        Button {
+                        InkTapArea {
                             model.go(toPage: page.id)
                         } label: {
                             HStack(spacing: Tokens.Spacing.s3) {
@@ -320,7 +315,6 @@ struct PagePanel: View {
                                     .fill(model.currentPage?.id == page.id ? colors.surfaceRaised : Color.clear)
                             )
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, Tokens.Spacing.s3 + 2)
@@ -353,7 +347,7 @@ struct PageStrip: View {
                         StripCell(model: model, page: page, number: index + 1, onChangePaper: onChangePaper)
                             .id(page.id)
                     }
-                    Button(action: onAddPage) {
+                    InkTapArea(action: onAddPage) {
                         InkIconView(icon: .plus, size: 18)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .frame(width: 84, height: 40)
@@ -363,7 +357,6 @@ struct PageStrip: View {
                             )
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel("Add page")
                     .accessibilityIdentifier("strip.add")
                 }
@@ -393,7 +386,9 @@ private struct StripCell: View {
     private var isCurrent: Bool { model.currentPage?.id == page.id }
 
     var body: some View {
-        Button {
+        // The plain style keeps the cell one button for VoiceOver and the audit: under a style of its own the
+        // page number showed through as its own text (the "4" contrast fault on the iPad).
+        InkTapArea(inList: true) {
             model.go(toPage: page.id)
         } label: {
             VStack(spacing: Tokens.Spacing.s2) {
@@ -417,7 +412,6 @@ private struct StripCell: View {
                     .accessibilityHidden(true)
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("Page \(number)")
         .accessibilityValue(matches > 0 ? Text(verbatim: SearchL10n.format("%lld matches", matches)) : Text(verbatim: ""))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
@@ -445,7 +439,7 @@ struct FindCountBadge: View {
                 .padding(.horizontal, 5)
                 .frame(minWidth: 20, minHeight: 20)
                 .background(Capsule().fill(Tokens.Ink.hlYellow))
-                .overlay(Capsule().strokeBorder(Color.black.opacity(0.08)))
+                .overlay(Capsule().strokeBorder(Color.black.opacity(0.08))) // ink-content: the highlighter yellow's faint edge, the same in every theme
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
                 .transition(.inkPop())
@@ -466,7 +460,9 @@ private struct PageCell: View {
     private var number: Int { (model.pages.firstIndex { $0.id == page.id } ?? page.index) + 1 }
 
     var body: some View {
-        Button {
+        // The plain style keeps the cell one button for VoiceOver and the audit: under a style of its own the
+        // page number showed through as its own text (the "4" contrast fault on the iPad).
+        InkTapArea(inList: true) {
             model.go(toPage: page.id)
         } label: {
             VStack(spacing: Tokens.Spacing.s1) {
@@ -492,9 +488,9 @@ private struct PageCell: View {
                     .font(.caption.weight(isCurrent ? .semibold : .regular))
                     .monospacedDigit()
                     .foregroundStyle(isCurrent ? colors.accent : colors.onSurfaceMuted)
+                    .accessibilityHidden(true)
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("Page \(number)")
         .accessibilityValue((model.findCounts[page.id] ?? 0) > 0
             ? Text(verbatim: SearchL10n.format("%lld matches", model.findCounts[page.id] ?? 0)) : Text(verbatim: ""))
@@ -571,37 +567,36 @@ private struct PageMenuCanvasItems: View {
     var done: () -> Void = {}
 
     var body: some View {
-        Button(page.locked ? CanvasL10n.tr("Unlock page") : CanvasL10n.tr("Lock page"), systemImage: page.locked ? "lock.open" : "lock") {
+        InkMenuItemButton(page.locked ? CanvasL10n.tr("Unlock page") : CanvasL10n.tr("Lock page"), systemImage: page.locked ? "lock.open" : "lock") {
             done()
             open()
             model.togglePageLock()
         }
         .accessibilityIdentifier("editor.lockPage")
-        Button(CanvasL10n.format("Linked from (%lld)", isOpen ? model.linkedFrom.count : 0), systemImage: "link") {
+        InkMenuItemButton(CanvasL10n.format("Linked from (%lld)", isOpen ? model.linkedFrom.count : 0), systemImage: "link") {
             done()
             open()
             model.canvasSheet = .linkedFrom
         }
-        Button(model.readMode ? CanvasL10n.tr("Leave read mode") : CanvasL10n.tr("Read mode"), systemImage: "book") {
+        InkMenuItemButton(model.readMode ? CanvasL10n.tr("Leave read mode") : CanvasL10n.tr("Read mode"), systemImage: "book") {
             done()
             open()
             model.setReadMode(!model.readMode)
         }
         .accessibilityIdentifier("editor.pageReadMode")
-        Toggle(isOn: Binding(get: { model.opensInRead }, set: { model.setOpensInRead($0) })) {
+        InkToggle(isOn: Binding(get: { model.opensInRead }, set: { model.setOpensInRead($0) }), kind: .menuItem) {
             Label { Text(canvas: "Open in read mode") } icon: { Image(systemName: "book.closed") }
         }
         if model.hasInkTools {
             // Live math (AUD-21, flow 12 switch A2): Off, This page, Notebook.
-            Menu {
-                Picker(selection: Binding(get: { model.liveMathMode }, set: { mode in open(); model.setLiveMathMode(mode) })) {
+            InkMenuButton {
+                InkPicker(selection: Binding(get: { model.liveMathMode }, set: { mode in open(); model.setLiveMathMode(mode) }), kind: .inline) {
                     Text(math: "Off").tag(LiveMathMode.off)
                     Text(math: "This page").tag(LiveMathMode.page)
                     Text(math: "Notebook").tag(LiveMathMode.notebook)
                 } label: {
                     Text(math: "Live math")
                 }
-                .pickerStyle(.inline)
                 Text(math: "Each page keeps its own variables, also when it is on for the notebook.")
             } label: {
                 Label {
@@ -613,7 +608,7 @@ private struct PageMenuCanvasItems: View {
             .accessibilityIdentifier("editor.liveMath")
         }
         if page.isWhiteboard {
-            Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") {
+            InkMenuItemButton(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") {
                 open()
                 model.fitContent()
             }
@@ -644,19 +639,19 @@ struct PageMenuItems: View {
     var done: () -> Void = {}
 
     var body: some View {
-        Button("Duplicate", systemImage: "plus.square.on.square") { done(); model.duplicatePage(page.id) }
+        InkMenuItemButton("Duplicate", systemImage: "plus.square.on.square") { done(); model.duplicatePage(page.id) }
             .accessibilityIdentifier("pageMenu.duplicate")
         if model.hasCanvas {
-            Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { done(); model.addWhiteboardPage() }
+            InkMenuItemButton(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { done(); model.addWhiteboardPage() }
         }
-        Button("Change paper…", systemImage: "doc.richtext") { done(); onChangePaper(page.id) }
+        InkMenuItemButton("Change paper…", systemImage: "doc.richtext") { done(); onChangePaper(page.id) }
         if number > 1 {
-            Button("Move up", systemImage: "arrow.up") { done(); model.movePage(from: number - 1, to: number - 2) }
+            InkMenuItemButton("Move up", systemImage: "arrow.up") { done(); model.movePage(from: number - 1, to: number - 2) }
         }
         if number < model.pages.count {
-            Button("Move down", systemImage: "arrow.down") { done(); model.movePage(from: number - 1, to: number) }
+            InkMenuItemButton("Move down", systemImage: "arrow.down") { done(); model.movePage(from: number - 1, to: number) }
         }
-        Button(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
+        InkMenuItemButton(page.bookmarked ? "Remove bookmark" : "Bookmark", systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") {
             done()
             model.toggleBookmark(page.id)
         }
@@ -667,7 +662,7 @@ struct PageMenuItems: View {
             PageMenuCanvasItems(model: model, page: page, number: number, done: done)
         }
         Divider()
-        Button("Delete page", systemImage: "trash", role: .destructive) { done(); model.deletePage(page.id) }
+        InkMenuItemButton("Delete page", systemImage: "trash", role: .destructive) { done(); model.deletePage(page.id) }
             .disabled(!PageMenuRules.canDelete(pages: model.pages.count))
             .accessibilityIdentifier("pageMenu.delete")
     }

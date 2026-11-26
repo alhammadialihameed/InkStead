@@ -99,7 +99,7 @@ fun EmptyLibrary(
         add(QuickAction(R.drawable.ic_notebook, stringResource(R.string.new_notebook), stringResource(R.string.lib_quick_notebook_meta), Tone.Accent, "quickNotebook", onNewNotebook))
         onQuickNote?.let { add(QuickAction(R.drawable.ic_kb_pen, stringResource(R.string.lib_quick_note), stringResource(R.string.lib_quick_note_meta), Tone.Warning, "quickNote", it)) }
         onRecord?.let { add(QuickAction(R.drawable.ic_mic, stringResource(R.string.lib_quick_record), stringResource(R.string.lib_quick_record_meta), Tone.Danger, "quickRecord", it)) }
-        onScan?.let { add(QuickAction(R.drawable.ic_scan, stringResource(R.string.scan_new), stringResource(R.string.lib_quick_scan_meta), Tone.Info, "quickScan", it)) }
+        // Four quick actions as drawn (`f1_empty`); Scan is in the New menu (Ali, 2026-11-26).
         add(QuickAction(R.drawable.ic_import, stringResource(R.string.import_action), stringResource(R.string.lib_quick_import_meta), Tone.Neutral, "quickImport", onImport))
     }
     BoxWithConstraints(modifier.fillMaxSize().testTag("emptyState")) {
@@ -114,6 +114,20 @@ fun EmptyLibrary(
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             top?.invoke()
+            // Flow 1 (`f1_empty`): "Start your library" and its line over the quick actions.
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Text(
+                    stringResource(R.string.empty_library_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = LocalInkColors.current.onSurface,
+                    modifier = Modifier.semantics { heading() }.testTag("emptyLibraryTitle"),
+                )
+                Text(
+                    stringResource(R.string.empty_library_line),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = LocalInkColors.current.onSurfaceMuted,
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 actions.chunked(columns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.height(IntrinsicSize.Max)) {

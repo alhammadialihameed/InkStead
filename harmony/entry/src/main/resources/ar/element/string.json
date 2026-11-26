@@ -34,7 +34,7 @@
     },
     {
       "name": "recent",
-      "value": "الأخيرة"
+      "value": "الأحدث"
     },
     {
       "name": "pinned",
@@ -374,7 +374,7 @@
     },
     {
       "name": "markdown_note",
-      "value": "ملاحظة Markdown"
+      "value": "ملاحظة"
     },
     {
       "name": "markdown_note_hint",

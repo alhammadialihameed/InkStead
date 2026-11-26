@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LibraryItem } from 'libinkstead_ohos.so';
-import { NavItem, PHONE_TABS } from '../common/Destinations';
+import { common } from '@kit.AbilityKit';
+import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../common/Destinations';
+import { DeviceSettings } from '../common/DeviceSettings';
+import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { ThemeColors } from '../design/Tokens';
 import { AppSettings } from '../common/AppSettings';
@@ -10,17 +13,19 @@ import { PlaceholderView } from './Overlays';
 import { PlaceContent } from './PlaceContent';
 import { InkTabBarItem, InkTabBarLook } from 'inkdesign';
 
-const NOTES_TAB = 1;
+const NOTES_TAB = phoneTabIndex('notes');
 
 /**
- * Phone layout: Today, Notes, Study, Tasks and Voice in a bottom tab bar. The Notes tab shows the
+ * Phone layout: Notes, Today, Study, Tasks and Voice in a bottom tab bar. The Notes tab shows the
  * library; its title bar opens search, Recent, Tags, Trash and settings, and Back returns to the
- * parent folder or to All notes.
+ * parent folder or to All notes. The app opens on Notes for a new or empty library and otherwise
+ * on the tab used last; another library becoming the app's library starts on Notes again.
  */
 @Component
 export struct PhoneFrame {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @State currentTab: number = NOTES_TAB;
+  @StorageProp('inkstead.librarySwitched') @Watch('onLibrarySwitched') librarySwitched: number = 0;
   @Link place: string;
   @Link folderPath: string;
   @Link selectedTag: string;
@@ -33,6 +38,35 @@ export struct PhoneFrame {
   };
   onQuickSwitch: () => void = () => {
   };
+  /** The Notes home's My library row. */
+  onOpenLibraries: () => void = () => {
+  };
+
+  aboutToAppear(): void {
+    // The Notes tab's root is the Notes home (flow 1 `library-phone`), also after the tablet layout's All notes.
+    if (this.place === 'allNotes' && this.folderPath.length === 0) {
+      this.place = 'notes';
+    }
+    this.currentTab = phoneTabIndex(phoneStartTab(DeviceSettings.lastPhoneTab(), this.libraryEmpty()));
+  }
+
+  /** True when the library's top level has nothing in it (or cannot be read). */
+  private libraryEmpty(): boolean {
+    try {
+      const api = LibraryApi.of(getContext(this) as common.UIAbilityContext);
+      return api.list('', { field: 'name', ascending: true, foldersFirst: true }).length === 0;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /** A new library: Notes, where its first notebook is made. */
+  onLibrarySwitched(): void {
+    this.place = 'notes';
+    this.folderPath = '';
+    this.currentTab = NOTES_TAB;
+    DeviceSettings.setLastPhoneTab('notes');
+  }
 
   build() {
     Tabs({ barPosition: BarPosition.End, index: this.currentTab }) { // ink-native: HDS tab bar is the system Tabs holding InkTabBarItem (#236)
@@ -42,6 +76,7 @@ export struct PhoneFrame {
             if (tab.id === 'notes') {
               FrameHeader({
                 titleId: this.place,
+                folderPath: this.folderPath,
                 showSettings: true,
                 showBack: this.canGoBack(),
                 onOpenSettings: this.onOpenSettings,
@@ -64,7 +99,8 @@ export struct PhoneFrame {
                   this.place = id;
                 },
                 // Sync lives in Settings on the phone.
-                onOpenSync: this.onOpenSettings
+                onOpenSync: this.onOpenSettings,
+                onOpenLibraries: this.onOpenLibraries
               })
             } else {
               FrameHeader({
@@ -105,6 +141,7 @@ export struct PhoneFrame {
     .divider({ strokeWidth: 1, color: InkTabBarLook.of(this.c()).divider })
     .onChange((index: number) => {
       this.currentTab = index;
+      DeviceSettings.setLastPhoneTab(PHONE_TABS[index].id);
     })
     .id('tabBar')
   }
@@ -114,27 +151,24 @@ export struct PhoneFrame {
     InkTabBarItem({ icon: tab.icon, label: tab.label, selected: index === this.currentTab })
   }
 
-  /** Back is shown inside a folder and on Search, Recent, Tags and Trash. */
+  /** Back is shown everywhere in the Notes tab but on the Notes home. */
   canGoBack(): boolean {
-    return this.place !== 'allNotes' || this.folderPath.length > 0;
+    return this.place !== 'notes' || this.folderPath.length > 0;
   }
 
-  /** Returns true when it went back. */
+  /** Returns true when it went back: a chosen tag, then a folder's parent, then the Notes home. */
   goBack(): boolean {
     if (this.place === 'tags' && this.selectedTag.length > 0) {
       this.selectedTag = '';
       return true;
     }
-    if (this.place !== 'allNotes') {
-      this.place = 'allNotes';
-      return true;
+    const back = phoneNotesBack(this.place, this.folderPath);
+    if (back === undefined) {
+      return false;
     }
-    if (this.folderPath.length > 0) {
-      const i = this.folderPath.lastIndexOf('/');
-      this.folderPath = i < 0 ? '' : this.folderPath.substring(0, i);
-      return true;
-    }
-    return false;
+    this.place = back[0];
+    this.folderPath = back[1];
+    return true;
   }
 
   private c(): ThemeColors {

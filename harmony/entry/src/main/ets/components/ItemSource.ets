@@ -2,6 +2,23 @@
 
 import { LibraryItem } from 'libinkstead_ohos.so';
 
+/** The pinned items first, each group in its own order (flow 1: pinned items on top of the grid, with a badge). */
+export function pinnedFirst(items: LibraryItem[]): LibraryItem[] {
+  const pinned = items.filter((i: LibraryItem) => i.pinned === true);
+  return pinned.length === 0 ? items : pinned.concat(items.filter((i: LibraryItem) => i.pinned !== true));
+}
+
+/** The next free name for `name` among `taken` (case does not count): "Biology (2)", "Biology (3)"… (flow 1). */
+export function freeName(name: string, taken: string[]): string {
+  const used = taken.map((t: string) => t.toLowerCase());
+  for (let n = 2; ; n++) {
+    const candidate = `${name} (${n})`;
+    if (used.indexOf(candidate.toLowerCase()) < 0) {
+      return candidate;
+    }
+  }
+}
+
 /** Folder contents for LazyForEach, so a folder with thousands of items builds only what shows. */
 export class ItemSource implements IDataSource {
   private items: LibraryItem[] = [];
@@ -39,4 +56,15 @@ export function itemKey(item: LibraryItem): string {
   // M9: colors, symbols, covers and pins change a tile without changing the item's date.
   return `${item.path}|${item.name}|${item.modifiedMs}|${item.childCount}|${item.encrypted === true}|` +
     `${item.color ?? ''}|${item.symbol ?? ''}|${item.cover ?? ''}|${item.pinned === true}`;
+}
+
+/** No folder chosen yet in the Move sheet (no path starts with '/'). */
+export const NO_MOVE_TARGET: string = '/';
+
+/** Whether `path` can take the item at `movingPath` from `currentParent`: not where it is now, nor into itself. */
+export function moveAllowed(path: string, movingPath: string, currentParent: string): boolean {
+  if (path === NO_MOVE_TARGET || path === currentParent) {
+    return false;
+  }
+  return !(movingPath.length > 0 && (path === movingPath || path.startsWith(movingPath + '/')));
 }

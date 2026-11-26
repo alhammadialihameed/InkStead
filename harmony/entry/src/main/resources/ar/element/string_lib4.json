@@ -1,0 +1,240 @@
+{
+  "string": [
+    {
+      "name": "lib4_library",
+      "value": "المكتبة"
+    },
+    {
+      "name": "lib4_context_root",
+      "value": "المكتبة ›"
+    },
+    {
+      "name": "lib4_recording",
+      "value": "تسجيل"
+    },
+    {
+      "name": "lib4_recording_hint",
+      "value": "صوت مع ملاحظاتك"
+    },
+    {
+      "name": "lib4_scan_document",
+      "value": "مسح مستند"
+    },
+    {
+      "name": "lib4_scan_document_hint",
+      "value": "من الورق إلى صفحة"
+    },
+    {
+      "name": "lib4_import_ellipsis",
+      "value": "استيراد…"
+    },
+    {
+      "name": "lib4_newest_first",
+      "value": "الأحدث أولًا"
+    },
+    {
+      "name": "lib4_oldest_first",
+      "value": "الأقدم أولًا"
+    },
+    {
+      "name": "lib4_smallest_first",
+      "value": "الأصغر أولًا"
+    },
+    {
+      "name": "lib4_largest_first",
+      "value": "الأكبر أولًا"
+    },
+    {
+      "name": "lib4_a_to_z",
+      "value": "من أ إلى ي"
+    },
+    {
+      "name": "lib4_z_to_a",
+      "value": "من ي إلى أ"
+    },
+    {
+      "name": "lib4_moved_to",
+      "value": "نُقل إلى %s"
+    },
+    {
+      "name": "lib4_moved_to_library",
+      "value": "نُقل إلى المكتبة"
+    },
+    {
+      "name": "lib4_moved_to_trash",
+      "value": "نُقل «%s» إلى المهملات"
+    },
+    {
+      "name": "lib4_pinned_badge",
+      "value": "مثبّت"
+    },
+    {
+      "name": "lib4_more_for",
+      "value": "المزيد لـ«%s»"
+    },
+    {
+      "name": "lib4_recent_empty",
+      "value": "لم تفتح شيئًا بعد"
+    },
+    {
+      "name": "lib4_recent_empty_line",
+      "value": "تظهر هنا الدفاتر والملاحظات وملفات PDF التي تفتحها، الأحدث أولًا."
+    },
+    {
+      "name": "lib4_go_all_notes",
+      "value": "اذهب إلى كل الملاحظات"
+    },
+    {
+      "name": "lib4_pinned_empty",
+      "value": "لا شيء مثبت بعد"
+    },
+    {
+      "name": "lib4_pinned_empty_line",
+      "value": "ثبّت الدفاتر التي تفتحها كل يوم. تبقى أعلى مكتبتك."
+    },
+    {
+      "name": "lib4_tags_empty",
+      "value": "لا وسوم بعد"
+    },
+    {
+      "name": "lib4_tags_empty_line",
+      "value": "اكتب ‎#اختبار في ملاحظة أو على صفحة وسيظهر هنا مع كل ما يحمله."
+    },
+    {
+      "name": "lib4_folder_empty_line",
+      "value": "أضف دفترًا أو استورد ملفات أو انقل عناصر من مكتبتك إلى هنا."
+    },
+    {
+      "name": "lib4_quick_note",
+      "value": "ملاحظة سريعة"
+    },
+    {
+      "name": "lib4_quick_note_meta",
+      "value": "صفحة واحدة الآن"
+    },
+    {
+      "name": "lib4_got_it",
+      "value": "حسنًا"
+    },
+    {
+      "name": "lib4_more_header",
+      "value": "المزيد"
+    },
+    {
+      "name": "lib4_libraries",
+      "value": "المكتبات"
+    },
+    {
+      "name": "lib4_manage_libraries",
+      "value": "إدارة المكتبات…"
+    },
+    {
+      "name": "lib4_name_used",
+      "value": "الاسم «%s» مستخدم"
+    },
+    {
+      "name": "lib4_name_used_line",
+      "value": "يوجد عنصر بهذا الاسم هنا. هل تستخدم «%s» بدلًا منه؟"
+    },
+    {
+      "name": "lib4_use_name",
+      "value": "استخدم «%s»"
+    },
+    {
+      "name": "lib4_choose_another",
+      "value": "اختر اسمًا آخر"
+    },
+    {
+      "name": "lib4_move_title",
+      "value": "نقل «%s»"
+    },
+    {
+      "name": "lib4_search_folders",
+      "value": "ابحث في المجلدات"
+    },
+    {
+      "name": "lib4_here_now",
+      "value": "موجود هنا الآن"
+    },
+    {
+      "name": "lib4_move",
+      "value": "نقل"
+    },
+    {
+      "name": "lib4_show_all",
+      "value": "عرض الكل"
+    },
+    {
+      "name": "lib4_step_of",
+      "value": "الخطوة %s من %s"
+    },
+    {
+      "name": "lib4_ready_to_import",
+      "value": "جاهز للاستيراد"
+    },
+    {
+      "name": "lib4_goes_into",
+      "value": "ستوضع في مجلد جديد: «%s»."
+    },
+    {
+      "name": "lib4_imported_from",
+      "value": "مستورد من %s"
+    },
+    {
+      "name": "lib4_stop_import",
+      "value": "أوقف الاستيراد"
+    },
+    {
+      "name": "lib4_import_unfinished",
+      "value": "لم يكتمل الاستيراد."
+    },
+    {
+      "name": "lib4_import_came_over",
+      "value": "وصل %s من %s من %s."
+    },
+    {
+      "name": "lib4_keep_what_came",
+      "value": "احتفظ بما وصل"
+    },
+    {
+      "name": "lib4_try_again",
+      "value": "حاول مجددًا"
+    },
+    {
+      "name": "lib4_cant_import",
+      "value": "لا يمكن استيراد هذا الملف"
+    },
+    {
+      "name": "lib4_cant_import_line",
+      "value": "«%s» مقفل أو تالف أو ليس نسخة احتياطية يقرؤها Inkstead. لم يتغير شيء."
+    },
+    {
+      "name": "lib4_what_to_try",
+      "value": "ما يمكنك تجربته"
+    },
+    {
+      "name": "lib4_try_export_again",
+      "value": "صدّر مجددًا من التطبيق وانتظر حتى يكتمل التنزيل."
+    },
+    {
+      "name": "lib4_try_no_password",
+      "value": "صدّر دون كلمة سر أو كملف PDF واستورده."
+    },
+    {
+      "name": "lib4_try_opens",
+      "value": "تحقق من أن الملف يُفتح في التطبيق الذي جاء منه."
+    },
+    {
+      "name": "lib4_how_to_export",
+      "value": "كيف تصدّر"
+    },
+    {
+      "name": "lib4_choose_another_file",
+      "value": "اختر ملفًا آخر"
+    },
+    {
+      "name": "lib4_back",
+      "value": "رجوع"
+    }
+  ]
+}
