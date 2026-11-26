@@ -218,6 +218,7 @@ public struct InkRecognitionCard: View {
 /// Ask card (group 8, element 6): next to a selection, its title, three suggestions, the field with Send, the line that
 /// says what is read and where it runs, then the answer as it streams (with a caret) and its source, and Put on page.
 /// Send is dimmed while the field is empty. VoiceOver: "Ask about this, dialog"; the answer is read when it is done.
+/// `isModal` is off only where the card sits inline among other content (the gallery), as the alert card does there.
 public struct InkAskCard: View {
     let title: Text
     let suggestions: [String]
@@ -232,13 +233,16 @@ public struct InkAskCard: View {
     let onSuggestion: (String) -> Void
     let onSend: () -> Void
     let onPrimary: () -> Void
+    let isModal: Bool
 
     @Environment(\.inkColors) private var colors
     @FocusState private var fieldFocused: Bool
 
     public init(title: Text, suggestions: [String], question: Binding<String>, placeholder: Text, sendLabel: Text, reads: Text,
                 answer: String = "", isStreaming: Bool = false, source: Text? = nil, primaryLabel: Text,
-                onSuggestion: @escaping (String) -> Void, onSend: @escaping () -> Void, onPrimary: @escaping () -> Void) {
+                onSuggestion: @escaping (String) -> Void, onSend: @escaping () -> Void, onPrimary: @escaping () -> Void,
+                isModal: Bool = true) {
+        self.isModal = isModal
         self.title = title
         self.suggestions = suggestions
         _question = question
@@ -312,7 +316,7 @@ public struct InkAskCard: View {
         .background(shape.fill(AskCardTokens.card(colors)))
         .overlay(shape.strokeBorder(AskCardTokens.edge(colors), lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        .accessibilityAddTraits(isModal ? .isModal : [])
     }
 }
 

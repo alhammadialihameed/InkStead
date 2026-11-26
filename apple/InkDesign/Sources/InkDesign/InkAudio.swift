@@ -521,7 +521,7 @@ public struct InkTranscriptPassage: View {
         }
         .buttonStyle(InkPressButtonStyle())
         .modifier(InkFocusRing(shape: shape, color: TranscriptTokens.focus(colors), isFocused: isFocused))
-        .accessibilityElement(children: .ignore)
+        // The Button is already one element; its own label replaces the children, so it stays a button.
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
