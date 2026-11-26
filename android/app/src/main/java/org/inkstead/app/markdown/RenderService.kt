@@ -131,7 +131,7 @@ class RenderService private constructor(private val app: Context) {
                 }
             }
             // Transparent, so an inline formula drawn from it has no background (see mathImage).
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundColor(android.graphics.Color.TRANSPARENT) // ink-content: the web view is see-through so the note's page shows behind it
             translationX = -100_000f
             alpha = 0f
             isFocusable = false

@@ -474,7 +474,7 @@ internal fun PageTile(session: PdfSession, item: LibraryItem, page: Int, bookmar
                 .fillMaxWidth()
                 .aspectRatio((pageSize.width / pageSize.height).coerceIn(0.3f, 3f))
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color.White)
+                .background(Color.White) // ink-content: page thumbnails on white paper, as the PDF draws them
                 .border(BorderStroke(if (on) 2.5.dp else 1.dp, if (on) ink.accent else ink.outline), RoundedCornerShape(4.dp)),
         ) {
             PageThumb(session, item, page)
