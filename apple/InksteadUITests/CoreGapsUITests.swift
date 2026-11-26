@@ -143,7 +143,7 @@ final class CoreGapsUITests: XCTestCase {
         XCTAssertTrue(pdf.waitForExistence(timeout: 15), "the PDF is not in the library")
         pdf.tap()
         let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
-        if !opened, app.staticTexts["This file can't be opened"].exists {
+        if !opened, app.descendants(matching: .any)["pdf.damaged"].exists {
             // A build without Frameworks/PDFium.xcframework can't open any PDF.
             XCTFail("PDFium missing: this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
             return
@@ -192,8 +192,11 @@ final class CoreGapsUITests: XCTestCase {
         // reader in select, so the stroke went nowhere (iPad).
         let annotate = app.buttons["pdf.annotate"].firstMatch
         XCTAssertTrue(finger.waitForNonExistence(timeout: 3), "the More menu stayed open after Draw with finger")
+        // P2: Undo and Redo are in the bar only while Annotate is on.
+        XCTAssertFalse(app.buttons["pdf.undo"].firstMatch.exists, "Undo shows while reading")
         annotate.tap()
         XCTAssertTrue(annotate.waitForSelection(true), "Annotate did not turn on")
+        XCTAssertTrue(app.buttons["pdf.undo"].firstMatch.waitForExistence(timeout: 3), "no Undo while annotating")
         let paper = app.descendants(matching: .any)["pdf.inserted.page"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
