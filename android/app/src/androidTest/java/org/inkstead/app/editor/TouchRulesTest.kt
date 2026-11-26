@@ -314,6 +314,9 @@ class TouchRulesTest {
         compose.onNodeWithTag("longPress-text").assertDoesNotExist()
         compose.onNodeWithTag("objectMenu-duplicate").performClick()
         compose.waitUntil(5_000) { objects(ObjectKind.Text) == texts + 1 }
+        // The copy is selected; with a selection a long press isn't one, so let it go first.
+        compose.runOnUiThread { controller.clearSelection() }
+        compose.waitForIdle()
 
         touches.press(spot, 900)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("objectMenu-delete").fetchSemanticsNodes().isNotEmpty() }

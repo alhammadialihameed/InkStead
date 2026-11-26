@@ -24,15 +24,16 @@ import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
-import { freeName, ItemSource, itemKey, pinnedFirst } from './ItemSource';
+import { freeName, ItemSource, itemKey, NO_MOVE_TARGET, pinnedFirst } from './ItemSource';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
 import { ImportApp, ImportOutcome } from '../core/ImportFlow';
-import { ImportRunner } from '../core/ImportRunner';
+import { ImportRunner, showsInterrupted } from '../core/ImportRunner';
 import { SyncCenter } from '../core/SyncCenter';
 import { hasSpeech } from '../speech/SpeechCenter';
 import { EmptyState, FolderPicker, NamePrompt } from './Overlays';
+import { NotesHome } from './NotesHome';
 import { FrameHeader } from './FrameHeader';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { PlannerSpec } from '../canvas/CanvasApi';
@@ -59,9 +60,7 @@ import {
 } from 'inkdesign';
 import { solidMix } from '../design/ColorMix';
 
-const RECENT_STRIP = 8;
-/** The width of a card on the Recent shelf (flow 1, Library A1). */
-const RECENT_CARD_WIDTH = 236;
+const RECENT_STRIP = 4;
 
 /**
  * Back closes what the library has open over it first (HDS: system back works on every page, and a sheet or a dialog
@@ -131,6 +130,10 @@ export struct LibraryView {
   /** Flow 1: Record opens Voice notes; "Set up" opens sync. */
   onPlace: (id: string) => void = () => {
   };
+  /** Phone: the Notes tab's root shows the Notes home list in place of the grid (flow 1 `library-phone`). */
+  @Prop home: boolean = false;
+  onOpenLibraries: () => void = () => {
+  };
   /** Tablet (flow 1): the title bar is the library's own, with Search, Import and New; Back inside a folder. */
   @Prop ownTitleBar: boolean = false;
   onQuickSwitch: () => void = () => {
@@ -151,6 +154,9 @@ export struct LibraryView {
   @State promptInitial: string = '';
   @State moveFolders: LibraryItem[] = [];
   @State movePath: string = '';
+  /** The Move sheet's chosen folder, or NO_MOVE_TARGET; and the moving item's name for its title. */
+  @State moveTarget: string = NO_MOVE_TARGET;
+  @State moveName: string = '';
   @State moveParent: string = '';
   /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
   @State webPromptOpen: boolean = false;
@@ -164,6 +170,8 @@ export struct LibraryView {
   @State exchangeBusy: ResourceStr = '';
   /** Flow 1: the import sheet, the report it opens on after "View report", and its toast. */
   @State importOpen: boolean = false;
+  /** Flow 1 `import-interrupted`: Stop import was pressed; the banner says how far it got. */
+  @State interrupted: boolean = showsInterrupted(ImportRunner.job);
   /** Flow 1: an import that runs with the sheet closed ends with the toast here. */
   @StorageProp('inkstead.importTick') @Watch('onImportTick') importTick: number = 0;
   /** Flow 11: the first notebook closed with ink under its first name (NotebookEditor sets it). */
@@ -172,7 +180,6 @@ export struct LibraryView {
   @State importStart: ImportOutcome | null = null;
   @State importApps: ImportApp[] = [];
   @State recent: LibraryItem[] = [];
-  private shelfScroller: Scroller = new Scroller();
   @State syncOn: boolean = false;
   private lastOutcome: ImportOutcome | null = null;
   /** M9: folder colors, covers and pins (a core from M9 on). */
@@ -218,6 +225,10 @@ export struct LibraryView {
   /** An import that finished with the sheet closed: the toast, with View report. */
   onImportTick(): void {
     const job = ImportRunner.job;
+    if (showsInterrupted(job)) {
+      this.interrupted = true;
+      return;
+    }
     if (job === null || !job.finished || job.told || this.importOpen) {
       return;
     }
@@ -382,9 +393,21 @@ export struct LibraryView {
         } else {
           this.toolbarRow()
         }
+        if (this.interrupted && ImportRunner.job !== null) {
+          this.interruptedBanner()
+        }
         if (this.showsReadyCard()) {
           this.readyBanner()
         }
+        if (this.home && this.folderPath.length === 0 && (this.itemCount > 0 || this.mounts.length > 0)) {
+          NotesHome({
+            onPlace: this.onPlace,
+            onOpenFolder: (path: string) => {
+              this.folderPath = path;
+            },
+            onOpenLibraries: this.onOpenLibraries
+          })
+        } else {
         if (this.recent.length > 0 && this.itemCount > 0) {
           this.recentStrip()
         }
@@ -429,12 +452,13 @@ export struct LibraryView {
             this.listView()
           }
         }
+        }
       }
       .width('100%')
       .height('100%')
 
 
-      if (this.promptMode.length > 0) {
+      if (this.promptMode.length > 0 && this.promptMode !== 'moveFolder') {
         NamePrompt({
           heading: this.promptMode === 'rename' ? $r('app.string.rename') :
             this.promptMode === 'share' ? $r('app.string.collab_your_name') : $r('app.string.new_folder'),
@@ -566,12 +590,31 @@ export struct LibraryView {
 
       if (this.movePath.length > 0) {
         FolderPicker({
+          itemName: this.moveName,
           folders: this.moveFolders,
           movingPath: this.movePath,
           currentParent: this.moveParent,
-          onPick: (target: string) => this.finishMove(target),
+          selected: this.moveTarget,
+          onSelect: (target: string) => {
+            this.moveTarget = target;
+          },
+          onMove: (target: string) => this.finishMove(target),
+          onNewFolder: () => this.startPrompt('moveFolder', '', this.newFolderName()),
           onCancel: () => {
             this.movePath = '';
+          }
+        })
+      }
+
+      if (this.promptMode === 'moveFolder') {
+        // Flow 1 `move`: New folder over the Move sheet; the new folder is made here and chosen.
+        NamePrompt({
+          heading: $r('app.string.new_folder'),
+          initial: this.promptInitial,
+          confirmLabel: $r('app.string.create'),
+          onDone: (name: string) => this.finishPrompt(name),
+          onCancel: () => {
+            this.promptMode = '';
           }
         })
       }
@@ -741,71 +784,101 @@ export struct LibraryView {
     }
   }
 
-  /** Library A1's Recent strip: cards with the cover, the title and when, side by side. */
+  /**
+   * Flow 1 Recent strip: the section "Recent" with Show all, then 4 cards side by side sharing the width (2 on phones
+   * and narrow windows), each with the cover, a two-line title and "when · where".
+   */
   @Builder
   recentStrip() {
     Column({ space: Spacing.s3 }) {
-      Text($r('app.string.recent'))
-        .fontSize(TypeSize.headline)
-        .fontWeight(FontWeights.headline)
-        .fontColor(this.c().onSurface)
-      Scroll(this.shelfScroller) {
-        Row({ space: Spacing.s4 }) {
-          ForEach(this.recent, (item: LibraryItem) => {
-            Row({ space: Spacing.s3 }) {
-              Stack() {
-                if (showsCover(item)) {
-                  NotebookCover({ item: item })
-                } else if (item.kind !== 'notebook') {
-                  InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 18 })
-                }
-              }
-              .width(44)
-              .height(58)
-              .borderRadius(item.kind === 'notebook' ? { topStart: LengthMetrics.vp(4), bottomStart: LengthMetrics.vp(4), topEnd: LengthMetrics.vp(8), bottomEnd: LengthMetrics.vp(8) } : 4)
-              .backgroundColor(item.kind === 'notebook' ? this.tileBackground(item) : this.c().page)
-              .border({ width: 1, color: this.c().outline })
-              .clip(true)
-              Column({ space: 2 }) {
-                Text(shownName(item))
-                  .fontSize(TypeSize.subhead)
-                  .fontWeight(FontWeights.headline)
-                  .fontColor(this.c().onSurface)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text(formatDate(item.modifiedMs, AppSettings.localeTag()))
-                  .fontSize(TypeSize.footnote)
-                  .fontColor(this.c().onSurfaceMuted)
-                  .maxLines(1)
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-            }
-            .width(RECENT_CARD_WIDTH)
-            .padding(10)
-            .borderRadius(14)
-            .border({ width: 1, color: this.c().outline })
-            .backgroundColor(this.c().surfaceRaised)
-            .onClick(() => this.onOpenItem(item))
-            .accessibilityGroup(true)
-            .id(`recent-${item.path}`)
-          }, (item: LibraryItem) => `recent|${itemKey(item)}`)
-        }
-        .padding({ bottom: 6 })
+      Row() {
+        Text($r('app.string.recent'))
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        InkButton({
+          label: $r('app.string.lib4_show_all'),
+          variant: InkButtonVariant.QUIET,
+          controlId: 'recentShowAll',
+          onTap: () => this.onPlace('recent')
+        })
       }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
       .width('100%')
-      .align(Alignment.Start)
-      // Recent shelf (design/motion.md): flings, then settles on a card.
-      .onScrollStop(() => {
-        InkMotion.settleShelf(this.shelfScroller, RECENT_CARD_WIDTH + Spacing.s4);
-      })
+      Row({ space: this.columns <= 2 ? Spacing.s3 : Spacing.s4 }) {
+        ForEach(this.recent.slice(0, this.recentCards()), (item: LibraryItem) => {
+          Row({ space: Spacing.s3 }) {
+            Stack() {
+              if (showsCover(item)) {
+                NotebookCover({ item: item })
+              } else if (item.kind !== 'notebook') {
+                InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 18 })
+              }
+            }
+            .width(44)
+            .height(58)
+            .borderRadius(item.kind === 'notebook' ? { topStart: LengthMetrics.vp(4), bottomStart: LengthMetrics.vp(4), topEnd: LengthMetrics.vp(8), bottomEnd: LengthMetrics.vp(8) } : 4)
+            .backgroundColor(item.kind === 'notebook' ? this.tileBackground(item) : this.c().page)
+            .border({ width: 1, color: this.c().outline })
+            .clip(true)
+            Column({ space: 2 }) {
+              Text(shownName(item))
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.headline)
+                .fontColor(this.c().onSurface)
+                .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.recentMeta(item))
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
+          .layoutWeight(1)
+          .padding(10)
+          .borderRadius(14)
+          .border({ width: 1, color: this.c().outline })
+          .backgroundColor(this.c().surfaceRaised)
+          .onClick(() => this.onOpenItem(item))
+          .accessibilityGroup(true)
+          .id(`recent-${item.path}`)
+        }, (item: LibraryItem) => `recent|${itemKey(item)}`)
+        // Keep the cards their width when fewer than the row holds.
+        ForEach(this.recentFillers(), (n: number) => {
+          Blank().layoutWeight(1)
+        }, (n: number) => `fill|${n}`)
+      }
+      .width('100%')
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s4 })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s4, 0))
     .id('recentStrip')
+  }
+
+  /** How many Recent cards fit: 4, or 2 on phones and narrow windows. */
+  private recentCards(): number {
+    return this.columns <= 2 ? 2 : 4;
+  }
+
+  private recentFillers(): number[] {
+    const out: number[] = [];
+    for (let i = Math.min(this.recent.length, this.recentCards()); i < this.recentCards(); i++) {
+      out.push(i);
+    }
+    return out;
+  }
+
+  /** "10 May · Physics": when it was last changed, and where it is ("Library" at the top). */
+  private recentMeta(item: LibraryItem): string {
+    const when = formatDate(item.modifiedMs, AppSettings.localeTag());
+    const cut = item.parent.lastIndexOf('/');
+    const where = item.parent.length === 0 ? this.text($r('app.string.lib4_library'), 'Library') :
+      cut < 0 ? item.parent : item.parent.substring(cut + 1);
+    return `${when} · ${isolate(where)}`;
   }
 
   @Builder
@@ -1144,6 +1217,59 @@ export struct LibraryView {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
   }
 
+  /**
+   * Flow 1 `import-interrupted`: after Stop import, how far it got ("18 of 43 from Goodnotes came over."), with Try
+   * again (the rest, into the same folder; nothing comes in twice) and Keep what came over (the banner's close).
+   */
+  @Builder
+  interruptedBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.lib4_import_unfinished'),
+        message: this.cameOver(),
+        actionLabel: $r('app.string.lib4_try_again'),
+        closable: true,
+        closeLabel: $r('app.string.lib4_keep_what_came'),
+        controlId: 'importInterrupted',
+        onAction: () => this.tryImportAgain(),
+        onClose: () => this.keepWhatCameOver()
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
+
+  private cameOver(): ResourceStr {
+    const job = ImportRunner.job;
+    if (job === null) {
+      return '';
+    }
+    const tag = AppSettings.localeTag();
+    return $r('app.string.lib4_import_came_over', job.progress.done.toLocaleString(tag),
+      job.uris.length.toLocaleString(tag), isolate(job.app.title));
+  }
+
+  private tryImportAgain(): void {
+    const job = ImportRunner.job;
+    this.interrupted = false;
+    if (job === null || ImportRunner.running() !== null) {
+      return;
+    }
+    ImportRunner.pending = ImportRunner.resumeOf(job);
+    this.importStart = null;
+    this.importApps = availableImportApps(this.api());
+    this.importOpen = true;
+  }
+
+  private keepWhatCameOver(): void {
+    const job = ImportRunner.job;
+    if (job !== null) {
+      job.settled = true;
+    }
+    this.interrupted = false;
+  }
+
   @Builder
   listView() {
     List() {
@@ -1335,7 +1461,9 @@ export struct LibraryView {
 
   /** The top one of the library's sheets, pickers and prompts closes (Back); false when none is open. */
   private closeOverlay(): boolean {
-    if (this.movePath.length > 0) {
+    if (this.promptMode === 'moveFolder') {
+      this.promptMode = '';
+    } else if (this.movePath.length > 0) {
       this.movePath = '';
     } else if (this.coverSheetItem !== null) {
       this.coverSheetItem = null;
@@ -1498,6 +1626,11 @@ export struct LibraryView {
     }
     api.createFolder(this.folderPath, name);
     bumpLibrary();
+    if (mode === 'moveFolder') {
+      this.loadMoveFolders();
+      this.moveTarget = this.folderPath.length === 0 ? name : `${this.folderPath}/${name}`;
+      return;
+    }
     this.folderPath = this.folderPath.length === 0 ? name : `${this.folderPath}/${name}`;
   }
 
@@ -1528,13 +1661,19 @@ export struct LibraryView {
   }
 
   private startMove(item: LibraryItem): void {
+    this.loadMoveFolders();
+    this.moveParent = item.parent;
+    this.moveName = item.name;
+    this.moveTarget = NO_MOVE_TARGET;
+    this.movePath = item.path;
+  }
+
+  private loadMoveFolders(): void {
     try {
       this.moveFolders = this.api().allFolders({ field: 'name', ascending: true, foldersFirst: true });
     } catch (e) {
       this.moveFolders = [];
     }
-    this.moveParent = item.parent;
-    this.movePath = item.path;
   }
 
   private finishMove(target: string): void {

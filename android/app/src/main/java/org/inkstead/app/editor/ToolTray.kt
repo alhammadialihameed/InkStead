@@ -162,6 +162,8 @@ fun ToolTray(
                 )
             }
             extra?.invoke()
+            // A phone's floating tray has no room for More tools after the colors; it keeps its place after the tools.
+            if (compact) moreTools?.invoke()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -179,7 +181,7 @@ fun ToolTray(
                 }
                 MoreColorsButton(onClick = onOpenPenBox)
                 // Flow 2 (`e2_write`): More tools comes last, after the colors.
-                moreTools?.invoke()
+                if (!compact) moreTools?.invoke()
                 if (compact) fingerDrawing?.let { (on, toggle) ->
                     Box(Modifier.size(width = 1.dp, height = 28.dp).background(ink.outline))
                     BarButton(R.drawable.ic_hand, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)

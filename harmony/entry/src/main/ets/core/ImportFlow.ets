@@ -54,6 +54,14 @@ export class ImportApp {
   }
 }
 
+/**
+ * Flow 1 (`import-options`, the reports): a handwriting app's files go into a new folder "Imported from Goodnotes".
+ * Other files go where Import was pressed; folders, app exports and archives make their own place in the core.
+ */
+export function importsIntoOwnFolder(app: ImportApp): boolean {
+  return app.pick === 'files' && app.id !== 'other';
+}
+
 /** The apps of the import sheet, in the order of the prototype's groups. */
 export const IMPORT_APPS: ImportApp[] = [
   new ImportApp('goodnotes', 'Goodnotes', 'G', 'handwriting', 'files', 'notebookImporter', ['.goodnotes']),

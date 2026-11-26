@@ -32,6 +32,13 @@ export struct TabletFrame {
   onQuickSwitch: () => void = () => {
   };
 
+  aboutToAppear(): void {
+    // The phone's Notes home is the side bar's job here: the library opens on All notes.
+    if (this.place === 'notes') {
+      this.place = 'allNotes';
+    }
+  }
+
   build() {
     SideBarContainer(SideBarContainerType.Embed) {
       Sidebar({
