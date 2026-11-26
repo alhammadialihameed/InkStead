@@ -97,7 +97,7 @@ export struct StudyTimerOverlay {
         Progress({ value: this.progress(), total: 100, type: ProgressType.Ring })
           .width(26)
           .height(26)
-          .color(this.timer.phase === 'focus' ? this.c().accent : StudyColors.GOOD)
+          .color(this.timer.phase === 'focus' ? this.c().accent : StudyColors.of(this.c()).good)
           .backgroundColor(this.c().outline)
           .style({ strokeWidth: 3 })
         Column() {

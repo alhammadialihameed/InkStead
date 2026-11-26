@@ -3,6 +3,7 @@
 import { BaseRow } from 'libinkstead_ohos.so';
 import { BaseFilterChip, FilterOp } from './BaseFile';
 import { formatMoment, msOf } from './Dates';
+import { ThemeColors } from '../design/Tokens';
 
 // Flow 3 (Markdown): what the table and kanban views of a base and the new note gallery draw on
 // top of the core. Column kinds, chip tones, the summary row, filters, the status cycle, kanban
@@ -108,19 +109,20 @@ export function statusIndex(value: string): number {
 }
 
 /**
- * Main's TONE map for a status: [chip background, chip text, kanban dot], light or dark; empty for
- * a value outside the cycle (the theme's neutral colors then).
+ * Main's TONE map for a status: [chip background, chip text, kanban dot], from the theme's status
+ * tokens (planned neutral, draft warning, in review accent, done success), so every theme keeps
+ * its contrast; empty for a value outside the cycle (the theme's neutral colors then).
  */
-export function statusColors(value: string, dark: boolean): string[] {
+export function statusColors(value: string, c: ThemeColors): string[] {
   switch (statusTone(value)) {
     case StatusTone.Planned:
-      return dark ? ['#263031', '#E5EDED', '#7B8E90'] : ['#E9EEEE', '#152022', '#9AA9AB'];
+      return [c.surfaceSunken, c.onSurface, c.outlineStrong];
     case StatusTone.Draft:
-      return dark ? ['#3A2908', '#F3C86E', '#E0A93A'] : ['#FBEDD0', '#5C3B00', '#D99A1E'];
+      return [c.warningContainer, c.onSurface, c.warning];
     case StatusTone.Review:
-      return dark ? ['#172A47', '#ADC6F2', '#6F95DA'] : ['#DDE7F7', '#173A73', '#3F6FC4'];
+      return [c.accentContainer, c.onAccentContainer, c.accent];
     case StatusTone.Done:
-      return dark ? ['#143220', '#9AD8AC', '#4CBB6C'] : ['#DCEFE0', '#14462A', '#2A9D4B'];
+      return [c.successContainer, c.onSurface, c.success];
     default:
       return [];
   }

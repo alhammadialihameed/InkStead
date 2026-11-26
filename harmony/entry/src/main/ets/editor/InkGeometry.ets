@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Affine, InkPoint, Rect } from 'libinkstead_ohos.so';
+import { Ink } from '../design/Tokens';
 
 // Small helpers for the editor. Stroke geometry itself comes from the core; these only map
 // between screen and page, test hits for the selection box and convert colors and tilt.
@@ -77,6 +78,9 @@ export function coreColor(rgb: string): string {
   const h = rgb.startsWith('#') ? rgb.substring(1) : rgb;
   return `#${h.substring(0, 6).toUpperCase()}FF`;
 }
+
+/** The default ink, the palette's black in the core's '#RRGGBBAA' (pens, text, shapes until chosen). */
+export const INK_BLACK_CORE: string = coreColor(Ink.inkBlack);
 
 /** The "#RRGGBB" part of a core color, for comparing swatches. */
 export function rgbPart(color: string): string {

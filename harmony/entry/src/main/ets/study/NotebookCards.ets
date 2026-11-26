@@ -14,6 +14,7 @@ import {
 import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { Study } from './StudyCore';
+import { INK_BLACK_CORE } from '../editor/InkGeometry';
 
 // M7 in the notebook (flow 6 "Make" and "Tape"): a lasso becomes a flashcard (LRN-06) or an
 // occlusion card (LRN-07), quick mode makes one card from every two lassos, tape on a page turns
@@ -181,7 +182,7 @@ export function strokesSvg(strokes: StrokeView[], m: number = 6): string {
     .toFixed(1)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${(b.width + 2 * m).toFixed(0)}" ` +
     `height="${(b.height + 2 * m).toFixed(0)}"><rect x="${(b.x - m).toFixed(1)}" y="${(b.y - m).toFixed(1)}" ` +
-    `width="${(b.width + 2 * m).toFixed(1)}" height="${(b.height + 2 * m).toFixed(1)}" fill="#FFFFFF"/>` +
+    `width="${(b.width + 2 * m).toFixed(1)}" height="${(b.height + 2 * m).toFixed(1)}" fill="#FFFFFF"/>` + // ink-content: the card picture's white paper (an SVG for the core)
     `${paths.join('')}</svg>`;
 }
 
@@ -196,7 +197,7 @@ export function writtenInk(strokes: number[][]): WrittenStroke[] {
     for (let i = 0; i + 1 < s.length; i += 2) {
       points.push({ x: s[i], y: s[i + 1], pressure: 0.5, altitude: 1.2, azimuth: 0, tMs: (i / 2) * 8 });
     }
-    return { style: { tool: 'ballpoint', color: '#1A1A1AFF', width: 1.5 }, points: points };
+    return { style: { tool: 'ballpoint', color: INK_BLACK_CORE, width: 1.5 }, points: points };
   });
 }
 

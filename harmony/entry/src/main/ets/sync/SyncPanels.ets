@@ -130,9 +130,11 @@ class Step {
 }
 
 // The six words sit on the QR code's white card in every theme.
+// ink-content-begin: the QR card: dark on white in every theme so a camera reads it
 const WORD_TILE: string = '#EEF2F2';
 const WORD_TEXT: string = '#152022';
 const WORD_NUMBER: string = '#5B6B6E';
+// ink-content-end
 
 const PAIR_STEPS: Step[] = [
   new Step(1, $r('app.string.pair_step1'), $r('app.string.pair_step1_body')),
@@ -367,7 +369,7 @@ export struct PairingPanel {
         .height(QR_VP * 0.2)
         .justifyContent(FlexAlign.Center)
         .borderRadius(Radius.s)
-        .backgroundColor('#FFFFFF')
+        .backgroundColor('#FFFFFF') // ink-content: the QR card: dark on white in every theme so a camera reads it
         .accessibilityLevel('no')
       } else {
         LoadingProgress().width(48).height(48).color(this.c().accent)
@@ -377,7 +379,7 @@ export struct PairingPanel {
     .height(QR_VP + Spacing.s8)
     .borderRadius(Radius.l)
     // A QR code needs dark on light in every theme.
-    .backgroundColor('#FFFFFF')
+    .backgroundColor('#FFFFFF') // ink-content: the QR card: dark on white in every theme so a camera reads it
     .border({ width: 1, color: this.c().outline })
     .alignSelf(ItemAlign.Center)
 
