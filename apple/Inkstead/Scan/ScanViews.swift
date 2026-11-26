@@ -45,15 +45,15 @@ struct ScanFlowView: View {
             }
             .inkThemed()
         }
-        .alert(
+        .inkAlert(
             Text(verbatim: ScanL10n.format("Discard %lld scanned pages?", session.pages.count)),
-            isPresented: $session.confirmsDiscard
-        ) {
-            Button(role: .cancel) {} label: { Text(scan: "Keep scanning") }
-            Button(role: .destructive) { onFinish(nil) } label: { Text(scan: "Discard") }
-        } message: {
-            Text(scan: "They are not saved anywhere yet.")
-        }
+            isPresented: $session.confirmsDiscard,
+            message: Text(scan: "They are not saved anywhere yet."),
+            actions: [
+                InkAlertAction(Text(scan: "Keep scanning"), role: .cancel),
+                InkAlertAction(Text(scan: "Discard"), role: .destructive) { onFinish(nil) },
+            ]
+        )
     }
 
     private func close() {
@@ -104,14 +104,13 @@ struct ScanReviewView: View {
 
     private var topBar: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Button(action: onClose) {
+            InkTapArea(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text(scan: "Cancel scan"))
             .accessibilityIdentifier("scan.cancel")
             VStack(alignment: .leading, spacing: 0) {
@@ -129,7 +128,7 @@ struct ScanReviewView: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: Tokens.Spacing.s2)
             if ScanCamera.isAvailable {
-                Button(action: session.addPages) {
+                InkTapArea(action: session.addPages) {
                     Label { Text(scan: "Add pages") } icon: { Image(systemName: "plus") }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
@@ -140,10 +139,9 @@ struct ScanReviewView: View {
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("scan.addPages")
             }
-            Button(action: session.openSave) {
+            InkTapArea(action: session.openSave) {
                 Text(verbatim: ScanL10n.format("Save %lld pages", session.pages.count))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onAccent)
@@ -153,7 +151,6 @@ struct ScanReviewView: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(session.pages.isEmpty || session.isCropping)
             .opacity(session.pages.isEmpty || session.isCropping ? 0.5 : 1)
             .accessibilityIdentifier("scan.save")
@@ -167,7 +164,8 @@ struct ScanReviewView: View {
 
     private var stage: some View {
         ZStack(alignment: .bottom) {
-            Color(white: 0.16).ignoresSafeArea(edges: .bottom)
+            // The camera's stage is dark in every theme: the dark set's surface.
+            Tokens.Theme.dark.colors.surface.ignoresSafeArea(edges: .bottom)
             if let page = session.current {
                 VStack(spacing: Tokens.Spacing.s3) {
                     pill(page)
@@ -267,7 +265,7 @@ struct ScanPageStrip: View {
 
     private func thumb(_ page: ScanPage, index: Int) -> some View {
         let on = index == session.selected
-        return Button {
+        return InkTapArea {
             session.select(index)
         } label: {
             VStack(spacing: 4) {
@@ -289,7 +287,6 @@ struct ScanPageStrip: View {
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(on ? colors.surfaceRaised : .clear))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .draggable(page.id.uuidString) {
             session.previews[page.id].map { Image(uiImage: $0).resizable().aspectRatio(contentMode: .fit).frame(width: 80) }
         }
@@ -320,7 +317,7 @@ struct ScanPageStrip: View {
     }
 
     private func moveButton(_ symbol: String, key: String, id: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button {
+        InkTapArea {
             withInkAnimation(Tokens.Motion.select, action)
         } label: {
             Image(systemName: symbol)
@@ -332,7 +329,6 @@ struct ScanPageStrip: View {
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(Text(scan: key))
@@ -381,7 +377,7 @@ struct ScanToolBar: View {
             tool("Rotate", "rotate.left", id: "scan.rotate", action: session.rotate)
             separator
             filters
-            Button(action: session.filterAll) {
+            InkTapArea(action: session.filterAll) {
                 Text(scan: "Use for all pages")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.accent)
@@ -389,7 +385,6 @@ struct ScanToolBar: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("scan.filter.all")
             separator
             if ScanCamera.isAvailable {
@@ -408,7 +403,7 @@ struct ScanToolBar: View {
         HStack(spacing: 2) {
             ForEach(ScanFilter.allCases) { filter in
                 let on = session.current?.filter == filter
-                Button { session.setFilter(filter) } label: {
+                InkTapArea { session.setFilter(filter) } label: {
                     Text(verbatim: filter.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
@@ -424,7 +419,6 @@ struct ScanToolBar: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("scan.filter.\(filter.rawValue)")
             }
@@ -437,7 +431,7 @@ struct ScanToolBar: View {
     }
 
     private func tool(_ key: String, _ symbol: String, id: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol).font(.body.weight(.medium))
                 Text(scan: key).font(.caption2.weight(.semibold)).lineLimit(1)
@@ -447,7 +441,6 @@ struct ScanToolBar: View {
             .frame(minWidth: 52, minHeight: Tokens.Size.hitTarget + 6)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 }
@@ -483,7 +476,8 @@ struct ScanCropStage: View {
                     path.addLines(points)
                     path.closeSubpath()
                 }
-                .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
+                .fill(Tokens.Ink.inkBlack, style: FillStyle(eoFill: true))
+                .opacity(0.45)
                 .accessibilityHidden(true)
                 Path { path in
                     path.addLines(points)
@@ -493,7 +487,7 @@ struct ScanCropStage: View {
                 .accessibilityHidden(true)
                 ForEach(0..<4, id: \.self) { corner in
                     Circle()
-                        .fill(Color.white)
+                        .fill(CropHandlesTokens.handleFill(colors))
                         .overlay(Circle().strokeBorder(colors.accent, lineWidth: 3))
                         .frame(width: 28, height: 28)
                         .frame(width: 48, height: 48)
@@ -604,7 +598,7 @@ struct CameraOffView: View {
     }
 
     private func wide(_ key: String, filled: Bool, plain: Bool = false, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             Text(scan: key)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(filled ? colors.onAccent : plain ? colors.onSurfaceMuted : colors.onSurface)
@@ -619,7 +613,6 @@ struct CameraOffView: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 }

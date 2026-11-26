@@ -103,15 +103,15 @@ enum ScanSamples {
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let cg = context.cgContext
-            UIColor(red: 0.16, green: 0.17, blue: 0.18, alpha: 1).setFill()
+            UIColor(red: 0.16, green: 0.17, blue: 0.18, alpha: 1).setFill() // ink-content: a made-up photo for the simulator: a dark desk
             cg.fill(CGRect(origin: .zero, size: size))
             let paper = CGSize(width: 1100, height: 1556)
             cg.translateBy(x: size.width / 2, y: size.height / 2)
             cg.rotate(by: tilt)
             cg.translateBy(x: -paper.width / 2, y: -paper.height / 2)
-            UIColor(red: 0.97, green: 0.95, blue: 0.90, alpha: 1).setFill()
+            UIColor(red: 0.97, green: 0.95, blue: 0.90, alpha: 1).setFill() // ink-content: a made-up photo for the simulator: a sheet of paper
             cg.fill(CGRect(origin: .zero, size: paper))
-            let ink = UIColor(red: 0.08, green: 0.1, blue: 0.12, alpha: 1)
+            let ink = UIColor(red: 0.08, green: 0.1, blue: 0.12, alpha: 1) // ink-content: a made-up photo for the simulator: the printed words
             (title as NSString).draw(at: CGPoint(x: 90, y: 110), withAttributes: [
                 .font: UIFont.systemFont(ofSize: 64, weight: .bold), .foregroundColor: ink,
             ])
