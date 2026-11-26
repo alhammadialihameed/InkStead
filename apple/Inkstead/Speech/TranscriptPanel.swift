@@ -74,7 +74,8 @@ struct TranscriptPanel: View {
             isPresented: Binding(get: { editingCue != nil }, set: { if !$0 { editingCue = nil } }),
             actions: [
                 InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
-                InkAlertAction(Text(verbatim: SpeechL10n.tr("Save"))) { saveCue() },
+                // The alert clears `editingCue` as it closes, before the action runs: the cue is taken here.
+                InkAlertAction(Text(verbatim: SpeechL10n.tr("Save"))) { [cue = editingCue] in saveCue(cue) },
             ],
             field: AnyView(InkTextField(Text(verbatim: SpeechL10n.tr("Text")), text: $editText, kind: .multiline))
         )
@@ -803,8 +804,8 @@ struct TranscriptPanel: View {
         if let first = matches.first, let recording { model.play(recording, from: first.atMs) }
     }
 
-    private func saveCue() {
-        guard let cue = editingCue, let library = model.speechLibrary, let audioPath else { return }
+    private func saveCue(_ cue: InkTranscriptCue?) {
+        guard let cue, let library = model.speechLibrary, let audioPath else { return }
         do {
             transcript = try library.editTranscriptCue(audioPath: audioPath, cue: cue.index, text: editText, pauseMs: settings.pauseMs)
         } catch {

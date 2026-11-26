@@ -82,8 +82,9 @@ private struct VoiceConversationView: View {
             message: Text(speech: "Its audio and transcript go to the trash."),
             actions: [
                 InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel) { deleting = nil },
-                InkAlertAction(Text(verbatim: SpeechL10n.tr("Delete")), role: .destructive) {
-                    if let deleting { model.delete(deleting) }
+                // The alert clears `deleting` as it closes, before the action runs: the message is taken here.
+                InkAlertAction(Text(verbatim: SpeechL10n.tr("Delete")), role: .destructive) { [target = deleting] in
+                    if let target { model.delete(target) }
                     deleting = nil
                 },
             ]

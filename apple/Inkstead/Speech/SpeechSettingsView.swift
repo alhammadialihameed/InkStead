@@ -91,8 +91,9 @@ struct SpeechSettingsView: View {
             message: Text(speech: "Recordings stay; you can download the model again."),
             actions: [
                 InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel) { deleting = nil },
-                InkAlertAction(Text(verbatim: SpeechL10n.tr("Delete")), role: .destructive) {
-                    if let deleting { delete(deleting) }
+                // The alert clears `deleting` as it closes, before the action runs: the model is taken here.
+                InkAlertAction(Text(verbatim: SpeechL10n.tr("Delete")), role: .destructive) { [target = deleting] in
+                    if let target { delete(target) }
                     deleting = nil
                 },
             ]
