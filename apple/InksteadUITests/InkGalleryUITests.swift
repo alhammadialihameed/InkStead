@@ -64,6 +64,25 @@ final class InkGalleryUITests: XCTestCase {
         "testWidthPickerAndSliderReadMillimeters": "Width picker, Width slider",
         "testToolButtonsChooseAndDrawWithFingerToggles": "Tool button",
         "testTheQuickPalettePicksAndCloses": "Quick palette",
+        "testTheRecordingCapsuleOpensItsCardAndPauses": "Recording bar",
+        "testThePlayerPlaysAndSkips": "Audio player",
+        "testATranscriptPassagePlaysFromHere": "Transcript",
+        "testASourceIsALinkThatOpensItsSpot": "Assistant messages",
+        "testRecognitionPicksAnAlternativeAndInserts": "Recognition result",
+        "testTheAskCardSendsAQuestionAndPutsTheAnswerOnThePage": "Ask card",
+        "testViewTabsChooseAndActionItemsCheck": "Note views panel",
+        "testTheCameraFlashSwitchesAndTheShutterTakesAPage": "Camera controls",
+        "testCropRatiosChooseOneAndTheCornerIsNamed": "Crop handles",
+        "testPairingReadsItsDigitsAndTheCameraReadsTheCode": "QR pairing",
+        "testARecoveryWordIsCheckedWhenTypedBack": "Recovery code",
+        "testDeviceRowsReadTheirStateAndOpen": "Device row",
+        "testTheRoleChipChangesARoleAndARequestIsLetIn": "Sharing row",
+        "testAuthorsCanBeHidden": "Author colors",
+        "testTheLockSaysWhyItDidNotUnlock": "App lock",
+        "testOnboardingContinueWaitsForAChoice": "Onboarding step",
+        "testTheWidgetsButtonsAndTodayRead": "Widget",
+        "testTheLiveActivityPausesAndEnds": "Live Activity",
+        "testTheControlReadsItsNameAndApp": "Control Center control",
         "testTheTrayChoosesPensAndAColorTakesTheBallpoint": "Tool tray",
         "testThePenBoxChoosesSavesAndMoves": "Pen box",
         "testTheColorPickerSwitchesTabsAndChooses": "Color picker",
@@ -845,6 +864,219 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertFalse(lined.isSelected)
         XCTAssertEqual(app.staticTexts["gallery.templates.log"].label, "Paper grid")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weekly review'")).firstMatch.isEnabled)
+    }
+
+    // MARK: Group 8 Recording and assistant
+
+    /// Recording bar: the capsule opens the card; Pause turns Mark moment off; Stop closes the card.
+    func testTheRecordingCapsuleOpensItsCardAndPauses() {
+        let capsule = app.buttons["gallery.recording.capsule"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 3))
+        XCTAssertEqual(capsule.label, "Recording, 12 minutes 48 seconds")
+        capsule.tap()
+        let mark = app.buttons["gallery.recording.mark"]
+        XCTAssertTrue(mark.waitForExistence(timeout: 3))
+        mark.tap()
+        XCTAssertEqual(app.staticTexts["gallery.recording.log"].label, "Recording on, card open, marks 2")
+        app.buttons["gallery.recording.pause"].tap()
+        XCTAssertFalse(mark.isEnabled, "nothing is recorded while paused")
+        XCTAssertEqual(capsule.label, "Paused, 12 minutes 48 seconds")
+        app.buttons["gallery.recording.stop"].tap()
+        XCTAssertEqual(app.staticTexts["gallery.recording.log"].label, "Recording paused, card closed, marks 2")
+    }
+
+    /// Audio player: Play turns into Pause; the skip buttons read their seconds and move the position.
+    func testThePlayerPlaysAndSkips() {
+        let play = app.buttons["Play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
+        play.tap()
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.exists)
+        app.buttons["Back 15 seconds"].firstMatch.tap()
+        app.buttons["Forward 15 seconds"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.player.log"].label, "Player playing, skips 2, speed 1")
+        XCTAssertTrue(app.buttons["Forward 20 seconds"].firstMatch.exists, "a skip time without its own symbol is still named")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Play'")).element(boundBy: 0).isEnabled,
+                       "the fetching player's Play is dimmed")
+    }
+
+    /// Transcript: a passage is one element that plays from there and reads as selected while it plays.
+    func testATranscriptPassagePlaysFromHere() {
+        let first = app.buttons["gallery.transcript.0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["gallery.transcript.1"].isSelected)
+        first.tap()
+        XCTAssertEqual(app.staticTexts["gallery.transcript.log"].label, "Playing passage 0, edits 0")
+        XCTAssertTrue(first.isSelected)
+        XCTAssertFalse(app.buttons["gallery.transcript.1"].isSelected)
+    }
+
+    /// Assistant messages: a source is a link with its place, and opens it.
+    func testASourceIsALinkThatOpensItsSpot() {
+        let source = app.links["Source 1, Lab 4, page 2"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 3))
+        source.tap()
+        XCTAssertEqual(app.staticTexts["gallery.message.log"].label, "Opened source 1")
+    }
+
+    /// Recognition result: picking an alternative selects it; Insert works; without text Insert is dimmed.
+    func testRecognitionPicksAnAlternativeAndInserts() {
+        let length = app.buttons["length"].firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 3))
+        length.tap()
+        XCTAssertTrue(app.buttons["length"].firstMatch.isSelected)
+        app.buttons["Insert into note"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.recognition.log"].label, "Picked 0, inserted")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Insert into note'")).element(boundBy: 1).isEnabled)
+    }
+
+    /// Ask card: Send waits for a question; a suggestion fills it; the answer goes on the page.
+    func testTheAskCardSendsAQuestionAndPutsTheAnswerOnThePage() {
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 3))
+        XCTAssertFalse(send.isEnabled, "nothing to send yet")
+        app.buttons["Explain this step"].firstMatch.tap()
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        let put = app.buttons["Put on page"].firstMatch
+        XCTAssertTrue(put.waitForExistence(timeout: 3))
+        put.tap()
+        XCTAssertEqual(app.staticTexts["gallery.ask.log"].label, "Answer shown, placed yes")
+    }
+
+    /// Note views panel: tabs choose one view; an action item checks; Update works.
+    func testViewTabsChooseAndActionItemsCheck() {
+        let actions = app.buttons["gallery.views.tab1"]
+        XCTAssertTrue(actions.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["gallery.views.tab0"].isSelected)
+        actions.tap()
+        XCTAssertTrue(actions.isSelected)
+        XCTAssertEqual(actions.value as? String, "2 of 4")
+        app.buttons["gallery.views.item"].tap()
+        app.buttons["Update"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.views.log"].label, "Tab 1, item done, updated 1")
+    }
+
+    // MARK: Group 9 Security, devices, sharing and onboarding
+
+    /// Camera controls: Flash is a switch; the shutter takes a page; the waiting shutter is dimmed.
+    func testTheCameraFlashSwitchesAndTheShutterTakesAPage() {
+        let flash = app.descendants(matching: .any)["gallery.camera.flash"]
+        XCTAssertTrue(flash.waitForExistence(timeout: 3))
+        XCTAssertEqual(flash.value as? String, "Off")
+        flash.tap()
+        XCTAssertEqual(flash.value as? String, "On")
+        app.buttons["gallery.camera.shutter"].tap()
+        XCTAssertEqual(app.staticTexts["gallery.camera.log"].label, "Flash on, pages 4, opened 0")
+        XCTAssertEqual(app.buttons["gallery.camera.last"].label, "4 pages, open review")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Take page'")).element(boundBy: 1).isEnabled)
+    }
+
+    /// Crop handles: a corner is named; the ratios choose one.
+    func testCropRatiosChooseOneAndTheCornerIsNamed() {
+        let corner = app.descendants(matching: .any)["gallery.crop.corner"]
+        XCTAssertTrue(corner.waitForExistence(timeout: 3))
+        XCTAssertEqual(corner.label, "Top left corner")
+        XCTAssertTrue(app.buttons["Square"].firstMatch.isSelected)
+        app.buttons["4:3"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["4:3"].firstMatch.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.crop.log"].label, "Corner moved 0, ratio 2")
+    }
+
+    /// QR pairing: the digits are read one by one in two groups; the camera says when the code is read.
+    func testPairingReadsItsDigitsAndTheCameraReadsTheCode() {
+        let digits = app.staticTexts["gallery.pairing.digits"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 3))
+        XCTAssertEqual(digits.label, "4 8 2, 9 1 3")
+        XCTAssertTrue(app.descendants(matching: .any)["Word 1, harbor"].exists)
+        let camera = app.descendants(matching: .any)["gallery.pairing.camera"]
+        camera.tap()
+        XCTAssertEqual(camera.label, "Code read")
+    }
+
+    /// Recovery code: the twelve words read with their numbers; a word typed back is checked.
+    func testARecoveryWordIsCheckedWhenTypedBack() {
+        XCTAssertTrue(app.descendants(matching: .any)["9, ripple"].waitForExistence(timeout: 3))
+        let field = app.textFields.firstMatch
+        field.tap()
+        field.typeText("ripple")
+        XCTAssertEqual(app.staticTexts["gallery.recovery.log"].label, "Word 9 right")
+    }
+
+    /// Device row: the state is read in words; a row opens; a device being revoked is dimmed.
+    func testDeviceRowsReadTheirStateAndOpen() {
+        let phone = app.buttons["gallery.device.phone"]
+        XCTAssertTrue(phone.waitForExistence(timeout: 3))
+        XCTAssertTrue(phone.label.contains("Syncing"), phone.label)
+        phone.tap()
+        XCTAssertEqual(app.staticTexts["gallery.device.log"].label, "Opened iPhone")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mac'")).firstMatch.isEnabled)
+    }
+
+    /// Sharing row: the role chip opens the roles; a join request is let in.
+    func testTheRoleChipChangesARoleAndARequestIsLetIn() {
+        let role = app.buttons["Role"].firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 3))
+        role.tap()
+        app.buttons["Can view"].firstMatch.tap()
+        app.buttons["Let in"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sharing.log"].label, "Noor Can view, request let in")
+    }
+
+    /// Author colors: Hide turns the colors off.
+    func testAuthorsCanBeHidden() {
+        let hide = app.buttons["Hide"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 3))
+        hide.tap()
+        XCTAssertEqual(app.staticTexts["gallery.authors.log"].label, "Authors hidden")
+    }
+
+    /// App lock: a failed Face ID says why and offers the passcode.
+    func testTheLockSaysWhyItDidNotUnlock() {
+        let unlock = app.buttons["Unlock with Face ID"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 3))
+        unlock.tap()
+        XCTAssertEqual(app.staticTexts["gallery.lock.log"].label, "Tries 1")
+        XCTAssertTrue(app.buttons["Use passcode"].firstMatch.exists)
+    }
+
+    /// Onboarding step: Continue waits for a choice, then moves on.
+    func testOnboardingContinueWaitsForAChoice() {
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertFalse(next.isEnabled)
+        app.buttons["Left"].firstMatch.tap()
+        XCTAssertTrue(next.isEnabled)
+        next.tap()
+        XCTAssertEqual(app.staticTexts["gallery.onboarding.log"].label, "Step 3, hand Left")
+    }
+
+    // MARK: Group 10 System
+
+    /// Widget: Write and Type are buttons; an overdue task says so in words.
+    func testTheWidgetsButtonsAndTodayRead() {
+        let write = app.buttons["gallery.widget.write"]
+        XCTAssertTrue(write.waitForExistence(timeout: 3))
+        XCTAssertEqual(write.label, "Write")
+        write.tap()
+        XCTAssertEqual(app.staticTexts["gallery.widget.log"].label, "Opened write")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Overdue'")).firstMatch.exists)
+    }
+
+    /// Live Activity: Pause turns into Resume; Leave focus ends it.
+    func testTheLiveActivityPausesAndEnds() {
+        let pause = app.buttons["gallery.activity.pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 3))
+        pause.tap()
+        XCTAssertEqual(pause.label, "Resume")
+        app.buttons["Leave focus"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.activity.log"].label, "Timer ended")
+    }
+
+    /// Control Center control: one element with its name and the app.
+    func testTheControlReadsItsNameAndApp() {
+        let control = app.descendants(matching: .any)["gallery.control"]
+        XCTAssertTrue(control.waitForExistence(timeout: 3))
+        XCTAssertTrue(control.label.contains("Quick note") && control.label.contains("Inkstead"), control.label)
     }
 
     // MARK: Group 5, batch B
