@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// Marking words in the PDF reader (flow 4, Mark A1, P1, P4, P5): the selection bar without mark buttons, a color that
+/// highlights and opens the editor, More with Underline, Search the book and Share, the Look up card that asks before
+/// Safari, and the Pencil writing while reading.
+final class PDFSelectionUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo.coreGaps"]
+        app.launchArguments += UITestLaunch.fresh()
+        app.launchArguments += ["-pdf.readerHint.shown", "YES"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        return app
+    }
+
+    /// Opens Mechanics.pdf and long presses a line of its first page: the selection bar.
+    @MainActor
+    private func selectALine(_ app: XCUIApplication) throws -> XCUIElement {
+        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mechanics")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 20), "the PDF is not in the library")
+        item.tap()
+        let opened = app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20)
+        if !opened, app.descendants(matching: .any)["pdf.damaged"].exists {
+            throw XCTSkip("this build has no PDF engine (apple/scripts/fetch-pdfium.sh, then generate.sh)")
+        }
+        XCTAssertTrue(opened, "PDF not opened")
+        sleep(1)
+        let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).press(forDuration: 1.0)
+        let bar = app.descendants(matching: .any)["pdf.selectionBar"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "no selection bar")
+        return bar
+    }
+
+    /// The editor by the words: its style control and the named colors.
+    @MainActor
+    private func editor(_ app: XCUIApplication) -> XCUIElement {
+        app.otherElements["pdf.highlight.kind"].firstMatch
+    }
+
+    /// One tap on a color highlights the words and opens the editor with that color chosen by name.
+    @MainActor
+    func testAColorHighlightsAndOpensTheEditor() throws {
+        let app = launch()
+        let bar = try selectALine(app)
+        XCTAssertFalse(app.buttons["pdf.mark.strikethrough"].exists, "Strikethrough is still on the bar")
+        XCTAssertFalse(bar.buttons["pdf.mark.underline"].exists, "Underline is still on the bar")
+        let pink = app.buttons["pdf.highlight.pink"].firstMatch
+        XCTAssertTrue(pink.exists, "no Pink on the bar")
+        pink.tap()
+        XCTAssertTrue(editor(app).waitForExistence(timeout: 5), "the editor did not open after a color")
+        let chosen = app.buttons["pdf.highlight.color.pink"].firstMatch
+        XCTAssertTrue(chosen.waitForExistence(timeout: 3), "no named color rows")
+        XCTAssertTrue(chosen.isSelected, "Pink is not the chosen color")
+        XCTAssertTrue(app.buttons["pdf.highlight.flashcard"].exists, "no Flashcard in the editor")
+        XCTAssertTrue(app.buttons["pdf.highlight.delete"].exists, "no Delete in the editor")
+        app.buttons["pdf.highlight.done"].firstMatch.tap()
+        XCTAssertTrue(editor(app).waitForNonExistence(timeout: 3), "Done did not close the editor")
+
+        // A tap on the highlight opens it again.
+        app.descendants(matching: .any)["pdf.pages"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).tap()
+        XCTAssertTrue(editor(app).waitForExistence(timeout: 5), "a tap on the highlight did not open it")
+    }
+
+    /// P4: More holds Underline, Search the book and Share; Underline opens the editor on Underline, where Strike is.
+    @MainActor
+    func testSelectionMoreHasUnderlineSearchAndShare() throws {
+        let app = launch()
+        _ = try selectALine(app)
+        app.buttons["pdf.selection.more"].firstMatch.tap()
+        let underline = app.buttons["pdf.mark.underline"].firstMatch
+        XCTAssertTrue(underline.waitForExistence(timeout: 5), "no Underline in More")
+        XCTAssertTrue(app.buttons["pdf.selection.searchBook"].firstMatch.exists, "no Search the book in More")
+        XCTAssertTrue(app.descendants(matching: .any)["pdf.selection.share"].firstMatch.exists, "no Share in More")
+        underline.tap()
+        let kind = editor(app)
+        XCTAssertTrue(kind.waitForExistence(timeout: 5), "the editor did not open after Underline")
+        XCTAssertTrue(kind.buttons["Underline"].isSelected, "the mark is not an underline")
+        kind.buttons["Strike"].tap()
+        XCTAssertTrue(kind.buttons["Strike"].waitUntilSelected(true), "the mark did not become a strikethrough")
+        app.buttons["pdf.highlight.done"].firstMatch.tap()
+        XCTAssertTrue(kind.waitForNonExistence(timeout: 3))
+    }
+
+    /// Search the book from More: the search panel with the selected words.
+    @MainActor
+    func testSearchTheBookOpensTheSearchWithTheWords() throws {
+        let app = launch()
+        _ = try selectALine(app)
+        app.buttons["pdf.selection.more"].firstMatch.tap()
+        let search = app.buttons["pdf.selection.searchBook"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        let field = app.descendants(matching: .any)["pdf.search.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the search panel did not open (the reader follows model.searchRequest)")
+        XCTAssertFalse((field.value as? String ?? "").isEmpty, "the search has no words")
+    }
+
+    /// P5: the Look up card with This book, My notes and the web; the web asks before Safari opens.
+    @MainActor
+    func testLookUpOffersThisBookMyNotesAndTheWebAndAsksBeforeSafari() throws {
+        let app = launch()
+        _ = try selectALine(app)
+        app.buttons["pdf.selection.lookUp"].firstMatch.tap()
+        let card = app.descendants(matching: .any)["pdf.lookUp"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "no Look up card")
+        for row in ["Search this book", "My notes", "Search the web"] {
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch.exists, "no \(row)")
+        }
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Search the web")).firstMatch.tap()
+        let open = app.buttons["Open Safari"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "the web did not ask first")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(open.waitForNonExistence(timeout: 3), "Cancel did not close the question")
+        XCTAssertTrue(card.exists, "Cancel closed the card too")
+    }
+
+    /// P1: while reading, a finger does not write (it selects and scrolls). The Pencil writing is covered by the
+    /// unit tests; the simulator has no Pencil.
+    @MainActor
+    func testThePencilWritesInReadingMode() throws {
+        let app = launch()
+        _ = try selectALine(app)
+        app.descendants(matching: .any)["pdf.pages"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+        pages.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.55)))
+        let annotate = app.buttons["pdf.annotate"].firstMatch
+        XCTAssertTrue(annotate.waitForExistence(timeout: 5))
+        annotate.tap()
+        let undo = app.buttons["pdf.undo"].firstMatch
+        if undo.waitForExistence(timeout: 3) {
+            XCTAssertFalse(undo.isEnabled, "a finger wrote while reading")
+        }
+        throw XCTSkip("the Pencil writing while reading needs a device with an Apple Pencil")
+    }
+}
+
+private extension XCUIElement {
+    /// Waits until the element is (or is not) selected.
+    func waitUntilSelected(_ selected: Bool, timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "isSelected == %@", NSNumber(value: selected))
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: self)], timeout: timeout) == .completed
+    }
+}
