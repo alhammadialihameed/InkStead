@@ -31,7 +31,7 @@ struct NotebookEditorScreen: View {
                 } description: {
                     Text(failure)
                 } actions: {
-                    Button(action: onClose) { origin.map { Text(verbatim: $0) } ?? Text("Back") }
+                    InkButton(variant: .quiet, action: onClose) { origin.map { Text(verbatim: $0) } ?? Text("Back") }
                 }
                 .background(colors.surface)
             } else {
@@ -176,7 +176,7 @@ struct NotebookEditorView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showsPanel = false }
+                            InkBarButton("Done") { showsPanel = false }
                         }
                     }
             }
@@ -226,14 +226,12 @@ struct NotebookEditorView: View {
                 .inkThemed()
             }
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
@@ -291,7 +289,7 @@ struct NotebookEditorView: View {
         .inkAnimation(Tokens.Motion.bar, value: model.find.isOpen)
         // ⌘⇧F turns focus mode on and off.
         .background {
-            Button("") { FocusMode.shared.isActive.toggle() }
+            InkMenuItemButton("") { FocusMode.shared.isActive.toggle() }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -442,8 +440,9 @@ struct NotebookEditorView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
             if model.showsSqueezePalette {
-                Color.black.opacity(0.001)
+                Color.clear
                     .ignoresSafeArea()
+                    .contentShape(Rectangle())
                     .onTapGesture { model.showsSqueezePalette = false }
                 SqueezePalette(model: model)
                     .position(model.squeezePoint ?? CGPoint(x: 200, y: 200))
@@ -781,7 +780,7 @@ private struct EditorTitleBar: View {
     /// The microphone (AUD-01): starts a recording, or opens its card.
     private var recordButton: some View {
         let here = recorder.isRecording(in: model.notebookID)
-        return Button {
+        return InkTapArea {
             if here {
                 model.audio.showsRecordingCard.toggle()
             } else {
@@ -795,7 +794,6 @@ private struct EditorTitleBar: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(audio: here ? "Recording controls" : "Record"))
         .accessibilityAddTraits(here ? .isSelected : [])
         .accessibilityIdentifier("editor.record")
@@ -826,7 +824,7 @@ private struct EditorTitleBar: View {
     }
 
     private func insertButton(_ key: String, text: Text, id: String, icon: InkIcon, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             InkIconView(icon: icon, size: 21)
                 .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 38, height: 38)
@@ -834,7 +832,6 @@ private struct EditorTitleBar: View {
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(text)
         .largeToolbarLabel(text)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -894,7 +891,7 @@ private struct EditorTitleBar: View {
             // A planner's dates stay on top (flow 9).
             if model.hasCanvas, model.isPlanner, !asSheet {
                 HStack {
-                    Button(CanvasL10n.tr("Today"), systemImage: "calendar") { pick { model.goToToday() } }
+                    InkButton(CanvasL10n.tr("Today"), systemImage: "calendar", variant: .quiet) { pick { model.goToToday() } }
                     Spacer()
                     PlannerCalendarMenu(model: model)
                 }
@@ -1050,9 +1047,9 @@ private struct BarButton<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             content()
-                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .background(
                     RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
@@ -1060,7 +1057,6 @@ private struct BarButton<Label: View>: View {
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .largeToolbarLabel(label)
         .accessibilityIdentifier(id)
@@ -1102,7 +1098,7 @@ private struct StudyBarPill: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             // At the accessibility sizes the bar has no room for the name:
             // the symbol alone, read by its name.
             Group {
@@ -1113,18 +1109,17 @@ private struct StudyBarPill: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isOn ? (tint == .tape ? Color(hex: 0x3D2F00) : colors.onAccentContainer) : colors.onSurface)
+            .foregroundStyle(isOn ? (tint == .tape ? Tokens.Ink.inkBlack : colors.onAccentContainer) : colors.onSurface)
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isOn ? (tint == .tape ? Color(hex: 0xFFE9A8) : colors.accentContainer) : Color.clear)
+                    .fill(isOn ? (tint == .tape ? TapeStripTokens.fill(colors) : colors.accentContainer) : Color.clear)
             )
             // Tapped in 44 pt; the pill stays 36 pt.
             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel(Text(s: key))
         .largeToolbarLabel(Text(s: key))
@@ -1148,7 +1143,7 @@ struct ToastView: View {
             Text(toast.message)
                 .font(.subheadline)
             if let action = toast.actionTitle {
-                Button(action, action: onAction)
+                InkTapArea(action: onAction) { Text(action) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accentContainer)
                     .accessibilityIdentifier(actionID)
@@ -1176,7 +1171,7 @@ private struct SelectionBar: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .padding(.horizontal, Tokens.Spacing.s3)
             Rectangle().fill(colors.outline).frame(width: 1, height: 28)
-            Button(role: .destructive, action: model.deleteSelection) {
+            InkTapArea(role: .destructive, action: model.deleteSelection) {
                 Label("Delete", systemImage: "trash")
                     .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.medium))
@@ -1185,7 +1180,7 @@ private struct SelectionBar: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
             }
             .accessibilityIdentifier("selection.delete")
-            Button(action: model.clearSelection) {
+            InkTapArea(action: model.clearSelection) {
                 Text("Done")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.accent)
@@ -1194,7 +1189,6 @@ private struct SelectionBar: View {
             }
             .accessibilityIdentifier("selection.done")
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, Tokens.Spacing.s2)
         .padding(.vertical, Tokens.Spacing.s1)
         .background(

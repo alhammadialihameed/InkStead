@@ -149,14 +149,13 @@ struct PageOverviewView: View {
 
     /// A text button in the header with a 44 pt target (HIG, Buttons).
     private func headerButton(_ title: Text, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             title
                 .foregroundStyle(colors.accent)
                 .padding(.horizontal, Tokens.Spacing.s2)
                 .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier(id)
     }
 
@@ -209,16 +208,16 @@ struct PageOverviewView: View {
 
     /// Move to (`e2-overview-select`): the other notebooks, then New notebook….
     private var moveToMenu: some View {
-        Menu {
+        InkMenuButton {
             ForEach(model.otherNotebooks()) { notebook in
-                Button {
+                InkMenuItemButton {
                     finishMove { model.movePages(chosen, to: notebook) }
                 } label: {
                     Label(notebook.title, systemImage: "book.closed")
                 }
             }
             Divider()
-            Button {
+            InkMenuItemButton {
                 newNotebookName = ""
                 askingNewNotebook = true
             } label: {
@@ -229,24 +228,24 @@ struct PageOverviewView: View {
                 Image(systemName: "arrow.right.doc.on.clipboard").font(.body)
                 Text("Move to").font(.caption2.weight(.medium)).lineLimit(1)
             }
-            .foregroundStyle(colors.onSurface)
+            .foregroundStyle(selected.isEmpty ? colors.onSurfaceDisabled : colors.onSurface)
             .frame(minWidth: 64, minHeight: 52)
             .contentShape(Rectangle())
         }
-        .opacity(selected.isEmpty ? 0.4 : 1)
         .accessibilityIdentifier("overview.moveTo")
-        .alert("New notebook", isPresented: $askingNewNotebook) {
-            TextField("Name", text: $newNotebookName)
-                .accessibilityIdentifier("overview.newNotebookName")
-            Button("Cancel", role: .cancel) {}
-            Button("Move") {
-                let name = newNotebookName
-                finishMove { model.movePages(chosen, toNewNotebook: name) }
-            }
-            .accessibilityIdentifier("overview.newNotebookMove")
-        } message: {
-            Text("The chosen pages move to a new notebook.")
-        }
+        .inkAlert(
+            Text("New notebook"),
+            isPresented: $askingNewNotebook,
+            message: Text("The chosen pages move to a new notebook."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Move")) {
+                    let name = newNotebookName
+                    finishMove { model.movePages(chosen, toNewNotebook: name) }
+                },
+            ],
+            field: AnyView(InkTextField(Text("Name"), text: $newNotebookName).accessibilityIdentifier("overview.newNotebookName"))
+        )
     }
 
     private func finishMove(_ move: () -> Void) {
@@ -259,17 +258,16 @@ struct PageOverviewView: View {
 
     private func barButton(_ title: LocalizedStringKey, symbol: String, id: String, destructive: Bool = false,
                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: symbol).font(.body)
                 Text(title).font(.caption2.weight(.medium)).lineLimit(1)
             }
-            .foregroundStyle(destructive ? colors.danger : colors.onSurface)
+            // Off until a page is chosen: in its own color, never faded (#237).
+            .foregroundStyle(selected.isEmpty ? colors.onSurfaceDisabled : destructive ? colors.danger : colors.onSurface)
             .frame(minWidth: 64, minHeight: 52)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .opacity(selected.isEmpty ? 0.4 : 1)
         .accessibilityIdentifier(id)
     }
 
@@ -294,7 +292,7 @@ private struct OverviewTile: View {
     private var isCurrent: Bool { model.currentPage?.id == page.id }
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(spacing: Tokens.Spacing.s1) {
                 PageThumbnail(model: model, page: page)
                     .overlay(
@@ -329,7 +327,6 @@ private struct OverviewTile: View {
                     .foregroundStyle(isCurrent ? colors.accent : colors.onSurfaceMuted)
             }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(number)"))
         .accessibilityValue(page.bookmarked ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(selecting ? (isSelected ? [.isSelected, .isToggle] : .isToggle) : (isCurrent ? .isSelected : []))

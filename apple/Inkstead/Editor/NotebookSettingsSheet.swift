@@ -43,7 +43,7 @@ struct NotebookSettingsSheet: View {
 
     private var header: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Button {
+            InkTapArea {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
@@ -52,7 +52,6 @@ struct NotebookSettingsSheet: View {
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(colors.surface))
             }
-            .buttonStyle(.plain)
             .accessibilityLabel("Close")
             .accessibilityIdentifier("notebookSettings.close")
             Text("Notebook settings")
@@ -94,9 +93,8 @@ struct NotebookSettingsSheet: View {
                         .foregroundStyle(colors.onSurface)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("notebookSettings.paper.summary")
-                    Button("Change") { choosingPaper = true }
+                    InkButton("Change", variant: .quiet) { choosingPaper = true }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accent)
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .accessibilityIdentifier("notebookSettings.paper.change")
                 }
@@ -110,7 +108,7 @@ struct NotebookSettingsSheet: View {
     }
 
     private func radio(_ title: LocalizedStringKey, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s2) {
                 ZStack {
                     Circle().strokeBorder(selected ? colors.accent : colors.outlineStrong, lineWidth: 1.5)
@@ -125,7 +123,6 @@ struct NotebookSettingsSheet: View {
             .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
@@ -169,7 +166,7 @@ struct NotebookSettingsSheet: View {
     private var liveMath: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             groupTitle("Live math")
-            Toggle(isOn: Binding(
+            InkToggle(isOn: Binding(
                 get: { model.liveMathMode == .notebook },
                 set: { model.setLiveMathMode($0 ? .notebook : .off) }
             )) {
@@ -177,7 +174,6 @@ struct NotebookSettingsSheet: View {
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurface)
             }
-            .tint(colors.accent)
             .accessibilityIdentifier("notebookSettings.liveMath")
         }
     }
