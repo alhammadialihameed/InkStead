@@ -37,6 +37,17 @@ final class LooksUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
+        // On a phone the app opens on the Notes tab's home: the folders and notebooks are under All notes.
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone {
+            PhoneLibrary.showNotes(app)
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch
+            for _ in 0..<3 where !anyFolder.exists {
+                if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
+                _ = anyFolder.waitForExistence(timeout: 10)
+            }
+        }
 
         // A color and a symbol for School.
         menu(app, on: tile(app, "folder", startingWith: "School"), choose: "item.folderLook")
@@ -63,6 +74,13 @@ final class LooksUITests: XCTestCase {
         menu(app, on: tile(app, "folder", startingWith: "Work"), choose: "item.pin")
         menu(app, on: tile(app, "notebook", startingWith: "Sketchbook"), choose: "item.pin")
 
+        // On a phone Pinned is a row on the Notes home: back from All notes, then Pinned.
+        if phone {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            let pinnedRow = app.buttons["notes.pinned"].firstMatch
+            XCTAssertTrue(pinnedRow.waitForExistence(timeout: 10), "Pinned is not on the Notes tab")
+            pinnedRow.tap()
+        }
         let pinned = app.buttons.matching(identifier: "pinned.item")
         XCTAssertTrue(pinned.firstMatch.waitForExistence(timeout: 10), "Pinned is not on the home")
         XCTAssertEqual(pinned.count, 2)
