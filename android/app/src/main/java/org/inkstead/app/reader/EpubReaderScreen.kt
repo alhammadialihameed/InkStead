@@ -1146,6 +1146,7 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                 ReaderTheme.entries.forEach { t ->
                     val on = settings.theme == t
+                    // ink-content-begin: the ePub reading themes show the page's own colors, as the reader draws them
                     val (bg, fg) = when (t) {
                         ReaderTheme.Auto -> ink.surface to ink.onSurface
                         ReaderTheme.Light -> Color.White to Color(0xFF152022)
@@ -1153,6 +1154,7 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                         ReaderTheme.Dark -> Color(0xFF25292A) to Color(0xFFECECEC)
                         ReaderTheme.Black -> Color.Black to Color(0xFFFEFEFE)
                     }
+                    // ink-content-end
                     val name = stringResource(
                         when (t) {
                             ReaderTheme.Auto -> R.string.doc_theme_auto

@@ -94,18 +94,28 @@ public struct InkIconButton: View {
 /// `InkTapArea { open(item) } label: { InkListRow(…) }`.
 public struct InkTapArea<Label: View>: View {
     private let role: ButtonRole?
+    private let inList: Bool
     private let action: () -> Void
     private let label: Label
 
-    public init(role: ButtonRole? = nil, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+    /// - Parameter inList: a row of a List or Form. There the system's plain style keeps the row a button for
+    ///   VoiceOver and UI tests (a row whose button has a style of its own becomes the cell, and its identifier is
+    ///   lost); the row's content draws its own disabled colors.
+    public init(role: ButtonRole? = nil, inList: Bool = false, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.role = role
+        self.inList = inList
         self.action = action
         self.label = label()
     }
 
     public var body: some View {
-        Button(role: role, action: action) { label }
-            .buttonStyle(InkPressButtonStyle())
+        if inList {
+            Button(role: role, action: action) { label }
+                .buttonStyle(.plain)
+        } else {
+            Button(role: role, action: action) { label }
+                .buttonStyle(InkPressButtonStyle())
+        }
     }
 }
 
