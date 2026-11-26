@@ -271,7 +271,7 @@ struct InkGalleryControls: View {
                 }
             }
             InkToggle("Show streak", isOn: $on).accessibilityIdentifier("gallery.controls.toggle")
-            InkPicker("Sort", selection: $sort, kind: .segmented) { Text("Name").tag(1); Text("Date").tag(2) }
+            InkPicker("Layout", selection: $sort, kind: .segmented) { Text("Grid").tag(1); Text("List").tag(2) }
             InkDatePicker("Remind at", selection: $day, kind: .time)
             InkTapArea { log = "row" } label: { InkListRow(Text(verbatim: "Physics"), systemImage: "folder") }
             Text("Controls \(log)").font(.caption).accessibilityIdentifier("gallery.controls.log")

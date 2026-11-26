@@ -768,7 +768,7 @@ object CanvasPainter {
             while (i + 1 < r.size) { path.lineTo(r[i], r[i + 1]); i += 2 }
             path.close()
         }
-        val color = runCatching { android.graphics.Color.parseColor((m["color"] as? String)?.take(7) ?: "#FFD633") }.getOrDefault(0xFFFFD633.toInt())
+        val color = runCatching { android.graphics.Color.parseColor((m["color"] as? String)?.take(7) ?: "#FFD633") }.getOrDefault(0xFFFFD633.toInt()) // ink-content: the saved highlight's own color, yellow when the file has none
         val opacity = ((m["opacity"] as? Number)?.toFloat() ?: 0.6f).coerceIn(0f, 1f)
         fillPaint.color = color
         fillPaint.alpha = (opacity * 255).toInt()

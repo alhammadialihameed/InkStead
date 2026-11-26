@@ -255,7 +255,7 @@ fun HtmlBox(html: String, modifier: Modifier = Modifier) {
                 settings.blockNetworkLoads = true
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setBackgroundColor(android.graphics.Color.TRANSPARENT) // ink-content: the web view is see-through so the note's page shows behind it
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
                 }

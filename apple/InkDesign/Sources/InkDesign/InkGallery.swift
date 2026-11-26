@@ -125,6 +125,25 @@ public struct InkGallery: View {
                 section("Width picker, Width slider") { InkGalleryWidths() }
                 section("Tool button") { InkGalleryToolButtons() }
                 section("Quick palette") { InkGalleryQuickPalette() }
+                section("Recording bar") { InkGalleryRecordingBar() }
+                section("Audio player") { InkGalleryAudioPlayer() }
+                section("Transcript") { InkGalleryTranscript() }
+                section("Assistant messages") { InkGalleryMessages() }
+                section("Recognition result") { InkGalleryRecognition() }
+                section("Ask card") { InkGalleryAskCard() }
+                section("Note views panel") { InkGalleryNoteViews() }
+                section("Camera controls") { InkGalleryCamera() }
+                section("Crop handles") { InkGalleryCrop() }
+                section("QR pairing") { InkGalleryPairing() }
+                section("Recovery code") { InkGalleryRecovery() }
+                section("Device row") { InkGalleryDevices() }
+                section("Sharing row") { InkGallerySharing() }
+                section("Author colors") { InkGalleryAuthors() }
+                section("App lock") { InkGalleryAppLock() }
+                section("Onboarding step") { InkGalleryOnboarding() }
+                section("Widget") { InkGalleryWidgets() }
+                section("Live Activity") { InkGalleryActivity() }
+                section("Control Center control") { InkGalleryControl() }
                 section("Tool tray") { InkGalleryTray() }
                 section("Pen box") { InkGalleryPenBox() }
                 section("Color picker") { InkGalleryColorPicker() }
