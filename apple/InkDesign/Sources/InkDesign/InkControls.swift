@@ -121,6 +121,8 @@ public enum InkToggleKind: Sendable {
     case tool
     /// A format tool (Bold, Italic).
     case format
+    /// Inside a Menu, where the system draws it as an item with a check and no style applies.
+    case menuItem
 }
 
 /// A toggle drawn as one of the design system's elements. `InkToggle("Show streak", isOn: $streak)`.
@@ -142,6 +144,7 @@ public struct InkToggle<Label: View>: View {
         case .checkbox: toggle.toggleStyle(.inkCheckbox)
         case .tool: toggle.toggleStyle(.inkToolToggle)
         case .format: toggle.toggleStyle(.inkFormatTool)
+        case .menuItem: toggle
         }
     }
 }
@@ -256,40 +259,57 @@ public extension InkMenuButton where Label == SwiftUI.Label<Text, Image> {
     }
 }
 
-/// An item inside a menu: the system's menu items, given a name so screens don't write Button in a menu either.
-/// `InkMenuItemButton("Rename", systemImage: "pencil") { … }`.
-public struct InkMenuItemButton: View {
-    private let title: Text
-    private let systemImage: String?
+/// An item inside a menu or a context menu: the system draws it, so it has no style of its own; given a name so screens
+/// don't write Button in a menu either. `InkMenuItemButton("Rename", systemImage: "pencil") { … }`, or any label.
+public struct InkMenuItemButton<Label: View>: View {
     private let role: ButtonRole?
     private let action: () -> Void
+    private let label: Label
 
-    public init(_ title: Text, systemImage: String? = nil, role: ButtonRole? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.systemImage = systemImage
+    public init(role: ButtonRole? = nil, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.role = role
         self.action = action
+        self.label = label()
     }
 
-    public init(_ titleKey: LocalizedStringKey, systemImage: String? = nil, role: ButtonRole? = nil, action: @escaping () -> Void) {
+    public var body: some View {
+        Button(role: role, action: action) { label }
+    }
+}
+
+public extension InkMenuItemButton where Label == SwiftUI.Label<Text, Image> {
+    init(_ title: Text, systemImage: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { SwiftUI.Label { title } icon: { Image(systemName: systemImage) } }
+    }
+
+    init(_ titleKey: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
         self.init(Text(titleKey), systemImage: systemImage, role: role, action: action)
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, systemImage: String? = nil, role: ButtonRole? = nil, action: @escaping () -> Void) {
+    init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
         self.init(Text(title), systemImage: systemImage, role: role, action: action)
     }
+}
 
-    public var body: some View {
-        Button(role: role, action: action) {
-            if let systemImage {
-                Label { title } icon: { Image(systemName: systemImage) }
-            } else {
-                title
-            }
-        }
+public extension InkMenuItemButton where Label == Text {
+    init(_ title: Text, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { title }
+    }
+
+    init(_ titleKey: LocalizedStringKey, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping () -> Void) {
+        self.init(role: role, action: action) { Text(title) }
     }
 }
+
+/// A button the system draws in its place: a toolbar item (Liquid Glass on iOS 26), a swipe action, a breadcrumb.
+/// No style of its own, so the bar or row decides its look. `InkBarButton("Quick switcher", systemImage: …) { … }`.
+public typealias InkBarButton = InkMenuItemButton
 
 // MARK: Date picker
 
