@@ -740,6 +740,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             },
             // Mark A2: a mark switches between highlight, underline and strikethrough.
             onKind = { kind -> session.setKind(h, kind) { editing = it } },
+            // Flashcard from the highlight's words (`f4_pdf_highlight`).
+            onFlashcard = h.page?.let { p -> { editing = null; flashcard = h.quote to p } },
             onDelete = {
                 session.deleteHighlight(h)
                 editing = null
@@ -762,7 +764,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     }
 
     when (sheet) {
-        Sheet.Export -> ExportSheet(onDismiss = { sheet = null }) { choice ->
+        Sheet.Export -> ExportSheet(LibraryPaths.fileName(item.path), onDismiss = { sheet = null }) { choice ->
             sheet = null
             show(context.getString(R.string.doc_exporting))
             session.run({ runExport(context, session, item, choice) }, failed = { show(context.getString(R.string.doc_export_failed)) }) { (saved, file) ->

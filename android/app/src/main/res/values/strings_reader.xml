@@ -13,7 +13,7 @@
     <string name="reader_share">Share</string>
     <string name="reader_select_hint">Press and drag to select text</string>
     <string name="reader_look_up">Look up</string>
-    <string name="reader_search_for">Search the book for this</string>
+    <string name="reader_search_for">Search the book</string>
     <string name="reader_send_to">Send to…</string>
     <string name="reader_excerpt_link">Keeps a link back to %1$s</string>
     <string name="reader_source_page">%1$s, p. %2$d</string>
@@ -36,7 +36,7 @@
         <item quantity="other">%d notes, kept next to the PDF</item>
     </plurals>
     <string name="reader_scope_book">Whole book</string>
-    <string name="reader_scope_chapter">This chapter</string>
+    <string name="reader_scope_chapter">This section</string>
     <string name="reader_scope_notes">My notes</string>
     <plurals name="reader_results">
         <item quantity="one">%d result</item>
@@ -107,4 +107,18 @@
     <string name="reader_card_added">Card added to %1$s</string>
     <string name="reader_controls_hint">Tap the middle of the page for controls</string>
     <string name="reader_show_controls">Show controls</string>
+    <string name="reader_copied_link">Copied with a link to %1$s</string>
+    <string name="reader_strike">Strike</string>
+    <string name="reader_delete_highlight">Delete highlight</string>
+    <string name="reader_highlight_note_label">Note · Shows as an icon in the margin</string>
+    <string name="reader_contents_none_title">This PDF has no contents</string>
+    <string name="reader_contents_none_line">Long press a page or a heading on it to add your own entry. Entries are saved in %1$s, not in the PDF.</string>
+    <string name="reader_notes_none_title">No notes on this PDF yet</string>
+    <string name="reader_notes_none_line">Highlights, notes and ink you add show up here by page. Select text to highlight it, or write with the pen.</string>
+    <string name="reader_scope_document">This document</string>
+    <string name="reader_search_none_title">No results for “%1$s”</string>
+    <string name="reader_search_none_line">Nothing in the book or your notes matches.</string>
+    <string name="reader_export_subline">A new file. %1$s itself is not changed.</string>
+    <string name="reader_export_save">Save</string>
+    <string name="reader_export_share_choice">Share…</string>
 </resources>

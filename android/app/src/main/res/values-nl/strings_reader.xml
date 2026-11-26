@@ -12,7 +12,7 @@
     <string name="reader_share">Delen</string>
     <string name="reader_select_hint">Druk en sleep om tekst te selecteren</string>
     <string name="reader_look_up">Opzoeken</string>
-    <string name="reader_search_for">Dit zoeken in het boek</string>
+    <string name="reader_search_for">Zoeken in het boek</string>
     <string name="reader_send_to">Sturen naar…</string>
     <string name="reader_excerpt_link">Houdt een link terug naar %1$s</string>
     <string name="reader_source_page">%1$s, p. %2$d</string>
@@ -35,7 +35,7 @@
         <item quantity="other">%d notities, bewaard naast de pdf</item>
     </plurals>
     <string name="reader_scope_book">Hele boek</string>
-    <string name="reader_scope_chapter">Dit hoofdstuk</string>
+    <string name="reader_scope_chapter">Dit onderdeel</string>
     <string name="reader_scope_notes">Mijn notities</string>
     <plurals name="reader_results">
         <item quantity="one">%d resultaat</item>
@@ -106,4 +106,18 @@
     <string name="reader_card_added">Kaart toegevoegd aan %1$s</string>
     <string name="reader_controls_hint">Tik in het midden van de pagina voor de knoppen</string>
     <string name="reader_show_controls">Knoppen tonen</string>
+    <string name="reader_copied_link">Gekopieerd met een link naar %1$s</string>
+    <string name="reader_strike">Doorhalen</string>
+    <string name="reader_delete_highlight">Markering verwijderen</string>
+    <string name="reader_highlight_note_label">Notitie · Staat als icoon in de marge</string>
+    <string name="reader_contents_none_title">Deze pdf heeft geen inhoudsopgave</string>
+    <string name="reader_contents_none_line">Houd een pagina of een kop erop lang ingedrukt om je eigen onderdeel toe te voegen. Onderdelen worden bewaard in %1$s, niet in de pdf.</string>
+    <string name="reader_notes_none_title">Nog geen notities bij deze pdf</string>
+    <string name="reader_notes_none_line">Markeringen, notities en inkt die je toevoegt staan hier per pagina. Selecteer tekst om die te markeren, of schrijf met de pen.</string>
+    <string name="reader_scope_document">Dit document</string>
+    <string name="reader_search_none_title">Geen resultaten voor ‘%1$s’</string>
+    <string name="reader_search_none_line">Niets in het boek of je notities komt overeen.</string>
+    <string name="reader_export_subline">Een nieuw bestand. %1$s zelf verandert niet.</string>
+    <string name="reader_export_save">Opslaan</string>
+    <string name="reader_export_share_choice">Delen…</string>
 </resources>

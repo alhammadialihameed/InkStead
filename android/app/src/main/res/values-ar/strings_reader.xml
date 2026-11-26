@@ -12,7 +12,7 @@
     <string name="reader_share">مشاركة</string>
     <string name="reader_select_hint">اضغط واسحب لتحديد النص</string>
     <string name="reader_look_up">بحث عن المعنى</string>
-    <string name="reader_search_for">البحث عن هذا في الكتاب</string>
+    <string name="reader_search_for">البحث في الكتاب</string>
     <string name="reader_send_to">إرسال إلى…</string>
     <string name="reader_excerpt_link">يحتفظ برابط إلى %1$s</string>
     <string name="reader_source_page">%1$s، ص. %2$d</string>
@@ -39,7 +39,7 @@
         <item quantity="other">%d ملاحظة، محفوظة بجانب ملف PDF</item>
     </plurals>
     <string name="reader_scope_book">الكتاب كله</string>
-    <string name="reader_scope_chapter">هذا الفصل</string>
+    <string name="reader_scope_chapter">هذا القسم</string>
     <string name="reader_scope_notes">ملاحظاتي</string>
     <plurals name="reader_results">
         <item quantity="zero">لا نتائج</item>
@@ -122,4 +122,18 @@
     <string name="reader_card_added">أُضيفت البطاقة إلى %1$s</string>
     <string name="reader_controls_hint">انقر وسط الصفحة لإظهار عناصر التحكم</string>
     <string name="reader_show_controls">إظهار عناصر التحكم</string>
+    <string name="reader_copied_link">نُسخ مع رابط إلى %1$s</string>
+    <string name="reader_strike">شطب</string>
+    <string name="reader_delete_highlight">حذف التمييز</string>
+    <string name="reader_highlight_note_label">ملاحظة · تظهر كأيقونة في الهامش</string>
+    <string name="reader_contents_none_title">لا يحتوي ملف PDF هذا على فهرس</string>
+    <string name="reader_contents_none_line">اضغط مطولًا على صفحة أو عنوان فيها لإضافة مدخل خاص بك. تُحفظ المدخلات في %1$s، لا في ملف PDF.</string>
+    <string name="reader_notes_none_title">لا ملاحظات على ملف PDF هذا بعد</string>
+    <string name="reader_notes_none_line">تظهر هنا التمييزات والملاحظات والحبر التي تضيفها، حسب الصفحة. حدّد نصًا لتمييزه، أو اكتب بالقلم.</string>
+    <string name="reader_scope_document">هذا المستند</string>
+    <string name="reader_search_none_title">لا نتائج لـ «%1$s»</string>
+    <string name="reader_search_none_line">لا شيء في الكتاب أو ملاحظاتك يطابق ذلك.</string>
+    <string name="reader_export_subline">ملف جديد. لا يتغير %1$s نفسه.</string>
+    <string name="reader_export_save">الحفظ</string>
+    <string name="reader_export_share_choice">مشاركة…</string>
 </resources>

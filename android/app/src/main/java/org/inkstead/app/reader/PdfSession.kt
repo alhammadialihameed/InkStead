@@ -274,6 +274,13 @@ class PdfSession(
         return start until next
     }
 
+    /** The pages of the section [page] is in, at any level ("This section" in search, `f4_pdf_search`). */
+    fun sectionPages(page: Int): IntRange {
+        val start = sectionOf(page)?.page ?: return 0 until pageCount
+        val next = outline.firstOrNull { it.page != null && it.page > start }?.page ?: pageCount
+        return start until next
+    }
+
     private fun changed() {
         lookRevision++
     }

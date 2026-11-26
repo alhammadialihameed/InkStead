@@ -213,8 +213,9 @@ internal fun SelectionOverlay(
             SelectionMenu(
                 at = IntOffset(x, y.coerceAtLeast(0)),
                 onSize = { menuSize = it },
+                // A colour highlights, then opens the highlight editor on it (`f4_pdf_highlight`).
                 onColor = { c ->
-                    session.addHighlight(page, rects, quote, c.hex)
+                    session.addHighlight(page, rects, quote, c.hex) { onEditHighlight(it) }
                     clear()
                 },
                 onNote = {
@@ -225,9 +226,11 @@ internal fun SelectionOverlay(
                     session.addMark(kind, page, rects, quote)
                     clear()
                 },
+                // The quote goes with a link back to its page (`f4_pdf_copied`).
                 onCopy = {
-                    copyText(context, quote)
-                    onMessage(context.getString(R.string.doc_copied))
+                    val source = context.getString(R.string.reader_source_page, session.doc.title(), page + 1)
+                    copyText(context, "$quote\n\n${org.inkstead.app.document.DocFiles.pageLink(session.doc.path, page, source)}")
+                    onMessage(context.getString(R.string.reader_copied_link, source))
                     clear()
                 },
                 onLookUp = if (!canLookUp) null else {
@@ -267,7 +270,7 @@ private fun SelectionMenu(
     onSize: (IntOffset) -> Unit,
     onColor: (HighlightColor) -> Unit,
     onNote: () -> Unit,
-    /** Underline or Strikethrough (Mark A1): [MarkKinds.UNDERLINE] or [MarkKinds.STRIKETHROUGH]. */
+    /** Underline, from More (`f4_pdf_select_more`): [MarkKinds.UNDERLINE]. */
     onMark: (String) -> Unit,
     onCopy: () -> Unit,
     /** Null leaves Look up out (iOS removes the system Look up the same way). */
@@ -291,11 +294,8 @@ private fun SelectionMenu(
     ) {
         Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)) {
+                // The five colours alone (`f4_pdf_select`); Underline is in More, Strike in the highlight editor.
                 HighlightSwatches(selected = null, onPick = onColor)
-                // Mark A1: Underline and Strikethrough after the colors.
-                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(ink.outline))
-                MarkButton(R.drawable.ic_underline, R.string.reader_underline, "selUnderline") { onMark(MarkKinds.UNDERLINE) }
-                MarkButton(R.drawable.ic_strikethrough, R.string.reader_strikethrough, "selStrikethrough") { onMark(MarkKinds.STRIKETHROUGH) }
             }
             androidx.compose.material3.HorizontalDivider(color = ink.outline)
             Row(Modifier.padding(top = 6.dp)) {
@@ -307,6 +307,12 @@ private fun SelectionMenu(
                 Box {
                     MenuAction(R.drawable.ic_more, R.string.more, "selMore") { more = true }
                     org.inkstead.app.design.InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.reader_underline)) },
+                            leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_underline), null) },
+                            onClick = { more = false; onMark(MarkKinds.UNDERLINE) },
+                            modifier = Modifier.testTag("selUnderline"),
+                        )
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(stringResource(R.string.reader_search_for)) },
                             leadingIcon = { androidx.compose.material3.Icon(painterResource(R.drawable.ic_search), null) },
@@ -321,24 +327,6 @@ private fun SelectionMenu(
                 }
             }
         }
-    }
-}
-
-/** A round icon button beside the highlight colors, read out by its name. */
-@Composable
-private fun MarkButton(icon: Int, label: Int, tag: String, onClick: () -> Unit) {
-    val ink = LocalInkColors.current
-    val name = stringResource(label)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { role = Role.Button; contentDescription = name }
-            .testTag(tag),
-    ) {
-        androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
     }
 }
 
