@@ -149,7 +149,7 @@ struct InkGalleryAskCard: View {
                        reads: Text("Reads the recognized text and maths, on this device."), answer: answer,
                        source: answer.isEmpty ? nil : Text("From the selection on page 2"), primaryLabel: Text("Put on page"),
                        onSuggestion: { question = $0 }, onSend: { answer = "The step divides both sides by g." },
-                       onPrimary: { placed = true })
+                       onPrimary: { placed = true }, isModal: false)
                 .accessibilityIdentifier("gallery.ask")
             Text("Answer \(answer.isEmpty ? "none" : "shown"), placed \(placed ? "yes" : "no")")
                 .font(.caption).accessibilityIdentifier("gallery.ask.log")
