@@ -7,4 +7,7 @@
     <string name="cv_remove_link">Remove link</string>
     <string name="cv_check">Check</string>
     <string name="cv_uncheck">Uncheck</string>
+    <string name="find_placeholder">Find</string>
+    <string name="find_clear">Clear</string>
+    <string name="find_none_line">Nothing in this notebook matches “%1$s”. Check the spelling.</string>
 </resources>

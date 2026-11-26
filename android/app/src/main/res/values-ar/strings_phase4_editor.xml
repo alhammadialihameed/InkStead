@@ -7,4 +7,7 @@
     <string name="cv_remove_link">إزالة الرابط</string>
     <string name="cv_check">وضع علامة</string>
     <string name="cv_uncheck">إزالة العلامة</string>
+    <string name="find_placeholder">بحث</string>
+    <string name="find_clear">مسح</string>
+    <string name="find_none_line">لا شيء في هذا الدفتر يطابق «%1$s». تحقّق من الإملاء.</string>
 </resources>

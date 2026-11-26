@@ -7,4 +7,7 @@
     <string name="cv_remove_link">Link verwijderen</string>
     <string name="cv_check">Aanvinken</string>
     <string name="cv_uncheck">Uitvinken</string>
+    <string name="find_placeholder">Zoeken</string>
+    <string name="find_clear">Wissen</string>
+    <string name="find_none_line">Niets in dit notitieboek komt overeen met “%1$s”. Kijk de spelling na.</string>
 </resources>
