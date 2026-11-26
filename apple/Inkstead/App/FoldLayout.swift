@@ -49,3 +49,67 @@ private struct ClearOfFold: ViewModifier {
         content.padding(.leading, foldOffset ?? 0)
     }
 }
+
+// MARK: Bars on the open Duo (docs/design-system/folds.md, steps 2 and 3)
+
+extension FoldLayout {
+    /// How far a bar's leading group may reach before the fold, from its own leading edge (`frame`, in window
+    /// coordinates), less `gap`; nil without a fold or when the group starts after it. The fold is in the middle
+    /// of the window, so the window is twice as wide as the fold is far from either edge.
+    static func roomBeforeFold(fold: CGFloat?, frame: CGRect, rightToLeft: Bool, gap: CGFloat) -> CGFloat? {
+        guard let fold else { return nil }
+        let start = rightToLeft ? fold * 2 - frame.maxX : frame.minX
+        guard start < fold else { return nil }
+        return max(0, fold - start - gap)
+    }
+
+    /// The width a bar may have in one half of the window, with `margin` on each side; nil without a fold.
+    static func halfWidth(fold: CGFloat?, margin: CGFloat) -> CGFloat? {
+        fold.map { max(0, $0 - margin * 2) }
+    }
+}
+
+extension View {
+    /// The leading group of a bar that runs across the window (Back and the title): on the open Duo it ends before
+    /// the fold and the trailing buttons start after it, so the title doesn't run over the hinge.
+    func beforeFold() -> some View {
+        modifier(BeforeFold())
+    }
+
+    /// A bar or card that would sit across the middle of the window (the phone tray, the find bar, a toast): on the
+    /// open Duo it takes the width of one half and sits in that half, the trailing one unless `alignment` says
+    /// otherwise. For a view whose container spans the window, as the editors do.
+    func inFoldHalf(_ alignment: HorizontalAlignment = .trailing) -> some View {
+        modifier(InFoldHalf(alignment: alignment))
+    }
+}
+
+private struct BeforeFold: ViewModifier {
+    @Environment(\.foldOffset) private var foldOffset
+    @Environment(\.layoutDirection) private var direction
+    /// The group's frame in the window; its leading edge doesn't move when its width changes.
+    @State private var frame: CGRect = .zero
+
+    func body(content: Content) -> some View {
+        let room = frame == .zero ? nil : FoldLayout.roomBeforeFold(
+            fold: foldOffset, frame: frame, rightToLeft: direction == .rightToLeft, gap: Tokens.Spacing.s2)
+        content
+            .frame(maxWidth: room, alignment: .leading)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+    }
+}
+
+private struct InFoldHalf: ViewModifier {
+    let alignment: HorizontalAlignment
+    @Environment(\.foldOffset) private var foldOffset
+
+    func body(content: Content) -> some View {
+        if let width = FoldLayout.halfWidth(fold: foldOffset, margin: Tokens.Spacing.s3) {
+            content
+                .frame(maxWidth: width)
+                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+        } else {
+            content
+        }
+    }
+}
