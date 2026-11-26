@@ -839,7 +839,7 @@ export struct LibraryView {
   }
 
   @Builder
-  selectAction(icon: string, label: ResourceStr, id: string, available: boolean, danger: boolean, act: () => void) {
+  selectAction(icon: string, label: Resource, id: string, available: boolean, danger: boolean, act: () => void) {
     Column({ space: 2 }) {
       InkIcon({ path: icon, iconSize: 22,
         color: !available ? this.c().onSurfaceDisabled : danger ? this.c().danger : this.c().accent })
