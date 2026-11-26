@@ -24,21 +24,21 @@ struct TrashScreen: View {
                             TrashRow(item: item)
                                 .listRowBackground(colors.surface)
                                 .swipeActions(edge: .leading) {
-                                    Button { restore(item) } label: {
+                                    InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
                                     .tint(colors.accent)
                                 }
                                 .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) { deleting = item } label: {
+                                    InkMenuItemButton(role: .destructive) { deleting = item } label: {
                                         Label("Delete permanently", systemImage: "trash.slash")
                                     }
                                 }
                                 .contextMenu {
-                                    Button { restore(item) } label: {
+                                    InkMenuItemButton { restore(item) } label: {
                                         Label("Restore", systemImage: "arrow.uturn.backward")
                                     }
-                                    Button(role: .destructive) { deleting = item } label: {
+                                    InkMenuItemButton(role: .destructive) { deleting = item } label: {
                                         Label("Delete permanently", systemImage: "trash.slash")
                                     }
                                 }
@@ -63,30 +63,32 @@ struct TrashScreen: View {
         .navigationTitle(Text("Trash"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Empty trash", role: .destructive) { confirmsEmpty = true }
+                InkBarButton("Empty trash", role: .destructive) { confirmsEmpty = true }
                     .disabled(items.isEmpty)
                     .accessibilityIdentifier("trash.empty")
             }
         }
-        .confirmationDialog(
+        // The dialog clears `deleting` (its isPresented) before an action runs, so Delete keeps the item it was opened for.
+        .inkAlert(
             Text("Delete permanently?"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Delete permanently", role: .destructive) {
-                if let item = deleting { remove(item) }
-                deleting = nil
-            }
-            Button("Cancel", role: .cancel) { deleting = nil }
-        } message: {
-            Text("This can't be undone.")
-        }
-        .confirmationDialog(Text("Empty the trash?"), isPresented: $confirmsEmpty, titleVisibility: .visible) {
-            Button("Empty trash", role: .destructive) { emptyTrash() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Everything in the trash is deleted for good. This can't be undone.")
-        }
+            message: Text("This can't be undone."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { deleting = nil },
+                InkAlertAction(Text("Delete permanently"), role: .destructive) { [deleting] in
+                    if let item = deleting { remove(item) }
+                },
+            ]
+        )
+        .inkAlert(
+            Text("Empty the trash?"),
+            isPresented: $confirmsEmpty,
+            message: Text("Everything in the trash is deleted for good. This can't be undone."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Empty trash"), role: .destructive) { emptyTrash() },
+            ]
+        )
         .task(id: store.revision) { await load() }
     }
 

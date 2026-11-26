@@ -48,14 +48,13 @@ struct LibraryReadyCard: View {
                         buttonStack { buttons }
                     }
                 }
-                Button(action: onHide) {
+                InkTapArea(action: onHide) {
                     Image(systemName: "xmark")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .padding(.top, -Tokens.Spacing.s2)
                 .padding(.trailing, -Tokens.Spacing.s2)
                 .accessibilityLabel(Text("Hide"))
@@ -63,7 +62,7 @@ struct LibraryReadyCard: View {
             }
             .padding(EdgeInsets(top: 20, leading: 22, bottom: 20, trailing: 16))
             .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline.opacity(0.7)))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline))
 
             if let sample {
                 deleteLine(sample)
@@ -94,7 +93,7 @@ struct LibraryReadyCard: View {
                 Text("Don’t need the sample?")
                     .foregroundStyle(colors.onSurfaceMuted)
             }
-            Button {
+            InkTapArea {
                 onDeleteSample(sample)
             } label: {
                 Text("Delete it")
@@ -103,7 +102,6 @@ struct LibraryReadyCard: View {
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("library.ready.deleteSample")
         }
     }
@@ -131,7 +129,7 @@ struct LibraryReadyCard: View {
 
     @ViewBuilder private var buttons: some View {
         if let sample {
-            Button {
+            InkTapArea {
                 onOpenSample(sample)
             } label: {
                 Text("Open the sample")
@@ -142,11 +140,10 @@ struct LibraryReadyCard: View {
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(colors.outline))
             }
-            .buttonStyle(.plain)
             .fixedSize()
             .accessibilityIdentifier("library.ready.openSample")
         }
-        Button(action: onNewNotebook) {
+        InkTapArea(action: onNewNotebook) {
             Label("New notebook", systemImage: "plus")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onAccent)
@@ -154,7 +151,6 @@ struct LibraryReadyCard: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .background(colors.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityIdentifier("library.ready.newNotebook")
     }

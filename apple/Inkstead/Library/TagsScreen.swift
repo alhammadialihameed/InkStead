@@ -54,7 +54,7 @@ struct TagsScreen: View {
                 InkEmptyState(systemImage: "tag", title: "Use #tags in your notes.")
             } else {
                 List(tree, children: \.children) { node in
-                    Button {
+                    InkTapArea(inList: true) {
                         navigator.push(.tag(node.tag))
                     } label: {
                         HStack {
@@ -89,8 +89,7 @@ struct TagItemsScreen: View {
 
     var body: some View {
         List(items) { entry in
-            Button { store.open(entry, from: "#" + tag) } label: { EntryRow(entry: entry) }
-                .buttonStyle(.plain)
+            InkTapArea(inList: true) { store.open(entry, from: "#" + tag) } label: { EntryRow(entry: entry) }
                 .listRowBackground(colors.surface)
         }
         .listStyle(.plain)
@@ -118,8 +117,7 @@ struct RecentScreen: View {
                 InkEmptyState(systemImage: "clock", title: "Notes you open show up here.")
             } else {
                 List(items) { entry in
-                    Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
-                        .buttonStyle(.plain)
+                    InkTapArea(inList: true) { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
                         .listRowBackground(colors.surface)
                 }
                 .listStyle(.plain)

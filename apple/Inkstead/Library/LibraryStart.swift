@@ -193,7 +193,7 @@ struct LibraryStart: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: 300)
-            .background(colors.surfaceRaised.opacity(0.9), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -237,7 +237,7 @@ private struct QuickActionCard: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             VStack(alignment: .leading, spacing: 18) {
                 Image(systemName: systemImage)
                     .font(.system(size: 19, weight: .medium))
@@ -261,7 +261,6 @@ private struct QuickActionCard: View {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(colors.outline))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -318,7 +317,7 @@ private struct StartStep: View {
             .accessibilityElement(children: .combine)
             .accessibilityValue(isDone ? Text("Done") : Text("Not done"))
             if let button, !isDone {
-                Button(action: button.action) {
+                InkTapArea(action: button.action) {
                     Text(button.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(button.prominent ? colors.onAccent : colors.onSurface)
@@ -334,7 +333,6 @@ private struct StartStep: View {
                             }
                         }
                 }
-                .buttonStyle(.plain)
                 .fixedSize()
                 .accessibilityIdentifier(identifier + ".action")
             }

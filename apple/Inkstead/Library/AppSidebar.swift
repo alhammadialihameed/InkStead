@@ -133,7 +133,7 @@ struct AppSidebar: View {
             HStack(spacing: 0) {
                 SidebarRow(section: .tags, isSelected: selection == .section(.tags)) { onSelect(.section(.tags)) }
                 if !store.tags.isEmpty {
-                    Button {
+                    InkTapArea {
                         withInkAnimation(Tokens.Motion.disclosure) { showsTags.toggle() }
                     } label: {
                         Image(systemName: "chevron.forward")
@@ -143,7 +143,6 @@ struct AppSidebar: View {
                             .frame(width: 32, height: Tokens.Size.hitTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(showsTags ? Text("Hide tags") : Text("Show tags"))
                 }
             }
@@ -226,7 +225,7 @@ private struct SidebarFolderRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 0) {
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: "chevron.forward")
@@ -236,13 +235,12 @@ private struct SidebarFolderRow: View {
                         .frame(width: 24, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .opacity(folder.childCount > 0 ? 1 : 0)
                 .disabled(folder.childCount == 0)
                 .accessibilityHidden(folder.childCount == 0)
                 .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
 
-                Button { onSelect(.folder(folder.path)) } label: {
+                InkTapArea { onSelect(.folder(folder.path)) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
                         FolderGlyph(entry: folder, filled: isTargeted, fallback: isSelected ? colors.accent : colors.onSurface)
                             .frame(width: glyphWidth)
@@ -261,7 +259,6 @@ private struct SidebarFolderRow: View {
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("sidebar.folder")
             }
@@ -302,7 +299,7 @@ private struct SidebarTagRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 0) {
-                Button {
+                InkTapArea {
                     withInkAnimation(Tokens.Motion.disclosure) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: "chevron.forward")
@@ -312,13 +309,12 @@ private struct SidebarTagRow: View {
                         .frame(width: 24, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .opacity(node.children == nil ? 0 : 1)
                 .disabled(node.children == nil)
                 .accessibilityHidden(node.children == nil)
                 .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
 
-                Button { onSelect(.tag(node.tag)) } label: {
+                InkTapArea { onSelect(.tag(node.tag)) } label: {
                     HStack {
                         Text(verbatim: "#" + node.name)
                             .font(.subheadline)
@@ -333,7 +329,6 @@ private struct SidebarTagRow: View {
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
             .padding(.leading, CGFloat(depth + 1) * Tokens.Spacing.s3)
@@ -369,7 +364,7 @@ struct SidebarRow: View {
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: section.systemImage)
                     .font(.body)
@@ -393,7 +388,6 @@ struct SidebarRow: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.\(section.rawValue)")
     }
@@ -407,7 +401,7 @@ private struct SidebarSearchButton: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s2) {
                 Image(systemName: "magnifyingglass")
                 Text("Search, also handwriting")
@@ -430,7 +424,6 @@ private struct SidebarSearchButton: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
         .keyboardShortcut("f", modifiers: [.command, .shift])
         .accessibilityLabel(Text("Search"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
