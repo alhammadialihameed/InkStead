@@ -24,4 +24,6 @@
     </plurals>
     <string name="md_mode_default_badge">Standaard</string>
     <string name="ai_summarize_and_ask">Samenvatten en vragen</string>
+    <string name="md_callout_more_types">Meer soorten…</string>
+    <string name="md_link_keys">↑↓ kiezen  ↩ linken  # kop  | weergavetekst</string>
 </resources>

@@ -90,15 +90,29 @@ fun BarDivider() {
 @Composable
 private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val ink = LocalInkColors.current
+    // The design's six first, each with its syntax; the rest under "More types…" (Ali 2026-11-26, M6).
+    val choices = calloutChoices(env)
+    val firstSix = MAIN_CALLOUTS.mapNotNull { name -> choices.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+    var all by remember(expanded) { mutableStateOf(false) }
+    val shown = if (all) firstSix + choices.filter { it !in firstSix } else firstSix
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        calloutChoices(env).forEach { type ->
+        shown.forEach { type ->
             val (resolved, _) = Callouts.resolve(type.name, calloutChoices(env))
             val color = Callouts.parseColor(resolved.color)?.let { Color(it) } ?: ink.accent
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(painterResource(calloutIcon(resolved.icon)), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                 },
-                text = { Text(Callouts.defaultTitle(type.name)) },
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text(Callouts.defaultTitle(type.name))
+                        Text(
+                            "> [!${type.name.lowercase()}]",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                            color = ink.onSurfaceMuted,
+                        )
+                    }
+                },
                 onClick = {
                     onDismiss()
                     onPick(type.name)
@@ -106,8 +120,18 @@ private fun CalloutMenu(env: BlockEnv?, expanded: Boolean, onDismiss: () -> Unit
                 modifier = Modifier.testTag("callout-${type.name}"),
             )
         }
+        if (!all && firstSix.size < choices.size) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.md_callout_more_types)) },
+                onClick = { all = true },
+                modifier = Modifier.testTag("calloutMoreTypes"),
+            )
+        }
     }
 }
+
+/** The callouts the menu shows first (`f3_md_callout_types`). */
+private val MAIN_CALLOUTS = listOf("note", "tip", "warning", "danger", "example", "quote")
 
 /**
  * The "+" button of the title bar (flow 3): handwriting block, table, callout, math block, code

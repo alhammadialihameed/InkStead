@@ -36,4 +36,6 @@
     </plurals>
     <string name="md_mode_default_badge">الافتراضي</string>
     <string name="ai_summarize_and_ask">تلخيص وسؤال</string>
+    <string name="md_callout_more_types">أنواع أخرى…</string>
+    <string name="md_link_keys">↑↓ تنقل  ↩ ربط  # عنوان  | نص العرض</string>
 </resources>

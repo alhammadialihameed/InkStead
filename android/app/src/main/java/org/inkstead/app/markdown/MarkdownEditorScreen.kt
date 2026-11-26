@@ -1332,14 +1332,7 @@ private fun LinkSuggestions(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("linkSuggestions"),
         ) {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(6.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp)) {
-                    Text(stringResource(R.string.link_to_note), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-                    Text(
-                        pluralStringResource(R.plurals.link_matches, items.size, items.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ink.onSurfaceMuted,
-                    )
-                }
+                // No header: the rows start at once (Ali 2026-11-26, M4).
                 items.forEachIndexed { index, item ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1396,7 +1389,14 @@ private fun LinkSuggestions(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
                 ) {
-                    Text(stringResource(R.string.link_tap_hint), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+                    // M4: the keys only with a hardware keyboard; on touch, Cancel alone.
+                    val keyboard = androidx.compose.ui.platform.LocalConfiguration.current.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY
+                    Text(
+                        if (keyboard) stringResource(R.string.md_link_keys) else "",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.weight(1f),
+                    )
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier

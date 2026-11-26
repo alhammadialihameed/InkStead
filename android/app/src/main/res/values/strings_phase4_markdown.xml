@@ -24,4 +24,6 @@
     </plurals>
     <string name="md_mode_default_badge">Default</string>
     <string name="ai_summarize_and_ask">Summarize and ask</string>
+    <string name="md_callout_more_types">More types…</string>
+    <string name="md_link_keys">↑↓ move  ↩ link  # heading  | display text</string>
 </resources>
