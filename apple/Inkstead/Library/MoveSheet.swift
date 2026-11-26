@@ -33,7 +33,7 @@ struct MoveSheet: View {
             List {
                 ForEach(visible) { folder in
                     let allowed = isAllowed(folder.path)
-                    Button {
+                    InkTapArea(inList: true) {
                         store.move(entry, to: folder.path)
                         dismiss()
                     } label: {
@@ -69,7 +69,7 @@ struct MoveSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
             }
             .task { await loadFolders() }

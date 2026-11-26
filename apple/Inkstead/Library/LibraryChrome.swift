@@ -240,25 +240,21 @@ private struct LibraryChrome: ViewModifier {
             .importSheet(store)
             .pairingRequestPrompt(store)
             .knowledgeChrome(store)
-            .alert(
+            .inkAlert(
                 Text("Something went wrong"),
-                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: store.errorMessage ?? "")
-            }
-            .alert(
+                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }),
+                message: Text(verbatim: store.errorMessage ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
+            .inkAlert(
                 Text(verbatim: NotebookImportL10n.tr("Notebook imported")),
                 isPresented: Binding(
                     get: { store.notebookImportSummary != nil && store.errorMessage == nil },
                     set: { if !$0 { store.notebookImportSummary = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: store.notebookImportSummary ?? "")
-            }
+                ),
+                message: Text(verbatim: store.notebookImportSummary ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
     }
 }
 

@@ -291,49 +291,6 @@
       "raw-control": 9,
       "token-opacity": 5
     },
-    "apple/Inkstead/Library/AppSidebar.swift": {
-      "raw-control": 7
-    },
-    "apple/Inkstead/Library/ExchangeViews.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/ImportSheet.swift": {
-      "raw-control": 21,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/LibraryChrome.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Library/LibraryReadyCard.swift": {
-      "raw-control": 4,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/LibraryStart.swift": {
-      "raw-control": 2,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/LibraryTiles.swift": {
-      "fixed-color": 2,
-      "raw-control": 1,
-      "token-opacity": 2
-    },
-    "apple/Inkstead/Library/LooksViews.swift": {
-      "raw-control": 11,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Library/MoveSheet.swift": {
-      "raw-control": 2
-    },
-    "apple/Inkstead/Library/RecentShelf.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Library/TagsScreen.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Library/TrashScreen.swift": {
-      "raw-control": 9
-    },
     "apple/Inkstead/Markdown/BlockOverlays.swift": {
       "raw-control": 6
     },
