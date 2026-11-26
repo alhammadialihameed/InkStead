@@ -53,7 +53,7 @@ interface NewCardPrefs {
 }
 
 class NewCardModel(
-    /** The `.md` files of `Flashcards/`. */
+    /** The deck files to offer: the shelf decks' files first, then the `.md` files of `Flashcards/`. */
     deckFiles: List<String>,
     private val prefs: NewCardPrefs,
     /** The deck to start on (a deck just made); else the last one used. */
@@ -61,6 +61,12 @@ class NewCardModel(
     /** How many cards a deck file holds now (0 when it doesn't exist yet). */
     private val count: (String) -> Int,
 ) {
+    /** Shelf decks' names by their file, for decks kept in notes outside `Flashcards/` (F8). */
+    var names: Map<String, String> = emptyMap()
+
+    /** A deck file's name: its shelf deck's name, else the file's name. */
+    fun nameOf(file: String): String = names[file] ?: deckName(file)
+
     var mode by mutableStateOf(NewCardMode.entries.firstOrNull { it.name == prefs.mode } ?: NewCardMode.Simple)
         private set
     var type by mutableStateOf(NewCardType.QuestionAnswer)
@@ -91,7 +97,7 @@ class NewCardModel(
     private val known = mutableMapOf<String, Int>()
 
     /** The deck's name from its file: `Flashcards/Cell biology.md` is "Cell biology". */
-    val deckName: String get() = deckName(deckFile)
+    val deckName: String get() = nameOf(deckFile)
 
     /** Both sides have words, and the type can be made here. */
     val canAdd: Boolean

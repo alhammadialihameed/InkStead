@@ -240,7 +240,8 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
 
     suspend fun rate(rating: Int) {
         val c = card ?: return
-        if (!flipped && !request.practice) {
+        // Practice turns the card first too, then Wrong / Right with no intervals (F4).
+        if (!flipped) {
             flipped = true
             return
         }
@@ -457,15 +458,14 @@ fun ReviewSession(
     ) {
         // Focus mode (LRN-10): only the card is left, and a small way out.
         if (FocusMode.active) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
-                LeaveFocusButton()
-            }
+            FocusBanner()
         } else ReviewTopBar(
             model = model,
             sourceOpen = sourceOpen,
             onSource = if (wide && CardSource.parse(model.card?.source) != null) ({ sourceOpen = !sourceOpen }) else null,
             showScratch = showScratch,
             showIntervals = showIntervals,
+            compact = LocalConfiguration.current.screenWidthDp < 600,
             onClose = onClose,
             onOpen = ::open,
             onScratch = {
@@ -548,6 +548,8 @@ private fun ReviewTopBar(
     onSource: (() -> Unit)?,
     showScratch: Boolean,
     showIntervals: Boolean,
+    /** Phones: no Focus, and Undo moves to the first row of More (F3, F5). */
+    compact: Boolean,
     onClose: () -> Unit,
     onOpen: () -> Unit,
     onScratch: (Boolean) -> Unit,
@@ -577,15 +579,32 @@ private fun ReviewTopBar(
         if (onSource != null) {
             InkButton(stringResource(R.string.study_source), onSource, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_link), modifier = Modifier.testTag("studySourceButton").semantics { selected = sourceOpen })
         }
-        InkButton(stringResource(R.string.timer_focus), { FocusMode.request(true) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("studyFocus"))
+        if (!compact) {
+            InkButton(stringResource(R.string.timer_focus), { FocusMode.request(true) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("studyFocus"))
+        }
         // Edit card, then Undo (`f6_review_question`).
         KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
-        KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
-            scope.launch { model.undo() }
+        val canUndo = model.done > 0 && !model.request.practice
+        if (!compact) {
+            KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = canUndo, tag = "studyUndo") {
+                scope.launch { model.undo() }
+            }
         }
         Box {
             KbIconButton(R.drawable.ic_more, stringResource(R.string.study_more), enabled = model.card != null, tag = "studyMore") { menu = true }
             InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (compact) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.study_undo)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_undo), contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        enabled = canUndo,
+                        onClick = {
+                            menu = false
+                            scope.launch { model.undo() }
+                        },
+                        modifier = Modifier.testTag("studyUndo"),
+                    )
+                }
                 if (!model.request.practice) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.study_bury)) }, onClick = {
                         menu = false
@@ -891,7 +910,7 @@ private fun ScratchArea(scratch: ScratchModel, modifier: Modifier) {
 private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modifier, onRate: (Int) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    if (!model.flipped && !model.request.practice) {
+    if (!model.flipped) {
         Box(modifier, contentAlignment = Alignment.Center) {
             InkButton(stringResource(R.string.study_show_answer), { model.flipped = true }, modifier = Modifier.heightIn(min = 58.dp).testTag("studyFlip"))
         }
@@ -900,7 +919,7 @@ private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modi
     val ratings = if (model.request.practice) listOf(1, 3) else model.previews.map { it.rating }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (rating in ratings) {
-            val interval = if (showIntervals) model.previews.firstOrNull { it.rating == rating }?.let { StudyFormat.interval(context, it.intervalMs) } else null
+            val interval = if (showIntervals && !model.request.practice) model.previews.firstOrNull { it.rating == rating }?.let { StudyFormat.interval(context, it.intervalMs) } else null
             RatingButton(rating, ratings.size == 2, interval, Modifier.weight(1f)) { onRate(rating) }
         }
     }

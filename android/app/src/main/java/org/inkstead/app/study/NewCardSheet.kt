@@ -92,7 +92,16 @@ object NewCardRequests {
         this.deck = deck
         pending++
     }
+
+    /** A card typed before the sheet was swiped away: it comes back until Done or Close, with no confirm (F11). */
+    var draft: NewCardDraft? = null
+
+    fun keep(front: String, back: String, deckFile: String) {
+        draft = if (front.isBlank() && back.isBlank()) null else NewCardDraft(front, back, deckFile)
+    }
 }
+
+data class NewCardDraft(val front: String, val back: String, val deckFile: String)
 
 /** + (New flashcard) for the frame's title bar while Study is shown. */
 @Composable
@@ -111,34 +120,61 @@ fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismi
     val context = LocalContext.current
     var model by remember { mutableStateOf<NewCardModel?>(null) }
     LaunchedEffect(repository) {
-        val files = runCatching { repository.io { listFolder(DECK_FOLDER, SortOrder.Default) } }
+        val folder = runCatching { repository.io { listFolder(DECK_FOLDER, SortOrder.Default) } }
             .getOrDefault(emptyList())
             .map { it.path }
             .filter { it.endsWith(".md") }
+        // The shelf decks first, each by the note that holds its cards (any tagged note), then Flashcards/ (F8).
+        val now = System.currentTimeMillis()
+        val shelf = runCatching {
+            repository.studying {
+                overview(now).shelf.mapNotNull { deck ->
+                    val card = runCatching { practice(deck.deck, 1, now).firstOrNull() }.getOrNull()
+                    card?.path?.let { it to deck.name }
+                }
+            }
+        }.getOrDefault(emptyList()).distinctBy { it.first }
+        val files = (shelf.map { it.first } + folder).distinct()
         val counts = runCatching { repository.studying { files.associateWith { NewCardModel.countIn(this, it) } } }
             .getOrDefault(emptyMap())
         // A deck just made is in the list even before its first card.
         val all = if (initialDeck != null && initialDeck !in files) files + initialDeck else files
-        model = NewCardModel(all, NewCardPrefs.of(context), initialDeck) { counts[it] ?: 0 }
+        val draft = NewCardRequests.draft
+        model = NewCardModel(all, NewCardPrefs.of(context), initialDeck ?: draft?.deckFile) { counts[it] ?: 0 }.also { m ->
+            m.names = shelf.toMap()
+            if (draft != null) {
+                m.front = draft.front
+                m.back = draft.back
+            }
+        }
+    }
+    // A swipe-away or a tap outside keeps what was typed; Done, Cancel and Close let it go (F11).
+    val keep = {
+        model?.let { NewCardRequests.keep(it.front, it.back, it.deckFile) }
+        onDismiss()
+    }
+    val close = {
+        NewCardRequests.draft = null
+        onDismiss()
     }
     val compact = WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact
     if (compact) {
         InkBottomSheet(
-            onDismissRequest = onDismiss,
+            onDismissRequest = keep,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             modifier = Modifier.testTag("newCardSheet"),
         ) {
-            model?.let { NewCardContent(repository, it, onDismiss, Modifier.imePadding(), compact = true) }
+            model?.let { NewCardContent(repository, it, close, Modifier.imePadding(), compact = true) }
         }
     } else {
-        InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        InkDialog(onDismissRequest = keep, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             // A Material 3 dialog: 28 dp corners on the raised surface.
             Surface(
                 shape = RoundedCornerShape(28.dp),
                 color = LocalInkColors.current.surfaceRaised,
                 modifier = Modifier.padding(Spacing.s6).widthIn(max = 600.dp).fillMaxWidth().testTag("newCardSheet"),
             ) {
-                model?.let { NewCardContent(repository, it, onDismiss, Modifier) }
+                model?.let { NewCardContent(repository, it, close, Modifier) }
             }
         }
     }
@@ -265,7 +301,7 @@ private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClo
                 Box {
                     var decks by remember { mutableStateOf(false) }
                     InkButton(
-                        NewCardModel.deckName(model.deckFile),
+                        model.nameOf(model.deckFile),
                         { decks = true },
                         modifier = Modifier.testTag("newCardDeck"),
                         style = InkButtonStyle.Secondary,
@@ -274,10 +310,10 @@ private fun NewCardContent(repository: InkRepository, model: NewCardModel, onClo
                     org.inkstead.app.design.InkDropdownMenu(expanded = decks, onDismissRequest = { decks = false }) {
                         model.decks.forEach { file ->
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(NewCardModel.deckName(file)) },
+                                text = { Text(model.nameOf(file)) },
                                 trailingIcon = { if (file == model.deckFile) androidx.compose.material3.Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
                                 onClick = { decks = false; model.selectDeck(file) },
-                                modifier = Modifier.testTag("newCardDeck-${NewCardModel.deckName(file)}"),
+                                modifier = Modifier.testTag("newCardDeck-${model.nameOf(file)}"),
                             )
                         }
                     }
