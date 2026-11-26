@@ -337,6 +337,52 @@
         }
       }
     },
+    "Answers after =, using values on this page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers after =, using values on this page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwoorden na =, met de waarden op deze pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإجابات بعد =، بقيم هذه الصفحة"
+          }
+        }
+      }
+    },
+    "Answers on this page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers on this page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwoorden op deze pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإجابات في هذه الصفحة"
+          }
+        }
+      }
+    },
     "Back to handwriting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -820,6 +866,29 @@
         }
       }
     },
+    "Graph…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graph…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafiek…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسم بياني…"
+          }
+        }
+      }
+    },
     "Grid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -931,6 +1000,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invoegen als formule"
+          }
+        }
+      }
+    },
+    "Insert math…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert math…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiskunde invoegen…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدراج رياضيات…"
           }
         }
       }
@@ -1211,6 +1303,29 @@
         }
       }
     },
+    "Next answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next answer"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgend antwoord"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإجابة التالية"
+          }
+        }
+      }
+    },
     "No math model is installed, so the text recognizer read this. Check it before you use it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1345,6 +1460,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Andere lezingen"
+          }
+        }
+      }
+    },
+    "Previous answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous answer"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorig antwoord"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإجابة السابقة"
           }
         }
       }

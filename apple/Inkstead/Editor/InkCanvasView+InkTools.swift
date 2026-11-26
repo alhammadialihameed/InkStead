@@ -439,6 +439,10 @@ struct LiveMathCard: View {
     var done: () -> Void = {}
     /// Opens the formula sheet to type a line that can't be read.
     var typeInstead: () -> Void = {}
+    /// Where this answer is among the page's answers (0-based) and how many there are; nil for one answer alone.
+    var position: (index: Int, count: Int)? = nil
+    /// Moves the card to the previous (-1) or next (+1) answer on the page.
+    var step: (Int) -> Void = { _ in }
 
     @Environment(\.inkColors) private var colors
 
@@ -473,11 +477,15 @@ struct LiveMathCard: View {
                 }
                 .controlSize(.large)
             } else {
-                if let name = line.name {
-                    // The result first: "g ≈ 9.86" (flow 12, card A1).
-                    Text(verbatim: "\(name) ≈ \(line.answer)")
-                        .font(.title2.weight(.semibold))
-                        .environment(\.layoutDirection, .leftToRight)
+                HStack(alignment: .firstTextBaseline) {
+                    if let name = line.name {
+                        // The result first: "g ≈ 9.86" (flow 12, card A1).
+                        Text(verbatim: "\(name) ≈ \(line.answer)")
+                            .font(.title2.weight(.semibold))
+                            .environment(\.layoutDirection, .leftToRight)
+                    }
+                    Spacer(minLength: 8)
+                    if let position { answerNav(position) }
                 }
                 Text(line.filled.isEmpty ? line.text : line.filled)
                     .font(.system(.title3, design: .serif).italic())
@@ -514,6 +522,36 @@ struct LiveMathCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(math: line.isError ? "Problem" : "Answer"))
         .accessibilityIdentifier("livemath.card")
+    }
+
+    /// Previous and next answer on this page, with "1 / 8" between (card A1).
+    private func answerNav(_ position: (index: Int, count: Int)) -> some View {
+        HStack(spacing: 0) {
+            InkTapArea { step(-1) } label: {
+                Image(systemName: "chevron.backward")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .disabled(position.index == 0)
+            .accessibilityLabel(Text(math: "Previous answer"))
+            .accessibilityIdentifier("livemath.previous")
+            Text(verbatim: "\(position.index + 1) / \(position.count)")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+            InkTapArea { step(1) } label: {
+                Image(systemName: "chevron.forward")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .disabled(position.index >= position.count - 1)
+            .accessibilityLabel(Text(math: "Next answer"))
+            .accessibilityIdentifier("livemath.next")
+        }
+        .foregroundStyle(colors.onSurface)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(math: "Answers on this page"))
+        .accessibilityValue(Text(verbatim: "\(position.index + 1) / \(position.count)"))
     }
 
     private var title: String {
