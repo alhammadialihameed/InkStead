@@ -12,9 +12,10 @@ enum LibraryTestSteps {
     static let underMore: Set<String> = ["new.scan", "new.import", "new.planner", "new.checklist", "new.fromTemplate",
                                          "new.database", "new.webPage"]
 
-    /// A top-level folder whose name starts with `name`: the sidebar's row on an iPad, the Notes home's row on an iPhone.
+    /// A top-level folder whose name starts with `name`: the sidebar's row in the tablet shell (an iPad, the open Duo),
+    /// the Notes home's row in the phone shell.
     static func folder(_ app: XCUIApplication, startingWith name: String) -> XCUIElement {
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             PhoneLibrary.showNotes(app)
             let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "notes.folder", name)).firstMatch
             for _ in 0..<3 where !row.waitForExistence(timeout: 3) { app.swipeUp() }
@@ -32,7 +33,7 @@ enum LibraryTestSteps {
 
     /// All notes: the iPad's first screen; on an iPhone, Notes › All notes.
     static func showAllNotes(_ app: XCUIApplication) {
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             PhoneLibrary.showNotes(app)
             app.buttons["notes.allNotes"].firstMatch.tap()
         } else {
@@ -44,7 +45,7 @@ enum LibraryTestSteps {
     /// Opens the import sheet: Import in the iPad's bar; on an iPhone, where Import is in the bar's More menu (a
     /// submenu there, without its primary action), New › More › Import… from All notes.
     static func openImport(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             showAllNotes(app)
             newItem(app, "new.import", file: file, line: line).tap()
         } else {

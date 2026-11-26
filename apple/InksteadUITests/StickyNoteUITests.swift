@@ -56,7 +56,7 @@ final class StickyNoteUITests: XCTestCase {
         editor.typeText("Bring scales\nand a ruler")
 
         // Typing ends with a tap on empty paper; the note keeps the text.
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
+        EditorPage.point(canvas, 0.9, 0.9).tap()
         let typed = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Sticky note: Bring scales")).firstMatch
         XCTAssertTrue(typed.waitForExistence(timeout: 5),
                       "the note does not hold the typed text: \(note.exists ? note.label : "gone")")

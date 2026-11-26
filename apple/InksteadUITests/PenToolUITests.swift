@@ -17,6 +17,27 @@ final class PenToolUITests: XCTestCase {
         super.tearDown()
     }
 
+    /// The floating tray as e2-write draws it: the tools, then the colors and the wheel, and More
+    /// tools last.
+    @MainActor
+    func testMoreToolsComesAfterTheColors() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh()
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let notebook = app.buttons["library.notebook"].firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20), "no notebook in All notes")
+        notebook.tap()
+        let more = app.buttons["tool.more"].firstMatch
+        let wheel = app.buttons["tool.penBox"].firstMatch
+        let lasso = app.buttons["tool.lasso"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tools in the tray")
+        XCTAssertTrue(wheel.exists && lasso.exists, "no wheel or lasso in the tray")
+        XCTAssertGreaterThan(wheel.frame.minX, lasso.frame.maxX, "the colors are not after the tools")
+        XCTAssertGreaterThan(more.frame.minX, wheel.frame.maxX, "More tools is not after the colors")
+    }
+
     @MainActor
     func testATwoFingerTapUndoesOneStroke() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad editor")
@@ -35,8 +56,8 @@ final class PenToolUITests: XCTestCase {
 
         let before = strokes(canvas)
         for y in [0.72, 0.8] {
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y))
-                .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y + 0.01)))
+            EditorPage.point(canvas, 0.3, y)
+                .press(forDuration: 0.05, thenDragTo: EditorPage.point(canvas, 0.6, y + 0.01))
         }
         XCTAssertTrue(wait { self.strokes(canvas) == before + 2 }, "two strokes were not kept: \(strokes(canvas))")
         // Past the guard after a stroke, then two fingers tap once.

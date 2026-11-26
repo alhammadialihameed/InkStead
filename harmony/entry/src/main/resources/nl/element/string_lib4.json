@@ -235,6 +235,78 @@
     {
       "name": "lib4_back",
       "value": "Terug"
+    },
+    {
+      "name": "lib4_select",
+      "value": "Selecteren"
+    },
+    {
+      "name": "lib4_selected",
+      "value": "%s geselecteerd"
+    },
+    {
+      "name": "lib4_select_all",
+      "value": "Alles selecteren"
+    },
+    {
+      "name": "lib4_pin",
+      "value": "Vastzetten"
+    },
+    {
+      "name": "lib4_unpin",
+      "value": "Losmaken"
+    },
+    {
+      "name": "lib4_color",
+      "value": "Kleur"
+    },
+    {
+      "name": "lib4_export",
+      "value": "Exporteren"
+    },
+    {
+      "name": "lib4_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "lib4_new_in_folder",
+      "value": "Nieuw in deze map"
+    },
+    {
+      "name": "lib4_move_here",
+      "value": "Hierheen verplaatsen"
+    },
+    {
+      "name": "lib4_move_many",
+      "value": "%s items verplaatsen"
+    },
+    {
+      "name": "lib4_many_to_trash",
+      "value": "%s items naar de prullenbak verplaatst"
+    },
+    {
+      "name": "lib4_select_hint",
+      "value": "Kies wat naar ‘%s’ moet en tik dan op Verplaatsen."
+    },
+    {
+      "name": "lib4_moved_many_to",
+      "value": "%s items verplaatst naar %s"
+    },
+    {
+      "name": "lib4_drop_on_folder",
+      "value": "Zet neer op een map om te verplaatsen"
+    },
+    {
+      "name": "lib4_cant_reach",
+      "value": "De bibliotheekmap is niet bereikbaar."
+    },
+    {
+      "name": "lib4_cant_reach_line",
+      "value": "Inkstead heeft er geen toegang meer toe, dus de bibliotheek op dit apparaat is open. Je notities in die map staan er nog."
+    },
+    {
+      "name": "lib4_grant_again",
+      "value": "Opnieuw toegang geven"
     }
   ]
 }

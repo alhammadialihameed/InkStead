@@ -37,7 +37,7 @@ final class LooksUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
-        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        let phone = !PhoneLibrary.usesTabletShell(app)
 
         // A color and a symbol for School: a top-level folder, in the iPad sidebar or on the iPhone's Notes home
         // (All notes lists notes only, decision 4).

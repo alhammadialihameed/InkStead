@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Phase 4, flow 2: the object menus (decision 9, Ali 2026-11-26). -->
+<resources>
+    <string name="cv_edit_link">تعديل الرابط…</string>
+    <string name="cv_copy_link">نسخ الرابط</string>
+    <string name="cv_remove_link">إزالة الرابط</string>
+    <string name="cv_check">وضع علامة</string>
+    <string name="cv_uncheck">إزالة العلامة</string>
+    <string name="find_short">بحث</string>
+    <string name="find_clear">مسح</string>
+    <string name="find_none_line">لا شيء في هذا الدفتر يطابق «%1$s». تحقّق من الإملاء.</string>
+    <string name="toast_page_n_deleted">حُذفت الصفحة %1$d</string>
+    <string name="toast_turn_back_on">إعادة التشغيل</string>
+    <string name="toast_turn_off">إيقاف</string>
+    <string name="toast_finger_on_tablet">الرسم بالإصبع مفعّل على هذا الجهاز اللوحي. مرّر بإصبعين.</string>
+    <string name="toast_finger_on_phone">الرسم بالإصبع مفعّل على هذا الهاتف. مرّر بإصبعين.</string>
+    <string name="toast_pen_found_tablet">وُجد قلم. الرسم بالإصبع متوقف الآن على هذا الجهاز اللوحي: إصبع واحد يمرّر، والقلم يكتب.</string>
+    <string name="toast_pen_found_phone">وُجد قلم. الرسم بالإصبع متوقف الآن على هذا الهاتف: إصبع واحد يمرّر، والقلم يكتب.</string>
+    <plurals name="cv_n_strokes_copied">
+        <item quantity="zero">نُسخ %1$d خطًا</item>
+        <item quantity="one">نُسخ خط واحد</item>
+        <item quantity="two">نُسخ خطان</item>
+        <item quantity="few">نُسخت %1$d خطوط</item>
+        <item quantity="many">نُسخ %1$d خطًا</item>
+        <item quantity="other">نُسخ %1$d خطًا</item>
+    </plurals>
+    <plurals name="cv_n_items_copied">
+        <item quantity="zero">نُسخ %1$d عنصر</item>
+        <item quantity="one">نُسخ عنصر واحد</item>
+        <item quantity="two">نُسخ عنصران</item>
+        <item quantity="few">نُسخت %1$d عناصر</item>
+        <item quantity="many">نُسخ %1$d عنصر</item>
+        <item quantity="other">نُسخ %1$d عنصر</item>
+    </plurals>
+    <plurals name="cv_n_strokes_cut">
+        <item quantity="zero">قُصّ %1$d خطًا. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="one">قُصّ خط واحد. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="two">قُصّ خطان. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="few">قُصّت %1$d خطوط. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="many">قُصّ %1$d خطًا. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="other">قُصّ %1$d خطًا. اضغط مطولًا على الصفحة للصق.</item>
+    </plurals>
+    <plurals name="cv_n_items_cut">
+        <item quantity="zero">قُصّ %1$d عنصر. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="one">قُصّ عنصر واحد. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="two">قُصّ عنصران. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="few">قُصّت %1$d عناصر. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="many">قُصّ %1$d عنصر. اضغط مطولًا على الصفحة للصق.</item>
+        <item quantity="other">قُصّ %1$d عنصر. اضغط مطولًا على الصفحة للصق.</item>
+    </plurals>
+    <plurals name="cv_n_strokes_duplicated">
+        <item quantity="zero">كُرر %1$d خطًا</item>
+        <item quantity="one">كُرر خط واحد</item>
+        <item quantity="two">كُرر خطان</item>
+        <item quantity="few">كُررت %1$d خطوط</item>
+        <item quantity="many">كُرر %1$d خطًا</item>
+        <item quantity="other">كُرر %1$d خطًا</item>
+    </plurals>
+    <plurals name="cv_n_items_duplicated">
+        <item quantity="zero">كُرر %1$d عنصر</item>
+        <item quantity="one">كُرر عنصر واحد</item>
+        <item quantity="two">كُرر عنصران</item>
+        <item quantity="few">كُررت %1$d عناصر</item>
+        <item quantity="many">كُرر %1$d عنصر</item>
+        <item quantity="other">كُرر %1$d عنصر</item>
+    </plurals>
+    <plurals name="cv_n_strokes_deleted">
+        <item quantity="zero">حُذف %1$d خطًا</item>
+        <item quantity="one">حُذف خط واحد</item>
+        <item quantity="two">حُذف خطان</item>
+        <item quantity="few">حُذفت %1$d خطوط</item>
+        <item quantity="many">حُذف %1$d خطًا</item>
+        <item quantity="other">حُذف %1$d خطًا</item>
+    </plurals>
+    <plurals name="cv_n_items_deleted">
+        <item quantity="zero">حُذف %1$d عنصر</item>
+        <item quantity="one">حُذف عنصر واحد</item>
+        <item quantity="two">حُذف عنصران</item>
+        <item quantity="few">حُذفت %1$d عناصر</item>
+        <item quantity="many">حُذف %1$d عنصر</item>
+        <item quantity="other">حُذف %1$d عنصر</item>
+    </plurals>
+    <string name="pen_box_highlighter_hint">يلوّن تحت الحبر</string>
+    <string name="live_math_problem_loop">حلقة</string>
+    <string name="live_math_answer_title">الإجابة</string>
+    <string name="live_math_problem">مشكلة</string>
+    <string name="live_math_kept_toast">حُفظت كحبر. لن تتحدّث بعد الآن.</string>
+    <string name="live_math_copied_toast">نُسخت الإجابة</string>
+    <string name="live_math_hidden_toast">أُخفيت الإجابة</string>
+    <string name="read_mode_group">وضع القراءة</string>
+    <string name="open_in_read_hint">يُفتح والأقلام متوقفة، للقراءة. «تحرير» في الشريط يشغّلها.</string>
+    <string name="rename_preset">إعادة تسمية القلم</string>
+    <string name="width_pt">%1$s نقطة</string>
+    <string name="read_only_chip">للقراءة فقط</string>
+    <string name="read_mode_line">وضع القراءة. الأقلام متوقفة؛ اسحب لتقليب الصفحات.</string>
+    <string name="read_mode_edit">تحرير</string>
+    <string name="m12_rotate">تدوير</string>
+    <string name="math_settings_menu">إعدادات الرياضيات…</string>
+    <string name="math_answer_color">لون الإجابات</string>
+    <string name="math_ink_blue">أزرق الحبر</string>
+    <string name="math_pen_color">لون القلم</string>
+    <string name="math_decimal_places">المنازل العشرية</string>
+    <string name="math_angles">الزوايا</string>
+    <string name="math_settings_note">تنطبق على الرياضيات الحية والصيغ في كل دفتر على هذا الجهاز.</string>
+    <string name="held_detail_fill">لوّن داخل الخطوط التي تلمسها</string>
+    <string name="held_detail_straight">خط مستقيم بخطوات من 15°</string>
+    <string name="held_detail_other_eraser">بينما تمحو الممحاة جزءًا من خط</string>
+    <string name="held_detail_proportions">تبقى الدوائر مستديرة والمربعات مربعة</string>
+    <string name="held_detail_center">ينمو الشكل من حيث تبدأ</string>
+    <string name="held_detail_nothing_highlighter">يرسم القلم المميّز كالمعتاد</string>
+    <string name="held_detail_nothing_pen">يرسم القلم كالمعتاد</string>
+    <string name="held_detail_nothing_eraser">تمحو الممحاة كالمعتاد</string>
+    <string name="held_detail_nothing_lasso">يحدد اللاسو كالمعتاد</string>
+    <string name="held_detail_nothing_shapes">تُرسم الأشكال كالمعتاد</string>
+    <string name="held_finger_chip_note">تُظهر الشارة فوق إصبعك الاختيار ما دمت ضاغطًا.</string>
+    <string name="phone_pen_hold">%1$s، اضغط مطولًا للأدوات</string>
+    <string name="phone_fan_hint">اسحب إلى أداة ثم ارفع إصبعك</string>
+    <string name="phone_width">العرض %1$s نقطة</string>
+</resources>
