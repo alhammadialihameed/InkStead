@@ -29,6 +29,9 @@ final class InkControlViewTests: XCTestCase {
         _ = InkToggle("Bold", isOn: .constant(false), kind: .format)
         _ = InkPicker("Sort", selection: .constant(1), kind: .segmented) { Text("A").tag(1); Text("B").tag(2) }
         _ = InkMenuButton("Sort", systemImage: "arrow.up.arrow.down") { InkMenuItemButton("Name") {} }
+        _ = InkMenuItemButton(role: .destructive) {} label: { Label("Delete", systemImage: "trash") }
+        _ = InkBarButton("Quick switcher", systemImage: "arrow.up.forward.square") {}
+        _ = InkToggle("Folders first", isOn: .constant(true), kind: .menuItem)
         _ = InkDatePicker("Remind at", selection: .constant(Date()), kind: .time)
     }
 }
