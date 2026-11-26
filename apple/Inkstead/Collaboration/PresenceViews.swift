@@ -36,7 +36,7 @@ struct SidebarCollabBlock: View {
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     private func row(title: String, icon: String, badge: Int?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: icon).frame(width: iconWidth)
                 Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
@@ -55,7 +55,6 @@ struct SidebarCollabBlock: View {
             .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -82,11 +81,11 @@ struct PresenceBar: View {
                         .lineLimit(1)
                         .accessibilityIdentifier("presence.followers")
                 }
-                Menu {
+                InkMenuButton {
                     if !store.peers.isEmpty {
                         Section(CLB.tr("Follow")) {
                             ForEach(here + others) { peer in
-                                Button {
+                                InkMenuItemButton {
                                     store.follow(peer)
                                 } label: {
                                     Label(CLB.tr("Follow \(peer.name)"), systemImage: "eye")
@@ -96,9 +95,9 @@ struct PresenceBar: View {
                         }
                     }
                     if store.followTarget != nil {
-                        Button(CLB.tr("Stop following"), systemImage: "eye.slash") { store.unfollow() }
+                        InkMenuItemButton(CLB.tr("Stop following"), systemImage: "eye.slash") { store.unfollow() }
                     }
-                    Toggle(isOn: Binding(get: { store.showAuthors }, set: { store.setShowAuthors($0) })) {
+                    InkToggle(isOn: Binding(get: { store.showAuthors }, set: { store.setShowAuthors($0) }), kind: .menuItem) {
                         Label(CLB.tr("Show authors"), systemImage: "paintpalette")
                     }
                     .accessibilityIdentifier("presence.showAuthors")
@@ -129,7 +128,7 @@ struct PresenceBar: View {
     }
 
     private func followingChip(_ target: CollabFollowTarget) -> some View {
-        Button {
+        InkTapArea {
             store.unfollow()
         } label: {
             HStack(spacing: 6) {
@@ -142,7 +141,6 @@ struct PresenceBar: View {
             .padding(.vertical, 5)
             .background(Capsule().fill(Color(argb: target.color)))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(CLB.tr("Following \(target.name). Stop following")))
         .accessibilityIdentifier("presence.following")
     }
@@ -156,7 +154,7 @@ struct JoinRequestBanner: View {
 
     var body: some View {
         if let request = store.joinRequests.first, store.collabSheet == nil, store.myRole?.canManage ?? false {
-            Button {
+            InkTapArea {
                 store.collabSheet = .share
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
@@ -171,7 +169,6 @@ struct JoinRequestBanner: View {
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
                 .shadow(radius: 4, y: 2)
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, Tokens.Spacing.s4)
             .accessibilityIdentifier("collab.requestBanner")
         }
@@ -197,7 +194,7 @@ struct MountRow: View {
     }
 
     var body: some View {
-        Button(action: open) {
+        InkTapArea(action: open) {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: icon)
                     .frame(width: 28)
@@ -219,7 +216,6 @@ struct MountRow: View {
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
             .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("library.mount")
     }

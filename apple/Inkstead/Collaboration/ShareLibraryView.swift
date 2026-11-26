@@ -42,7 +42,7 @@ struct ShareLibraryView: View {
                     }
                 }
                 Section {
-                    TextField(CLB.tr("Your name"), text: $name)
+                    InkTextField(Text(verbatim: CLB.tr("Your name")), text: $name)
                         .textContentType(.name)
                         .submitLabel(.done)
                         .onSubmit(saveName)
@@ -88,7 +88,7 @@ struct ShareLibraryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.tr("Done")) {
+                    InkBarButton(L10n.tr("Done")) {
                         saveName()
                         dismiss()
                     }
@@ -98,22 +98,24 @@ struct ShareLibraryView: View {
                     ToolbarItem(placement: .topBarLeading) { ProgressView() }
                 }
             }
-            .alert(CLB.tr("Something went wrong"), isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
-                Button(L10n.tr("OK"), role: .cancel) {}
-            } message: {
-                Text(errorText ?? "")
-            }
-            .confirmationDialog(
-                CLB.tr("Remove this person?"),
+            .inkAlert(
+                Text(verbatim: CLB.tr("Something went wrong")),
+                isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } }),
+                message: Text(verbatim: errorText ?? ""),
+                actions: [InkAlertAction(Text(verbatim: L10n.tr("OK")), role: .cancel)]
+            )
+            .inkAlert(
+                Text(verbatim: CLB.tr("Remove this person?")),
                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                presenting: removing
-            ) { member in
-                Button(CLB.tr("Remove \(member.name)"), role: .destructive) {
-                    run { try $0.removeMember(personID: member.personID) }
-                }
-            } message: { _ in
-                Text(CLB.tr("They keep what they have, but get no new changes and can't send any. Everyone else gets a new key."))
-            }
+                message: Text(verbatim: CLB.tr("They keep what they have, but get no new changes and can't send any. Everyone else gets a new key.")),
+                actions: [
+                    InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                    // The alert clears `removing` as it closes, before the action runs: the person is taken here.
+                    InkAlertAction(Text(verbatim: CLB.tr("Remove \(removing?.name ?? "")")), role: .destructive) { [member = removing] in
+                        if let member { run { try $0.removeMember(personID: member.personID) } }
+                    },
+                ]
+            )
             .task { await load() }
         }
     }
@@ -121,7 +123,7 @@ struct ShareLibraryView: View {
     @ViewBuilder
     private var inviteSection: some View {
         Section {
-            Picker(CLB.tr("They can"), selection: $newRole) {
+            InkPicker(CLB.tr("They can"), selection: $newRole) {
                 ForEach(CollabRole.invitable) { role in
                     Text(role.title).tag(role)
                 }
@@ -129,13 +131,13 @@ struct ShareLibraryView: View {
             .accessibilityIdentifier("collab.inviteRole")
             // Over the LAN an admin always lets people in by hand.
             if !overLan {
-                Toggle(CLB.tr("Ask me before someone joins"), isOn: $askFirst)
+                InkToggle(CLB.tr("Ask me before someone joins"), isOn: $askFirst)
                     .accessibilityIdentifier("collab.askFirst")
             }
-            Button {
+            InkTapArea(inList: true) {
                 createInvite()
             } label: {
-                Label(CLB.tr("Make an invite link"), systemImage: "link.badge.plus")
+                Label(CLB.tr("Make an invite link"), systemImage: "link.badge.plus").foregroundStyle(.tint)
             }
             .disabled(busy || !canShare)
             .accessibilityIdentifier("collab.createInvite")
@@ -158,7 +160,7 @@ struct ShareLibraryView: View {
                             Label(CLB.tr("Send…"), systemImage: "square.and.arrow.up")
                         }
                         Spacer()
-                        Button {
+                        InkButton(variant: .quiet) {
                             UIPasteboard.general.string = created.link
                             store.toast = LibraryToast(message: CLB.tr("Link copied"))
                         } label: {
@@ -260,11 +262,10 @@ private struct JoinRequestRow: View {
                 .font(.footnote)
                 .foregroundStyle(.inkMuted)
             HStack {
-                Button(CLB.tr("Decline"), role: .destructive) { onAnswer(false) }
+                InkButton(CLB.tr("Decline"), variant: .quietDanger, role: .destructive) { onAnswer(false) }
                     .accessibilityIdentifier("collab.decline")
                 Spacer()
-                Button(CLB.tr("Let in")) { onAnswer(true) }
-                    .buttonStyle(.inkPrimary)
+                InkButton(CLB.tr("Let in"), variant: .primary) { onAnswer(true) }
                     .accessibilityIdentifier("collab.accept")
             }
             .buttonStyle(.borderless)
@@ -291,9 +292,9 @@ private struct MemberRow: View {
             }
             Spacer()
             if canManage {
-                Menu {
+                InkMenuButton {
                     ForEach(CollabRole.invitable) { role in
-                        Button {
+                        InkMenuItemButton {
                             onRole(role)
                         } label: {
                             if role == member.role {
@@ -304,7 +305,7 @@ private struct MemberRow: View {
                         }
                     }
                     Divider()
-                    Button(CLB.tr("Remove…"), role: .destructive, action: onRemove)
+                    InkMenuItemButton(CLB.tr("Remove…"), role: .destructive, action: onRemove)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
@@ -335,8 +336,7 @@ private struct InviteRow: View {
                 }
                 .buttonStyle(.borderless)
             }
-            Button(CLB.tr("Revoke"), role: .destructive, action: onRevoke)
-                .buttonStyle(.borderless)
+            InkButton(CLB.tr("Revoke"), variant: .quietDanger, role: .destructive, action: onRevoke)
         }
     }
 }
