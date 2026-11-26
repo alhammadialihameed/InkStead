@@ -2460,7 +2460,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         )
         touchState.behavior = behavior
         guard behavior != .nothing else { return }
-        if let canvas {
+        // Settings › Held finger › Show what the pen does.
+        if let canvas, CanvasSettings.shared.fingerChip {
             canvas.showModifierChip(behavior, eraser: delegate.eraserMode, above: canvas.convert(point, from: nil))
         }
         if activeTouch != nil { applyModifierMidStroke(behavior) }

@@ -11285,6 +11285,489 @@
           }
         }
       }
+    },
+    "On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفعّل"
+          }
+        }
+      }
+    },
+    "Held finger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Held finger"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vinger vasthouden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصبع الثابت"
+          }
+        }
+      }
+    },
+    "Per tool" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per tool"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per gereedschap"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لكل أداة"
+          }
+        }
+      }
+    },
+    "When the finger is held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the finger is held"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als de vinger rust"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حين يثبت الإصبع"
+          }
+        }
+      }
+    },
+    "Circle to select" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle to select"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omcirkel om te selecteren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أحِط للتحديد"
+          }
+        }
+      }
+    },
+    "While the pen writes, rest one finger still on the page and the pen does something else until you lift the finger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While the pen writes, rest one finger still on the page and the pen does something else until you lift the finger."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laat tijdens het schrijven één vinger stil op de pagina rusten en de pen doet iets anders tot je de vinger optilt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أثناء الكتابة بالقلم، أبقِ إصبعًا ثابتًا على الصفحة فيعمل القلم عملًا آخر حتى ترفع الإصبع."
+          }
+        }
+      }
+    },
+    "Only while the pen writes or is about to; a finger on its own never changes a stroke. To straighten a finger stroke, use Hold to shape in Pen and handwriting. Your choices sync." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only while the pen writes or is about to; a finger on its own never changes a stroke. To straighten a finger stroke, use Hold to shape in Pen and handwriting. Your choices sync."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen terwijl de pen schrijft of bijna schrijft; een vinger alleen verandert nooit een streek. Een vingerstreek recht maken doe je met Vasthouden voor een vorm in Pen en handschrift. Je keuzes worden gesynchroniseerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فقط أثناء الكتابة بالقلم أو قبيلها؛ الإصبع وحده لا يغيّر الخط أبدًا. لتقويم خط رسمته بإصبعك استخدم «اضغط مطولًا لشكل» في القلم والكتابة اليدوية. تتزامن اختياراتك."
+          }
+        }
+      }
+    },
+    "Show what the pen does" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show what the pen does"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon wat de pen doet"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أظهر ما يفعله القلم"
+          }
+        }
+      }
+    },
+    "A chip above the finger names it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A chip above the finger names it"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een label boven de vinger noemt het"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شارة فوق الإصبع تسمّيه"
+          }
+        }
+      }
+    },
+    "Paint inside the lines you touch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paint inside the lines you touch"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleur binnen de lijnen die je raakt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لوّن داخل الخطوط التي تلمسها"
+          }
+        }
+      }
+    },
+    "A straight stroke, in 15° steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A straight stroke, in 15° steps"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een rechte streek, in stappen van 15°"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خط مستقيم بخطوات ١٥°"
+          }
+        }
+      }
+    },
+    "While your eraser erases part of a stroke" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While your eraser erases part of a stroke"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je gum een deel van een streek wist"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حين تمحو الممحاة جزءًا من الخط"
+          }
+        }
+      }
+    },
+    "Circles stay round, squares square" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circles stay round, squares square"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cirkels blijven rond, vierkanten vierkant"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الدوائر مستديرة والمربعات مربعة"
+          }
+        }
+      }
+    },
+    "The shape grows out of where you start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shape grows out of where you start"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vorm groeit vanuit je beginpunt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينمو الشكل من حيث تبدأ"
+          }
+        }
+      }
+    },
+    "The highlighter draws as usual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The highlighter draws as usual"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De markeerstift tekent zoals altijd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرسم قلم التمييز كالمعتاد"
+          }
+        }
+      }
+    },
+    "The pen draws as usual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pen draws as usual"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pen tekent zoals altijd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرسم القلم كالمعتاد"
+          }
+        }
+      }
+    },
+    "The eraser erases as usual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The eraser erases as usual"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De gum wist zoals altijd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمحو الممحاة كالمعتاد"
+          }
+        }
+      }
+    },
+    "The chip above your finger shows the choice while you hold." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The chip above your finger shows the choice while you hold."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het label boven je vinger toont de keuze terwijl je vasthoudt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُظهر الشارة فوق إصبعك اختيارك ما دمت تضغط."
+          }
+        }
+      }
+    },
+    "When the eraser is set to Whole stroke, this choice reads Precise. The chip above your finger shows the choice while you hold." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the eraser is set to Whole stroke, this choice reads Precise. The chip above your finger shows the choice while you hold."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staat de gum op Hele lijn, dan heet deze keuze Precies. Het label boven je vinger toont de keuze terwijl je vasthoudt."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حين تكون الممحاة على «الخط كاملًا» يصبح هذا الاختيار «دقيق». تُظهر الشارة فوق إصبعك اختيارك ما دمت تضغط."
+          }
+        }
+      }
+    },
+    "finger, modifier, straight line, fill, shift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "finger, modifier, straight line, fill, shift"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vinger, modifier, rechte lijn, vullen, shift"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إصبع، معدّل، خط مستقيم، تعبئة، shift"
+          }
+        }
+      }
+    },
+    "lasso, loop, select, hold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lasso, loop, select, hold"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lasso, lus, selecteren, vasthouden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاسو، حلقة، تحديد، ضغط"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

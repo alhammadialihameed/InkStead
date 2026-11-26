@@ -137,6 +137,8 @@ enum SettingsSearch {
             entry(L10n.tr("Test page and pressure"), .pen, L10n.tr("pressure, tilt, test, check your pen"), .row("settings.penTest")),
             entry(CanvasL10n.tr("Hold to shape"), .pen),
             entry(CanvasL10n.tr("Scribble to erase"), .pen),
+            entry(CanvasL10n.tr("Held finger"), .pen, CanvasL10n.tr("finger, modifier, straight line, fill, shift"), .row("settings.heldFinger")),
+            entry(CanvasL10n.tr("Circle to select"), .pen, CanvasL10n.tr("lasso, loop, select, hold")),
             entry(CanvasL10n.tr("Selection rule"), .pen),
             entry(CanvasL10n.tr("Ruler unit"), .pen),
             entry(CanvasL10n.tr("Double tap"), .pen, synPen, .row("settings.doubleTap")),
