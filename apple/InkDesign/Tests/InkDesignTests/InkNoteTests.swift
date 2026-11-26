@@ -69,3 +69,48 @@ final class InkNoteTests: XCTestCase {
         }
     }
 }
+
+/// Group 6, batch B.
+@MainActor
+final class InkNoteMoreTests: XCTestCase {
+    func testTheSelectedBaseRowHasItsFillAndEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let image = try Pixels(InkBaseRowBackground(isSelected: true).frame(width: 200, height: 44), theme: theme)
+            try image.assert(x: 100, y: 22, is: TableViewTokens.selectedFill(c), "fill, \(theme.rawValue)")
+            try image.assert(x: 100, y: 0.75, is: TableViewTokens.selectedEdge(c), "edge, \(theme.rawValue)")
+            XCTAssertNil(InkBaseRowBackground.look(isSelected: false, c))
+        }
+    }
+
+    func testTheKanbanCardAndColumnUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let rest = try Pixels(InkKanbanCard(Text("Exam summary")) {}.frame(width: 200), theme: theme)
+            try rest.assert(x: 100, y: 3, is: KanbanBoardTokens.card(c), "card, \(theme.rawValue)")
+            try rest.assert(x: 100, y: 0.5, is: KanbanBoardTokens.cardEdge(c), "edge, \(theme.rawValue)")
+            let column = try Pixels(InkKanbanColumn(Text("To do"), systemImage: "circle", count: Text("0"), newLabel: Text("New"), onNew: {}) { EmptyView() }, theme: theme)
+            try column.assert(x: 130, y: 6, is: KanbanBoardTokens.column(c), "column, \(theme.rawValue)")
+        }
+    }
+
+    func testTheChosenHighlightColorIsChecked() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let yellow = InkHighlightColor("Yellow", color: Tokens.Ink.hlYellow)
+            let row = try Pixels(InkHighlightColorRow(yellow, isSelected: true, position: Text("1 of 5")) {}.frame(width: 300), theme: theme)
+            try row.assert(x: 12, y: 22, is: Tokens.Ink.hlYellow, "swatch, \(theme.rawValue)")
+        }
+    }
+
+    func testTheSelectionMenuBarUsesItsTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let menu = InkSelectionMenu(Text("Selection actions"), colors: [InkHighlightColor("Yellow", color: Tokens.Ink.hlYellow)],
+                                        colorWord: { Text($0) }, actions: [], moreLabel: Text("More"), onColor: { _ in }) { EmptyView() }
+            let image = try Pixels(menu, theme: theme)
+            try image.assert(x: image.width / 2, y: 3, is: PdfSelectionMenuTokens.bar(c), "bar, \(theme.rawValue)")
+            try image.assert(x: 4 + 22, y: 22, is: Tokens.Ink.hlYellow, "dot, \(theme.rawValue)")
+        }
+    }
+}

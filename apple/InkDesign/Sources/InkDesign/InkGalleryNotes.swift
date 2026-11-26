@@ -116,3 +116,115 @@ struct InkGalleryLocalGraph: View {
         }
     }
 }
+
+struct InkGalleryTableView: View {
+    @State private var selected = "pendulum"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkBaseHeader(Text("Lab reports"), openLabel: Text("Open"), onOpen: {})
+            ForEach([("pendulum", "Pendulum", "In progress · 14 Nov"), ("springs", "Springs", "Done · 2 Nov")], id: \.0) { row in
+                Button { selected = row.0 } label: {
+                    HStack { Text(verbatim: row.1); Spacer(); Text(verbatim: row.2).font(.footnote) }
+                        .padding(.horizontal, Tokens.Spacing.s2).frame(minHeight: Tokens.Size.hitTarget)
+                        .background(InkBaseRowBackground(isSelected: selected == row.0))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == row.0 ? .isSelected : [])
+                .accessibilityIdentifier("gallery.table.\(row.0)")
+            }
+            InkBaseTasksBar(Text("3 of 5 tasks done"), done: 3, total: 5)
+            InkBaseCard(Text(verbatim: "Pendulum"), lines: Text("T = 2π√(L/g), measured three times."), properties: [Text("In progress"), Text("14 Nov")]) {}
+        }
+    }
+}
+
+struct InkGalleryKanban: View {
+    @State private var status = "todo"
+    @State private var made = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+                    InkKanbanColumn(Text("To do"), systemImage: "circle", count: Text(verbatim: status == "todo" ? "1" : "0"),
+                                    newLabel: Text("New"), onNew: { made += 1 }) {
+                        if status == "todo" {
+                            InkKanbanCard(Text("Exam summary"), meta: Text("physics · Fri"), moves: [(Text("Move to In progress"), { status = "doing" })]) {}
+                        }
+                    }
+                    InkKanbanColumn(Text("In progress"), systemImage: "circle.lefthalf.filled", count: Text(verbatim: status == "doing" ? "1" : "0"),
+                                    dropNote: status == "todo" ? Text("Status becomes In progress") : nil, newLabel: Text("New"), onNew: {}) {
+                        if status == "doing" {
+                            InkKanbanCard(Text("Exam summary"), meta: Text("physics · Fri"), lifted: true, moves: [(Text("Move to To do"), { status = "todo" })]) {}
+                        }
+                    }
+                }
+            }
+            InkKanbanDots(count: 2, current: status == "todo" ? 0 : 1)
+            Text("Status \(status), new \(made)").font(.caption).accessibilityIdentifier("gallery.kanban.log")
+        }
+    }
+}
+
+struct InkGalleryPresenter: View {
+    @State private var slide = 4
+    @State private var pen = false
+    @State private var laser = false
+    @State private var ended = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkPresenterBar(Text("Presenter controls"), number: Text("\(slide) of 12"), pen: $pen, laser: $laser,
+                            labels: .init(previous: Text("Previous slide"), next: Text("Next slide"), pen: Text("Pen"), laser: Text("Laser"),
+                                          export: Text("Export as PDF"), end: Text("End")),
+                            canGoBack: slide > 1, canGoOn: slide < 12,
+                            onPrevious: { slide -= 1 }, onNext: { slide += 1 }, onExport: {}, onEnd: { ended = true })
+            Text("Slide \(slide), pen \(pen ? "on" : "off"), ended \(ended ? "yes" : "no")").font(.caption).accessibilityIdentifier("gallery.presenter.log")
+        }
+    }
+}
+
+private let galleryHighlights = [
+    InkHighlightColor("Yellow", color: Tokens.Ink.hlYellow), InkHighlightColor("Green", color: Tokens.Ink.hlGreen),
+    InkHighlightColor("Pink", color: Tokens.Ink.hlPink), InkHighlightColor("Blue", color: Tokens.Ink.hlBlue),
+    InkHighlightColor("Orange", color: Tokens.Ink.inkOrange),
+]
+
+struct InkGallerySelectionMenu: View {
+    @State private var log = "none"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            InkSelectionMenu(Text("Selection actions"), colors: galleryHighlights, colorWord: { Text("\($0) highlight") },
+                             actions: [
+                                 InkSelectionAction("copy", label: Text("Copy"), systemImage: "doc.on.doc") { log = "copy" },
+                                 InkSelectionAction("note", label: Text("Add note"), systemImage: "note.text") { log = "note" },
+                                 InkSelectionAction("lookup", label: Text("Look up"), systemImage: "character.book.closed") { log = "look up" },
+                                 InkSelectionAction("clip", label: Text("Clip to note"), systemImage: "paperclip") { log = "clip" },
+                                 InkSelectionAction("card", label: Text("Flashcard"), systemImage: "rectangle.on.rectangle") { log = "card" },
+                             ], moreLabel: Text("More"), onColor: { log = $0 }) {
+                Button("Underline") { log = "underline" }
+                Button("Search the book") { log = "search" }
+            }
+            Text("Selection \(log)").font(.caption).accessibilityIdentifier("gallery.selection.log")
+        }
+    }
+}
+
+struct InkGalleryHighlightColors: View {
+    @State private var chosen = "Yellow"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(galleryHighlights.enumerated()), id: \.element.id) { index, color in
+                InkHighlightColorRow(color, isSelected: chosen == color.name, position: Text("\(index + 1) of \(galleryHighlights.count)")) {
+                    chosen = color.name
+                }
+            }
+            InkHighlightColorRow(galleryHighlights[0], style: .line, isSelected: false, position: Text("1 of 1")) {}.disabled(true)
+                .accessibilityIdentifier("gallery.highlight.line")
+        }
+    }
+}

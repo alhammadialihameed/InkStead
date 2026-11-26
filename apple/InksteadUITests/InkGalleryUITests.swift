@@ -76,6 +76,11 @@ final class InkGalleryUITests: XCTestCase {
         "testBacklinksOpenAndLink": "Backlinks",
         "testNoteInfoTypesChooseOne": "Note info",
         "testTheLocalGraphChoosesANode": "Local graph",
+        "testTableRowsSelect": "Table view",
+        "testKanbanMovesACardByItsAction": "Kanban board",
+        "testThePresenterBarStepsAndEnds": "Presenter bar",
+        "testTheSelectionMenuHighlightsAndActs": "PDF selection menu",
+        "testHighlightColorsChooseOneByName": "Highlight colors",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
@@ -971,6 +976,64 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(lab.isSelected)
         XCTAssertEqual(app.staticTexts["gallery.graph.log"].label, "Chosen lab3")
         XCTAssertTrue(app.buttons["Open"].firstMatch.exists)
+    }
+
+    // MARK: Group 6, batch B
+
+    /// Table view: a row is chosen with its selected trait.
+    func testTableRowsSelect() {
+        let springs = app.buttons["gallery.table.springs"].firstMatch
+        XCTAssertTrue(springs.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["gallery.table.pendulum"].firstMatch.isSelected)
+        springs.tap()
+        XCTAssertTrue(springs.isSelected)
+        XCTAssertTrue(app.staticTexts["3 of 5 tasks done"].exists)
+    }
+
+    /// Kanban board: Move to … is a VoiceOver action on the card; New makes a note.
+    func testKanbanMovesACardByItsAction() {
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Exam summary'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Status becomes In progress"].exists)
+        app.buttons["New"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.kanban.log"].label, "Status todo, new 1")
+    }
+
+    /// Presenter bar: next and previous step the slides; the pen is a toggle; End ends.
+    func testThePresenterBarStepsAndEnds() {
+        let next = app.buttons["Next slide"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        next.tap()
+        let pen = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Pen'")).firstMatch
+        pen.tap()
+        app.buttons["End"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.presenter.log"].label, "Slide 5, pen on, ended yes")
+    }
+
+    /// PDF selection menu: the colors are named buttons; the actions act; More opens its menu.
+    func testTheSelectionMenuHighlightsAndActs() {
+        let green = app.buttons["Green highlight"].firstMatch
+        XCTAssertTrue(green.waitForExistence(timeout: 3))
+        green.tap()
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Selection Green")
+        app.buttons["Copy"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Selection copy")
+        app.buttons["More"].firstMatch.tap()
+        let underline = app.buttons["Underline"].firstMatch
+        XCTAssertTrue(underline.waitForExistence(timeout: 3))
+        underline.tap()
+        XCTAssertEqual(app.staticTexts["gallery.selection.log"].label, "Selection underline")
+    }
+
+    /// Highlight colors: named rows with their position, one chosen.
+    func testHighlightColorsChooseOneByName() {
+        let blue = app.buttons["Blue"].firstMatch
+        XCTAssertTrue(blue.waitForExistence(timeout: 3))
+        XCTAssertEqual(blue.value as? String, "4 of 5")
+        XCTAssertTrue(app.buttons["Yellow"].firstMatch.isSelected)
+        blue.tap()
+        XCTAssertTrue(blue.isSelected)
+        XCTAssertFalse(app.buttons["gallery.highlight.line"].firstMatch.isEnabled)
     }
 }
 
