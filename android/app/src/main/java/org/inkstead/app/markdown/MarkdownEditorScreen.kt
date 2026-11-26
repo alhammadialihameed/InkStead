@@ -747,10 +747,12 @@ private fun NoteEditor(
                         ChecklistView(value.text, onText = ::apply, onShowText = { checklistAsText = true }, modifier = Modifier.weight(1f))
                     } else if (view == NoteView.Reading) {
                         if (properties.isNotEmpty()) {
+                            // M1: a chip opens Note info, a tag chip its tag; status cycles only in bases.
                             PropertyChipLine(
                                 properties,
-                                onStatus = ::cycleStatus,
-                                onEdit = ::editYaml,
+                                onStatus = null,
+                                onEdit = { infoTab = InfoTab.Info; infoOpen = true },
+                                onTag = navigation.onTag,
                                 modifier = Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp).testTag("propertyChips"),
                             )
                         }
@@ -823,7 +825,7 @@ private fun NoteEditor(
                                         cursorBrush = SolidColor(ink.accent),
                                         focus = focus,
                                         properties = if (chipLine) {
-                                            { onEdit -> PropertyChipLine(properties, onStatus = ::cycleStatus, onEdit = onEdit) }
+                                            { _ -> PropertyChipLine(properties, onStatus = null, onEdit = { infoTab = InfoTab.Info; infoOpen = true }, onTag = navigation.onTag) }
                                         } else {
                                             null
                                         },
