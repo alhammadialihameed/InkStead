@@ -1373,6 +1373,14 @@ fun NotebookEditorScreen(
                                         fillGapMm = fillGap,
                                         onFillGapMm = { mm -> controller.setFillGapMm(mm); fillGap = controller.fillGapMm },
                                         watercolorWetness = cv?.state?.prefs?.watercolorWetness ?: 0.5f,
+                                        watercolorTexture = cv?.state?.prefs?.watercolorTexture ?: true,
+                                        onWatercolorTexture = cv?.let { screen ->
+                                            { on: Boolean ->
+                                                val next = screen.state.prefs.copy(watercolorTexture = on)
+                                                org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                                                screen.canvas.setPrefs(next)
+                                            }
+                                        },
                                         onWatercolorWetness = cv?.let { screen ->
                                             { w: Float ->
                                                 val next = screen.state.prefs.copy(watercolorWetness = w)
