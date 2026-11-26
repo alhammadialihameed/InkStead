@@ -50,4 +50,5 @@
         <item quantity="many">نُقل %1$d عنصرًا إلى %2$s</item>
         <item quantity="other">نُقل %1$d عنصر إلى %2$s</item>
     </plurals>
+    <string name="rail_open_menu">فتح القائمة</string>
 </resources>

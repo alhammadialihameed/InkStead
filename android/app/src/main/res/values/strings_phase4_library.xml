@@ -46,4 +46,5 @@
         <item quantity="one">%1$d item moved to %2$s</item>
         <item quantity="other">%1$d items moved to %2$s</item>
     </plurals>
+    <string name="rail_open_menu">Open menu</string>
 </resources>

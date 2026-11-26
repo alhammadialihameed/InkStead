@@ -15,6 +15,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -26,8 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -828,6 +827,11 @@ private fun AppFrameBody(
             }
         }
     }
+    // New in the tablet's rail or drawer: the item is made in the folder on screen, else in All notes.
+    val railNew: (String) -> Unit = { kind ->
+        LibraryNewRequest.pending = kind
+        if (place !is Place.Folder) go(Place.AllNotes)
+    }
     val sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit = { onDone ->
         Sidebar(
             repository = repository,
@@ -867,8 +871,8 @@ private fun AppFrameBody(
                     folder = currentFolder,
                     onOpenLibraries = collab?.let { c -> { c.librariesOpen = true } },
                     onNew = { kind ->
-                        LibraryNewRequest.pending = kind
-                        if (place !is Place.Folder) go(Place.AllNotes)
+                        railNew(kind)
+                        onDone()
                     },
                     onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
                 )
@@ -912,7 +916,16 @@ private fun AppFrameBody(
     val libraryFrame: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize().then(shortcuts)) {
                 when (layout) {
-                    AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
+                    AppLayout.Sidebar -> TabletFrame(
+                        place = place,
+                        sidebar = sidebar,
+                        content = content,
+                        snackbar = snackbar,
+                        onQuickOpen = { showSwitcher = true },
+                        onSearch = { go(Place.Search) },
+                        onPlace = ::go,
+                        newButton = { RailNewButton(currentFolder, onNew = railNew, compact = true) },
+                    )
                     AppLayout.BottomBar -> PhoneFrame(
                         place = place,
                         content = content,
@@ -1352,6 +1365,21 @@ private fun DocumentHost(repository: InkRepository, doc: OpenDoc.Document, onClo
     }
 }
 
+/** The collapsed rail's places (flow 1, Ali 2026-11-26): Today, All notes, Study, Tasks, Voice notes. */
+private enum class RailPlace(@androidx.annotation.StringRes val label: Int, @androidx.annotation.DrawableRes val icon: Int, val place: Place) {
+    Today(R.string.today, R.drawable.ic_today, Place.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODAY)),
+    AllNotes(R.string.all_notes, R.drawable.ic_note, Place.AllNotes),
+    Study(R.string.study, R.drawable.ic_study, Place.Study),
+    Tasks(R.string.tasks, R.drawable.ic_tasks, Place.Tasks),
+    VoiceNotes(R.string.voice_notes, R.drawable.ic_mic, Place.VoiceNotes),
+}
+
+/**
+ * The tablet frame (flow 1, decision 6, Ali 2026-11-26): a 96 dp navigation rail at the leading edge with the menu
+ * button, New (a 56 dp FAB) and the five main places; the menu button opens the whole sidebar as a modal drawer over
+ * the screen, with the scrim. The drawer's content is only composed while it shows, so New and the sidebar's rows are
+ * on screen once each.
+ */
 @Composable
 private fun TabletFrame(
     place: Place,
@@ -1359,25 +1387,66 @@ private fun TabletFrame(
     content: @Composable () -> Unit,
     snackbar: SnackbarHostState,
     onQuickOpen: () -> Unit,
+    onSearch: () -> Unit,
+    onPlace: (Place) -> Unit,
+    newButton: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    PermanentNavigationDrawer(
+    val drawer = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val drawerShown = drawer.currentValue == androidx.compose.material3.DrawerValue.Open ||
+        drawer.targetValue == androidx.compose.material3.DrawerValue.Open
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawer,
+        scrimColor = ink.scrim,
         drawerContent = {
-            PermanentDrawerSheet(
-                modifier = Modifier.width(InkTokens.Size.sidebarWidth).testTag("sidebar"),
-                drawerContainerColor = ink.surface,
+            androidx.compose.material3.ModalDrawerSheet(
+                drawerState = drawer,
+                modifier = Modifier.width(InkTokens.Size.sidebarWidth).padding(vertical = 24.dp).testTag("sidebar"),
+                drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp),
+                drawerContainerColor = ink.surfaceRaised,
             ) {
-                sidebar {}
+                if (drawerShown || drawer.isAnimationRunning) sidebar { scope.launch { drawer.close() } }
             }
         },
     ) {
-        Scaffold(
-            topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen) },
-            snackbarHost = { SnackbarHost(snackbar) },
-            containerColor = ink.surface,
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalNewInRail provides true) { content() }
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+            val selected = when {
+                place is Place.Folder -> RailPlace.AllNotes.ordinal
+                else -> RailPlace.entries.indexOfFirst { it.place == place }
+            }
+            org.inkstead.inkdesign.InkNavigationRail(
+                sections = RailPlace.entries.map {
+                    org.inkstead.inkdesign.InkSection(stringResource(it.label), painterResource(it.icon), tag = "rail-${it.name}")
+                },
+                selected = selected,
+                onSelect = { onPlace(RailPlace.entries[it].place) },
+                width = 96.dp,
+                divider = false,
+                header = {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_menu),
+                        stringResource(R.string.rail_open_menu),
+                        { scope.launch { drawer.open() } },
+                        modifier = Modifier.testTag("openDrawer"),
+                        tint = ink.onSurface,
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    // While the drawer shows, New is in its header instead.
+                    if (!drawerShown) newButton()
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                },
+                modifier = Modifier.testTag("rail"),
+            )
+            Scaffold(
+                topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen, onSearch = onSearch) },
+                snackbarHost = { SnackbarHost(snackbar) },
+                containerColor = ink.surface,
+                modifier = Modifier.weight(1f),
+            ) { padding ->
+                Box(Modifier.padding(padding).fillMaxSize()) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalNewInRail provides true) { content() }
+                }
             }
         }
     }
@@ -1494,7 +1563,7 @@ private fun FrameTopBar(
         },
         actions = {
             if (onSearch != null) {
-                InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch)
+                InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch, modifier = Modifier.testTag("topSearch"))
             }
             InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
             if (onSettings != null) {

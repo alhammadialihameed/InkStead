@@ -46,4 +46,5 @@
         <item quantity="one">%1$d onderdeel naar %2$s verplaatst</item>
         <item quantity="other">%1$d onderdelen naar %2$s verplaatst</item>
     </plurals>
+    <string name="rail_open_menu">Menu openen</string>
 </resources>

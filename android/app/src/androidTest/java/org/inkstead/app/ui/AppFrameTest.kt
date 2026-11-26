@@ -84,12 +84,15 @@ class AppFrameTest {
     fun tabletShowsSidebarEmptyLibraryAndCoreVersionInSettings() {
         tablet()
 
-        compose.onNodeWithTag("sidebar").assertIsDisplayed()
+        // Flow 1 (decision 6): the 96 dp rail with Today, All notes, Study, Tasks and Voice notes; the sidebar is a drawer.
+        compose.onNodeWithTag("rail").assertIsDisplayed()
         compose.onNodeWithTag("library").assertIsDisplayed()
         waitForTag("emptyState")
         compose.onNodeWithText("Voice notes").assertIsDisplayed()
+        compose.onNodeWithTag("rail-Today").assertIsDisplayed()
 
         // Settings opens on General; the core version is in the last of the fourteen groups.
+        compose.openSidebar()
         compose.onNodeWithTag("sidebarSettings").performClick()
         compose.onNodeWithTag("settingsGroup-About").performScrollTo().performClick()
         waitForTag("coreVersion")
@@ -306,8 +309,12 @@ class AppFrameTest {
         tablet()
         waitForTag("library")
 
-        // #253: "My library · On this tablet" and the extended FAB New head the rail (P3), and
-        // the folder toolbar has no second New.
+        // Decision 6: New is the rail's 56 dp FAB, and the folder toolbar has no second New.
+        compose.onNode(hasTestTag("newButton") and hasAnyAncestor(hasTestTag("rail"))).assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("newButton").fetchSemanticsNodes().size == 1)
+        // #253: the drawer opens over the screen with "My library · On this tablet" and the extended FAB New (P3),
+        // which takes the rail's place: still one New.
+        compose.openSidebar()
         compose.onNode(hasTestTag("railLibrary") and hasAnyAncestor(hasTestTag("sidebar"))).assertIsDisplayed()
         compose.onNode(hasText("On this tablet") and hasAnyAncestor(hasTestTag("railLibrary")), useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(hasTestTag("newButton") and hasAnyAncestor(hasTestTag("sidebar"))).assertIsDisplayed()
@@ -377,10 +384,12 @@ class AppFrameTest {
         waitForTag("emptyState")
 
         // Trash is the last place in the sidebar, under Tasks and the knowledge entries.
+        compose.openSidebar()
         compose.onNodeWithText("Trash").performScrollTo().performClick()
         waitForTag("trash-New folder")
         compose.onNodeWithTag("restore").performClick()
 
+        compose.openSidebar()
         compose.onNode(hasText("Box") and hasAnyAncestor(hasTestTag("sidebar"))).performScrollTo().performClick()
         waitForTag("item-New folder")
     }
@@ -394,7 +403,8 @@ class AppFrameTest {
         compose.onNodeWithTag("noteText").performTextInput("Photosynthesis needs light. ")
         compose.onNodeWithTag("noteBack").performClick()
 
-        compose.onNodeWithTag("sidebarSearch").performClick()
+        // Search is in the top bar while the sidebar is a drawer.
+        compose.onNodeWithTag("topSearch").performClick()
         waitForTag("searchField")
         compose.onNodeWithTag("searchField").performTextInput("photosynthesis")
         waitForTag("hit-Plants")
@@ -409,8 +419,8 @@ class AppFrameTest {
         }
 
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val sidebar = compose.onNodeWithTag("sidebar").fetchSemanticsNode().boundsInRoot
-        assertTrue("sidebar should touch the right edge", sidebar.right >= root.right - 1f)
+        val rail = compose.onNodeWithTag("rail").fetchSemanticsNode().boundsInRoot
+        assertTrue("the rail should touch the right edge", rail.right >= root.right - 1f)
     }
 
     /**
