@@ -21,7 +21,7 @@ final class ImportOneNoteUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
-        app.buttons["library.import"].firstMatch.tap()
+        LibraryTestSteps.openImport(app)
         let howTo = app.buttons["import.howTo"].firstMatch
         XCTAssertTrue(howTo.waitForExistence(timeout: 5), "no export help link")
         howTo.tap()
@@ -57,7 +57,7 @@ final class ImportOneNoteUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
-        app.buttons["library.import"].firstMatch.tap()
+        LibraryTestSteps.openImport(app)
         let onenote = app.buttons["import.app.onenote"].firstMatch
         XCTAssertTrue(onenote.waitForExistence(timeout: 5))
         onenote.tap()

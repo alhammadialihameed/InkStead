@@ -41,6 +41,19 @@ enum LibraryTestSteps {
         }
     }
 
+    /// Opens the import sheet: Import in the iPad's bar; on an iPhone, where Import is in the bar's More menu (a
+    /// submenu there, without its primary action), New › More › Import… from All notes.
+    static func openImport(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            showAllNotes(app)
+            newItem(app, "new.import", file: file, line: line).tap()
+        } else {
+            let button = app.buttons["library.import"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 10), "no Import in the bar", file: file, line: line)
+            button.tap()
+        }
+    }
+
     /// Opens New and returns the item `id` (`new.scan`), opening More first for the items under it.
     static func newItem(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         app.buttons["library.new"].firstMatch.tap()
