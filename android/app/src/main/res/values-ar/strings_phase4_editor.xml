@@ -93,4 +93,7 @@
     <string name="rename_preset">إعادة تسمية القلم</string>
     <string name="width_pt">%1$s نقطة</string>
     <string name="width_mm">%1$s مم</string>
+    <string name="read_only_chip">للقراءة فقط</string>
+    <string name="read_mode_line">وضع القراءة. الأقلام متوقفة؛ اسحب لتقليب الصفحات.</string>
+    <string name="read_mode_edit">تحرير</string>
 </resources>

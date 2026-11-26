@@ -86,7 +86,7 @@ import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.canvas.CanvasSelectionBar
 import org.inkstead.app.canvas.EraserFilterBar
 import org.inkstead.app.canvas.Minimap
-import org.inkstead.app.canvas.ReadModePill
+import org.inkstead.app.canvas.ReadModeBar
 import org.inkstead.app.canvas.RestyleBar
 import org.inkstead.app.canvas.SelectionActions
 import org.inkstead.app.canvas.ShapePanel
@@ -231,7 +231,8 @@ fun NotebookEditorScreen(
     val canvasEditing by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.editing != null } }
     // Focus mode (LRN-10) hides the title bar and the pages panel; the pens stay.
     val focused = org.inkstead.app.study.FocusMode.active
-    val bare = reading || focused
+    // Read mode keeps the title bar (Ali 2026-11-26, A5); focus mode still clears the screen.
+    val bare = focused
     ImmersiveWhile(bare)
 
     val messages = MessageTexts.load(context)
@@ -759,6 +760,7 @@ fun NotebookEditorScreen(
             if (!bare) FollowPage({ page }) { open ->
             TitleBar(
                 state = state.on(open),
+                readOnly = reading,
                 // Across a fold the bar takes its phone form; Draw with finger moves to the floating tray.
                 compact = compact || fold.split,
                 panelOpen = panelOpen,
@@ -919,7 +921,7 @@ fun NotebookEditorScreen(
                 // Flow 11 (UI-06): the panel opens on the side away from the writing hand.
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
                 val sidePanel: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-                    AnimatedVisibility(panelOpen && !bare, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
+                    AnimatedVisibility(panelOpen && !bare && !reading, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
                         val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
                         FollowPage({ page }) { open ->
                         PagesPanel(
@@ -968,7 +970,7 @@ fun NotebookEditorScreen(
                 }
                 if (!panelAtEnd) sidePanel()
                 // On a phone the panel and the info sheet cover the page; read and focus mode hide them, so the page shows.
-                if (!(compact && !bare && (panelOpen || infoOpen))) {
+                if (!(compact && !bare && !reading && (panelOpen || infoOpen))) {
                     // M9: text, lasso selections and images dragged from the other side of the workspace.
                     Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         val einkMode = org.inkstead.app.ui.LocalAppSettings.current?.display?.eink == true
@@ -1126,7 +1128,7 @@ fun NotebookEditorScreen(
                         org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
                             FollowPage({ page.summary.plannerDate }) { date -> PlannerCalendarLayer(cv, date) }
-                            if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
+                            if (reading) ReadModeBar(onEdit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.BottomCenter).padding(Spacing.s4))
                             FollowPage({ page.summary.isWhiteboard }) { whiteboard ->
                                 if (whiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
                                     FollowPage({ cv.transform }) { t ->
@@ -1397,7 +1399,7 @@ fun NotebookEditorScreen(
                             )
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
-                        if (firstHint && !bare) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+                        if (firstHint && !bare && !reading) FirstNotebookHint(Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
                         val pointKind = remember(cv, cv?.state?.shapeKind) { cv?.canvas?.pointKindPicked == true }
                         if (cv != null && pointKind && state.tool == EditorTool.Shapes && !reading && !bare) {
@@ -1407,7 +1409,7 @@ fun NotebookEditorScreen(
                         FollowPage({ pageTransform }) { t -> LiveMathCardLayer(controller, liveUi, t) { text, action -> show(text, action) } }
                         // Flow 6, Tape A2: with the tape out, the page's strips and what to do with them.
                         // Saves are read only with the tape out, so they recompose nothing otherwise.
-                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !compact) FollowPage({ page }) { open ->
+                        if (cards != null && cv != null && state.tool == EditorTool.Tape && !bare && !reading && !compact) FollowPage({ page }) { open ->
                         val tapeVersion = saved[open.summary.id]
                         val tapeStrips = remember(cards, open.summary.id, tapeVersion, open.canUndo, open.canRedo) { cards.tapeStrips }
                         if (tapeStrips > 0) {
@@ -1700,6 +1702,8 @@ private fun TitleBar(
     onNotebookSettings: (() -> Unit)? = null,
     /** Whether the find bar is open: the Find button beside the transcript is pressed (flow 5, Main). */
     findOpen: Boolean = false,
+    /** Read mode (`e2_read`): a "Read only" chip, Find and Share; the writing buttons are away. */
+    readOnly: Boolean = false,
 ) {
     androidx.compose.runtime.SideEffect { EditorCompositions.titleBar++ }
     val ink = LocalInkColors.current
@@ -1737,6 +1741,19 @@ private fun TitleBar(
             )
         }
         recordCapsule?.invoke()
+        if (readOnly) {
+            // `e2_read`: the bar stays, with "Read only", Find and Share (Ali 2026-11-26, A5).
+            Text(
+                stringResource(R.string.read_only_chip),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.onSurface,
+                modifier = Modifier
+                    .background(ink.surfaceSunken, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("readOnlyChip"),
+            )
+            onFind?.let { BarButton(R.drawable.ic_search, R.string.find_in_notebook, pressed = findOpen, tag = "readFind", onClick = it) }
+        } else {
         canvasActions?.invoke()
         if (!compact) cardsButton?.invoke()
         // `e2-write`: Draw with finger, | Undo Redo |, Text, Shapes, Image and Record, | Share and More.
@@ -1753,6 +1770,7 @@ private fun TitleBar(
         } else if (micButton != null && !compact) {
             BarDivider()
             micButton()
+        }
         }
         if (!compact) {
             BarDivider()

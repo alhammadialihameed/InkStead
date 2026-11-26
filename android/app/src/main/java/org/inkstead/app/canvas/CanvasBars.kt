@@ -561,10 +561,19 @@ fun tapePatternLabel(pattern: String): Int = when (pattern) {
 
 /** Read mode (PAG-20): a single way back, out of the way of the page. */
 @Composable
-fun ReadModePill(onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ReadModeBar(onEdit: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    // `e2_read` (Ali 2026-11-26, A5): what read mode means, and Edit to write again. The tag stays for the tests.
     CvCard(modifier = modifier.testTag("readModePill"), radius = 999.dp) {
-        InkButton(stringResource(R.string.cv_exit_read_mode), onExit, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_cv_read))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s1, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_cv_read), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.read_mode_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.weight(1f, fill = false))
+            InkButton(stringResource(R.string.read_mode_edit), onEdit, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("readModeEdit"))
+        }
     }
 }
 

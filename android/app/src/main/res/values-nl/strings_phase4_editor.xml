@@ -61,4 +61,7 @@
     <string name="rename_preset">Pen hernoemen</string>
     <string name="width_pt">%1$s pt</string>
     <string name="width_mm">%1$s mm</string>
+    <string name="read_only_chip">Alleen lezen</string>
+    <string name="read_mode_line">Lezen. De pennen staan uit; veeg om te bladeren.</string>
+    <string name="read_mode_edit">Bewerken</string>
 </resources>

@@ -61,4 +61,7 @@
     <string name="rename_preset">Rename pen</string>
     <string name="width_pt">%1$s pt</string>
     <string name="width_mm">%1$s mm</string>
+    <string name="read_only_chip">Read only</string>
+    <string name="read_mode_line">Reading. Pens are off; swipe to turn pages.</string>
+    <string name="read_mode_edit">Edit</string>
 </resources>
