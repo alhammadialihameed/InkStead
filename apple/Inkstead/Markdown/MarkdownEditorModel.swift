@@ -18,6 +18,8 @@ final class MarkdownEditorModel {
     private(set) var spans: [MarkdownSpan] = []
     private(set) var properties: [PropertyEntry] = []
     private(set) var mode: MarkdownMode
+    /// Simple or Advanced (#184); Simple always shows the live view, without its marks.
+    private(set) var editorMode: MarkdownEditorMode
     private(set) var canUndo = false
     private(set) var canRedo = false
     /// Rich blocks for the live view (M6), with their stable overlay keys.
@@ -80,7 +82,9 @@ final class MarkdownEditorModel {
         self.path = path
         title = note.title.isEmpty ? LibraryPath.stem(path) : note.title
         text = note.text()
-        mode = MarkdownEditorModel.storedMode(for: path)
+        let editorMode = MarkdownEditorModeStore().openMode(for: path)
+        self.editorMode = editorMode
+        mode = editorMode == .simple ? .live : MarkdownEditorModel.storedMode(for: path)
         checkedCollapsed = KnowledgeSettings.shared.checkedCollapsed
         restyle()
         refreshUndo()
@@ -115,7 +119,33 @@ final class MarkdownEditorModel {
         defaults.removeObject(forKey: modeKey(oldPath))
     }
 
+    /// Moves the remembered view and this note's own editor choice (#184) to a new path.
+    static func moveStoredModes(from oldPath: String, to newPath: String) {
+        moveStoredMode(from: oldPath, to: newPath)
+        MarkdownEditorModeStore().moveOverride(from: oldPath, to: newPath)
+    }
+
+    /// The choice from the mode sheet (#184): for this note, or with `forEveryNote` the
+    /// device default. Advanced comes back in the view last used for this note.
+    func setEditorMode(_ newMode: MarkdownEditorMode, forEveryNote: Bool) {
+        MarkdownEditorModeStore().choose(newMode, for: path, forEveryNote: forEveryNote)
+        editorMode = newMode
+        mode = newMode == .simple ? .live : Self.storedMode(for: path)
+        linkQuery = nil
+    }
+
+    /// The Aa menu of Simple: the text style of the selected lines.
+    func setTextStyle(_ style: SimpleTextStyle) {
+        apply(SimpleTextStyle.edit(style, text: text, selection: selection))
+    }
+
     func setMode(_ mode: MarkdownMode) {
+        if editorMode == .simple, mode != .live {
+            // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes
+            // to Advanced, which has them (#184).
+            MarkdownEditorModeStore().choose(.advanced, for: path, forEveryNote: false)
+            editorMode = .advanced
+        }
         self.mode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(path))
         linkQuery = nil
@@ -501,20 +531,41 @@ final class MarkdownEditorModel {
 
     // MARK: Rename
 
-    /// Renames the note's file; links to it are updated by the core (MD-07).
-    func rename(to newName: String) -> Bool {
+    /// What a rename did: the name before, and the links to the note the core updated.
+    struct RenameOutcome: Equatable {
+        let oldName: String
+        let links: Int
+        let notes: Int
+    }
+
+    /// Renames the note's file; links to it are updated by the core (MD-07). The links are
+    /// counted from the note's backlinks before the rename (flow 3, M11), so the toast can say
+    /// how many changed; nil when nothing was renamed.
+    @discardableResult
+    func rename(to newName: String) -> RenameOutcome? {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name != title else { return false }
+        guard !name.isEmpty, name != title else { return nil }
         saveNow()
+        let oldName = LibraryPath.stem(path)
+        let mentions = (try? library.backlinks(path)) ?? []
         do {
             let entry = try library.rename(path, to: name)
-            Self.moveStoredMode(from: path, to: entry.path)
+            Self.moveStoredModes(from: path, to: entry.path)
             RecentActivity.move(from: path, to: entry.path)
             try reopen(at: entry)
-            return true
+            return RenameOutcome(oldName: oldName, links: mentions.count, notes: Set(mentions.map(\.sourcePath)).count)
         } catch {
             errorMessage = error.userMessage
-            return false
+            return nil
+        }
+    }
+
+    /// The toast after a rename (M11): how many links the core updated.
+    static func renameMessage(_ outcome: RenameOutcome) -> String {
+        switch outcome.links {
+        case 0: L10n.tr("Renamed")
+        case 1: KL.tr("Renamed. 1 link updated.")
+        default: KL.tr("Renamed. \(outcome.links) links in \(outcome.notes) notes updated.")
         }
     }
 

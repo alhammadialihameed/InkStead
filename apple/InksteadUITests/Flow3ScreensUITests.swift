@@ -162,12 +162,17 @@ final class Flow3ScreensUITests: XCTestCase {
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "editor not shown")
         sleep(2)
         try capture("note", app: app)
+        // The status chip opens Note info; the status changes there or in a base (flow 3, M1).
         let status = app.buttons["note.status"].firstMatch
         if status.waitForExistence(timeout: 3) {
+            XCTAssertTrue(status.label.contains("Draft"), status.label)
             status.tap()
+            let info = app.descendants(matching: .any).matching(identifier: "markdown.infoPanel").firstMatch
+            XCTAssertTrue(info.waitForExistence(timeout: 5), "the status chip did not open Note info")
             sleep(1)
             try capture("note-status", app: app)
-            XCTAssertTrue(app.buttons["note.status"].firstMatch.label.contains("In review"), app.buttons["note.status"].firstMatch.label)
+            let after = app.buttons["note.status"].firstMatch
+            if after.exists { XCTAssertTrue(after.label.contains("Draft"), "a tap changed the status") }
         }
     }
 

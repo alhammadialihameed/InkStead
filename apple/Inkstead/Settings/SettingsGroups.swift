@@ -395,7 +395,9 @@ private struct GroupSections: View {
             case .general: general
             case .appearance: appearance
             case .gestures: gestures
-            case .markdown: KnowledgeSettingsSection()
+            case .markdown:
+                MarkdownEditorSettingsSection()
+                KnowledgeSettingsSection()
             case .documents: documents
             case .audio: audio
             case .study: study

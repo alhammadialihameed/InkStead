@@ -22,6 +22,31 @@ struct KnowledgeSettingsSection: View {
     }
 }
 
+/// Settings › Markdown: the editor new and opened notes use on this device (#184). A note
+/// switched on its own in More › Editor keeps its choice.
+struct MarkdownEditorSettingsSection: View {
+    @AppStorage(MarkdownEditorModeStore.defaultKey) private var editorMode = MarkdownEditorMode.simple
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                Text(k: "Editor for new and opened notes")
+                InkSegmentedControl(Text(k: "Editor for new and opened notes"), selection: $editorMode, segments: [
+                    InkSegment(MarkdownEditorMode.simple, Text(k: "Simple")),
+                    InkSegment(MarkdownEditorMode.advanced, Text(k: "Advanced")),
+                ])
+            }
+            .padding(.vertical, Tokens.Spacing.s1)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("settings.markdownEditor")
+        } header: {
+            SettingsSectionHeader(Text(k: "Editor"), scope: .thisDevice)
+        } footer: {
+            Text(k: "Simple is like a notes app; Advanced shows Markdown with every tool. A note switched on its own in More › Editor keeps its choice.")
+        }
+    }
+}
+
 private struct MarkdownBlockSettings: View {
     private var s: KnowledgeSettings { .shared }
 

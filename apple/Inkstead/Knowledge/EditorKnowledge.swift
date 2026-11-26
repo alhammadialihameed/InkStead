@@ -17,7 +17,12 @@ struct InsertBlockMenu: View {
 
     @Environment(\.inkColors) private var colors
 
-    static let callouts = ["note", "tip", "info", "warning", "question", "success", "danger", "quote"]
+    /// The design's six callouts, shown first (flow 3, M6).
+    static let callouts = ["note", "tip", "warning", "danger", "example", "quote"]
+    /// The other built-in types, under "More types…".
+    static var moreCallouts: [String] {
+        StubKnowledge.builtInCallouts.map(\.name).filter { !callouts.contains($0) }
+    }
 
     var body: some View {
         InkMenuButton {
@@ -55,12 +60,29 @@ struct InsertBlockMenu: View {
     @ViewBuilder
     static func calloutButtons(_ model: MarkdownEditorModel) -> some View {
         ForEach(callouts, id: \.self) { type in
-            InkMenuItemButton {
-                let snippet = "> [!\(type)]\n> \n"
-                model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
-            } label: {
-                Label(CalloutCatalog.builtIn.resolve(type).defaultTitle,
-                      systemImage: CalloutCatalog.builtIn.resolve(type).style.icon)
+            calloutButton(type, model)
+        }
+        InkMenuButton {
+            ForEach(moreCallouts, id: \.self) { type in
+                calloutButton(type, model)
+            }
+        } label: {
+            Text(k: "More types…")
+        }
+        .accessibilityIdentifier("format.calloutMore")
+    }
+
+    /// One callout type, with the syntax it writes under its name.
+    private static func calloutButton(_ type: String, _ model: MarkdownEditorModel) -> some View {
+        InkMenuItemButton {
+            let snippet = "> [!\(type)]\n> \n"
+            model.insertBlock(snippet, caret: (snippet as NSString).length - 1)
+        } label: {
+            Label {
+                Text(verbatim: CalloutCatalog.builtIn.resolve(type).defaultTitle)
+                Text(verbatim: "> [!\(type)]")
+            } icon: {
+                Image(systemName: CalloutCatalog.builtIn.resolve(type).style.icon)
             }
         }
     }
@@ -172,6 +194,9 @@ struct DailyNoteBar: View {
     @State private var showsCalendar = false
     @State private var picked = Date()
     @State private var marked: Set<String> = []
+    /// A day stepped to that has no note yet (flow 3, M10): browsing makes no file; the bar
+    /// offers "Create daily note" instead.
+    @State private var emptyDay: String?
 
     /// True when the note sits in the daily notes folder.
     static func applies(to path: String) -> Bool {
@@ -179,7 +204,22 @@ struct DailyNoteBar: View {
         return LibraryPath.parent(path) == folder && path.lowercased().hasSuffix(".md")
     }
 
+    /// The open note's day, when its name is one (YYYY-MM-DD).
+    private var noteDay: String? {
+        let stem = LibraryPath.stem(model.path)
+        return DayString.date(stem) == nil ? nil : String(stem.prefix(10))
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            bar
+            if let emptyDay {
+                emptyDayCard(emptyDay)
+            }
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             InkTapArea { step(-1) } label: {
                 Image(systemName: "chevron.backward").frame(width: Tokens.Size.hitTarget, height: 36)
@@ -187,7 +227,7 @@ struct DailyNoteBar: View {
             .accessibilityLabel(Text(k: "Previous day"))
             InkTapArea { showsCalendar = true } label: {
                 Label {
-                    Text(verbatim: LibraryPath.stem(model.path))
+                    Text(verbatim: emptyDay ?? LibraryPath.stem(model.path))
                 } icon: {
                     Image(systemName: "calendar")
                 }
@@ -203,7 +243,13 @@ struct DailyNoteBar: View {
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    InkButton { open(DayString.make(picked)) } label: { Text(k: "Open") }
+                    let day = DayString.make(picked)
+                    if hasNote(day) {
+                        InkButton { open(day) } label: { Text(k: "Open") }
+                    } else {
+                        InkButton { open(day) } label: { Text(k: "Create daily note") }
+                            .accessibilityIdentifier("daily.create")
+                    }
                 }
                 .padding()
                 .frame(minWidth: 320)
@@ -225,9 +271,51 @@ struct DailyNoteBar: View {
         .padding(.horizontal, Tokens.Spacing.s2)
     }
 
+    /// "No note for Tuesday 10 November", a line on the template, and Create daily note.
+    private func emptyDayCard(_ day: String) -> some View {
+        let name = DayString.date(day).map {
+            $0.formatted(Date.FormatStyle(locale: AppSettings.shared.locale).weekday(.wide).day().month(.wide))
+        } ?? day
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Text(k: "No note for \(name)")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+            Text(k: "Make it from your Daily note template: plan, log and links.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+            InkButton { open(day) } label: { Text(k: "Create daily note") }
+                .accessibilityIdentifier("daily.create")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Tokens.Spacing.s3)
+        .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("daily.empty")
+    }
+
+    /// True when `day` (YYYY-MM-DD) has a daily note, without making one.
+    private func hasNote(_ day: String) -> Bool {
+        if day.hasPrefix(DayString.month(picked)), marked.contains(where: { $0.hasPrefix(day) }) { return true }
+        let dates = (try? model.library.knowledge?.dailyNoteDates(month: String(day.prefix(7)))) ?? []
+        return dates.contains { $0.hasPrefix(day) }
+    }
+
     private func step(_ delta: Int) {
         model.saveNow()
         guard let knowledge = model.library.knowledge else { return }
+        if let current = noteDay {
+            // Flow 3, M10: only days that have a note open; others show the empty day.
+            let target = DayString.adding(days: delta, to: emptyDay ?? current)
+            if target == current {
+                emptyDay = nil
+            } else if hasNote(target) {
+                emptyDay = nil
+                open(target)
+            } else {
+                emptyDay = target
+            }
+            return
+        }
         do {
             if let entry = try knowledge.adjacentDaily(model.path, step: delta) {
                 onOpenNote(entry.path, nil, nil)
@@ -239,6 +327,7 @@ struct DailyNoteBar: View {
 
     private func open(_ day: String) {
         showsCalendar = false
+        emptyDay = nil
         model.saveNow()
         do {
             guard let entry = try model.library.knowledge?.dailyNote(date: day) else { return }

@@ -12,6 +12,8 @@ struct MarkdownTextView: UIViewRepresentable {
     let revision: Int
     let revealRevision: Int
     let mode: MarkdownMode
+    /// Simple (#184): no Markdown marks on any line, and the YAML never shows.
+    var hidesMarks = false
     let colors: Tokens.Color
     let onOpenLink: (MarkdownLinkTarget) -> Void
     /// Opens a database view block full screen (MD-19).
@@ -28,6 +30,8 @@ struct MarkdownTextView: UIViewRepresentable {
     var onUserScroll: () -> Void = {}
     /// A property chip under the title was tapped (flow 3): Note info.
     var onOpenInfo: () -> Void = {}
+    /// A tag chip was tapped (flow 3, M1): that tag's notes.
+    var onOpenTag: (String) -> Void = { _ in }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -92,7 +96,6 @@ struct MarkdownTextView: UIViewRepresentable {
         context.coordinator.inlineMathHost.onSizesChanged = { [weak coordinator = context.coordinator] in coordinator?.restyle() }
         view.inlineMathHost = context.coordinator.inlineMathHost
         context.coordinator.propertiesHost.textView = view
-        context.coordinator.propertiesHost.onCycleStatus = { [weak coordinator = context.coordinator] in coordinator?.cycleStatus() }
         view.propertiesHost = context.coordinator.propertiesHost
 
         // A pencil press on an empty line starts a handwriting block (MD-18).
@@ -103,14 +106,16 @@ struct MarkdownTextView: UIViewRepresentable {
         view.addGestureRecognizer(pencil)
 
         context.coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink, onOpenBase: onOpenBase, onOpenPath: onOpenPath)
+        context.coordinator.hidesMarks = hidesMarks
         context.coordinator.restyle()
         return view
     }
 
     func updateUIView(_ view: MarkdownUITextView, context: Context) {
         let coordinator = context.coordinator
-        let styleChanged = coordinator.mode != mode || coordinator.themeKey != themeKey
+        let styleChanged = coordinator.mode != mode || coordinator.themeKey != themeKey || coordinator.hidesMarks != hidesMarks
         coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink, onOpenBase: onOpenBase, onOpenPath: onOpenPath)
+        coordinator.hidesMarks = hidesMarks
         coordinator.themeKey = themeKey
         if coordinator.syncFromModel() || styleChanged {
             coordinator.restyle()
@@ -118,6 +123,7 @@ struct MarkdownTextView: UIViewRepresentable {
         coordinator.revealIfNeeded()
         coordinator.onUserScroll = onUserScroll
         coordinator.propertiesHost.onOpenInfo = onOpenInfo
+        coordinator.propertiesHost.onOpenTag = onOpenTag
         view.showAuthorSpans(authorSpans)
         view.showRemoteCursors(remoteCursors)
         coordinator.showCards(context.coordinator.model.cardMarks)
@@ -151,6 +157,7 @@ struct MarkdownTextView: UIViewRepresentable {
         var onUserScroll: () -> Void = {}
         private var followScrolling = false
         var mode: MarkdownMode = .live
+        var hidesMarks = false
         var themeKey = ""
         private var theme = MarkdownTheme(colors: Tokens.light)
         private var onOpenLink: (MarkdownLinkTarget) -> Void = { _ in }
@@ -231,10 +238,14 @@ struct MarkdownTextView: UIViewRepresentable {
             if model.blocks.count != model.blockKeys.count { model.restyle() }
             let input = blockInput
             let inlineMath = InlineMathInput(enabled: input.settings.renderMath, sizes: inlineMathHost.sizes, failed: inlineMathHost.failed)
-            let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine,
+            let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode,
+                                              cursorLine: hidesMarks ? nil : cursorLine,
                                               theme: theme, blocks: input, inlineMath: inlineMath)
             hiddenRanges = styled.hidden
             foldFrontMatter()
+            if hidesMarks {
+                MarkdownStyler.hideSyntax(textView.textStorage, spans: model.spans, hidden: hiddenRanges)
+            }
             inlineMathHost.update(styled.inlineMath, context: overlayContext)
             overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
                                text: textView.textStorage.string as NSString, context: overlayContext,
@@ -246,38 +257,28 @@ struct MarkdownTextView: UIViewRepresentable {
             ]
         }
 
-        /// True when the cursor is in the front matter, which then shows its YAML.
+        /// True when the cursor is in the front matter, which then shows its YAML. Simple
+        /// never shows it: the properties are edited in Note info.
         private func cursorInFrontMatter(_ range: NSRange) -> Bool {
-            guard let textView, textView.isFirstResponder else { return false }
+            guard !hidesMarks, let textView, textView.isFirstResponder else { return false }
             return textView.selectedRange.location < NSMaxRange(range)
         }
 
         /// In live view the front matter folds away and its properties show
-        /// as chips under the note's title (flow 3, Writing A1).
+        /// as chips above the note's title (flow 3, Writing A1 and M1).
         private func foldFrontMatter() {
             guard let textView else { return }
             let storage = textView.textStorage
             let ns = storage.string as NSString
             let front = TemplateMerge.frontMatter(storage.string)
             frontMatterRange = front?.range
-            guard mode == .live, !model.properties.isEmpty, let front, NSMaxRange(front.range) <= ns.length,
+            guard mode == .live, hidesMarks || !model.properties.isEmpty, let front, NSMaxRange(front.range) <= ns.length,
                   !cursorInFrontMatter(front.range) else {
                 frontMatterShown = front != nil
                 propertiesHost.hide()
                 return
             }
             frontMatterShown = false
-            var location = NSMaxRange(front.range)
-            var titleLine: NSRange?
-            while location < ns.length {
-                let line = ns.lineRange(for: NSRange(location: location, length: 0))
-                let content = ns.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !content.isEmpty {
-                    if content.hasPrefix("# ") { titleLine = line }
-                    break
-                }
-                location = NSMaxRange(line)
-            }
             let room = propertiesHost.height + 12
             storage.beginEditing()
             storage.addAttributes([.font: UIFont.systemFont(ofSize: 0.1), .foregroundColor: UIColor.clear], range: front.range)
@@ -286,33 +287,27 @@ struct MarkdownTextView: UIViewRepresentable {
             collapsed.minimumLineHeight = 0.1
             collapsed.maximumLineHeight = 0.1
             storage.addAttribute(.paragraphStyle, value: collapsed, range: front.range)
-            if let titleLine {
-                let style = (storage.attribute(.paragraphStyle, at: titleLine.location, effectiveRange: nil) as? NSParagraphStyle)?
-                    .mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
-                style.paragraphSpacing += room
-                storage.addAttribute(.paragraphStyle, value: style, range: titleLine)
-            } else {
-                let first = ns.lineRange(for: NSRange(location: 0, length: 0))
-                let reserved = NSMutableParagraphStyle()
-                reserved.minimumLineHeight = room
-                reserved.maximumLineHeight = room
-                storage.addAttribute(.paragraphStyle, value: reserved, range: first)
+            if model.properties.isEmpty {
+                // Simple with an empty front matter: folded away, no chips.
+                storage.endEditing()
+                hiddenRanges.append(front.range)
+                propertiesHost.hide()
+                return
             }
+            // The chips sit above the title, where the front matter was (flow 3, M1): its first
+            // line keeps their room.
+            let first = ns.lineRange(for: NSRange(location: 0, length: 0))
+            let reserved = NSMutableParagraphStyle()
+            reserved.minimumLineHeight = room
+            reserved.maximumLineHeight = room
+            storage.addAttribute(.paragraphStyle, value: reserved, range: first)
             storage.endEditing()
             hiddenRanges.append(front.range)
             let firstLine = ns.substring(with: ns.lineRange(for: NSRange(location: min(NSMaxRange(front.range), ns.length), length: 0)))
-            if propertiesHost.show(model.properties, anchor: titleLine?.location ?? 0, below: titleLine != nil, dark: theme.isDark,
+            if propertiesHost.show(model.properties, anchor: 0, below: false, dark: theme.isDark,
                                    rightToLeft: MarkdownStyler.startsRightToLeft(firstLine)) {
                 DispatchQueue.main.async { [weak self] in self?.restyle() }
             }
-        }
-
-        /// The Status chip's tap: the next status, and Main's toast.
-        func cycleStatus() {
-            guard let next = model.cycleStatus() else { return }
-            syncAfterOwnEdit()
-            ToastCenter.post(KL.tr("Status: \(next)"))
-            UIAccessibility.post(notification: .announcement, argument: KL.tr("Status: \(next)"))
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
@@ -449,6 +444,11 @@ struct MarkdownTextView: UIViewRepresentable {
                 return
             }
             let line = MarkdownText.lineRange(in: textView.text as NSString, at: textView.selectedRange.location)
+            if hidesMarks {
+                // Simple: the marks stay hidden on the cursor's line too.
+                cursorLine = line
+                return
+            }
             if line != cursorLine {
                 // An inline formula shows its source on the cursor's line and its picture elsewhere (MD-13).
                 if model.spans.contains(where: {
