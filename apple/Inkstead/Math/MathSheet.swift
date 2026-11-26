@@ -86,10 +86,10 @@ struct MathSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(MathL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
+                    InkBarButton(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
                         guard let latex else { return }
                         model.insertFormula(latex, source: source)
                         dismiss()
@@ -110,7 +110,7 @@ struct MathSheet: View {
 
     private var formulaSection: some View {
         Section {
-            TextField(MathL10n.tr("Type a formula or LaTeX"), text: $formula, axis: .vertical)
+            TextField(MathL10n.tr("Type a formula or LaTeX"), text: $formula, axis: .vertical) // ink-native: FormulaUITests reads this field by its identifier as a text field; InkTextField has no field identifier yet
                 .font(.body.monospaced())
                 .lineLimit(1...4)
                 .autocorrectionDisabled()
@@ -167,7 +167,7 @@ struct MathSheet: View {
         if !others.isEmpty, recognition != nil {
             Section {
                 ForEach(others.prefix(2), id: \.self) { candidate in
-                    Button {
+                    InkTapArea(inList: true) {
                         formula = candidate.latex
                     } label: {
                         Text(verbatim: (try? engine.displayText(candidate.latex, settings: settings)) ?? candidate.latex)
@@ -226,21 +226,23 @@ struct MathSheet: View {
         let can = abilities
         return Section {
             if can.evaluate {
-                Button(MathL10n.tr("Evaluate"), systemImage: "equal") { evaluate() }
+                InkTapArea(inList: true) { evaluate() } label: { Label(MathL10n.tr("Evaluate"), systemImage: "equal").foregroundStyle(.tint) }
                     .accessibilityIdentifier("math.evaluate")
             }
             if can.solve, let unknown = can.unknowns.first {
-                Button(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
+                InkTapArea(inList: true) { solve() } label: { Label(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot").foregroundStyle(.tint) }
                     .accessibilityIdentifier("math.solve")
             }
             if can.graph {
-                Button(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
+                InkTapArea(inList: true) { graph() } label: { Label(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line").foregroundStyle(.tint) }
                     .accessibilityIdentifier("math.graph")
             }
-            Button(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc") {
+            InkTapArea(inList: true) {
                 guard let latex else { return }
                 UIPasteboard.general.string = latex
                 model.toast = EditorToast(message: MathL10n.tr("LaTeX copied"))
+            } label: {
+                Label(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc").foregroundStyle(.tint)
             }
             .disabled(latex == nil)
         }
@@ -248,13 +250,11 @@ struct MathSheet: View {
 
     private var settingsSection: some View {
         Section {
-            Stepper(value: Binding(get: { Int(settings.decimals) }, set: { value in
+            InkStepper(Text(verbatim: MathL10n.format("Decimal places: %lld", Int(settings.decimals))), value: Binding(get: { Int(settings.decimals) }, set: { value in
                 settings.decimals = UInt32(value)
                 InkMathSettings.setDecimals(value)
-            }), in: 0...10) {
-                Text(verbatim: MathL10n.format("Decimal places: %lld", Int(settings.decimals)))
-            }
-            Picker(MathL10n.tr("Angles"), selection: Binding(get: { settings.degrees }, set: { on in
+            }), in: 0...10)
+            InkPicker(MathL10n.tr("Angles"), selection: Binding(get: { settings.degrees }, set: { on in
                 settings.degrees = on
                 InkMathSettings.setDegrees(on)
             })) {

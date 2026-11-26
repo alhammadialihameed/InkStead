@@ -352,20 +352,6 @@
     "apple/Inkstead/Markdown/PropertiesOverlay.swift": {
       "raw-control": 3
     },
-    "apple/Inkstead/Math/CanvasRenderer+Math.swift": {
-      "fixed-color": 3
-    },
-    "apple/Inkstead/Math/GraphDrawing.swift": {
-      "fixed-color": 4
-    },
-    "apple/Inkstead/Math/GraphSheet.swift": {
-      "fixed-color": 1,
-      "raw-control": 10,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Math/MathSheet.swift": {
-      "raw-control": 10
-    },
     "apple/Inkstead/Phone/PhoneRootView.swift": {
       "raw-control": 4
     },

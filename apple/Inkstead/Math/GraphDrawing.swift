@@ -10,9 +10,11 @@ import UIKit
 enum GraphDrawing {
     struct Style {
         var background: UIColor? = nil
+        // ink-content-begin: a graph on the page draws in print grays, the same in every theme, as it exports
         var grid = UIColor(white: 0.88, alpha: 1)
         var axis = UIColor(white: 0.45, alpha: 1)
         var label = UIColor(white: 0.4, alpha: 1)
+        // ink-content-end
         var showGrid = true
         var lineWidth: CGFloat = 2
         var fontSize: CGFloat = 9
@@ -84,7 +86,7 @@ enum GraphDrawing {
         ctx.setLineJoin(.round)
         ctx.setLineWidth(style.lineWidth)
         for curve in plot.curves {
-            let color = CanvasRenderer.cgColor(curve.color, fallback: UIColor.systemBlue.cgColor)
+            let color = CanvasRenderer.cgColor(curve.color, fallback: UIColor(Tokens.Ink.inkBlue).cgColor)
             ctx.setStrokeColor(color)
             ctx.setFillColor(color)
             switch curve.style {

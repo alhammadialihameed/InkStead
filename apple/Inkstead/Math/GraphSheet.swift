@@ -46,10 +46,10 @@ struct GraphSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(MathL10n.tr("Cancel")) { dismiss() }
+                    InkBarButton(MathL10n.tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(MathL10n.tr("Save graph")) {
+                    InkBarButton(MathL10n.tr("Save graph")) {
                         model.saveGraph(objectID, fields: fields)
                         saved = true
                         dismiss()
@@ -96,7 +96,7 @@ struct GraphSheet: View {
                     let x = min(max(p.x + 8, 4), canvasSize.width - labelSize.width - 4)
                     let y = p.y - labelSize.height - 8 < 4 ? p.y + 8 : p.y - labelSize.height - 8
                     let box = CGRect(x: x - 4, y: y - 2, width: labelSize.width + 8, height: labelSize.height + 4)
-                    context.fill(Path(roundedRect: box, cornerRadius: Tokens.Radius.s), with: .color(colors.surfaceRaised.opacity(0.92)))
+                    context.fill(Path(roundedRect: box, cornerRadius: Tokens.Radius.s), with: .color(colors.surfaceRaised))
                     context.draw(label, at: CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
@@ -195,10 +195,10 @@ struct GraphSheet: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                     HStack(spacing: Tokens.Spacing.s2) {
                         Circle()
-                            .fill(Color(cgColor: CanvasRenderer.cgColor(series.color, fallback: UIColor.systemBlue.cgColor)))
+                            .fill(Color(cgColor: CanvasRenderer.cgColor(series.color, fallback: UIColor(Tokens.Ink.inkBlue).cgColor)))
                             .frame(width: 12, height: 12)
                             .accessibilityHidden(true)
-                        TextField(MathL10n.tr("y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)"), text: $series.expr)
+                        InkTextField(Text(verbatim: MathL10n.tr("y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)")), text: $series.expr, leftToRight: true)
                             .font(.body.monospaced())
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -216,9 +216,12 @@ struct GraphSheet: View {
                 fields.series.remove(atOffsets: offsets)
                 syncParameters()
             }
-            Button(MathL10n.tr("Add function"), systemImage: "plus") {
+            InkTapArea(inList: true) {
+                // The curves' colors are saved in the graph, as they draw on the page.
                 let palette = ["#1F6FEB", "#D1453B", "#1E8E3E", "#8A3FFC", "#E37400", "#00687A"]
                 fields.series.append(.init(expr: "", color: palette[fields.series.count % palette.count], style: "solid"))
+            } label: {
+                Label(MathL10n.tr("Add function"), systemImage: "plus").foregroundStyle(.tint)
             }
             .accessibilityIdentifier("graph.addFunction")
         } header: {
@@ -239,20 +242,15 @@ struct GraphSheet: View {
         Section {
             ForEach(fields.params.keys.sorted(), id: \.self) { name in
                 if let param = fields.params[name] {
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                        Text(verbatim: "\(name) = \(engine.formatNumber(param.value, settings: settings))")
-                            .font(.body.monospacedDigit())
-                        Slider(value: Binding(get: { fields.params[name]?.value ?? param.value }, set: { value in
+                    InkSlider(
+                        Text(verbatim: name),
+                        value: Binding(get: { fields.params[name]?.value ?? param.value }, set: { value in
                             fields.params[name]?.value = value
                             traced = nil
-                        }), in: param.min...max(param.max, param.min + 1e-9)) {
-                            Text(verbatim: name)
-                        } minimumValueLabel: {
-                            Text(verbatim: engine.formatNumber(param.min, settings: settings)).font(.caption)
-                        } maximumValueLabel: {
-                            Text(verbatim: engine.formatNumber(param.max, settings: settings)).font(.caption)
-                        }
-                    }
+                        }),
+                        in: param.min...max(param.max, param.min + 1e-9),
+                        valueText: Text(verbatim: engine.formatNumber(param.value, settings: settings))
+                    )
                     .environment(\.layoutDirection, .leftToRight)
                 }
             }
@@ -263,15 +261,17 @@ struct GraphSheet: View {
 
     private var viewSection: some View {
         Section {
-            Toggle(MathL10n.tr("Grid"), isOn: $fields.grid)
-            Toggle(MathL10n.tr("Equal x and y scale"), isOn: $fields.equal)
-            Toggle(MathL10n.tr("Mark zeros, extrema and crossings"), isOn: $showFeatures)
-            Button(MathL10n.tr("Reset view"), systemImage: "arrow.counterclockwise") {
+            InkToggle(MathL10n.tr("Grid"), isOn: $fields.grid)
+            InkToggle(MathL10n.tr("Equal x and y scale"), isOn: $fields.equal)
+            InkToggle(MathL10n.tr("Mark zeros, extrema and crossings"), isOn: $showFeatures)
+            InkTapArea(inList: true) {
                 fields.xmin = -10
                 fields.xmax = 10
                 fields.ymin = nil
                 fields.ymax = nil
                 traced = nil
+            } label: {
+                Label(MathL10n.tr("Reset view"), systemImage: "arrow.counterclockwise").foregroundStyle(.tint)
             }
         } header: {
             Text(math: "View")
@@ -286,7 +286,7 @@ struct GraphSheet: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
             ForEach(features, id: \.self) { feature in
-                Button {
+                InkTapArea(inList: true) {
                     traced = (point: CGPoint(x: feature.x, y: feature.y), series: feature.series)
                 } label: {
                     HStack {
