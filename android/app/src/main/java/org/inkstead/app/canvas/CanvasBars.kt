@@ -417,7 +417,7 @@ fun ShapePanel(canvas: CanvasController, state: CanvasState, onClose: () -> Unit
                 Text(stringResource(R.string.cv_fill), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                 CvSwatch(null, state.shapeFill == null, stringResource(R.string.cv_no_fill)) { canvas.setShapeFill(null) }
                 for (c in FILL_COLORS) {
-                    CvSwatch(InkColor.toArgb(c), state.shapeFill == c, c) { canvas.setShapeFill(c) }
+                    CvSwatch(InkColor.toArgb(c), state.shapeFill == c, stringResource(org.inkstead.app.a11y.ColorNames.of(c))) { canvas.setShapeFill(c) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -537,7 +537,8 @@ fun TapeBar(canvas: CanvasController, state: CanvasState) {
     CvCard(modifier = Modifier.testTag("tapeBar")) {
         Column(Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                for (c in PenDefaults.tapePalette) CvSwatch(InkColor.toArgb(c), c == p.tapeColor, c) { canvas.setPrefs(p.copy(tapeColor = c)) }
+                // TalkBack hears the color's name, not its code.
+                for (c in PenDefaults.tapePalette) CvSwatch(InkColor.toArgb(c), c == p.tapeColor, stringResource(org.inkstead.app.a11y.ColorNames.of(c))) { canvas.setPrefs(p.copy(tapeColor = c)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 for (pattern in PenDefaults.tapePatterns) {
