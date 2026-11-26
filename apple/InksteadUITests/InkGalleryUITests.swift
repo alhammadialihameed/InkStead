@@ -70,6 +70,7 @@ final class InkGalleryUITests: XCTestCase {
         "testToolOptionsChooseToggleAndClear": "Tool options panel",
         "testTheLassoSelectionCountsAndRotates": "Lasso selection",
         "testTheCanvasHelpersDraw": "Canvas helpers",
+        "testTheControlsForScreensAct": "Controls for screens",
         "testEditorBlocksFoldTickAndCopy": "Editor blocks",
         "testTheFormatBarTogglesBold": "Format bar",
         "testLinkSuggestionsReadyAndCreate": "Link suggestions",
@@ -1085,6 +1086,25 @@ final class InkGalleryUITests: XCTestCase {
         book.tap()
         XCTAssertEqual(app.staticTexts["gallery.lookup.log"].label, "Look up book")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Search the web'")).firstMatch.isEnabled)
+    }
+
+    /// The views screens use instead of raw controls: a button, a toggle, a menu and a tap area act as the system's.
+    func testTheControlsForScreensAct() {
+        let save = app.buttons["gallery.controls.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        save.tap()
+        XCTAssertEqual(app.staticTexts["gallery.controls.log"].label, "Controls save")
+        let toggle = app.descendants(matching: .any)["gallery.controls.toggle"].firstMatch
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.buttons["Sort"].firstMatch.tap()
+        let date = app.buttons["Date"].firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 3))
+        date.tap()
+        XCTAssertEqual(app.staticTexts["gallery.controls.log"].label, "Controls date")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Physics'")).firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.controls.log"].label, "Controls row")
     }
 }
 
