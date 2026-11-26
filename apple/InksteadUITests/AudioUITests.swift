@@ -38,7 +38,7 @@ final class AudioUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        if !isPad {
+        if !PhoneLibrary.usesTabletShell(app) {
             // Tabs from an earlier run come back over the library (M9).
             let library = app.buttons["workspace.library"]
             if library.waitForExistence(timeout: 3) { library.tap() }

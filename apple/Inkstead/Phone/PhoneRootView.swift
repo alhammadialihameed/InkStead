@@ -68,6 +68,11 @@ struct PhoneRootView: View {
                 .libraryToast(store)
             }
         }
+        // The system tab bar, as a tab bar (not a sidebar), on every iPhone. On the Duo's cover the system puts it
+        // in a column down the trailing edge, as it does the Dock and Safari's toolbar there; that stays (Ali,
+        // 2026-11-26, design/elements/tab-bar.json, iPhone Duo).
+        .tabViewStyle(.tabBarOnly)
+        .environment(\.horizontalSizeClass, .compact)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
         // M6: `inkstead://tasks` shows the Tasks tab.

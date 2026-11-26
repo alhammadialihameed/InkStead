@@ -33,7 +33,7 @@ final class Flow3ScreensUITests: XCTestCase {
     @MainActor
     private func openLabNotes(_ app: XCUIApplication) {
         // On a phone the app opens on the Notes tab's home (design/app-frame.md): the folders are under All notes.
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if !PhoneLibrary.usesTabletShell(app) {
             PhoneLibrary.showNotes(app)
             let allNotes = app.buttons["notes.allNotes"].firstMatch
             let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch

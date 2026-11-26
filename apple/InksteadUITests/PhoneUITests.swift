@@ -19,13 +19,14 @@ final class PhoneUITests: XCTestCase {
     }
 
     @MainActor
-    func testNotesTabPinsAFolderAndTheEditorFits() {
+    func testNotesTabPinsAFolderAndTheEditorFits() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-demo.seed"]
         // UI-15: past the first run, in a new library.
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
+        try XCTSkipIf(PhoneLibrary.usesTabletShell(app), "the Notes tab; the open iPhone Duo has the iPad layout")
 
         // Tabs from an earlier run come back over the library.
         PhoneLibrary.showNotes(app)

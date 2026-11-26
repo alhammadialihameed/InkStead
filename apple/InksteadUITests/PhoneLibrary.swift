@@ -44,6 +44,17 @@ enum PhoneTabs {
 
 @MainActor
 enum PhoneLibrary {
+    /// Whether the app shows the iPad layout (sidebar and content) rather than the tab bar: on an iPad, and on the
+    /// open iPhone Duo, whose inner screen is 951 pt wide (FoldLayout in the app; its cover, 466 × 678, has the tab
+    /// bar). The width, as the app decides it (FoldLayout.tabletShellMinWidth): a plain iPhone is 874 pt tall but
+    /// only 402 wide, and the open Duo's window is 951 wide. Ask after launch.
+    static func usesTabletShell(_ app: XCUIApplication) -> Bool {
+        if UIDevice.current.userInterfaceIdiom == .pad { return true }
+        let window = app.windows.firstMatch
+        guard window.waitForExistence(timeout: 10) else { return false }
+        return window.frame.width >= 700
+    }
+
     /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
     /// away first (Library in the tab strip).
     private static func tap(_ element: XCUIElement, until next: XCUIElement, in app: XCUIApplication,
@@ -58,22 +69,45 @@ enum PhoneLibrary {
         return next.exists
     }
 
-    /// The Notes tab of the library, past any tabs over it.
+    /// The Notes tab of the library, past any tabs over it, with All notes on screen. At the largest text sizes
+    /// on a short screen (the iPhone Duo open) All notes sits below the fold, and a List row off screen is not in
+    /// the tree at all, so the list is dragged up until it shows. The tab is not tapped again for that: a tap on
+    /// the tab that is already shown scrolls its list back to the top.
     static func showNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // In the iPad layout All notes is the sidebar's place at launch.
+        if usesTabletShell(app) { return }
         let allNotes = app.buttons["notes.allNotes"].firstMatch
-        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: allNotes, in: app),
-                      "no All notes on the Notes tab", file: file, line: line)
+        let anyRow = NSPredicate(format: "identifier BEGINSWITH 'notes.'")
+        let home = app.buttons.matching(anyRow).firstMatch
+        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: home, in: app),
+                      "no Notes list on the Notes tab", file: file, line: line)
+        let list = app.collectionViews.containing(anyRow).firstMatch
+        for _ in 0..<8 where !(allNotes.exists && allNotes.isHittable) {
+            guard list.exists else { break }
+            // A press, then a drag: no fling, so All notes is not carried past the top.
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = allNotes.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(allNotes.exists, "no All notes on the Notes tab", file: file, line: line)
     }
 
     /// Opens the sample notebook, or the one whose title contains `titled`, and returns its canvas.
     @discardableResult
     static func openNotebook(_ app: XCUIApplication, titled: String? = nil,
                              file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        showNotes(app, file: file, line: line)
-        let allNotes = app.buttons["notes.allNotes"].firstMatch
         var notebooks = app.buttons.matching(identifier: "library.notebook")
-        XCTAssertTrue(tap(allNotes, until: notebooks.firstMatch, in: app, wait: 15),
-                      "no notebook in All notes", file: file, line: line)
+        if usesTabletShell(app) {
+            // The iPad layout (the open Duo) opens on All notes.
+            let library = app.buttons["workspace.library"]
+            if library.waitForExistence(timeout: 3), library.isHittable { library.tap() }
+        } else {
+            showNotes(app, file: file, line: line)
+            let allNotes = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(tap(allNotes, until: notebooks.firstMatch, in: app, wait: 15),
+                          "no notebook in All notes", file: file, line: line)
+        }
         if let titled { notebooks = notebooks.matching(NSPredicate(format: "label CONTAINS %@", titled)) }
         let notebook = notebooks.firstMatch
         for _ in 0..<4 where !notebook.waitForExistence(timeout: 3) { app.swipeUp() }
