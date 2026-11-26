@@ -102,6 +102,10 @@ struct FolderScreen: View {
     @State private var isLoaded = false
     @State private var renaming: LibraryEntry?
     @State private var renameText = ""
+    /// A rename to a name already used beside it (`name-clash`): the item, the typed name and "Name (2)".
+    @State private var clash: NameClash?
+    /// New folder's sheet (decision 19 B).
+    @State private var creatingFolder = false
     @State private var moving: LibraryEntry?
     @State private var importing = false
     @State private var savingWebPage = false
@@ -179,18 +183,46 @@ struct FolderScreen: View {
                     .inkThemed()
             }
             .inkAlert(
-                Text("Rename"),
+                // "Rename notebook", "Rename folder"…, with the kind's example name (flow 1 `rename`).
+                Text(verbatim: LibraryNaming.renameTitle(renaming?.kind ?? .notebook)),
                 isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                 actions: [
                     InkAlertAction(Text("Cancel"), role: .cancel) { renaming = nil },
                     // The alert closes (and clears `renaming`) before it runs the action: take the entry now.
-                    InkAlertAction(Text("Rename")) { [entry = renaming] in
-                        if let entry { store.rename(entry, to: renameText) }
+                    InkAlertAction(Text("Rename"), isEnabled: !renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                        [entry = renaming, typed = renameText] in
+                        if let entry { rename(entry, to: typed) }
                         renaming = nil
                     },
                 ],
-                field: AnyView(InkTextField(Text("Name"), text: $renameText).accessibilityIdentifier("rename.field"))
+                field: AnyView(
+                    InkTextField(Text("Name"), text: $renameText, prompt: Text(verbatim: LibraryNaming.prompt(renaming?.kind ?? .notebook)))
+                        .accessibilityIdentifier("rename.field")
+                )
             )
+            .inkAlert(
+                Text(verbatim: LibraryNaming.clashTitle(clash?.typed ?? "")),
+                isPresented: Binding(get: { clash != nil }, set: { if !$0 { clash = nil } }),
+                message: Text(verbatim: clash.map {
+                    LibraryNaming.clashMessage(kind: $0.entry.kind, place: Self.place($0.entry.parent), suggestion: $0.suggestion)
+                } ?? ""),
+                actions: [
+                    InkAlertAction(Text(verbatim: LibraryNaming.useLabel(clash?.suggestion ?? ""))) { [clash] in
+                        if let clash { store.rename(clash.entry, to: clash.suggestion) }
+                    },
+                    // Back to the name field with what was typed.
+                    InkAlertAction(Text("Choose another name"), role: .cancel) { [clash] in
+                        guard let clash else { return }
+                        renameText = clash.typed
+                        renaming = clash.entry
+                    },
+                ]
+            )
+            .sheet(isPresented: $creatingFolder) {
+                NewFolderSheet(parent: path) { navigator.push(.folder($0.path)) }
+                    .environment(store)
+                    .inkThemed()
+            }
             .sheet(item: $moving) { entry in
                 MoveSheet(entry: entry)
                     .environment(store)
@@ -242,21 +274,68 @@ struct FolderScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
                     header
-                    if !items.isEmpty { sectionHeading }
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
-                        ForEach(items) { entry in
-                            InkTapArea { activate(entry) } label: {
-                                EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
-                            }
-                            .contextMenu { menu(for: entry) }
-                            .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                            .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
-                            .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
-                            .accessibilityIdentifier("library.\(entry.kind.rawValue)")
-                        }
+                    // Flow 1 `folder`: a folder's own folders first, with the New folder tile, then its items.
+                    if !path.isEmpty, !subfolders.isEmpty {
+                        folderSection
                     }
+                    if !notes.isEmpty || (path.isEmpty && !items.isEmpty) { sectionHeading }
+                    grid(path.isEmpty ? items : notes)
                 }
                 .padding(Tokens.Spacing.s6)
+            }
+        }
+    }
+
+    private var subfolders: [LibraryEntry] { items.filter { $0.kind == .folder } }
+    private var notes: [LibraryEntry] { items.filter { $0.kind != .folder } }
+
+    private func grid(_ entries: [LibraryEntry]) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
+            ForEach(entries) { entry in
+                InkTapArea { activate(entry) } label: {
+                    EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                }
+                .contextMenu { menu(for: entry) }
+                .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
+                .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
+                .accessibilityIdentifier("library.\(entry.kind.rawValue)")
+            }
+        }
+    }
+
+    /// "Folders": the subfolders and a dashed New folder tile.
+    private var folderSection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                Text("Folders").font(.headline).foregroundStyle(colors.onSurface)
+                Text(subfolders.count, format: .number).font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
+                ForEach(subfolders) { entry in
+                    InkTapArea { activate(entry) } label: {
+                        EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                    }
+                    .contextMenu { menu(for: entry) }
+                    .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                    .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
+                    .accessibilityIdentifier("library.\(entry.kind.rawValue)")
+                }
+                InkTapArea { newFolder() } label: {
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        Image(systemName: "folder.badge.plus").font(.title2)
+                        Text("New folder").font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                        .strokeBorder(colors.outline, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+                    .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+                }
+                .accessibilityIdentifier("library.newFolderTile")
             }
         }
     }
@@ -267,7 +346,8 @@ struct FolderScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             readyBanner
-            if !path.isEmpty {
+            // On an iPhone the back button and the title carry the path (flow 1 `folder-phone`).
+            if !path.isEmpty, sizeClass != .compact {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
             IndexBanner()
@@ -324,10 +404,23 @@ struct FolderScreen: View {
                         onSync: { FirstRun.shared.requestedPage = .sync }
                     )
                 } else {
-                    EmptyFolder(
-                        onNotebook: { newNotebook() },
-                        onImport: { store.openImport(into: path) }
-                    )
+                    // Flow 1 `folder-empty`: the line, "New in this folder" (New's menu) and Import.
+                    InkDesign.InkEmptyState(
+                        Text("This folder is empty."),
+                        message: Text("Add a notebook, bring files in, or move things here from your library.")
+                    ) {
+                        InkMenuButton {
+                            newMenuItems
+                        } label: {
+                            Label("New in this folder", systemImage: "plus")
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(InkButtonStyle(.primary))
+                        .accessibilityIdentifier("empty.new")
+                        InkButton("Import", variant: .secondary) { store.openImport(into: path) }
+                            .accessibilityIdentifier("empty.import")
+                    }
+                    .frame(minHeight: 360)
                 }
             }
         }
@@ -342,10 +435,17 @@ struct FolderScreen: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3))
         return layout {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                Text(verbatim: title)
-                    .font(.headline)
-                    .foregroundStyle(colors.onSurface)
-                Text(items.count, format: .number)
+                // "All notes 128" on the home, "Items 24" in a folder.
+                if path.isEmpty {
+                    Text(verbatim: title)
+                        .font(.headline)
+                        .foregroundStyle(colors.onSurface)
+                } else {
+                    Text("Items")
+                        .font(.headline)
+                        .foregroundStyle(colors.onSurface)
+                }
+                Text(path.isEmpty ? items.count : notes.count, format: .number)
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
@@ -424,32 +524,7 @@ struct FolderScreen: View {
             // Decision 3 (2026-11-26): Notebook, Note, Whiteboard, Recording, Folder, then More with Scan document
             // and Import… first and the other kinds after them (owner list 7).
             InkMenuButton {
-                InkMenuItemButton { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
-                    .accessibilityIdentifier("new.notebook")
-                InkMenuItemButton { newNote() } label: { Label("Note", systemImage: "doc.text") }
-                    .accessibilityIdentifier("new.note")
-                NewCanvasItems(parent: path, origin: title, show: .whiteboard)
-                InkMenuItemButton { newRecording() } label: { Label("Recording", systemImage: "mic") }
-                    .accessibilityIdentifier("new.recording")
-                InkMenuItemButton { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
-                    .accessibilityIdentifier("new.folder")
-                InkMenuButton {
-                    // Flow 10: scan paper into this folder.
-                    InkMenuItemButton { store.startScan(in: path) } label: {
-                        Label("Scan document", systemImage: "doc.viewfinder")
-                    }
-                    .accessibilityIdentifier("new.scan")
-                    InkMenuItemButton { store.openImport(into: path) } label: { Label("Import…", systemImage: "square.and.arrow.down") }
-                        .accessibilityIdentifier("new.import")
-                    Divider()
-                    NewCanvasItems(parent: path, origin: title, show: .planner)
-                    KnowledgeNewMenuItems(parent: path)
-                    InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
-                        .accessibilityIdentifier("new.webPage")
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                }
-                .accessibilityIdentifier("new.more")
+                newMenuItems
             } label: {
                 ToolbarWordButton(title: "New", systemImage: "plus", iconOnly: typeSize.isAccessibilitySize)
             }
@@ -463,6 +538,37 @@ struct FolderScreen: View {
         if sizeClass == .compact {
             ToolbarItem(placement: .secondaryAction) { importMenu }
         }
+    }
+
+    /// New's items (decision 3), in the toolbar's New and in an empty folder's "New in this folder".
+    @ViewBuilder
+    private var newMenuItems: some View {
+        InkMenuItemButton { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
+            .accessibilityIdentifier("new.notebook")
+        InkMenuItemButton { newNote() } label: { Label("Note", systemImage: "doc.text") }
+            .accessibilityIdentifier("new.note")
+        NewCanvasItems(parent: path, origin: title, show: .whiteboard)
+        InkMenuItemButton { newRecording() } label: { Label("Recording", systemImage: "mic") }
+            .accessibilityIdentifier("new.recording")
+        InkMenuItemButton { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
+            .accessibilityIdentifier("new.folder")
+        InkMenuButton {
+            // Flow 10: scan paper into this folder.
+            InkMenuItemButton { store.startScan(in: path) } label: {
+                Label("Scan document", systemImage: "doc.viewfinder")
+            }
+            .accessibilityIdentifier("new.scan")
+            InkMenuItemButton { store.openImport(into: path) } label: { Label("Import…", systemImage: "square.and.arrow.down") }
+                .accessibilityIdentifier("new.import")
+            Divider()
+            NewCanvasItems(parent: path, origin: title, show: .planner)
+            KnowledgeNewMenuItems(parent: path)
+            InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
+                .accessibilityIdentifier("new.webPage")
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
+        }
+        .accessibilityIdentifier("new.more")
     }
 
     /// Import, with the .zip archive and the export on a long press.
@@ -517,54 +623,65 @@ struct FolderScreen: View {
         }
     }
 
+    /// The item menu (flow 1 `item-menu`): the item's name on top, then the groups Open | Pin, look, Rename, Move |
+    /// Share, Export, Encrypt | Move to trash, last. Apple's own extras stay in their group (owner list 8, 2026-11-26):
+    /// Open in New Window, Lock notebook, Share with people….
     @ViewBuilder
     private func menu(for entry: LibraryEntry) -> some View {
-        InkMenuItemButton { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
-        if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
-            InkMenuItemButton { InksteadWindows.open(path: entry.path) } label: {
-                Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
-            }
-            .accessibilityIdentifier("item.newWindow")
-        }
-        // A hidden title isn't shown in the rename field either (PAG-25).
-        if !entry.titleHidden {
-            InkMenuItemButton {
-                renameText = entry.name
-                renaming = entry
-            } label: {
-                Label("Rename", systemImage: "pencil")
+        Section(entry.shownName) {
+            InkMenuItemButton { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+            if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
+                InkMenuItemButton { InksteadWindows.open(path: entry.path) } label: {
+                    Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
+                }
+                .accessibilityIdentifier("item.newWindow")
             }
         }
-        InkMenuItemButton { moving = entry } label: { Label("Move to…", systemImage: "folder") }
-        LooksMenuItems(entry: entry)
-        switch EncryptionMenu.entry(for: entry) {
-        case .encrypt:
-            InkMenuItemButton { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
-        case .decrypt:
-            InkMenuItemButton { store.requestDecrypt(entry) } label: { Label(EL.tr("Remove encryption"), systemImage: "lock.open") }
-        case .none:
-            EmptyView()
-        }
-        switch NotebookLockMenu.entry(for: entry) {
-        case .lock:
-            InkMenuItemButton { store.requestLock(entry) } label: { Label(EL.tr("Lock notebook"), systemImage: "lock.shield") }
-                .accessibilityIdentifier("item.lockNotebook")
-        case .removeLock:
-            InkMenuItemButton { store.requestRemoveLock(entry) } label: { Label(EL.tr("Remove lock"), systemImage: "lock.open") }
-                .accessibilityIdentifier("item.removeLock")
-        case .none:
-            EmptyView()
-        }
-        ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
-        if store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled) {
-            InkMenuItemButton { store.collabSheet = .shareItem(entry) } label: {
-                Label(CLB.tr("Share with people…"), systemImage: "person.crop.circle.badge.plus")
+        Section {
+            LooksMenuItems(entry: entry)
+            // A hidden title isn't shown in the rename field either (PAG-25).
+            if !entry.titleHidden {
+                InkMenuItemButton { startRename(entry) } label: { Label("Rename", systemImage: "pencil") }
+                    .accessibilityIdentifier("item.rename")
             }
-            .accessibilityIdentifier("item.shareWithPeople")
+            InkMenuItemButton { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+                .accessibilityIdentifier("item.move")
         }
-        Divider()
-        InkMenuItemButton(role: .destructive) { store.trash(entry) } label: { Label("Move to trash", systemImage: "trash") }
-            .accessibilityIdentifier("item.trash")
+        Section {
+            if entry.kind != .folder, let url = store.backend?.fileURL(for: entry.path) {
+                ShareLink(item: url) { Label("Share…", systemImage: "square.and.arrow.up") }
+                    .accessibilityIdentifier("item.share")
+            }
+            ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
+            switch EncryptionMenu.entry(for: entry) {
+            case .encrypt:
+                InkMenuItemButton { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
+            case .decrypt:
+                InkMenuItemButton { store.requestDecrypt(entry) } label: { Label(EL.tr("Remove encryption"), systemImage: "lock.open") }
+            case .none:
+                EmptyView()
+            }
+            switch NotebookLockMenu.entry(for: entry) {
+            case .lock:
+                InkMenuItemButton { store.requestLock(entry) } label: { Label(EL.tr("Lock notebook"), systemImage: "lock.shield") }
+                    .accessibilityIdentifier("item.lockNotebook")
+            case .removeLock:
+                InkMenuItemButton { store.requestRemoveLock(entry) } label: { Label(EL.tr("Remove lock"), systemImage: "lock.open") }
+                    .accessibilityIdentifier("item.removeLock")
+            case .none:
+                EmptyView()
+            }
+            if store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled) {
+                InkMenuItemButton { store.collabSheet = .shareItem(entry) } label: {
+                    Label(CLB.tr("Share with people…"), systemImage: "person.crop.circle.badge.plus")
+                }
+                .accessibilityIdentifier("item.shareWithPeople")
+            }
+        }
+        Section {
+            InkMenuItemButton(role: .destructive) { store.trash(entry) } label: { Label("Move to trash", systemImage: "trash") }
+                .accessibilityIdentifier("item.trash")
+        }
     }
 
     private func startRename(_ entry: LibraryEntry) {
@@ -610,12 +727,24 @@ struct FolderScreen: View {
         if let entry = store.createNote(in: path) { store.open(entry, from: title) }
     }
 
+    /// Decision 19 B: New folder is one sheet (name, place, Create), and Create opens the new folder.
     private func newFolder() {
-        // ORG-03: the new folder is named "New folder" with the name field ready.
-        if let entry = store.createFolder(in: path) {
-            renameText = entry.name
-            renaming = entry
+        creatingFolder = true
+    }
+
+    /// Renames `entry`, or asks first when the name is already used beside it (`name-clash`).
+    private func rename(_ entry: LibraryEntry, to typed: String) {
+        let siblings = (try? store.backend?.listFolder(entry.parent, sort: SortSpec())) ?? []
+        if let suggestion = LibraryNaming.clash(typed, kind: entry.kind, renaming: entry.path, siblings: siblings) {
+            clash = NameClash(entry: entry, typed: typed.trimmingCharacters(in: .whitespacesAndNewlines), suggestion: suggestion)
+        } else {
+            store.rename(entry, to: typed)
         }
+    }
+
+    /// "Library" for the top, else the folder's name, as the clash message says it.
+    static func place(_ folder: String) -> String {
+        folder.isEmpty ? L10n.tr("Library") : LibraryPath.lastComponent(folder)
     }
 
     private func load() async {
@@ -723,21 +852,6 @@ struct IndexBanner: View {
 
 /// UI-16: an empty library or folder, with New notebook and Import. A
 /// Markdown note and the other kinds are in the New menu above.
-private struct EmptyFolder: View {
-    let onNotebook: () -> Void
-    let onImport: () -> Void
-
-    var body: some View {
-        InkEmptyState(
-            systemImage: "folder",
-            title: "This folder is empty.",
-            primary: .init(title: "New notebook", identifier: "empty.newNotebook", perform: onNotebook),
-            secondary: .init(title: "Import", identifier: "empty.import", perform: onImport)
-        )
-        .frame(minHeight: 360)
-    }
-}
-
 /// The item menu's main actions as screen reader actions (UI-20 item 4), so
 /// they are not only behind a long press: open, pin, rename, move, delete.
 struct ItemActions: ViewModifier {
