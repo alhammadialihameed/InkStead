@@ -87,7 +87,7 @@ export struct FrameHeader {
   }
 
   private inFolder(): boolean {
-    return this.titleId === 'allNotes' && this.folderPath.length > 0;
+    return (this.titleId === 'allNotes' || this.titleId === 'notes') && this.folderPath.length > 0;
   }
 
   /** Inside a folder the title is the folder's name (flow 1 `folder`), not "All notes". */

@@ -5,7 +5,7 @@ import { ItemKind, LibraryItem } from 'libinkstead_ohos.so';
 import { freeName, moveAllowed, NO_MOVE_TARGET, pinnedFirst } from '../main/ets/components/ItemSource';
 import { IMPORT_APPS, ImportApp, importsIntoOwnFolder, ImportProgress } from '../main/ets/core/ImportFlow';
 import { ImportJob, ImportRunner, showsInterrupted } from '../main/ets/core/ImportRunner';
-import { NavItem, PHONE_TABS, phoneStartTab, phoneTabIndex } from '../main/ets/common/Destinations';
+import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../main/ets/common/Destinations';
 
 function app(id: string): ImportApp {
   return IMPORT_APPS.find((a: ImportApp) => a.id === id) as ImportApp;
@@ -83,6 +83,16 @@ export default function libraryFlowTest() {
       expect(again.uris.join(',')).assertEqual('b,c,d');
       expect(again.folder).assertEqual('Imported from Goodnotes');
       expect(showsInterrupted(job)).assertFalse();
+    });
+
+    // Flow 1 `library-phone`: Back goes up the folders, then to the Notes home, then leaves.
+    it('goesBackToTheNotesHomeOnAPhone', 0, () => {
+      expect((phoneNotesBack('notes', 'Physics/Lab') as string[]).join('|')).assertEqual('notes|Physics');
+      expect((phoneNotesBack('notes', 'Physics') as string[]).join('|')).assertEqual('notes|');
+      expect((phoneNotesBack('allNotes', 'Physics') as string[]).join('|')).assertEqual('allNotes|');
+      expect((phoneNotesBack('allNotes', '') as string[]).join('|')).assertEqual('notes|');
+      expect((phoneNotesBack('recent', '') as string[]).join('|')).assertEqual('notes|');
+      expect(phoneNotesBack('notes', '') === undefined).assertTrue();
     });
 
     it('leavesAnUnpinnedFolderAsItIs', 0, () => {

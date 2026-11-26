@@ -53,9 +53,15 @@ async function trash(driver: Driver, path: string): Promise<void> {
   await driver.delayMs(400);
 }
 
-/** Back to the library's root: whatever is open closes, then the title bar's Back goes up a folder at a time. */
+/**
+ * Back to the library's root: whatever is open closes, then the title bar's Back goes up a folder at a time. On a
+ * phone that ends on the Notes home, and All notes opens from it.
+ */
 async function toRoot(driver: Driver): Promise<void> {
   for (let i = 0; i < 8; i++) {
+    if (await shows(driver, 'notesHome')) {
+      break;
+    }
     if (!await shows(driver, 'newButton')) {
       await driver.pressBack();
     } else if (await shows(driver, 'placeBack')) {
@@ -63,6 +69,10 @@ async function toRoot(driver: Driver): Promise<void> {
     } else {
       return;
     }
+    await driver.delayMs(300);
+  }
+  if (await shows(driver, 'notesHome')) {
+    await (await find(driver, 'home-allNotes')).click();
     await driver.delayMs(300);
   }
 }
@@ -73,6 +83,7 @@ export default function libraryFlowTest() {
     const made: string[] = [];
     beforeAll(async () => {
       await startApp(driver);
+      await toRoot(driver);
     });
     afterEach(async () => {
       await toRoot(driver);
@@ -80,6 +91,27 @@ export default function libraryFlowTest() {
       while (made.length > 0) {
         await trash(driver, made.pop() as string);
       }
+    });
+
+    it('thePhoneOpensTheLibraryOnTheNotesHome', 0, async () => {
+      if (!await shows(driver, 'tabBar')) {
+        // Beside the side bar the library opens on All notes; there is no Notes home.
+        return;
+      }
+      const name = uniqueName('Geology');
+      await newFolder(driver, name);
+      made.push(name);
+      // Back from All notes lands on the Notes home: the places, the folders and the end group.
+      await (await find(driver, 'placeBack')).click();
+      await find(driver, 'notesHome');
+      for (const id of ['home-recent', 'home-pinned', 'home-allNotes', 'home-tags', 'home-trash', 'home-libraries']) {
+        expect(await shows(driver, id)).assertTrue();
+      }
+      // A folder row opens the folder; Back comes home again.
+      await (await find(driver, `home-folder-${name}`)).click();
+      expect((await driver.waitForComponent(ON.text(name), 4000)) !== null).assertTrue();
+      await driver.pressBack();
+      await find(driver, 'notesHome');
     });
 
     it('theNewMenuHasTheKindsCaptureAndImport', 0, async () => {
