@@ -2,6 +2,7 @@
 
 package org.inkstead.app.markdown
 
+import org.inkstead.inkdesign.rememberFoldWatch
 import org.inkstead.inkdesign.LinkSuggestionsTokens
 import org.inkstead.inkdesign.InkToolbarToggle
 import org.inkstead.inkdesign.InkToolbarButton
@@ -658,9 +659,12 @@ private fun NoteEditor(
     ) {
         val width = WidthClass.of(maxWidth)
         val wide = width == WidthClass.Expanded
-        Column(Modifier.fillMaxSize()) {
+        // A fold across the editor (a half-open foldable): the title bar takes its phone form, so its buttons
+        // keep to the halves (InkFold.kt).
+        val fold = rememberFoldWatch()
+        Column(Modifier.fillMaxSize().then(fold.modifier)) {
             NoteTitleBar(
-                compact = width.isCompact,
+                compact = width.isCompact || fold.split,
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
