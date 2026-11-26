@@ -130,10 +130,13 @@ internal fun notebookForCards(library: org.inkstead.app.ink.InkLibraryHandle): L
     return null
 }
 
-/** Creates `Flashcards/<name>.md` with the deck tag and a first card. */
+/**
+ * Creates `Flashcards/<name>.md` with the deck tag alone: its cards come from the New flashcard sheet, which opens on
+ * it (`f6_deck_new` → "No cards in Genetics yet"); a sample card would turn up in reviews.
+ */
 internal fun newDeckText(name: String): String {
     val tag = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString("-")
-    return "#flashcards/$tag\n\nQuestion::Answer\n"
+    return "#flashcards/$tag\n"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -267,8 +270,9 @@ fun StudyScreen(
         )
     }
     if (newCard) {
-        NewCardSheet(repository) {
+        NewCardSheet(repository, initialDeck = NewCardRequests.deck) {
             newCard = false
+            NewCardRequests.deck = null
             reload++
         }
     }
@@ -313,7 +317,8 @@ fun StudyScreen(
                         }
                     }.onSuccess {
                         repository.changed()
-                        onOpen(it)
+                        // The New flashcard sheet on the new deck, not the note (`f6_deck_new`).
+                        NewCardRequests.open(it.path)
                     }.onFailure { snackbar.showSnackbar(failed) }
                 }
             },

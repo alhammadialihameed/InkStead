@@ -56,6 +56,8 @@ class NewCardModel(
     /** The `.md` files of `Flashcards/`. */
     deckFiles: List<String>,
     private val prefs: NewCardPrefs,
+    /** The deck to start on (a deck just made); else the last one used. */
+    initialDeck: String? = null,
     /** How many cards a deck file holds now (0 when it doesn't exist yet). */
     private val count: (String) -> Int,
 ) {
@@ -69,7 +71,7 @@ class NewCardModel(
 
     /** Deck files to choose from, the chosen one among them. */
     val decks: List<String> = deckFiles.ifEmpty { listOf(FIRST_DECK) }
-    var deckFile by mutableStateOf(prefs.deckFile?.takeIf { it in decks } ?: decks.first())
+    var deckFile by mutableStateOf(initialDeck?.takeIf { it in decks } ?: prefs.deckFile?.takeIf { it in decks } ?: decks.first())
         private set
 
     /** Cards added to the chosen deck since the sheet opened. */

@@ -85,7 +85,11 @@ object NewCardRequests {
     var pending by mutableIntStateOf(0)
         private set
 
-    fun open() {
+    /** The deck the sheet opens on, when it was asked for one (a deck just made). */
+    var deck: String? = null
+
+    fun open(deck: String? = null) {
+        this.deck = deck
         pending++
     }
 }
@@ -96,14 +100,14 @@ fun NewFlashcardAction() {
     org.inkstead.inkdesign.InkIconButton(
         painterResource(R.drawable.ic_plus),
         stringResource(R.string.study_new_flashcard),
-        NewCardRequests::open,
+        { NewCardRequests.open() },
         modifier = Modifier.testTag("studyNewCard"),
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewCardSheet(repository: InkRepository, onDismiss: () -> Unit) {
+fun NewCardSheet(repository: InkRepository, initialDeck: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var model by remember { mutableStateOf<NewCardModel?>(null) }
     LaunchedEffect(repository) {
@@ -113,7 +117,9 @@ fun NewCardSheet(repository: InkRepository, onDismiss: () -> Unit) {
             .filter { it.endsWith(".md") }
         val counts = runCatching { repository.studying { files.associateWith { NewCardModel.countIn(this, it) } } }
             .getOrDefault(emptyMap())
-        model = NewCardModel(files, NewCardPrefs.of(context)) { counts[it] ?: 0 }
+        // A deck just made is in the list even before its first card.
+        val all = if (initialDeck != null && initialDeck !in files) files + initialDeck else files
+        model = NewCardModel(all, NewCardPrefs.of(context), initialDeck) { counts[it] ?: 0 }
     }
     val compact = WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact
     if (compact) {
