@@ -91,6 +91,7 @@ import org.inkstead.app.design.InkLoader
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.SortOrder
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.library.Handoff
@@ -922,6 +923,8 @@ private fun AppFrameBody(
                         onBack = { go(upFrom(place, rootPlace)) },
                         onHome = { go(rootPlace) },
                         onOpenSettings = { showSettings = true },
+                        settings = settings,
+                        repository = repository,
                     )
                 }
             }
@@ -1391,8 +1394,21 @@ private fun PhoneFrame(
     onBack: () -> Unit,
     onHome: () -> Unit,
     onOpenSettings: () -> Unit,
+    settings: AppSettings,
+    repository: InkRepository,
 ) {
-    var selected by rememberSaveable { mutableStateOf(PhoneTab.Notes) }
+    // Ali 2026-11-26: the phone opens on Notes for a new or empty library, then on the last tab used.
+    var selected by rememberSaveable { mutableStateOf(PhoneTab.entries.firstOrNull { it.name == settings.phoneTab } ?: PhoneTab.Notes) }
+    var startChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(repository.ready) {
+        if (!repository.ready || startChecked) return@LaunchedEffect
+        startChecked = true
+        if (selected != PhoneTab.Notes) {
+            val empty = runCatching { repository.io { listFolder("", SortOrder.Default).isEmpty() } }.getOrDefault(false)
+            if (empty) selected = PhoneTab.Notes
+        }
+    }
+    LaunchedEffect(selected) { settings.phoneTab = selected.name }
     // A place with its own tab (an app link to Tasks) selects that tab, so the bottom bar does
     // not show Notes over the Tasks screen.
     LaunchedEffect(place) {

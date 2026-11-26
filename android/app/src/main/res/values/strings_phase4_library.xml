@@ -41,4 +41,9 @@
     <string name="ready_title_banner">Your library is ready.</string>
     <string name="lib_add_library">Add library…</string>
     <string name="lib_manage_libraries">Manage libraries…</string>
+    <string name="toast_moved_to">“%1$s” moved to %2$s</string>
+    <plurals name="select_moved_to">
+        <item quantity="one">%1$d item moved to %2$s</item>
+        <item quantity="other">%1$d items moved to %2$s</item>
+    </plurals>
 </resources>

@@ -251,7 +251,7 @@ class AppFrameTest {
 
         compose.onNodeWithTag("bottomBar").assertIsDisplayed()
         // Today is also the title of the Today screen, so look inside the bar.
-        listOf("Today", "Notes", "Study", "Tasks", "Voice").forEach {
+        listOf("Notes", "Today", "Study", "Tasks", "Voice").forEach {
             compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
         }
         // The Notes tab opens on its home (#255), with no drawer (decision P8 A).
