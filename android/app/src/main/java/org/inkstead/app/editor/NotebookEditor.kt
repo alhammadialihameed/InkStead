@@ -727,7 +727,8 @@ fun NotebookEditorScreen(
             if (!bare) FollowPage({ page }) { open ->
             TitleBar(
                 state = state.on(open),
-                compact = compact,
+                // Across a fold the bar takes its phone form; Draw with finger moves to the floating tray.
+                compact = compact || fold.split,
                 panelOpen = panelOpen,
                 onBack = exit::close,
                 onTogglePanel = { panelOpen = !panelOpen },
@@ -1089,8 +1090,8 @@ fun NotebookEditorScreen(
                         }
                         // M9: this device's toolbar, at the bottom, along the top or on a side.
                         val display = LocalAppSettings.current?.display
-                        val placement = if (compact || display == null) ToolbarPlacement.Floating else display.toolbar.placement
                         val trayCompact = compact || fold.split
+                        val placement = if (trayCompact || display == null) ToolbarPlacement.Floating else display.toolbar.placement
                         val trayTools = trayToolsFor(display?.toolbar, hasCanvas = cv != null, compact = trayCompact)
                         val onTrayTool: (EditorTool) -> Unit = { tool ->
                             when {
