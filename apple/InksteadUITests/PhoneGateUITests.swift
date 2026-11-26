@@ -246,6 +246,9 @@ final class PhoneGateUITests: XCTestCase {
     func testLassoThenMathOpensTheSheetOnAPhone() {
         // The rectangle lasso: XCUITest drags in straight lines.
         let (app, canvas) = open(["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle"])
+        // The iPhone's page: on the open Duo the same strokes would cross the hinge and the tray in the left half;
+        // its editor is checked by FoldUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
         // x + 1, in straight strokes on empty paper.
         drag(canvas, from: CGVector(dx: 0.30, dy: 0.62), to: CGVector(dx: 0.36, dy: 0.67))
         drag(canvas, from: CGVector(dx: 0.36, dy: 0.62), to: CGVector(dx: 0.30, dy: 0.67))

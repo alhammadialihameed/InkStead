@@ -129,6 +129,8 @@ final class TextBoxUITests: XCTestCase {
     func testOnAnIPhoneDoneIsHittableWithTheFormatBar() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone editor")
         let (app, _) = openNotebook(["-pen.fingerDrawing", "never"])
+        // The iPhone keyboard's bar: the open Duo has the iPad layout and keyboard (FoldUITests checks its editor).
+        try XCTSkipIf(PhoneLibrary.isWideWindow(app), "the open Duo has the iPad layout")
         _ = editWelcomeBox(app)
         assertDoneInView(app)
     }
