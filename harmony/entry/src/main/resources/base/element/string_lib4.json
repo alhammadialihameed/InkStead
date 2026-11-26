@@ -235,6 +235,58 @@
     {
       "name": "lib4_back",
       "value": "Back"
+    },
+    {
+      "name": "lib4_select",
+      "value": "Select"
+    },
+    {
+      "name": "lib4_selected",
+      "value": "%s selected"
+    },
+    {
+      "name": "lib4_select_all",
+      "value": "Select all"
+    },
+    {
+      "name": "lib4_pin",
+      "value": "Pin"
+    },
+    {
+      "name": "lib4_unpin",
+      "value": "Unpin"
+    },
+    {
+      "name": "lib4_color",
+      "value": "Color"
+    },
+    {
+      "name": "lib4_export",
+      "value": "Export"
+    },
+    {
+      "name": "lib4_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "lib4_new_in_folder",
+      "value": "New in this folder"
+    },
+    {
+      "name": "lib4_move_here",
+      "value": "Move here"
+    },
+    {
+      "name": "lib4_move_many",
+      "value": "Move %s items"
+    },
+    {
+      "name": "lib4_many_to_trash",
+      "value": "%s items moved to Trash"
+    },
+    {
+      "name": "lib4_select_hint",
+      "value": "Choose what to move to “%s”, then Move."
     }
   ]
 }

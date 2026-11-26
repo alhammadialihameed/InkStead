@@ -54,13 +54,16 @@ export default function libraryFlowTest() {
 
     // Flow 1 `move`: the folder it is in now ("It's here now") and the item's own folders can't be chosen.
     it('movesOnlyIntoAnotherFolder', 0, () => {
-      expect(moveAllowed('Biology', 'Physics/Lab', 'Physics')).assertTrue();
-      expect(moveAllowed('', 'Physics/Lab', 'Physics')).assertTrue();
-      expect(moveAllowed('Physics', 'Physics/Lab', 'Physics')).assertFalse();
-      expect(moveAllowed('Physics/Lab', 'Physics/Lab', 'Physics')).assertFalse();
-      expect(moveAllowed('Physics/Lab/Week 3', 'Physics/Lab', 'Physics')).assertFalse();
-      expect(moveAllowed('Physics/Labs', 'Physics/Lab', 'Physics')).assertTrue();
-      expect(moveAllowed(NO_MOVE_TARGET, 'Physics/Lab', 'Physics')).assertFalse();
+      expect(moveAllowed('Biology', ['Physics/Lab'], 'Physics')).assertTrue();
+      expect(moveAllowed('', ['Physics/Lab'], 'Physics')).assertTrue();
+      expect(moveAllowed('Physics', ['Physics/Lab'], 'Physics')).assertFalse();
+      expect(moveAllowed('Physics/Lab', ['Physics/Lab'], 'Physics')).assertFalse();
+      expect(moveAllowed('Physics/Lab/Week 3', ['Physics/Lab'], 'Physics')).assertFalse();
+      expect(moveAllowed('Physics/Labs', ['Physics/Lab'], 'Physics')).assertTrue();
+      expect(moveAllowed(NO_MOVE_TARGET, ['Physics/Lab'], 'Physics')).assertFalse();
+      // Select: several items at once; none of them, nor their folders, can take the others.
+      expect(moveAllowed('Biology', ['Physics/Lab', 'Physics/Exam'], 'Physics')).assertTrue();
+      expect(moveAllowed('Physics/Exam/Week 1', ['Physics/Lab', 'Physics/Exam'], 'Physics')).assertFalse();
     });
 
     // Flow 1 `import-options`: "They go into a new folder, “Imported from Goodnotes”."

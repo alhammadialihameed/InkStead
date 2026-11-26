@@ -12,6 +12,7 @@ import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkEmptyState, InkRadioRow, InkSearchField, InkTextField } from 'inkdesign';
 import { LengthMetrics } from '@kit.ArkUI';
 import { Breakpoints } from '../common/Breakpoints';
+import { AppSettings } from '../common/AppSettings';
 import { isolate } from '../common/TextUtil';
 import { moveAllowed, NO_MOVE_TARGET } from './ItemSource';
 import { ReadingFont } from '../design/ReadingFont';
@@ -141,8 +142,8 @@ export struct FolderPicker {
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.LG;
   @Prop itemName: string = '';
   @Prop folders: LibraryItem[] = [];
-  /** The item being moved; it and its subfolders cannot be chosen. */
-  @Prop movingPath: string = '';
+  /** The items being moved; they and their subfolders cannot be chosen. */
+  @Prop movingPaths: string[] = [];
   @Prop currentParent: string = '';
   /** The chosen folder ('' is the library), or NO_MOVE_TARGET. */
   @Prop selected: string = NO_MOVE_TARGET;
@@ -165,7 +166,8 @@ export struct FolderPicker {
         .onClick(() => this.onCancel())
 
       Column() {
-        Text($r('app.string.lib4_move_title', isolate(this.itemName)))
+        Text(this.movingPaths.length > 1 ? $r('app.string.lib4_move_many', this.movingPaths.length.toLocaleString(AppSettings.localeTag())) :
+          $r('app.string.lib4_move_title', isolate(this.itemName)))
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
@@ -320,7 +322,7 @@ export struct FolderPicker {
   }
 
   private allowed(path: string): boolean {
-    return moveAllowed(path, this.movingPath, this.currentParent);
+    return moveAllowed(path, this.movingPaths, this.currentParent);
   }
 
   private onPhone(): boolean {
@@ -383,15 +385,19 @@ export struct EmptyState {
   @Prop detail: ResourceStr = '';
   @Prop primaryLabel: ResourceStr = '';
   @Prop secondaryLabel: ResourceStr = '';
+  /** A third action under the two (flow 1 `folder-empty`: Move here); '' for none. */
+  @Prop tertiaryLabel: ResourceStr = '';
   @Prop big: boolean = false;
   @Prop available: boolean = true;
   onPrimary: () => void = () => {
   };
   onSecondary: () => void = () => {
   };
+  onTertiary: () => void = () => {
+  };
 
   build() {
-    Column() {
+    Column({ space: Spacing.s2 }) {
       InkEmptyState({
         title: this.message,
         line: this.detail,
@@ -404,6 +410,15 @@ export struct EmptyState {
         onMain: () => this.onPrimary(),
         onQuiet: () => this.onSecondary()
       })
+      if (typeof this.tertiaryLabel !== 'string' || this.tertiaryLabel.length > 0) {
+        InkButton({
+          label: this.tertiaryLabel,
+          variant: InkButtonVariant.QUIET,
+          available: this.available,
+          controlId: 'emptyThird',
+          onTap: () => this.onTertiary()
+        })
+      }
     }
     .width('100%')
     .layoutWeight(1)
