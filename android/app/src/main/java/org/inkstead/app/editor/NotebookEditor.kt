@@ -1094,6 +1094,7 @@ fun NotebookEditorScreen(
                             // The long press menu at the finger (#194), over the page.
                             val longPressPickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
                             LongPressMenu(cv, longPressPickers)
+                            PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
                             val clipObject = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
                             ObjectMenu(
                                 cv,

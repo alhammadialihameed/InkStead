@@ -16,7 +16,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -412,6 +415,25 @@ fun ObjectMenu(screen: CanvasScreenState, actions: ObjectMenuActions) {
     }
 }
 
+/**
+ * Buttons on the page itself (flow 2, `e2_planner`, `e2_whiteboard`; Ali 2026-11-26, A8): a planner's Today, a
+ * whiteboard's Fit content, at the page's top trailing corner.
+ */
+@Composable
+fun PageQuickActions(screen: CanvasScreenState, modifier: Modifier = Modifier) {
+    val canvas = screen.canvas
+    val whiteboard = canvas.editor.state.currentPage.isWhiteboard
+    if (!canvas.isPlanner && !whiteboard) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.padding(12.dp)) {
+        if (canvas.isPlanner) {
+            InkButton(stringResource(R.string.cv_today), { goToToday(canvas) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("plannerToday"))
+        }
+        if (whiteboard) {
+            InkButton(stringResource(R.string.cv_fit_content), { screen.view?.fitContent() }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("fitContent"))
+        }
+    }
+}
+
 /** Copies the selection to the system clipboard as an Inkstead fragment (PEN-13). */
 fun copyToClipboard(context: Context, text: String, label: String = "org.inkstead.inkj") {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
@@ -708,8 +730,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
             }
         }
     }
-    if (canvas.isPlanner) BarButton(R.drawable.ic_today, R.string.cv_today, tag = "plannerToday") { goToToday(canvas) }
-    if (page.isWhiteboard) BarButton(R.drawable.ic_cv_fit, R.string.cv_fit_content, tag = "fitContent") { screen.view?.fitContent() }
+    // A planner's Today and a whiteboard's Fit content are on the page (PageQuickActions; Ali 2026-11-26, A8).
     // `e2-write`: read mode is in More, the guides in More tools; Insert shows on a narrow window,
     // where the insert group folds into it (`e2-narrow`).
     if (compact) Box {
