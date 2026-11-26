@@ -208,12 +208,12 @@ export function elapsedText(ms: number): string {
 /** Colors of a slide theme: [background, text, accent, muted]. */
 export function themeColors(theme: string, appDark: boolean): string[] {
   if (theme === 'dark' || (theme === 'default' && appDark)) {
-    return ['#14191A', '#ECEFEF', '#7CC4C9', '#9AA5A7'];
+    return ['#14191A', '#ECEFEF', '#7CC4C9', '#9AA5A7']; // ink-content: a slide theme's colors, the deck's own look
   }
   if (theme === 'contrast') {
-    return ['#000000', '#FFFFFF', '#FFD400', '#FFFFFF'];
+    return ['#000000', '#FFFFFF', '#FFD400', '#FFFFFF']; // ink-content: a slide theme's colors, the deck's own look
   }
-  return ['#FBFAF7', '#1B1F20', '#0F6E75', '#5F6B6D'];
+  return ['#FBFAF7', '#1B1F20', '#0F6E75', '#5F6B6D']; // ink-content: a slide theme's colors, the deck's own look
 }
 
 /**
