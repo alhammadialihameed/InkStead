@@ -110,23 +110,22 @@ struct RestoreDefaultsButton: View {
             asking = true
         }
         .accessibilityIdentifier("settings.restore.\(group.rawValue)")
-        .confirmationDialog(
+        // The Dialog element: Cancel and Restore.
+        .inkAlert(
             Text(verbatim: AO.tr("Restore \(group.title) defaults?")),
             isPresented: $asking,
-            titleVisibility: .visible
-        ) {
-            InkMenuItemButton(AO.tr("Restore")) {
-                withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
-                onRestored()
-                let done = AO.tr("Defaults restored for \(group.title)")
-                SettingsNotice.shared.show(done)
-                UIAccessibility.post(notification: .announcement, argument: done)
-            }
-            .accessibilityIdentifier("settings.restore.confirm")
-            InkMenuItemButton(L10n.tr("Cancel"), role: .cancel) {}
-        } message: {
-            Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are."))
-        }
+            message: Text(verbatim: AO.tr("Only the settings in \(group.title) go back to how they came. Your notes stay as they are.")),
+            actions: [
+                InkAlertAction(Text(verbatim: L10n.tr("Cancel")), role: .cancel),
+                InkAlertAction(Text(verbatim: AO.tr("Restore"))) {
+                    withInkAnimation(Tokens.Motion.crossfade) { SettingsRestore.restore(group) }
+                    onRestored()
+                    let done = AO.tr("Defaults restored for \(group.title)")
+                    SettingsNotice.shared.show(done)
+                    UIAccessibility.post(notification: .announcement, argument: done)
+                },
+            ]
+        )
     }
 }
 

@@ -137,9 +137,7 @@ struct PlannerBuilderSheet: View {
                     } label: {
                         Text(canvas: "Starts in")
                     }
-                    Stepper(value: $startYear, in: 2000...2100) {
-                        Text(verbatim: String(startYear))
-                    }
+                    InkStepper(Text(canvas: "Year"), value: $startYear, in: 2000...2100, valueText: Text(verbatim: String(startYear)))
                     InkPicker(selection: $months) {
                         Text(canvas: "3 months").tag(3)
                         Text(canvas: "6 months").tag(6)

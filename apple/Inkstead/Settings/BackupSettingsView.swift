@@ -65,16 +65,16 @@ struct BackupSettingsView: View {
         .onAppear(perform: reload)
         .onChange(of: scheduler.revision) { reload() }
         .onChange(of: store.revision) { reload() }
-        .confirmationDialog(
+        // The Dialog element, destructive: Cancel first.
+        .inkAlert(
             config.isFolder ? Text("Stop backing up to this folder?") : Text("Disconnect from the server?"),
             isPresented: $confirmsDisconnect,
-            titleVisibility: .visible
-        ) {
-            InkMenuItemButton("Disconnect", role: .destructive, action: disconnect)
-            InkMenuItemButton("Cancel", role: .cancel) {}
-        } message: {
-            config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay.")
-        }
+            message: config.isFolder ? Text("The backups in it stay.") : Text("The backups on it stay."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel),
+                InkAlertAction(Text("Disconnect"), role: .destructive, action: disconnect),
+            ]
+        )
         .sheet(item: $sheet) { sheet in
             if let backend = store.backend {
                 switch sheet {
@@ -381,27 +381,12 @@ struct BackupRestoreView: View {
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
             }
         }
-        .confirmationDialog(
+        .inkAlert(
             Text("Restore this backup?"),
             isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
-            titleVisibility: .visible,
-            presenting: chosen
-        ) { item in
-            InkMenuItemButton("Restore") {
-                if item.encrypted {
-                    // A sheet asked for while the dialog is still closing is dropped.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        needsPassword = item
-                    }
-                } else {
-                    restore(item, backupPassword: nil)
-                }
-            }
-            InkMenuItemButton("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library.")
-        }
+            message: Text("It opens as a new library. The library on this iPad is kept aside, as when joining another library."),
+            actions: restoreActions(chosen)
+        )
         .sheet(item: $needsPassword) { item in
             BackupPasswordView(config: config, item: item) { backupPassword in
                 needsPassword = nil
@@ -427,6 +412,26 @@ struct BackupRestoreView: View {
             Spacer()
         }
         .accessibilityIdentifier("backup.item")
+    }
+
+    /// The Dialog's actions, made while it shows: the backup is taken then, because closing the dialog clears `chosen`
+    /// before an action runs.
+    private func restoreActions(_ item: BackupItem?) -> [InkAlertAction] {
+        [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text("Restore")) {
+                guard let item else { return }
+                if item.encrypted {
+                    // A sheet asked for while the dialog is still closing is dropped.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        needsPassword = item
+                    }
+                } else {
+                    restore(item, backupPassword: nil)
+                }
+            },
+        ]
     }
 
     private func load() async {

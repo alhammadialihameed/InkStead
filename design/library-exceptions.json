@@ -406,9 +406,6 @@
     "apple/Inkstead/Phone/PhoneRootView.swift": {
       "raw-control": 4
     },
-    "apple/Inkstead/Planner/PlannerViews.swift": {
-      "raw-control": 1
-    },
     "apple/Inkstead/Scan/DocumentScanner.swift": {
       "fixed-color": 3
     },
@@ -432,12 +429,6 @@
     "apple/Inkstead/Search/SearchScreen.swift": {
       "raw-control": 9,
       "token-opacity": 2
-    },
-    "apple/Inkstead/Settings/KnowledgeSettingsSection.swift": {
-      "raw-control": 3
-    },
-    "apple/Inkstead/Settings/WebDavSignInForm.swift": {
-      "raw-control": 4
     },
     "apple/Inkstead/Slides/SlideShow.swift": {
       "fixed-color": 4,

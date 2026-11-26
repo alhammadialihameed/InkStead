@@ -40,9 +40,7 @@ private struct MarkdownBlockSettings: View {
             Section {
                 InkToggle(isOn: s.binding("markdown.codeLineNumbers", false)) { Text(k: "Line numbers in code") }
                 InkToggle(isOn: s.binding("markdown.codeWrap", false)) { Text(k: "Wrap long code lines") }
-                Stepper(value: s.binding("markdown.tabWidth", 4), in: 1...8) {
-                    Text(k: "Tab width: \(s.tabWidth)")
-                }
+                InkStepper(Text(k: "Tab width"), value: s.binding("markdown.tabWidth", 4), in: 1...8)
             } header: {
                 Text(k: "Code")
             }
@@ -155,9 +153,8 @@ private struct TextFileSettings: View {
                     Text(k: "Text").tag("text")
                 } label: { Text(k: "Open as") }
                 InkToggle(isOn: s.binding("calendar.reminders", false)) { Text(k: "Remind me of entries with a time") }
-                Stepper(value: s.binding("calendar.leadMinutes", 15), in: 0...120, step: 5) {
-                    Text(k: "\(s.calendarLeadMinutes) minutes before")
-                }
+                InkStepper(Text(k: "How long before"), value: s.binding("calendar.leadMinutes", 15), in: 0...120, step: 5,
+                           valueText: Text(k: "\(s.calendarLeadMinutes) minutes before"))
                 InkToggle(isOn: s.binding("calendar.hijri", false)) { Text(k: "Show Hijri dates") }
             } header: {
                 Text(verbatim: "calendar.txt")
@@ -173,9 +170,8 @@ private struct SlideSettings: View {
 
     var body: some View {
         Form {
-            Stepper(value: s.binding("slides.inkSeconds", 3), in: 1...30) {
-                Text(k: "Ink fades after \(s.slideInkSeconds) seconds")
-            }
+            InkStepper(Text(k: "Ink on slides"), value: s.binding("slides.inkSeconds", 3), in: 1...30,
+                       valueText: Text(k: "Ink fades after \(s.slideInkSeconds) seconds"))
             InkToggle(isOn: s.binding("slides.pencilDoubleTapNext", true)) { Text(k: "Double tap on the pencil for the next slide") }
             InkPicker(selection: s.binding("slides.presentOnExternal", "ask")) {
                 Text(k: "Ask").tag("ask")

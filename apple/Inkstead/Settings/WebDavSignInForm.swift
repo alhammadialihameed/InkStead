@@ -28,9 +28,11 @@ struct WebDavSignInForm: View {
     @State private var password = ""
     @State private var nextcloud: NextcloudSignIn?
     @State private var waiting: Task<Void, Never>?
-    @FocusState private var focus: Field?
-
-    private enum Field { case server, address, user, password }
+    // One focus per field: InkTextField takes the screen's focus to move from field to field.
+    @FocusState private var serverFocused: Bool
+    @FocusState private var addressFocused: Bool
+    @FocusState private var userFocused: Bool
+    @FocusState private var passwordFocused: Bool
 
     var body: some View {
         Section {
@@ -81,15 +83,12 @@ struct WebDavSignInForm: View {
             InkButton("Cancel", variant: .quiet, role: .cancel, action: cancel)
                 .accessibilityIdentifier("webdav.cancel")
         } else {
-            TextField(text: $server, prompt: Text(verbatim: "cloud.example.org")) {
-                Text("Nextcloud address")
-            }
+            InkTextField(Text("Nextcloud address"), text: $server, prompt: Text(verbatim: "cloud.example.org"), leftToRight: true,
+                         focus: $serverFocused)
             .keyboardType(.URL)
             .textContentType(.URL)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .environment(\.layoutDirection, .leftToRight)
-            .focused($focus, equals: .server)
             .submitLabel(.go)
             .onSubmit(startNextcloud)
             .accessibilityIdentifier("webdav.server")
@@ -114,7 +113,7 @@ struct WebDavSignInForm: View {
 
     private func startNextcloud() {
         guard NextcloudSignIn.canStart(server), !isBusy else { return }
-        focus = nil
+        clearFocus()
         let flow = nextcloud ?? CoreBridge.nextcloudSignIn { url in
             await withCheckedContinuation { done in
                 openURL(url) { done.resume(returning: $0) }
@@ -141,33 +140,25 @@ struct WebDavSignInForm: View {
 
     @ViewBuilder
     private var webDavRows: some View {
-        TextField(text: $address, prompt: Text(verbatim: "https://cloud.example.org")) {
-            Text("Server address")
-        }
+        InkTextField(Text("Server address"), text: $address, prompt: Text(verbatim: "https://cloud.example.org"), leftToRight: true,
+                     focus: $addressFocused)
         .keyboardType(.URL)
         .textContentType(.URL)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .environment(\.layoutDirection, .leftToRight)
-        .focused($focus, equals: .address)
         .submitLabel(.next)
-        .onSubmit { focus = .user }
+        .onSubmit { userFocused = true }
         .accessibilityIdentifier("backup.address")
-        TextField(text: $user, prompt: Text("User name")) {
-            Text("User name")
-        }
+        InkTextField(Text("User name"), text: $user, prompt: Text("User name"), leftToRight: true, focus: $userFocused)
         .textContentType(.username)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .focused($focus, equals: .user)
         .submitLabel(.next)
-        .onSubmit { focus = .password }
+        .onSubmit { passwordFocused = true }
         .accessibilityIdentifier("backup.user")
-        SecureField(text: $password, prompt: Text("App password")) {
-            Text("App password")
-        }
+        InkTextField(Text("App password"), text: $password, prompt: Text("App password"), kind: .password, leftToRight: true,
+                     focus: $passwordFocused)
         .textContentType(.password)
-        .focused($focus, equals: .password)
         .submitLabel(.go)
         .onSubmit(confirm)
         .accessibilityIdentifier("backup.password")
@@ -187,9 +178,16 @@ struct WebDavSignInForm: View {
             && !user.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
     }
 
+    private func clearFocus() {
+        serverFocused = false
+        addressFocused = false
+        userFocused = false
+        passwordFocused = false
+    }
+
     private func confirm() {
         guard canConfirm else { return }
-        focus = nil
+        clearFocus()
         onSignedIn(WebDavCredentials(url: address.trimmingCharacters(in: .whitespaces),
                                      user: user.trimmingCharacters(in: .whitespaces), password: password))
         password = ""

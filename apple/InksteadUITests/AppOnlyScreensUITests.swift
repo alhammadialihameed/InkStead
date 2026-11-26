@@ -127,7 +127,7 @@ final class AppOnlyScreensUITests: XCTestCase {
         XCTAssertTrue(restore.waitForExistence(timeout: 5), "no Restore Markdown defaults")
         shot("settings-markdown", app)
         restore.tap()
-        let confirm = app.buttons["settings.restore.confirm"].firstMatch
+        let confirm = app.buttons["Restore"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Restore asks first")
         shot("settings-markdown-restore", app)
         confirm.tap()

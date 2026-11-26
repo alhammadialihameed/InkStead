@@ -95,26 +95,23 @@ struct LibraryLocationView: View {
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { result in
             picked(result)
         }
-        .alert(Text("New library"), isPresented: $isNaming) {
-            TextField(text: $newName) { Text("Name") } // ink-native: a system alert takes only a TextField
-                .accessibilityIdentifier("location.newName")
-            InkMenuItemButton("Create") { createLibrary() }
-            InkMenuItemButton("Cancel", role: .cancel) { parent = nil }
-        } message: {
-            Text("Inkstead makes a folder with this name for the library.")
-        }
-        .confirmationDialog(
+        // The Dialog element with its Text field.
+        .inkAlert(
+            Text("New library"),
+            isPresented: $isNaming,
+            message: Text("Inkstead makes a folder with this name for the library."),
+            actions: [
+                InkAlertAction(Text("Cancel"), role: .cancel) { parent = nil },
+                InkAlertAction(Text("Create"), isEnabled: !newName.trimmingCharacters(in: .whitespaces).isEmpty) { createLibrary() },
+            ],
+            field: AnyView(InkTextField(Text("Name"), text: $newName).accessibilityIdentifier("location.newName"))
+        )
+        .inkAlert(
             Text("Open this library?"),
             isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-            titleVisibility: .visible
-        ) {
-            InkMenuItemButton("Open") {
-                if let folder = confirming { open(folder) }
-            }
-            InkMenuItemButton("Cancel", role: .cancel) {}
-        } message: {
-            Text(verbatim: Self.staysHere)
-        }
+            message: Text(verbatim: Self.staysHere),
+            actions: openActions(confirming)
+        )
     }
 
     private var place: some View {
@@ -214,6 +211,14 @@ struct LibraryLocationView: View {
         case .failure(let error):
             failure = error.userMessage
         }
+    }
+
+    /// The Dialog's actions, made while it shows: closing it clears `confirming` before an action runs.
+    private func openActions(_ folder: LibraryFolder?) -> [InkAlertAction] {
+        [
+            InkAlertAction(Text("Cancel"), role: .cancel),
+            InkAlertAction(Text("Open")) { if let folder { open(folder) } },
+        ]
     }
 
     private func createLibrary() {
