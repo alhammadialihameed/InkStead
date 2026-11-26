@@ -22,7 +22,7 @@ import {
 } from './PageMenuItems';
 import { aiTextMenu } from '../ai/AiTextMenu';
 import { pageItemKey } from './PageItemKey';
-import { InkButton, InkButtonVariant, InkTextField } from 'inkdesign';
+import { InkButton, InkButtonVariant, inkPanelShadow, InkTextField } from 'inkdesign';
 
 /**
  * The page overview (PAG-08; flow 2 `e2-overview`, `e2-overview-select`, `e2-phone-overview`):
@@ -392,7 +392,7 @@ export struct PageOverviewScreen {
     .borderRadius(28)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 12, color: '#1F102022', offsetY: 4 })
+    .shadow(inkPanelShadow(false, 12))
     .id('overviewBar')
   }
 

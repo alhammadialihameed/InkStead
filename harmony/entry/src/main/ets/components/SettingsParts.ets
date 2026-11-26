@@ -7,7 +7,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { platformLabel } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { dark, FontWeights, light, paper, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { dark, FontWeights, Ink, light, paper, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { util } from '@kit.ArkTS';
 import { relativeTime } from '../sync/SyncText';
 import { InkIcon } from './InkIcon';
@@ -184,7 +184,7 @@ export struct PenTestPage {
       .height(280)
       .borderRadius(12)
       .clip(true)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: the pen test is a sheet of white paper in every theme
       .border({ width: 1, color: this.c().outline, radius: 12 })
       .accessibilityText($r('app.string.pen_test_area'))
       .id('penTestArea')
@@ -243,7 +243,7 @@ export struct PenTestPage {
       const width = 1 + 5 * (pen ? PenPressure.map(p) : 0.5);
       this.segments.push(new Segment(this.lastX, this.lastY, t.x, t.y, width));
       this.ctx.lineCap = 'round';
-      this.ctx.strokeStyle = '#1A1A1A';
+      this.ctx.strokeStyle = Ink.inkBlack;
       this.ctx.lineWidth = width;
       this.ctx.beginPath();
       this.ctx.moveTo(this.lastX, this.lastY);

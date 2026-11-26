@@ -32,6 +32,7 @@ import {
   InkButtonVariant,
   InkPageStripLook,
   InkPageThumb,
+  inkPanelShadow,
   InkSettingsRow,
   InkSettingsRowKind,
   InkSwitch
@@ -222,7 +223,7 @@ export struct PageOverview {
       .height(Size.tabHeight - Spacing.s2)
       .borderRadius(Radius.s)
       .backgroundColor(this.tab === index ? this.c().surfaceRaised : Color.Transparent)
-      .shadow(this.tab === index ? { radius: 3, color: '#1F102022', offsetY: 1 } : { radius: 0, color: Color.Transparent })
+      .shadow(inkPanelShadow(this.tab !== index, 3))
       .onClick(() => {
         this.tab = index;
       })

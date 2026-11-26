@@ -5,18 +5,12 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { mmss } from './AudioModel';
-import { InkToolbarButton } from 'inkdesign';
+import { inkPanelShadow, InkRecordingBarLook, InkToolbarButton } from 'inkdesign';
 
 // The recording capsule (AUD-01, flow 5): a red pill with the dot, the time and the level; a tap
 // opens the recording card under it with the time, Mark, Pause and Stop and the timeline so far,
-// as on the iPad and Android. It turns gray while paused and the card shows Resume.
-
-/** The white the capsule text uses in both themes. */
-const CAPSULE_ON = '#FFFFFF';
-/** The red of an active recording (the design's #c8312b). */
-const CAPSULE_RED = '#C8312B';
-/** The gray of a paused recording. */
-const CAPSULE_PAUSED = '#5A6A6C';
+// as on the iPad and Android. It turns gray while paused and the card shows Resume. Its colors are
+// the Recording bar element's (InkRecordingBarLook): the capsule, its dot and time, paused.
 
 @Component
 export struct RecordingCapsule {
@@ -40,17 +34,18 @@ export struct RecordingCapsule {
         Circle()
           .width(8)
           .height(8)
-          .fill(CAPSULE_ON)
+          .fill(this.bar().dot)
         Text(mmss(this.elapsedMs))
           .fontSize(TypeSize.subhead)
           .fontWeight(FontWeights.subhead)
-          .fontColor(CAPSULE_ON)
-        this.levelBars(CAPSULE_ON, 2, 16)
+          .fontColor(this.bar().time)
+        this.levelBars(this.bar().time, 2, 16)
       }
       .height(36)
       .padding({ left: 10, right: 12 })
       .borderRadius(18)
-      .backgroundColor(this.paused ? CAPSULE_PAUSED : CAPSULE_RED)
+      .backgroundColor(this.paused ? this.bar().paused : this.bar().capsule)
+      .border({ width: 1, color: this.paused ? this.bar().pausedEdge : this.bar().capsuleEdge })
       .accessibilityText($r('app.string.audio_capsule_label'))
       .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .onClick(() => {
@@ -64,6 +59,10 @@ export struct RecordingCapsule {
     }
     .alignItems(HorizontalAlign.End)
     .width('100%')
+  }
+
+  private bar(): InkRecordingBarLook {
+    return InkRecordingBarLook.of(inkColors(this.colorMode));
   }
 
   @Builder
@@ -132,7 +131,7 @@ export struct RecordingCapsule {
     .borderRadius(18)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
-    .shadow({ radius: 24, color: '#29102022', offsetY: 12 })
+    .shadow(inkPanelShadow(false, 24))
     .id('recordingCard')
   }
 

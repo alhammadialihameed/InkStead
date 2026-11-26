@@ -27,10 +27,12 @@ export class CodePalette {
   }
 }
 
+// ink-content-begin: code highlighting themes (GitHub light, Ocean dark) for code in notes
 export const LIGHT_CODE: CodePalette = new CodePalette('#323232', '#A71D5D', '#183691', '#969896', '#0086B3',
   '#F6F8FA', '#A0A4A8');
 export const DARK_CODE: CodePalette = new CodePalette('#C0C5CE', '#B48EAD', '#A3BE8C', '#65737E', '#D08770',
   '#2B303B', '#65737E');
+// ink-content-end
 
 /** The languages the stub knows; the core reports its own (60 or more) with codeLanguages(). */
 export const STUB_LANGUAGES: string[] = ['bash', 'c', 'cpp', 'csharp', 'css', 'dart', 'go', 'html', 'java',

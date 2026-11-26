@@ -86,7 +86,7 @@ internal fun InsertedPaper(size: DocSize, modifier: Modifier = Modifier) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val w = size.width.coerceAtLeast(1f)
     val h = size.height.coerceAtLeast(1f)
-    Canvas(modifier.aspectRatio((w / h).coerceIn(0.3f, 3f)).background(Color.White)) {
+    Canvas(modifier.aspectRatio((w / h).coerceIn(0.3f, 3f)).background(Color.White)) { // ink-content: the page on white paper, as the file draws it
         val scale = this.size.width / w
         val pattern = Templates.pattern(ReaderPages.PAPER, w, h, rtl)
         for (l in pattern.lines) {

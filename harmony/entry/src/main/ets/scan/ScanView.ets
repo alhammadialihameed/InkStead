@@ -24,7 +24,7 @@ import { aiTextMenu } from '../ai/AiTextMenu';
 import { InkButton, InkButtonVariant, InkSearchField, InkSwitch, InkTextField, InkToolbarButton } from 'inkdesign';
 
 /** The dark desk the pages lie on, in light and dark theme alike (the prototype's). */
-const DESK = '#262B2C';
+const DESK = '#262B2C'; // ink-content: the camera view: dark desk and labels over the live picture
 const STRIP_W = 132;
 
 /**
@@ -478,8 +478,8 @@ export struct ScanView {
     }
     Text(this.pillText())
       .fontSize(TypeSize.subhead)
-      .fontColor(Color.White)
-      .backgroundColor('#CC0E1415')
+      .fontColor(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
+      .backgroundColor('#CC0E1415') // ink-content: the camera view: dark desk and labels over the live picture
       .borderRadius(Radius.full)
       .padding({ left: 14, right: 14, top: 7, bottom: 7 })
       .position({ top: Spacing.s4 })
@@ -504,7 +504,7 @@ export struct ScanView {
         .position({ x: this.fit()[0], y: this.fit()[1] })
       Polygon()
         .points(this.draft.map((q: ScanPoint) => this.toStage(q)))
-        .fill('#00000000')
+        .fill('#00000000') // ink-content: the camera view: dark desk and labels over the live picture
         .stroke(this.c().accent)
         .strokeWidth(3)
         .width('100%')
@@ -513,7 +513,7 @@ export struct ScanView {
       ForEach(this.draft, (q: ScanPoint, i: number) => {
         Column() {
           Circle({ width: 22, height: 22 })
-            .fill(Color.White)
+            .fill(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
             .stroke(this.c().accent)
             .strokeWidth(2)
         }
@@ -534,8 +534,8 @@ export struct ScanView {
       }, (q: ScanPoint, i: number) => i + ':' + q.x + ',' + q.y)
       Text(this.fmt($r('app.string.sc_crop_hint'), this.sel + 1, this.pages.length))
         .fontSize(TypeSize.subhead)
-        .fontColor(Color.White)
-        .backgroundColor('#CC0E1415')
+        .fontColor(Color.White) // ink-content: the camera view: dark desk and labels over the live picture
+        .backgroundColor('#CC0E1415') // ink-content: the camera view: dark desk and labels over the live picture
         .borderRadius(Radius.full)
         .padding({ left: 14, right: 14, top: 7, bottom: 7 })
         .position({ x: Spacing.s4, y: Spacing.s4 })

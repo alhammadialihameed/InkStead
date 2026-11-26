@@ -112,3 +112,85 @@ final class InkToolTests: XCTestCase {
         XCTAssertEqual(InkWidthSlider.previewWidth(0.1), 0.5)
     }
 }
+
+/// Group 5, batch B.
+@MainActor
+final class InkToolMoreTests: XCTestCase {
+    func testTheFlatPenIsTheBarrelInThePageColorWithItsEdgeAndTheInkOnTheTip() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let red = SwiftUI.Color(red: 0.84, green: 0.16, blue: 0.16)
+            let pen = try Pixels(InkFlatPenFace(tip: .cone, ink: red, enabled: true).frame(width: 22, height: 64), theme: theme)
+            try pen.assert(x: 11, y: 50, is: ToolTrayTokens.barrel(c), "barrel, \(theme.rawValue)")
+            try pen.assert(x: 0.5, y: 50, is: ToolTrayTokens.penEdge(c), "edge, \(theme.rawValue)")
+            try pen.assert(x: 11, y: 14, is: red, "tip, \(theme.rawValue)")
+            try pen.assert(x: 11, y: 64 * (InkFlatPen.tipShare + InkFlatPen.bandShare / 2), is: red, "band, \(theme.rawValue)")
+        }
+    }
+
+    func testTheTrayIsSolidWhenAskedAndOnIOS18() {
+        XCTAssertTrue(InkToolTray<EmptyView>.solid(reduceTransparency: true, increasedContrast: false, eink: false))
+        XCTAssertTrue(InkToolTray<EmptyView>.solid(reduceTransparency: false, increasedContrast: true, eink: false))
+        XCTAssertTrue(InkToolTray<EmptyView>.solid(reduceTransparency: false, increasedContrast: false, eink: true))
+    }
+
+    func testEveryPenHasATip() {
+        XCTAssertEqual(InkPenTip.of(.highlighter), .chisel)
+        XCTAssertEqual(InkPenTip.of(.fountain), .nib)
+        XCTAssertEqual(InkPenTip.of(.eraser), .block)
+    }
+
+    func testTheChosenPenTileHasItsFillAndEdge() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let preset = InkPenPreset("b", name: "Blue", kind: "Fountain · 0.7", pen: .fountain, ink: .blue, width: 0.7)
+            let tile = try Pixels(InkPenTile(preset: preset, isSelected: true) {}.frame(width: 100), theme: theme)
+            try tile.assert(x: 50, y: 3, is: PenBoxTokens.selectedFill(c), "fill, \(theme.rawValue)")
+            try tile.assert(x: 50, y: 0.75, is: PenBoxTokens.selectedEdge(c), "edge, \(theme.rawValue)")
+            let rest = try Pixels(InkPenTile(preset: preset, isSelected: false) {}.frame(width: 100), theme: theme)
+            try rest.assert(x: 50, y: 3, is: PenBoxTokens.tile(c), "rest, \(theme.rawValue)")
+        }
+    }
+
+    func testColorsRoundTripThroughHueAndTheSpectrum() {
+        // Colors on the spectrum's surface: full brightness, or full saturation.
+        for rgba in [InkRGBA(red: 1, green: 0, blue: 0), InkRGBA(red: 0, green: 0.4, blue: 0.8), InkRGBA(red: 1, green: 0.88, blue: 0.3)] {
+            let (h, s, b) = rgba.hsb
+            let back = InkRGBA.hsb(h, s, b)
+            XCTAssertEqual(back.red, rgba.red, accuracy: 1e-9)
+            XCTAssertEqual(back.green, rgba.green, accuracy: 1e-9)
+            XCTAssertEqual(back.blue, rgba.blue, accuracy: 1e-9)
+            let place = InkSpectrum.place(of: rgba)
+            let picked = InkSpectrum.color(at: place, alpha: 1)
+            XCTAssertEqual(picked.red, rgba.red, accuracy: 1e-6, rgba.hex)
+            XCTAssertEqual(picked.blue, rgba.blue, accuracy: 1e-6, rgba.hex)
+        }
+        XCTAssertEqual(InkRGBA(red: 0x1F / 255, green: 0x5F / 255, blue: 0xBF / 255).hex, "#1F5FBFFF")
+    }
+
+    func testHandlesSitOnTheBoxAndRotationSnapsTo15Degrees() {
+        let rect = CGRect(x: 10, y: 20, width: 100, height: 50)
+        XCTAssertEqual(InkLassoHandle.topLeading.point(in: rect), CGPoint(x: 10, y: 20))
+        XCTAssertEqual(InkLassoHandle.bottomTrailing.point(in: rect), CGPoint(x: 110, y: 70))
+        XCTAssertEqual(InkLassoHandle.trailing.point(in: rect), CGPoint(x: 110, y: 45))
+        XCTAssertTrue(InkLassoHandle.topTrailing.keepsProportions)
+        XCTAssertFalse(InkLassoHandle.bottom.keepsProportions)
+        XCTAssertEqual(inkSnapRotation(22), 15)
+        XCTAssertEqual(inkSnapRotation(23), 30)
+        XCTAssertEqual(inkSnapRotation(-8), -15)
+    }
+
+    func testTheLassoMarksUseTheirTokens() throws {
+        for theme in Tokens.Theme.allCases {
+            let c = theme.colors
+            let selection = InkLassoSelection(rect: CGRect(x: 30, y: 40, width: 100, height: 60), count: Text("3 strokes"), isTransforming: true,
+                                              activeHandle: .bottomTrailing, resizeLabel: Text("Resize"), rotateLabel: Text("Rotate"),
+                                              onResize: { _ in }, onRotate: { _ in })
+                .frame(width: 200, height: 160)
+            let image = try Pixels(selection, theme: theme)
+            try image.assert(x: 55, y: 40, is: LassoSelectionTokens.line(c), "outline, \(theme.rawValue)")
+            try image.assert(x: 130, y: 100, is: LassoSelectionTokens.handleActive(c), "active handle, \(theme.rawValue)")
+            try image.assert(x: 30, y: 40, is: LassoSelectionTokens.handle(c), "handle, \(theme.rawValue)")
+        }
+    }
+}

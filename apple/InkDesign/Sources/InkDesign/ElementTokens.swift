@@ -9,6 +9,8 @@ import SwiftUI
 public enum AddPageOptionsTokens {
     public static func label(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func text(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func paperWhite(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkWhite }
+    public static func paperDark(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func track(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
@@ -349,9 +351,27 @@ public enum ColorPickerTokens {
     public static func tabEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func chosen(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
+    public static func marker(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkWhite }
+    public static func markerEdge(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
+    public static func inkBlack(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func inkGray(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGray }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func inkLightBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkLightBlue }
+    public static func inkRed(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func inkPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkPink }
+    public static func inkGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGreen }
+    public static func inkOlive(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkOlive }
+    public static func inkOrange(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkOrange }
+    public static func inkBrown(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBrown }
+    public static func inkPurple(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkPurple }
+    public static func inkWhite(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkWhite }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
+    public static func hlGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlGreen }
+    public static func hlPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlPink }
+    public static func hlBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
 }
 
 /// Composer (group 1).
@@ -380,6 +400,9 @@ public enum ComposerTokens {
 
 /// Connector (group 5).
 public enum ConnectorTokens {
+    public static func shape(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func line(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func label(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func labelPlate(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func pointFill(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func point(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -853,6 +876,12 @@ public enum FormulaGraphTokens {
     public static func thumbEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
     public static func grid(_ c: Tokens.Color) -> SwiftUI.Color { c.templateLine }
+    public static func axis(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func curve1(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func curve2(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func tip(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func tipText(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkWhite }
+    public static func formula(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func handle(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func handleRing(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
 }
@@ -901,7 +930,9 @@ public enum KanbanBoardTokens {
 
 /// Laser pointer (group 5).
 public enum LaserPointerTokens {
+    public static func dot(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
     public static func halo(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
+    public static func trail(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
 }
 
 /// Lasso selection (group 5).
@@ -946,6 +977,7 @@ public enum LinkChipTokens {
     public static func pressedText(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func pill(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func pillText(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
+    public static func ink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
 }
 
@@ -1036,6 +1068,7 @@ public enum LiveActivityTokens {
 
 /// Live math answer (group 5).
 public enum LiveMathAnswerTokens {
+    public static func nameMark(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
     public static func answer(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func pageFocus(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -1087,6 +1120,7 @@ public enum LockBadgeTokens {
     public static func plate(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func word(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func cover(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkPurple }
 }
 
 /// Look up card (group 6).
@@ -1287,11 +1321,13 @@ public enum PageStripTokens {
 public enum PageThumbnailTokens {
     public static func page(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func line(_ c: Tokens.Color) -> SwiftUI.Color { c.templateLine }
+    public static func ink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func number(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func title(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func numberCurrent(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
+    public static func ribbon(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
     public static func checkFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccent }
     public static func chevron(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
@@ -1333,6 +1369,12 @@ public enum PenBoxTokens {
     public static func selectedFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func selectedEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func selectedText(_ c: Tokens.Color) -> SwiftUI.Color { c.onAccentContainer }
+    public static func inkBlack(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func inkLightBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkLightBlue }
+    public static func inkRed(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func inkGray(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGray }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
     public static func add(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func track(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -1358,6 +1400,8 @@ public enum PopoverTokens {
 
 /// Presence cursor (group 5).
 public enum PresenceCursorTokens {
+    public static func pointer1(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func pointer2(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkPurple }
     public static func pointerEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func tag(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func name(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
@@ -1446,6 +1490,12 @@ public enum QuickPaletteTokens {
     public static func item(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func inkBlack(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func inkRed(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func inkGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGreen }
+    public static func inkGray(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGray }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
     public static func inkEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func current(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
     public static func currentRing(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
@@ -1896,6 +1946,12 @@ public enum StickerPickerTokens {
     public static func tabLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
     public static func tile(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func tileEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func artYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
+    public static func artGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlGreen }
+    public static func artPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlPink }
+    public static func artBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
+    public static func artRed(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func artLine(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func frame(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func handle(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -1904,6 +1960,12 @@ public enum StickerPickerTokens {
 
 /// Sticky note (group 5).
 public enum StickyNoteTokens {
+    public static func paperYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
+    public static func paperGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlGreen }
+    public static func paperPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlPink }
+    public static func paperBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
+    public static func text(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func fold(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func handle(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func handleRing(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -1967,6 +2029,15 @@ public enum StudyTimerTokens {
 
 /// Swatch (group 5).
 public enum SwatchTokens {
+    public static func inkBlack(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func inkRed(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func inkGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGreen }
+    public static func inkWhite(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkWhite }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
+    public static func hlGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlGreen }
+    public static func hlPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlPink }
+    public static func hlBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func selected(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
@@ -2050,6 +2121,8 @@ public enum TableViewTokens {
 
 /// Table (group 5).
 public enum TableTokens {
+    public static func line(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGray }
+    public static func text(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func selected(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func cursor(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func add(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -2092,6 +2165,7 @@ public enum TagChipTokens {
 
 /// Tape strip (group 5).
 public enum TapeStripTokens {
+    public static func fill(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
     public static func numberPlate(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func number(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func peeledEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -2140,9 +2214,11 @@ public enum TemplateTileTokens {
 
 /// Text box (group 5).
 public enum TextBoxTokens {
+    public static func text(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func frame(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func handle(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func cursor(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
+    public static func checkbox(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func offer(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
     public static func offerLabel(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
@@ -2193,6 +2269,8 @@ public enum ToastTokens {
 /// Tool button (group 5).
 public enum ToolButtonTokens {
     public static func icon(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
     public static func inkEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func selectedFill(_ c: Tokens.Color) -> SwiftUI.Color { c.accentContainer }
@@ -2215,6 +2293,12 @@ public enum ToolOptionsPanelTokens {
     public static func check(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func ring(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func chosen(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
+    public static func hlGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlGreen }
+    public static func hlPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlPink }
+    public static func hlBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlBlue }
+    public static func inkBlack(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
     public static func danger(_ c: Tokens.Color) -> SwiftUI.Color { c.danger }
     public static func highlight(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceSunken }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
@@ -2227,6 +2311,17 @@ public enum ToolTrayTokens {
     public static func edge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
     public static func barrel(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func penEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outlineStrong }
+    public static func inkBlack(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
+    public static func inkBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
+    public static func inkRed(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkRed }
+    public static func inkGray(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGray }
+    public static func inkGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkGreen }
+    public static func inkOrange(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkOrange }
+    public static func inkPurple(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkPurple }
+    public static func inkLightBlue(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkLightBlue }
+    public static func hlYellow(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlYellow }
+    public static func hlGreen(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlGreen }
+    public static func hlPink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.hlPink }
     public static func lasso(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func plate(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func number(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurface }
@@ -2366,6 +2461,7 @@ public enum WhiteboardMinimapTokens {
     public static func content(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
     public static func frame(_ c: Tokens.Color) -> SwiftUI.Color { c.accent }
     public static func zoom(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceMuted }
+    public static func ink(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlack }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.lasso }
 }
@@ -2417,6 +2513,7 @@ public enum WidthSliderTokens {
     public static func halo(_ c: Tokens.Color) -> SwiftUI.Color { c.surfaceRaised }
     public static func preview(_ c: Tokens.Color) -> SwiftUI.Color { c.page }
     public static func previewEdge(_ c: Tokens.Color) -> SwiftUI.Color { c.outline }
+    public static func stroke(_ c: Tokens.Color) -> SwiftUI.Color { Tokens.Ink.inkBlue }
     public static func disabled(_ c: Tokens.Color) -> SwiftUI.Color { c.onSurfaceDisabled }
     public static func focus(_ c: Tokens.Color) -> SwiftUI.Color { c.focusRing }
 }

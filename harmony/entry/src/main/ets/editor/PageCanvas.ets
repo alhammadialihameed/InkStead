@@ -96,7 +96,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { LiveStroke, strokeOutline, wetStroke } from '../core/CoreBridge';
 import { WetDraw, WetLayer } from '../canvas/WetLayer';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Ink, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkMotion, InkPen } from '../design/Motion';
 import { hasNativeMath } from '../math/MathModel';
 import { drawSearchMarks } from '../search/SearchModel';
@@ -104,7 +104,7 @@ import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { isDarkPage, paintOnPaper } from './Paper';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { EditorController } from './EditorController';
-import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
+import { applyAffine, coreColor, INK_BLACK_CORE, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
 import { CollabCenter } from '../collab/CollabCenter';
@@ -264,7 +264,7 @@ export struct PageCanvas {
   /** Filled in when the canvas appears, so the editor can reach the selection, tape and view. */
   handle: CanvasHandle = new CanvasHandle();
   @Prop @Watch('onToolChange') tool: string = 'ballpoint';
-  @Prop color: string = '#1A1A1AFF';
+  @Prop color: string = INK_BLACK_CORE;
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
@@ -1754,7 +1754,7 @@ export struct PageCanvas {
       ctx.beginPath();
       ctx.arc(this.replayDot[0], this.replayDot[1], 5 * k, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#FFFFFF';
+      ctx.strokeStyle = this.c().onAccent;
       ctx.lineWidth = 2 * k;
       ctx.stroke();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2465,10 +2465,13 @@ export struct PageCanvas {
       const pad = 3 * hair;
       ctx.beginPath();
       ctx.rect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad);
-      ctx.fillStyle = current ? '#40FFE14D' : '#26FFE14D';
+      // The find marks the ink it hit in the highlighter yellow, drawn faint so the ink shows through.
+      ctx.globalAlpha = current ? 0.25 : 0.15;
+      ctx.fillStyle = Ink.hlYellow;
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.lineWidth = (current ? 2 : 1.2) * hair;
-      ctx.strokeStyle = current ? colors.accent : '#B38600';
+      ctx.strokeStyle = current ? colors.accent : colors.warning;
       ctx.stroke();
     }
   }

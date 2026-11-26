@@ -465,7 +465,7 @@ export struct StudyView {
             .fontColor(this.c().onSurfaceMuted)
           ForEach(this.upNext, (u: UpNext) => {
             Row({ space: Spacing.s3 }) {
-              Circle().width(7).height(7).fill(StudyColors.phase(u.phase))
+              Circle().width(7).height(7).fill(StudyColors.of(this.c()).phase(u.phase))
               Text(firstLine(u.card.front, str(getContext(this), $r('app.string.study_handwriting'))))
                 .fontSize(TypeSize.body)
                 .fontFamily(ReadingFont.REGULAR)
@@ -477,7 +477,7 @@ export struct StudyView {
               Text(this.phaseLabel(u.phase))
                 .fontSize(TypeSize.caption)
                 .fontWeight(FontWeights.headline)
-                .fontColor(StudyColors.phase(u.phase))
+                .fontColor(StudyColors.of(this.c()).phase(u.phase))
                 .textAlign(TextAlign.End)
                 .constraintSize({ minWidth: 56 })
             }

@@ -1037,7 +1037,7 @@ export struct PdfReader {
             .fontSize(TypeSize.body)
             .fontStyle(FontStyle.Italic)
             .fontFamily('Inkstead Text')
-            .fontColor('#1D1D1D')
+            .fontColor('#1D1D1D') // ink-content: an excerpt's paper and text and the search hit yellow on the PDF page
             .maxLines(4)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .padding(Spacing.s3)
@@ -1045,7 +1045,7 @@ export struct PdfReader {
       }
       .width('100%')
       .height(this.collectionGrid ? 120 : 76)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor('#FFFFFF') // ink-content: an excerpt's paper and text and the search hit yellow on the PDF page
       Divider().color(this.c().outline)
       Column({ space: 4 }) {
         if (e.quote.length > 0 && e.image.length > 0) {
@@ -1284,7 +1284,7 @@ export struct PdfReader {
                       Span(run.text)
                         .fontWeight(run.hit ? FontWeights.headline : FontWeights.footnote)
                         .fontColor(this.c().onSurface)
-                        .backgroundColor(run.hit ? '#FFF0A8' : Color.Transparent)
+                        .backgroundColor(run.hit ? '#FFF0A8' : Color.Transparent) // ink-content: an excerpt's paper and text and the search hit yellow on the PDF page
                     })
                   }
                   .fontSize(TypeSize.subhead)

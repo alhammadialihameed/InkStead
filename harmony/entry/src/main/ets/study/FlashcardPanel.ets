@@ -308,7 +308,7 @@ export struct FlashcardPanel {
         .objectFit(ImageFit.Contain)
         .width('100%')
         .constraintSize({ maxHeight: 160 })
-        .backgroundColor(Color.White)
+        .backgroundColor(Color.White) // ink-content: the picture's own white behind its transparent parts
         .border({ width: 1, color: this.c().outline, radius: Radius.m })
     } else {
       Text(empty)

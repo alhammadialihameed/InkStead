@@ -15,6 +15,11 @@ Tabs that holds the tab bar's InkTabBarItem, is marked on its own line with `// 
 reason (at least a few words); that line is not counted. Use it only where the element's page names
 the platform's own control as the ladder step.
 
+A fixed color that is content, not the app's look (a palette the user picks from, the white of a
+PDF page, a QR code's white, the black presentation stage, a camera overlay), is marked with
+`// ink-content:` and the reason on its line, or a table of them between `// ink-content-begin:`
+with the reason and `// ink-content-end`. Only the fixed-color rule is left out there.
+
 Screens not moved yet are listed in design/library-exceptions.json with how many of each they
 still have. The list may only shrink: a file that is not listed fails, a count that grows fails,
 and a count that went down fails until the list is lowered with --update (which never raises a
@@ -125,18 +130,32 @@ def _strip_comment(line: str) -> str:
 
 # A line that uses the platform's own control on purpose: `// ink-native: <why>` (see above).
 NATIVE_MARK = re.compile(r"//\s*ink-native:\s*\S.{9,}")
+# A fixed color that is content, on its line or in a marked table (see above).
+CONTENT_MARK = re.compile(r"//\s*ink-content:\s*\S.{9,}")
+CONTENT_BEGIN = re.compile(r"//\s*ink-content-begin:\s*\S.{9,}")
+CONTENT_END = re.compile(r"//\s*ink-content-end\b")
 
 
 def count(text: str, platform: str) -> dict[str, int]:
     """How often each rule is broken in `text`."""
     out: dict[str, int] = {}
+    in_content = False
     for line in text.splitlines():
         if NATIVE_MARK.search(line):
             continue
+        if CONTENT_BEGIN.search(line):
+            in_content = True
+            continue
+        if CONTENT_END.search(line):
+            in_content = False
+            continue
+        content = in_content or bool(CONTENT_MARK.search(line))
         code = _strip_comment(line)
         if not code.strip():
             continue
         for rule, pattern in RULES[platform].items():
+            if content and rule == "fixed-color":
+                continue
             n = len(pattern.findall(code))
             if n:
                 out[rule] = out.get(rule, 0) + n
