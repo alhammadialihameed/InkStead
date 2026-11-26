@@ -72,6 +72,27 @@ enum PhoneLibrary {
         return window.exists && window.frame.width >= 700
     }
 
+    /// Back, in the navigation stack. UIKit's back button is `BackButton`; on the Duo's cover (iOS 27.1) it sits in
+    /// the trailing column beside the tab bar, outside the navigation bar, so the bar's first button is not it
+    /// (run 2: "No matches found for Descendants matching type Button" in NavigationBar 'Pinned').
+    static func back(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let back = app.buttons["BackButton"].firstMatch
+        if back.waitForExistence(timeout: 2) {
+            back.tap()
+            return
+        }
+        let first = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(first.waitForExistence(timeout: 3), "no back button", file: file, line: line)
+        first.tap()
+    }
+
+    /// A button of the bar over the keyboard, by its label: in the toolbar, or, where the system moves bar items out
+    /// of it (the Duo's cover), anywhere in the app.
+    static func keyboardBarButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let inBar = app.toolbars.buttons[label].firstMatch
+        return inBar.exists ? inBar : app.buttons[label].firstMatch
+    }
+
     /// Taps `element` until `next` is there, up to four times. Unless `keepTabs`, tabs over the library are put
     /// away first (Library in the tab strip).
     private static func tap(_ element: XCUIElement, until next: XCUIElement, in app: XCUIApplication,

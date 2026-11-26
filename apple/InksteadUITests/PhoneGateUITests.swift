@@ -13,6 +13,19 @@ final class PhoneGateUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the phone's paths are checked on an iPhone")
     }
 
+    /// A failed test keeps a picture of the screen: these run on the iPhones and on the Duo's cover, whose pages differ.
+    override func tearDown() {
+        if let run = testRun, !run.hasSucceeded {
+            MainActor.assumeIsolated {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "failed-\(name)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+        super.tearDown()
+    }
+
     // MARK: Helpers
 
     /// The sample notebook (or the one whose title contains `titled`), with the given launch arguments.
