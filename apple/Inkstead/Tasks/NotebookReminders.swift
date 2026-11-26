@@ -109,12 +109,11 @@ struct NotebookReminderBar: View {
                     .accessibilityIdentifier("reminder.bar.where")
             }
             if !checked, !wasDone {
-                Button(action: done) { KLabel("Done", systemImage: "checkmark") }
-                    .buttonStyle(.inkPrimary)
+                InkButton(variant: .primary, action: done) { KLabel("Done", systemImage: "checkmark") }
                     .accessibilityIdentifier("reminder.bar.done")
-                Menu {
+                InkMenuButton {
                     ForEach(ReminderLater.allCases) { choice in
-                        Button(choice.title) { later(choice) }
+                        InkMenuItemButton(choice.title) { later(choice) }
                     }
                 } label: {
                     KLabel("Later", systemImage: "clock")
@@ -122,13 +121,11 @@ struct NotebookReminderBar: View {
                 .buttonStyle(.inkBar)
                 .accessibilityIdentifier("reminder.bar.later")
             }
-            Button(action: onTasks) { KLabel("Tasks", systemImage: "chevron.backward") }
-                .buttonStyle(.inkBar)
+            InkButton(variant: .secondary, action: onTasks) { KLabel("Tasks", systemImage: "chevron.backward") }
                 .accessibilityIdentifier("reminder.bar.tasks")
-            Button { ReminderArrival.shared.current = nil } label: {
+            InkTapArea { ReminderArrival.shared.current = nil } label: {
                 Image(systemName: "xmark").frame(width: 32, height: 32)
             }
-            .buttonStyle(.plain)
             .foregroundStyle(colors.onSurfaceMuted)
             .accessibilityLabel(Text(k: "Close"))
         }
