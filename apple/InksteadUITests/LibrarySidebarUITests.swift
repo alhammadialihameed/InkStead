@@ -85,7 +85,16 @@ final class LibrarySidebarUITests: XCTestCase {
         // The end of the list: scroll down to it.
         let trash = app.buttons["notes.trash"].firstMatch
         let switcher = app.descendants(matching: .any).matching(identifier: "sidebar.libraries").firstMatch
-        for _ in 0..<4 where !(switcher.exists && switcher.isHittable) { app.swipeUp() }
+        // Up until the row is clear of the tab bar: under the Liquid Glass bar (and its dimming) a row still counts
+        // as hittable, but a tap there reaches the bar, not the row (r1c).
+        func clear() -> Bool {
+            guard switcher.exists else { return false }
+            let bar = app.tabBars.firstMatch
+            let bottom = bar.exists && bar.frame.height > 0 ? bar.frame.minY : app.windows.firstMatch.frame.maxY
+            return switcher.frame.maxY <= bottom - 4
+        }
+        for _ in 0..<6 where !clear() { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(clear(), "My library stays under the tab bar: \(switcher.frame)")
         XCTAssertTrue(trash.exists, "no Trash on the Notes home")
         XCTAssertTrue(switcher.exists, "no My library on the Notes home")
         XCTAssertLessThan(tags.frame.minY, trash.frame.minY, "Trash is not after Tags")
