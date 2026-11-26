@@ -24,7 +24,8 @@ import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
-import { freeName, ItemSource, itemKey, NO_MOVE_TARGET, pinnedFirst } from './ItemSource';
+import { freeName, ItemSource, itemKey, LibraryDrag, NO_MOVE_TARGET, pinnedFirst } from './ItemSource';
+import { libraryFolderUnreachable } from '../core/CoreBridge';
 import { ExchangeProgress } from './ImportReportView';
 import { EmptyLibrary } from './EmptyLibrary';
 import { availableImportApps, ImportSheet, importToast } from './ImportSheet';
@@ -160,6 +161,10 @@ export struct LibraryView {
   @State moveHere: string = NO_MOVE_TARGET;
   @State emptyNewMenuShown: boolean = false;
   @State exportMenuShown: boolean = false;
+  /** A drop on a side bar folder moved the selection: Select ends (flow 1 `drag-move`). */
+  @StorageProp('inkstead.libraryDropped') @Watch('onDropped') libraryDropped: number = 0;
+  /** Flow 1 `folder-lost`: the picked folder could not be opened; the banner stays until it is closed. */
+  @State folderLost: boolean = libraryFolderUnreachable();
   /** The Move sheet's chosen folder, or NO_MOVE_TARGET; and the moving item's name for its title. */
   @State moveTarget: string = NO_MOVE_TARGET;
   @State moveName: string = '';
@@ -406,6 +411,9 @@ export struct LibraryView {
           })
         } else {
           this.toolbarRow()
+        }
+        if (this.folderLost && this.folderPath.length === 0) {
+          this.folderLostBanner()
         }
         if (this.interrupted && ImportRunner.job !== null) {
           this.interruptedBanner()
@@ -739,6 +747,53 @@ export struct LibraryView {
   }
 
   // Select (flow 1 `select`, `select-phone`)
+
+  /** What follows the finger while dragging: a tile-sized card with the count. */
+  @Builder
+  dragStack(count: number) {
+    Column({ space: Spacing.s1 }) {
+      InkIcon({ path: IconPaths.move, color: this.c().onAccentContainer, iconSize: 28 })
+      Text(count > 1 ? count.toLocaleString(AppSettings.localeTag()) : '')
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onAccentContainer)
+    }
+    .width(96)
+    .height(96)
+    .justifyContent(FlexAlign.Center)
+    .borderRadius(Radius.m)
+    .backgroundColor(this.c().accentContainer)
+  }
+
+  onDropped(): void {
+    this.endSelect();
+  }
+
+  /**
+   * Flow 1 `folder-lost`: the library's folder can't be reached, so the library on this device is open; the notes in
+   * that folder are safe. Grant access again opens the library's place in Settings.
+   */
+  @Builder
+  folderLostBanner() {
+    Column() {
+      InkBanner({
+        kind: InkBannerKind.WARNING,
+        title: $r('app.string.lib4_cant_reach'),
+        message: $r('app.string.lib4_cant_reach_line'),
+        actionLabel: $r('app.string.lib4_grant_again'),
+        closable: true,
+        controlId: 'folderLost',
+        onAction: () => {
+          AppStorage.setOrCreate<number>('inkstead.openLocation', Date.now());
+        },
+        onClose: () => {
+          this.folderLost = false;
+        }
+      })
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, 0))
+  }
 
   /** "3 selected" with Select all and Done, in place of the title bar. */
   @Builder
@@ -1437,6 +1492,11 @@ export struct LibraryView {
     .alignItems(HorizontalAlign.Start)
     .onClick(() => this.tapItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress, inkContextMenu())
+    // Flow 1 `drag-move`: a tile (or the selection it is in) drags onto a side bar folder.
+    .onDragStart(() => {
+      LibraryDrag.paths = this.isSelected(item) ? this.selected.slice() : [item.path];
+      return this.dragStack(LibraryDrag.paths.length);
+    })
     .accessibilityText(shownNameText(getContext(this), item))
     // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
     .accessibilityDescription($r('app.string.a11y_item_actions'))

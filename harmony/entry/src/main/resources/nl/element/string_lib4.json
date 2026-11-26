@@ -287,6 +287,26 @@
     {
       "name": "lib4_select_hint",
       "value": "Kies wat naar ‘%s’ moet en tik dan op Verplaatsen."
+    },
+    {
+      "name": "lib4_moved_many_to",
+      "value": "%s items verplaatst naar %s"
+    },
+    {
+      "name": "lib4_drop_on_folder",
+      "value": "Zet neer op een map om te verplaatsen"
+    },
+    {
+      "name": "lib4_cant_reach",
+      "value": "De bibliotheekmap is niet bereikbaar."
+    },
+    {
+      "name": "lib4_cant_reach_line",
+      "value": "Inkstead heeft er geen toegang meer toe, dus de bibliotheek op dit apparaat is open. Je notities in die map staan er nog."
+    },
+    {
+      "name": "lib4_grant_again",
+      "value": "Opnieuw toegang geven"
     }
   ]
 }

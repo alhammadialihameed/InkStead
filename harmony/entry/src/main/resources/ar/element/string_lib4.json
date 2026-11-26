@@ -287,6 +287,26 @@
     {
       "name": "lib4_select_hint",
       "value": "اختر ما تنقله إلى «%s» ثم اضغط نقل."
+    },
+    {
+      "name": "lib4_moved_many_to",
+      "value": "نُقلت العناصر (%s) إلى %s"
+    },
+    {
+      "name": "lib4_drop_on_folder",
+      "value": "أفلِت على مجلد للنقل"
+    },
+    {
+      "name": "lib4_cant_reach",
+      "value": "لا يمكن الوصول إلى مجلد المكتبة."
+    },
+    {
+      "name": "lib4_cant_reach_line",
+      "value": "فقد Inkstead الوصول إليه، لذا فُتحت المكتبة على هذا الجهاز. ملاحظاتك في ذلك المجلد ما زالت هناك."
+    },
+    {
+      "name": "lib4_grant_again",
+      "value": "امنح الوصول مجددًا"
     }
   ]
 }
