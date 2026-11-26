@@ -268,7 +268,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     val collab = remember { org.inkstead.app.collab.CollabBridge.support?.let { org.inkstead.app.collab.CollabActions(it) } }
     // M9: folder colors and symbols, notebook covers, pins.
     val looks = org.inkstead.app.looks.rememberLooks(repository, encryptionScope)
+    // A half-open foldable's hinge: bars across it take their compact form, floating ones move clear (InkFold.kt).
+    val folds = currentWindowAdaptiveInfo().windowPosture.hingeList.filter { it.isSeparating || it.isOccluding }.map { it.bounds }
     androidx.compose.runtime.CompositionLocalProvider(
+        org.inkstead.inkdesign.LocalFolds provides folds,
         org.inkstead.app.encryption.LocalEncryption provides encryption,
         org.inkstead.app.collab.LocalCollab provides collab,
         org.inkstead.app.looks.LocalLooks provides looks,
