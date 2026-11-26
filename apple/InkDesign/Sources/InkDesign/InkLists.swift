@@ -506,10 +506,13 @@ public struct InkNotebookTile<Cover: View, MenuContent: View>: View {
             .accessibilityAddTraits(selection == true ? .isSelected : [])
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
+                    // The title wraps to two lines, then truncates; the status wraps (notebook-tile.json large_text).
                     title.font(.subheadline.weight(.semibold)).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(isEnabled ? NotebookTileTokens.title(colors) : NotebookTileTokens.disabled(colors))
                     Label { status } icon: { Image(systemName: statusImage) }
-                        .font(.caption).lineLimit(1)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(isEnabled ? NotebookTileTokens.meta(colors) : NotebookTileTokens.disabled(colors))
                 }
                 .accessibilityHidden(true)
@@ -702,14 +705,18 @@ public struct InkNewNotebookTile: View {
     public var body: some View {
         Button(action: action) {
             let shape = RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-            VStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "plus").font(.title2.weight(.semibold))
-                label.font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+            // At least a cover's size; taller when large text needs it, rather than cutting the words off.
+            ZStack {
+                Color.clear.aspectRatio(3 / 4, contentMode: .fit)
+                VStack(spacing: Tokens.Spacing.s2) {
+                    Image(systemName: "plus").font(.title2.weight(.semibold))
+                    label.font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Tokens.Spacing.s2)
             }
             .foregroundStyle(NotebookTileTokens.add(colors))
-            .padding(Tokens.Spacing.s2)
             .frame(maxWidth: .infinity)
-            .aspectRatio(3 / 4, contentMode: .fit)
             .overlay(shape.strokeBorder(NotebookTileTokens.addEdge(colors), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
             .contentShape(shape)
         }

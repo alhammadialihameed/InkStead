@@ -80,11 +80,13 @@ struct InkGalleryTiles: View {
     @State private var selecting = false
     @State private var chosen: Set<String> = []
     @State private var opened = "none"
+    // Fewer columns as the text grows, so titles keep their room (notebook-tile.json large_text).
+    @ScaledMetric(relativeTo: .subheadline) private var tileWidth: CGFloat = 136
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Toggle("Select", isOn: $selecting).toggleStyle(.inkSwitch).accessibilityIdentifier("gallery.tiles.select")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: Tokens.Spacing.s4)], spacing: Tokens.Spacing.s4) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(tileWidth, 320)), spacing: Tokens.Spacing.s4)], spacing: Tokens.Spacing.s4) {
                 tile("chemistry", Text(verbatim: "Organic chemistry"), Text("Synced · 24 pages"), "checkmark.icloud", badge: .pinned("Pinned")) {
                     InkColorCover(Color(red: 0.84, green: 0.16, blue: 0.16), title: Text(verbatim: "Organic chemistry"))
                 }

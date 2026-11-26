@@ -111,10 +111,13 @@ private struct InkSearchHitBox: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                     HStack(spacing: Tokens.Spacing.s2) {
                         hit.place.font(.caption.weight(.semibold)).foregroundStyle(SearchResultTokens.place(colors))
+                            .fixedSize(horizontal: false, vertical: true)
                         if case .handwriting(let label, _) = hit.kind {
                             label.font(.caption2.weight(.semibold)).foregroundStyle(SearchResultTokens.label(colors))
                                 .padding(.horizontal, 6).padding(.vertical, 1)
                                 .overlay(Capsule().strokeBorder(SearchResultTokens.labelEdge(colors), lineWidth: 1))
+                                // The pill keeps its word whole; the place beside it wraps.
+                                .fixedSize()
                         }
                     }
                     if case .handwriting(_, let crop?) = hit.kind {

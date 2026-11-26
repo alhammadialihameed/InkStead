@@ -21,6 +21,7 @@ public struct InkStepper: View {
     private let hint: Text?
     private let valueText: Text?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
 
@@ -49,15 +50,15 @@ public struct InkStepper: View {
             InkStepperButtons(value: $value, range: range, step: step)
                 .fixedSize()
         }
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Tokens.Spacing.s3) {
-                words.frame(maxWidth: .infinity, alignment: .leading)
-                control
-            }
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                words
-                control
-            }
+        // The control moves under the words at the accessibility sizes. One AnyLayout, not a ViewThatFits: the words
+        // stay the same views as they grow (the audit read the texts a ViewThatFits rebuilt as text that can't grow).
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+        layout {
+            words.frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
+            control
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
