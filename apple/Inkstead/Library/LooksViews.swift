@@ -255,6 +255,8 @@ private struct LooksSheetHost: ViewModifier {
                 case .cover(let entry): CoverSheet(entry: entry)
                 }
             }
+            // A small picker: half the screen on an iPhone first (HIG: Sheets).
+            .presentationDetents([.medium, .large])
             .environment(store)
             .inkThemed()
         }

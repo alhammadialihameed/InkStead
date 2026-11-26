@@ -142,6 +142,8 @@ struct FolderScreen: View {
             .background(colors.surface)
             .background { ExchangeHost(controller: exchange) }
             .navigationTitle(title)
+            // All notes says its name in the heading over the items, with the count: a large title said it twice.
+            .navigationBarTitleDisplayMode(path.isEmpty ? .inline : .automatic)
             .toolbar { toolbar }
             .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
                 await load()
@@ -502,7 +504,7 @@ struct FolderScreen: View {
             InkMenuItemButton {
                 store.showsQuickSwitcher = true
             } label: {
-                Label("Quick switcher", systemImage: "arrow.up.forward.square")
+                Label("Quick switcher", systemImage: "rectangle.stack")
             }
             .keyboardShortcut("o", modifiers: .command)
             .accessibilityIdentifier("library.quickSwitcher")

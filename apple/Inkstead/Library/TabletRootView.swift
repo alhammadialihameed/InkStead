@@ -35,7 +35,9 @@ struct TabletRootView: View {
                 },
                 onAddDevice: { showsAddDevice = true }
             )
-            .navigationSplitViewColumnWidth(sidebarWidth)
+            // People can drag the sidebar wider or narrower (HIG: Sidebars); a wide one at the accessibility
+            // sizes no longer squeezes the detail on an iPad mini or in Split View.
+            .navigationSplitViewColumnWidth(min: 240, ideal: sidebarWidth, max: 420)
         } detail: {
             DetailStack(selection: selection) { folder in
                 selection = .folder(folder)
@@ -51,7 +53,8 @@ struct TabletRootView: View {
         .libraryToast(store)
         .libraryChrome(store)
         .modifier(CollabSheetModifier(store: store))
-        .overlay(alignment: .top) { JoinRequestBanner().environment(store) }
+        // Above the bars, not over them: the bars' buttons stay reachable while it shows (HIG: Layout).
+        .safeAreaInset(edge: .top, spacing: 0) { JoinRequestBanner().environment(store) }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil

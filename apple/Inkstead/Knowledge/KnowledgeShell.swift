@@ -94,7 +94,7 @@ struct SavedTaskViewRows: View {
                 .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                 .padding(.leading, Tokens.Spacing.s3 + Tokens.Spacing.s6)
                 .padding(.trailing, Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .fill(isSelected ? colors.surfaceRaised : Color.clear))
                 .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
