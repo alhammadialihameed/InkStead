@@ -68,13 +68,28 @@ enum PhoneLibrary {
         return next.exists
     }
 
-    /// The Notes tab of the library, past any tabs over it.
+    /// The Notes tab of the library, past any tabs over it, with All notes on screen. At the largest text sizes
+    /// on a short screen (the iPhone Duo open) All notes sits below the fold, and a List row off screen is not in
+    /// the tree at all, so the list is dragged up until it shows. The tab is not tapped again for that: a tap on
+    /// the tab that is already shown scrolls its list back to the top.
     static func showNotes(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         // In the iPad layout All notes is the sidebar's place at launch.
         if usesTabletShell(app) { return }
         let allNotes = app.buttons["notes.allNotes"].firstMatch
-        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: allNotes, in: app),
-                      "no All notes on the Notes tab", file: file, line: line)
+        let anyRow = NSPredicate(format: "identifier BEGINSWITH 'notes.'")
+        let home = app.buttons.matching(anyRow).firstMatch
+        XCTAssertTrue(tap(PhoneTabs.tab(app, "Notes"), until: home, in: app),
+                      "no Notes list on the Notes tab", file: file, line: line)
+        let list = app.collectionViews.containing(anyRow).firstMatch
+        for _ in 0..<8 where !(allNotes.exists && allNotes.isHittable) {
+            guard list.exists else { break }
+            // A press, then a drag: no fling, so All notes is not carried past the top.
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = allNotes.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(allNotes.exists, "no All notes on the Notes tab", file: file, line: line)
     }
 
     /// Opens the sample notebook, or the one whose title contains `titled`, and returns its canvas.

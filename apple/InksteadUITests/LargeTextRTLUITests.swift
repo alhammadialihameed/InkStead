@@ -31,11 +31,10 @@ final class LargeTextRTLUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !PhoneLibrary.usesTabletShell(app) {
-            // The Notes tab by its symbol: its title follows the language.
-            let notes = PhoneTabs.tab(app, "Notes")
-            if notes.waitForExistence(timeout: 10) { notes.tap() }
-            let all = app.buttons["notes.allNotes"].firstMatch
-            if all.waitForExistence(timeout: 5) { all.tap() }
+            // The Notes tab by its symbol (its title follows the language), All notes scrolled into view (at
+            // this text size it can be below the fold on the Duo's short cover), the notebook, its canvas.
+            PhoneLibrary.openNotebook(app)
+            return app
         }
         let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
         // Generous: under load the library takes longer to fill.
