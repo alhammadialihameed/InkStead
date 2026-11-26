@@ -1469,10 +1469,11 @@ private fun PhoneFrame(
     // Ali 2026-11-26: the phone opens on Notes for a new or empty library, then on the last tab used.
     var selected by rememberSaveable { mutableStateOf(PhoneTab.entries.firstOrNull { it.name == settings.phoneTab } ?: PhoneTab.Notes) }
     var startChecked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(repository.ready) {
-        if (!repository.ready || startChecked) return@LaunchedEffect
+    LaunchedEffect(Unit) {
+        if (startChecked) return@LaunchedEffect
         startChecked = true
         if (selected != PhoneTab.Notes) {
+            // Off the main thread, as the Notes home reads it (the library opens here if it isn't yet).
             val empty = runCatching { repository.io { listFolder("", SortOrder.Default).isEmpty() } }.getOrDefault(false)
             if (empty) selected = PhoneTab.Notes
         }
