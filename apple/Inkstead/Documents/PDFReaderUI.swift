@@ -663,15 +663,15 @@ struct PDFReaderView: View {
                     Label("Highlight fields", systemImage: "rectangle.and.pencil.and.ellipsis")
                 }
             }
-            InkToggle(isOn: Binding(get: { model.fingerDraws }, set: {
-                model.fingerDraws = $0
+            // A button with a check, not a toggle: SwiftUI keeps a menu open after a toggle, and on the iPad the open
+            // menu took the next tap (Annotate), so the finger then wrote nothing. A button closes it like any item.
+            InkMenuItemButton {
+                model.fingerDraws.toggle()
                 model.display?.applyToolMode()
-            }), kind: .menuItem) {
-                Label("Draw with finger", systemImage: "hand.draw")
+            } label: {
+                Label("Draw with finger", systemImage: model.fingerDraws ? "checkmark" : "hand.draw")
             }
-            // The menu closes once it is switched, as after any other item: on the iPad it stayed open over the bar,
-            // so the next tap (Annotate) only closed it and the finger then wrote nothing.
-            .menuActionDismissBehavior(.enabled)
+            .accessibilityAddTraits(model.fingerDraws ? .isSelected : [])
             if let store, let entry = try? store.backend?.item(model.path + ".md") {
                 Divider()
                 InkMenuItemButton {
