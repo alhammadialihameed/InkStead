@@ -14,8 +14,33 @@ final class LooksUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "library.\(kind)", name)).firstMatch
     }
 
+    /// Drags the library until `element` is whole on screen: below the navigation bar and above the tab bar. The
+    /// press for the menu goes to the element's centre, and since the tiles grew (#740) a tile low in the grid can
+    /// sit under the tab bar, where that centre is a tab (the press opened Study). A press, then a drag: no fling.
+    private func bringIntoView(_ app: XCUIApplication, _ element: XCUIElement) {
+        let bar = app.tabBars.firstMatch
+        let window = app.windows.firstMatch
+        let nav = app.navigationBars.firstMatch
+        for _ in 0..<10 {
+            let bottom = bar.exists ? bar.frame.minY : window.frame.maxY
+            let top = nav.exists ? nav.frame.maxY : window.frame.minY
+            let shown = element.exists && element.isHittable
+            if shown, element.frame.maxY <= bottom, element.frame.minY >= top { return }
+            // Above the top: drag down; below the bottom or not yet made by the lazy grid: drag up.
+            let up = !(shown && element.frame.minY < top)
+            let lists = app.collectionViews.containing(.button, identifier: element.identifier)
+            let list = lists.firstMatch.exists ? lists.firstMatch : app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
+            guard list.exists else { _ = element.waitForExistence(timeout: 1); continue }
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.6 : 0.3))
+            let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.35 : 0.55))
+            from.press(forDuration: 0.1, thenDragTo: to)
+            _ = element.waitForExistence(timeout: 1)
+        }
+    }
+
     private func menu(_ app: XCUIApplication, on element: XCUIElement, choose id: String) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) not found")
+        bringIntoView(app, element)
         element.press(forDuration: 1.2)
         let item = app.buttons[id].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in the menu")
