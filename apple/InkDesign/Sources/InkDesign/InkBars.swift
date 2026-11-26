@@ -220,13 +220,21 @@ public struct InkEditBar<Content: View>: View {
     }
 
     public var body: some View {
-        let shape = Capsule()
-        HStack(spacing: 2) { content }
+        // One capsule while the items fit across; with large text the items wrap to a second row (edit-bar.json
+        // large_text), in a rounded rectangle.
+        ViewThatFits(in: .horizontal) {
+            bar(HStack(spacing: 2) { content }, shape: Capsule())
+            bar(InkFlowLayout(spacing: 2) { content }, shape: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+
+    private func bar<Items: View, S: InsettableShape>(_ items: Items, shape: S) -> some View {
+        items
             .padding(.horizontal, Tokens.Spacing.s2)
             .background(shape.fill(EditBarTokens.bar(colors)))
             .overlay(shape.strokeBorder(EditBarTokens.edge(colors), lineWidth: 1))
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(label)
     }
 }
 
@@ -254,7 +262,8 @@ public struct InkEditBarItem: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(systemName: systemImage).font(.body)
-                label.font(.caption2)
+                // Labels grow and wrap to two lines; the item widens (edit-bar.json large_text).
+                label.font(.caption2).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(color)
             .padding(.horizontal, Tokens.Spacing.s2)

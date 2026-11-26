@@ -131,16 +131,21 @@ struct InkChoiceCardBody<Value: Hashable>: View {
                 if let preview = choice.preview {
                     preview.accessibilityHidden(true)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                    choice.title.font(.headline).foregroundStyle(look.title)
-                    if let badge = choice.badge {
-                        badge
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(ChoiceCardTokens.badgeLabel(colors))
-                            .padding(.horizontal, Tokens.Spacing.s2)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(ChoiceCardTokens.badgeFill(colors)))
+                if let badge = choice.badge {
+                    // The badge sits after the title while both fit on one line, else under it: squeezed into the
+                    // title's line it was cut off at larger text sizes.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                            title(look)
+                            badgeView(badge).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                            title(look)
+                            badgeView(badge)
+                        }
                     }
+                } else {
+                    title(look)
                 }
                 if let line = choice.line {
                     line.font(.subheadline).foregroundStyle(look.text)
@@ -170,6 +175,20 @@ struct InkChoiceCardBody<Value: Hashable>: View {
         .contentShape(.hoverEffect, shape)
         .hoverEffect(.highlight)
         #endif
+    }
+
+    private func title(_ look: InkChoiceLook) -> some View {
+        choice.title.font(.headline).foregroundStyle(look.title)
+    }
+
+    private func badgeView(_ badge: Text) -> some View {
+        badge
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(ChoiceCardTokens.badgeLabel(colors))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Tokens.Spacing.s2)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(ChoiceCardTokens.badgeFill(colors)))
     }
 
     /// The empty circle, or the filled check circle of the chosen card (at the trailing end, as on iOS).
