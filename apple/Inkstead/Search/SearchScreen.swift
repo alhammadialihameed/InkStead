@@ -193,32 +193,17 @@ struct SearchScreen: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
-            HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                TextField(text: $query) {
-                    Text(search: "Search, also handwriting")
-                }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($fieldFocused)
-                .onSubmit(remember)
-                .accessibilityIdentifier("search.field")
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Clear"))
-                }
-            }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(height: Tokens.Size.hitTarget)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+            InkSearchField(
+                Text(search: "Search, also handwriting"),
+                text: $query,
+                cancelLabel: Text("Cancel"),
+                focus: $fieldFocused,
+                fieldIdentifier: "search.field",
+                onSubmit: remember
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Tokens.Spacing.s3) {

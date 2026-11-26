@@ -26,22 +26,17 @@ struct QuickSwitcher: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    TextField(text: $query) {
-                        Text("Go to a note, notebook or folder")
-                    }
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .focused($focused)
-                    .onSubmit(openFirst)
-                    .accessibilityIdentifier("switcher.field")
-                }
-                .padding(.horizontal, Tokens.Spacing.s3)
-                .frame(height: Tokens.Size.hitTarget)
-                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+                InkSearchField(
+                    Text("Go to a note, notebook or folder"),
+                    text: $query,
+                    cancelLabel: Text("Cancel"),
+                    focus: $focused,
+                    fieldIdentifier: "switcher.field",
+                    onSubmit: openFirst
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
                 .padding(.horizontal, Tokens.Spacing.s4)
                 .padding(.vertical, Tokens.Spacing.s3)
 

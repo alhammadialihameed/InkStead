@@ -389,12 +389,6 @@
       "fixed-color": 3,
       "raw-control": 11
     },
-    "apple/Inkstead/Search/QuickSwitcher.swift": {
-      "raw-control": 1
-    },
-    "apple/Inkstead/Search/SearchScreen.swift": {
-      "raw-control": 2
-    },
     "apple/Inkstead/Settings/AppOnlySettingsRows.swift": {
       "raw-control": 4
     },
