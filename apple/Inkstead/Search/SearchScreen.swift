@@ -193,32 +193,17 @@ struct SearchScreen: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                 }
             }
-            HStack(spacing: Tokens.Spacing.s2) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                TextField(text: $query) {
-                    Text(search: "Search, also handwriting")
-                }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($fieldFocused)
-                .onSubmit(remember)
-                .accessibilityIdentifier("search.field")
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Clear"))
-                }
-            }
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(height: Tokens.Size.hitTarget)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+            InkSearchField(
+                Text(search: "Search, also handwriting"),
+                text: $query,
+                cancelLabel: Text("Cancel"),
+                focus: $fieldFocused,
+                fieldIdentifier: "search.field",
+                onSubmit: remember
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Tokens.Spacing.s3) {
@@ -256,8 +241,8 @@ struct SearchScreen: View {
     }
 
     private var kindMenu: some View {
-        Menu {
-            Picker(selection: $kind) {
+        InkMenuButton {
+            InkPicker(selection: $kind, kind: .inline) {
                 ForEach(SearchKindFilter.allCases) { k in
                     Text(k.title).tag(k)
                 }
@@ -388,7 +373,7 @@ struct SearchScreen: View {
             List {
                 Section {
                     ForEach(recent, id: \.self) { item in
-                        Button {
+                        InkTapArea(inList: true) {
                             query = item
                         } label: {
                             Label {
@@ -407,7 +392,7 @@ struct SearchScreen: View {
                     HStack {
                         Text("Recent searches")
                         Spacer()
-                        Button("Clear") {
+                        InkBarButton("Clear") {
                             recent = []
                             RecentSearches.save(recent)
                         }
@@ -497,7 +482,7 @@ private struct FilterChip: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             HStack(spacing: 6) {
                 Text(verbatim: title)
                     .fontWeight(.semibold)
@@ -521,7 +506,6 @@ private struct FilterChip: View {
             .opacity(isDimmed ? 0.5 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -540,7 +524,7 @@ private struct SearchGroupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button {
+            InkTapArea {
                 if let first = group.hits.first { onOpen(first) }
             } label: {
                 HStack(spacing: 10) {
@@ -548,7 +532,7 @@ private struct SearchGroupView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
                         .frame(width: 34, height: 34)
-                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.accentContainer.opacity(0.5)))
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(SearchResultTokens.matchFill(colors)))
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: group.title)
                             .font(.subheadline.weight(.semibold))
@@ -571,12 +555,11 @@ private struct SearchGroupView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("search.result")
 
             VStack(spacing: 6) {
                 ForEach(snippets.prefix(3)) { hit in
-                    Button {
+                    InkTapArea {
                         onOpen(hit)
                     } label: {
                         SourceHitRow(hit: hit)
@@ -586,14 +569,13 @@ private struct SearchGroupView: View {
                             .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surface))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("search.hit.\(hit.source.rawValue)")
                 }
             }
         }
         .padding(Tokens.Spacing.s3)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.l).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).strokeBorder(colors.outline.opacity(0.7)))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).strokeBorder(SearchResultTokens.cardEdge(colors)))
     }
 }
 
