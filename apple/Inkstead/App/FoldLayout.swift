@@ -14,9 +14,17 @@ enum FoldLayout {
     /// an iPhone runs in portrait only, so no other iPhone window gets this wide.
     static let tabletShellMinWidth: CGFloat = 700
 
-    /// Whether this window gets the iPad shell (sidebar and content) rather than the tab bar.
-    static func usesTabletShell(idiom: UIUserInterfaceIdiom, windowWidth: CGFloat) -> Bool {
-        idiom == .pad || (idiom == .phone && windowWidth >= tabletShellMinWidth)
+    /// Whether this window gets the iPad shell (sidebar and content) rather than the tab bar. On an iPad the
+    /// window's horizontal size class decides (HIG: Layout, Multitasking): a compact window, in Slide Over, a third
+    /// of Split View or a small Stage Manager window, gets the tab bar, as on an iPhone. On an iPhone, which is
+    /// compact even open, the width decides: the open Duo gets the sidebar.
+    static func usesTabletShell(idiom: UIUserInterfaceIdiom, windowWidth: CGFloat,
+                                sizeClass: UserInterfaceSizeClass? = .regular) -> Bool {
+        switch idiom {
+        case .pad, .mac: sizeClass != .compact
+        case .phone: windowWidth >= tabletShellMinWidth
+        default: sizeClass != .compact
+        }
     }
 
     /// The fold's distance from the window's leading edge, or nil when the window has no fold: on the open Duo the
