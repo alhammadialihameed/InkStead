@@ -68,8 +68,9 @@ struct PhoneRootView: View {
                 .libraryToast(store)
             }
         }
-        // The tab bar along the bottom, on every iPhone. The Duo's cover is wider than an iPhone, and there the
-        // system put the tabs in a column down the right edge (design/elements/tab-bar.json, Duo).
+        // The system tab bar, as a tab bar (not a sidebar), on every iPhone. On the Duo's cover the system puts it
+        // in a column down the trailing edge, as it does the Dock and Safari's toolbar there; that stays (Ali,
+        // 2026-11-26, design/elements/tab-bar.json, iPhone Duo).
         .tabViewStyle(.tabBarOnly)
         .environment(\.horizontalSizeClass, .compact)
         .libraryChrome(store)
