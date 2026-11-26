@@ -266,9 +266,6 @@
     "apple/Inkstead/Encryption/PasswordViews.swift": {
       "raw-control": 13
     },
-    "apple/Inkstead/History/VersionHistorySheet.swift": {
-      "raw-control": 12
-    },
     "apple/Inkstead/InkBlock/InkBlockDebugScreen.swift": {
       "raw-control": 2
     },
@@ -392,15 +389,11 @@
       "fixed-color": 3,
       "raw-control": 11
     },
-    "apple/Inkstead/Search/HandwritingQueue.swift": {
-      "fixed-color": 1
-    },
     "apple/Inkstead/Search/QuickSwitcher.swift": {
-      "raw-control": 4
+      "raw-control": 1
     },
     "apple/Inkstead/Search/SearchScreen.swift": {
-      "raw-control": 9,
-      "token-opacity": 2
+      "raw-control": 2
     },
     "apple/Inkstead/Settings/AppOnlySettingsRows.swift": {
       "raw-control": 4
@@ -441,10 +434,6 @@
     },
     "apple/Inkstead/Settings/WebDavSignInForm.swift": {
       "raw-control": 7
-    },
-    "apple/Inkstead/Slides/SlideShow.swift": {
-      "fixed-color": 4,
-      "raw-control": 10
     },
     "apple/Inkstead/Speech/SpeechSettingsView.swift": {
       "raw-control": 22

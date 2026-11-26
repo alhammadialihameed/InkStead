@@ -48,13 +48,12 @@ struct QuickSwitcher: View {
                 List {
                     Section {
                         ForEach(items) { entry in
-                            Button { choose(entry) } label: { SwitcherRow(entry: entry) }
-                                .buttonStyle(.plain)
+                            InkTapArea(inList: true) { choose(entry) } label: { SwitcherRow(entry: entry) }
                                 .listRowBackground(colors.surface)
                                 .accessibilityIdentifier("switcher.item")
                         }
                         if canCreate {
-                            Button(action: create) {
+                            InkTapArea(inList: true, action: create) {
                                 Label {
                                     Text("Create note “\(trimmed)”")
                                 } icon: {
@@ -87,7 +86,7 @@ struct QuickSwitcher: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
             }
