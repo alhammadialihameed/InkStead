@@ -2,6 +2,8 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.inkdesign.clearOfFold
+import org.inkstead.inkdesign.rememberFoldWatch
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -717,12 +719,16 @@ fun NotebookEditorScreen(
     ) {
         androidx.compose.runtime.SideEffect { EditorCompositions.body++ }
         val compact = WidthClass.of(maxWidth).isCompact
+        // A fold across the editor (a half-open foldable): the tool tray takes its phone form and moves into one
+        // half, so no tool sits on the hinge (InkFold.kt).
+        val fold = rememberFoldWatch()
         val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().then(fold.modifier)) {
             if (!bare) FollowPage({ page }) { open ->
             TitleBar(
                 state = state.on(open),
-                compact = compact,
+                // Across a fold the bar takes its phone form; Draw with finger moves to the floating tray.
+                compact = compact || fold.split,
                 panelOpen = panelOpen,
                 onBack = exit::close,
                 onTogglePanel = { panelOpen = !panelOpen },
@@ -1084,8 +1090,9 @@ fun NotebookEditorScreen(
                         }
                         // M9: this device's toolbar, at the bottom, along the top or on a side.
                         val display = LocalAppSettings.current?.display
-                        val placement = if (compact || display == null) ToolbarPlacement.Floating else display.toolbar.placement
-                        val trayTools = trayToolsFor(display?.toolbar, hasCanvas = cv != null, compact = compact)
+                        val trayCompact = compact || fold.split
+                        val placement = if (trayCompact || display == null) ToolbarPlacement.Floating else display.toolbar.placement
+                        val trayTools = trayToolsFor(display?.toolbar, hasCanvas = cv != null, compact = trayCompact)
                         val onTrayTool: (EditorTool) -> Unit = { tool ->
                             when {
                                 // The shape tool opens its panel (PEN-19).
@@ -1131,7 +1138,7 @@ fun NotebookEditorScreen(
                         if (!reading && strokeReplay == null && placement != ToolbarPlacement.Floating) {
                             ToolTray(
                                 state = state,
-                                compact = compact,
+                                compact = trayCompact,
                                 tools = trayTools,
                                 onTool = onTrayTool,
                                 onColor = { controller.setColor(it) },
@@ -1146,7 +1153,8 @@ fun NotebookEditorScreen(
                                             else -> Alignment.TopCenter
                                         },
                                     )
-                                    .padding(Spacing.s3),
+                                    .padding(Spacing.s3)
+                                    .clearOfFold(),
                             )
                         }
                         Column(
@@ -1323,7 +1331,7 @@ fun NotebookEditorScreen(
                                 onClose = { strokeReplay = null },
                             ) else if (!reading && placement == ToolbarPlacement.Floating) ToolTray(
                                 state = state,
-                                compact = compact,
+                                compact = trayCompact,
                                 tools = trayTools,
                                 onTool = onTrayTool,
                                 onColor = { controller.setColor(it) },
@@ -1331,6 +1339,7 @@ fun NotebookEditorScreen(
                                 onToolPlaced = { tool, x -> toolCentres[tool] = x },
                                 fingerDrawing = fingerDraws to toggleFingerDrawing,
                                 moreTools = moreTools,
+                                modifier = Modifier.clearOfFold(),
                             )
                         }
                         // Flow 11: the first new notebook says where to write, until its first stroke.
