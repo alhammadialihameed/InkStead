@@ -265,13 +265,12 @@ struct AppLockScreen: View {
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
-                Button {
+                InkButton(variant: .primary) {
                     Task { await controller.unlock() }
                 } label: {
                     Text(verbatim: EL.tr("Unlock"))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.inkPrimary)
                 .tint(colors.accent)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("applock.unlock")
@@ -311,7 +310,7 @@ struct AppLockSettingsView: View {
     var body: some View {
         List {
             Section {
-                Toggle(EL.tr("Lock Inkstead"), isOn: Binding(
+                InkToggle(EL.tr("Lock Inkstead"), isOn: Binding(
                     get: { controller.value.on },
                     set: { on in Task { await controller.setOn(on) } }
                 ))
@@ -326,7 +325,7 @@ struct AppLockSettingsView: View {
             }
             if controller.value.on {
                 Section {
-                    Picker(EL.tr("Lock after"), selection: Binding(
+                    InkPicker(EL.tr("Lock after"), selection: Binding(
                         get: { AppLockAfter(rawValue: controller.value.afterMinutes) ?? .immediately },
                         set: { controller.setAfter($0) }
                     )) {
@@ -337,7 +336,7 @@ struct AppLockSettingsView: View {
                     Text(verbatim: EL.tr("How long Inkstead may be away from the screen before it locks."))
                 }
                 Section {
-                    Toggle(EL.tr("Quick capture while locked"), isOn: Binding(
+                    InkToggle(EL.tr("Quick capture while locked"), isOn: Binding(
                         get: { controller.value.quickCapture },
                         set: { controller.setQuickCapture($0) }
                     ))

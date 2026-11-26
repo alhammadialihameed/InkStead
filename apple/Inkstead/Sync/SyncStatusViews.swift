@@ -123,7 +123,7 @@ struct SidebarSyncCard: View {
     var body: some View {
         let info = store.syncInfo
         HStack(spacing: Tokens.Spacing.s2) {
-            Button {
+            InkTapArea {
                 if info.isEnabled { showsDetails = true } else { onSyncSettings() }
             } label: {
                 HStack(spacing: Tokens.Spacing.s3) {
@@ -185,7 +185,6 @@ struct SidebarSyncCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Shows sync details and your devices"))
             .accessibilityIdentifier("sidebar.sync")
@@ -200,14 +199,13 @@ struct SidebarSyncCard: View {
                 .presentationCompactAdaptation(.sheet)
             }
 
-            Button(action: onSettings) {
+            InkTapArea(action: onSettings) {
                 Image(systemName: "gearshape")
                     .font(.body)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
             .accessibilityLabel(Text("Settings"))
             .accessibilityIdentifier("settings.open")
@@ -281,7 +279,6 @@ struct SyncDetailsView: View {
                 HStack(spacing: Tokens.Spacing.s2) { detailButtons }
                 VStack(spacing: Tokens.Spacing.s2) { detailButtons }
             }
-            .buttonStyle(InkBarButtonStyle())
         }
         .padding(Tokens.Spacing.s4)
         .background(colors.surfaceRaised)
@@ -300,13 +297,13 @@ struct SyncDetailsView: View {
 
 extension SyncDetailsView {
     @ViewBuilder fileprivate var detailButtons: some View {
-        Button(action: onAddDevice) {
+        InkButton(variant: .secondary, action: onAddDevice) {
             Label("Add device", systemImage: "plus")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("sync.details.addDevice")
-        Button(action: onSettings) {
+        InkButton(variant: .secondary, action: onSettings) {
             Label("Sync settings", systemImage: "gearshape")
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)

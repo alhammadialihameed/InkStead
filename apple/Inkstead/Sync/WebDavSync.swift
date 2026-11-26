@@ -30,22 +30,19 @@ struct WebDavSyncSection: View {
                             .environment(\.layoutDirection, .leftToRight)
                     }
                     Spacer(minLength: Tokens.Spacing.s2)
-                    Button("Disconnect", role: .destructive) { disconnecting = true }
-                        .buttonStyle(.borderless)
-                        .font(.subheadline)
+                    InkButton("Disconnect", variant: .quietDanger, role: .destructive) { disconnecting = true }
                         .accessibilityIdentifier("sync.webdav.disconnect")
                 }
                 .accessibilityElement(children: .contain)
-                .confirmationDialog(
+                .inkAlert(
                     Text("Stop syncing through this server?"),
                     isPresented: $disconnecting,
-                    titleVisibility: .visible
-                ) {
-                    Button("Disconnect", role: .destructive) { store.disconnectWebDav() }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here.")
-                }
+                    message: Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here."),
+                    actions: [
+                        InkAlertAction(Text("Cancel"), role: .cancel),
+                        InkAlertAction(Text("Disconnect"), role: .destructive) { store.disconnectWebDav() },
+                    ]
+                )
                 NavigationLink {
                     WebDavSyncSetupView()
                 } label: {

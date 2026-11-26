@@ -51,7 +51,7 @@ struct TurnOnSyncView: View {
                 .padding(.vertical, Tokens.Spacing.s1)
             }
             Section {
-                TextField(text: $server, prompt: Text(verbatim: "https://sync.example.org")) {
+                TextField(text: $server, prompt: Text(verbatim: "https://sync.example.org")) { // ink-native: moves focus field to field through a FocusState enum; InkTextField takes only a Bool focus
                     Text("Server address")
                 }
                 .textContentType(.URL)
@@ -69,7 +69,7 @@ struct TurnOnSyncView: View {
                 Text("No server yet? inkstead-sync runs in one Docker container on a computer, a NAS or a small cloud server. The self-hosting steps are in its README.")
             }
             Section {
-                TextField(text: $deviceName) {
+                TextField(text: $deviceName) { // ink-native: moves focus field to field through a FocusState enum; InkTextField takes only a Bool focus
                     Text("Device name")
                 }
                 .textInputAutocapitalization(.words)
@@ -83,7 +83,7 @@ struct TurnOnSyncView: View {
                 Text("Your other devices show this name, for example in the device list.")
             }
             Section {
-                Button(action: connect) {
+                InkButton(variant: .quiet, action: connect) {
                     HStack {
                         Text("Turn on sync")
                         Spacer()
@@ -159,7 +159,7 @@ struct RecoveryCodeView: View {
                     } description: {
                         Text("Confirm with Face ID, Touch ID or your passcode to see it.")
                     } actions: {
-                        Button("Try again") { Task { await reveal() } }
+                        InkButton("Try again", variant: .secondary) { Task { await reveal() } }
                     }
                 } else {
                     ProgressView()
@@ -173,13 +173,12 @@ struct RecoveryCodeView: View {
                 }
 
                 if case .firstTime = mode {
-                    Button {
+                    InkButton(variant: .primary) {
                         onSaved?()
                     } label: {
                         Text("I saved it")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.inkPrimary)
                     .controlSize(.large)
                     .disabled(code == nil)
                     .accessibilityIdentifier("sync.recoverySaved")
@@ -216,12 +215,11 @@ struct RecoveryCodeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(Text(verbatim: code.map { String($0) }.joined(separator: " ")))
                 .accessibilityIdentifier("sync.recoveryCode")
-            Button {
+            InkButton(variant: .secondary) {
                 copy(code)
             } label: {
                 Label(copied ? LocalizedStringKey("Copied") : LocalizedStringKey("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
             }
-            .buttonStyle(.inkSecondary)
         }
         .padding(Tokens.Spacing.s4)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))

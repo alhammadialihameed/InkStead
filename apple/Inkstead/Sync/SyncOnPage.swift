@@ -73,8 +73,8 @@ struct SyncOnPage: View {
                 if device.isThisDevice {
                     SyncDeviceLine(device: device)
                 } else {
-                    Menu {
-                        Button(role: .destructive) { onRevoke(device) } label: {
+                    InkMenuButton {
+                        InkMenuItemButton(role: .destructive) { onRevoke(device) } label: {
                             Label("Revoke", systemImage: "xmark.shield")
                         }
                     } label: {
@@ -85,7 +85,7 @@ struct SyncOnPage: View {
                 }
             }
             if !devices.isEmpty { Divider().padding(.leading, 56) }
-            Button(action: onAddDevice) {
+            InkTapArea(action: onAddDevice) {
                 HStack(spacing: Tokens.Spacing.s3) {
                     Image(systemName: "plus")
                         .font(.subheadline.weight(.semibold))
@@ -104,7 +104,6 @@ struct SyncOnPage: View {
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("sync.addDevice")
         }
     }
@@ -131,7 +130,7 @@ struct SyncOnPage: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("sync.diagnostics")
             Divider().padding(.leading, Tokens.Spacing.s4)
-            Button(role: .destructive, action: onTurnOff) {
+            InkTapArea(role: .destructive, action: onTurnOff) {
                 HStack {
                     Text("Turn off sync on this device")
                         .font(.subheadline.weight(.medium))
@@ -142,7 +141,6 @@ struct SyncOnPage: View {
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(isWorking)
             .accessibilityIdentifier("sync.turnOff")
         }
@@ -245,7 +243,7 @@ private struct SyncStopToggle: View {
     @State private var isOn = SyncStopAlert.isEnabled
 
     var body: some View {
-        Toggle(isOn: Binding(get: { isOn }, set: { value in
+        InkToggle(isOn: Binding(get: { isOn }, set: { value in
             isOn = value
             if value {
                 Task {
@@ -302,13 +300,11 @@ struct SyncStatusCard: View {
                 Text(verbatim: SyncFacts.encryptedLine(info))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-                Button {
+                InkButton(variant: .quiet) {
                     store.syncNow()
                 } label: {
                     Label("Sync now", systemImage: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
                 }
-                .buttonStyle(.borderless)
                 .disabled(info.phase == .offline && !info.isDirect)
                 .padding(.top, Tokens.Spacing.s1)
                 if diagram == .below, !devices.isEmpty {

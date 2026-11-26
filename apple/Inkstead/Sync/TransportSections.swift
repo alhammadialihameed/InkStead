@@ -23,7 +23,7 @@ struct LanSyncSection: View {
     var body: some View {
         let info = store.syncInfo
         Section {
-            Toggle(isOn: $isOn) {
+            InkToggle(isOn: $isOn) {
                 Label("Sync directly on the same Wi-Fi", systemImage: "wifi")
             }
             .accessibilityIdentifier("sync.lan.toggle")
@@ -45,10 +45,9 @@ struct LanSyncSection: View {
                             Image(systemName: "exclamationmark.triangle")
                                 .foregroundStyle(colors.warning)
                         }
-                        Button("Open Settings") {
+                        InkButton("Open Settings", variant: .quiet) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
-                        .font(.footnote.weight(.semibold))
                     }
                     .padding(.vertical, Tokens.Spacing.s1)
                 } else if peers.isEmpty {
@@ -140,21 +139,18 @@ struct CloudSyncSection: View {
                                 .foregroundStyle(colors.onSurfaceMuted)
                         }
                         Spacer(minLength: Tokens.Spacing.s2)
-                        Button("Disconnect", role: .destructive) { disconnecting = service }
-                            .buttonStyle(.borderless)
-                            .font(.subheadline)
+                        InkButton("Disconnect", variant: .quietDanger, role: .destructive) { disconnecting = service }
                     }
                     .accessibilityElement(children: .contain)
-                    .confirmationDialog(
+                    .inkAlert(
                         Text(verbatim: L10n.tr("Stop syncing through \(service.name)?")),
                         isPresented: Binding(get: { disconnecting == service }, set: { if !$0 { disconnecting = nil } }),
-                        titleVisibility: .visible
-                    ) {
-                        Button("Disconnect", role: .destructive) { store.disconnectCloud(service) }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here.")
-                    }
+                        message: Text("This device stops using the folder. Your other devices keep syncing through it, and your notes stay here."),
+                        actions: [
+                            InkAlertAction(Text("Cancel"), role: .cancel),
+                            InkAlertAction(Text("Disconnect"), role: .destructive) { store.disconnectCloud(service) },
+                        ]
+                    )
                 } else {
                     NavigationLink {
                         CloudSyncSetupView(service: service)

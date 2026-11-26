@@ -41,7 +41,7 @@ struct QRScannerView: View {
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                         .multilineTextAlignment(.center)
-                    Button("Open iOS Settings") {
+                    InkButton("Open iOS Settings", variant: .secondary) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                 }
@@ -60,7 +60,7 @@ struct QRScannerView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.opacity(access == .granted ? 1 : 0))
+        .background(Color.black.opacity(access == .granted ? 1 : 0)) // ink-content: the camera's black frame behind the live picture
     }
 }
 

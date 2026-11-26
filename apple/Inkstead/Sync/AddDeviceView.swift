@@ -63,14 +63,13 @@ struct AddDeviceView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: {
+                    InkTapArea { dismiss() } label: {
                         Image(systemName: "xmark")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
                             .frame(width: 36, height: 36)
                             .background(colors.surfaceSunken, in: Circle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("Close"))
                     .accessibilityIdentifier("sync.addDevice.close")
                 }
@@ -89,14 +88,12 @@ struct AddDeviceView: View {
             // The device gave up or its time ran out before anyone answered.
             if answersOnly, request == nil, answering == nil, joined == nil, turnedAway == nil { dismiss() }
         }
-        .alert(
+        .inkAlert(
             Text("Adding did not work"),
-            isPresented: Binding(get: { answerFailure != nil }, set: { if !$0 { answerFailure = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: answerFailure ?? "")
-        }
+            isPresented: Binding(get: { answerFailure != nil }, set: { if !$0 { answerFailure = nil } }),
+            message: Text(verbatim: answerFailure ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .onChange(of: store.syncInfo.deviceCount) { _, _ in
             Task { await checkForNewDevice() }
         }
@@ -137,23 +134,19 @@ struct AddDeviceView: View {
             HStack(spacing: Tokens.Spacing.s4) {
                 // Over the LAN only the QR code works: no words there.
                 if offer?.words.isEmpty != true {
-                    Button {
+                    InkButton(variant: .quiet) {
                         withInkAnimation(Tokens.Motion.crossfade) { showsWords.toggle() }
                     } label: {
                         Label(
                             showsWords ? LocalizedStringKey("Show the QR code") : LocalizedStringKey("Can't scan? Use six words instead"),
                             systemImage: showsWords ? "qrcode" : "textformat.abc"
                         )
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(colors.accent)
                     }
-                    .buttonStyle(.borderless)
                     .disabled(offer == nil)
                     .accessibilityIdentifier("sync.showWords")
                 }
                 Spacer(minLength: Tokens.Spacing.s2)
-                Button("Done") { dismiss() }
-                    .buttonStyle(InkBarButtonStyle())
+                InkButton("Done", variant: .secondary) { dismiss() }
                     .accessibilityIdentifier("sync.addDevice.done")
             }
             .padding(.horizontal, Tokens.Spacing.s6)
@@ -188,17 +181,16 @@ struct AddDeviceView: View {
                                     .frame(width: 48, height: 48)
                             }
                         } else {
-                            Button {
+                            InkButton(variant: .primary) {
                                 Task { await refresh() }
                             } label: {
                                 Label("Show a new code", systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(.inkPrimary)
                         }
                     }
                     .frame(width: 220, height: 220)
                     .padding(Tokens.Spacing.s4)
-                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(showsWords ? colors.surfaceRaised : Color.white))
+                    .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(showsWords ? colors.surfaceRaised : Color.white)) // ink-content: a QR code is scanned on a white tile in every theme
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                     .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
 
@@ -233,7 +225,7 @@ struct AddDeviceView: View {
             } description: {
                 Text(verbatim: failure)
             } actions: {
-                Button("Try again") { Task { await refresh() } }
+                InkButton("Try again", variant: .secondary) { Task { await refresh() } }
             }
         } else {
             ProgressView()
@@ -350,7 +342,7 @@ struct AddDeviceView: View {
 
     @ViewBuilder
     private func answerButtons(_ request: PairingRequestInfo) -> some View {
-        Button {
+        InkButton(variant: .primary) {
             Task { await answer(request, accept: true) }
         } label: {
             HStack(spacing: Tokens.Spacing.s2) {
@@ -360,16 +352,14 @@ struct AddDeviceView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(InkBarButtonStyle(prominent: true))
         .accessibilityIdentifier("sync.acceptDevice")
-        Button {
+        InkButton(variant: .secondary) {
             Task { await answer(request, accept: false) }
         } label: {
             Text("Not mine")
                 .lineLimit(1)
                 .fixedSize()
         }
-        .buttonStyle(InkBarButtonStyle())
         .accessibilityIdentifier("sync.rejectDevice")
     }
 
@@ -405,22 +395,20 @@ struct AddDeviceView: View {
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
-                Button("Done") { dismiss() }
-                    .buttonStyle(.inkPrimary)
+                InkButton("Done", variant: .primary) { dismiss() }
                     .controlSize(.large)
             } else {
                 Text("It did not get your notes or keys. This code no longer works; show a new one to add a device.")
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .multilineTextAlignment(.center)
-                Button {
+                InkButton(variant: .primary) {
                     turnedAway = nil
                     offer = nil
                     Task { await refresh() }
                 } label: {
                     Label("Show a new code", systemImage: "arrow.clockwise")
                 }
-                .buttonStyle(.inkPrimary)
                 .controlSize(.large)
                 .accessibilityIdentifier("sync.newCode")
             }
@@ -442,8 +430,7 @@ struct AddDeviceView: View {
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
-            Button("Done") { dismiss() }
-                .buttonStyle(.inkPrimary)
+            InkButton("Done", variant: .primary) { dismiss() }
                 .controlSize(.large)
         }
         .frame(maxWidth: 480)
@@ -553,7 +540,7 @@ private struct QRMark: View {
     var body: some View {
         BrandMark()
             .padding(8)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white)) // ink-content: the QR code's own white tile under the mark
             .accessibilityHidden(true)
     }
 }

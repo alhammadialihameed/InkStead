@@ -51,7 +51,7 @@ struct NewPasswordFields: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        SecureField(newLabel, text: $password)
+        InkTextField(Text(verbatim: newLabel), text: $password, kind: .password, leftToRight: true)
             .textContentType(.newPassword)
             .accessibilityIdentifier("encryption.password")
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
@@ -62,7 +62,7 @@ struct NewPasswordFields: View {
                     .foregroundStyle(colors.onSurfaceMuted)
             }
         }
-        SecureField(repeatLabel, text: $repeated)
+        InkTextField(Text(verbatim: repeatLabel), text: $repeated, kind: .password, leftToRight: true)
             .textContentType(.newPassword)
             .accessibilityIdentifier("encryption.repeat")
         if !repeated.isEmpty && repeated != password {
@@ -107,7 +107,7 @@ struct PasswordSetupView: View {
                         .textCase(nil)
                 }
                 Section {
-                    Toggle(EL.tr("Make a recovery code"), isOn: $makeRecoveryCode)
+                    InkToggle(EL.tr("Make a recovery code"), isOn: $makeRecoveryCode)
                         .accessibilityIdentifier("encryption.recoveryToggle")
                 } footer: {
                     Text(verbatim: EL.tr("If you forget your password, the recovery code is the only way back in."))
@@ -129,10 +129,10 @@ struct PasswordSetupView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(EL.tr("Cancel"), action: onCancel).disabled(isBusy)
+                    InkBarButton(EL.tr("Cancel"), action: onCancel).disabled(isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(action: save) {
+                    InkBarButton(action: save) {
                         if isBusy {
                             HStack(spacing: Tokens.Spacing.s2) {
                                 ProgressView()
@@ -198,19 +198,17 @@ struct EncryptionRecoveryCodeView: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .multilineTextAlignment(.center)
             HStack(spacing: Tokens.Spacing.s3) {
-                Button {
+                InkButton(variant: .secondary) {
                     UIPasteboard.general.string = code
                     copied = true
                 } label: {
                     Label(copied ? EL.tr("Copied") : EL.tr("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.inkSecondary)
-                Button(action: onDone) {
+                InkButton(variant: .primary, action: onDone) {
                     Text(verbatim: EL.tr("Done"))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.inkPrimary)
                 .tint(colors.accent)
                 .accessibilityIdentifier("encryption.recoveryDone")
             }
@@ -240,7 +238,7 @@ struct RecoverPasswordView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(EL.tr("Recovery code"), text: $code)
+                    InkTextField(Text(verbatim: EL.tr("Recovery code")), text: $code, leftToRight: true)
                         .font(.system(.body, design: .monospaced))
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -260,10 +258,10 @@ struct RecoverPasswordView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(EL.tr("Cancel"), action: onCancel).disabled(isBusy)
+                    InkBarButton(EL.tr("Cancel"), action: onCancel).disabled(isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isBusy ? EL.tr("Unlocking…") : EL.tr("Unlock and set password"), action: recover)
+                    InkBarButton(isBusy ? EL.tr("Unlocking…") : EL.tr("Unlock and set password"), action: recover)
                         .disabled(code.isEmpty || !NewPasswordFields.isReady(password, repeated, strength) || isBusy)
                 }
             }
@@ -306,7 +304,7 @@ struct ChangePasswordView: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField(EL.tr("Current password"), text: $current)
+                    InkTextField(Text(verbatim: EL.tr("Current password")), text: $current, kind: .password, leftToRight: true)
                         .textContentType(.password)
                 }
                 Section {
@@ -323,10 +321,10 @@ struct ChangePasswordView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(EL.tr("Cancel")) { dismiss() }.disabled(isBusy)
+                    InkBarButton(EL.tr("Cancel")) { dismiss() }.disabled(isBusy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isBusy ? EL.tr("Saving…") : EL.tr("Change"), action: change)
+                    InkBarButton(isBusy ? EL.tr("Saving…") : EL.tr("Change"), action: change)
                         .disabled(current.isEmpty || !NewPasswordFields.isReady(password, repeated, strength) || isBusy)
                 }
             }
