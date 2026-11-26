@@ -34,7 +34,7 @@ final class DrawingUITests: XCTestCase {
         app.launch()
 
         if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             let allNotes = app.buttons["notes.allNotes"].firstMatch
             XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
             allNotes.tap()
@@ -82,7 +82,7 @@ final class DrawingUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -144,7 +144,7 @@ final class DrawingUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -207,7 +207,7 @@ final class DrawingUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         let notebook = app.buttons["library.notebook"].firstMatch
@@ -258,7 +258,7 @@ final class DrawingUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         let notebook = app.buttons["library.notebook"].firstMatch

@@ -30,7 +30,7 @@ final class TextBoxUITests: XCTestCase {
             // Tabs from an earlier run come back over the library.
             let library = app.buttons["workspace.library"]
             if library.waitForExistence(timeout: 3) { library.tap() }
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             let all = app.buttons["notes.allNotes"]
             XCTAssertTrue(all.waitForExistence(timeout: 10), "no All notes")
             all.tap()

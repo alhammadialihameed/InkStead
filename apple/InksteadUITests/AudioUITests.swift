@@ -42,7 +42,7 @@ final class AudioUITests: XCTestCase {
             // Tabs from an earlier run come back over the library (M9).
             let library = app.buttons["workspace.library"]
             if library.waitForExistence(timeout: 3) { library.tap() }
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             let allNotes = app.buttons["notes.allNotes"].firstMatch
             XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
             allNotes.tap()

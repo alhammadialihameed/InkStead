@@ -28,7 +28,7 @@ final class NoteMenuUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !isPad {
-            app.tabBars.buttons["Notes"].tap()
+            PhoneTabs.tab(app, "Notes").tap()
             app.buttons["notes.allNotes"].firstMatch.tap()
         }
         if fresh {
