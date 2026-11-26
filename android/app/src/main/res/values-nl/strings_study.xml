@@ -258,4 +258,28 @@
         <item quantity="one">%d afdekkaart maken</item>
         <item quantity="other">%d afdekkaarten maken</item>
     </plurals>
+    <!-- New flashcard sheet (#185) -->
+    <string name="study_newcard_mode">Modus</string>
+    <string name="study_newcard_simple">Eenvoudig</string>
+    <string name="study_newcard_advanced">Uitgebreid</string>
+    <string name="study_newcard_front">Voorkant</string>
+    <string name="study_newcard_front_hint">Vraag of woord</string>
+    <string name="study_newcard_back">Achterkant</string>
+    <string name="study_newcard_return_hint">Enter gaat naar de achterkant en voegt daarna de kaart toe</string>
+    <string name="study_newcard_card_type">Soort kaart</string>
+    <string name="study_newcard_type_qa">Vraag en antwoord</string>
+    <string name="study_newcard_type_qa_detail">Eerst de voorkant, dan de achterkant</string>
+    <string name="study_newcard_type_both_detail">Vraagt ook naar de achterkant</string>
+    <string name="study_newcard_type_blank">Vul het gat in</string>
+    <string name="study_newcard_type_typed">Typ het antwoord</string>
+    <string name="study_newcard_type_picture">Afbeelding met afdekking</string>
+    <string name="study_newcard_type_picture_detail">Tape op een pagina</string>
+    <string name="study_newcard_type_ink">Uit handschrift</string>
+    <string name="study_newcard_type_ink_detail">Selecteer inkt met de lasso op een pagina</string>
+    <string name="study_newcard_not_yet">Nog niet beschikbaar</string>
+    <string name="study_newcard_add_card">Kaart toevoegen</string>
+    <string name="study_newcard_added_count">%1$s toegevoegd aan %2$s</string>
+    <string name="study_newcard_none_yet">Nog geen kaarten in %s</string>
+    <string name="study_newcard_in_deck">%1$s in %2$s</string>
+    <string name="study_newcard_added_to">Toegevoegd aan %s</string>
 </resources>

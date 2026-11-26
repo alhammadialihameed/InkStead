@@ -330,4 +330,28 @@
         <item quantity="many">اصنع %d بطاقة تغطية</item>
         <item quantity="other">اصنع %d بطاقة تغطية</item>
     </plurals>
+    <!-- New flashcard sheet (#185) -->
+    <string name="study_newcard_mode">الوضع</string>
+    <string name="study_newcard_simple">بسيط</string>
+    <string name="study_newcard_advanced">متقدّم</string>
+    <string name="study_newcard_front">الوجه</string>
+    <string name="study_newcard_front_hint">سؤال أو كلمة</string>
+    <string name="study_newcard_back">الظهر</string>
+    <string name="study_newcard_return_hint">زر الإدخال ينقلك إلى الظهر، ثم يضيف البطاقة</string>
+    <string name="study_newcard_card_type">نوع البطاقة</string>
+    <string name="study_newcard_type_qa">سؤال وجواب</string>
+    <string name="study_newcard_type_qa_detail">الوجه، ثم الظهر</string>
+    <string name="study_newcard_type_both_detail">يسأل عن الظهر أيضًا</string>
+    <string name="study_newcard_type_blank">املأ الفراغ</string>
+    <string name="study_newcard_type_typed">اكتب الجواب</string>
+    <string name="study_newcard_type_picture">صورة بأغطية</string>
+    <string name="study_newcard_type_picture_detail">شريط على صفحة</string>
+    <string name="study_newcard_type_ink">من خط اليد</string>
+    <string name="study_newcard_type_ink_detail">حدّد الحبر بالحبل في صفحة</string>
+    <string name="study_newcard_not_yet">غير متاح بعد</string>
+    <string name="study_newcard_add_card">إضافة بطاقة</string>
+    <string name="study_newcard_added_count">أُضيفت %1$s إلى %2$s</string>
+    <string name="study_newcard_none_yet">لا بطاقات في %s بعد</string>
+    <string name="study_newcard_in_deck">%1$s في %2$s</string>
+    <string name="study_newcard_added_to">أُضيفت إلى %s</string>
 </resources>
