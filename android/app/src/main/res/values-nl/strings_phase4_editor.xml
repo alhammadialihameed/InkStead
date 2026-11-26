@@ -82,4 +82,7 @@
     <string name="held_detail_nothing_lasso">De lasso selecteert zoals altijd</string>
     <string name="held_detail_nothing_shapes">Vormen tekenen zoals altijd</string>
     <string name="held_finger_chip_note">Het label boven je vinger toont de keuze zolang je vasthoudt.</string>
+    <string name="phone_pen_hold">%1$s, vasthouden voor gereedschap</string>
+    <string name="phone_fan_hint">Schuif naar een gereedschap en til op</string>
+    <string name="phone_width">Breedte %1$s pt</string>
 </resources>
