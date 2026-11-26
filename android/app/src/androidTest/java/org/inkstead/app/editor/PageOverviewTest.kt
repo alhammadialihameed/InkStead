@@ -122,8 +122,10 @@ class PageOverviewTest {
         compose.waitForIdle()
         assertEquals(3, controller.state.pages.size)
         assertEquals(2, controller.state.deletedPages.size)
-        compose.onNodeWithTag("overviewGrid").performScrollToNode(hasTestTag("deletedPages"))
-        compose.onNodeWithTag("deletedPages").fetchSemanticsNode()
+        // The deleted pages are at the end of the overview, each with Restore (A3).
+        compose.onNodeWithTag("overviewGrid").performScrollToNode(hasTestTag("overviewDeleted"))
+        compose.onNodeWithTag("overviewDeleted").fetchSemanticsNode()
+        compose.onNodeWithTag("overviewGrid").performScrollToNode(hasTestTag("restorePage-2"))
 
         compose.onNodeWithTag("overviewDone").performClick()
         compose.waitForIdle()

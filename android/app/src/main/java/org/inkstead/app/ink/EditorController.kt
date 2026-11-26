@@ -565,7 +565,8 @@ class EditorController(
 
     /** Selects the topmost unlocked object at a point, for a finger long press (PAG-19). */
     fun selectObjectAt(x: Float, y: Float): Boolean {
-        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.contains(x, y) } ?: return false
+        // A finger near an object's edge still takes it (flow 2: holding an object opens its menu).
+        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.inset(-HOLD_SLOP_PT).contains(x, y) } ?: return false
         return select(CanvasSelection(emptyList(), listOf(o.id)))
     }
 
@@ -1274,3 +1275,6 @@ class EditorController(
         recognitionListeners.clear()
     }
 }
+
+/** How far beside an object a held finger still selects it, in page points. */
+private const val HOLD_SLOP_PT = 8f
