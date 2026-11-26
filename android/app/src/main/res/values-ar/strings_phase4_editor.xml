@@ -90,4 +90,7 @@
     <string name="live_math_hidden_toast">أُخفيت الإجابة</string>
     <string name="read_mode_group">وضع القراءة</string>
     <string name="open_in_read_hint">يُفتح والأقلام متوقفة، للقراءة. «تحرير» في الشريط يشغّلها.</string>
+    <string name="rename_preset">إعادة تسمية القلم</string>
+    <string name="width_pt">%1$s نقطة</string>
+    <string name="width_mm">%1$s مم</string>
 </resources>

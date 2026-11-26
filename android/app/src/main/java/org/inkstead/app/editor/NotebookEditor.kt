@@ -1341,8 +1341,7 @@ fun NotebookEditorScreen(
                                     state = state,
                                     actions = PenBoxActions(
                                         onPreset = { controller.applyPreset(it) },
-                                        onSavePreset = {
-                                            val name = context.getString(R.string.preset_name, state.presets.size + 1)
+                                        onSavePreset = { name ->
                                             if (controller.saveCurrentAsPreset(name) != null) show(context.getString(R.string.toast_preset_saved))
                                         },
                                         onDeletePreset = { controller.deletePreset(it) },

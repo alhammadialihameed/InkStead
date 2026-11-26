@@ -58,4 +58,7 @@
     <string name="live_math_hidden_toast">Answer hidden</string>
     <string name="read_mode_group">Read mode</string>
     <string name="open_in_read_hint">Opens with pens off, for reading. Edit in the bar turns them on.</string>
+    <string name="rename_preset">Rename pen</string>
+    <string name="width_pt">%1$s pt</string>
+    <string name="width_mm">%1$s mm</string>
 </resources>

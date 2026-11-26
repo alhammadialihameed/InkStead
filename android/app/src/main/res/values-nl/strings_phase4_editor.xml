@@ -58,4 +58,7 @@
     <string name="live_math_hidden_toast">Antwoord verborgen</string>
     <string name="read_mode_group">Leesmodus</string>
     <string name="open_in_read_hint">Opent met de pennen uit, om te lezen. Bewerken in de balk zet ze aan.</string>
+    <string name="rename_preset">Pen hernoemen</string>
+    <string name="width_pt">%1$s pt</string>
+    <string name="width_mm">%1$s mm</string>
 </resources>
