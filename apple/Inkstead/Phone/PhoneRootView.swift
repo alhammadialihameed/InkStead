@@ -231,8 +231,8 @@ enum TodayItems {
     }
 }
 
-/// The phone's first Notes screen: the sidebar places that are not tabs,
-/// the top-level folders and the tags.
+/// The phone's first Notes screen: the sidebar places that are not tabs (Recent, Pinned, All notes, Tags), the
+/// top-level folders, and Trash with the library switcher at the end.
 struct NotesHomeView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -256,6 +256,7 @@ struct NotesHomeView: View {
                     Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
                 }
                 .accessibilityIdentifier("notes.allNotes")
+                row(.tags)
             }
             Section {
                 if folders.isEmpty {
@@ -285,9 +286,11 @@ struct NotesHomeView: View {
             } header: {
                 Text("Folders")
             }
+            // Decision 2 (2026-11-26): Trash and My library as one small group at the end; My library is the
+            // library switcher's menu (decision 10), as the iPad sidebar's top row.
             Section {
-                row(.tags)
                 row(.trash)
+                SidebarCollabBlock()
             }
         }
         .scrollContentBackground(.hidden)

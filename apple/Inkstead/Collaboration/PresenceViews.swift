@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UIKit
 
-/// The sidebar's sharing block: which library is open, the libraries, and
-/// sharing the open one (SYN-24).
+/// The library switcher (flow 1 `library-switch`, decision 10, 2026-11-26): the sidebar's top row names the open
+/// library and where it lives, and opens a menu of the libraries, with a check by the open one, then Add library…,
+/// Share library… (People in a shared library; decision 11 took it out of the rows) and Manage libraries….
 struct SidebarCollabBlock: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+
+    /// The icon's slot grows with the text, so a large icon never covers the name.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     private var openName: String {
         guard !store.isOwnLibraryOpen else { return CLB.tr("My library") }
@@ -15,47 +20,94 @@ struct SidebarCollabBlock: View {
             ?? folder ?? CLB.tr("Shared library")
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            row(title: openName, icon: store.isOwnLibraryOpen ? "books.vertical" : "person.2", badge: nil) {
-                store.collabSheet = .libraries
-            }
-            .accessibilityIdentifier("sidebar.libraries")
-            row(
-                title: store.isShared ? CLB.tr("People") : CLB.tr("Share library…"),
-                icon: "person.crop.circle.badge.plus",
-                badge: store.joinRequests.isEmpty ? nil : store.joinRequests.count
-            ) {
-                store.collabSheet = .share
-            }
-            .accessibilityIdentifier("sidebar.share")
-        }
+    private var ownPlace: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? L10n.tr("On this iPad") : L10n.tr("On this iPhone")
     }
 
-    /// The icon's slot grows with the text, so a large icon never covers the name.
-    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+    private var openPlace: String { store.isOwnLibraryOpen ? ownPlace : CLB.tr("Shared with you") }
 
-    private func row(title: String, icon: String, badge: Int?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: icon).frame(width: iconWidth)
-                Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(wrappingAtLargeSizes: 1)
-                Spacer(minLength: 0)
-                if let badge {
-                    Text(verbatim: "\(badge)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(colors.accent))
+    var body: some View {
+        InkMenuButton {
+            Section(CLB.tr("Libraries")) {
+                libraryItem(name: CLB.tr("My library"), place: ownPlace, systemImage: "books.vertical",
+                            isOpen: store.isOwnLibraryOpen) { store.openSharedLibrary(nil) }
+                ForEach(store.sharedLibraries) { ref in
+                    libraryItem(name: ref.name, place: CLB.tr("Shared with you"), systemImage: "person.2",
+                                isOpen: URL(fileURLWithPath: ref.path).lastPathComponent == LibraryStore.openSharedFolder) {
+                        store.openSharedLibrary(ref)
+                    }
                 }
             }
-            .foregroundStyle(colors.onSurface)
-            .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            Section {
+                InkMenuItemButton {
+                    FirstRun.shared.requestedPage = .location
+                } label: {
+                    Label(CLB.tr("Add library…"), systemImage: "plus")
+                }
+                .accessibilityIdentifier("libraries.add")
+                InkMenuItemButton {
+                    store.collabSheet = .share
+                } label: {
+                    Label(store.isShared ? CLB.tr("People") : CLB.tr("Share library…"), systemImage: "person.crop.circle.badge.plus")
+                }
+                .accessibilityIdentifier("libraries.share")
+                InkMenuItemButton {
+                    store.collabSheet = .libraries
+                } label: {
+                    Label(CLB.tr("Manage libraries…"), systemImage: "gearshape")
+                }
+                .accessibilityIdentifier("libraries.manage")
+            }
+        } label: {
+            row
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: CLB.tr("Libraries")))
+        .accessibilityValue(Text(verbatim: openName + ", " + openPlace))
+        .accessibilityIdentifier("sidebar.libraries")
+    }
+
+    /// The top row: the open library's icon, its name over where it lives, the join requests and the chevron.
+    private var row: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: store.isOwnLibraryOpen ? "books.vertical" : "person.2")
+                .foregroundStyle(colors.accent)
+                .frame(width: iconWidth)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: openName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                Text(verbatim: openPlace)
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(wrappingAtLargeSizes: 1)
+            }
+            Spacer(minLength: 0)
+            if !store.joinRequests.isEmpty {
+                InkBadge(Text(store.joinRequests.count, format: .number), kind: .count)
+            }
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+        .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+    }
+
+    /// A library in the menu: its name over where it lives, a check by the open one.
+    private func libraryItem(name: String, place: String, systemImage: String, isOpen: Bool,
+                             action: @escaping () -> Void) -> some View {
+        InkMenuItemButton(action: action) {
+            Label {
+                Text(verbatim: name)
+                Text(verbatim: place)
+            } icon: {
+                Image(systemName: isOpen ? "checkmark" : systemImage)
+            }
+        }
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
     }
 }
 

@@ -161,11 +161,14 @@ extension NotebookEditorModel {
         showFindMatch()
     }
 
-    /// Previous and next: on through the ink matches, around at the ends.
+    /// Previous and next: on through the ink matches, stopping at the first and the last
+    /// (find-bar.json: the arrow is off there, so "6 of 6" means the end).
     func stepFind(_ delta: Int) {
         let count = findInkHits.count
         guard count > 0 else { return }
-        find.index = ((find.index + delta) % count + count) % count
+        let next = min(max(find.index + delta, 0), count - 1)
+        guard next != find.index else { return }
+        find.index = next
         showFindMatch()
     }
 
@@ -275,6 +278,41 @@ struct NotebookFindBar: View {
     private var count: Int { model.findInkHits.count }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            bar
+            noMatch
+        }
+        // A bar of controls: it grows up to the third accessibility size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, 8)
+        .frame(minHeight: 56)
+        .background(colors.surface)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(search: "Find in this notebook"))
+        .accessibilityIdentifier("find.bar")
+        .task(id: model.find.query) {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            await model.runFind()
+        }
+        .onAppear { focused = model.find.query.isEmpty }
+    }
+
+    /// e2-find-none: what was looked for, and what to try.
+    @ViewBuilder
+    private var noMatch: some View {
+        if count == 0, !model.find.searched.isEmpty, model.find.recognizing == 0, model.find.readingScans == 0 {
+            Text(verbatim: SearchL10n.format("Nothing in this notebook matches “%@”. Check the spelling.", model.find.searched))
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("find.none")
+        }
+    }
+
+    private var bar: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.s2) {
                 field.frame(minWidth: typeSize.isAccessibilitySize ? 320 : 200, maxWidth: typeSize.isAccessibilitySize ? 480 : 320)
@@ -298,26 +336,10 @@ struct NotebookFindBar: View {
                 }
             }
         }
-        // A bar of controls: it grows up to the third accessibility size.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .padding(.vertical, 8)
-        .frame(minHeight: 56)
-        .background(colors.surface)
-        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(search: "Find in this notebook"))
-        .accessibilityIdentifier("find.bar")
-        .task(id: model.find.query) {
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
-            await model.runFind()
-        }
-        .onAppear { focused = model.find.query.isEmpty }
     }
 
     private var field: some View {
-        InkSearchField(Text(search: "Find in this notebook"), text: $model.find.query, cancelLabel: Text("Cancel"),
+        InkSearchField(Text(search: "Find"), text: $model.find.query, cancelLabel: Text("Cancel"),
                        focus: $focused, fieldIdentifier: "find.field") {
             model.stepFind(1)
         }
@@ -348,20 +370,25 @@ struct NotebookFindBar: View {
 
     private var steps: some View {
         HStack(spacing: 0) {
-            stepButton("chevron.up", label: "Previous match", id: "find.previous") { model.stepFind(-1) }
-            stepButton("chevron.down", label: "Next match", id: "find.next") { model.stepFind(1) }
+            stepButton("chevron.up", label: "Previous match", id: "find.previous", on: count > 0 && model.find.index > 0) {
+                model.stepFind(-1)
+            }
+            stepButton("chevron.down", label: "Next match", id: "find.next", on: count > 0 && model.find.index < count - 1) {
+                model.stepFind(1)
+            }
         }
-        .disabled(count == 0)
     }
 
-    private func stepButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
+    /// An arrow, off at the first or last match (find-bar.json); 44 pt.
+    private func stepButton(_ symbol: String, label: String, id: String, on: Bool, action: @escaping () -> Void) -> some View {
         InkTapArea(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(count == 0 ? colors.onSurfaceDisabled : colors.onSurface)
-                .frame(width: 40, height: 40)
+                .foregroundStyle(on ? colors.onSurface : colors.onSurfaceDisabled)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
+        .disabled(!on)
         .accessibilityLabel(Text(search: label))
         .accessibilityIdentifier(id)
     }
