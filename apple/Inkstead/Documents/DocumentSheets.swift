@@ -46,24 +46,21 @@ struct HighlightEditorSheet: View {
                 }
                 // The note comes right after the quote, so it is on screen at
                 // the sheet's first (medium) height on iPhone and iPad.
-                Section("Note") {
-                    TextField("Add a note", text: $note, axis: .vertical)
-                        .lineLimit(3...10)
-                        .focused($noteFocused)
+                Section {
+                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
                         .accessibilityIdentifier("pdf.highlight.note")
                 }
                 Section("Color") {
                     HStack(spacing: Tokens.Spacing.s3) {
                         ForEach(HighlightPalette.all) { entry in
                             let selected = InkColor.normalized(current.color) == entry.hex
-                            Button { model.update(current, color: entry.hex) } label: {
+                            InkTapArea(inList: true) { model.update(current, color: entry.hex) } label: {
                                 Circle()
                                     .fill(entry.color)
                                     .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
                                     .padding(3)
                                     .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
                             }
-                            .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: entry.title))
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
@@ -82,14 +79,14 @@ struct HighlightEditorSheet: View {
                 }
                 Section {
                     if model.allowsCopying, !current.quote.isEmpty {
-                        Button {
+                        InkButton(variant: .quiet) {
                             UIPasteboard.general.string = current.quote
                             model.toast = L10n.tr("Copied with a link to p. \((current.page ?? 0) + 1)")
                         } label: {
                             Label("Copy", systemImage: "doc.on.doc")
                         }
                     }
-                    Button(role: .destructive) {
+                    InkButton(variant: .quietDanger, role: .destructive) {
                         model.delete(current)
                         dismiss()
                     } label: {
@@ -101,7 +98,7 @@ struct HighlightEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save() }
+                    InkBarButton("Done") { save() }
                 }
             }
         }
@@ -172,15 +169,15 @@ struct ExcerptSheet: View {
                     }
                 }
                 Section {
-                    Button {
+                    InkButton(variant: .quiet) {
                         model.copyExcerpt(area)
                         dismiss()
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
-                    Button { picking = true } label: { Label("Send to…", systemImage: "arrowshape.turn.up.right") }
+                    InkButton(variant: .quiet) { picking = true } label: { Label("Send to…", systemImage: "arrowshape.turn.up.right") }
                         .accessibilityIdentifier("excerpt.send")
-                    Button { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
+                    InkButton(variant: .quiet) { sendToCollection() } label: { Label("Add to collection", systemImage: "tray.and.arrow.down") }
                         .accessibilityIdentifier("excerpt.collection")
                 } footer: {
                     Text("Keeps a link back to \(model.title), p. \(area.page + 1)")
@@ -197,7 +194,7 @@ struct ExcerptSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
             }
             .navigationDestination(isPresented: $picking) {
@@ -237,7 +234,7 @@ struct NotePicker: View {
 
     var body: some View {
         List(notes) { entry in
-            Button { onPick(entry.path) } label: {
+            InkTapArea(inList: true) { onPick(entry.path) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: entry.name)
                         .foregroundStyle(colors.onSurface)
@@ -315,7 +312,7 @@ struct PDFExportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker(selection: $kind) {
+                    InkPicker(selection: $kind, kind: .inline) {
                         ForEach(Kind.allCases) { item in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title)
@@ -326,10 +323,9 @@ struct PDFExportSheet: View {
                     } label: {
                         Text("Type")
                     }
-                    .pickerStyle(.inline)
                 }
                 Section {
-                    Toggle("Save next to the original", isOn: $saveNext)
+                    InkToggle("Save next to the original", isOn: $saveNext)
                 } footer: {
                     if refused {
                         Text("This PDF doesn't allow changes, so it can't be exported with your notes. Your notes stay in the Markdown file next to it.")
@@ -343,22 +339,20 @@ struct PDFExportSheet: View {
             // the medium detent too instead of below the fold.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack(spacing: Tokens.Spacing.s3) {
-                    Button {
+                    InkButton(variant: .secondary) {
                         run(share: true)
                     } label: {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.inkSecondary)
                     .disabled(working || refused)
                     .accessibilityIdentifier("export.share")
-                    Button {
+                    InkButton(variant: .primary) {
                         run(share: false)
                     } label: {
                         Label("Export", systemImage: "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.inkPrimary)
                     .disabled(working || refused || !saveNext)
                     .accessibilityIdentifier("export.save")
                 }
@@ -371,7 +365,7 @@ struct PDFExportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
                 if working {
                     ToolbarItem(placement: .confirmationAction) { ProgressView() }
@@ -502,13 +496,13 @@ struct MarginSheet: View {
                     Text("The PDF file is not changed. You can also pull the handle on the page edge.")
                 }
                 Section {
-                    Button("Add margin") {
+                    InkButton("Add margin", variant: .quiet) {
                         model.setMargin(share: width, pages: pages)
                         dismiss()
                     }
                     .accessibilityIdentifier("margin.apply")
                     if pages.contains(where: { model.margin($0) > 0 }) {
-                        Button("Remove margin", role: .destructive) {
+                        InkButton("Remove margin", variant: .quietDanger, role: .destructive) {
                             model.setMargin(share: nil, pages: pages)
                             dismiss()
                         }
@@ -523,7 +517,7 @@ struct MarginSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
             }
         }

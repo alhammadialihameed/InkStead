@@ -46,7 +46,7 @@ struct PDFPageStrip: View {
 
     private func pdfTile(_ index: Int) -> some View {
         let current = index == model.currentPage && model.insertedPageShown == nil
-        return Button {
+        return InkTapArea {
             model.insertedPageShown = nil
             model.jump(toPage: index)
         } label: {
@@ -74,12 +74,11 @@ struct PDFPageStrip: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(index + 1)"))
         .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
-            Button { model.insertPage(after: index) } label: {
+            InkMenuItemButton { model.insertPage(after: index) } label: {
                 Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }
         }
@@ -167,7 +166,7 @@ struct PDFPenTray: View {
 
     /// A pen standing in the tray; the chosen one is lifted out.
     private func trayButton(glyph: TrayGlyph, label: Text, id: String, color: Color, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        InkTapArea(action: action) {
             TrayObject(glyph: glyph, color: color)
                 .frame(width: 34, height: 100)
                 .offset(y: isOn ? 0 : 14)
@@ -177,7 +176,6 @@ struct PDFPenTray: View {
                 .frame(minWidth: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .padding(.bottom, -Tokens.Spacing.s2)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
@@ -186,10 +184,10 @@ struct PDFPenTray: View {
 
     /// All colors of the pen and its widths.
     private func colorWheel(style: InkStyle) -> some View {
-        Menu {
+        InkMenuButton {
             Section {
                 ForEach(pen == .highlighter ? InkPalette.highlighters : InkPalette.pens) { entry in
-                    Button {
+                    InkMenuItemButton {
                         model.setColor(entry.hex, for: pen)
                         if model.tool.penTool == nil { model.tool = .pen(pen) }
                     } label: {
@@ -204,7 +202,7 @@ struct PDFPenTray: View {
             Section("Width") {
                 ForEach(pen.quickWidthsMM, id: \.self) { mm in
                     let width = Float(Units.mm(mm))
-                    Button {
+                    InkMenuItemButton {
                         model.setWidth(width, for: pen)
                     } label: {
                         let title = String(format: "%.1f mm", mm)
@@ -248,15 +246,14 @@ struct SelectionMenu: View {
         VStack(spacing: 0) {
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(HighlightPalette.all) { entry in
-                    Button { model.highlightSelection(color: entry.hex) } label: {
+                    InkTapArea { model.highlightSelection(color: entry.hex) } label: {
                         Circle()
                             .fill(entry.color)
                             .frame(width: 26, height: 26)
-                            .overlay(Circle().strokeBorder(Color.black.opacity(0.10), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
                             .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("\(entry.title) highlight"))
                     .accessibilityIdentifier("pdf.highlight.\(entry.name.lowercased())")
                 }
@@ -290,8 +287,8 @@ struct SelectionMenu: View {
                     cancel()
                 }
                 .disabled(!model.allowsCopying)
-                Menu {
-                    Button(action: cancel) { Label("Cancel selection", systemImage: "xmark") }
+                InkMenuButton {
+                    InkMenuItemButton(action: cancel) { Label("Cancel selection", systemImage: "xmark") }
                 } label: {
                     label("More", symbol: "ellipsis")
                 }
@@ -312,21 +309,19 @@ struct SelectionMenu: View {
     }
 
     private func markButton(_ kind: DocMarkKind, symbol: String, title: String) -> some View {
-        Button { model.markSelection(kind) } label: {
+        InkTapArea { model.markSelection(kind) } label: {
             Image(systemName: symbol)
                 .font(.body.weight(.medium))
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityIdentifier("pdf.mark.\(kind.rawValue)")
     }
 
     private func action(_ title: LocalizedStringKey, symbol: String, id: String, run: @escaping () -> Void) -> some View {
-        Button(action: run) { label(title, symbol: symbol) }
-            .buttonStyle(.plain)
+        InkTapArea(action: run) { label(title, symbol: symbol) }
             .accessibilityIdentifier(id)
     }
 
@@ -372,7 +367,7 @@ struct BackToPagePill: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: onBack) {
+            InkTapArea(action: onBack) {
                 Label {
                     Text("Back to page \(label)")
                 } icon: {
@@ -385,16 +380,14 @@ struct BackToPagePill: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("pdf.backToPage")
-            Button(action: onDismiss) {
+            InkTapArea(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text("Close"))
         }
         .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.12), radius: 12, y: 4))
@@ -531,14 +524,11 @@ struct FlashcardSheet: View {
         NavigationStack {
             Form {
                 Section("Front") {
-                    TextField("Question", text: $front, axis: .vertical)
-                        .lineLimit(1...4)
-                        .focused($frontFocused)
+                    InkTextField(Text("Question"), text: $front, kind: .multiline, focus: $frontFocused)
                         .accessibilityIdentifier("flashcard.front")
                 }
                 Section {
-                    TextField("Answer", text: $back, axis: .vertical)
-                        .lineLimit(2...8)
+                    InkTextField(Text("Answer"), text: $back, kind: .multiline)
                         .accessibilityIdentifier("flashcard.back")
                 } header: {
                     Text("Back")
@@ -550,10 +540,10 @@ struct FlashcardSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    InkBarButton("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add card") {
+                    InkBarButton("Add card") {
                         if onAdd(front, back) { dismiss() }
                     }
                     .disabled(front.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

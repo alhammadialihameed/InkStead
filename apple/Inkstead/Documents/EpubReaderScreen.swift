@@ -425,7 +425,7 @@ struct EpubReaderScreen: View {
                 } description: {
                     Text(verbatim: failure)
                 } actions: {
-                    Button(action: onClose) { backTitle }
+                    InkButton(variant: .secondary, action: onClose) { backTitle }
                 }
                 .background(colors.surface)
             } else {
@@ -570,14 +570,12 @@ struct EpubReaderView: View {
             EpubHighlightSheet(model: model, highlight: highlight)
                 .inkThemed()
         }
-        .alert(
-            "Something went wrong",
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: model.errorMessage ?? "")
-        }
+        .inkAlert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+            message: Text(verbatim: model.errorMessage ?? ""),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
@@ -699,13 +697,13 @@ struct EpubReaderView: View {
     }
 
     private var moreMenu: some View {
-        Menu {
-            Toggle(isOn: $model.scroll) {
+        InkMenuButton {
+            InkToggle(isOn: $model.scroll, kind: .menuItem) {
                 Label("Scroll instead of pages", systemImage: "scroll")
             }
             if let store, let entry = try? store.backend?.item(model.path + ".md") {
                 Divider()
-                Button {
+                InkMenuItemButton {
                     onClose()
                     store.open(entry, from: model.title)
                 } label: {
@@ -822,14 +820,13 @@ private struct EpubFootnoteCard: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button { model.footnote = nil } label: {
+                InkTapArea { model.footnote = nil } label: {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(colors.onSurfaceMuted)
                         .frame(width: Tokens.Size.hitTarget, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(Text("Close"))
             }
             Text(verbatim: footnote.text)
@@ -838,18 +835,16 @@ private struct EpubFootnoteCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             HStack(spacing: Tokens.Spacing.s2) {
-                Button("Go to notes") {
+                InkButton("Go to notes", variant: .secondary) {
                     model.navigator?.go(toHref: footnote.href)
                     model.footnote = nil
                 }
-                .buttonStyle(.inkSecondary)
                 .accessibilityIdentifier("epub.footnote.go")
-                Button("Copy") {
+                InkButton("Copy", variant: .secondary) {
                     UIPasteboard.general.string = footnote.text
                     model.footnote = nil
                     model.toast = L10n.tr("Copied")
                 }
-                .buttonStyle(.inkSecondary)
                 Spacer(minLength: 0)
             }
             .font(.subheadline.weight(.semibold))
@@ -915,7 +910,7 @@ struct EpubContentsPanel: View {
             header
             HStack(spacing: Tokens.Spacing.s1) {
                 ForEach(EpubSidebarTab.allCases) { item in
-                    Button { tab = item } label: {
+                    InkTapArea { tab = item } label: {
                         Text(item.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(tab == item ? colors.accent : colors.onSurfaceMuted)
@@ -926,7 +921,6 @@ struct EpubContentsPanel: View {
                             }
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityAddTraits(tab == item ? [.isSelected, .isButton] : .isButton)
                     .accessibilityIdentifier("epub.tab.\(item.rawValue)")
                 }
@@ -985,14 +979,13 @@ struct EpubContentsPanel: View {
                     .padding(.top, Tokens.Spacing.s1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: onClose) {
+            InkTapArea(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.body.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityLabel(Text("Close"))
             .accessibilityIdentifier("epub.contents.close")
         }
@@ -1009,31 +1002,15 @@ struct EpubContentsPanel: View {
         return line
     }
 
+    /// The Search field element, with the focus when the search opens.
     private var searchField: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Image(systemName: "magnifyingglass").foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
-            TextField("Search in this book", text: $model.searchQuery)
-                .focused($searchFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .onChange(of: model.searchQuery) { _, _ in model.search() }
-                .accessibilityIdentifier("epub.search.field")
-            if !model.searchQuery.isEmpty {
-                Button { model.searchQuery = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 32, height: Tokens.Size.hitTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Clear"))
-            }
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(minHeight: Tokens.Size.hitTarget)
-        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-        .padding(Tokens.Spacing.s4)
+        InkSearchField(Text("Search in this book"), text: $model.searchQuery, cancelLabel: Text("Cancel"), focus: $searchFocused,
+                       fieldIdentifier: "epub.search.field")
+            .submitLabel(.search)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .onChange(of: model.searchQuery) { _, _ in model.search() }
+            .padding(Tokens.Spacing.s4)
     }
 
     private var chapters: some View {
@@ -1064,7 +1041,7 @@ struct EpubContentsPanel: View {
         let meta = self.meta(for: item, isCurrent: isCurrent)
         let split = EpubReaderModel.splitNumber(item.title)
         let number = split.number ?? number.map(String.init)
-        return Button {
+        return InkTapArea {
             if let href = item.href { model.navigator?.go(toHref: href) }
             onClose()
         } label: {
@@ -1096,7 +1073,6 @@ struct EpubContentsPanel: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
@@ -1122,7 +1098,7 @@ struct EpubContentsPanel: View {
             }, id: \.self) { chapter in
                 Section {
                     ForEach(groups[chapter] ?? []) { hit in
-                        Button {
+                        InkTapArea(inList: true) {
                             if let href = hit.href { model.navigator?.go(toHref: href) }
                             onClose()
                         } label: {
@@ -1132,7 +1108,6 @@ struct EpubContentsPanel: View {
                                 .lineLimit(3)
                                 .wholeRowTappable()
                         }
-                        .buttonStyle(.plain)
                     }
                 } header: {
                     HStack {
@@ -1153,7 +1128,7 @@ struct EpubContentsPanel: View {
 
     private var bookmarkList: some View {
         List(model.bookmarks) { bookmark in
-            Button {
+            InkTapArea(inList: true) {
                 if let href = bookmark.href { model.navigator?.go(toHref: href) }
                 onClose()
             } label: {
@@ -1168,10 +1143,9 @@ struct EpubContentsPanel: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .wholeRowTappable()
             }
-            .buttonStyle(.plain)
             .listRowBackground(Color.clear)
             .swipeActions {
-                Button(role: .destructive) { model.remove(bookmark) } label: { Label("Remove bookmark", systemImage: "bookmark.slash") }
+                InkBarButton("Remove bookmark", systemImage: "bookmark.slash", role: .destructive) { model.remove(bookmark) }
             }
         }
         .listStyle(.plain)
@@ -1189,7 +1163,7 @@ struct EpubContentsPanel: View {
 
     private var notes: some View {
         List(model.highlights) { highlight in
-            Button {
+            InkTapArea(inList: true) {
                 model.navigator?.go(toHighlight: highlight)
                 onClose()
             } label: {
@@ -1212,10 +1186,9 @@ struct EpubContentsPanel: View {
                 }
                 .wholeRowTappable()
             }
-            .buttonStyle(.plain)
             .listRowBackground(Color.clear)
             .swipeActions {
-                Button(role: .destructive) { model.delete(highlight) } label: { Label("Delete", systemImage: "trash") }
+                InkBarButton("Delete", systemImage: "trash", role: .destructive) { model.delete(highlight) }
             }
         }
         .listStyle(.plain)
@@ -1286,17 +1259,17 @@ struct EpubTypographyPanel: View {
                     .accessibilityIdentifier("epub.margins")
                 }
                 VStack(spacing: 0) {
-                    Toggle("Justify text", isOn: $model.layout.justify)
+                    InkToggle("Justify text", isOn: $model.layout.justify)
                         .frame(minHeight: Tokens.Size.hitTarget)
                     Divider()
-                    Toggle("Hyphenation", isOn: $model.layout.hyphenate)
+                    InkToggle("Hyphenation", isOn: $model.layout.hyphenate)
                         .frame(minHeight: Tokens.Size.hitTarget)
                     Divider()
-                    Toggle("Two columns in landscape", isOn: $model.layout.twoColumns)
+                    InkToggle("Two columns in landscape", isOn: $model.layout.twoColumns)
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .disabled(model.scroll)
                     Divider()
-                    Toggle("Scroll instead of pages", isOn: $model.scroll)
+                    InkToggle("Scroll instead of pages", isOn: $model.scroll)
                         .frame(minHeight: Tokens.Size.hitTarget)
                 }
                 .font(.subheadline)
@@ -1333,7 +1306,7 @@ struct EpubTypographyPanel: View {
     }
 
     private func sizeButton(smaller: Bool) -> some View {
-        Button {
+        InkTapArea {
             let step = smaller ? -0.1 : 0.1
             model.fontScale = min(3, max(0.5, ((model.fontScale + step) * 10).rounded() / 10))
         } label: {
@@ -1343,14 +1316,13 @@ struct EpubTypographyPanel: View {
                 .frame(width: 64, height: Tokens.Size.hitTarget)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(smaller ? Text("Smaller text") : Text("Larger text"))
         .accessibilityIdentifier(smaller ? "epub.size.smaller" : "epub.size.larger")
     }
 
     private func fontCard(_ font: EpubLayout.Font) -> some View {
         let selected = model.layout.font == font
-        return Button { model.layout.font = font } label: {
+        return InkTapArea { model.layout.font = font } label: {
             VStack(spacing: 2) {
                 Text(verbatim: font == .arabic ? "أب" : "Ag")
                     .font(sample(font))
@@ -1370,7 +1342,6 @@ struct EpubTypographyPanel: View {
                     .strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1)
             )
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(Text(font.title))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("epub.font.\(font.rawValue)")
@@ -1389,7 +1360,7 @@ struct EpubTypographyPanel: View {
     private func themeCard(_ theme: EpubTheme) -> some View {
         let selected = model.theme == theme
         let shown = theme.resolved(appDark: model.appDark, darkPages: model.darkPages)
-        return Button { model.theme = theme } label: {
+        return InkTapArea { model.theme = theme } label: {
             VStack(spacing: Tokens.Spacing.s1) {
                 Text(verbatim: "Aa")
                     .font(.system(.title3, design: .serif))
@@ -1410,7 +1381,6 @@ struct EpubTypographyPanel: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("epub.theme.\(theme.rawValue)")
     }
@@ -1439,9 +1409,9 @@ extension EpubTheme {
         }
     }
 
-    var background: Color { Color(hex: UInt32(pageHex)) }
+    var background: Color { Color(hex: UInt32(pageHex)) } // ink-content: the reader theme's page color
 
-    var text: Color { Color(hex: UInt32(textHex)) }
+    var text: Color { Color(hex: UInt32(textHex)) } // ink-content: the reader theme's text color
 }
 
 /// Color and note of an EPUB highlight (DOC-09).
@@ -1477,36 +1447,33 @@ struct EpubHighlightSheet: View {
                         .lineLimit(4)
                 }
                 // Right after the quote: on screen at the sheet's first height.
-                Section("Note") {
-                    TextField("Add a note", text: $note, axis: .vertical)
-                        .lineLimit(3...10)
-                        .focused($noteFocused)
+                Section {
+                    InkTextField(Text("Note"), text: $note, prompt: Text("Add a note"), kind: .multiline, focus: $noteFocused)
                         .accessibilityIdentifier("epub.highlight.note")
                 }
                 Section("Color") {
                     HStack(spacing: Tokens.Spacing.s3) {
                         ForEach(HighlightPalette.all) { entry in
                             let selected = InkColor.normalized(current.color) == entry.hex
-                            Button { model.update(current, color: entry.hex) } label: {
+                            InkTapArea(inList: true) { model.update(current, color: entry.hex) } label: {
                                 Circle()
                                     .fill(entry.color)
                                     .frame(width: Tokens.Size.swatch, height: Tokens.Size.swatch)
                                     .padding(3)
                                     .overlay(Circle().strokeBorder(selected ? colors.accent : colors.outline, lineWidth: selected ? 2 : 1))
                             }
-                            .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: entry.title))
                         }
                     }
                 }
                 Section {
-                    Button {
+                    InkButton(variant: .quiet) {
                         UIPasteboard.general.string = current.quote
                         model.toast = L10n.tr("Copied")
                     } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
-                    Button(role: .destructive) {
+                    InkButton(variant: .quietDanger, role: .destructive) {
                         model.delete(current)
                         dismiss()
                     } label: {
@@ -1518,7 +1485,7 @@ struct EpubHighlightSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    InkBarButton("Done") {
                         if note != loadedNote { model.update(current, note: note) }
                         dismiss()
                     }

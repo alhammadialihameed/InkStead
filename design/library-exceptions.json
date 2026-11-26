@@ -145,53 +145,6 @@
     "apple/Inkstead/Design/InkEmptyState.swift": {
       "raw-control": 2
     },
-    "apple/Inkstead/Documents/DocumentImport.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Documents/DocumentReaderScreen.swift": {
-      "raw-control": 4
-    },
-    "apple/Inkstead/Documents/DocumentSheets.swift": {
-      "raw-control": 18
-    },
-    "apple/Inkstead/Documents/DocumentSidebar.swift": {
-      "fixed-color": 1,
-      "raw-control": 27,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Documents/EpubNavigatorController.swift": {
-      "fixed-color": 3
-    },
-    "apple/Inkstead/Documents/EpubReaderScreen.swift": {
-      "fixed-color": 2,
-      "raw-control": 30
-    },
-    "apple/Inkstead/Documents/PDFExcerptViews.swift": {
-      "fixed-color": 1,
-      "raw-control": 3
-    },
-    "apple/Inkstead/Documents/PDFKitContainer.swift": {
-      "fixed-color": 3
-    },
-    "apple/Inkstead/Documents/PDFPageOverlayView.swift": {
-      "fixed-color": 2,
-      "raw-control": 2
-    },
-    "apple/Inkstead/Documents/PDFReaderModel.swift": {
-      "fixed-color": 4
-    },
-    "apple/Inkstead/Documents/PDFReaderParts.swift": {
-      "fixed-color": 1,
-      "raw-control": 17
-    },
-    "apple/Inkstead/Documents/PDFReaderUI.swift": {
-      "raw-control": 25,
-      "token-opacity": 1
-    },
-    "apple/Inkstead/Documents/ReaderOutlineAndPages.swift": {
-      "fixed-color": 2,
-      "raw-control": 15
-    },
     "apple/Inkstead/Editor/DeletedPages.swift": {
       "raw-control": 3
     },

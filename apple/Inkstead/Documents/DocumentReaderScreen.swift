@@ -59,7 +59,7 @@ struct PDFReaderScreen: View {
                 } description: {
                     Text("Inkstead can't read this file. If it opens in another app, import a fresh copy.")
                 } actions: {
-                    Button(action: onClose) { backTitle }
+                    InkButton(variant: .secondary, action: onClose) { backTitle }
                 }
                 .background(colors.surface)
             } else {
@@ -132,9 +132,8 @@ struct PDFReaderScreen: View {
             Text("This PDF is protected with a password")
                 .font(.headline)
                 .foregroundStyle(colors.onSurface)
-            SecureField("Password", text: $password)
+            InkTextField(Text("Password"), text: $password, kind: .password, leftToRight: true)
                 .textContentType(.password)
-                .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 320)
                 .onSubmit { unlock(document) }
                 .accessibilityIdentifier("pdf.password")
@@ -144,10 +143,8 @@ struct PDFReaderScreen: View {
                     .foregroundStyle(colors.danger)
             }
             HStack {
-                Button(action: onClose) { backTitle }
-                    .buttonStyle(.inkSecondary)
-                Button("Open") { unlock(document) }
-                    .buttonStyle(.inkPrimary)
+                InkButton(variant: .secondary, action: onClose) { backTitle }
+                InkButton("Open") { unlock(document) }
                     .disabled(password.isEmpty)
             }
         }
