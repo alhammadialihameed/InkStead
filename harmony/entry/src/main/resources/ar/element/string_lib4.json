@@ -235,6 +235,58 @@
     {
       "name": "lib4_back",
       "value": "رجوع"
+    },
+    {
+      "name": "lib4_select",
+      "value": "تحديد"
+    },
+    {
+      "name": "lib4_selected",
+      "value": "%s محددة"
+    },
+    {
+      "name": "lib4_select_all",
+      "value": "تحديد الكل"
+    },
+    {
+      "name": "lib4_pin",
+      "value": "تثبيت"
+    },
+    {
+      "name": "lib4_unpin",
+      "value": "إلغاء التثبيت"
+    },
+    {
+      "name": "lib4_color",
+      "value": "اللون"
+    },
+    {
+      "name": "lib4_export",
+      "value": "تصدير"
+    },
+    {
+      "name": "lib4_delete",
+      "value": "حذف"
+    },
+    {
+      "name": "lib4_new_in_folder",
+      "value": "جديد في هذا المجلد"
+    },
+    {
+      "name": "lib4_move_here",
+      "value": "انقل إلى هنا"
+    },
+    {
+      "name": "lib4_move_many",
+      "value": "نقل العناصر المحددة (%s)"
+    },
+    {
+      "name": "lib4_many_to_trash",
+      "value": "نُقلت العناصر المحددة (%s) إلى المهملات"
+    },
+    {
+      "name": "lib4_select_hint",
+      "value": "اختر ما تنقله إلى «%s» ثم اضغط نقل."
     }
   ]
 }

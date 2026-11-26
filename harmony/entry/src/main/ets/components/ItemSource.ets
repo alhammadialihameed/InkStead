@@ -61,10 +61,13 @@ export function itemKey(item: LibraryItem): string {
 /** No folder chosen yet in the Move sheet (no path starts with '/'). */
 export const NO_MOVE_TARGET: string = '/';
 
-/** Whether `path` can take the item at `movingPath` from `currentParent`: not where it is now, nor into itself. */
-export function moveAllowed(path: string, movingPath: string, currentParent: string): boolean {
+/**
+ * Whether `path` can take the items at `movingPaths` from `currentParent`: not where they are now, nor into one of
+ * them or its folders.
+ */
+export function moveAllowed(path: string, movingPaths: string[], currentParent: string): boolean {
   if (path === NO_MOVE_TARGET || path === currentParent) {
     return false;
   }
-  return !(movingPath.length > 0 && (path === movingPath || path.startsWith(movingPath + '/')));
+  return !movingPaths.some((m: string) => m.length > 0 && (path === m || path.startsWith(m + '/')));
 }

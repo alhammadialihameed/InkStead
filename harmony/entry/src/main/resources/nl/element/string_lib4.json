@@ -235,6 +235,58 @@
     {
       "name": "lib4_back",
       "value": "Terug"
+    },
+    {
+      "name": "lib4_select",
+      "value": "Selecteren"
+    },
+    {
+      "name": "lib4_selected",
+      "value": "%s geselecteerd"
+    },
+    {
+      "name": "lib4_select_all",
+      "value": "Alles selecteren"
+    },
+    {
+      "name": "lib4_pin",
+      "value": "Vastzetten"
+    },
+    {
+      "name": "lib4_unpin",
+      "value": "Losmaken"
+    },
+    {
+      "name": "lib4_color",
+      "value": "Kleur"
+    },
+    {
+      "name": "lib4_export",
+      "value": "Exporteren"
+    },
+    {
+      "name": "lib4_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "lib4_new_in_folder",
+      "value": "Nieuw in deze map"
+    },
+    {
+      "name": "lib4_move_here",
+      "value": "Hierheen verplaatsen"
+    },
+    {
+      "name": "lib4_move_many",
+      "value": "%s items verplaatsen"
+    },
+    {
+      "name": "lib4_many_to_trash",
+      "value": "%s items naar de prullenbak verplaatst"
+    },
+    {
+      "name": "lib4_select_hint",
+      "value": "Kies wat naar ‘%s’ moet en tik dan op Verplaatsen."
     }
   ]
 }
