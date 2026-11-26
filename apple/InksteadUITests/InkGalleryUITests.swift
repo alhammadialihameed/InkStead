@@ -71,6 +71,15 @@ final class InkGalleryUITests: XCTestCase {
         "testRecognitionPicksAnAlternativeAndInserts": "Recognition result",
         "testTheAskCardSendsAQuestionAndPutsTheAnswerOnThePage": "Ask card",
         "testViewTabsChooseAndActionItemsCheck": "Note views panel",
+        "testTheCameraFlashSwitchesAndTheShutterTakesAPage": "Camera controls",
+        "testCropRatiosChooseOneAndTheCornerIsNamed": "Crop handles",
+        "testPairingReadsItsDigitsAndTheCameraReadsTheCode": "QR pairing",
+        "testARecoveryWordIsCheckedWhenTypedBack": "Recovery code",
+        "testDeviceRowsReadTheirStateAndOpen": "Device row",
+        "testTheRoleChipChangesARoleAndARequestIsLetIn": "Sharing row",
+        "testAuthorsCanBeHidden": "Author colors",
+        "testTheLockSaysWhyItDidNotUnlock": "App lock",
+        "testOnboardingContinueWaitsForAChoice": "Onboarding step",
         "testTheTrayChoosesPensAndAColorTakesTheBallpoint": "Tool tray",
         "testThePenBoxChoosesSavesAndMoves": "Pen box",
         "testTheColorPickerSwitchesTabsAndChooses": "Color picker",
@@ -941,6 +950,100 @@ final class InkGalleryUITests: XCTestCase {
         app.buttons["gallery.views.item"].tap()
         app.buttons["Update"].firstMatch.tap()
         XCTAssertEqual(app.staticTexts["gallery.views.log"].label, "Tab 1, item done, updated 1")
+    }
+
+    // MARK: Group 9 Security, devices, sharing and onboarding
+
+    /// Camera controls: Flash is a switch; the shutter takes a page; the waiting shutter is dimmed.
+    func testTheCameraFlashSwitchesAndTheShutterTakesAPage() {
+        let flash = app.descendants(matching: .any)["gallery.camera.flash"]
+        XCTAssertTrue(flash.waitForExistence(timeout: 3))
+        XCTAssertEqual(flash.value as? String, "Off")
+        flash.tap()
+        XCTAssertEqual(flash.value as? String, "On")
+        app.buttons["gallery.camera.shutter"].tap()
+        XCTAssertEqual(app.staticTexts["gallery.camera.log"].label, "Flash on, pages 4, opened 0")
+        XCTAssertEqual(app.buttons["gallery.camera.last"].label, "4 pages, open review")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Take page'")).element(boundBy: 1).isEnabled)
+    }
+
+    /// Crop handles: a corner is named; the ratios choose one.
+    func testCropRatiosChooseOneAndTheCornerIsNamed() {
+        let corner = app.descendants(matching: .any)["gallery.crop.corner"]
+        XCTAssertTrue(corner.waitForExistence(timeout: 3))
+        XCTAssertEqual(corner.label, "Top left corner")
+        XCTAssertTrue(app.buttons["Square"].firstMatch.isSelected)
+        app.buttons["4:3"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["4:3"].firstMatch.isSelected)
+        XCTAssertEqual(app.staticTexts["gallery.crop.log"].label, "Corner moved 0, ratio 2")
+    }
+
+    /// QR pairing: the digits are read one by one in two groups; the camera says when the code is read.
+    func testPairingReadsItsDigitsAndTheCameraReadsTheCode() {
+        let digits = app.staticTexts["gallery.pairing.digits"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 3))
+        XCTAssertEqual(digits.label, "4 8 2, 9 1 3")
+        XCTAssertTrue(app.descendants(matching: .any)["Word 1, harbor"].exists)
+        let camera = app.descendants(matching: .any)["gallery.pairing.camera"]
+        camera.tap()
+        XCTAssertEqual(camera.label, "Code read")
+    }
+
+    /// Recovery code: the twelve words read with their numbers; a word typed back is checked.
+    func testARecoveryWordIsCheckedWhenTypedBack() {
+        XCTAssertTrue(app.descendants(matching: .any)["9, ripple"].waitForExistence(timeout: 3))
+        let field = app.textFields.firstMatch
+        field.tap()
+        field.typeText("ripple")
+        XCTAssertEqual(app.staticTexts["gallery.recovery.log"].label, "Word 9 right")
+    }
+
+    /// Device row: the state is read in words; a row opens; a device being revoked is dimmed.
+    func testDeviceRowsReadTheirStateAndOpen() {
+        let phone = app.buttons["gallery.device.phone"]
+        XCTAssertTrue(phone.waitForExistence(timeout: 3))
+        XCTAssertTrue(phone.label.contains("Syncing"), phone.label)
+        phone.tap()
+        XCTAssertEqual(app.staticTexts["gallery.device.log"].label, "Opened iPhone")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mac'")).firstMatch.isEnabled)
+    }
+
+    /// Sharing row: the role chip opens the roles; a join request is let in.
+    func testTheRoleChipChangesARoleAndARequestIsLetIn() {
+        let role = app.buttons["Role"].firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 3))
+        role.tap()
+        app.buttons["Can view"].firstMatch.tap()
+        app.buttons["Let in"].firstMatch.tap()
+        XCTAssertEqual(app.staticTexts["gallery.sharing.log"].label, "Noor Can view, request let in")
+    }
+
+    /// Author colors: Hide turns the colors off.
+    func testAuthorsCanBeHidden() {
+        let hide = app.buttons["Hide"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 3))
+        hide.tap()
+        XCTAssertEqual(app.staticTexts["gallery.authors.log"].label, "Authors hidden")
+    }
+
+    /// App lock: a failed Face ID says why and offers the passcode.
+    func testTheLockSaysWhyItDidNotUnlock() {
+        let unlock = app.buttons["Unlock with Face ID"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 3))
+        unlock.tap()
+        XCTAssertEqual(app.staticTexts["gallery.lock.log"].label, "Tries 1")
+        XCTAssertTrue(app.buttons["Use passcode"].firstMatch.exists)
+    }
+
+    /// Onboarding step: Continue waits for a choice, then moves on.
+    func testOnboardingContinueWaitsForAChoice() {
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3))
+        XCTAssertFalse(next.isEnabled)
+        app.buttons["Left"].firstMatch.tap()
+        XCTAssertTrue(next.isEnabled)
+        next.tap()
+        XCTAssertEqual(app.staticTexts["gallery.onboarding.log"].label, "Step 3, hand Left")
     }
 
     // MARK: Group 5, batch B
