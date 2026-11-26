@@ -118,6 +118,7 @@ final class InkGalleryUITests: XCTestCase {
         "testTheLookUpCardOffersItsWaysOn": "Look up card",
         "testSearchResultsOpenTheCardAHitAndPlay": "Search result",
         "testTheTrashRowRestoresAndAsksToDelete": "Trash row",
+        "testTheTrashRowStacksAtTheLargestTextSize": "Trash row",
         "testTheVersionTimelineChoosesAndShowsChanges": "Version history",
         "testQuickCaptureStartsANotebook": "Quick capture",
         "testTemplateTilesChooseOne": "Template tile",
@@ -386,6 +387,11 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertTrue(georgia.isSelected)
         app.buttons["More fonts…"].firstMatch.tap()
         XCTAssertEqual(app.staticTexts["gallery.fonts.more"].label, "More opened 1")
+        // The catalog's Get is a 44 pt target (the audit once measured only its glyphs).
+        let get = app.buttons["Get"].firstMatch
+        scrollTo(get)
+        XCTAssertGreaterThanOrEqual(get.frame.height, 44 - 0.001)
+        XCTAssertGreaterThanOrEqual(get.frame.width, 44 - 0.001)
     }
 
     /// Calendar: the week strip opens a day; the year reads as one summary.
@@ -844,6 +850,19 @@ final class InkGalleryUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["gallery.trash.log"].label, "Trash restored")
         app.buttons["Delete permanently"].firstMatch.tap()
         XCTAssertEqual(app.staticTexts["gallery.trash.log"].label, "Trash asks to delete")
+    }
+
+    /// Trash row at the largest text size: Restore and Delete permanently stack, Restore first, each a 44 pt target.
+    func testTheTrashRowStacksAtTheLargestTextSize() {
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let restore = app.buttons["Restore"].firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 10))
+        let delete = app.buttons["Delete permanently"].firstMatch
+        XCTAssertLessThanOrEqual(restore.frame.maxY, delete.frame.minY + 1, "Restore above Delete permanently")
+        XCTAssertGreaterThanOrEqual(delete.frame.height, 44 - 0.001)
+        XCTAssertTrue(app.staticTexts["5 days left"].exists)
     }
 
     /// Version history: choosing a row selects it; Show changes shows the legend in words.
