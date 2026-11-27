@@ -9,6 +9,9 @@ final class FoldUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the hinge is the iPhone Duo's")
+        // Upright: the app is portrait only on iPhone; a turn left by an earlier test turns only the tests' frames,
+        // and the fold line with them (run 4: the library "on the fold" at the wrong line).
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
     }
 
     @MainActor
