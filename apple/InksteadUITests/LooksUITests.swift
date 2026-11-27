@@ -10,12 +10,21 @@ final class LooksUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func tearDown() {
+        MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     private func tile(_ app: XCUIApplication, _ kind: String, startingWith name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "library.\(kind)", name)).firstMatch
     }
 
     private func menu(_ app: XCUIApplication, on element: XCUIElement, choose id: String) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) not found")
+        // All notes lists every note now (decision 4): a tile further down is made once scrolled to.
+        for _ in 0..<6 where !(element.waitForExistence(timeout: 3) && element.isHittable) {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) not found")
         element.press(forDuration: 1.2)
         let item = app.buttons[id].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(id) not in the menu")
