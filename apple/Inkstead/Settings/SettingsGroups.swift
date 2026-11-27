@@ -860,14 +860,14 @@ private struct GroupSections: View {
             .disabled(!SystemAuth.isAvailable && !value.on)
             .accessibilityIdentifier("applock.toggle")
             .settingsRow("applock.toggle")
-            InkToggle(isOn: Binding(get: { value.quickCapture }, set: { lock.setQuickCapture($0) })) {
+            InkToggle(isOn: Binding(get: { value.quickCapture }, set: { on in Task { await lock.setQuickCapture(on) } })) {
                 SettingLabel("Allow quick capture while locked", detail: "A new blank note opens, nothing else shows", scope: .thisDevice)
             }
             .disabled(!value.on)
             .accessibilityIdentifier("applock.quickCapture")
             .settingsRow("applock.quickCapture")
             // Flow 8: one value row in App lock, as the other choices of the sheet.
-            InkPicker(selection: Binding(get: { AppLockAfter(rawValue: value.afterMinutes) ?? .immediately }, set: { lock.setAfter($0) })) {
+            InkPicker(selection: Binding(get: { AppLockAfter(rawValue: value.afterMinutes) ?? .immediately }, set: { after in Task { await lock.setAfter(after) } })) {
                 ForEach(AppLockAfter.allCases) { Text(verbatim: AppLockSettingsText.after($0)).tag($0) }
             } label: {
                 SettingLabel(Text(verbatim: EL.tr("Lock after")), scope: .thisDevice)

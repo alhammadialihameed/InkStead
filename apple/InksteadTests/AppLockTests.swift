@@ -67,13 +67,13 @@ final class AppLockTests: XCTestCase {
         XCTAssertFalse(AppLockRules.capturesWhileLocked(AppLockValue(on: true, quickCapture: false)))
     }
 
-    func testTheControllerLocksOnLaunchOnlyWhenOn() {
+    func testTheControllerLocksOnLaunchOnlyWhenOn() async {
         XCTAssertFalse(AppLockController(defaults: defaults).isLocked)
         defaults.set(AppLockRules.json(AppLockValue(on: true, afterMinutes: 15)), forKey: AppLockRules.key)
         let controller = AppLockController(defaults: defaults)
         XCTAssertTrue(controller.isLocked)
         XCTAssertEqual(controller.value.afterMinutes, 15)
-        controller.setQuickCapture(false)
+        await controller.setQuickCapture(false)
         XCTAssertEqual(AppLockRules.parse(defaults.string(forKey: AppLockRules.key)).quickCapture, false)
         XCTAssertFalse(controller.capturesWhileLocked)
     }
