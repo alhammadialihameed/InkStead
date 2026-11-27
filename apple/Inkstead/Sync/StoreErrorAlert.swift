@@ -86,3 +86,35 @@ struct SheetCloseButton: View {
         }
     }
 }
+
+/// A failure shown in place, where the person is looking (flow 7: own
+/// server, the six words, restore): the danger triangle, what happened in
+/// a few words, and the reason under it.
+struct SyncInlineError: View {
+    let title: LocalizedStringKey
+    let message: String
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                Text(verbatim: message)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(colors.danger)
+        }
+        .padding(Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.dangerContainer))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sync.inlineError")
+    }
+}

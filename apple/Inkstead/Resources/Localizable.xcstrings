@@ -33211,6 +33211,788 @@
           }
         }
       }
+    },
+    "Under a second · 14 days free, then from the App Store" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أقل من ثانية · ١٤ يومًا مجانًا، ثم من App Store"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under a second · 14 days free, then from the App Store"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binnen een seconde · 14 dagen gratis, daarna via de App Store"
+          }
+        }
+      }
+    },
+    "Not available yet: the hosted service isn't running." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير متاح بعد: الخدمة المستضافة لا تعمل بعد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available yet: the hosted service isn't running."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog niet beschikbaar: de gehoste dienst draait nog niet."
+          }
+        }
+      }
+    },
+    "Google Drive, OneDrive, Dropbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive وOneDrive وDropbox"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive, OneDrive, Dropbox"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google Drive, OneDrive, Dropbox"
+          }
+        }
+      }
+    },
+    "inkstead-sync, WebDAV or Nextcloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inkstead-sync أو WebDAV أو Nextcloud"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inkstead-sync, WebDAV or Nextcloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inkstead-sync, WebDAV of Nextcloud"
+          }
+        }
+      }
+    },
+    "No server, no account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بلا خادم ولا حساب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No server, no account"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen server, geen account"
+          }
+        }
+      }
+    },
+    "Scan the code that Add a device shows there, or type six words" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسح الرمز الذي تعرضه «إضافة جهاز» هناك، أو اكتب ست كلمات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the code that Add a device shows there, or type six words"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan de code die Apparaat toevoegen daar toont, of typ zes woorden"
+          }
+        }
+      }
+    },
+    "When you no longer have your other devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عندما لا تعود أجهزتك الأخرى معك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you no longer have your other devices"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je je andere apparaten niet meer hebt"
+          }
+        }
+      }
+    },
+    "%@ keeps the notes it has, but gets no new changes and can't send any. Your other devices get a new key it does not have. If it connects again, it is offered to delete its copy. To use it again, add it as a new device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتفظ %@ بالملاحظات التي لديه، لكنه لا يتلقى تغييرات جديدة ولا يستطيع إرسال أي تغيير. تحصل أجهزتك الأخرى على مفتاح جديد ليس لديه. إذا اتصل مجددًا، يُعرض عليه حذف نسخته. لاستخدامه مرة أخرى، أضفه كجهاز جديد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ keeps the notes it has, but gets no new changes and can't send any. Your other devices get a new key it does not have. If it connects again, it is offered to delete its copy. To use it again, add it as a new device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ houdt de notities die het heeft, maar krijgt geen nieuwe wijzigingen meer en kan er geen versturen. Je andere apparaten krijgen een nieuwe sleutel die het niet heeft. Maakt het weer verbinding, dan wordt aangeboden de kopie te verwijderen. Wil je het weer gebruiken, voeg het dan toe als nieuw apparaat."
+          }
+        }
+      }
+    },
+    "Revoke asks for Face ID or your passcode first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطلب الإلغاء أولًا Face ID أو رمز الدخول."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoke asks for Face ID or your passcode first."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intrekken vraagt eerst om Face ID of je toegangscode."
+          }
+        }
+      }
+    },
+    "Your other devices keep syncing with each other. You can join again later with Add a device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستمر أجهزتك الأخرى في المزامنة فيما بينها. يمكنك الانضمام مجددًا لاحقًا عبر «إضافة جهاز»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other devices keep syncing with each other. You can join again later with Add a device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je andere apparaten blijven onderling synchroniseren. Je kunt later weer meedoen met Apparaat toevoegen."
+          }
+        }
+      }
+    },
+    "%@ revoked. Your other devices have a new key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم إلغاء %@. لدى أجهزتك الأخرى مفتاح جديد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ revoked. Your other devices have a new key."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ingetrokken. Je andere apparaten hebben een nieuwe sleutel."
+          }
+        }
+      }
+    },
+    "Your server can't be reached." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى خادمك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your server can't be reached."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je server is niet bereikbaar."
+          }
+        }
+      }
+    },
+    "Use WebDAV or Nextcloud instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم WebDAV أو Nextcloud بدلًا من ذلك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use WebDAV or Nextcloud instead"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik in plaats daarvan WebDAV of Nextcloud"
+          }
+        }
+      }
+    },
+    "Skip checking the code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخطي التحقق من الرمز؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip checking the code?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle van de code overslaan?"
+          }
+        }
+      }
+    },
+    "If something is written down wrong, the code won't work when you need it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كُتب شيء بشكل خاطئ، فلن يعمل الرمز عندما تحتاج إليه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If something is written down wrong, the code won't work when you need it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staat er iets verkeerd opgeschreven, dan werkt de code niet als je hem nodig hebt."
+          }
+        }
+      }
+    },
+    "Type it back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتبه مرة أخرى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type it back"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terugtypen"
+          }
+        }
+      }
+    },
+    "Skip for now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخطَّ الآن"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip for now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu overslaan"
+          }
+        }
+      }
+    },
+    "Check your recovery code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقق من رمز الاسترداد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your recovery code"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer je herstelcode"
+          }
+        }
+      }
+    },
+    "Type two of the words, so you know your copy is right." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب كلمتين من الكلمات، لتتأكد من أن نسختك صحيحة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type two of the words, so you know your copy is right."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ twee van de woorden, zodat je weet dat je kopie klopt."
+          }
+        }
+      }
+    },
+    "Type two of the groups, so you know your copy is right." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب مجموعتين من المجموعات، لتتأكد من أن نسختك صحيحة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type two of the groups, so you know your copy is right."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ twee van de groepen, zodat je weet dat je kopie klopt."
+          }
+        }
+      }
+    },
+    "Words %lld and %lld of %lld." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكلمتان %lld و%lld من %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Words %lld and %lld of %lld."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woorden %lld en %lld van %lld."
+          }
+        }
+      }
+    },
+    "Groups %lld and %lld of %lld." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجموعتان %lld و%lld من %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groups %lld and %lld of %lld."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groepen %lld en %lld van %lld."
+          }
+        }
+      }
+    },
+    "Group %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجموعة %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groep %lld"
+          }
+        }
+      }
+    },
+    "That doesn't match the code. Look at your copy again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا لا يطابق الرمز. انظر إلى نسختك مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That doesn't match the code. Look at your copy again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dat komt niet overeen met de code. Kijk nog eens naar je kopie."
+          }
+        }
+      }
+    },
+    "Check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleren"
+          }
+        }
+      }
+    },
+    "Save as file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ كملف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as file"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaren als bestand"
+          }
+        }
+      }
+    },
+    "Recovery code copied. The clipboard clears in 1 minute." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم نسخ رمز الاسترداد. تُمسح الحافظة بعد دقيقة واحدة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recovery code copied. The clipboard clears in 1 minute."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herstelcode gekopieerd. Het klembord wordt over 1 minuut gewist."
+          }
+        }
+      }
+    },
+    "Inkstead recovery code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رمز استرداد Inkstead"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead recovery code"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead-herstelcode"
+          }
+        }
+      }
+    },
+    "If you lose every device, this code is the only way back to your notes. Keep it with your important papers." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا فقدت كل أجهزتك، فهذا الرمز هو الطريق الوحيد للعودة إلى ملاحظاتك. احفظه مع أوراقك المهمة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you lose every device, this code is the only way back to your notes. Keep it with your important papers."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raak je al je apparaten kwijt, dan is deze code de enige weg terug naar je notities. Bewaar hem bij je belangrijke papieren."
+          }
+        }
+      }
+    },
+    "Test again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختبر مرة أخرى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test again"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw testen"
+          }
+        }
+      }
+    },
+    "No answer from the server within 10 seconds. It may be down or out of reach from this network." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا رد من الخادم خلال ١٠ ثوانٍ. ربما هو متوقف أو لا يمكن الوصول إليه من هذه الشبكة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No answer from the server within 10 seconds. It may be down or out of reach from this network."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen antwoord van de server binnen 10 seconden. Misschien ligt hij plat of is hij vanaf dit netwerk niet bereikbaar."
+          }
+        }
+      }
+    },
+    "Open my library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح مكتبتي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open my library"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mijn bibliotheek openen"
+          }
+        }
+      }
+    },
+    "Continue where you left off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تابع من حيث توقفت."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue where you left off."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga verder waar je gebleven was."
+          }
+        }
+      }
+    },
+    "%@, on %@, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@، على %2$@، %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, on %@, %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, op %2$@, %3$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
