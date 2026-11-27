@@ -782,7 +782,7 @@ struct FolderScreen: View {
             // Decision 4: All notes is every note across the folders; a folder is its own items. Pinned first in
             // both (decision 5: no separate Pinned section, the badge says it).
             let all: (notes: [LibraryEntry], hasFolders: Bool)? = isRoot ? AllNotes.list(backend, sort: sort) : nil
-            let items = all?.notes ?? AllNotes.pinnedFirst((try? backend.listFolder(path, sort: sort)) ?? [], foldersFirst: sort.foldersFirst)
+            let items = all?.notes ?? AllNotes.pinnedFirst(AllNotes.markPinned((try? backend.listFolder(path, sort: sort)) ?? [], backend), foldersFirst: sort.foldersFirst)
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []

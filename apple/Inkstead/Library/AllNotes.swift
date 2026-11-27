@@ -11,6 +11,9 @@ enum AllNotes {
 
     /// Every note, notebook and file under the library's top, sorted as `sort` asks, pinned first.
     static func list(_ backend: LibraryBackend, sort: SortSpec) -> (notes: [LibraryEntry], hasFolders: Bool) {
+        // The pin is read from the library's pinned list: a listed item may not carry it (batch 3: a notebook pinned
+        // from its menu didn't lead All notes).
+        let pinned = pinnedPaths(backend)
         var notes: [LibraryEntry] = []
         var folders = [""]
         var visited = 0
@@ -23,11 +26,28 @@ enum AllNotes {
                     hasFolders = true
                     folders.append(entry.path)
                 } else if notes.count < entryLimit {
+                    var entry = entry
+                    if pinned.contains(entry.path) { entry.pinned = true }
                     notes.append(entry)
                 }
             }
         }
         return (sorted(notes, by: sort), hasFolders)
+    }
+
+    /// The paths of the pinned items.
+    static func pinnedPaths(_ backend: LibraryBackend) -> Set<String> {
+        Set(((try? backend.pinnedItems()) ?? []).map(\.path))
+    }
+
+    /// `entries` with their pins from the library's pinned list.
+    static func markPinned(_ entries: [LibraryEntry], _ backend: LibraryBackend) -> [LibraryEntry] {
+        let pinned = pinnedPaths(backend)
+        return entries.map { entry in
+            var entry = entry
+            if pinned.contains(entry.path) { entry.pinned = true }
+            return entry
+        }
     }
 
     /// How many notes All notes lists, for the sidebar's count.
