@@ -106,6 +106,9 @@ struct FolderScreen: View {
     @State private var clash: NameClash?
     /// New folder's sheet (decision 19 B).
     @State private var creatingFolder = false
+    /// The folder just made, opened once its sheet is gone: a push while the sheet is still closing can be dropped
+    /// on an iPad (batch 3: "Create did not open Lab").
+    @State private var createdFolder: LibraryEntry?
     @State private var moving: LibraryEntry?
     @State private var importing = false
     @State private var savingWebPage = false
@@ -220,8 +223,13 @@ struct FolderScreen: View {
                     },
                 ]
             )
-            .sheet(isPresented: $creatingFolder) {
-                NewFolderSheet(parent: path) { navigator.push(.folder($0.path)) }
+            .sheet(isPresented: $creatingFolder, onDismiss: {
+                if let folder = createdFolder {
+                    createdFolder = nil
+                    navigator.push(.folder(folder.path))
+                }
+            }) {
+                NewFolderSheet(parent: path) { createdFolder = $0 }
                     .environment(store)
                     .inkThemed()
             }
