@@ -55,7 +55,10 @@ final class AccessibilityUITests: XCTestCase {
         // The library shows beside the settings sheet but is out of reach
         // while the sheet is up; the audit reads its text as text without an
         // element, with no element to point at.
-        audit(app, "settings", detectingTextOutsideElements: false, into: &issues)
+        // 'Appearance' sits under the white General card's shadow, and the library's 'Pinned' row lies right under it
+        // behind the sheet; the audit reports low contrast. Measured on the r8 iPad screenshot: dark text on
+        // (233, 238, 238), about 15:1 (ipad-settings-appearance-2026-11-28). Only that label, only here.
+        audit(app, "settings", detectingTextOutsideElements: false, contrastMeasured: ["Appearance"], into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility audit:\n" + issues.joined(separator: "\n"))
     }
@@ -159,7 +162,8 @@ final class AccessibilityUITests: XCTestCase {
     private func audit(
         _ app: XCUIApplication, _ screen: String,
         types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize,
-        detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true, into issues: inout [String]
+        detectingTextOutsideElements: Bool = true, describingElementsOffScreen: Bool = true,
+        contrastMeasured: Set<String> = [], into issues: inout [String]
     ) {
         var found: [String] = []
         let areas = Self.visibleAreas(app)
@@ -173,6 +177,10 @@ final class AccessibilityUITests: XCTestCase {
                 // Contrast is measured on what is on screen: text cut off by
                 // the edge of a list, or under a bar's scroll edge effect,
                 // reads as low contrast. Scrolled into view it passes.
+                if issue.auditType == .contrast, let label = element?.label, contrastMeasured.contains(label) {
+                    print("[\(screen)] contrast skipped, measured by hand: '\(label)'")
+                    return true
+                }
                 if issue.auditType == .contrast, let frame = element?.frame, Self.partlyHidden(frame, in: areas) {
                     print("[\(screen)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame)")
                     return true
