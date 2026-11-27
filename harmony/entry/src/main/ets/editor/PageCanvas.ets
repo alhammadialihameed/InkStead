@@ -52,7 +52,7 @@ import {
   selectionOfChange,
   ShapeTarget
 } from '../canvas/CanvasInput';
-import { copyText, encodeImage, PickedImage } from '../canvas/EditorKits';
+import { encodeImage, PickedImage } from '../canvas/EditorKits';
 import { holdEntries, holdEntryIsDanger, holdKindOf } from '../canvas/HoldMenu';
 import { imageSize, newImage, newTable, newTextWith } from '../canvas/Inserts';
 import { checkboxOf, drawOrder, linkTargetOf, objectRect, tableOf } from '../canvas/CanvasObjects';
