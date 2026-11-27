@@ -258,4 +258,32 @@
         <item quantity="one">Make %d occlusion card</item>
         <item quantity="other">Make %d occlusion cards</item>
     </plurals>
+    <!-- New flashcard sheet (#185) -->
+    <string name="study_newcard_mode">Mode</string>
+    <string name="study_newcard_simple">Simple</string>
+    <string name="study_newcard_advanced">Advanced</string>
+    <string name="study_newcard_front">Front</string>
+    <string name="study_newcard_front_hint">Question or word</string>
+    <string name="study_newcard_back">Back</string>
+    <string name="study_newcard_return_hint">Return moves to the back, then adds the card</string>
+    <string name="study_newcard_card_type">Card type</string>
+    <string name="study_newcard_type_qa">Question and answer</string>
+    <string name="study_newcard_type_qa_detail">Front and back</string>
+    <string name="study_newcard_type_both_detail">Also asks the back</string>
+    <string name="study_newcard_type_blank">Fill in the blank</string>
+    <string name="study_newcard_type_typed">Type the answer</string>
+    <string name="study_newcard_type_picture">Picture with covers</string>
+    <string name="study_newcard_type_picture_detail">Cover labels on a diagram</string>
+    <string name="study_newcard_type_ink">From handwriting</string>
+    <string name="study_newcard_type_ink_detail">Lasso ink on a page</string>
+    <string name="study_newcard_not_yet">Not available yet</string>
+    <string name="study_newcard_add_card">Add card</string>
+    <string name="study_newcard_added_count">%1$s added to %2$s</string>
+    <string name="study_newcard_none_yet">No cards in %s yet</string>
+    <string name="study_newcard_in_deck">%1$s in %2$s</string>
+    <string name="study_newcard_added_to">Added to %s</string>
+    <string name="study_newcard_type_typed_detail">Checked letter by letter</string>
+    <string name="study_newcard_type_blank_detail">Hide words in a sentence</string>
+    <string name="study_review_done_line">%1$d of %2$d cards done</string>
+    <string name="study_suspend_detail">It stays out of reviews until you resume it</string>
 </resources>

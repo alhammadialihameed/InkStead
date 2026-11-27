@@ -116,7 +116,10 @@ export default function libraryFlowTest() {
 
     it('theNewMenuHasTheKindsCaptureAndImport', 0, async () => {
       await (await find(driver, 'newButton')).click();
-      for (const id of ['new-notebook', 'new-note', 'new-whiteboard', 'new-folder', 'new-import', 'new-more']) {
+      // A tablet's menu keeps the extras under More; a phone's sheet lists them (flow 1 `new-menu-phone`).
+      const phone = await shows(driver, 'newSheet');
+      for (const id of ['new-notebook', 'new-note', 'new-whiteboard', 'new-folder', 'new-import',
+        phone ? 'new-planner' : 'new-more']) {
         expect(await shows(driver, id)).assertTrue();
       }
       await driver.pressBack();
@@ -266,6 +269,23 @@ export default function libraryFlowTest() {
       expect(await shows(driver, `item-${moving}`)).assertFalse();
       await (await find(driver, `item-${target}`)).click();
       expect((await find(driver, `item-${target}/${moving}`)) !== undefined).assertTrue();
+    });
+
+    it('thePhonesItemMenuIsASheetWithTheItemOnTop', 0, async () => {
+      const name = uniqueName('Optics');
+      await newFolder(driver, name);
+      made.push(name);
+      await openItemMenu(driver, name);
+      if (!await shows(driver, 'itemSheet')) {
+        // A tablet's item menu is a menu by the button.
+        await driver.pressBack();
+        return;
+      }
+      expect(await shows(driver, 'itemSheetHead')).assertTrue();
+      expect(await shows(driver, 'trashItem')).assertTrue();
+      await (await find(driver, 'sheetCancel')).click();
+      await driver.delayMs(400);
+      expect(await shows(driver, 'itemSheet')).assertFalse();
     });
 
     it('aPinnedItemSaysPinnedInWords', 0, async () => {

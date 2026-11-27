@@ -97,6 +97,12 @@ final class AppOnlyScreensUITests: XCTestCase {
 
         func open(_ id: String) {
             let group = app.buttons[id].firstMatch
+            // The groups are a List on the iPad (the split view's sidebar): rows past the bottom, About last, are
+            // only made once scrolled to. Swipe the list itself, not the page beside it.
+            for _ in 0..<4 where !group.waitForExistence(timeout: 2) {
+                let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
+                if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp() }
+            }
             XCTAssertTrue(group.waitForExistence(timeout: 5), "\(id) missing")
             group.tap()
             sleep(1)

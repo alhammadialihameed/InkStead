@@ -47,6 +47,29 @@
         }
       }
     },
+    "At this window size the toolbar floats at the bottom and shows its first six tools. The rest are under More tools." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بهذا الحجم من النافذة يطفو شريط الأدوات في الأسفل ويعرض أول ست أدوات. والبقية تحت «أدوات أخرى»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At this window size the toolbar floats at the bottom and shows its first six tools. The rest are under More tools."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij deze venstergrootte zweeft de werkbalk onderaan en toont hij de eerste zes gereedschappen. De rest staat onder Meer gereedschap."
+          }
+        }
+      }
+    },
     "Back to the default toolbar" : {
       "extractionState" : "manual",
       "localizations" : {
