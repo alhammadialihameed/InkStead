@@ -350,34 +350,24 @@ private fun ColumnScope.TranscriptBody(
         InkTextField(query, { query = it }, stringResource(R.string.transcript_search), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Spacing.s2).testTag("transcriptSearch"), showLabel = false)
     }
 
-    // Speakers: a chip each, tap to name (flow 5).
+    // Speakers: a filter chip each with how many passages are theirs ("Dr. Lewis 14"); a tap names it (flow 5).
     if (t != null && t.speakers.isNotEmpty()) {
+        val counts = remember(t) {
+            SpeechLogic.paragraphs(t.cues).groupingBy { r -> t.cues[r.first].speaker }.eachCount()
+        }
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 2.dp),
         ) {
-            Text(stringResource(R.string.transcript_speakers), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurfaceMuted)
-            // Every chip at its full width; with many speakers the row scrolls (it used to share
-            // the room with a spacer and squeeze the second chip to nothing).
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                t.speakers.forEachIndexed { i, sp ->
-                    val color = speakerColor(i)
-                    Surface(
-                        onClick = { naming = sp },
-                        shape = RoundedCornerShape(14.dp),
-                        color = ink.surfaceRaised,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (naming == sp) ink.accent else ink.outline),
-                        modifier = Modifier.heightIn(min = 28.dp).testTag("speakerChip"),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-                            Text(sp.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
-                        }
-                    }
-                }
+            t.speakers.forEach { sp ->
+                org.inkstead.inkdesign.InkFilterChip(
+                    sp.name,
+                    naming == sp,
+                    { naming = sp },
+                    count = counts[sp.key]?.toString(),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("speakerChip"),
+                )
             }
-            Text(stringResource(R.string.transcript_tap_to_name), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
         }
     }
 
