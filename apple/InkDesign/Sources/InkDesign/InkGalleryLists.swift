@@ -52,6 +52,8 @@ struct InkGallerySettingsRows: View {
     @State private var faceID = true
     @State private var restored = 0
 
+    @Environment(\.inkColors) private var colors
+
     var body: some View {
         Form {
             Section {
@@ -70,12 +72,19 @@ struct InkGallerySettingsRows: View {
             } header: {
                 InkSettingsHeader(Text("Privacy"), where: .thisDevice, placeLabel: Text("This device only"))
             }
+            .listRowBackground(colors.surfaceRaised)
             Section {
                 InkSettingsRestoreRow(Text("Restore privacy defaults")) { restored += 1 }
                     .accessibilityIdentifier("gallery.settings.restore")
             }
+            .listRowBackground(colors.surfaceRaised)
             Text("Restored \(restored)").font(.caption).accessibilityIdentifier("gallery.settings.restored")
+                .listRowBackground(colors.surface)
         }
+        // The theme's own surfaces, not the system's grouped ones: the gallery switches themes without switching the
+        // system's light or dark (that switch, on every theme change, went with two app terminations in the iPad audit),
+        // and a dark theme's light text sat on white rows.
+        .scrollContentBackground(.hidden)
         .scrollDisabled(true)
         .frame(height: 440)
     }
