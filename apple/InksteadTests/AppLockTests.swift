@@ -81,12 +81,12 @@ final class AppLockTests: XCTestCase {
     /// The recovery code on screen covers the app switcher's picture even with the app lock off.
     func testTheShieldGoesUpWhileASecretIsOnScreen() {
         let controller = AppLockController(defaults: defaults)
-        controller.sensitiveScreens += 1
+        controller.secretShown()
         controller.willResignActive()
         XCTAssertTrue(controller.isShielded)
         controller.didBecomeActive()
-        controller.sensitiveScreens -= 1
-        controller.sensitiveScreens -= 1
+        controller.secretHidden()
+        controller.secretHidden()
         XCTAssertEqual(controller.sensitiveScreens, 0, "never below zero")
         controller.willResignActive()
         XCTAssertFalse(controller.covers)

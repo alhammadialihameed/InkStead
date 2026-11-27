@@ -70,8 +70,17 @@ final class AppLockController {
     /// Set by the library: a locked notebook is open in a tab.
     /// Screens showing a secret (the recovery code): the app switcher's picture is covered while any is up, even
     /// with the app lock off.
-    var sensitiveScreens = 0 {
-        didSet { sensitiveScreens = max(0, sensitiveScreens) }
+    private(set) var sensitiveScreens = 0
+
+    /// A screen with a secret appeared. (Counted with methods: a didSet that sets the property again recurses
+    /// without end under @Observable.)
+    func secretShown() {
+        sensitiveScreens += 1
+    }
+
+    /// That screen went away; never below zero.
+    func secretHidden() {
+        sensitiveScreens = max(0, sensitiveScreens - 1)
     }
 
     var lockedNotebookOpen = false {

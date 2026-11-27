@@ -205,8 +205,8 @@ struct RecoveryCodeView: View {
             if case .reveal = mode, code == nil { await reveal() }
         }
         // Not in the app switcher's picture while the code is on screen, with or without the app lock.
-        .onAppear { AppLockController.shared.sensitiveScreens += 1 }
-        .onDisappear { AppLockController.shared.sensitiveScreens -= 1 }
+        .onAppear { AppLockController.shared.secretShown() }
+        .onDisappear { AppLockController.shared.secretHidden() }
     }
 
     private var isFirstTime: Bool {
