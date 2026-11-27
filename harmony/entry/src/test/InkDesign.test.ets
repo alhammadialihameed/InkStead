@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
+  Ink,
   InkListRowLook,
   InkNotebookTileLook,
   InkQuickCaptureLook,
@@ -1240,7 +1241,7 @@ export default function inkDesignTest() {
         expect(videoOnPage.handleRing).assertEqual(c.page); // video-on-page-handle-ring
         expect(videoOnPage.focus).assertEqual(c.lasso); // video-on-page-focus
         const liveMathAnswer = InkLiveMathAnswerLook.of(c);
-        expect(liveMathAnswer.answer).assertEqual(c.lasso); // live-math-answer-answer
+        expect(liveMathAnswer.answer).assertEqual(Ink.inkBlue); // live-math-answer-answer: ink-blue (Ali's decision 5)
         expect(liveMathAnswer.ring).assertEqual(c.lasso); // live-math-answer-ring
         expect(liveMathAnswer.pageFocus).assertEqual(c.lasso); // live-math-answer-page-focus
         expect(liveMathAnswer.problemPlate).assertEqual(c.warningContainer); // live-math-answer-problem-plate
