@@ -189,9 +189,12 @@ fun SyncSettingsScreen(
                         SyncOn(
                             repository = repository,
                             onAddDevice = { addDevice = true },
+                            // SYN-08: showing the recovery code asks for the fingerprint, face or screen lock first.
                             onRecovery = {
-                                scope.launch {
-                                    runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                DeviceAuth.confirm(context, context.getString(R.string.sync_recovery_auth)) {
+                                    scope.launch {
+                                        runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                    }
                                 }
                             },
                             onDiagnostics = { diagnostics = true },

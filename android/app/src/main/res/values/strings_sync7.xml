@@ -43,4 +43,5 @@
         <item quantity="one">%d change has waited more than a day. Open Sync and devices to see why.</item>
         <item quantity="other">%d changes have waited more than a day. Open Sync and devices to see why.</item>
     </plurals>
+    <string name="sync_recovery_auth">Show your recovery code</string>
 </resources>

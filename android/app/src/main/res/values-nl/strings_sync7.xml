@@ -43,4 +43,5 @@
         <item quantity="one">%d wijziging wacht al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom.</item>
         <item quantity="other">%d wijzigingen wachten al meer dan een dag. Open Synchronisatie en apparaten om te zien waarom.</item>
     </plurals>
+    <string name="sync_recovery_auth">Je herstelcode tonen</string>
 </resources>

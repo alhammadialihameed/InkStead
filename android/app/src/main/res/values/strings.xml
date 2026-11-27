@@ -321,8 +321,8 @@
     <string name="sync_turn_off_text">This device stops sending and receiving changes. Your notes stay here as files, and your other devices keep syncing.</string>
     <string name="sync_turn_off_confirm">Turn off</string>
     <string name="recovery_title">Your recovery code</string>
-    <string name="recovery_text">If every device is lost, this code is the only way back into your notes. Nobody else has it, not even the server. Write it down or keep it in a password manager.</string>
-    <string name="recovery_warning">Without this code and without your devices, nobody can read your notes on the server. Not you, and not us.</string>
+    <string name="recovery_text">If you lose every device, this code is the only way back to your notes. Write it down and keep it with your important papers, or save it in your password manager.</string>
+    <string name="recovery_warning">Anyone with this code and your server address can read your notes. Keep it somewhere other than this device.</string>
     <string name="recovery_copy">Copy</string>
     <string name="recovery_copied">Recovery code copied</string>
     <string name="recovery_saved">I saved it</string>
@@ -437,7 +437,7 @@
     <string name="cloud_connect">Connect</string>
     <string name="cloud_disconnect">Disconnect</string>
     <string name="cloud_disconnect_title">Disconnect %1$s?</string>
-    <string name="cloud_disconnect_text">This device stops syncing through %1$s. Your notes stay here, and the Inkstead folder in %1$s can simply be deleted.</string>
+    <string name="cloud_disconnect_text">This device stops syncing through %1$s. Your other devices keep syncing through its Inkstead folder, so leave that folder in place. Your notes stay here.</string>
     <string name="wifi_intro">Your devices sync directly with each other when they are on the same Wi-Fi. No server and no internet needed.</string>
     <string name="lan_title">Same Wi-Fi</string>
     <string name="lan_detail">Sync directly with your devices nearby</string>

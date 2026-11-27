@@ -51,4 +51,5 @@
         <item quantity="many">%d تغييرًا تنتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
         <item quantity="other">%d تغيير ينتظر منذ أكثر من يوم. افتح المزامنة والأجهزة لتعرف السبب.</item>
     </plurals>
+    <string name="sync_recovery_auth">عرض رمز الاسترداد</string>
 </resources>
