@@ -168,8 +168,11 @@
     </plurals>
     <string name="scan_lang_automatic">Automatisch (%1$s)</string>
     <string name="scan_start_title">Pagina\'s scannen met de camera</string>
-    <string name="scan_start_point1">Maak een foto van elke pagina en zet daarna zelf de bijsnijding goed.</string>
-    <string name="scan_start_point2">De foto\'s blijven op dit apparaat tot je de scan bewaart.</string>
-    <string name="scan_start_point3">Inkstead vraagt hierna om de camera; je kunt dat later wijzigen in Instellingen.</string>
+    <string name="scan_start_point1">Maak een foto van elke pagina en zet de bijsnijding daarna zelf goed</string>
+    <string name="scan_start_point2">Tekst wordt op deze tablet herkend, zodat zoeken hem vindt</string>
+    <string name="scan_start_point3">Pagina\'s blijven op deze tablet tot je ze synchroniseert</string>
     <string name="scan_start_continue">Doorgaan</string>
+    <string name="scan_start_body">Inkstead vraagt hierna om de camera. Die staat alleen aan terwijl je scant.</string>
+    <string name="scan_start_point2_phone">Tekst wordt op deze telefoon herkend, zodat zoeken hem vindt</string>
+    <string name="scan_start_point3_phone">Pagina\'s blijven op deze telefoon tot je ze synchroniseert</string>
 </resources>

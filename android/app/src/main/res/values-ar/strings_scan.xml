@@ -207,9 +207,12 @@
         <item quantity="other">تعذّرت قراءة %d صفحة فتُخطّيت.</item>
     </plurals>
     <string name="scan_lang_automatic">تلقائي (%1$s)</string>
-    <string name="scan_start_title">مسح الصفحات بالكاميرا</string>
-    <string name="scan_start_point1">التقط كل صفحة، ثم اضبط قصّها بيدك.</string>
-    <string name="scan_start_point2">تبقى الصور على هذا الجهاز حتى تحفظ المسح.</string>
-    <string name="scan_start_point3">سيطلب Inkstead الكاميرا بعد ذلك، ويمكنك تغيير ذلك لاحقًا في الإعدادات.</string>
+    <string name="scan_start_title">امسح الصفحات بالكاميرا</string>
+    <string name="scan_start_point1">التقط كل صفحة، ثم اضبط قصّها بيدك</string>
+    <string name="scan_start_point2">يُتعرَّف على النص على هذا الجهاز اللوحي فيجده البحث</string>
+    <string name="scan_start_point3">تبقى الصفحات على هذا الجهاز اللوحي حتى تزامنها</string>
     <string name="scan_start_continue">متابعة</string>
+    <string name="scan_start_body">سيطلب Inkstead الكاميرا الآن. تعمل الكاميرا أثناء المسح فقط.</string>
+    <string name="scan_start_point2_phone">يُتعرَّف على النص على هذا الهاتف فيجده البحث</string>
+    <string name="scan_start_point3_phone">تبقى الصفحات على هذا الهاتف حتى تزامنها</string>
 </resources>
