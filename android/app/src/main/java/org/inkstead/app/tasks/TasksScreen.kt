@@ -306,6 +306,10 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         if (LocalNewAsFab.current) {
             NewFab(listOf(NewFabItem(R.drawable.ic_plus, stringResource(R.string.kb_new_task), "newTask") { adding = true }))
         }
+        // The tablet rail's FAB on Tasks asks for a new task (T5).
+        val railAsks = TaskNewRequests.count
+        val seenAsks = remember { railAsks }
+        LaunchedEffect(railAsks) { if (railAsks > seenAsks) adding = true }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
@@ -507,8 +511,8 @@ private fun TasksHead(
         ) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search), tint = ink.onSurface, modifier = Modifier.size(20.dp))
         }
-        // #312: on the phone New task is the FAB (P3 A).
-        if (!LocalNewAsFab.current) {
+        // #312: on the phone New task is the FAB (P3 A); on a tablet the rail's FAB (T5).
+        if (!LocalNewAsFab.current && !org.inkstead.app.ui.LocalNewInRail.current) {
             BarButton(stringResource(R.string.kb_new_task), R.drawable.ic_plus, prominent = true, tag = "newTask", onClick = onAdd)
         }
     }
@@ -1129,4 +1133,14 @@ private fun SaveViewDialog(filter: TaskFilter, sources: List<String>, onDismiss:
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
+}
+
+/** New task from outside the screen: the tablet rail's FAB on Tasks (T5). */
+object TaskNewRequests {
+    var count by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    fun request() {
+        count++
+    }
 }
