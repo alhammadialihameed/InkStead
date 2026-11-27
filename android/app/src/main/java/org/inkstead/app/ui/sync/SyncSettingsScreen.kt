@@ -449,7 +449,10 @@ private fun SyncOn(
     revoke?.let { device ->
         ConfirmDialog(
             title = stringResource(R.string.sync_revoke_title, isolate(device.name)),
-            text = stringResource(R.string.sync_revoke_text, isolate(device.name)),
+            // Y7 (Ali 2026-11-27): say the screen lock is asked only when the device has one.
+            text = stringResource(R.string.sync_revoke_text, isolate(device.name)) + "\n\n" + stringResource(
+                if (org.inkstead.app.encryption.DeviceAuth.available(context)) R.string.sync_revoke_asks_lock else R.string.sync_revoke_set_lock,
+            ),
             confirmLabel = stringResource(R.string.sync_revoke),
             onDismiss = { revoke = null },
             onConfirm = {

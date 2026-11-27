@@ -44,4 +44,8 @@
         <item quantity="other">%d changes have waited more than a day. Open Sync and devices to see why.</item>
     </plurals>
     <string name="sync_recovery_auth">Show your recovery code</string>
+    <string name="recovery_clipboard_clears">The clipboard clears in 1 minute.</string>
+    <string name="recovery_copied_clears">Recovery code copied. The clipboard clears in 1 minute.</string>
+    <string name="sync_revoke_asks_lock">Revoke asks for your fingerprint, face or screen lock first.</string>
+    <string name="sync_revoke_set_lock">Set a screen lock to have Inkstead ask for it here.</string>
 </resources>
