@@ -50,9 +50,14 @@ final class PhoneUITests: XCTestCase {
         PhoneLibrary.back(app)
 
         // A notebook: the pen button fans out the toolbar with More tools last.
-        app.buttons["notes.allNotes"].tap()
+        // Tapped again if the tap came while Back was still sliding the home in (run 4, the Duo's cover).
+        let allNotes = app.buttons["notes.allNotes"].firstMatch
         let notebook = app.buttons.matching(identifier: "library.notebook").firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !notebook.exists {
+            if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
+            _ = notebook.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "All notes did not open")
         notebook.tap()
         let fan = app.buttons["tool.fan"]
         XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
