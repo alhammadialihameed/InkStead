@@ -56,7 +56,7 @@ struct CanvasOutlinePanel: View {
                     ContentUnavailableView {
                         Label { Text(canvas: "No headings yet") } icon: { InkIconView(icon: .outline, size: 28) }
                     } description: {
-                        Text(canvas: "Add a heading for the spot you're looking at.")
+                        Text(canvas: "Write a line larger or underline it, or hold it and choose Make heading. Headings group your pages here.")
                     }
                     .frame(maxHeight: .infinity)
                 } else {
@@ -170,7 +170,8 @@ struct CanvasOutlinePanel: View {
                         .lineLimit(2)
                     Spacer(minLength: Tokens.Spacing.s2)
                     if let pageNumber {
-                        Text(verbatim: "\(pageNumber)")
+                        // "p. 47", as in the Pages tab (e2-panel-outline).
+                        Text(verbatim: L10n.tr("p. \(pageNumber)"))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
@@ -248,7 +249,7 @@ struct CanvasOutlinePanel: View {
                     .foregroundStyle(current ? colors.accent : colors.onSurface)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(verbatim: L10n.number(heading.pageIndex + 1))
+                Text(verbatim: L10n.tr("p. \(heading.pageIndex + 1)"))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(colors.onSurfaceMuted)
             }
