@@ -28,6 +28,18 @@ export const BUILTIN_CALLOUTS: CalloutType[] = [
   // ink-content-end
 ];
 
+/** Flow 3 M6 (Ali, 26 Nov 2026): the callout list shows the design's six first; the rest under "More types…". */
+export const MAIN_CALLOUTS: string[] = ['note', 'tip', 'warning', 'danger', 'example', 'quote'];
+
+/** The callouts shown first (in MAIN_CALLOUTS order) or the rest, from `all`. */
+export function calloutsShown(all: CalloutType[], main: boolean): CalloutType[] {
+  if (main) {
+    return MAIN_CALLOUTS.map((n: string) => all.find((t: CalloutType) => t.name === n))
+      .filter((t: CalloutType | undefined) => t !== undefined) as CalloutType[];
+  }
+  return all.filter((t: CalloutType) => MAIN_CALLOUTS.indexOf(t.name) < 0);
+}
+
 /** Color names `[!note|yellow]` may use as metadata. */
 const NAMED_COLORS: Map<string, string> = new Map<string, string>([
   ['red', '#D9304A'], ['orange', '#D86A00'], ['yellow', '#C9A100'], ['green', '#2E9E57'], ['cyan', '#2DB8B5'], // ink-content: Obsidian callout colors, part of the note's Markdown

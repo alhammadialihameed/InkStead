@@ -174,7 +174,7 @@ extension NotebookEditorModel {
     func canvasLiveMathTapped(_ line: LiveMathLine, rect: CGRect) {
         guard let canvas else { return }
         canvas.pageView.liveMathLayer.ring(rect)
-        let card = LiveMathCard(
+        var card = LiveMathCard(
             line: line, lines: liveMath.lines,
             keep: { [weak self] in self?.keepAnswer(line, rect: rect) },
             copy: { [weak self] in
@@ -196,6 +196,16 @@ extension NotebookEditorModel {
                 self?.canvasSheet = .math(.typed)
             }
         )
+        // Answers on this page, in reading order: the card steps through them (card A1, "1 / 8").
+        let answers = canvas.pageView.liveMathLayer.answerRects.filter { !$0.line.isError }
+        if !line.isError, answers.count > 1, let index = answers.firstIndex(where: { $0.line.line == line.line }) {
+            card.position = (index, answers.count)
+            card.step = { [weak self] delta in
+                let next = index + delta
+                guard answers.indices.contains(next) else { return }
+                self?.canvasLiveMathTapped(answers[next].line, rect: answers[next].rect)
+            }
+        }
         canvas.showCard(card, under: rect)
     }
 

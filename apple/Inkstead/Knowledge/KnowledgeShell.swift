@@ -94,7 +94,7 @@ struct SavedTaskViewRows: View {
                 .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                 .padding(.leading, Tokens.Spacing.s3 + Tokens.Spacing.s6)
                 .padding(.trailing, Tokens.Spacing.s3)
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .fill(isSelected ? colors.surfaceRaised : Color.clear))
                 .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
@@ -114,7 +114,8 @@ struct KnowledgeSidebarBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "sun.max")
+            // One symbol for one meaning: Today is the calendar, as the iPhone's Today tab (#772).
+            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "calendar")
             // Saved task views sit under Tasks (SavedTaskViewRows).
             row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark")
             row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar")

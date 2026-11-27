@@ -581,8 +581,8 @@ final class LibraryStore {
     }
 
     @discardableResult
-    func createFolder(in parent: String) -> LibraryEntry? {
-        perform { try $0.createFolder(in: parent, name: L10n.tr("New folder")) }
+    func createFolder(in parent: String, name: String? = nil) -> LibraryEntry? {
+        perform { try $0.createFolder(in: parent, name: name ?? L10n.tr("New folder")) }
     }
 
     @discardableResult

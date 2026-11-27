@@ -270,7 +270,13 @@ public struct InkPresenterBar: View {
     private let onEnd: () -> Void
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.inkReduceTransparency) private var appReduceTransparency
+    @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
+    /// The system's Reduce Transparency, or Inkstead's own On / Off (flow 8): the solid token instead of glass.
+    private var reduceTransparency: Bool {
+        InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
+    }
 
     /// The bar's words.
     public struct Labels {

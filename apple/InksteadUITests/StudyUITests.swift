@@ -80,10 +80,7 @@ final class StudyUITests: XCTestCase {
     @MainActor
     private func openStudy(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
-            let study = app.buttons["sidebar.study"].firstMatch
-            for _ in 0..<4 where !(study.exists && study.isHittable) {
-                app.swipeUp()
-            }
+            let study = SidebarList.row(app, "sidebar.study")
             XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
             study.tap()
         } else {

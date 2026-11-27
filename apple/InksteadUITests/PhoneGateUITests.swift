@@ -44,10 +44,31 @@ final class PhoneGateUITests: XCTestCase {
     /// A tool from the fan the pen button opens (the pens, the eraser, the lasso).
     @MainActor
     private func pick(_ app: XCUIApplication, _ id: String) {
-        app.buttons["tool.fan"].tap()
-        let tool = app.buttons[id].firstMatch
-        XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
-        tool.tap()
+        let fan = app.buttons["tool.fan"].firstMatch
+        // The pen button names the tool in hand: the pick is checked by it, and tried once more. On the Duo's cover a
+        // tap on the lasso's place left the highlighter in hand (batch 2); if that happens again the fan's frames
+        // and a picture are kept, to tell the app's hit areas from the test.
+        for attempt in 0..<2 {
+            fan.tap()
+            let tool = app.buttons[id].firstMatch
+            XCTAssertTrue(tool.waitForExistence(timeout: 5), "\(id) is not in the fan")
+            let name = tool.label
+            let frames = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.'")).allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.height > 0 }
+                .map { "\($0.identifier) \($0.frame.integral)" }
+            tool.tap()
+            _ = tool.waitForNonExistence(timeout: 2)
+            if fan.label.hasPrefix(name) { return }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "fan-pick-\(id)-\(attempt)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            let note = XCTAttachment(string: "asked \(id) (\(name)), in hand \(fan.label); fan: \(frames.joined(separator: ", "))")
+            note.name = "fan-frames-\(id)-\(attempt)"
+            note.lifetime = .keepAlways
+            add(note)
+        }
+        XCTFail("\(id) is not in hand after two picks: \(fan.label)")
     }
 
     /// A tool or an insert from More tools on the tray (laser, text, tape, table…).
@@ -199,15 +220,17 @@ final class PhoneGateUITests: XCTestCase {
         // The ballpoint: the tool in hand can be another one from an earlier test on this device (run 4 on the cover
         // drew with the highlighter, and its stroke wasn't what the lasso tap picked). Only when it isn't in hand:
         // tapping the tool in hand again opens its pen box over the page (run 5: "the stroke was not kept").
-        app.buttons["tool.fan"].tap()
-        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
-        XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
-        if ballpoint.isSelected {
-            app.buttons["tool.fan"].tap()
-        } else {
+        // The pen button names the tool in hand ("Highlighter"); isSelected on the fan's item read true for the
+        // ballpoint while the highlighter was in hand (run 5c on the cover), so the label decides.
+        let fan = app.buttons["tool.fan"].firstMatch
+        if !fan.label.hasPrefix("Ballpoint") {
+            fan.tap()
+            let ballpoint = app.buttons["tool.ballpoint"].firstMatch
+            XCTAssertTrue(ballpoint.waitForExistence(timeout: 5), "tool.ballpoint is not in the fan")
             ballpoint.tap()
+            XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
         }
-        XCTAssertTrue(ballpoint.waitForNonExistence(timeout: 3), "the fan stayed open")
+        XCTAssertTrue(fan.label.hasPrefix("Ballpoint"), "the ballpoint is not in hand: \(fan.label)")
         let before = strokes(canvas)
         drag(canvas, from: CGVector(dx: 0.25, dy: 0.66), to: CGVector(dx: 0.65, dy: 0.67))
         XCTAssertTrue(wait { self.strokes(canvas) == before + 1 }, "the stroke was not kept")
@@ -318,8 +341,12 @@ final class PhoneGateUITests: XCTestCase {
         if !math.waitForExistence(timeout: 3) { app.otherElements["selection.moreMenu"].firstMatch.swipeUp() }
         XCTAssertTrue(math.waitForExistence(timeout: 5), "no Math in the selection's More")
         math.tap()
-        let field = app.textFields["math.formula"].firstMatch.exists ? app.textFields["math.formula"].firstMatch
-            : app.textViews["math.formula"].firstMatch
+        // Whatever kind of field it is: the choice between a text field and a text view was made right after the
+        // tap, while the sheet was still coming up, and then waited 10 s for the wrong kind (batch 3: the sheet was
+        // open with a "math.formula" TextField).
+        let field = app.descendants(matching: .any).matching(identifier: "math.formula")
+            .matching(NSPredicate(format: "elementType IN %@", [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue]))
+            .firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the math sheet did not open")
         _ = wait { !(field.value as? String ?? "").isEmpty }
         let value = field.value as? String ?? ""

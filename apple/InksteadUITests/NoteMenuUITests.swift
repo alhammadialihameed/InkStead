@@ -240,11 +240,19 @@ final class NoteMenuUITests: XCTestCase {
             XCTAssertTrue(row.exists, "\(id) is not in the sheet")
             XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "\(id) is \(row.frame.height) pt high")
         }
-        // From the sheet's top edge (its grabber): once the sheet is full height, a drag lower down scrolls its list
-        // instead (run 4, the Duo's cover).
-        let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 6))
-        top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "a swipe down did not close the sheet")
+        // From the sheet's title bar: the sheet is full height only (.large), and on the Duo's cover its top is 8 pt
+        // from the screen's edge, where a drag from the grabber is the system's own top-edge gesture and never reaches
+        // the sheet (batch 2: three drags, the sheet stayed). The title bar sits clear of that edge and drags the sheet,
+        // not its list. Up to three tries.
+        let bar = sheet.navigationBars.firstMatch
+        for _ in 0..<3 where sheet.exists {
+            let start = bar.exists
+                ? bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                : sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 44))
+            start.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            _ = sheet.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 3), "a swipe down did not close the sheet")
         XCTAssertTrue(page.exists, "the overview closed with the sheet")
     }
 }
