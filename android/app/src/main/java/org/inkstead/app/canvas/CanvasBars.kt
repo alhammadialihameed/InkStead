@@ -96,6 +96,10 @@ class SelectionActions(
     val onOcclusion: (() -> Unit)? = null,
     /** "Share as image" (flow 2, Lasso A2): the selected ink as a picture to the share sheet. */
     val onShareImage: (() -> Unit)? = null,
+    /** "Ask" about the selection (AUD-24, `f14_lasso_ask`); null while AI or "Ask about a selection" is off. */
+    val onAsk: (() -> Unit)? = null,
+    /** Ask's card is open: the action is drawn on. */
+    val askOn: Boolean = false,
 )
 
 /**
@@ -151,6 +155,8 @@ fun CanvasSelectionBar(
                 }
                 val actionButtons: @Composable () -> Unit = {
                     // `f12_lasso`: Math leads the bar for handwriting; a formula or a graph is edited from the bar.
+                    // Ask leads the bar while AI is on (`f14_lasso_ask`; no "New" badge, S2).
+                    actions.onAsk?.let { LabeledAction(R.drawable.ic_ai, R.string.ai_ask, on = actions.askOn, tag = "selectionAsk", onClick = it) }
                     actions.onMath?.let { LabeledAction(R.drawable.ic_sigma, R.string.math_math, tag = "selectionMath", onClick = it) }
                     actions.editMath?.let { (label, edit) -> LabeledAction(R.drawable.ic_sigma, label, tag = "selectionEditMath", onClick = edit) }
                     LabeledAction(R.drawable.ic_scissors, R.string.cv_cut, tag = "selectionCut", onClick = actions.onCut)

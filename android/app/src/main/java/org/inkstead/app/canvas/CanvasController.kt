@@ -897,6 +897,10 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     fun addStickyNote(x: Float, y: Float): CanvasObject? =
         add(StickyNote.newJson(x - StickyNote.SIDE / 2, y - StickyNote.SIDE / 2, stickyColor, stickiesStartFolded))
 
+    /** "Put on page" from Ask (`f14_ask_the_answer_on_the_page`): an open blue note with [text], its top left at ([x], [y]). */
+    fun addAnswerNote(x: Float, y: Float, text: String): CanvasObject? =
+        add(StickyNote.newJson(x, y, StickyNote.COLORS[2], folded = false, text = text))
+
     /** Opens or folds a note; one opened [byTap] folds back on the next tap elsewhere. */
     fun setStickyFolded(id: String, folded: Boolean, byTap: Boolean = false) {
         if (refuseLocked()) return

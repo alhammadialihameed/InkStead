@@ -125,6 +125,8 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
     override fun makeInkCard(card: NewInkCardInfo): MadeCardInfo =
         lib.makeInkCard(FfiNewInkCard(card.question.toFfi(), card.answer.toFfi(), card.deckFile, card.bothWays, card.includeBackground)).toApp()
 
+    override fun removeCard(deckFile: String, block: String): Boolean = lib.removeCard(deckFile, block)
+
     override fun updateInkCard(deckFile: String, block: String) = lib.updateInkCard(deckFile, block)
 
     override fun pageCardMarks(notebook: String, page: String): List<PageCardMarkInfo> =

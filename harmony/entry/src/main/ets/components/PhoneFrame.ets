@@ -2,7 +2,7 @@
 
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { common } from '@kit.AbilityKit';
-import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex } from '../common/Destinations';
+import { NavItem, PHONE_TABS, phoneNotesBack, phoneStartTab, phoneTabIndex, showsLibrary } from '../common/Destinations';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -11,9 +11,13 @@ import { AppSettings } from '../common/AppSettings';
 import { FrameHeader } from './FrameHeader';
 import { PlaceholderView } from './Overlays';
 import { PlaceContent } from './PlaceContent';
-import { InkTabBarItem, InkTabBarLook } from 'inkdesign';
+import { InkSidebarLook, InkTabBarItem, InkTabBarLook } from 'inkdesign';
+import { Breakpoints } from '../common/Breakpoints';
+import { Sidebar } from './Sidebar';
 
 const NOTES_TAB = phoneTabIndex('notes');
+/** The library's side bar on md (pf-harmony, QA-HM-2). */
+const MD_SIDEBAR_WIDTH = 240;
 
 /**
  * Phone layout: Notes, Today, Study, Tasks and Voice in a bottom tab bar. The Notes tab shows the
@@ -28,6 +32,11 @@ export struct PhoneFrame {
   @StorageProp('inkstead.librarySwitched') @Watch('onLibrarySwitched') librarySwitched: number = 0;
   /** Flow 1 `select-phone`: Select mode's bar takes the tab bar's place, and its header the title bar's. */
   @StorageProp('inkstead.librarySelecting') selecting: boolean = false;
+  /** md (tablet portrait, the open foldable): the Notes tab has the library's side bar at 240 vp (QA-HM-2). */
+  @StorageProp('inkstead.breakpoint') @Watch('onBreakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
+  onOpenSync: () => void = () => {
+  };
   @Link place: string;
   @Link folderPath: string;
   @Link selectedTag: string;
@@ -45,10 +54,7 @@ export struct PhoneFrame {
   };
 
   aboutToAppear(): void {
-    // The Notes tab's root is the Notes home (flow 1 `library-phone`), also after the tablet layout's All notes.
-    if (this.place === 'allNotes' && this.folderPath.length === 0) {
-      this.place = 'notes';
-    }
+    this.onBreakpoint();
     this.currentTab = phoneTabIndex(phoneStartTab(DeviceSettings.lastPhoneTab(), this.libraryEmpty()));
   }
 
@@ -62,9 +68,27 @@ export struct PhoneFrame {
     }
   }
 
+  /**
+   * The Notes tab's root: the Notes home on a phone (flow 1 `library-phone`), All notes beside the side bar on md
+   * (pf-harmony: "Notes home becomes All notes with Recent").
+   */
+  onBreakpoint(): void {
+    if (this.withSidebar()) {
+      if (this.place === 'notes') {
+        this.place = 'allNotes';
+      }
+    } else if (this.place === 'allNotes' && this.folderPath.length === 0) {
+      this.place = 'notes';
+    }
+  }
+
+  private withSidebar(): boolean {
+    return Breakpoints.libraryHasSidebar(this.breakpoint);
+  }
+
   /** A new library: Notes, where its first notebook is made. */
   onLibrarySwitched(): void {
-    this.place = 'notes';
+    this.place = this.withSidebar() ? 'allNotes' : 'notes';
     this.folderPath = '';
     this.currentTab = NOTES_TAB;
     DeviceSettings.setLastPhoneTab('notes');
@@ -75,7 +99,9 @@ export struct PhoneFrame {
       ForEach(PHONE_TABS, (tab: NavItem, index: number) => {
         TabContent() {
           Column() {
-            if (tab.id === 'notes') {
+            if (tab.id === 'notes' && this.withSidebar()) {
+              this.notesWithSidebar()
+            } else if (tab.id === 'notes') {
               if (!this.selecting) {
               FrameHeader({
                 titleId: this.place,
@@ -148,6 +174,73 @@ export struct PhoneFrame {
       DeviceSettings.setLastPhoneTab(PHONE_TABS[index].id);
     })
     .id('tabBar')
+  }
+
+  /** md: the library's side bar embedded at 240 vp beside the place, as on the tablet (the library has its title bar). */
+  @Builder
+  notesWithSidebar() {
+    SideBarContainer(SideBarContainerType.Embed) {
+      Sidebar({
+        selected: this.place,
+        folderPath: this.folderPath,
+        selectedTag: this.selectedTag,
+        onSelect: (id: string) => {
+          if (id === 'allNotes') {
+            this.folderPath = '';
+          }
+          if (id === 'tags') {
+            this.selectedTag = '';
+          }
+          this.place = id;
+        },
+        onSelectFolder: (path: string) => {
+          this.folderPath = path;
+          this.place = 'allNotes';
+        },
+        onSelectTag: (tag: string) => {
+          this.selectedTag = tag;
+          this.place = 'tags';
+        },
+        onOpenSettings: this.onOpenSettings,
+        onOpenSync: this.onOpenSync,
+        onOpenLibraries: this.onOpenLibraries
+      })
+      Column() {
+        if (!showsLibrary(this.place)) {
+          FrameHeader({
+            titleId: this.place,
+            folderPath: this.folderPath,
+            showSettings: false,
+            onQuickSwitch: this.onQuickSwitch
+          })
+        }
+        PlaceContent({
+          place: this.place,
+          folderPath: $folderPath,
+          selectedTag: $selectedTag,
+          columns: this.columns,
+          ownTitleBar: true,
+          onQuickSwitch: this.onQuickSwitch,
+          onOpenItem: this.onOpenItem,
+          onOpenHit: this.onOpenHit,
+          onPlace: (id: string) => {
+            this.place = id;
+          },
+          onOpenSync: this.onOpenSync,
+          onOpenLibraries: this.onOpenLibraries
+        })
+      }
+      .width('100%')
+      .height('100%')
+    }
+    .showSideBar(true)
+    .showControlButton(false)
+    .autoHide(false)
+    .sideBarPosition(this.layoutRtl ? SideBarPosition.End : SideBarPosition.Start)
+    .sideBarWidth(MD_SIDEBAR_WIDTH)
+    .minSideBarWidth(MD_SIDEBAR_WIDTH)
+    .maxSideBarWidth(MD_SIDEBAR_WIDTH)
+    .divider({ strokeWidth: 1, color: InkSidebarLook.of(this.c()).edge })
   }
 
   @Builder
