@@ -400,7 +400,7 @@ struct FolderScreen: View {
                 InkMenuItemButton { store.openImport(into: path) } label: { Label("Import", systemImage: "square.and.arrow.down") }
                 // Flow 10: scan paper into this folder.
                 InkMenuItemButton { store.startScan(in: path) } label: {
-                    Label { Text(scan: "Scan") } icon: { Image(systemName: "doc.viewfinder") }
+                    Label { Text(scan: "Scan document") } icon: { Image(systemName: "doc.viewfinder") }
                 }
                 .accessibilityIdentifier("new.scan")
                 InkMenuItemButton { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }

@@ -273,6 +273,29 @@
         }
       }
     },
+    "%lld pages couldn't be read. The other pages can be searched now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pages couldn't be read. The other pages can be searched now."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pagina's konden niet worden gelezen. In de andere pagina's kun je nu zoeken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة %lld صفحات. يمكن البحث في الصفحات الأخرى الآن."
+          }
+        }
+      }
+    },
     "%lld pages ready to search. Keep reading or writing." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -508,6 +531,29 @@
         }
       }
     },
+    "Add pages with the camera, or cancel the scan." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add pages with the camera, or cancel the scan."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg pagina's toe met de camera, of annuleer de scan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف صفحات بالكاميرا، أو ألغِ المسح."
+          }
+        }
+      }
+    },
     "Attach to note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -711,6 +757,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan annuleren"
+          }
+        }
+      }
+    },
+    "Cancel the scan, or undo the delete." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel the scan, or undo the delete."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuleer de scan, of maak het verwijderen ongedaan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألغِ المسح، أو تراجع عن الحذف."
           }
         }
       }
@@ -1212,6 +1281,29 @@
         }
       }
     },
+    "Grayscale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grayscale"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grijstinten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تدرّج رمادي"
+          }
+        }
+      }
+    },
     "Greyscale" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1346,6 +1438,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Talen"
+          }
+        }
+      }
+    },
+    "Last page deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last page deleted"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laatste pagina verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذفت الصفحة الأخيرة"
           }
         }
       }
@@ -1576,6 +1691,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geen paginaranden gevonden. Sleep de hoeken zelf."
+          }
+        }
+      }
+    },
+    "No pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pages"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen pagina's"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا صفحات"
           }
         }
       }
@@ -1833,6 +1971,29 @@
         }
       }
     },
+    "Page %lld couldn't be read. The other pages can be searched now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld couldn't be read. The other pages can be searched now."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld kon niet worden gelezen. In de andere pagina's kun je nu zoeken."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت قراءة الصفحة %lld. يمكن البحث في الصفحات الأخرى الآن."
+          }
+        }
+      }
+    },
     "Page %lld deleted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1898,6 +2059,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pagina %lld opnieuw genomen"
+          }
+        }
+      }
+    },
+    "Page %lld rotated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld rotated"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld gedraaid"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تدوير الصفحة %lld"
           }
         }
       }
@@ -2551,6 +2735,29 @@
         }
       }
     },
+    "Scan document" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan document"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document scannen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح مستند"
+          }
+        }
+      }
+    },
     "Scan paper into new pages after this one" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2620,6 +2827,29 @@
         }
       }
     },
+    "Search and select the words. Runs on this phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search and select the words. Runs on this phone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek en selecteer de woorden. Draait op deze telefoon."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن الكلمات وحدّدها. يعمل على هذا الهاتف."
+          }
+        }
+      }
+    },
     "Search and select the words. Runs on this tablet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2639,6 +2869,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoek en selecteer de woorden. Draait op deze tablet."
+          }
+        }
+      }
+    },
+    "Search finds the printed words. Runs on this phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search finds the printed words. Runs on this phone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken vindt de gedrukte woorden. Draait op deze telefoon."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجد البحث الكلمات المطبوعة. يعمل على هذا الهاتف."
           }
         }
       }
@@ -2851,6 +3104,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De pdf komt naast de notitie en wordt aan het eind gekoppeld."
+          }
+        }
+      }
+    },
+    "The camera is only on while you scan. Pages stay on this phone until you sync them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera is only on while you scan. Pages stay on this phone until you sync them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De camera staat alleen aan tijdens het scannen. Pagina's blijven op deze telefoon tot je ze synchroniseert."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكاميرا تعمل فقط أثناء المسح. تبقى الصفحات على هذا الهاتف حتى تزامنها."
           }
         }
       }
@@ -3104,6 +3380,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoek rechtsboven"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herstel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تراجع"
           }
         }
       }

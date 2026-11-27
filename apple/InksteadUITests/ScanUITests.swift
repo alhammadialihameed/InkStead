@@ -34,7 +34,7 @@ final class ScanUITests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 5))
         XCTAssertTrue(pill.label.contains("Edges found on their own"), pill.label)
         XCTAssertTrue(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "3 pages · New PDF in Library")).firstMatch.exists, "review line")
+            .matching(NSPredicate(format: "label CONTAINS %@", "3 pages")).firstMatch.exists, "review line")
 
         // Page 2 moves up: it is page 1 now ("Results").
         app.buttons["scan.thumb.2"].firstMatch.tap()
@@ -60,6 +60,13 @@ final class ScanUITests: XCTestCase {
         app.buttons["scan.rotate"].firstMatch.tap()
         app.buttons["scan.delete"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Save 2 pages"].waitForExistence(timeout: 5), "page not deleted")
+        // Every change to the pages can be undone from its toast (flow 10).
+        let undo = app.buttons["toast.action"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3), "no Undo after the delete")
+        undo.tap()
+        XCTAssertTrue(app.buttons["Save 3 pages"].waitForExistence(timeout: 5), "Undo didn't bring the page back")
+        app.buttons["scan.delete"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save 2 pages"].waitForExistence(timeout: 5), "page not deleted again")
 
         // Save scan: New PDF with Recognize text on.
         save.tap()

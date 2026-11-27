@@ -45,7 +45,8 @@ enum ScanFilter: String, CaseIterable, Identifiable, Codable {
     var title: String {
         switch self {
         case .original: ScanL10n.tr("Original")
-        case .greyscale: ScanL10n.tr("Greyscale")
+        // US spelling, as in the design (QA-10-9); the case keeps its name for the tests' ids.
+        case .greyscale: ScanL10n.tr("Grayscale")
         case .blackAndWhite: ScanL10n.tr("Black and white")
         }
     }
@@ -242,15 +243,10 @@ enum ScanRules {
     static func seconds(pages: Int) -> Int { max(5, pages * 5) }
 
     /// "4 pages · New PDF in School".
-    static func reviewLine(pages: Int, destination: ScanDestination, folder: String, notebook: String?) -> String {
-        let count = ScanL10n.format("%lld pages", pages)
-        switch destination {
-        case .pdf: return count + " · " + ScanL10n.format("New PDF in %@", folderName(folder))
-        case .notebook:
-            if let notebook { return count + " · " + ScanL10n.format("Into %@", notebook) }
-            return count + " · " + ScanL10n.format("New notebook in %@", folderName(folder))
-        case .attachment: return count + " · " + ScanL10n.tr("Note attachment")
-        }
+    /// The review's subtitle: the page count only (C8, Ali); where the scan goes is chosen in Save, so naming it
+    /// here went stale once Save as changed.
+    static func reviewLine(pages: Int) -> String {
+        pages == 0 ? ScanL10n.tr("No pages") : ScanL10n.format("%lld pages", pages)
     }
 
     /// The library's root reads as "Library".

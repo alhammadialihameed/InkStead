@@ -45,15 +45,7 @@ struct ScanFlowView: View {
             }
             .inkThemed()
         }
-        .alert(
-            Text(verbatim: ScanL10n.format("Discard %lld scanned pages?", session.pages.count)),
-            isPresented: $session.confirmsDiscard
-        ) {
-            Button(role: .cancel) {} label: { Text(scan: "Keep scanning") }
-            Button(role: .destructive) { onFinish(nil) } label: { Text(scan: "Discard") }
-        } message: {
-            Text(scan: "They are not saved anywhere yet.")
-        }
+        .modifier(ScanDiscardQuestion(session: session) { onFinish(nil) })
     }
 
     private func close() {
@@ -87,7 +79,9 @@ struct ScanReviewView: View {
         .background(colors.surface)
         .overlay(alignment: .bottom) {
             if let toast = session.toast {
-                ToastBar(toast: LibraryToast(message: toast)) { session.toast = nil }
+                ToastBar(toast: LibraryToast(message: toast,
+                                             actionTitle: session.undoPages == nil ? nil : ScanL10n.tr("Undo"),
+                                             action: session.undoPages == nil ? nil : { session.undo() })) { session.toast = nil }
                     .padding(.bottom, 120)
                     .padding(.horizontal, Tokens.Spacing.s4)
                     .transition(.inkSlide(.bottom))
@@ -115,8 +109,7 @@ struct ScanReviewView: View {
             .accessibilityLabel(Text(scan: "Cancel scan"))
             .accessibilityIdentifier("scan.cancel")
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: ScanRules.reviewLine(pages: session.pages.count, destination: session.destination,
-                                                    folder: session.folder, notebook: session.targetNotebook?.title))
+                Text(verbatim: ScanRules.reviewLine(pages: session.pages.count))
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(1)
@@ -155,7 +148,6 @@ struct ScanReviewView: View {
             }
             .buttonStyle(.plain)
             .disabled(session.pages.isEmpty || session.isCropping)
-            .opacity(session.pages.isEmpty || session.isCropping ? 0.5 : 1)
             .accessibilityIdentifier("scan.save")
         }
         .padding(.horizontal, Tokens.Spacing.s3)
@@ -193,9 +185,18 @@ struct ScanReviewView: View {
                 .padding(.top, Tokens.Spacing.s4)
                 .padding(.bottom, 104)
             } else {
-                Text(scan: "No pages yet")
-                    .foregroundStyle(.white.opacity(0.8))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The last page deleted (B2): the review stays, with Undo in the toast and a way to go on.
+                InkEmptyState(
+                    Text(scan: "No pages yet"),
+                    message: Text(scan: ScanCamera.isAvailable ? "Add pages with the camera, or cancel the scan." : "Cancel the scan, or undo the delete.")
+                ) {
+                    if ScanCamera.isAvailable {
+                        InkButton(variant: .primary, action: session.addPages) { Text(scan: "Add pages") }
+                            .accessibilityIdentifier("scan.empty.add")
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(colors.surface)
             }
             if session.current != nil {
                 ScanToolBar(session: session)
@@ -334,7 +335,6 @@ struct ScanPageStrip: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(Text(scan: key))
         .accessibilityIdentifier(id)
     }
@@ -381,15 +381,18 @@ struct ScanToolBar: View {
             tool("Rotate", "rotate.left", id: "scan.rotate", action: session.rotate)
             separator
             filters
+            // Off while every page has this filter already: it would change nothing (no fade, the disabled color).
+            let allSame = Set(session.pages.map(\.filter)).count <= 1
             Button(action: session.filterAll) {
                 Text(scan: "Use for all pages")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.accent)
+                    .foregroundStyle(allSame ? colors.onSurfaceDisabled : colors.accent)
                     .padding(.horizontal, 8)
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(allSame)
             .accessibilityIdentifier("scan.filter.all")
             separator
             if ScanCamera.isAvailable {
@@ -575,7 +578,10 @@ struct CameraOffView: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                     if !unavailable {
-                        Text(scan: "The camera is only on while you scan. Pages stay on this tablet until you sync them.")
+                        // "this phone" on an iPhone (the design's phone screens), "this tablet" on an iPad.
+                        Text(scan: UIDevice.current.userInterfaceIdiom == .phone
+                             ? "The camera is only on while you scan. Pages stay on this phone until you sync them."
+                             : "The camera is only on while you scan. Pages stay on this tablet until you sync them.")
                             .font(.footnote)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .multilineTextAlignment(.center)
@@ -666,6 +672,39 @@ enum ScanResult {
         case .notebook(let entry, _): ScanL10n.format("Notebook %@ created in %@", entry.name, ScanRules.folderName(entry.parent))
         case .pages: ScanL10n.format("%lld pages added to %@", pages, title ?? "")
         case .pdf, .attachment: nil
+        }
+    }
+}
+
+/// Discard the scan (C7, Ali): on an iPhone an action sheet from the bottom with Discard first; on an iPad (and the
+/// open Duo) a dialog. The words are the same.
+private struct ScanDiscardQuestion: ViewModifier {
+    @Bindable var session: ScanSession
+    let discard: () -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var title: Text { Text(verbatim: ScanL10n.format("Discard %lld scanned pages?", session.pages.count)) }
+
+    /// The two choices, Discard first: on the iPhone's action sheet it stands on top, in the dialog the system puts
+    /// Keep scanning (the cancel role) where it belongs.
+    @ViewBuilder private var choices: some View {
+        Button(role: .destructive, action: discard) { Text(scan: "Discard") }
+        Button(role: .cancel) {} label: { Text(scan: "Keep scanning") }
+    }
+
+    func body(content: Content) -> some View {
+        if sizeClass == .compact {
+            content.confirmationDialog(title, isPresented: $session.confirmsDiscard, titleVisibility: .visible) {
+                choices
+            } message: {
+                Text(scan: "They are not saved anywhere yet.")
+            }
+        } else {
+            content.alert(title, isPresented: $session.confirmsDiscard) {
+                choices
+            } message: {
+                Text(scan: "They are not saved anywhere yet.")
+            }
         }
     }
 }
