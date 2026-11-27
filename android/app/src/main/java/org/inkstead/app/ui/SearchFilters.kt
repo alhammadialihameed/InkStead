@@ -177,6 +177,7 @@ fun SearchFilters(
 }
 
 /** The phone's "Filters" sheet (R9): every filter as a radio list, then Clear all and "Show N results". */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun FiltersSheet(filters: List<SearchFilter>, shownCount: Int, onClearAll: () -> Unit, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
