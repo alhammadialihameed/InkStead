@@ -32,19 +32,8 @@ final class Flow3ScreensUITests: XCTestCase {
 
     @MainActor
     private func openLabNotes(_ app: XCUIApplication) {
-        // On a phone the app opens on the Notes tab's home (design/app-frame.md): the folders are under All notes.
-        if !PhoneLibrary.usesTabletShell(app) {
-            PhoneLibrary.showNotes(app)
-            let allNotes = app.buttons["notes.allNotes"].firstMatch
-            let anyFolder = app.buttons.matching(identifier: "library.folder").firstMatch
-            for _ in 0..<3 where !anyFolder.exists {
-                if allNotes.waitForExistence(timeout: 5), allNotes.isHittable { allNotes.tap() }
-                _ = anyFolder.waitForExistence(timeout: 10)
-            }
-        }
-        let school = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH 'School'")).firstMatch
-        XCTAssertTrue(school.waitForExistence(timeout: 10), "School not shown")
-        school.tap()
+        // School is a top-level folder: in the iPad sidebar, on the iPhone's Notes home (All notes lists notes only).
+        LibraryTestSteps.openFolder(app, startingWith: "School")
         let labs = app.buttons.matching(identifier: "library.folder").matching(NSPredicate(format: "label BEGINSWITH 'Lab notes'")).firstMatch
         XCTAssertTrue(labs.waitForExistence(timeout: 5), "Lab notes not shown")
         labs.tap()
@@ -65,7 +54,8 @@ final class Flow3ScreensUITests: XCTestCase {
         _ = element.waitForExistence(timeout: 3)
         // The column that holds it, not the window's middle: on the open Duo that is the hinge (run 5c: "pendulum
         // not shown").
-        let column = app.scrollViews.containing(.button, identifier: element.identifier).firstMatch
+        // (Found by any library tile: an element not made yet has no identifier to look for.)
+        let column = app.scrollViews.containing(NSPredicate(format: "identifier BEGINSWITH 'library.'")).firstMatch
         // Slow drags, and a wait after each: a lazy grid drops a row that glides past between `exists` and
         // `isHittable` (open Duo, batch 2: "No matches … The pendulum").
         for _ in 0..<8 {
@@ -78,9 +68,7 @@ final class Flow3ScreensUITests: XCTestCase {
     func testNewNoteGallery() throws {
         let app = launch()
         openLabNotes(app)
-        app.buttons["library.new"].firstMatch.tap()
-        let fromTemplate = app.buttons["new.fromTemplate"].firstMatch
-        XCTAssertTrue(fromTemplate.waitForExistence(timeout: 5), "New note from template not in the menu")
+        let fromTemplate = LibraryTestSteps.newItem(app, "new.fromTemplate")
         fromTemplate.tap()
         sleep(1)
         try capture("templates", app: app)
