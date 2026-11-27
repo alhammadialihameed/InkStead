@@ -64,7 +64,9 @@ struct SettingsView: View {
     @State private var measured = false
 
     private var narrow: Bool? {
-        width.map { $0 < Self.splitWidth || typeSize.isAccessibilitySize }
+        // On an iPhone a split view always collapses, even in a sheet wide enough for both (the open Duo's is 653
+        // pt): it would open on General with no list. So a phone keeps the stack.
+        width.map { UIDevice.current.userInterfaceIdiom == .phone || $0 < Self.splitWidth || typeSize.isAccessibilitySize }
     }
 
     private var settings: AppSettings { AppSettings.shared }

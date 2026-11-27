@@ -23,6 +23,29 @@ class AppOnlyRoundTest {
     // ---------------------------------------------------------------- restore defaults per group
 
     @Test
+    fun motionIsSystemOnOrOffAndOffIsSynced() {
+        val settings = AppSettings.inMemory()
+        val written = HashMap<String, String>()
+        settings.syncWriter = { k, v -> written[k] = v }
+        assertEquals(0, settings.motionChoice)
+        settings.updateMotion(2)
+        assertEquals(2, settings.motionChoice)
+        assertFalse(settings.reduceMotion)
+        assertTrue(settings.reduceMotionOff)
+        assertEquals("true", written[AppSettings.KEY_REDUCE_MOTION_OFF])
+        assertEquals("false", written[AppSettings.KEY_REDUCE_MOTION_SYNCED])
+        settings.updateMotion(1)
+        assertEquals(1, settings.motionChoice)
+        assertFalse(settings.reduceMotionOff)
+        // Another device turned Off on: it comes in through the synced settings.
+        settings.applySynced { k -> if (k == AppSettings.KEY_REDUCE_MOTION_OFF) "true" else if (k == AppSettings.KEY_REDUCE_MOTION_SYNCED) "false" else null }
+        assertEquals(2, settings.motionChoice)
+        assertTrue(settings.restoreDefaults(SettingsGroup.Accessibility))
+        assertEquals(0, settings.motionChoice)
+    }
+
+
+    @Test
     fun restoreDefaultsPutsBackOnlyItsGroupsNewSettings() {
         val settings = AppSettings.inMemory()
         val written = HashMap<String, String>()

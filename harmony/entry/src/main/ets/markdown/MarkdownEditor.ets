@@ -18,7 +18,8 @@ import {
   NoteProperty,
   TaskFields,
   TemplateResult,
-  AiPassage
+  AiPassage,
+  LinkRef
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
@@ -83,10 +84,12 @@ import { TaskDatePicker } from '../tasks/TaskDatePicker';
 import { formatFields, parseTaskLine, ParsedTask, rewriteTaskLine, toggleTaskLine } from '../tasks/TaskLine';
 import { blockSource, OffsetMap } from './BlockModel';
 import { blockPicture } from './BlockPictures';
-import { BUILTIN_CALLOUTS, calloutSnippet } from './Callouts';
+import { BUILTIN_CALLOUTS, calloutSnippet, calloutsShown } from './Callouts';
 import { InkBlockHost, InkBlockRequest } from './InkBlockHost';
 import { LiveBlocks, PictureJob } from './LiveBlocks';
 import { collectJobs, fillRendered, mermaidTheme } from './RenderJobs';
+import { applyTextStyle, currentTextStyle, MdEditorMode, SimpleTextStyle } from './EditorMode';
+import { EditorModeSheet, SimpleBar } from './SimpleEditor';
 import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
 import { aiIsOn, aiOf } from '../ai/AiDevice';
@@ -104,10 +107,10 @@ import { Box, caretBox, caretRectInVp, caretsOf, LayoutOrigin, marksKey, marksOf
 import { Announcer } from '../common/Accessibility';
 import { cardMarkInfo, cardMarkLine, noteCardMarks } from '../study/CardMarks';
 import { Study } from '../study/StudyCore';
-import { ComfortTintLayer, inkCover, inkSheet } from '../design/SheetStyle';
+import { ComfortTintLayer, inkCover, inkMenu, inkSheet } from '../design/SheetStyle';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { parseDate, statusColors } from '../knowledge/Flow3Logic';
-import { cleanTag, cycleStatus, PropChip, propertyChips, withTag } from './PropertyLine';
+import { cleanTag, PropChip, propertyChips, withTag } from './PropertyLine';
 import { LineChip } from './LiveBlocks';
 import { imageEmbedAt } from './NoteImages';
 import { aiTextMenu } from '../ai/AiTextMenu';
@@ -129,6 +132,8 @@ const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000'; // ink-content: transparent: hides the Markdown marks while reading
 const REFOLD_DELAY_MS = 60;
+/** Simple (#184): no line is the cursor's, so every mark stays hidden. */
+const NO_ACTIVE_LINE: ActiveRange = new ActiveRange(-2, -2);
 /** How often other people's carets are placed again while shown (the editor reports no scroll). */
 const PEER_CARETS_TICK_MS = 120;
 /** How often the people here are read again while their carets show (to drop those who left). */
@@ -277,6 +282,10 @@ export struct MarkdownEditor {
   };
 
   @State mode: NoteView = 'live';
+  /** #184: Simple (the default) or Advanced; Simple always shows the live view, without marks. */
+  @State editorMode: MdEditorMode = 'simple';
+  @State modeSheet: boolean = false;
+  @State simpleStyle: SimpleTextStyle = 'body';
   @State title: string = '';
   @State contextLine: string = '';
   @State loaded: boolean = false;
@@ -289,6 +298,11 @@ export struct MarkdownEditor {
   @State chipItems: PropChip[] = [];
   /** When the note was made (Note info), 0 when unknown. */
   @State createdMs: number = 0;
+  /** Flow 3 M7: Note info's Details show Words, Created and Modified. */
+  @State modifiedMs: number = 0;
+  /** Flow 3 M9: "/" typed at a line start opens Insert; where that "/" is, until a block replaces it. */
+  @State slashMenuShown: boolean = false;
+  private slashAt: number = -1;
   @State outlineEntries: OutlineEntry[] = [];
   @State infoStats: NoteStats = new NoteStats();
   @State pickerItems: LibraryItem[] = [];
@@ -418,11 +432,15 @@ export struct MarkdownEditor {
     this.title = this.session.title;
     this.contextLine = folderOf(this.session.path);
     try {
-      this.createdMs = LibraryApi.of(getContext(this)).item(this.session.path).createdMs;
+      const item = LibraryApi.of(getContext(this)).item(this.session.path);
+      this.createdMs = item.createdMs;
+      this.modifiedMs = item.modifiedMs;
     } catch (e) {
       this.createdMs = 0;
+      this.modifiedMs = 0;
     }
-    this.mode = AppSettings.viewFor(this.notePath);
+    this.editorMode = AppSettings.editorModes().openMode(this.notePath);
+    this.mode = this.editorMode === 'simple' ? 'live' : AppSettings.viewFor(this.notePath);
     this.pickerOpen = false;
     this.resumeCaret = -1;
     this.live.attach(Knowledge.of(getContext(this)), this.session.path);
@@ -470,7 +488,8 @@ export struct MarkdownEditor {
             } else {
               // Flow 3: in the live view the chips sit in the text under the title; the reading view
               // (and a live view that draws no blocks) shows them above.
-              if (this.chipItems.length > 0 && (this.mode === 'reading' || (this.mode === 'live' && !this.live.enabled))) {
+              if (this.chipItems.length > 0 && this.editorMode === 'advanced' &&
+                (this.mode === 'reading' || (this.mode === 'live' && !this.live.enabled))) {
                 this.chipRow()
               }
               if (this.mode === 'reading') {
@@ -484,7 +503,11 @@ export struct MarkdownEditor {
                   }
                   .transition(InkMotion.slide(TransitionEdge.BOTTOM, Motion.bar))
                 }
-                this.formatBar()
+                if (this.editorMode === 'simple') {
+                  this.simpleBar()
+                } else {
+                  this.formatBar()
+                }
               }
             }
           }
@@ -545,6 +568,13 @@ export struct MarkdownEditor {
         title: { title: $r('app.string.history_title') },
         onDisappear: () => {
           this.historySheet = false;
+        }
+      }))
+      .bindSheet($$this.modeSheet, this.modeSheetContent(), inkSheet({
+        height: SheetSize.MEDIUM,
+        dragBar: true,
+        onDisappear: () => {
+          this.modeSheet = false;
         }
       }))
       .bindSheet($$this.aiSheet, this.aiSheetContent(), inkSheet({
@@ -623,7 +653,8 @@ export struct MarkdownEditor {
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'noteRedo', this.canRedo && this.mode !== 'reading',
         () => this.undoRedo(false))
 
-      if (this.wideTitleBar()) {
+      // Simple (#184) has no view switch and inserts from its own bar.
+      if (this.editorMode === 'advanced' && this.wideTitleBar()) {
         this.barDivider()
         // The views on a sunken track, the open one raised (flow 3).
         Row({ space: 2 }) {
@@ -638,7 +669,8 @@ export struct MarkdownEditor {
           this.setMode(this.mode === 'source' ? 'live' : 'source');
         })
         .id('noteViewMenu')
-      } else {
+      } else if (this.editorMode === 'advanced' && !this.onPhone()) {
+        // Flow 3 M2: on a phone the views are under More.
         Column() {
           InkToolbarButton({
             icon: this.modeIcon(),
@@ -653,7 +685,8 @@ export struct MarkdownEditor {
         })
       }
 
-      if (this.mode !== 'reading') {
+      // Flow 3 M3: on a phone Insert ends the format bar instead.
+      if (this.mode !== 'reading' && this.editorMode === 'advanced' && !this.onPhone()) {
         InkToolbarButton({
           icon: IconPaths.plus,
           label: $r('app.string.kn_insert'),
@@ -778,6 +811,16 @@ export struct MarkdownEditor {
   @Builder
   moreMenu() {
     Menu() {
+      // #184: the editor in use; opens the Simple / Advanced sheet.
+      MenuItem({ content: this.editorMode === 'simple' ? $r('app.string.md_editor_simple') : $r('app.string.md_editor_advanced') })
+        .onClick(() => {
+          this.modeSheet = true;
+        })
+        .id('editorMode')
+      if (this.editorMode === 'advanced' && this.onPhone()) {
+        MenuItem({ content: $r('app.string.note_view'), builder: (): void => this.viewMenu() })
+          .id('noteViewMore')
+      }
       MenuItem({ content: $r('app.string.kn_insert_template') })
         .enabled(this.mode !== 'reading')
         .onClick(() => {
@@ -801,16 +844,17 @@ export struct MarkdownEditor {
         .onClick(() => {
           this.renaming = true;
         })
-      MenuItem({ content: $r('app.string.move_to_trash') })
-        .onClick(() => this.trashNote())
+      // Flow 3 M12: one AI item, "Summarize and ask", opening flow 5's sheet (it asks about the note too).
       if (aiIsOn(aiOf(appLibrary(getContext(this))))) {
-        MenuItem({ content: $r('app.string.ai_summarize') })
+        MenuItem({ content: $r('app.string.f3_ai_summarize_ask') })
           .onClick(() => this.openAi('summary'))
           .id('aiSummarize')
-        MenuItem({ content: $r('app.string.ai_ask_note') })
-          .onClick(() => this.openAi('ask'))
-          .id('aiAsk')
       }
+      // Move to Trash last, in red (the list menu element).
+      MenuItem({ content: $r('app.string.move_to_trash') })
+        .contentFontColor(this.c().danger)
+        .onClick(() => this.trashNote())
+        .id('noteTrash')
     }
   }
 
@@ -836,6 +880,37 @@ export struct MarkdownEditor {
 
   // Body
 
+  /** The bar of the Simple editor (#184). */
+  @Builder
+  simpleBar() {
+    SimpleBar({
+      current: this.simpleStyle,
+      narrow: this.breakpoint === Breakpoints.SM,
+      canHandwrite: InkBlockHost.create !== null,
+      onAction: (id: string) => this.simpleAction(id),
+      onStyle: (style: SimpleTextStyle) => {
+        if (this.richReady) {
+          this.applyEdit(applyTextStyle(this.session.text, this.caretText(), style));
+        }
+      }
+    })
+  }
+
+  /** More › Editor: "How do you want to write?" (#184), in a half-modal sheet. */
+  @Builder
+  modeSheetContent() {
+    EditorModeSheet({
+      current: this.editorMode,
+      onChoose: (mode: MdEditorMode, forEveryNote: boolean) => {
+        this.modeSheet = false;
+        this.setEditorMode(mode, forEveryNote);
+      },
+      onCancel: () => {
+        this.modeSheet = false;
+      }
+    })
+  }
+
   /** The properties as a line of chips (flow 3, Write A1): the status moves on when tapped. */
   @Builder
   chipRow() {
@@ -852,8 +927,7 @@ export struct MarkdownEditor {
           .backgroundColor(this.chipColors(chip)[0])
           .responseRegion({ x: 0, y: -10, width: '100%', height: 44 })
           .accessibilityText(`${chip.key}: ${this.chipLabel(chip)}`)
-          .accessibilityDescription(chip.kind === 'status' ? $r('app.string.f3_status_cycle') :
-            $r('app.string.f3_props_edit'))
+          .accessibilityDescription($r('app.string.f3_props_edit'))
           .onClick(() => this.tapChip(i))
           .id(chip.kind === 'status' ? 'statusChip' : `propChip-${i}`)
       }, (chip: PropChip, i: number) => `${i}:${chip.key}=${chip.value}`)
@@ -872,7 +946,8 @@ export struct MarkdownEditor {
       .constraintSize({ maxWidth: READABLE_WIDTH })
       .layoutWeight(1)
       .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s4))
-      .placeholder($r('app.string.note_placeholder'), {
+      .placeholder(this.editorMode === 'advanced' ? $r('app.string.f3_slash_placeholder') :
+        $r('app.string.note_placeholder'), {
         fontColor: this.c().onSurfaceMuted,
         font: { size: TypeSize.mdBody, family: ReadingFont.REGULAR }
       })
@@ -880,6 +955,12 @@ export struct MarkdownEditor {
       .selectedBackgroundColor(this.c().accentContainer)
       .copyOptions(CopyOptions.LocalDevice)
       .enableDataDetector(false)
+      .bindMenu(this.slashMenuShown, this.insertMenu(), inkMenu({
+        onDisappear: () => {
+          this.slashMenuShown = false;
+          this.slashAt = -1;
+        }
+      }))
       .onReady(() => {
         // The editor is rebuilt when the view changes; listen again on each new one.
         this.rich.onContentChanged({
@@ -985,6 +1066,18 @@ export struct MarkdownEditor {
             if (this.caretImage.length > 0) {
               this.barDivider()
               this.imageDragGrip()
+            }
+            if (this.onPhone()) {
+              // Flow 3 M3: Insert (+) ends the phone's format bar, so callouts, code, math, tables and diagrams
+              // are in reach.
+              this.barDivider()
+              InkToolbarButton({
+                icon: IconPaths.plus,
+                label: $r('app.string.kn_insert'),
+                controlId: 'fmt-insert',
+                hasMenu: true,
+                menu: (): void => this.insertMenu()
+              })
             }
           }
           .padding(edges(Spacing.s1, Spacing.s1, 6, 6))
@@ -1136,10 +1229,31 @@ export struct MarkdownEditor {
 
   @Builder
   calloutMenu() {
+    // Flow 3 M6: the design's six, each with the line it writes ([!tip]), then More types… for the rest.
     Menu() {
-      ForEach(BUILTIN_CALLOUTS, (t: CalloutType) => {
-        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1) })
-          .onClick(() => this.insertCallout(t.name))
+      ForEach(calloutsShown(BUILTIN_CALLOUTS, true), (t: CalloutType) => {
+        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1), labelInfo: `[!${t.name}]` })
+          .onClick(() => {
+            this.dropSlash();
+            this.insertCallout(t.name);
+          })
+          .id(`callout-${t.name}`)
+      }, (t: CalloutType) => t.name)
+      MenuItem({ content: $r('app.string.f3_more_types'), builder: (): void => this.moreCalloutsMenu() })
+        .id('calloutMore')
+    }
+  }
+
+  @Builder
+  moreCalloutsMenu() {
+    Menu() {
+      ForEach(calloutsShown(BUILTIN_CALLOUTS, false), (t: CalloutType) => {
+        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1), labelInfo: `[!${t.name}]` })
+          .onClick(() => {
+            this.dropSlash();
+            this.insertCallout(t.name);
+          })
+          .id(`callout-${t.name}`)
       }, (t: CalloutType) => t.name)
     }
   }
@@ -1150,12 +1264,18 @@ export struct MarkdownEditor {
     Menu() {
       if (InkBlockHost.canCreate()) {
         MenuItem({ content: $r('app.string.kn_insert_ink') })
-          .onClick(() => this.insertBlock('ink'))
+          .onClick(() => {
+            this.dropSlash();
+            this.insertBlock('ink');
+          })
       }
       MenuItem({ content: $r('app.string.kn_insert_callout'), builder: (): void => this.calloutMenu() })
       ForEach(INSERT_ACTIONS, (a: InsertAction) => {
         MenuItem({ content: a.label })
-          .onClick(() => this.insertBlock(a.id))
+          .onClick(() => {
+            this.dropSlash();
+            this.insertBlock(a.id);
+          })
       }, (a: InsertAction) => a.id)
     }
   }
@@ -1199,18 +1319,8 @@ export struct MarkdownEditor {
    */
   @Builder
   linkPicker() {
+    // Flow 3 M4: no "Link to a note · N matches" head; the list says it, and Cancel stays for touch.
     Column() {
-      Row() {
-        Text($r('app.string.link_to_note'))
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-          .layoutWeight(1)
-        Text(this.matchCount())
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().onSurfaceMuted)
-      }
-      .width('100%')
-      .padding(edges(10, 10, 6, Spacing.s2))
       ForEach(this.pickerItems, (item: LibraryItem, index: number) => {
         Row({ space: Spacing.s3 }) {
           InkIcon({
@@ -1300,15 +1410,6 @@ export struct MarkdownEditor {
     return [name.substring(0, at), name.substring(at, at + q.length), name.substring(at + q.length)];
   }
 
-  /** "3 matches" for the picker's head. */
-  private matchCount(): string {
-    try {
-      return this.hostContext().resourceManager.getPluralStringByNameSync('link_matches', this.pickerItems.length);
-    } catch (e) {
-      return `${this.pickerItems.length}`;
-    }
-  }
-
   private allNotesName(): string {
     try {
       return this.hostContext().resourceManager.getStringByNameSync('all_notes');
@@ -1336,6 +1437,7 @@ export struct MarkdownEditor {
       outlineEntries: this.outlineEntries,
       stats: this.infoStats,
       createdMs: this.createdMs,
+      modifiedMs: this.modifiedMs,
       onAddProperty: (key: string, value: string) => this.addProperty(key, value),
       onAddTag: (tag: string) => this.addTag(tag),
       onEditYaml: () => {
@@ -1469,7 +1571,8 @@ export struct MarkdownEditor {
     }
     const text = this.session.text;
     const c = Math.max(0, Math.min(text.length, caret));
-    this.active = activeRangeAt(text, c, this.spans);
+    // Simple (#184): no line is active, so the marks are hidden on every line.
+    this.active = this.editorMode === 'simple' ? NO_ACTIVE_LINE : activeRangeAt(text, c, this.spans);
     const runs = styleRuns(text, this.spans, this.mode as EditorMode, this.active);
     const styles: StyleOptions[] = [];
     let at = 0;
@@ -1632,6 +1735,7 @@ export struct MarkdownEditor {
     this.caretTask = parseTaskLine(text.substring(b[0], b[1])) !== undefined;
     this.headingLevel = headingLevelOf(text.substring(b[0], b[1]));
     this.caretImage = this.imageFileAt(text, caret);
+    this.simpleStyle = currentTextStyle(text, caret);
     if (this.pendingDate !== undefined && lineOfOffset(text, caret) !== this.pendingDateLine) {
       this.pendingDate = undefined;
       this.dateHint = '';
@@ -1928,6 +2032,9 @@ export struct MarkdownEditor {
     const start = this.live.map.toText(Math.min(ds, de));
     const end = this.live.map.toText(Math.max(ds, de));
     const insert = value.replacementString.getString();
+    // Flow 3 M9: "/" at a line start (Advanced) opens Insert once it is in.
+    this.slashAt = this.editorMode === 'advanced' && insert === '/' && start === end &&
+      (start === 0 || this.session.text.charAt(start - 1) === '\n') ? start : -1;
     this.session.replace(start, end - start, insert);
     this.live.shift(start, end - start, insert.length);
     this.canUndo = this.session.canUndo();
@@ -1940,6 +2047,9 @@ export struct MarkdownEditor {
       return;
     }
     const caret = this.live.map.toText(after.end ?? this.rich.getCaretOffset());
+    if (this.slashAt >= 0) {
+      this.slashMenuShown = true;
+    }
     this.peerCaretsSoon();
     this.updateLinkQuery(caret);
     this.suggestDate(caret);
@@ -1976,7 +2086,7 @@ export struct MarkdownEditor {
       this.inkSheet = true;
       return;
     }
-    const next = activeRangeAt(this.session.text, caret, this.spans);
+    const next = this.editorMode === 'simple' ? NO_ACTIVE_LINE : activeRangeAt(this.session.text, caret, this.spans);
     const refold = this.live.signature(this.session.text, this.spans, caret) !== this.live.currentSignature();
     if (refold || next.start !== this.active.start || next.end !== this.active.end) {
       clearTimeout(this.restyleTimer);
@@ -1985,6 +2095,15 @@ export struct MarkdownEditor {
   }
 
   /** One edit through the core, then the editor shows the note's text again. */
+  /** The "/" that opened Insert goes before the block comes in its place (flow 3 M9). */
+  private dropSlash(): void {
+    const at = this.slashAt;
+    this.slashAt = -1;
+    if (at >= 0 && this.session.text.charAt(at) === '/') {
+      this.applyEdit(new LineEdit(at, 1, '', at));
+    }
+  }
+
   private applyEdit(edit: LineEdit): void {
     this.session.replace(edit.start, edit.len, edit.insert);
     this.spans = markdownSpans(this.session.text);
@@ -2544,6 +2663,13 @@ export struct MarkdownEditor {
   // Other actions
 
   private setMode(mode: NoteView): void {
+    if (this.editorMode === 'simple' && mode !== 'live') {
+      // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes to
+      // Advanced, which has them (#184).
+      AppSettings.editorModes().choose('advanced', this.session.path, false);
+      this.editorMode = 'advanced';
+      this.readProps(this.session.text);
+    }
     if (mode === this.mode) {
       return;
     }
@@ -2558,6 +2684,48 @@ export struct MarkdownEditor {
     AppSettings.setViewFor(this.session.path, mode);
   }
 
+  /** The choice from the mode sheet (#184); Advanced comes back in the view last used for this note. */
+  private setEditorMode(mode: MdEditorMode, forEveryNote: boolean): void {
+    AppSettings.editorModes().choose(mode, this.session.path, forEveryNote);
+    if (mode === this.editorMode) {
+      return;
+    }
+    this.editorMode = mode;
+    this.readProps(this.session.text);
+    const view: NoteView = mode === 'simple' ? 'live' : AppSettings.viewFor(this.session.path);
+    if (view !== this.mode) {
+      this.setMode(view);
+    } else if (this.richReady) {
+      this.applyStyledText(this.caretText());
+    }
+  }
+
+  /** The Simple bar's Bold, List, Checklist, Link, Photo and Handwriting. */
+  private simpleAction(id: string): void {
+    switch (id) {
+      case 'bold':
+        this.format('bold');
+        break;
+      case 'list':
+        this.format('bullet');
+        break;
+      case 'checklist':
+        this.format('task');
+        break;
+      case 'link':
+        this.format('wikilink');
+        break;
+      case 'photo':
+        this.pickImage();
+        break;
+      case 'handwriting':
+        this.insertInkBlock();
+        break;
+      default:
+        break;
+    }
+  }
+
   private modeIcon(): string {
     switch (this.mode) {
       case 'source':
@@ -2567,6 +2735,11 @@ export struct MarkdownEditor {
       default:
         return IconPaths.text;
     }
+  }
+
+  /** A phone: the views under More, Insert at the end of the format bar (flow 3 M2, M3). */
+  private onPhone(): boolean {
+    return Breakpoints.isPhone(this.breakpoint);
   }
 
   private toggleInfo(): void {
@@ -2596,11 +2769,24 @@ export struct MarkdownEditor {
     }
     this.session.saveNow();
     try {
-      const item = LibraryApi.of(getContext(this)).rename(this.session.path, name);
+      const api = LibraryApi.of(getContext(this));
+      // Flow 3 M11: the core updates the links to the note; the toast says how many (counted before the rename).
+      let links: LinkRef[] = [];
+      try {
+        links = api.backlinks(this.session.path);
+      } catch (e) {
+        links = [];
+      }
+      const item = api.rename(this.session.path, name);
       this.session.movedTo(item.path, item.name);
       this.title = item.name;
       bumpLibrary();
       this.onRenamed(item.path);
+      if (links.length > 0) {
+        const notes = new Set<string>(links.map((r: LinkRef) => r.sourcePath)).size;
+        const tag = AppSettings.localeTag();
+        this.toast($r('app.string.f3_renamed_links', links.length.toLocaleString(tag), notes.toLocaleString(tag)));
+      }
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'rename failed: %{public}s', errorText(e));
       this.toast($r('app.string.name_taken', name));
@@ -2669,7 +2855,8 @@ export struct MarkdownEditor {
     this.props = noteProperties(text);
     this.chipItems = propertyChips(this.props);
     const dark = this.isDark();
-    this.live.setChips(this.chipItems.map((chip: PropChip): LineChip => {
+    // #184: Simple has no chips; the properties stay in Note info.
+    this.live.setChips(this.editorMode === 'simple' ? [] : this.chipItems.map((chip: PropChip): LineChip => {
       const colors = this.chipColors(chip);
       return new LineChip(this.chipLabel(chip), colors[0], colors[1], dark);
     }));
@@ -2700,29 +2887,19 @@ export struct MarkdownEditor {
     return [c.surfaceSunken, c.onSurface];
   }
 
-  /** A tap on chip i: the status moves on; any other chip shows the YAML. */
+  /** A tap on chip i: a tag opens its notes, any other chip Note info. */
   private tapChip(index: number): void {
     if (index < 0 || index >= this.chipItems.length) {
       return;
     }
     const chip = this.chipItems[index];
-    if (chip.kind === 'status') {
-      const r = cycleStatus(this.session.text, chip.value);
-      this.setNoteText(r[0]);
-      this.toast(this.fmt($r('app.string.f3_status_toast'), r[1]));
+    // Flow 3 M1 (Ali, 26 Nov 2026): a tag chip opens its notes; every other chip opens Note info (status cycles only in
+    // the bases' tables).
+    if (chip.kind === 'tag') {
+      this.onOpenTag(chip.value);
       return;
     }
-    this.editYaml();
-  }
-
-  /** The front matter as YAML: at its first key in the live view, else in the source view. */
-  private editYaml(): void {
-    if (this.mode === 'live' && this.richReady) {
-      this.applyStyledText(Math.min(4, this.session.text.length));
-      return;
-    }
-    this.setMode('source');
-    this.resumeCaret = 0;
+    this.toggleInfo();
   }
 
   /** The whole text as one undoable edit; the caret keeps its place in the text after the change. */

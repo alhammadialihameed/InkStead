@@ -168,6 +168,8 @@ enum CanvasMenuAction: String, CaseIterable {
     case cut, copy, paste, delete, duplicate, bringToFront, sendToBack, lock, unlock
     /// A long press on an empty spot inserts there (#194).
     case textBox, image, table
+    /// What one held object offers (e2-hold-*; Ali, 2026-11-26, decision 9).
+    case crop, altText, addLink, editText, addRow, addColumn, check
 
     var title: String {
         switch self {
@@ -183,6 +185,26 @@ enum CanvasMenuAction: String, CaseIterable {
         case .textBox: CanvasL10n.tr("Text box")
         case .image: CanvasL10n.tr("Image")
         case .table: CanvasL10n.tr("Table")
+        case .crop: CanvasL10n.tr("Crop…")
+        case .altText: CanvasL10n.tr("Alt text…")
+        case .addLink: CanvasL10n.tr("Add link…")
+        case .editText: CanvasL10n.tr("Edit text")
+        case .addRow: CanvasL10n.tr("Add row")
+        case .addColumn: CanvasL10n.tr("Add column")
+        case .check: CanvasL10n.tr("Check")
+        }
+    }
+
+    /// The menu for one held object, by its kind (e2-hold-textbox, -table, -checkbox, -sticker, e2-image-placed);
+    /// nil for ink or several things, which keep the whole menu. Cut, Duplicate and Lock stay in the lasso bar.
+    static func forObject(_ kind: InkObjectKind) -> [CanvasMenuAction]? {
+        switch kind {
+        case .image: [.cut, .copy, .duplicate, .crop, .altText, .addLink, .bringToFront, .delete]
+        case .text: [.editText, .copy, .duplicate, .delete]
+        case .table: [.addRow, .addColumn, .copy, .delete]
+        case .checkbox: [.check, .delete]
+        case .sticker: [.copy, .duplicate, .bringToFront, .delete]
+        default: nil
         }
     }
 
@@ -200,6 +222,13 @@ enum CanvasMenuAction: String, CaseIterable {
         case .textBox: "textformat"
         case .image: "photo"
         case .table: "tablecells"
+        case .crop: "crop"
+        case .altText: "text.below.photo"
+        case .addLink: "link"
+        case .editText: "character.cursor.ibeam"
+        case .addRow: "plus"
+        case .addColumn: "plus"
+        case .check: "checkmark.square"
         }
     }
 }
@@ -278,6 +307,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     var flowSlotViews: [String: PageSlotView] = [:]
     let flowPageNumber = UILabel()
     var flowNumberHide: DispatchWorkItem?
+    /// The view size the page number was last placed for.
+    var flowNumberPlacement: CGSize = .zero
     /// The canvas itself moves the live page (a scroll settled, a pen
     /// touched another page): the view stays where it is.
     var isActivatingFlowPage = false
@@ -1016,6 +1047,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             return
         }
         let maxY = max(-scrollView.contentInset.top, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
+        // The box is on the live page: when the scroll rests, the page the view is on must not become live, or its
+        // load ends the typing and drops the new empty box (Duo cover: the keyboard leaves room for the next page's
+        // top, batch 3).
+        flowKeepsLive = true
         scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(max(-scrollView.contentInset.top, y), maxY)), animated: true)
     }
 
@@ -1217,7 +1252,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
 
     // Laser (PEN-23): points with their time, on this device only.
-    private var laserPoints: [(point: CGPoint, time: CFTimeInterval)] = []
+    private var laserPoints: [(point: CGPoint, time: CFTimeInterval, touch: Int)] = []
+    /// Counts laser touches, so two touches within the fade aren't joined by a line (the owner's beta, #170).
+    private var laserTouch = 0
     private var laserLink: CADisplayLink?
 
     // Hover (PEN-06).
@@ -2464,7 +2501,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         )
         touchState.behavior = behavior
         guard behavior != .nothing else { return }
-        if let canvas {
+        // Settings › Held finger › Show what the pen does.
+        if let canvas, CanvasSettings.shared.fingerChip {
             canvas.showModifierChip(behavior, eraser: delegate.eraserMode, above: canvas.convert(point, from: nil))
         }
         if activeTouch != nil { applyModifierMidStroke(behavior) }
@@ -2770,6 +2808,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             gesture = .text
         case .laser:
             gesture = .laser
+            laserTouch += 1
             startLaser()
             addLaserPoint(startPoint)
         case .space:
@@ -3028,6 +3067,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// Tape, hotspots, events and the editor's links and checkboxes.
     private func handleTap(at point: CGPoint) -> Bool {
         guard let delegate else { return false }
+        // Tape first: a strip lies over everything under it, live math answers included, so a tap on it reveals or
+        // covers it rather than opening what it hides (the owner's beta, #169).
+        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
+        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
+            toggleTape(tape)
+            return true
+        }
         if let answer = liveMathLayer.answer(at: point) {
             // Live math: the answer card or the error card (AUD-21).
             delegate.canvasLiveMathTapped(answer.line, rect: answer.rect)
@@ -3041,11 +3087,6 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         if let event = events.first(where: { $0.rect.contains(point) }) {
             delegate.canvasEventTapped(event)
-            return true
-        }
-        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
-        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
-            toggleTape(tape)
             return true
         }
         return delegate.canvasTap(at: point, hit: hit)
@@ -3474,7 +3515,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func addLaserPoint(_ point: CGPoint) {
-        laserPoints.append((point, CACurrentMediaTime()))
+        laserPoints.append((point, CACurrentMediaTime(), laserTouch))
     }
 
     @objc private func laserTick() {
@@ -3492,7 +3533,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
         let width = 4 / max(zoom, 0.1)
         let showDot = down || now - (laserPoints.last?.time ?? 0) < fade
-        let paths = LaserLook.paths(points: laserPoints.map(\.point), trail: settings.laserTrail, dot: showDot, width: width)
+        let paths = LaserLook.paths(points: laserPoints.map(\.point), touches: laserPoints.map(\.touch),
+                                    trail: settings.laserTrail, dot: showDot, width: width)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         laserLayer.lineWidth = width
@@ -4078,6 +4120,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         let point = pagePoint(fromView: configuration.sourcePoint)
         let locked = selectionIsLocked
         var actions: [CanvasMenuAction] = locked ? [.copy, .unlock] : [.cut, .copy, .duplicate, .delete, .bringToFront, .sendToBack, .lock]
+        // One object on its own: the menu for its kind.
+        if !locked, selection.strokes.isEmpty, selection.objects.count == 1,
+           let kind = selection.objects.first.flatMap({ objects[$0]?.kind }), let own = CanvasMenuAction.forObject(kind) {
+            actions = own
+        }
         if selection.isEmpty {
             // An empty spot: paste when there is something, or insert there.
             let pasteboard = UIPasteboard.general
@@ -4375,9 +4422,19 @@ enum LaserLook {
     /// The trail through `points` (empty when the trail is off or too short)
     /// and the dot at the last point, `width` thick.
     static func paths(points: [CGPoint], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
+        paths(points: points, touches: Array(repeating: 0, count: points.count), trail: trail, dot: dot, width: width)
+    }
+
+    /// The same, with each point's touch: one line per touch, so a second touch within the fade starts its own
+    /// trail instead of a line jumping from where the first one ended (#170).
+    static func paths(points: [CGPoint], touches: [Int], trail: Bool, dot: Bool, width: CGFloat) -> (trail: CGPath, dot: CGPath?) {
         let line = CGMutablePath()
         if trail, points.count > 1 {
-            line.addLines(between: points)
+            var start = 0
+            for index in 1...points.count where index == points.count || touches[index] != touches[start] {
+                if index - start > 1 { line.addLines(between: Array(points[start..<index])) }
+                start = index
+            }
         }
         guard dot, let last = points.last else { return (line, nil) }
         let r = width * 1.5
