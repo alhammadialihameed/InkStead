@@ -53,4 +53,5 @@
     <string name="recovery_pdf_saved">Recovery code saved.</string>
     <string name="recovery_pdf_failed">Couldn\'t save the file. Try another place.</string>
     <string name="diag_share">Share</string>
+    <string name="sync_add_another_way">Add another way</string>
 </resources>

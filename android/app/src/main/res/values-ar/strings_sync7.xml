@@ -61,4 +61,5 @@
     <string name="recovery_pdf_saved">حُفظ رمز الاسترداد.</string>
     <string name="recovery_pdf_failed">تعذّر حفظ الملف. جرّب مكانًا آخر.</string>
     <string name="diag_share">مشاركة</string>
+    <string name="sync_add_another_way">إضافة طريقة أخرى</string>
 </resources>
