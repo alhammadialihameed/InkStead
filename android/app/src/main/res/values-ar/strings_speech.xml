@@ -216,4 +216,16 @@
     <string name="speech_set_while_charging">أثناء الشحن فقط</string>
     <string name="voice_mic_off_body">يحتاج Inkstead إلى الميكروفون لتسجيل الملاحظات الصوتية. يمكنك تشغيله من الإعدادات.</string>
     <string name="voice_release_send">ارفع إصبعك للإرسال</string>
+    <string name="speech_first_title">اختر نموذجًا للكلام</string>
+    <string name="speech_first_body">تُنشأ النصوص على هذا الجهاز اللوحي. نزّل نموذجًا واحدًا مرة واحدة، ثم يعمل دون اتصال. يمكنك تغييره لاحقًا من الإعدادات › الصوت والذكاء الاصطناعي › الكلام.</string>
+    <string name="speech_first_body_phone">تُنشأ النصوص على هذا الهاتف. نزّل نموذجًا واحدًا مرة واحدة، ثم يعمل دون اتصال.</string>
+    <string name="speech_first_loading">جارٍ البحث عن النماذج…</string>
+    <string name="speech_first_wifi">التنزيل عبر Wi-Fi فقط</string>
+    <string name="speech_more_models">نماذج أخرى</string>
+    <string name="speech_first_download">تنزيل %1$s</string>
+    <string name="speech_first_download_plain">تنزيل</string>
+    <string name="speech_hint_english_fast">سريع، تفاصيل أقل</string>
+    <string name="speech_hint_english">مناسب للمحاضرات</string>
+    <string name="speech_hint_accurate">اللهجات العربية واللكنات، أبطأ</string>
+    <string name="speech_download_model">تنزيل نموذج</string>
 </resources>

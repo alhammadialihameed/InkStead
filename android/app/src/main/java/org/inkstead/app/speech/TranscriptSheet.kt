@@ -673,7 +673,16 @@ fun WaitingForModel(modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.voice_waiting_title), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
             Text(stringResource(R.string.voice_waiting_body), style = MaterialTheme.typography.bodySmall, color = ink.onSurface)
-            InkButton(stringResource(R.string.speech_open_settings), { SettingsRequests.open() }, modifier = Modifier.padding(top = 6.dp).heightIn(min = 40.dp).testTag("transcriptOpenSettings"))
+            // Flow 5: "Download a model" opens the first-model sheet; without the speech core, Settings.
+            val repository = org.inkstead.app.editor.LocalInkRepository.current
+            val lib = remember(repository) { repository?.let { r -> runCatching { SpeechBridge.support?.library(r.library) }.getOrNull() } }
+            var choose by remember { mutableStateOf(false) }
+            InkButton(
+                stringResource(R.string.speech_download_model),
+                { if (lib != null) choose = true else SettingsRequests.open() },
+                modifier = Modifier.padding(top = 6.dp).heightIn(min = 40.dp).testTag("transcriptOpenSettings"),
+            )
+            if (choose && lib != null) FirstModelSheet(lib, onDismiss = { choose = false })
         }
     }
 }
