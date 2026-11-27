@@ -243,6 +243,10 @@ enum ScanRules {
     static func seconds(pages: Int) -> Int { max(5, pages * 5) }
 
     /// "4 pages · New PDF in School".
+    /// The crop that keeps the page as it came: "As scanned" with the system scanner, which hands back the page
+    /// already cropped, so "Whole photo" would promise more than it can undo (S2, Ali); "Whole photo" for photos.
+    static var wholeKey: String { ScanCamera.isAvailable ? "As scanned" : "Whole photo" }
+
     /// The review's subtitle: the page count only (C8, Ali); where the scan goes is chosen in Save, so naming it
     /// here went stale once Save as changed.
     static func reviewLine(pages: Int) -> String {

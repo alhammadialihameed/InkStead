@@ -554,6 +554,29 @@
         }
       }
     },
+    "As scanned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As scanned"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoals gescand"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كما مُسحت"
+          }
+        }
+      }
+    },
     "Attach to note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -803,6 +826,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sluiten"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga verder"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متابعة"
           }
         }
       }
@@ -1346,6 +1392,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importeer liever een foto of pdf"
+          }
+        }
+      }
+    },
+    "Inkstead asks for the camera next. It is on only while you scan." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead asks for the camera next. It is on only while you scan."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead vraagt hierna om de camera. Die staat alleen aan terwijl je scant."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيطلب Inkstead الكاميرا الآن. تعمل الكاميرا أثناء المسح فقط."
           }
         }
       }
@@ -1902,6 +1971,29 @@
         }
       }
     },
+    "Or use Find edges or As scanned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or use Find edges or As scanned"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of gebruik Randen zoeken of Zoals gescand"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو استخدم «اعثر على الحواف» أو «كما مُسحت»"
+          }
+        }
+      }
+    },
     "Or use Find edges or Whole photo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2151,6 +2243,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pagina %lld tot %lld van %@"
+          }
+        }
+      }
+    },
+    "Pages stay on this iPad until you sync them" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages stay on this iPad until you sync them"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina's blijven op deze iPad tot je ze synchroniseert"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الصفحات على هذا الآيباد حتى تزامنها"
+          }
+        }
+      }
+    },
+    "Pages stay on this iPhone until you sync them" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pages stay on this iPhone until you sync them"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina's blijven op deze iPhone tot je ze synchroniseert"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى الصفحات على هذا الآيفون حتى تزامنها"
           }
         }
       }
@@ -2758,6 +2896,29 @@
         }
       }
     },
+    "Scan pages with the camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan pages with the camera"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan pagina's met de camera"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسح الصفحات بالكاميرا"
+          }
+        }
+      }
+    },
     "Scan paper into new pages after this one" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2827,25 +2988,48 @@
         }
       }
     },
-    "Search and select the words. Runs on this phone." : {
+    "Search and select the words. Runs on this iPad." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search and select the words. Runs on this phone."
+            "value" : "Search and select the words. Runs on this iPad."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zoek en selecteer de woorden. Draait op deze telefoon."
+            "value" : "Zoek en selecteer de woorden. Draait op deze iPad."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابحث عن الكلمات وحدّدها. يعمل على هذا الهاتف."
+            "value" : "ابحث عن الكلمات وحدّدها. يعمل على هذا الآيباد."
+          }
+        }
+      }
+    },
+    "Search and select the words. Runs on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search and select the words. Runs on this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek en selecteer de woorden. Draait op deze iPhone."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن الكلمات وحدّدها. يعمل على هذا الآيفون."
           }
         }
       }
@@ -2873,25 +3057,48 @@
         }
       }
     },
-    "Search finds the printed words. Runs on this phone." : {
+    "Search finds the printed words. Runs on this iPad." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search finds the printed words. Runs on this phone."
+            "value" : "Search finds the printed words. Runs on this iPad."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zoeken vindt de gedrukte woorden. Draait op deze telefoon."
+            "value" : "Zoeken vindt de gedrukte woorden. Draait op deze iPad."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يجد البحث الكلمات المطبوعة. يعمل على هذا الهاتف."
+            "value" : "يجد البحث الكلمات المطبوعة. يعمل على هذا الآيباد."
+          }
+        }
+      }
+    },
+    "Search finds the printed words. Runs on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search finds the printed words. Runs on this iPhone."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken vindt de gedrukte woorden. Draait op deze iPhone."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجد البحث الكلمات المطبوعة. يعمل على هذا الآيفون."
           }
         }
       }
@@ -2915,6 +3122,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoeken vindt de gedrukte woorden. Werkt op deze tablet."
+          }
+        }
+      }
+    },
+    "Text is recognized on this iPad, so search finds it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text is recognized on this iPad, so search finds it"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst wordt op deze iPad herkend, zodat zoeken hem vindt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُتعرَّف على النص على هذا الآيباد فيجده البحث"
+          }
+        }
+      }
+    },
+    "Text is recognized on this iPhone, so search finds it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text is recognized on this iPhone, so search finds it"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst wordt op deze iPhone herkend, zodat zoeken hem vindt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُتعرَّف على النص على هذا الآيفون فيجده البحث"
           }
         }
       }
@@ -3108,25 +3361,48 @@
         }
       }
     },
-    "The camera is only on while you scan. Pages stay on this phone until you sync them." : {
+    "The camera is only on while you scan. Pages stay on this iPad until you sync them." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The camera is only on while you scan. Pages stay on this phone until you sync them."
+            "value" : "The camera is only on while you scan. Pages stay on this iPad until you sync them."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De camera staat alleen aan tijdens het scannen. Pagina's blijven op deze telefoon tot je ze synchroniseert."
+            "value" : "De camera staat alleen aan tijdens het scannen. Pagina's blijven op deze iPad tot je ze synchroniseert."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الكاميرا تعمل فقط أثناء المسح. تبقى الصفحات على هذا الهاتف حتى تزامنها."
+            "value" : "الكاميرا تعمل أثناء المسح فقط. تبقى الصفحات على هذا الآيباد حتى تزامنها."
+          }
+        }
+      }
+    },
+    "The camera is only on while you scan. Pages stay on this iPhone until you sync them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera is only on while you scan. Pages stay on this iPhone until you sync them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De camera staat alleen aan tijdens het scannen. Pagina's blijven op deze iPhone tot je ze synchroniseert."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الكاميرا تعمل أثناء المسح فقط. تبقى الصفحات على هذا الآيفون حتى تزامنها."
           }
         }
       }
@@ -3150,6 +3426,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De camera staat alleen aan terwijl je scant. Pagina's blijven op deze tablet tot je ze synchroniseert."
+          }
+        }
+      }
+    },
+    "The page is found and flattened on its own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page is found and flattened on its own"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pagina wordt vanzelf gevonden en rechtgetrokken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُعثر على الصفحة وتُسوّى تلقائيًا"
           }
         }
       }

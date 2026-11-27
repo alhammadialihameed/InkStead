@@ -32,6 +32,9 @@ struct ScanFlowView: View {
                 ScanReviewView(session: session, onClose: close)
             case .denied:
                 CameraOffView(onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
+            case .start:
+                CameraOffView(asking: true, onContinue: { Task { await session.continueToCamera() } },
+                              onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
             case .unavailable:
                 CameraOffView(unavailable: true, onImport: onImport.map { action in { onFinish(nil); action() } }, onClose: { onFinish(nil) })
             }
@@ -215,7 +218,7 @@ struct ScanReviewView: View {
             switch page.crop {
             case .found: state = ScanL10n.tr("Edges found on their own")
             case .hand: state = ScanL10n.tr("Crop set by hand")
-            case .whole: state = ScanL10n.tr("Whole photo")
+            case .whole: state = ScanL10n.tr(ScanRules.wholeKey)
             }
         }
         return HStack(spacing: 6) {
@@ -371,7 +374,7 @@ struct ScanToolBar: View {
     private var items: some View {
         if session.isCropping {
             tool("Find edges", "viewfinder", id: "scan.crop.find", action: session.findEdges)
-            tool("Whole photo", "arrow.up.left.and.arrow.down.right", id: "scan.crop.whole", action: session.wholePhoto)
+            tool(ScanRules.wholeKey, "arrow.up.left.and.arrow.down.right", id: "scan.crop.whole", action: session.wholePhoto)
             separator
             tool("Cancel", "xmark", id: "scan.crop.cancel", action: session.cancelCrop)
             tool("Done", "checkmark", id: "scan.crop.done", tint: colors.accent, action: session.finishCrop)
@@ -507,7 +510,7 @@ struct ScanCropStage: View {
                         })
                         .accessibilityElement()
                         .accessibilityLabel(Text(scan: Self.cornerNames[corner]))
-                        .accessibilityHint(Text(scan: "Or use Find edges or Whole photo"))
+                        .accessibilityHint(Text(scan: ScanCamera.isAvailable ? "Or use Find edges or As scanned" : "Or use Find edges or Whole photo"))
                         .accessibilityAdjustableAction { direction in
                             // Up and down move the corner outwards and inwards a little.
                             let step: CGFloat = direction == .increment ? 0.02 : -0.02
@@ -549,6 +552,9 @@ enum ScanCropGeometry {
 struct CameraOffView: View {
     /// No camera scanner on this device, rather than access turned off.
     var unavailable = false
+    /// Start a scan: what the camera is for, before iOS asks (S1).
+    var asking = false
+    var onContinue: () -> Void = {}
     let onImport: (() -> Void)?
     let onClose: () -> Void
 
@@ -559,36 +565,47 @@ struct CameraOffView: View {
             colors.scrim.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: Tokens.Spacing.s4) {
-                    Image(systemName: unavailable ? "camera.metering.unknown" : "video.slash")
+                    Image(systemName: asking ? "camera" : unavailable ? "camera.metering.unknown" : "video.slash")
                         .font(.system(size: 30, weight: .medium))
                         .foregroundStyle(colors.accent)
                         .frame(width: 64, height: 64)
                         .background(Circle().fill(colors.accentContainer))
                         .accessibilityHidden(true)
-                    Text(scan: unavailable ? "No camera scanner here" : "Camera access is off")
+                    Text(scan: asking ? "Scan pages with the camera" : unavailable ? "No camera scanner here" : "Camera access is off")
                         .font(.title3.bold())
                         .foregroundStyle(colors.onSurface)
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
-                    Text(scan: unavailable
+                    Text(scan: asking ? "Inkstead asks for the camera next. It is on only while you scan."
+                         : unavailable
                          ? "This device has no document camera. Import a photo or PDF of the pages instead."
                          : "To scan pages, Inkstead needs the camera. Turn it on in Settings › Inkstead › Camera, then come back.")
                         .font(.body)
                         .foregroundStyle(colors.onSurface)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    if !unavailable {
-                        // "this phone" on an iPhone (the design's phone screens), "this tablet" on an iPad.
-                        Text(scan: UIDevice.current.userInterfaceIdiom == .phone
-                             ? "The camera is only on while you scan. Pages stay on this phone until you sync them."
-                             : "The camera is only on while you scan. Pages stay on this tablet until you sync them.")
+                    if asking {
+                        // The three points (scan_start); VisionKit finds and flattens the page itself.
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                            point("doc.viewfinder", "The page is found and flattened on its own")
+                            point("magnifyingglass", phone ? "Text is recognized on this iPhone, so search finds it"
+                                                           : "Text is recognized on this iPad, so search finds it")
+                            point("lock", phone ? "Pages stay on this iPhone until you sync them" : "Pages stay on this iPad until you sync them")
+                        }
+                    } else if !unavailable {
+                        // "this iPhone" / "this iPad", as Apple's design says it.
+                        Text(scan: phone
+                             ? "The camera is only on while you scan. Pages stay on this iPhone until you sync them."
+                             : "The camera is only on while you scan. Pages stay on this iPad until you sync them.")
                             .font(.footnote)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     VStack(spacing: Tokens.Spacing.s2) {
-                        if !unavailable {
+                        if asking {
+                            wide("Continue", filled: true, id: "scan.start.continue", action: onContinue)
+                        } else if !unavailable {
                             wide("Open Settings", filled: true, id: "scan.denied.settings") { ScanCamera.openSettings() }
                         }
                         if let onImport {
@@ -606,7 +623,22 @@ struct CameraOffView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("scan.denied")
+        .accessibilityIdentifier(asking ? "scan.start" : "scan.denied")
+    }
+
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    private func point(_ symbol: String, _ key: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
+            Image(systemName: symbol)
+                .foregroundStyle(colors.accent)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(scan: key)
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func wide(_ key: String, filled: Bool, plain: Bool = false, id: String, action: @escaping () -> Void) -> some View {

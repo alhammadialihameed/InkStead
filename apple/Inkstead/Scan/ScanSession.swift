@@ -12,6 +12,8 @@ final class ScanSession {
     enum Screen: Equatable {
         /// Asking for the camera or about to show it.
         case starting
+        /// Start a scan (scan_start, Ali S1): once, before iOS asks for the camera.
+        case start
         case camera
         case review
         /// Result A4.
@@ -96,10 +98,16 @@ final class ScanSession {
         case .denied:
             screen = .denied
         case .notAsked:
-            screen = await ScanCamera.requestAccess() ? .camera : .denied
+            // What the camera is for comes first; Continue asks (S1).
+            screen = .start
         case .allowed:
             screen = .camera
         }
+    }
+
+    /// Continue on Start a scan: iOS asks for the camera, then the scanner opens, or Camera access is off.
+    func continueToCamera() async {
+        screen = await ScanCamera.requestAccess() ? .camera : .denied
     }
 
     /// Pages from the camera, or one page taken again.
