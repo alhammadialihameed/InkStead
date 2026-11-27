@@ -284,6 +284,7 @@ private val TipId.title: Int
         TipId.LassoDrag -> R.string.tips_seen_lasso
         TipId.WriteHint -> R.string.tips_seen_write
         TipId.BaseCellEdit -> R.string.tips_seen_base
+        TipId.LiveMathOff -> R.string.tips_seen_live_math
     }
 
 /** "N of M tips seen. Seen tips come back one by one." */

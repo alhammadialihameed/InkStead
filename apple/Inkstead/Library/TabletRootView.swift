@@ -53,18 +53,24 @@ struct TabletRootView: View {
 
     var body: some View {
         Group {
-            if let fold = foldOffset {
+            if foldOffset != nil {
                 // The open Duo: two columns side by side, the sidebar filling the half before the hinge and the
                 // content the half after it. Not the system's split view: on an iPhone it reads the compact width
                 // and laid the sidebar over the content, dimming it, when the Duo was fully open (glass pass).
-                HStack(spacing: 0) {
-                    NavigationStack { sidebar }
-                        .frame(width: fold)
-                        // The sidebar's own surface, as a sidebar column has; the hinge is its edge.
-                        .background(colors.surfaceSunken.ignoresSafeArea())
-                    detail
-                        .frame(maxWidth: .infinity)
+                // The hinge is the middle of the whole window, safe areas included: the columns are laid out over
+                // the whole width so the sidebar ends exactly there (run 5c: the sidebar ended at 434 pt of 951 and
+                // the content crossed the hinge at 475.5). Each column keeps its own safe area inside.
+                GeometryReader { window in
+                    HStack(spacing: 0) {
+                        NavigationStack { sidebar }
+                            .frame(width: (window.size.width / 2).rounded())
+                            // The sidebar's own surface, as a sidebar column has; the hinge is its edge.
+                            .background(colors.surfaceSunken.ignoresSafeArea())
+                        detail
+                            .frame(maxWidth: .infinity)
+                    }
                 }
+                .ignoresSafeArea(.container, edges: .horizontal)
                 .environment(\.horizontalSizeClass, .regular)
             } else {
                 NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
