@@ -157,7 +157,9 @@ final class MarkdownModesUITests: XCTestCase {
 
         // A space closes it and leaves the text as typed.
         text.typeText("\n/x ")
-        XCTAssertFalse(element(app, "markdown.slash").exists, "a space did not close Insert")
+        // Waited for: on the iPad Insert is a real popover and fades out (r6b iPad: still there right after the space).
+        XCTAssertTrue(element(app, "markdown.slash").waitForNonExistence(timeout: 5), "a space did not close Insert")
+        XCTAssertTrue((text.value as? String ?? "").contains("/x "), "the text is not as typed")
     }
 
     @MainActor
