@@ -319,6 +319,8 @@ fun NotebookEditorScreen(
         }
     }
 
+    // The app's tips, for live math's one-time "Turn on live math?" in the message handler below.
+    val liveMathTips = LocalAppSettings.current?.tips
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { next ->
             saved = next.savedVersions
@@ -326,9 +328,24 @@ fun NotebookEditorScreen(
             if (state.differsBeyondThePage(next)) state = next
         }
         controller.addStateListener(listener)
-        controller.onMessage = { message ->
+        // Live math's one-time tip (owner, 2026-11-27): look for a written sum only while it may still show.
+        controller.offSumCheck = liveMathTips?.let { it.on && org.inkstead.app.ui.TipId.LiveMathOff !in it.seen } == true
+        controller.onMessage = handler@{ message ->
             // Delete page asks nothing: the page goes to Deleted pages and Undo brings it back (#274).
             val deleted = controller.lastDeletedPage.takeIf { message == EditorMessage.PageDeleted }
+            if (message == EditorMessage.LiveMathOffSum) {
+                controller.offSumCheck = false
+                // "Turn on live math? Answers appear after = as you write." with Turn on (this page); once per device.
+                if (liveMathTips?.once(org.inkstead.app.ui.TipId.LiveMathOff) == true) {
+                    show(
+                        context.getString(R.string.live_math_off_tip),
+                        context.getString(R.string.live_math_turn_on) to {
+                            controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Page)
+                        },
+                    )
+                }
+                return@handler
+            }
             show(
                 // Flow 2 (`e2_toast`): "Page 48 deleted".
                 if (deleted != null && controller.lastDeletedPageNumber > 0) {
@@ -391,7 +408,7 @@ fun NotebookEditorScreen(
             when (tips?.showing) {
                 org.inkstead.app.ui.TipId.LassoDrag -> if (state.selection != null) tips.dismiss()
                 org.inkstead.app.ui.TipId.TwoFingerUndo -> if (canRedo) tips.dismiss()
-                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, null -> Unit
+                org.inkstead.app.ui.TipId.WriteHint, org.inkstead.app.ui.TipId.BaseCellEdit, org.inkstead.app.ui.TipId.LiveMathOff, null -> Unit
             }
         }
     }
@@ -2091,6 +2108,8 @@ internal object MessageTexts {
         EditorMessage.LayerLocked to context.getString(R.string.cv_notice_layer_locked),
         EditorMessage.Scribbled to context.getString(R.string.cv_notice_scribbled),
         EditorMessage.LiveMathNoReader to context.getString(R.string.live_math_no_reader),
+        EditorMessage.LiveMathOffSum to context.getString(R.string.live_math_off_tip),
+        EditorMessage.LiveMathCouldntRead to context.getString(R.string.live_math_couldnt_read),
     )
 }
 
