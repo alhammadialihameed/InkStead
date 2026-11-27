@@ -42,4 +42,5 @@
         <item quantity="one">%1$d min in %2$d block</item>
         <item quantity="other">%1$d min in %2$d blocks</item>
     </plurals>
+    <string name="focus_banner">Other tabs and notifications wait until you leave focus.</string>
 </resources>
