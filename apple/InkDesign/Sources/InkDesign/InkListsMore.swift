@@ -109,12 +109,16 @@ private struct InkSearchHitBox: View {
         HStack(alignment: .top, spacing: Tokens.Spacing.s2) {
             Button(action: hit.onOpen) {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                    HStack(spacing: Tokens.Spacing.s2) {
-                        hit.place.font(.caption.weight(.semibold)).foregroundStyle(SearchResultTokens.place(colors))
-                        if case .handwriting(let label, _) = hit.kind {
-                            label.font(.caption2.weight(.semibold)).foregroundStyle(SearchResultTokens.label(colors))
-                                .padding(.horizontal, 6).padding(.vertical, 1)
-                                .overlay(Capsule().strokeBorder(SearchResultTokens.labelEdge(colors), lineWidth: 1))
+                    // The place and the Handwriting label on one line when both fit, else the label under the place:
+                    // squeezed beside a long place it was cut off at large text (iPad audit batch 4).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            place.fixedSize()
+                            kindLabel?.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                            place.fixedSize(horizontal: false, vertical: true)
+                            kindLabel?.fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if case .handwriting(_, let crop?) = hit.kind {
@@ -141,6 +145,18 @@ private struct InkSearchHitBox: View {
         }
         .padding(Tokens.Spacing.s2)
         .background(shape.fill(SearchResultTokens.hit(colors)))
+    }
+
+    private var place: some View {
+        hit.place.font(.caption.weight(.semibold)).foregroundStyle(SearchResultTokens.place(colors))
+    }
+
+    /// "Handwriting" on a hit read from ink.
+    private var kindLabel: AnyView? {
+        guard case .handwriting(let label, _) = hit.kind else { return nil }
+        return AnyView(label.font(.caption2.weight(.semibold)).foregroundStyle(SearchResultTokens.label(colors))
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .overlay(Capsule().strokeBorder(SearchResultTokens.labelEdge(colors), lineWidth: 1)))
     }
 
     private var accessibilityText: Text {

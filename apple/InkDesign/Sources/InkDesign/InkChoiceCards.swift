@@ -120,7 +120,6 @@ struct InkChoiceCardBody<Value: Hashable>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.isFocused) private var isFocused
-    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var baselineBelowLineCenter: CGFloat = 6
 
     var body: some View {
@@ -134,15 +133,18 @@ struct InkChoiceCardBody<Value: Hashable>: View {
                     preview.accessibilityHidden(true)
                 }
                 if let badge = choice.badge {
-                    // The badge sits after the title, and under it from xxLarge text on: squeezed into the title's
-                    // line it was cut off. AnyLayout keeps the title and badge the same views as they grow.
-                    let beside = typeSize < .xxLarge
-                    let layout = beside
-                        ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2))
-                        : AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s1))
-                    layout {
-                        title(look)
-                        badgeView(badge).fixedSize(horizontal: beside, vertical: true)
+                    // The badge sits after the title when both fit on the line, and under it otherwise: squeezed into
+                    // the title's line it was cut off (iPad audit batch 4: 'Recommended' in a narrow column below
+                    // xxLarge, where the old size threshold still put it beside the title).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
+                            title(look).fixedSize()
+                            badgeView(badge).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                            title(look)
+                            badgeView(badge).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 } else {
                     title(look)
@@ -198,7 +200,9 @@ struct InkChoiceCardBody<Value: Hashable>: View {
             if chosen {
                 Circle().fill(look.mark)
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.caption2.weight(.bold))
+                    // The circle keeps its size (InkChoiceMetrics.mark); the check stays inside it.
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .foregroundStyle(ChoiceCardTokens.markCheck(colors))
             } else {
                 Circle().strokeBorder(look.mark, lineWidth: 1.5)

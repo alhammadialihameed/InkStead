@@ -102,6 +102,8 @@ public struct InkNewLabel: View {
         text
             .font(.caption2.weight(.semibold))
             .foregroundStyle(TagChipTokens.newLabel(colors))
+            // One word: whole at every text size, so the heading beside it wraps instead (iPad audit batch 4).
+            .fixedSize()
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 2)
             .background(Capsule().fill(TagChipTokens.newFill(colors)))
