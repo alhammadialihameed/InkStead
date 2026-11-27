@@ -220,6 +220,20 @@ enum MarkdownStyler {
         if !inEditing { storage.endEditing() }
     }
 
+    /// Simple (#184): the marks are hidden on every line, the cursor's line too. They stay in
+    /// the text, one to one, drawn clear and almost without width.
+    static func hideSyntax(_ storage: NSTextStorage, spans: [MarkdownSpan], hidden: [NSRange] = []) {
+        let whole = NSRange(location: 0, length: storage.length)
+        storage.beginEditing()
+        for span in spans where span.kind == .syntax {
+            let range = clamp(span.range, to: whole)
+            guard range.length > 0, !hidden.contains(where: { NSIntersectionRange($0, range).length > 0 }) else { continue }
+            storage.addAttributes([.font: inlineHiddenFont, .foregroundColor: UIColor.clear], range: range)
+            storage.removeAttribute(.backgroundColor, range: range)
+        }
+        storage.endEditing()
+    }
+
     private static func apply(_ span: MarkdownSpan, range: NSRange, storage: NSTextStorage, mode: MarkdownMode, theme: MarkdownTheme) {
         switch span.kind {
         case .heading:

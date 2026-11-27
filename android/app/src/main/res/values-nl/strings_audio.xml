@@ -12,7 +12,7 @@
     <string name="audio_stop">Stoppen</string>
     <string name="audio_mark">Markeren</string>
     <string name="audio_mark_default">Gemarkeerd moment %1$d</string>
-    <string name="audio_marked">Moment gemarkeerd op %1$s. Houd Markeren ingedrukt om het volgende een naam te geven.</string>
+    <string name="audio_marked">Moment gemarkeerd op %1$s. Houd het later ingedrukt om het een naam te geven.</string>
     <string name="audio_name_mark">Geef dit moment een naam</string>
     <string name="audio_save">Bewaren</string>
     <string name="audio_paused">Gepauzeerd</string>
@@ -42,8 +42,8 @@
     <string name="audio_notice_title">Laat anderen weten dat je opneemt</string>
     <string name="audio_notice_text">Vraag het voordat je mensen opneemt. Wat je tijdens de opname schrijft, is gekoppeld aan dat moment, zodat je er later op kunt tikken om te horen wat er gezegd werd. Het geluid blijft op dit apparaat, tenzij synchronisatie aan staat.</string>
     <string name="audio_start_recording">Opname starten</string>
-    <string name="audio_mic_denied_title">Inkstead kan de microfoon niet gebruiken</string>
-    <string name="audio_mic_denied_text">Sta de microfoon voor Inkstead toe in de systeeminstellingen om op te nemen terwijl je schrijft.</string>
+    <string name="audio_mic_denied_title">Microfoontoegang staat uit</string>
+    <string name="audio_mic_denied_text">Inkstead heeft de microfoon nodig om op te nemen terwijl je schrijft. Je kunt hem aanzetten in Instellingen.</string>
     <string name="audio_open_settings">Instellingen openen</string>
     <string name="audio_other_title">Er loopt al een opname</string>
     <string name="audio_other_text">“%1$s” wordt opgenomen in een ander notitieboek. Eerst stoppen? Er loopt maar één opname tegelijk.</string>
@@ -86,8 +86,8 @@
     <string name="audio_writing_along">meeschrijven</string>
     <string name="audio_delete_title">“%1$s” verwijderen?</string>
     <string name="audio_delete_text">De opname gaat 30 dagen naar de prullenbak. De tijden kunnen op de inkt blijven, zodat je haar na terugzetten weer kunt afspelen.</string>
-    <string name="audio_delete_keep">Verwijderen, tijden houden</string>
-    <string name="audio_delete_with">Verwijderen met de tijden</string>
+    <string name="audio_delete_keep">Opname verwijderen, tijdstempels houden</string>
+    <string name="audio_delete_with">Opname en tijdstempels verwijderen</string>
     <string name="audio_deleted">30 dagen naar de prullenbak verplaatst.</string>
     <string name="audio_not_on_device">Deze opname staat niet op dit apparaat.</string>
     <string name="audio_tap_while_recording">Opname loopt. Tik na het stoppen op streken om ze te horen.</string>
@@ -130,4 +130,20 @@
     <string name="audio_clear_selection">Selectie wissen</string>
     <string name="audio_recordings_title">Opnamen in dit notitieboek</string>
     <string name="audio_more_for">Meer voor %1$s</string>
+    <string name="audio_notice_text_device">Op veel plaatsen moet je mensen volgens de wet vertellen dat je ze opneemt. De audio blijft op %1$s en synchroniseert alleen naar je eigen apparaten.</string>
+    <string name="audio_marked_at">Gemarkeerd op %1$s</string>
+    <string name="audio_field_name">Naam</string>
+    <string name="audio_moment_name">Naam van het moment</string>
+    <string name="audio_recording_name">Naam van de opname</string>
+    <string name="audio_rename_action">Naam wijzigen</string>
+    <string name="audio_rename_recording">Opname hernoemen</string>
+    <string name="audio_clear_name">Naam wissen</string>
+    <string name="audio_delete_this">Deze opname verwijderen?</string>
+    <string name="audio_delete_body">%1$s gaat 30 dagen naar de prullenbak. Zonder tijdstempels speelt een tik op de inkt niets meer af.</string>
+    <string name="audio_transcribing_now">Wordt uitgeschreven op dit apparaat, er gaat niets weg.</string>
+    <string name="audio_mark_moment">Moment markeren</string>
+    <string name="audio_set_keep_playing">Blijven afspelen na het verlaten van het notitieboek</string>
+    <string name="audio_play">Afspelen</string>
+    <string name="audio_open_notebook">Notitieboek openen</string>
+    <string name="audio_close_player">Speler sluiten</string>
 </resources>

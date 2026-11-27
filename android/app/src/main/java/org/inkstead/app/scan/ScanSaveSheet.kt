@@ -296,7 +296,10 @@ private fun FolderPicker(repository: InkRepository, folder: String, onFolder: (S
 @Composable
 private fun RecognizeCard(form: SaveForm, count: Int, onRecognize: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
-    val langs = remember { ocrLanguageNames() }
+    // C5 (Ali 2026-11-27): "Automatic" with the languages this recognizer reads (Latin script today; Arabic waits for
+    // an Arabic recognizer).
+    val names = remember { ocrLanguageNames() }
+    val langs = stringResource(R.string.scan_lang_automatic, names)
     Column(
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, ink.outline, RoundedCornerShape(16.dp)).padding(Spacing.s4),

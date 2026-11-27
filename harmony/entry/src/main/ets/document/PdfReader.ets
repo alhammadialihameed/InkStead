@@ -23,7 +23,11 @@ import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } fro
 import { InkMotion, InkPen } from '../design/Motion';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, ERASER_RADII, isPenTool, PEN_TOOLS, penIndex } from '../editor/PenState';
 import { EraserPanel, PenBox, ToolTray } from '../editor/ToolTray';
-import { exportDocument } from './DocExport';
+import { exportDocument, shareCopy } from './DocExport';
+import { systemShare } from '@kit.ShareKit';
+import { uniformTypeDescriptor as utd } from '@kit.ArkData';
+import { fileUri } from '@kit.CoreFileKit';
+import { common } from '@kit.AbilityKit';
 import {
   arkColor,
   excerptNoteTitle,
@@ -129,8 +133,11 @@ export struct PdfReader {
   @State showFields: boolean = true;
 
   // Tools
-  // Read A1 opens with Annotate on: the pen tray, fingers as the device setting says.
-  @State tool: string = PEN_TOOLS[0];
+  // Flow 4 P1 (Ali, 26 Nov 2026): the PDF opens for reading; Annotate brings out the tray. A stylus writes in every
+  // mode with the last pen; a finger selects text while reading.
+  @State tool: string = 'text';
+  /** The last pen picked, for the stylus while reading. */
+  @State lastPen: string = PEN_TOOLS[0];
   @State penColors: string[] = DEFAULT_PEN_COLORS.slice();
   @State penWidths: number[] = DEFAULT_PEN_WIDTHS.slice();
   @State eraserPartial: boolean = false;
@@ -301,6 +308,7 @@ export struct PdfReader {
             PdfCanvas({
               controller: this.view,
               tool: this.tool,
+              readingPen: this.lastPen,
               color: this.currentColor(),
               penWidth: this.currentWidth(),
               eraserPartial: this.eraserPartial,
@@ -501,8 +509,11 @@ export struct PdfReader {
         .id('docPageField')
         this.barRule()
       }
-      this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
-      this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      // Flow 4 P2 (Ali, 26 Nov 2026): Undo and Redo only while Annotate is on; on a phone they are More's first rows.
+      if (this.annotating() && this.usesPanel()) {
+        this.barButton(IconPaths.undo, $r('app.string.undo'), 'docUndo', () => this.undo())
+        this.barButton(IconPaths.redo, $r('app.string.redo'), 'docRedo', () => this.redo())
+      }
       if (this.usesPanel()) {
         this.barRule()
         this.barButton(IconPaths.pencil, $r('app.string.reader_annotate'), 'docAnnotate', () => this.toggleAnnotate())
@@ -514,9 +525,8 @@ export struct PdfReader {
         this.barButton(IconPaths.bookmark, this.pageBookmarked() ? $r('app.string.reader_remove_bookmark') :
           $r('app.string.reader_bookmark'), 'docBookmark', () => this.toggleBookmark())
         this.barButton(DocIcons.margin, $r('app.string.doc_extra_margin'), 'docMargin', () => this.openMargin())
-        this.barButton(DocIcons.share, $r('app.string.reader_share'), 'docShare', () => {
-          this.exportSheet = true;
-        })
+        // Flow 4 P3: Share hands a flattened copy to the share sheet in one tap.
+        this.barButton(DocIcons.share, $r('app.string.reader_share'), 'docShare', () => this.shareFlattened())
       }
       InkToolbarButton({
         icon: IconPaths.more,
@@ -573,6 +583,18 @@ export struct PdfReader {
   @Builder
   moreMenu() {
     Menu() {
+      if (!this.usesPanel() && this.annotating()) {
+        MenuItemGroup() {
+          MenuItem({ content: $r('app.string.undo') })
+            .enabled(this.canUndo)
+            .onClick(() => this.undo())
+            .id('docUndo')
+          MenuItem({ content: $r('app.string.redo') })
+            .enabled(this.canRedo)
+            .onClick(() => this.redo())
+            .id('docRedo')
+        }
+      }
       if (!this.usesPanel()) {
         MenuItem({ content: $r('app.string.reader_annotate') })
           .selected(this.annotating())
@@ -594,9 +616,14 @@ export struct PdfReader {
         .onClick(() => this.openCollection())
         .id('docCollection')
       MenuItem({ content: $r('app.string.reader_share') })
+        .onClick(() => this.shareFlattened())
+        .id('docShareMore')
+      // Flow 4 P3: the export sheet's own entry (flattened or with annotation layers, into the library).
+      MenuItem({ content: $r('app.string.reader_export_pdf') })
         .onClick(() => {
           this.exportSheet = true;
         })
+        .id('docExportPdf')
       MenuItem({ content: $r('app.string.doc_go_to_page') })
         .onClick(() => {
           this.goToOpen = true;
@@ -1780,6 +1807,9 @@ export struct PdfReader {
       return;
     }
     this.tool = t;
+    if (isPenTool(t)) {
+      this.lastPen = t;
+    }
     this.penBoxOpen = false;
     this.eraserOpen = false;
     this.dismissPopup(true);
@@ -1880,10 +1910,11 @@ export struct PdfReader {
     this.penColors = colors;
     this.penWidths = widths;
     this.tool = p.style.tool;
+    this.lastPen = p.style.tool;
   }
 
   private penToolForBox(): string {
-    return isPenTool(this.tool) ? this.tool : PEN_TOOLS[0];
+    return isPenTool(this.tool) ? this.tool : this.lastPen;
   }
 
   private currentColor(): string {
@@ -2116,6 +2147,38 @@ export struct PdfReader {
     }
     this.view.relayout();
     this.version++;
+  }
+
+  /** Flow 4 P3: a flattened copy to the system share sheet. */
+  private shareFlattened(): void {
+    const s = this.session;
+    if (s === undefined || this.exporting) {
+      return;
+    }
+    this.exporting = true;
+    shareCopy(getContext(this), s).then((dest: string) => {
+      this.exporting = false;
+      try {
+        const data = new systemShare.SharedData({
+          utd: utd.UniformDataType.PDF,
+          uri: fileUri.getUriFromPath(dest),
+          title: dest.substring(dest.lastIndexOf('/') + 1)
+        });
+        new systemShare.ShareController(data).show(getContext(this) as common.UIAbilityContext, {
+          selectionMode: systemShare.SelectionMode.SINGLE,
+          previewMode: systemShare.SharePreviewMode.DEFAULT
+        }).catch((err: BusinessError) => {
+          hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}d', err.code);
+        });
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'share failed: %{public}s', errorText(e));
+        this.toast($r('app.string.toast_failed'));
+      }
+    }).catch((e: Error) => {
+      this.exporting = false;
+      hilog.error(0x0000, 'Inkstead', 'share copy failed: %{public}s', e.message);
+      this.toast($r('app.string.toast_failed'));
+    });
   }
 
   private runExport(): void {
