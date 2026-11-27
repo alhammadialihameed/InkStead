@@ -33,7 +33,7 @@ class StubSearch(private val tree: StubTree, private val notebookTitle: (String)
                 lower.startsWith("tag:") -> tags += raw.substring(4).trim('"').removePrefix("#").lowercase()
                 lower.startsWith("path:") -> paths += raw.substring(5).trim('"').trim('/')
                 lower.startsWith("title:") -> titles += raw.substring(6).trim('"').lowercase()
-                lower.startsWith("kind:") -> when (lower.substring(5)) {
+                lower.startsWith("kind:") || lower.startsWith("type:") -> when (lower.substring(5)) {
                     "note", "md" -> kinds += ItemKind.Note
                     "notebook", "ink" -> kinds += ItemKind.Notebook
                     "file" -> kinds += ItemKind.File

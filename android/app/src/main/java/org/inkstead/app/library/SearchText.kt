@@ -36,19 +36,20 @@ object Snippets {
  * are two views of the same query.
  */
 object SearchSyntax {
-    /** Values for `kind:`, in chip order. */
+    /** Values for `type:`, in chip order. */
     val kinds = listOf("note", "notebook", "file")
 
-    private val kindToken = Regex("(^|\\s)kind:(\\S+)")
+    /** Chips write `type:` (the spec's word, R10); `kind:` typed by hand is still read. */
+    private val kindToken = Regex("(^|\\s)(?:type|kind):(\\S+)", RegexOption.IGNORE_CASE)
 
     fun kindOf(query: String): String? = kindToken.find(query)?.groupValues?.get(2)?.lowercase()
 
-    /** Sets `kind:<kind>` in [query], replacing another kind, or removes it when it is already set. */
+    /** Sets `type:<kind>` in [query], replacing another kind, or removes it when it is already set. */
     fun toggleKind(query: String, kind: String): String {
         val current = kindOf(query)
         val without = query.replace(kindToken, " ").replace(Regex("\\s+"), " ").trim()
         if (current == kind) return without
-        return if (without.isEmpty()) "kind:$kind " else "$without kind:$kind "
+        return if (without.isEmpty()) "type:$kind " else "$without type:$kind "
     }
 
     /** The query for a tag, including nested tags: `tag:#a/b`. */
