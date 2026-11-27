@@ -13,6 +13,19 @@ final class PhoneGateUITests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .phone, "the phone's paths are checked on an iPhone")
     }
 
+    /// A failed test keeps a picture of the screen: these run on the iPhones and on the Duo's cover, whose pages differ.
+    override func tearDown() {
+        if let run = testRun, !run.hasSucceeded {
+            MainActor.assumeIsolated {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "failed-\(name)"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+        super.tearDown()
+    }
+
     // MARK: Helpers
 
     /// The sample notebook (or the one whose title contains `titled`), with the given launch arguments.
@@ -246,6 +259,9 @@ final class PhoneGateUITests: XCTestCase {
     func testLassoThenMathOpensTheSheetOnAPhone() {
         // The rectangle lasso: XCUITest drags in straight lines.
         let (app, canvas) = open(["-pen.fingerDrawing", "always", "-canvas.lassoMode", "rectangle"])
+        // The iPhone's page: on the open Duo the same strokes would cross the hinge and the tray in the left half;
+        // its editor is checked by FoldUITests.
+        if PhoneLibrary.isWideWindow(app) { return }
         // x + 1, in straight strokes on empty paper.
         drag(canvas, from: CGVector(dx: 0.30, dy: 0.62), to: CGVector(dx: 0.36, dy: 0.67))
         drag(canvas, from: CGVector(dx: 0.36, dy: 0.62), to: CGVector(dx: 0.30, dy: 0.67))

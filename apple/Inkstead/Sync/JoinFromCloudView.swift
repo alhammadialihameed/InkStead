@@ -38,7 +38,7 @@ struct JoinFromCloudView: View {
                 if let waiting = flow.waiting {
                     JoinConfirmProgress(code: waiting.confirmCode) { flow.cancelJoin() }
                 } else {
-                    LibrarySwitchProgress()
+                    LibrarySwitchProgress(isCancelling: flow.isCancelled) { flow.cancelJoin() }
                 }
             }
         }
@@ -75,7 +75,7 @@ struct JoinFromCloudView: View {
                             verbatimTitle: service.name,
                             verbatimDetail: !service.isConfigured ? service.unavailableText
                                 : service.isFolder ? L10n.tr("Uses the iCloud account on this device") : L10n.tr("Sign in with your browser"),
-                            systemImage: service.transport.systemImage
+                            systemImage: service.transport.symbol
                         )
                         Spacer(minLength: Tokens.Spacing.s2)
                         if signingIn == service { ProgressView() }
@@ -94,7 +94,7 @@ struct JoinFromCloudView: View {
                     SyncOptionRow(
                         verbatimTitle: L10n.tr("WebDAV or Nextcloud"),
                         verbatimDetail: L10n.tr("Your own server"),
-                        systemImage: SyncTransport.webDav.systemImage
+                        systemImage: SyncTransport.webDav.symbol
                     )
                     Spacer(minLength: Tokens.Spacing.s2)
                     Image(systemName: "chevron.forward")

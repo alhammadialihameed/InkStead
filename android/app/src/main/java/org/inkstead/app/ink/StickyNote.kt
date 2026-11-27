@@ -49,11 +49,15 @@ data class StickyNote(val id: String, val color: String, val folded: Boolean, va
             )
         }
 
-        /** The JSON of a new note at ([x], [y]), its top left corner. */
-        fun newJson(x: Float, y: Float, color: String, folded: Boolean): String = Json.write(
+        /** The JSON of a new note at ([x], [y]), its top left corner, holding [text] when it is not empty. */
+        fun newJson(x: Float, y: Float, color: String, folded: Boolean, text: String = ""): String = Json.write(
             linkedMapOf(
                 "type" to "sticky", "x" to x, "y" to y, "w" to SIDE, "h" to SIDE, "rot" to 0,
-                "color" to (color.takeIf { it in COLORS } ?: COLORS[0]), "folded" to folded, "children" to emptyList<Any>(),
+                "color" to (color.takeIf { it in COLORS } ?: COLORS[0]), "folded" to folded,
+                "children" to if (text.isEmpty()) emptyList<Any>() else listOf(
+                    // The core's text child, in the note's own coordinates (core objects/sticky.rs).
+                    linkedMapOf("type" to "text", "x" to PADDING, "y" to PADDING, "w" to SIDE - 2 * PADDING, "md" to text),
+                ),
             ),
         )
 

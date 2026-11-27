@@ -35,7 +35,7 @@ import { paperColorName, plainPaper, withHandwriting } from './Paper';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { PartVersion } from '../history/HistoryLogic';
 import {
-  CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
+  CanvasLibrary, CanvasNotebook, CanvasObject, emptySelection, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
 } from '../canvas/CanvasApi';
 import { CanvasHandle } from '../canvas/CanvasHandle';
@@ -3554,6 +3554,30 @@ export struct NotebookEditor {
     });
   }
 
+  /**
+   * "Back to handwriting" (Formula T6, as on iPad and Android): the formula goes, and the strokes it was read from,
+   * which stayed on the page, are selected. One undo brings the formula back.
+   */
+  private formulaBackToInk(): void {
+    const c = this.controller;
+    const input = this.handle.input;
+    if (c === undefined || input === undefined || input.selection.objects.length !== 1) {
+      return;
+    }
+    const o = c.canvas.objectById(input.selection.objects[0]);
+    if (o === undefined) {
+      return;
+    }
+    const strokes = c.strokesById(jStrs(parseJson(o.json), 'fromStrokes')).map((s: StrokeView) => s.id);
+    if (strokes.length === 0) {
+      return;
+    }
+    input.deleteSelection();
+    const sel = emptySelection();
+    sel.strokes = strokes;
+    input.setSelection(sel);
+  }
+
   /** The outlines of these strokes on the open page, in page pt. */
   private inkOf(ids: string[]): number[][] {
     const c = this.controller;
@@ -4188,6 +4212,9 @@ export struct NotebookEditor {
         break;
       case 'math':
         this.mathForSelection();
+        break;
+      case 'backToInk':
+        this.formulaBackToInk();
         break;
       case 'flashcard':
         if (this.cards !== undefined && !this.cards.startFlashcard()) {
