@@ -246,6 +246,7 @@ export struct AppLockSettingsView {
 
   private setOn(on: boolean): void {
     if (!on) {
+      // Turning the lock off asks for the device's unlock first.
       this.save(this.lock.afterMinutes, this.lock.quickCapture, false);
       return;
     }
@@ -258,10 +259,12 @@ export struct AppLockSettingsView {
     });
   }
 
+  /** A weaker lock (off, later, quick capture while locked) asks for the device's unlock first. */
   private save(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
     const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
-    AppLockCenter.save(next);
-    this.reload();
+    AppLockCenter.change(next, text(getContext(this), $r('app.string.applock_check_change'))).then(() => {
+      this.reload();
+    });
   }
 
   @Builder

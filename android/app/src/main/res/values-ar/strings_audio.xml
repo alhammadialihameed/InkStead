@@ -115,12 +115,12 @@
     <string name="audio_set_skip">خطوة التخطي</string>
     <string name="audio_set_speed">السرعة الافتراضية</string>
     <plurals name="audio_count">
-        <item quantity="zero">لا تسجيلات في هذا الدفتر</item>
-        <item quantity="one">تسجيل واحد في هذا الدفتر</item>
-        <item quantity="two">تسجيلان في هذا الدفتر</item>
-        <item quantity="few">%1$d تسجيلات في هذا الدفتر</item>
-        <item quantity="many">%1$d تسجيلًا في هذا الدفتر</item>
-        <item quantity="other">%1$d تسجيل في هذا الدفتر</item>
+        <item quantity="zero">لا تسجيلات</item>
+        <item quantity="one">تسجيل واحد</item>
+        <item quantity="two">تسجيلان</item>
+        <item quantity="few">%1$d تسجيلات</item>
+        <item quantity="many">%1$d تسجيلًا</item>
+        <item quantity="other">%1$d تسجيل</item>
     </plurals>
     <!-- التدفق 5 (التسجيل والمشغّل والنص المفرّغ). -->
     <string name="audio_tap_tip">يُشغَّل من %1$s، قبل %2$d ثوانٍ من كتابتك لهذا. اضغط مطولًا للمزيد.</string>
@@ -132,4 +132,6 @@
     <string name="audio_said_chip">قيل عند %1$s</string>
     <string name="audio_play_part">تشغيل هذا الجزء</string>
     <string name="audio_clear_selection">مسح التحديد</string>
+    <string name="audio_recordings_title">التسجيلات في هذا الدفتر</string>
+    <string name="audio_more_for">المزيد لـ %1$s</string>
 </resources>

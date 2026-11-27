@@ -17,6 +17,18 @@ private struct InkReduceMotionKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct InkReduceMotionOffKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct InkReduceTransparencyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct InkReduceTransparencyOffKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 public extension EnvironmentValues {
     /// The current theme's colors (one of the six themes). Every element colors itself through its element tokens,
     /// which read from these.
@@ -36,6 +48,34 @@ public extension EnvironmentValues {
         get { self[InkReduceMotionKey.self] }
         set { self[InkReduceMotionKey.self] = newValue }
     }
+
+    /// Reduce Motion set to Off in Inkstead (flow 8, System / On / Off): the elements move even when the system's
+    /// Reduce Motion is on.
+    var inkReduceMotionOff: Bool {
+        get { self[InkReduceMotionOffKey.self] }
+        set { self[InkReduceMotionOffKey.self] = newValue }
+    }
+
+    /// Inkstead's own Reduce Transparency set to On: every glass surface shows its solid token.
+    var inkReduceTransparency: Bool {
+        get { self[InkReduceTransparencyKey.self] }
+        set { self[InkReduceTransparencyKey.self] = newValue }
+    }
+
+    /// Reduce Transparency set to Off in Inkstead: glass even when the system's Reduce Transparency is on.
+    var inkReduceTransparencyOff: Bool {
+        get { self[InkReduceTransparencyOffKey.self] }
+        set { self[InkReduceTransparencyOffKey.self] = newValue }
+    }
+}
+
+/// System, On or Off (flow 8): the app's own choice wins over the system's setting, which applies while the app's is
+/// System.
+public enum InkAccessibilityChoice {
+    /// Whether the setting is on now: `on` (the app's On), else the system's unless the app's is Off.
+    public static func resolve(system: Bool, on: Bool, off: Bool) -> Bool {
+        on || (system && !off)
+    }
 }
 
 /// How an element moves (design/motion.md): its named animation, a crossfade in duration-short with Reduce Motion,
@@ -50,7 +90,9 @@ struct InkElementMotion {
     }
 
     init(_ environment: EnvironmentValues) {
-        self.init(reduced: environment.accessibilityReduceMotion || environment.inkReduceMotion, eink: environment.inkEInk)
+        self.init(reduced: InkAccessibilityChoice.resolve(system: environment.accessibilityReduceMotion,
+                                                          on: environment.inkReduceMotion, off: environment.inkReduceMotionOff),
+                  eink: environment.inkEInk)
     }
 
     /// A change of state: the named animation, or the crossfade with Reduce Motion.
